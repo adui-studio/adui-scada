@@ -5730,3 +5730,7 @@ Windows 先运行 `node --test scripts/docker-db-role-b4-restore-host.cases.mjs`
 复核发现上一版预检依赖未经用户 Docker 输出核实的恢复 Token、完整 Container ID、派生容器名/卷名及 `adui.purpose` 标签。此前命令链在 Vite+ 阶段停止，未触发真实 Docker inspect。新候选删除这些计划值，只接收维护者提供的真实完整容器 ID；从原 PostgreSQL 和目标恢复容器的真实挂载中分别读取数据卷名称，核对本地卷、独立挂载点及恢复卷独占引用，并保留原服务状态、镜像、网络、端口和两次目录门禁。此处仍只核验 Docker 宿主元数据，不连接 PostgreSQL，不证明恢复库内容或权限。
 
 修复后的 Node/Vite+、中文、文档和实际 Docker 元数据核验待 Windows 执行。缺少真实恢复容器完整 ID 时不得运行宿主检查；不创建或启动恢复容器、不操作数据库、不更改角色或权限。
+
+### 2026-11-30 · 恢复宿主检查诊断粒度补强
+
+源码复核发现 Docker inspect 的非零退出与 JSON 解析错误被同一 catch 合并。最新候选拆分两个阶段，并新增空输出与畸形 JSON 两种诊断回归。协作容器 Node 22.16.0 实际执行完整恢复宿主测试 **8/8**，零失败零跳过；两文件语法检查通过。此为本地 Node 测试，不是 Windows Vite+ 或 Docker 实机验收。

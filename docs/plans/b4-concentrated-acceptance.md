@@ -259,3 +259,5 @@ node apps/server/prisma8-fresh-install.mjs --role-b4-lock-probe --confirm-review
 2026-11-30 维护者实测此前候选 Node 恢复宿主 7/7、Docker 246/246；`vp check --fix` 格式化后仍有七条 `no-floating-promises` 警告。e9e2093a 格式提交后没有普通 `vp check`、中文文案和文档检查结果，真实 Docker 预检命令没有执行。回查发现上一版 token、完整容器 ID、恢复标签及派生卷名仅为助手先前提出的计划值，未取得真实 Docker create/run/inspect/volume inspect 证据；不得把它们作为实际容器身份。
 
 修正候选只接受维护者提供的实际完整 Container ID；通过本机 Docker inspect 读取原 PostgreSQL 与目标容器的实际数据卷挂载，分别检查卷名、local 驱动、独立挂载点，并用 Docker ps 核对恢复卷只被目标容器引用。继续要求原服务状态、恢复容器停止、镜像 ID 相同、none 网络、无发布端口、非特权、无共享命名空间/自动重启及两次目录一致。输出仅为宿主元数据指纹，明确 databaseAccessed/databaseWritten/restoreCatalogVerified/rowAuthorizationVerified/admissionPassed/serviceSwitched 均为 false。无真实完整 ID 时停止；不创建或启动容器，不连接数据库，不做目录、ACL 或数据恢复结论。
+
+最新宿主预检候选另外将 Docker inspect 非零退出与 JSON 解析异常分开诊断；Node 回归目标 8 项，协作容器已实测 8/8，Windows Vite+ 与 Docker 实机仍待验收。

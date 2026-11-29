@@ -3442,3 +3442,5 @@ PR #262 在 ac056982 实测身份 49/49、全量 969/969、Vite+ 564 格式/402 
 维护者 Windows 在 HEAD 0d6a3ff0b9e30985359787c8a821d3cba7344b32 实测恢复宿主 Node 7/7、Docker 246/246。Vite+ 自动格式化后仍有七条 `no-floating-promises` 警告；随后格式提交 e9e2093a 已推送，但尚无普通 `vp check` 零警告结果，实际 Docker 宿主命令未执行。回查确认此前恢复 Token、Container ID、恢复标签和派生卷名并无用户实机 Docker 输出，上一版预检不能按那些助手计划值执行。
 
 新候选改为仅接受实际完整 Container ID，并从原 PostgreSQL 与目标容器真实挂载读取卷名，核对恢复卷独立性和独占引用；不创建、启动或连接恢复容器。修复后质量门禁及真实宿主只读核验待 Windows 复验。B4.5b-1 真实恢复目录、ACL、低权限仓储和多租户测试均未完成；原 NestJS/Keycloak 停止，保持 Draft。
+
+恢复宿主候选进一步区分 Docker inspect 读取失败与 JSON 格式错误，Node 定向测试增至 8/8（协作容器实测）；Windows Vite+ 和真实 Docker 目录核验仍待执行。

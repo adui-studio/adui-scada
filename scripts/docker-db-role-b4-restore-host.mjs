@@ -71,10 +71,11 @@ function noPublishedPorts(value) {
 }
 
 function inspect(run, kind, name, format) {
+  const output = checked(run, [kind, "inspect", "--format", format, name]);
   try {
-    return JSON.parse(checked(run, [kind, "inspect", "--format", format, name]));
+    return JSON.parse(output);
   } catch {
-    throw new RestoreHostError("Docker 只读目录解析失败，内部诊断已脱敏");
+    throw new RestoreHostError("Docker 只读目录格式无效，内部诊断已脱敏");
   }
 }
 
