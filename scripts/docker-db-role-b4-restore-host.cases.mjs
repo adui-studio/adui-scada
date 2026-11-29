@@ -6,20 +6,20 @@ import {
   runRestoreHostCli,
 } from "./docker-db-role-b4-restore-host.mjs";
 
-const token = "1234567890abcdef";
 const restoreId = "d".repeat(64);
-const restoreName = "adui-b4-restore-" + token;
-const restoreVolume = "adui-b4-restore-data-" + token;
-const originalVolume = "adui-scada_postgres-data";
+const originalVolume = "original-postgres-volume";
+const restoreVolume = "independent-restore-volume";
 const endpoint = "npipe:////./pipe/dockerDesktopLinuxEngine";
-const args = [
-  "--confirm-readonly-restore-host",
-  "--restore-token=" + token,
-  "--restore-id=" + restoreId,
-];
+const args = ["--confirm-readonly-restore-host", "--restore-id=" + restoreId];
 
 function volume(name) {
-  return { name, driver: "local", scope: "local", options: null, mountpoint: "/private/" + name };
+  return {
+    name,
+    driver: "local",
+    scope: "local",
+    options: null,
+    mountpoint: "/private/" + name,
+  };
 }
 
 function mount(name) {
@@ -44,7 +44,6 @@ function container(service, id, running) {
     running,
     paused: false,
     restarting: false,
-    purpose: "",
     networkMode: "adui-scada_default",
     networks: {},
     bindings: {},
@@ -60,13 +59,22 @@ function container(service, id, running) {
 
 function fixture() {
   const postgres = container("postgres", "a", true);
-  postgres.mounts = [mount(originalVolume)];
+  postgres.mounts = [
+    mount(originalVolume),
+    {
+      Type: "bind",
+      Name: "",
+      Driver: "",
+      Destination: "/docker-entrypoint-initdb.d/01-keycloak.sql",
+      RW: false,
+      Source: "/private/init-keycloak-db.sql",
+    },
+  ];
   const server = container("server", "b", false);
   const keycloak = container("keycloak", "c", false);
   const restore = {
     ...container("restore", "d", false),
-    name: "/" + restoreName,
-    purpose: "b4-backup-restore",
+    name: "/restore-container",
     networkMode: "none",
     networks: { none: {} },
     bindings: null,
@@ -87,6 +95,12 @@ function fixture() {
   const calls = [];
   const run = (command) => {
     calls.push(command);
+    if (command[0] === "ps") {
+      assert.deepEqual(command.slice(1, 3), ["-a", "--no-trunc"]);
+      assert.deepEqual(command.slice(3, 5), ["--filter", "volume=" + restoreVolume]);
+      assert.deepEqual(command.slice(5), ["--format", "{{.ID}}"]);
+      return restoreId;
+    }
     assert.equal(command[1], "inspect");
     assert.equal(command[2], "--format");
     assert.equal(command.length, 5);
@@ -96,31 +110,44 @@ function fixture() {
     assert.ok(entries.has(command[4]));
     return JSON.stringify(entries.get(command[4]));
   };
-  return { postgres, server, keycloak, restore, originalData, restoreData, calls, run };
+  return {
+    postgres,
+    server,
+    keycloak,
+    restore,
+    originalData,
+    restoreData,
+    calls,
+    run,
+  };
 }
 
-test("固定确认、令牌与完整容器 ID 缺一不可", () => {
-  assert.deepEqual(parseRestoreHostArgs(args), { token, restoreId });
+void test("只接受明确确认及真实完整恢复容器 ID", () => {
+  assert.deepEqual(parseRestoreHostArgs(args), { restoreId });
   for (const invalid of [
     [],
-    args.slice(0, 2),
+    args.slice(0, 1),
     [...args, "--start"],
-    [args[0], "--restore-token=../unsafe", args[2]],
-    [args[0], args[1], "--restore-id=abcd"],
+    [args[0], "--restore-id=abcd"],
+    [args[0], "--restore-token=1234567890abcdef", args[1]],
   ]) {
     assert.throws(() => parseRestoreHostArgs(invalid), {
-      message: "必须明确确认只读宿主核验并提供恢复标识及完整容器 ID",
+      message: "必须明确确认只读宿主核验并提供实际完整恢复容器 ID",
     });
   }
 });
 
-test("两次只读目录匹配并输出有限证据，不输出挂载源路径", () => {
+void test("两次只读目录匹配并输出有限证据，不输出挂载源路径", () => {
   const f = fixture();
-  const report = readRestoreHost({ token, restoreId }, f.run);
-  assert.equal(report.status, "B4_RESTORE_HOST_PREFLIGHT_VERIFIED");
-  assert.equal(report.originalServicesStopped, true);
+  const report = readRestoreHost({ restoreId }, f.run);
+  assert.equal(report.status, "B4_RESTORE_HOST_METADATA_VERIFIED");
+  assert.equal(report.originalPostgresRunning, true);
+  assert.equal(report.applicationServicesStopped, true);
   assert.equal(report.restoreStopped, true);
+  assert.equal(report.networkIsolated, true);
+  assert.equal(report.noPublishedPorts, true);
   assert.equal(report.distinctDataVolume, true);
+  assert.equal(report.restoreVolumeExclusive, true);
   assert.match(report.hostFingerprint, /^[a-f0-9]{64}$/u);
   for (const flag of [
     "databaseAccessed",
@@ -132,12 +159,12 @@ test("两次只读目录匹配并输出有限证据，不输出挂载源路径",
   ]) {
     assert.equal(report[flag], false);
   }
-  assert.equal(f.calls.length, 12);
-  assert.deepEqual(f.calls.slice(0, 6), f.calls.slice(6));
+  assert.equal(f.calls.length, 14);
+  assert.deepEqual(f.calls.slice(0, 7), f.calls.slice(7));
   assert.doesNotMatch(JSON.stringify(report), /\/private\//u);
 });
 
-test("拒绝原服务运行、恢复容器启动、容器身份替换和镜像漂移", () => {
+void test("拒绝原服务运行、恢复容器启动、容器身份替换和镜像漂移", () => {
   for (const mutate of [
     (f) => {
       f.server.running = true;
@@ -160,11 +187,11 @@ test("拒绝原服务运行、恢复容器启动、容器身份替换和镜像�
   ]) {
     const f = fixture();
     mutate(f);
-    assert.throws(() => readRestoreHost({ token, restoreId }, f.run), /不一致/u);
+    assert.throws(() => readRestoreHost({ restoreId }, f.run), /不一致/u);
   }
 });
 
-test("拒绝联网、发布端口、特权或共享命名空间", () => {
+void test("拒绝联网、发布端口、特权或共享命名空间", () => {
   for (const changes of [
     { networkMode: "bridge" },
     { networks: { none: {}, bridge: {} } },
@@ -178,19 +205,23 @@ test("拒绝联网、发布端口、特权或共享命名空间", () => {
   ]) {
     const f = fixture();
     Object.assign(f.restore, changes);
-    assert.throws(() => readRestoreHost({ token, restoreId }, f.run), {
+    assert.throws(() => readRestoreHost({ restoreId }, f.run), {
       message: "恢复容器网络、端口或运行隔离配置不一致",
     });
   }
 });
 
-test("拒绝原卷复用、额外挂载、别名卷及外部卷选项", () => {
+void test("从真实挂载读取卷名并拒绝卷复用、额外挂载及共享卷", () => {
   for (const mutate of [
     (f) => {
       f.restore.mounts = [mount(originalVolume)];
     },
     (f) => {
-      f.restore.mounts.push(mount(originalVolume));
+      f.restore.mounts.push({
+        Type: "bind",
+        Destination: "/tmp",
+        RW: false,
+      });
     },
     (f) => {
       f.restoreData.mountpoint = f.originalData.mountpoint;
@@ -201,37 +232,57 @@ test("拒绝原卷复用、额外挂载、别名卷及外部卷选项", () => {
     (f) => {
       f.restore.mounts[0].RW = false;
     },
-    (f) => {
-      f.postgres.mounts.push(mount(restoreVolume));
-    },
   ]) {
     const f = fixture();
     mutate(f);
-    assert.throws(() => readRestoreHost({ token, restoreId }, f.run), /数据卷|数据库卷/u);
+    assert.throws(() => readRestoreHost({ restoreId }, f.run), /数据卷|数据库卷/u);
   }
+  const shared = fixture();
+  shared.run = (command) => {
+    if (command[0] === "ps") return restoreId + "\n" + "f".repeat(64);
+    return fixtureLookup(shared, command);
+  };
+  function fixtureLookup(value, command) {
+    const originalRun = fixture().run;
+    if (command[0] === "ps") return originalRun(command);
+    const entries = new Map([
+      ["adui-scada-postgres-1", value.postgres],
+      ["adui-scada-server-1", value.server],
+      ["adui-scada-keycloak-1", value.keycloak],
+      [restoreId, value.restore],
+      [originalVolume, value.originalData],
+      [restoreVolume, value.restoreData],
+    ]);
+    assert.equal(command[1], "inspect");
+    assert.ok(entries.has(command[4]));
+    return JSON.stringify(entries.get(command[4]));
+  }
+  assert.throws(() => readRestoreHost({ restoreId }, shared.run), {
+    message: "恢复数据卷被其他容器引用或未被目标容器独占",
+  });
 });
 
-test("拒绝两次目录间容器替换，错误不包含原始证据", () => {
+void test("拒绝两次目录间容器替换，错误不包含原始证据", () => {
   const f = fixture();
   let count = 0;
   assert.throws(
     () =>
-      readRestoreHost({ token, restoreId }, (command) => {
-        if (++count === 7) f.postgres.id = "f".repeat(64);
+      readRestoreHost({ restoreId }, (command) => {
+        if (++count === 8) f.postgres.id = "f".repeat(64);
         return f.run(command);
       }),
     { message: "两次宿主目录证据不一致，禁止继续" },
   );
   assert.throws(
     () =>
-      readRestoreHost({ token, restoreId }, () => {
+      readRestoreHost({ restoreId }, () => {
         throw new Error("模拟敏感凭据");
       }),
     { message: "Docker 只读目录解析失败，内部诊断已脱敏" },
   );
 });
 
-test("只允许 Windows 本机 Linux 引擎，实际 inspect 全部锁定同一端点", () => {
+void test("只允许 Windows 本机 Linux 引擎，实际 inspect 全部锁定同一端点", () => {
   const f = fixture();
   const calls = [];
   const run = (command) => {
@@ -242,10 +293,10 @@ test("只允许 Windows 本机 Linux 引擎，实际 inspect 全部锁定同一�
     return f.run(command.slice(2));
   };
   assert.equal(runRestoreHostCli(args, "win32", {}, run).databaseAccessed, false);
-  assert.equal(calls.length, 15);
+  assert.equal(calls.length, 17);
   for (const input of [
     { platform: "linux", env: {} },
-    { platform: "win32", env: { docker_host: "tcp://remote" } },
+    { platform: "win32", env: { DOCKER_HOST: "tcp://remote" } },
   ]) {
     assert.throws(
       () =>

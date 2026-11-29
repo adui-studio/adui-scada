@@ -253,3 +253,9 @@ node apps/server/prisma8-fresh-install.mjs --role-b4-lock-probe --confirm-review
 先保留已停止的备份恢复实例，按此前真实完整容器 ID 和令牌核对，不重新创建。只读门禁拒绝远程 Docker 及环境覆盖；绑定本机 Windows Linux Docker 引擎，检查原 PostgreSQL 正常运行与原 NestJS/Keycloak 停机、恢复标签/名称/ID、当前原 PostgreSQL 实际镜像 ID、none 网络、无发布端口、非特权、非共享 PID/IPC、无自动重启；验证两个本地无额外选项的数据卷及挂载路径匹配且不同，恢复仅一个预期数据卷。两次目录一致才输出指纹；不输出原始目录或挂载源、密码等。前后检查不构成原子性或物理卷内容证明，不授权启动、写入或连接。
 
 后续按实测宿主证据再设计独立恢复库 SQL 目录及权限等价复核，避免复用含原库 OID 的指纹；真正原生仓储测试适配与多租户合成夹具需在这些门禁之后，不修改生产 Provider、正式连接身份、原服务、旧夹具和备份，不启用 LOGIN，不执行 DML 或合并。
+
+### B4.5b-1 第三小步：恢复宿主元数据核验修正（候选，待 Windows 复验）
+
+2026-11-30 维护者实测此前候选 Node 恢复宿主 7/7、Docker 246/246；`vp check --fix` 格式化后仍有七条 `no-floating-promises` 警告。e9e2093a 格式提交后没有普通 `vp check`、中文文案和文档检查结果，真实 Docker 预检命令没有执行。回查发现上一版 token、完整容器 ID、恢复标签及派生卷名仅为助手先前提出的计划值，未取得真实 Docker create/run/inspect/volume inspect 证据；不得把它们作为实际容器身份。
+
+修正候选只接受维护者提供的实际完整 Container ID；通过本机 Docker inspect 读取原 PostgreSQL 与目标容器的实际数据卷挂载，分别检查卷名、local 驱动、独立挂载点，并用 Docker ps 核对恢复卷只被目标容器引用。继续要求原服务状态、恢复容器停止、镜像 ID 相同、none 网络、无发布端口、非特权、无共享命名空间/自动重启及两次目录一致。输出仅为宿主元数据指纹，明确 databaseAccessed/databaseWritten/restoreCatalogVerified/rowAuthorizationVerified/admissionPassed/serviceSwitched 均为 false。无真实完整 ID 时停止；不创建或启动容器，不连接数据库，不做目录、ACL 或数据恢复结论。
