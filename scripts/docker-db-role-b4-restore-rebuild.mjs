@@ -652,10 +652,7 @@ export async function runRestoreRebuild(values, deps) {
         Buffer.from(repair, "utf8"),
       );
       initial = catalogMetadata(pg(id, "postgres", metadataSql), initialDatabases, 1);
-      requireMatch(
-        isDeepStrictEqual(initial, expectedInitial),
-        "新目标权限修复后完整目录仍不一致",
-      );
+      requireMatch(isDeepStrictEqual(initial, expectedInitial), "新目标权限修复后完整目录仍不一致");
       report.initialAclRepairCompleted = true;
     }
     requireMatch(

@@ -233,7 +233,9 @@ function fixture(options = {}) {
         assert.ok(!command.some((entry) => entry.includes("default_transaction_read_only=on")));
         if (invocation.input.toString().includes("REVOKE CONNECT, TEMPORARY")) {
           assert.equal(options.resume, true);
-          assert.ok(command.includes("--single-transaction") && command.includes("ON_ERROR_STOP=1"));
+          assert.ok(
+            command.includes("--single-transaction") && command.includes("ON_ERROR_STOP=1"),
+          );
           assert.match(
             invocation.input.toString(),
             /REVOKE CONNECT ON DATABASE "template0", "template1" FROM PUBLIC RESTRICT;/u,
@@ -504,13 +506,20 @@ void test("续作目标宿主指纹错误时不启动或写入", async () => {
   const f = fixture({ resume: true, badFingerprint: true });
   const report = await resumeRun(f);
   assert.equal(report.status, "B4_SAME_BOOTSTRAP_RESTORE_FAILED");
-  assert.equal(f.calls.some((call) => call[0] === "start"), false);
+  assert.equal(
+    f.calls.some((call) => call[0] === "start"),
+    false,
+  );
   assert.equal(f.stats().aclWrites, 0);
   assert.equal(f.stats().writes, 0);
 });
 
 void test("未知权限、非 ACL 差异或已修复目录均拒绝自动续作", async () => {
-  for (const options of [{ unexpectedAcl: true }, { localeDrift: true }, { alreadyRepaired: true }]) {
+  for (const options of [
+    { unexpectedAcl: true },
+    { localeDrift: true },
+    { alreadyRepaired: true },
+  ]) {
     const f = fixture({ resume: true, ...options });
     const report = await resumeRun(f);
     assert.equal(report.status, "B4_SAME_BOOTSTRAP_RESTORE_FAILED");
@@ -553,10 +562,7 @@ void test("已确认 ACL 原始文本摘要匹配实测，事务脚本拒绝异�
   const sql = buildInitialAclRepair(sourceRows, targetRows, "456");
   assert.equal(sql.split("DO $b4_acl$").length, 3);
   assert.equal(sql.split("REVOKE ").length, 3);
-  assert.throws(
-    () => buildInitialAclRepair(sourceRows, targetRows, "456';其他"),
-    /禁止续作/u,
-  );
+  assert.throws(() => buildInitialAclRepair(sourceRows, targetRows, "456';其他"), /禁止续作/u);
   sourceRows[0][13] = null;
   assert.throws(() => buildInitialAclRepair(sourceRows, targetRows, "456"), /禁止续作/u);
 });
