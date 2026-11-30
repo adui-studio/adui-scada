@@ -44,6 +44,10 @@ import {
 } from "../../scripts/docker-db-role-b4-rehearsal.mjs";
 import { parseB4PersistenceAction } from "../../scripts/docker-db-role-b4-arguments.mjs";
 import {
+  enableLocalRuntimeLogins,
+  LocalRuntimeLoginError,
+} from "../../scripts/docker-db-runtime-login.mjs";
+import {
   DockerB4InstalledStateError,
   readB4InstalledState,
 } from "../../scripts/docker-db-role-b4-installed-state.mjs";
@@ -561,6 +565,43 @@ async function main() {
           },
         };
       };
+      if (action === "role-b4-runtime-login") {
+        stage = "本机独立运行角色登录准备";
+        requireMatch(
+          identity.systemIdentifier === b4Arguments.expectedSystemIdentifier,
+          "本机运行角色登录准备集群标识与明确确认不一致",
+        );
+        for (const path of [
+          ".local/docker-runtime/server-business-database.json",
+          ".local/docker-runtime/keycloak-business-database.json",
+        ]) {
+          requireMatch(
+            spawnSync("git", ["check-ignore", "--", path], {
+              cwd: root,
+              stdio: "ignore",
+              windowsHide: true,
+            }).status === 0,
+            "运行角色凭据必须为 Git 忽略且未跟踪的本机文件",
+          );
+        }
+        const reader = await makeB4StateReader(b4Arguments, true);
+        return enableLocalRuntimeLogins({
+          confirm: process.argv[3],
+          root,
+          identity,
+          storageHash: freshStorageHash,
+          readInstalledState: () => reader.read("dual-installed"),
+          readHostBoundary: reader.readHostBoundary,
+          createManager: () => reader.createClient("adui_scada", false),
+          createRuntime: ({ role, database, password }) => {
+            const target = new URL(readOnly);
+            target.username = role;
+            target.password = password;
+            target.pathname = "/" + database;
+            return databaseClient(target.toString());
+          },
+        });
+      }
       if (action === "role-b4-status") {
         stage = "B4 已安装阶段独立只读核验";
         const reader = await makeB4StateReader(b4Arguments, b4Arguments.phase === "dual-installed");
@@ -1159,6 +1200,7 @@ void main()
         error instanceof DockerRoleObjectReviewError ||
         error instanceof DockerB4RehearsalError ||
         error instanceof DockerB4InstalledStateError ||
+        error instanceof LocalRuntimeLoginError ||
         error instanceof DockerB4LockFixtureError ||
         error instanceof DockerKeycloakOwnershipError ||
         error instanceof FreshRuntimeProbeError

@@ -165,3 +165,29 @@ void test("专用夹具三种动作分别要求确认、六项双库指纹与清
     );
   }
 });
+
+void test("本机运行角色登录准备仅接受明确确认、实际集群及已安装双库指纹", () => {
+  const args = [
+    "--role-b4-runtime-login",
+    "--confirm-enable-local-runtime-logins",
+    "--system-identifier=123456789",
+    ...shared,
+    "--projection-fingerprint=" + d,
+  ];
+  assert.deepEqual(parseB4PersistenceAction(args), {
+    action: "role-b4-runtime-login",
+    expectedSystemIdentifier: "123456789",
+    isolationFingerprint: a,
+    expectedScadaCatalogFingerprint: b,
+    expectedKeycloakPlanFingerprint: c,
+    expectedKeycloakProjectionFingerprint: d,
+  });
+  for (const invalid of [
+    args.filter((_, index) => index !== 1),
+    args.filter((_, index) => index !== 2),
+    args.map((value, index) => index === 2 ? "--system-identifier=0" : value),
+    [...args, "--apply"],
+  ]) {
+    assert.throws(() => parseB4PersistenceAction(invalid));
+  }
+});

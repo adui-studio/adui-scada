@@ -2218,3 +2218,9 @@ D5b8a 的静态代码检视不等于生产门禁安全评审完成；Issue #126 
 - `apps/server/src/database/prisma8.service.ts`、`prisma8-read-transaction.ts`：启动及现有事务边界增加角色属性检查，不修改业务仓储 SQL。
 - `apps/server/src/database/prisma8-database.module.ts`、`apps/server/src/main.ts`：接入显式本机低权限模式与启动失败关闭，复用原生 OIDC 业务根模块。
 - 根 `.env.example`、`scripts/check-env-config.mjs`：新增默认关闭的 SCADA_DATABASE_RUNTIME_ENABLED；既有 `prisma8-provider.cases.mjs` 与 `docker-runtime-binding.cases.mjs` 补四项定向用例。
+
+### MVP 独立运行角色凭据准备
+
+- `scripts/docker-db-runtime-login.mjs`：两个独立随机凭据、固定秘密文件、不覆盖、固定角色 SCRAM 登录事务与独立连接只读核验；无授权扩展和服务切换。
+- `scripts/docker-db-runtime-login.cases.mjs`：三项定向模拟测试，纳入现有 test:docker。
+- `apps/server/prisma8-fresh-install.mjs`、`scripts/docker-db-role-b4-arguments.mjs`：根命令 `docker:db:runtime:prepare` 显式确认、固定实际集群、复用已安装双库目录；不进入默认启动或 ready 的真实操作链。新增参数用例待集中复验。

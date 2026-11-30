@@ -92,3 +92,11 @@ PR #258 已合入集成分支 `569bc45c2162eda28d8161011455d5810e6804fc`。B2 �
 启动以及每次现有业务事务的前后校验仍检查实际数据库、current_user、session_user、Schema、PG19、集群标识、marker 和读写模式；低权限模式额外要求运行角色具备 LOGIN 且没有 SUPERUSER、CREATEDB、CREATEROLE、REPLICATION、BYPASSRLS、INHERIT 或角色成员关系。此检查不替代已安装 ACL、实际多租户业务授权与越权拒绝验证，不承诺数据库 RLS。启动监听失败时关闭已创建应用资源。现有生产、正式发布、设备写入和 Docker 启用门禁保持。未修改实际数据库、登录属性、凭据、Compose 或服务状态，当前 NOLOGIN 不会因代码提交改变。
 
 优先完成本机业务代码、独立凭据准备及真实仓储验证，再进行 Keycloak 启动、React/Vue 登录与工程互通、统一 Docker 业务模式集成。严格物理灾备目录另作生产专项；禁止将其未通过状态改写为成功。本机实机验证和权限启用仍需明确批准。
+
+## 9. 独立运行角色凭据与登录准备
+
+新增 `docker:db:runtime:prepare` 受控执行入口，默认启动、ready 和普通只读命令均不调用。只有维护者明确授权对应本机集群角色变更后，才可提供 `--confirm-enable-local-runtime-logins`、实际 `--system-identifier`、已安装双库 isolation/scada-catalog/keycloak-plan/projection 四项原证据指纹执行。复用当前本机 Compose、严格原生契约和 B4 双库已安装状态读取，不要求历史恢复目标的物理目录通过，也不重建任何数据库。不得在未批准的原库、旧恢复、新恢复或生产环境执行。运行前停止 NestJS、Keycloak 并禁止并发管理员操作。
+
+两个角色分别生成 32 字节随机密码，先以禁止覆盖和文件刷新方式写入 Git 忽略的固定 `.local/docker-runtime/server-business-database.json` 与 `.local/docker-runtime/keycloak-business-database.json`。Windows 上须保持该目录由维护者账户保护，文件 mode 不能替代 NTFS 权限。Keycloak 文件中的 storageHash 仅关联当前 SCADA 工程契约，不代表 Keycloak Schema 指纹。两条固定 ALTER ROLE 使用生成的 SCRAM-SHA-256 验证器而非明文密码；不输出密码或验证器，不新增角色、ACL、成员关系或业务数据。复用同一事务级协调锁，检查实际集群、标记、双库无其他客户端及两角色属性、成员关系和跨库 CONNECT，两个 LOGIN 在同一事务提交或回滚，提交后用各自实际 TCP 连接只读检查角色与库，SCADA 另核对标记和集群；最后独立宿主核验。密码验证器及数据库日志仍须作为敏感材料管理。
+
+结果 LOCAL_RUNTIME_LOGINS_READY 仅表示此入口的登录准备和连接核验完成，不等同真实多租户仓储、Keycloak Schema 演进、正式准入或服务切换。提交后失败或提交结果未知时保留本机秘密文件和现场，不自动重试或覆盖。原 B4 安装状态入口仍是 NOLOGIN 历史阶段检查，不用于已启用登录状态。当前代码已接入，未执行真实角色变更；默认业务开关和原 Compose 保持不变。后续将新绑定接入实际业务联调及 Docker 服务。

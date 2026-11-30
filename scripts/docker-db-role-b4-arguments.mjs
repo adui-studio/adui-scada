@@ -110,6 +110,23 @@ export function parseB4PersistenceAction(args) {
       ),
     };
   }
+  if (args[0] === "--role-b4-runtime-login") {
+    const prefix = "--system-identifier=";
+    const system = args[2];
+    if (typeof system !== "string" || !system.startsWith(prefix) ||
+      !/^[1-9][0-9]{0,19}$/u.test(system.slice(prefix.length))) {
+      throw new Error("本机运行角色登录准备必须明确实际集群标识");
+    }
+    return {
+      action: "role-b4-runtime-login",
+      expectedSystemIdentifier: system.slice(prefix.length),
+      ...requireArgs(
+        args,
+        [args[0], "--confirm-enable-local-runtime-logins", system],
+        [isolation, scada, keycloak, projection],
+      ),
+    };
+  }
   if (args[0] === "--role-b4-status") {
     const phase =
       args[1] === "--phase=dual-installed"
