@@ -88,3 +88,13 @@ pnpm run docker:business:up --confirm-start-local-business
 ```
 
 默认业务访问地址：React https://127.0.0.1:18480，Vue https://127.0.0.1:18481，Keycloak https://127.0.0.1:18443。端口以根 .env 为准。业务启动只挂载独立 SCADA 凭据及公开 CA，Keycloak 使用独立角色；HTTP 不开放业务 API，双端 HTTPS 共用会话协议。既有 Keycloak Client adui-scada-bff 须经授权添加 React HTTPS 固定回调地址（默认 https://127.0.0.1:18480/api/v1/auth/oidc/callback），已有 Realm 不重新导入；真实活动主体及映射需预先准备。固定 React 回调，Vue 登录完成后回 React，访问 Vue 可复用同主机 Cookie。日常使用 `pnpm run docker:business:stop` 保留 PostgreSQL 和现有容器；当前业务启动不适用于已删除容器后的首次重建。独立凭据存在时旧管理身份演示启动会拒绝。当前仅候选实现，真实角色准备、业务容器、双端登录互通与正式准入仍未实测。
+
+## 本机业务集中联调
+
+完成独立角色准备并明确授权本机业务启动后，使用本节替代原 Vite 开发联调配置，不需要改写根 .env 或将管理连接字符串传给浏览器。以下操作均只针对当前已初始化的本机业务库。
+
+1. 使用 `pnpm run docker:business:up --confirm-start-local-business` 启动既有业务栈。在 Keycloak 管理界面审阅 adui-scada Realm 的 adui-scada-bff Client，补充当前 React HTTPS 固定回调；确认一个普通测试用户并取得其实际 UUID。
+2. 使用 `pnpm run docker:business:identity --tenant mvp-test --subject mvp-engineer --keycloak-sub 实际用户UUID` 预览本机测试主体映射。上述租户和主体为示例，替换为维护者审阅的标识；明确批准新增映射时才追加 `--apply --confirm-lab adui_scada`。不授予工程 ACL、不修改既有映射。
+3. 保持系统根证书可信（Windows PowerShell 可设置 `$env:NODE_USE_SYSTEM_CA = "1"`）。运行 `pnpm run docker:business:browser` 使用现有测试工程完成真实登录及双端 Studio 检查；对于空业务库，经明确批准可运行 `pnpm run docker:business:browser --confirm-lab adui_scada`，在隔离浏览器内手工登录后创建一份专用测试工程、Vue 追加第二版、React 回读并复用现有双端 Studio 验证。测试数据保留，不自动删除或发布。
+
+这些命令尚未在真实本机业务环境执行；正式发布、生产准入及设备控制不在本次入口的授权范围。

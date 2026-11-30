@@ -2237,3 +2237,10 @@ D5b8a 的静态代码检视不等于生产门禁安全评审完成；Issue #126 
 - `apps/server/src/config/oidc-startup.config.ts`、`main.ts`、`app.module.ts`、`health/docker-business-readiness.controller.ts`：正式业务 OIDC 根模块、固定公开 CA 与内部就绪。
 - `deploy/docker/compose.business.yaml`、`nginx.business.conf`：替换原管理挂载，仅 HTTPS 开放现有 API；Realm 模板补充精确 Docker 回调，不改既有 Realm。
 - `scripts/docker-stack.mjs`、`docker-web-https-smoke.mjs`：统一 docker:business:up/stop，复用旧 Docker 探针并区分演示与业务未登录契约。
+
+### MVP Docker 业务联调入口
+
+- `scripts/docker-business-host.mjs`：已验证根配置的 Docker 发布地址与管理端身份绑定目标解析，三项定向测试纳入 test:docker。
+- `scripts/docker-stack.mjs`：共用实际 Docker 地址，独立身份维护入口复用严格本机数据库核验和运行角色绑定。
+- `scripts/oidc-lab-identity.mjs`：docker:business:identity 复用既有预绑定与显式提交入口，增加实际集群参数，不改变运行角色授权。
+- `scripts/test-project-browser-oidc.mjs`：docker:business:browser 复用原双端 Studio 验证；明确确认时额外执行一份专用工程的真实跨端 HTTP 版本往返。

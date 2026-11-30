@@ -5832,3 +5832,7 @@ E-192 最小诊断候选保留既有严格对象图、SQL、指纹、ACL 及成�
 ### 2026-11-30 · Docker 本机低权限业务装配
 
 协作环境 Node.js 22.16.0 使用 Type Stripping，完整复制并以 git hash-object 确认两个模块与远端 Git Blob 64b8eeb9848168dc72312ce9a2da4acb50e7b002、7e4a166654f071ec5ea9e1e1f80112495ad801db 一致。另行编写并实际执行 4/4 定向 Node 测试，零失败零跳过，覆盖业务模式冲突、容器固定低权限 URL、身份/角色属性/标记及集群漂移、既有只读与宿主模式保持。此为两个完整模块的局部独立测试，并非完整仓库 test:docker 或 Prisma/NestJS 编译。已新增仓库绑定及业务启动模拟用例，尚未执行。环境无 pnpm、Vite+、Docker，GitHub DNS 不可用；真实 Compose 合并、Nginx、Keycloak 及 NestJS 尚未启动。未执行实际角色准备、业务写入、身份映射、既有 Realm 回调配置或服务切换。
+
+### 2026-11-30 · Docker 业务联调地址与身份目标
+
+协作环境 Node.js 22.16.0 对新增完整 `scripts/docker-business-host.mjs` 与 `scripts/docker-business-host.cases.mjs` 实际运行 node --test：3/3、零失败零跳过。Git Blob 分别为 cf039e82f7ac88c8e995bdd56dc51064bf052d25 与 3bc22b3443de19ca99dc0da32448226fd2a019ec，均与本地实测文件一致。覆盖 Docker 自定义/默认端口、拒绝冲突与非法端口、独立运行绑定与管理凭据/集群/存储标记漂移拒绝。新增身份事务集群断言、现有脚本接线和根命令静态校验尚未在完整仓库执行；当前容器无法解析 GitHub 域名、无固定 pnpm/Vite+/Docker，未运行真实数据库、业务容器、Keycloak 或浏览器。专用工程往返仅在明确确认时产生一份测试工程和第二版，使用现有已审阅的 API 夹具；不视为编辑器 UI 保存或发布验收。真实角色、身份与业务数据尚未变更，保持 PR Draft，后续一次本机集中执行。

@@ -114,3 +114,9 @@ PR #258 已合入集成分支 `569bc45c2162eda28d8161011455d5810e6804fc`。B2 �
 NestJS 显式 docker-business 模式只构造 adui_scada_runtime 容器内连接，复用原生事务校验和正式 OIDC 根模块；健康接口仅容器回环读取数据库身份及 Discovery。Docker 业务覆盖通过相同挂载目标替换管理文件，单独只读挂载公开 CA；固定公开 Issuer、两个 Web HTTPS Origin、BFF Client 和事务加密密钥。React/Vue 共用 Nginx 业务模板，HTTP 不开放 /api/v1/，HTTPS 保持同源 API、禁止记录授权码回调 URL，不新增前端 Token 或设备写入。固定 React HTTPS 为回调，保持现有同主机 Cookie 共享协议；Vue 发起登录后回到 React，打开 Vue 即可共享会话，未新增跨 Origin 动态回调协议。
 
 新 Realm 模板登记默认 React 开发及 Docker HTTPS 两个精确回调。既有 Realm 不重新导入、不自动修改：实际业务登录前须由维护者通过 Keycloak 管理界面为 adui-scada-bff 添加当前 React HTTPS 的固定回调（默认 https://127.0.0.1:18480/api/v1/auth/oidc/callback），并使用已审阅的活动主体及映射。成功启动仅表示运行连接、Discovery/JWKS 与未登录拒绝契约通过；不等同实际用户登录、工程跨端互通、正式发布或生产准入。协作环境两份完整连接边界模块的四项独立定向 Node 用例通过，实际 Docker/Prisma/NestJS 联调仍待集中验收。
+
+## 12. 真实双端联调复用
+
+Docker 模式不再借用 Vite 开发端口或要求向根 .env 写入管理连接字符串。业务身份入口 `docker:business:identity` 只在实际原库严格核验与独立运行绑定匹配后，由既有管理工具读取本机凭据并在事务内检查集群标识；预览与显式 apply 语义不变，禁止覆盖已有映射、重新激活主体或隐式授予 ACL。既有 Realm Client 的 React HTTPS 固定回调及实际普通用户 UUID 仍须经维护者审阅，不自动创建 Keycloak 用户或重新导入 Realm。
+
+业务浏览器入口 `docker:business:browser` 使用 Docker 根配置的两个 HTTPS Origin，复用手工真实登录、双框架工程管理与 Studio 载入检查，默认只读工程；附加 `--confirm-lab adui_scada` 后，仅创建一份随机专用测试工程，复用已存在的 CAS HTTP 夹具完成 React 创建、Vue 追加第二版、React 回读两版与摘要一致性。测试工程保留，不删除其他数据；不得将 HTTP 版本往返描述为编辑器保存或真实发布验收。此入口不加载管理凭据，不启动容器或修改角色。一次集中启动、登录、双端联调之后再关闭 MVP 实机验收。

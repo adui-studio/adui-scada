@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -56,6 +57,12 @@ const PAGE_ERROR_TYPES = new Map([
 ]);
 
 const SAFE_FAILURES = new Set([
+  "Docker 业务浏览器仅支持只读或明确确认的一份专用工程往返",
+  "本机 Docker 业务端口与固定数据库边界不一致",
+  "Vue 专用工程追加失败",
+  "Vue 专用工程修订号异常",
+  "React 首版回读发生变化",
+  "React 与 Vue 第二版摘要不一致",
   "工程浏览器测试仅允许本机 Keycloak 隔离 Realm",
   "工程浏览器测试必须明确使用本机隔离数据库",
   "工程浏览器测试拒绝非本机隔离数据库目标",
@@ -175,13 +182,17 @@ export function resolveProjectBrowserLab(env) {
   ) {
     throw new Error("工程浏览器测试拒绝非本机隔离数据库目标");
   }
+  requireBrowserTrust(env);
+  return origins;
+}
+
+function requireBrowserTrust(env) {
   if (env.NODE_EXTRA_CA_CERTS !== undefined && !existsSync(env.NODE_EXTRA_CA_CERTS)) {
     throw new Error("配置的 Node.js 本机根证书无法读取");
   }
   if (!env.NODE_EXTRA_CA_CERTS && env.NODE_USE_SYSTEM_CA !== "1") {
     throw new Error("请预先设置 NODE_EXTRA_CA_CERTS 或 NODE_USE_SYSTEM_CA=1，保持 TLS 校验");
   }
-  return origins;
 }
 
 function browserExecutable() {
@@ -1511,10 +1522,48 @@ async function verifyStudio(session, origin, name, requireMultiPage) {
   );
 }
 
+/** 一份随机专用工程，经 React 创建、Vue 追加，再回 React 核对持久化版本。 */
+async function verifyDockerBusinessRoundTrip(session, origins) {
+  const { createCasProjectInPage, readCasProjectInPage, appendCasVersionInPage } =
+    await import("./test-oidc-dual-cas.mjs");
+  const projectId = "b34-oidc-cas-" + randomUUID();
+  assert.equal(await session.evaluate(createCasProjectInPage, origins[0], projectId), true);
+  const first = await session.evaluate(readCasProjectInPage, origins[0], projectId, 1);
+  await session.send("Page.navigate", { url: origins[1] + "/" });
+  await waitFor(() => session.evaluate(authenticatedInPage, origins[1]), "Vue 共享会话");
+  const saved = await session.evaluate(appendCasVersionInPage, origins[1], projectId, 1);
+  assert.equal(saved.status, 201, "Vue 专用工程追加失败");
+  assert.equal(saved.revision, 2, "Vue 专用工程修订号异常");
+  await session.send("Page.navigate", { url: origins[0] + "/" });
+  await waitFor(() => session.evaluate(authenticatedInPage, origins[0]), "React 共享会话");
+  const firstRead = await session.evaluate(readCasProjectInPage, origins[0], projectId, 1);
+  const secondRead = await session.evaluate(readCasProjectInPage, origins[0], projectId, 2);
+  assert.deepEqual(firstRead, first, "React 首版回读发生变化");
+  assert.equal(secondRead.contentHash, saved.contentHash, "React 与 Vue 第二版摘要不一致");
+  process.stdout.write("真实双端工程往返通过：React 创建、Vue 追加、React 回读两版；保留一份专用测试工程。\n");
+}
+
 async function run() {
-  if (existsSync(ROOT_ENV)) loadEnvFile(ROOT_ENV);
-  const mode = resolveProjectBrowserMode(process.argv.slice(2), process.env);
-  const origins = resolveProjectBrowserLab(process.env);
+  const parameters = process.argv.slice(2);
+  const dockerBusiness = parameters[0] === "--docker-business";
+  let origins;
+  let mode;
+  let prepareProject = false;
+  if (dockerBusiness) {
+    prepareProject =
+      parameters.length === 3 && parameters[1] === "--confirm-lab" && parameters[2] === "adui_scada";
+    if (parameters.length !== 1 && !prepareProject) {
+      throw new Error("Docker 业务浏览器仅支持只读或明确确认的一份专用工程往返");
+    }
+    requireBrowserTrust(process.env);
+    const { readDockerBusinessHost } = await import("./docker-stack.mjs");
+    origins = readDockerBusinessHost(readFileSync(ROOT_ENV, "utf8")).origins;
+    mode = resolveProjectBrowserMode([], process.env);
+  } else {
+    if (existsSync(ROOT_ENV)) loadEnvFile(ROOT_ENV);
+    mode = resolveProjectBrowserMode(parameters, process.env);
+    origins = resolveProjectBrowserLab(process.env);
+  }
   const executable = browserExecutable();
   if (!executable) throw new Error("未找到本机 Chrome/Edge 浏览器");
   for (const origin of origins) {
@@ -1558,6 +1607,7 @@ async function run() {
       "真实 OIDC 登录",
       180000,
     );
+    if (prepareProject) await verifyDockerBusinessRoundTrip(session, origins);
     if (mode.prepareMultiPage) {
       const result = await session.evaluate(prepareAuthorizedMultiPageInPage, origins[0]);
       process.stdout.write(
@@ -1611,7 +1661,9 @@ async function run() {
           ? "双框架标签页重新可见只读复核专项通过；工程写入已在浏览器阻断，Lab ACL 未修改。\n"
           : mode.simulateSaveTiming
             ? "双框架延迟保存拒绝与重复提交专项通过；版本 POST 已在浏览器阻断，Lab 工程与 ACL 未修改。\n"
-            : "双框架 OIDC 工程管理专项通过；服务端工程未新增、未覆盖、未发布。\n",
+            : prepareProject
+              ? "双框架 OIDC 工程管理与专用工程往返通过；仅保留一份新测试工程，未修改其他工程或发布。\n"
+              : "双框架 OIDC 工程管理专项通过；服务端工程未新增、未覆盖、未发布。\n",
     );
   } finally {
     session?.socket.close();

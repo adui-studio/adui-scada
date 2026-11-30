@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import { lstatSync, readFileSync, writeFileSync } from "node:fs";
 import { X509Certificate } from "node:crypto";
 import { readLocalCa } from "./docker-web-https-smoke.mjs";
+import { resolveDockerBusinessHost, resolveDockerBusinessIdentityTarget } from "./docker-business-host.mjs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { validateLabSecrets } from "./prepare-oidc-lab.mjs";
@@ -234,6 +235,20 @@ export function validateDockerEnv(text) {
     }
   }
   return true;
+}
+
+/** 双端浏览器及管理工具共用实际 Docker 发布地址，不读取 Vite 开发配置。 */
+export function readDockerBusinessHost(envText) {
+  validateDockerEnv(envText);
+  return resolveDockerBusinessHost(parseDockerEnv(envText));
+}
+
+/** 仅显式身份维护工具使用实际管理凭据，运行服务和浏览器不调用此入口。 */
+export function readDockerBusinessIdentityTarget(envText) {
+  const host = readDockerBusinessHost(envText);
+  const database = verifyDockerDatabase();
+  const binding = parseDockerDatabaseBinding(readServerBusinessBinding(), freshStorageHash);
+  return resolveDockerBusinessIdentityTarget(host, database, binding);
 }
 
 /** 仅从通过既有安全校验的根环境文件读取固定公开 Issuer 端口。 */
