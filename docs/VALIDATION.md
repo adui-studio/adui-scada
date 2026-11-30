@@ -5824,3 +5824,7 @@ E-192 最小诊断候选保留既有严格对象图、SQL、指纹、ACL 及成�
 ### 2026-11-30 · 独立运行角色登录准备代码
 
 协作环境 Node.js 22.16.0 实际执行新增 `scripts/docker-db-runtime-login.mjs` 的语法检查和完整 `scripts/docker-db-runtime-login.cases.mjs`，3/3 通过，零失败零跳过。两文件 Blob 分别为 3bdfd50a5cd3e5fea2b7f7106bc5242e8f595005、1ca28d43ecff24b1ec5a3545f776b50aa9008f0d，与实测本地一致。覆盖两个随机凭据分别写入、只在提交后连接、不回显密码、重复文件拒绝、未确认/安装证据失败不写文件，以及第二个角色变更失败时模拟整体回滚。既有两组运行边界与凭据绑定 20/20 亦通过。模拟不证明实际 SCRAM 验证器兼容、SQL 命令标签、真实事务或数据库登录成功；新入口与参数测试、固定 Prisma/NestJS 依赖、Vite+ 及真实 PostgreSQL/Docker 尚未运行。当前不安排无关人工回归，不执行真实 LOGIN、DML/DDL、重建恢复或服务切换。正式角色准备须另行明确授权。
+
+### 2026-11-30 · MVP 业务仓储回滚与 Keycloak 独立启动候选
+
+协作环境实际 Node.js 22.16.0 对新 `apps/server/prisma8-business-smoke.mjs` 执行 node --check，退出 0，Git Blob 8d92888a97b8f4f5d5b06a5e23c3dd15de1b20cc 与 GitHub Blob 一致；真实执行缺少确认、非法主体标识和生产环境三组参数反例，均返回 LOCAL_RUNTIME_BUSINESS_SMOKE_FAILED/PARAMETERS、退出 1，未加载数据库依赖。未执行成功路径、固定 SDK、实际业务事务、完整 Vite+ 或 Docker。新增 Keycloak 仅启动既有低权限服务的定向模拟用例，尚未执行；Compose 解析和实际 PostgreSQL/Keycloak 启动未验证。仓储烟测仅在真实原生事务内共享连接执行实际仓储，不是每项业务独立提交、HTTP 或并发测试；只有实际执行后才可能取得回滚/越权证据。保留真实权限启用及服务切换授权边界。

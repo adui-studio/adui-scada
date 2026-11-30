@@ -74,3 +74,7 @@ if ($LASTEXITCODE -ne 0) { throw "Keycloak 只读验收失败，保留现场" }
 ```
 
 宿主访问 https://127.0.0.1:18443/realms/adui-scada，端口复用根 SCADA_LAB_KEYCLOAK_PORT；服务端容器固定连接 keycloak:8443，HTTP Host 与 TLS 证书身份仍匹配公开 Issuer（127.0.0.1）。仅以 mkcert 公开根证书为受控信任锚，规范化证书后经标准输入传递给两个一次性探针，不安装或修改系统 CA、不读取任何私钥、Client Secret、Cookie 或数据库凭据。两个视角各 GET 固定 Discovery 和 JWKS 路径，禁止重定向、固定 8 秒请求期限、256 KiB 响应上限；必须匹配公开 Issuer、授权/Token/JWKS 端点及 Authorization Code、PKCE S256、RS256、client_secret_basic 等能力。真实 RSA 公钥解析、至少 2048 位、重复 kid 和私钥字段拒绝，排序无关的签名公钥集合摘要必须一致。诊断按宿主/容器及 Discovery/JWKS 阶段脱敏，不输出原文。该命令不启动或清理任何容器，不启动 OIDC 模块，不连接业务数据库；不属于默认 ready 的真实联调链。当前同一叶证书在本机服务间复用，不能把本机 TLS/公钥一致性探针视为生产服务独立身份认证或 ID Token 验签。新镜像的真实 Windows 联调待验收。
+
+## 本机低权限业务联调候选
+
+独立角色凭据准备成功并经维护者明确授权后，可使用 `pnpm run docker:keycloak:business --confirm-start-local-keycloak` 启动既有 Keycloak 的低权限模式；该入口复用当前本机 PostgreSQL、镜像和证书，不拉取新镜像、不启动 NestJS、不重新导入 Realm。现有 Docker 管理账号演示入口保持原配置，切换后不要再用旧 docker:up 回切。业务仓储回滚验证使用 `pnpm run docker:db:runtime:smoke --confirm-rollback-business-smoke --tenant=实际测试租户 --subject=实际测试主体`，需已构建服务端且使用经审阅的活动主体；不自动创建身份或提交业务数据。上述命令均为本机专项授权入口，不属于默认 ready 或日常开发回归。本机真实角色准备、Keycloak 启动及业务联调尚未执行。

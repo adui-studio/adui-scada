@@ -100,3 +100,9 @@ PR #258 已合入集成分支 `569bc45c2162eda28d8161011455d5810e6804fc`。B2 �
 两个角色分别生成 32 字节随机密码，先以禁止覆盖和文件刷新方式写入 Git 忽略的固定 `.local/docker-runtime/server-business-database.json` 与 `.local/docker-runtime/keycloak-business-database.json`。Windows 上须保持该目录由维护者账户保护，文件 mode 不能替代 NTFS 权限。Keycloak 文件中的 storageHash 仅关联当前 SCADA 工程契约，不代表 Keycloak Schema 指纹。两条固定 ALTER ROLE 使用生成的 SCRAM-SHA-256 验证器而非明文密码；不输出密码或验证器，不新增角色、ACL、成员关系或业务数据。复用同一事务级协调锁，检查实际集群、标记、双库无其他客户端及两角色属性、成员关系和跨库 CONNECT，两个 LOGIN 在同一事务提交或回滚，提交后用各自实际 TCP 连接只读检查角色与库，SCADA 另核对标记和集群；最后独立宿主核验。密码验证器及数据库日志仍须作为敏感材料管理。
 
 结果 LOCAL_RUNTIME_LOGINS_READY 仅表示此入口的登录准备和连接核验完成，不等同真实多租户仓储、Keycloak Schema 演进、正式准入或服务切换。提交后失败或提交结果未知时保留本机秘密文件和现场，不自动重试或覆盖。原 B4 安装状态入口仍是 NOLOGIN 历史阶段检查，不用于已启用登录状态。当前代码已接入，未执行真实角色变更；默认业务开关和原 Compose 保持不变。后续将新绑定接入实际业务联调及 Docker 服务。
+
+## 10. 本机业务仓储与 Keycloak 联调入口
+
+新增 `docker:db:runtime:smoke`。在明确授权的本机低权限角色已经启用、NestJS 已构建、维护者已经审阅活动测试主体后，参数为 `--confirm-rollback-business-smoke --tenant=实际租户 --subject=实际主体`。复用实际 Prisma8Service、原生工程版本仓储及会话仓储；使用随机工程 ID，在同一真实写事务中创建工程、追加和读取两版历史、检查过期修订冲突、其他主体及其他租户访问拒绝、Cookie/CSRF 与会话撤销。仓储共享该回滚事务的连接，不测试每个 HTTP 操作独立提交；主动抛出固定异常触发回滚，再用独立事务检查本次工程、版本、授权、审计、发布初态和会话均不存在。既有主体仅供读取/授权，不修改其数据。不创建身份，不启用网络 OIDC，不启动后台清理，不触碰发布/设备控制，不输出凭据或业务正文。真实运行必须单独授权，当前仅新增入口。
+
+新增 `docker:keycloak:business --confirm-start-local-keycloak`。复用本机 Docker、严格业务契约及独立 Keycloak 凭据，检查实际集群、凭据非管理密码、唯一停止的既有 Keycloak 容器及当前本地镜像 ID；仅通过业务 Compose 覆盖启动 Keycloak，不启动其他服务、不拉取新镜像、不执行 Realm 导入，Schema 参数固定 validate/initialize-empty=false/auto-create-missing-indexes=false。密码仅经子进程环境注入（本机 Docker 管理者可见容器环境），不进入命令行或报告。启动命令成功不代表 Schema 演进、Discovery、用户登录或业务准入已通过。原 docker:up 保持原演示配置，已启用独立运行角色后不得用旧入口回切 Keycloak，完整业务容器入口将在双端联调后统一。未经明确授权不执行本机启动和数据库写入。

@@ -144,6 +144,8 @@
     "docker:db:role:b4:apply": "node apps/server/prisma8-fresh-install.mjs --role-b4-apply",
     "docker:db:role:b4:status": "node apps/server/prisma8-fresh-install.mjs --role-b4-status",
     "docker:db:runtime:prepare": "node apps/server/prisma8-fresh-install.mjs --role-b4-runtime-login",
+    "docker:db:runtime:smoke": "node apps/server/prisma8-business-smoke.mjs",
+    "docker:keycloak:business": "node scripts/docker-stack.mjs keycloak-business",
     "docker:db:role:keycloak:apply": "node apps/server/prisma8-fresh-install.mjs --role-keycloak-apply",
     "docker:db:role:b4:lock-probe": "node apps/server/prisma8-fresh-install.mjs --role-b4-lock-probe",
     "docker:db:role:b4:fixture:preflight": "node apps/server/prisma8-fresh-install.mjs --role-b4-fixture-preflight",

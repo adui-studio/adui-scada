@@ -1,0 +1,12 @@
+# 本机低权限 Keycloak 业务模式，只由显式授权启动入口使用。
+# 不导入 Realm，不自动初始化或迁移已安装 Schema。
+services:
+  keycloak:
+    command:
+      - start-dev
+      - --spi-connections-jpa--quarkus--migration-strategy=validate
+      - --spi-connections-jpa--quarkus--initialize-empty=false
+      - --spi-connections-jpa--quarkus--auto-create-missing-indexes=false
+    environment:
+      KC_DB_USERNAME: adui_scada_keycloak_runtime
+      KC_DB_PASSWORD: "${SCADA_KEYCLOAK_RUNTIME_PASSWORD:?缺少独立 Keycloak 运行角色凭据}"

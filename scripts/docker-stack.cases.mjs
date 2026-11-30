@@ -674,3 +674,44 @@ void describe("ADui SCADA 全新单项目 Docker 安全测试", () => {
     assert.ok(source.includes("jdbc:postgresql://postgres:5432/adui_scada_keycloak"));
   });
 });
+
+void it("本机业务 Keycloak 仅使用独立角色绑定和已停止镜像，不启动其他服务", () => {
+  const id = "a".repeat(64);
+  const image = "sha256:" + "b".repeat(64);
+  const password = "c".repeat(43);
+  const calls = [];
+  const run = (args, _showOutput, _input, _timeout, secret) => {
+    calls.push({ args, secret });
+    if (args[0] === "ps") return { status: 0, stdout: args.includes("label=com.docker.compose.service=keycloak") ? id : "" };
+    if (args[0] === "container" && args[1] === "inspect") {
+      return {
+        status: 0,
+        stdout: args.includes("{{.Image}}") ? image : JSON.stringify([
+          id, "exited", false, false, false, "quay.io/keycloak/keycloak:latest",
+          { "com.docker.compose.project": "adui-scada", "com.docker.compose.service": "keycloak" },
+          "no",
+        ]),
+      };
+    }
+    if (args[0] === "image") return { status: 0, stdout: image };
+    return { status: 0, stdout: "" };
+  };
+  const start = (confirmation, binding) =>
+    manageDockerStack(
+      "keycloak-business", env, run, () => probeInput, undefined, undefined, undefined,
+      confirmation, () => JSON.stringify(binding),
+    );
+  const confirmation = ["--confirm-start-local-keycloak"];
+  assert.throws(() => start([], probeInput), /需要单独明确确认/u);
+  assert.equal(calls.length, 0);
+  assert.throws(() => start(confirmation, probeInput), /低权限 Keycloak 启动失败/u);
+  assert.equal(calls.some(({ args }) => args.includes("up")), false);
+  assert.match(start(confirmation, { ...probeInput, password }), /容器启动命令成功/u);
+  const up = calls.filter(({ args }) => args.includes("up"));
+  assert.equal(up.length, 1);
+  assert.equal(up[0].secret, password);
+  assert.equal(up[0].args.at(-1), "keycloak");
+  assert.ok(up[0].args.includes("--no-deps"));
+  assert.ok(up[0].args.includes("deploy/docker/compose.business-keycloak.yaml"));
+  assert.equal(calls.some(({ args }) => args.join(" ").includes(password)), false);
+});

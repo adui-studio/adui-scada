@@ -2224,3 +2224,9 @@ D5b8a 的静态代码检视不等于生产门禁安全评审完成；Issue #126 
 - `scripts/docker-db-runtime-login.mjs`：两个独立随机凭据、固定秘密文件、不覆盖、固定角色 SCRAM 登录事务与独立连接只读核验；无授权扩展和服务切换。
 - `scripts/docker-db-runtime-login.cases.mjs`：三项定向模拟测试，纳入现有 test:docker。
 - `apps/server/prisma8-fresh-install.mjs`、`scripts/docker-db-role-b4-arguments.mjs`：根命令 `docker:db:runtime:prepare` 显式确认、固定实际集群、复用已安装双库目录；不进入默认启动或 ready 的真实操作链。新增参数用例待集中复验。
+
+### MVP 低权限业务联调
+
+- `apps/server/prisma8-business-smoke.mjs`：根命令 `docker:db:runtime:smoke`，使用真实构建产物和已授权活动测试主体，在同一低权限事务验证工程/版本/会话，主动回滚后独立核查残留。
+- `deploy/docker/compose.business-keycloak.yaml`：仅覆盖 Keycloak 的独立数据库角色与正常 Schema 校验策略。
+- `scripts/docker-stack.mjs`：新增根 `docker:keycloak:business` 显式启动动作，独立凭据和既有停止容器、本地镜像身份校验，不启动其他服务；默认演示仍不切换。
