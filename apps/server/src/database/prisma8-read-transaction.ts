@@ -24,7 +24,12 @@ async function verifyReadBoundary(
         current_setting('transaction_read_only') AS "readOnly",
         current_setting('default_transaction_read_only') AS "defaultReadOnly",
         pg_catalog.pg_is_in_recovery()::text AS recovery,
-        current_setting('transaction_isolation') AS isolation`
+        current_setting('transaction_isolation') AS isolation,
+        (EXISTS (SELECT 1 FROM pg_catalog.pg_roles r WHERE r.rolname = current_user
+            AND r.rolcanlogin AND NOT (r.rolsuper OR r.rolcreatedb OR r.rolcreaterole
+              OR r.rolreplication OR r.rolbypassrls OR r.rolinherit)
+            AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_auth_members m
+              WHERE r.oid IN (m.roleid, m.member, m.grantor))))::text AS "roleHardened"`
         .returnsRow({
           database: "pg/text@1",
           role: "pg/text@1",
@@ -37,6 +42,7 @@ async function verifyReadBoundary(
           defaultReadOnly: "pg/text@1",
           recovery: "pg/text@1",
           isolation: "pg/text@1",
+          roleHardened: "pg/text@1",
         })
         .build(),
     )
@@ -45,7 +51,11 @@ async function verifyReadBoundary(
     throw new Error("Prisma 8 业务查询事务隔离边界不一致");
   }
   requirePrisma8RuntimeIdentity(
-    rows.map((row) => ({ ...row, recovery: row.recovery !== "false" })),
+    rows.map((row) => ({
+      ...row,
+      recovery: row.recovery !== "false",
+      roleHardened: row.roleHardened === "true",
+    })),
     config,
     storageHash,
   );

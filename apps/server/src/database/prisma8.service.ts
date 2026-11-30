@@ -34,7 +34,12 @@ const identitySql = `SELECT current_database()::text AS database,
   (SELECT core_hash::text FROM prisma_contract.marker WHERE space = 'app') AS "storageHash",
   current_setting('transaction_read_only') AS "readOnly",
   current_setting('default_transaction_read_only') AS "defaultReadOnly",
-  pg_catalog.pg_is_in_recovery() AS recovery`;
+  pg_catalog.pg_is_in_recovery() AS recovery,
+  EXISTS (SELECT 1 FROM pg_catalog.pg_roles r WHERE r.rolname = current_user
+    AND r.rolcanlogin AND NOT (r.rolsuper OR r.rolcreatedb OR r.rolcreaterole
+      OR r.rolreplication OR r.rolbypassrls OR r.rolinherit)
+    AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_auth_members m
+      WHERE r.oid IN (m.roleid, m.member, m.grantor))) AS "roleHardened"`;
 
 /** 由 Nest 持有一个连接池，原生契约标记及只读探针成功后才开放客户端。 */
 function createRuntime(config: Prisma8RuntimeConfig): Prisma8RuntimePort<Prisma8Client> {

@@ -2210,3 +2210,11 @@ D5b8a 的静态代码检视不等于生产门禁安全评审完成；Issue #126 
 
 - `scripts/docker-db-role-b4-restore-contract.mjs`：E-192 在原严格逻辑图不匹配时分别复验两侧 Keycloak 查询计划，再通过既有失败消息输出六类对象数量、完整图、名称及父依赖的脱敏多重集合差异计数。保持原指纹、SQL、严格拒绝和成功路径，不新增 CLI 或写入操作。
 - `scripts/docker-db-role-b4-restore-contract.cases.mjs`：契约专项由 6 增至 9 项，新增 TOAST 数量、等数量名称与依赖差异、复验漂移及脱敏/拒绝断言。根 test:docker 已包含此文件。
+
+### MVP 本机低权限业务连接
+
+- `apps/server/src/database/prisma8-runtime-boundary.ts`：新增 local-business 传输类型、固定低权限账号及显式集群绑定，保留旧三种连接限制。
+- `apps/server/src/database/docker-readonly-config.ts`：复用绑定解析，新增本机低权限模式校验与独立秘密文件读取。
+- `apps/server/src/database/prisma8.service.ts`、`prisma8-read-transaction.ts`：启动及现有事务边界增加角色属性检查，不修改业务仓储 SQL。
+- `apps/server/src/database/prisma8-database.module.ts`、`apps/server/src/main.ts`：接入显式本机低权限模式与启动失败关闭，复用原生 OIDC 业务根模块。
+- 根 `.env.example`、`scripts/check-env-config.mjs`：新增默认关闭的 SCADA_DATABASE_RUNTIME_ENABLED；既有 `prisma8-provider.cases.mjs` 与 `docker-runtime-binding.cases.mjs` 补四项定向用例。

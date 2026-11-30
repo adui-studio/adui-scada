@@ -1,6 +1,6 @@
 # Docker 原生业务连接安全评审
 
-- 状态：A 与 B1 真实验收通过并合并；B2 角色事务代码候选，实际创建及 C、D 未实施
+- 状态：双库角色目录已安装；本机低权限业务连接代码已接入，真实运行角色登录、仓储联调及 C/D 正式容器模式未验收
 - 日期：2026-11-28
 - 前置：[ADR-0073](../adr/0073-prisma8-fresh-install.md)、[ADR-0066](../adr/0066-single-local-compose-project.md)、[ADR-0065](../adr/0065-oidc-bff-and-project-api.md)
 - 关联：FR-001、FR-008、FR-013、FR-014、NFR-006
@@ -10,13 +10,14 @@
 
 维护者真实 Windows Docker 原生临时表事务已经通过：提交、主动回滚恢复原值、同一后端、临时表清理及连接关闭；没有写入正式业务表。常驻只读、Discovery/JWKS 和七服务回归退出码 0。详见 [验收记录](../VALIDATION.md)。
 
-当前代码有三条连接边界：
+当前代码有四条连接边界：
 
 | 连接             | 目标                       | 当前限制                                     |
 | ---------------- | -------------------------- | -------------------------------------------- |
 | 宿主原生连接     | 127.0.0.1:15432/adui_scada | 固定非生产连接入口                           |
 | 容器常驻连接     | postgres:5432/adui_scada   | docker-readonly、严格只读、无 OIDC/工程 API  |
 | 容器独立临时事务 | postgres:5432/adui_scada   | docker-transaction-probe、显式确认、单连接池 |
+| 本机低权限业务   | 127.0.0.1:15432/adui_scada | local-business、显式启用、固定独立运行角色    |
 
 [Compose](../../deploy/docker/compose.yaml) 将 PostgreSQL POSTGRES_USER 与 Keycloak KC_DB_USERNAME 都设置为 adui_scada，并使用同一随机数据库密码。Keycloak 独立逻辑库的初始 SQL 仅创建数据库。固定原生运行时边界同样要求当前角色、会话角色均为 adui_scada。当前角色及两个数据库的实际所有权、角色属性、有效权限和 PUBLIC 权限尚未通过本次真实目录核验；配置中的共享身份不是数据库级最小权限证据。default_transaction_read_only 是连接模式，不等于角色无写权限。
 
@@ -83,3 +84,11 @@
 PR #258 已合入集成分支 `569bc45c2162eda28d8161011455d5810e6804fc`。B2 候选实现复用 B1 八条固定 SQL，在独立 SERIALIZABLE READ WRITE 事务中获取固定事务级 advisory lock，前后重验同一业务库目录、集群、会话身份及读写模式。仅允许两个既定 NOLOGIN/NOSUPERUSER/无密码角色及原预览启动读权；验证角色属性、成员和配置不存在、无非预期所有权/跨库依赖、十项直接 ACL（包含五个列权限）、有效表/列/序列/Schema/数据库 CREATE 边界，并以 SET LOCAL ROLE 执行固定启动读取探针，再恢复管理身份。明确保留 PUBLIC CONNECT，两个候选角色仍可获得跨库有效 CONNECT，尚未完成隔离或正式 LOGIN 准入；Keycloak 对象所有权、完整权限及业务写入授权仍待专项。事务演练执行真实目录 DDL 和 GRANT 但 ROLLBACK，随后重新严格结构、注释与双库只读核查确认两角色不存在；独立创建模式只有精确确认参数才可 COMMIT，提交后重验相同基线和实际角色属性/ACL。提交结果未知、关闭失败、后置失败均拒绝成功，不自动重试、删除角色、清理容器或卷。没有业务 DML、现有角色密码或服务绑定修改；不启用 OIDC、发布或正式运行身份。事务级锁仅协调同一执行器，不替代对外部并发管理员变更的控制；实际操作前禁止并发权限维护。
 
 详见 [角色准备预览与事务门禁](docker-native-role-bootstrap-plan.md)。当前仅安排回滚演练和只读状态核查，正式提交另行授权。
+
+## 8. 本机 MVP 低权限业务连接
+
+新增根环境开关 `SCADA_DATABASE_RUNTIME_ENABLED=false`，默认不变。仅在非生产、回环监听、OIDC 启用且无模拟/容器只读模式时允许显式开启；复用现有 OIDC 根模块和唯一 Prisma8Service，不新增 ORM 或连接池。独立秘密文件为 `.local/docker-runtime/server-business-database.json`（现有 Git 忽略目录），沿用 password、systemIdentifier、storageHash 三字段格式；使用独立运行角色的随机凭据、实际集群标识和生成 Contract 的存储哈希。绑定由后续明确授权的本机运行角色准备过程产生，不能复制管理身份的密码或填入虚构值。只构造 adui_scada_runtime 到固定回环库的 URL，失败不回退管理连接。已有开发管理连接、容器只读和临时探针模式保持原行为。
+
+启动以及每次现有业务事务的前后校验仍检查实际数据库、current_user、session_user、Schema、PG19、集群标识、marker 和读写模式；低权限模式额外要求运行角色具备 LOGIN 且没有 SUPERUSER、CREATEDB、CREATEROLE、REPLICATION、BYPASSRLS、INHERIT 或角色成员关系。此检查不替代已安装 ACL、实际多租户业务授权与越权拒绝验证，不承诺数据库 RLS。启动监听失败时关闭已创建应用资源。现有生产、正式发布、设备写入和 Docker 启用门禁保持。未修改实际数据库、登录属性、凭据、Compose 或服务状态，当前 NOLOGIN 不会因代码提交改变。
+
+优先完成本机业务代码、独立凭据准备及真实仓储验证，再进行 Keycloak 启动、React/Vue 登录与工程互通、统一 Docker 业务模式集成。严格物理灾备目录另作生产专项；禁止将其未通过状态改写为成功。本机实机验证和权限启用仍需明确批准。

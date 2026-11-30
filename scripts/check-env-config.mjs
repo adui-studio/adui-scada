@@ -40,6 +40,7 @@ const defaults = {
   SCADA_DB_USER: "adui_scada",
   SCADA_DB_PASSWORD: "",
   SCADA_DATABASE_URL: "",
+  SCADA_DATABASE_RUNTIME_ENABLED: "false",
   SCADA_OIDC_ENABLED: "false",
   SCADA_OIDC_ALLOW_INSECURE_LOOPBACK: "false",
   SCADA_OIDC_ISSUER: "",
@@ -118,6 +119,7 @@ if (existsSync(resolve(root, ".env"))) {
         "SCADA_LOG_LEVEL：必须是已支持的日志级别",
       );
     } else if (
+      key === "SCADA_DATABASE_RUNTIME_ENABLED" ||
       key === "SCADA_API_DOCS_ENABLED" ||
       key === "SCADA_LOCAL_DEMO_API_ENABLED" ||
       key === "SCADA_OIDC_ENABLED" ||

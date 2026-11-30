@@ -5814,3 +5814,9 @@ SCADA 及 Globals 两侧摘要与此前失败日志一致，所有其他行差�
 E-192 最小诊断候选保留既有严格对象图、SQL、指纹、ACL 及成功路径。图不匹配时原与目标 Keycloak 两组已采集查询分别在既有只读事务门禁整批复验，均通过才在 failures 的原 permissionCatalog 消息追加 JSON 固定六类对象差异计数。sourceCount/targetCount 为对象数量；graph、names、parents 各为 sourceOnly/targetOnly 多重集合差异计数，后两项仅独立投影，完整父子关系仍由 graph 比较，TOAST 两类 names 及 table 的 parents 为 null。仅输出固定类别与数量，不输出任何目录原值或 OID；任一侧复验失败不输出计数，仍独立尝试另一侧。图差异仍阻断后续权限核验；原/旧后置与目标停机逻辑保持。
 
 协作 Node.js 22.16.0 实际执行最终两个完整文件语法检查和契约专项 9/9（原 6 + 新 3，零失败零跳过），Git Blob 分别为 e3ea10d5fd0173e8a841a0d9749058a81bc7bab4、ee77e617330cc803d536d5745fdcbf5e9121db61，均与 GitHub Blob 一致。模拟夹具覆盖 TOAST 缺失、等数量但对象名称及父依赖差异、任一侧独立复验漂移；未执行真实 PostgreSQL。协作环境无 Vite+/pnpm/Docker 且 DNS 无法直取仓库，Windows 三组定向（预期 50 项）、普通 Vite+、中文、文档和实机待验收。固定同一已有目标及上一实测全部身份、指纹、摘要，只运行原 restore:contract 入口一次以取得实际差异报告；不得重新运行 rebuild/resume，不自动重试，不开放 LOGIN 或业务准入。
+
+### 2026-11-30 · E-192 实际差异与本机低权限业务开发
+
+维护者在 ea68df7916b7fb766ad5feca4d60ac4e8a8facfe 实际运行 50/50、Vite+ 581 格式文件/419 受检文件零警告错误、中文 445、Markdown 100；上一提交一文件格式问题由维护者格式修复并复验。三类逻辑摘要完全一致。Keycloak 两侧表 101、索引 252、行类型及数组类型各 101，名称及父对象一致；TOAST 表与其索引原 66、目标 65，均仅源侧多一项完整关系及父对象。恢复契约退出 1，restoreCatalogVerified=false，独立集群、标记、空基线、角色/控制函数、原库后置、目标停机及宿主复核通过。差异分类已取得，生成原因未证实。停止扩展此专项，保留实际失败证据与原入口，不重新恢复或降低严格标准。
+
+本次代码开发接入默认关闭的本机低权限业务模式。协作环境 Node.js 22.16.0 执行两个完整现有测试文件（启用 Type Stripping）20/20，零失败零跳过：原有 16 项和新增 4 项；模块 Blob 4a347c0445becd17a4e9ad1d1150628a76da9110、f97bdd1eef4740e0d7592c06f2b2650585aed2ff，测试 Blob a602443b3b3e9d2f9538efb28458823c1d220ffc、637a17b6185b577c1a2f3514edce3791f9b60dec，既有辅助模块 f8e52891ffc57646974eecbdb9558caec7fa7bd0，均与实际测试文件一致。覆盖独立角色 URL、集群、身份/属性漂移、开关冲突及绑定拒绝。未执行真实数据库 SQL、NestJS 启动、Prisma SDK 事务、全仓 Vite+、完整类型检查或 ready；协作环境无固定依赖和 Docker，GitHub DNS 不可用。按维护者要求不安排本轮重复人工回归，在业务集成里程碑集中执行适用质量链。尚未生成真实运行角色绑定或授权 LOGIN，不能宣称业务准入完成。

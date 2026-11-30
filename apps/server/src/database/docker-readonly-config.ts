@@ -104,3 +104,57 @@ export function resolveDockerTransactionProbeConfig(
     transport: "docker-transaction-probe",
   };
 }
+
+const LOCAL_BUSINESS_FAILURE = "本机低权限业务数据库绑定无效";
+
+/** 仅在本机 OIDC 业务模式显式启用，不允许与现有探针或生产容器混用。 */
+export function resolveLocalBusinessMode(
+  env: Readonly<Record<string, string | undefined>>,
+): boolean {
+  const flag = env.SCADA_DATABASE_RUNTIME_ENABLED;
+  if (flag === undefined || flag === "false") return false;
+  if (
+    flag !== "true" ||
+    env.NODE_ENV === "production" ||
+    (env.SCADA_SERVER_HOST ?? env.HOST ?? "127.0.0.1") !== "127.0.0.1" ||
+    env.SCADA_OIDC_ENABLED !== "true" ||
+    (env.SCADA_LOCAL_DEMO_API_ENABLED ?? "false") !== "false" ||
+    (env.SCADA_DOCKER_DB_READONLY ?? "false") !== "false"
+  ) {
+    throw new Error("本机低权限业务模式仅允许非生产回环 OIDC 服务");
+  }
+  return true;
+}
+
+/** 复用三项绑定格式，但只构造独立运行角色连接，不读取管理连接字符串。 */
+export function resolveLocalBusinessConfig(
+  text: string,
+  expectedHash: string,
+): Prisma8RuntimeConfig {
+  try {
+    const binding = parseDockerDatabaseBinding(text, expectedHash);
+    const url = new URL("postgresql://adui_scada_runtime@127.0.0.1:15432/adui_scada?schema=public");
+    url.password = binding.password;
+    return {
+      connectionString: url.toString(),
+      readOnly: false,
+      expectedSystemIdentifier: binding.systemIdentifier,
+      transport: "local-business",
+    };
+  } catch {
+    throw new Error(LOCAL_BUSINESS_FAILURE);
+  }
+}
+
+/** 只读取独立本机秘密文件；缺失、错误或登录失败均不得回退管理身份。 */
+export function loadLocalBusinessConfig(expectedHash: string): Prisma8RuntimeConfig {
+  try {
+    const file = new URL(
+      "../../../../.local/docker-runtime/server-business-database.json",
+      import.meta.url,
+    );
+    return resolveLocalBusinessConfig(readFileSync(file, "utf8"), expectedHash);
+  } catch {
+    throw new Error(LOCAL_BUSINESS_FAILURE);
+  }
+}

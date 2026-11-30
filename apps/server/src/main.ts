@@ -7,7 +7,10 @@ import type { NestExpressApplication } from "@nestjs/platform-express";
 import { Logger } from "nestjs-pino";
 import { resolveOidcStartupConfig } from "./config/oidc-startup.config.js";
 import { resolveServerStartupConfig } from "./config/server-startup.config.js";
-import { resolveDockerReadOnlyMode } from "./database/docker-readonly-config.js";
+import {
+  resolveDockerReadOnlyMode,
+  resolveLocalBusinessMode,
+} from "./database/docker-readonly-config.js";
 import { allowLocalDemoTelemetry } from "./demo/local-demo-access.js";
 import { getLocalOpenApiUrl, setupLocalOpenApi } from "./openapi/scada-openapi.js";
 import { applyHttpSecurityHeaders } from "./security/http-security.js";
@@ -27,6 +30,7 @@ async function bootstrap(): Promise<void> {
   const { port, host, localDocs } = resolveServerStartupConfig(process.env);
   const oidc = resolveOidcStartupConfig(process.env);
   const dockerReadOnly = resolveDockerReadOnlyMode(process.env);
+  const localBusiness = resolveLocalBusinessMode(process.env);
   const allowDemo = allowLocalDemoTelemetry({
     enabled: process.env.SCADA_LOCAL_DEMO_API_ENABLED,
     nodeEnv: process.env.NODE_ENV,
@@ -65,11 +69,15 @@ async function bootstrap(): Promise<void> {
   try {
     await app.listen(port, host);
   } catch (error) {
-    if (dockerReadOnly) {
+    if (dockerReadOnly || localBusiness) {
       try {
         await app.close();
       } catch {
-        throw new Error("Docker 正式只读服务启动及资源关闭失败");
+        throw new Error(
+          localBusiness
+            ? "本机低权限业务服务启动及资源关闭失败"
+            : "Docker 正式只读服务启动及资源关闭失败",
+        );
       }
     }
     throw error;
