@@ -311,3 +311,11 @@ node apps/server/prisma8-fresh-install.mjs --role-b4-lock-probe --confirm-review
 使用根命令 `docker:db:role:b4:restore:diagnose`，要求独立确认 `--confirm-readonly-initial-catalog`、当前实际审阅 HEAD（expected-head）、原 source-id、旧 restore-id/host-fingerprint、新 target-id/target-host-fingerprint 及既有六项原库指纹。新目标和指纹必须来自实际本次失败报告，不在仓库硬编码。该入口无需再次导出档案；仅核对固定宿主隔离并启停该已存在新目标，查询原/新初始三库的 14 项字段及默认展开 ACL，严格原始差异仍保留。未知 ACL 名称脱敏、原始 ACL 与 ICU 规则只输出摘要；默认展开 ACL 不等于角色继承后的有效权限。目标必须仍为一非 pg_ 角色、三库、正确初始化身份；不继续恢复。异常保留各自阶段，尝试停止新实例并独立复核旧宿主、原库六指纹、初始三库及展开 ACL。
 
 诊断完成返回 B4_INITIAL_CATALOG_DIAGNOSED / 0（即便 initialCatalogMatched=false），执行或后置复核失败返回 B4_INITIAL_CATALOG_DIAGNOSIS_FAILED / 非零。databaseWritten=false 表示不执行数据库修改语句，不否认 PostgreSQL 启停内部写入。所有恢复/业务准入/服务切换仍不通过。协作环境 7/7 模拟回归、语法检查通过，真实 Windows Vite+、中文、文档及目录查询仍待验收。根据实际 differences、aclComparison 再决定现有新实例续作方案，不自动重试或绕过门禁。
+
+### B4.5b-1 第八小步：复用已创建的同名初始化实例（2026-11-30）
+
+维护者 3640c1291b2792589f31a9f4f33980f33ac27f58 实测 7/7、Vite+ 578/416 零警告错误、中文 442、Markdown 100、Git 差异/工作区通过。只读诊断退出 0，原库与旧恢复未变、新目标停机；初始三库仅 datacl 差异，目标额外 PUBLIC CONNECT/TEMPORARY（postgres）及 CONNECT（template0、template1）。同名初始化已确认，E-190 诊断关闭。保留现有新目标，不再新建第四套资源。维护者已批准仅向新独立目标恢复写入并同意继续。
+
+根命令 `docker:db:role:b4:restore:resume` 要求 `--confirm-resume-same-bootstrap`、原重建全部实际参数（Git HEAD、原/旧身份及宿主指纹、六项指纹、三个原始摘要）及 `--target-id`、`--target-host-fingerprint`（来自上一真实新实例报告）。该入口拒绝创建确认参数。通过原只读导出及完整安全门禁后仅启停已存在目标；验证新目标创建标签、名称、独占卷、镜像、停止指纹、同名 OID 10、独立集群及固定初始三库。严格要求 source/target 14 字段除 datacl 外一致且精确匹配已观察 ACL；只在目标单事务撤销 postgres 的 PUBLIC CONNECT/TEMPORARY 及两个模板的 PUBLIC CONNECT，事务内前后核验身份及 ACL，事务后再读完整目录，全部匹配才执行原全局和双库恢复。原库完整五库目录在撤权前及后置再复核。任何差异或已经修复的 ACL 都拒绝自动续作；不得重复执行创建入口或续作失败后自动重试。
+
+Windows 先执行更新后的 14 项编排测试、普通 Vite+、中文、文档、Git 差异，然后一次续作。报告 reusedExistingTarget=true、newVolumeCreated=false、initialAclRepairAttempted/Completed=true、restoreStepsCompleted 三步及原有完整逻辑验收与停止状态；任何非零保留现场。原库和旧恢复不可写入；完整权限契约、低权限仓储及业务准入仍未验收。协作环境本地前一候选同逻辑 14/14 通过，最终远端格式化文件与真实 SQL 未验收。E-191/E-189 待真实恢复。

@@ -10,7 +10,10 @@ import {
   restoreDifferenceCatalogSql,
 } from "./docker-db-role-b4-restore-difference.mjs";
 
+import { buildInitialAclRepair } from "./docker-db-role-b4-restore-initial-acl.mjs";
+
 const confirm = "--confirm-create-and-restore-same-bootstrap";
+const resumeConfirm = "--confirm-resume-same-bootstrap";
 const fingerprints = [
   "isolation-fingerprint",
   "scada-catalog-fingerprint",
@@ -81,16 +84,18 @@ const digest = (value) => createHash("sha256").update(value).digest("hex");
 const decode = (value) => new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(value);
 
 export function parseRestoreRebuildArgs(args) {
+  const resume = args[0] === resumeConfirm;
+  const allowed = resume ? [...argsNames, "target-id", "target-host-fingerprint"] : argsNames;
   requireMatch(
-    args[0] === confirm && args.length === argsNames.length + 1,
-    "必须明确确认新隔离恢复及全部身份、指纹和摘要",
+    (args[0] === confirm || resume) && args.length === allowed.length + 1,
+    "必须明确确认新隔离恢复或续作及全部身份、指纹和摘要",
   );
   const values = new Map();
   for (const arg of args.slice(1)) {
     const match = /^--([a-z-0-9]+)=([a-f0-9]+)$/u.exec(arg);
     requireMatch(
       match &&
-        argsNames.includes(match[1]) &&
+        allowed.includes(match[1]) &&
         !values.has(match[1]) &&
         match[2].length === (match[1] === "expected-head" ? 40 : 64),
       "恢复重建参数未知、重复或格式无效",
@@ -98,8 +103,12 @@ export function parseRestoreRebuildArgs(args) {
     values.set(match[1], match[2]);
   }
   requireMatch(
-    values.get("source-id") !== values.get("restore-id"),
-    "原库与旧恢复实例身份必须不同",
+    new Set([
+      values.get("source-id"),
+      values.get("restore-id"),
+      ...(resume ? [values.get("target-id")] : []),
+    ]).size === (resume ? 3 : 2),
+    "原库、旧恢复和新目标身份必须不同",
   );
   return values;
 }
@@ -185,7 +194,11 @@ function verifyOriginalReport(report, values) {
 export async function runRestoreRebuild(values, deps) {
   const sourceId = values.get("source-id");
   const oldId = values.get("restore-id");
+  const resume = values.has("target-id");
   const report = {
+    reusedExistingTarget: resume,
+    initialAclRepairAttempted: false,
+    initialAclRepairCompleted: false,
     status: "B4_SAME_BOOTSTRAP_RESTORE_FAILED",
     failures: [],
     comparisons: [],
@@ -214,6 +227,7 @@ export async function runRestoreRebuild(values, deps) {
   let stage = "preflight";
   let imageId;
   let sourceCluster;
+  let sourceRows;
   let newCluster;
   let runId;
   let startAttempted = false;
@@ -416,6 +430,12 @@ export async function runRestoreRebuild(values, deps) {
         ]) === runId,
       "新目标创建标签或独占卷身份不一致",
     );
+    if (resume && state === "exited") {
+      requireMatch(
+        host.hostFingerprint === values.get("target-host-fingerprint"),
+        "续作目标停止宿主指纹不一致",
+      );
+    }
     return host;
   }
   function record(at, error) {
@@ -432,7 +452,7 @@ export async function runRestoreRebuild(values, deps) {
     sourceCluster = identity(sourceId, databases[0]);
     requireMatch(identity(sourceId, databases[1]) === sourceCluster, "原双库集群身份不一致");
     empty(sourceId);
-    const sourceRows = catalogMetadata(pg(sourceId, databases[0], metadataSql), allDatabases, 6);
+    sourceRows = catalogMetadata(pg(sourceId, databases[0], metadataSql), allDatabases, 6);
     const initArgs = buildInitArgs(sourceRows);
     const marker = pg(sourceId, databases[0], markerSql);
     requireMatch(marker.length > 0, "原库存储标记缺失");
@@ -469,61 +489,89 @@ export async function runRestoreRebuild(values, deps) {
     verifySourceDigests();
     requireMatch(identity(sourceId, databases[0]) === sourceCluster, "导出后原库身份变化");
     report.sourceArchivesVerified = true;
-    stage = "createVolume";
-    runId = deps.randomHex(12);
-    requireMatch(/^[a-f0-9]{24}$/u.test(runId), "新资源随机标识无效");
-    report.newContainerName = "adui-scada-b4-bootstrap-" + runId;
-    report.newVolumeName = report.newContainerName + "-data";
-    requireMatch(
-      !str(["volume", "ls", "--format", "{{.Name}}"])
-        .split(/\r?\n/u)
-        .includes(report.newVolumeName) &&
-        !str(["ps", "-a", "--format", "{{.Names}}"])
+    if (resume) {
+      stage = "resumeTarget";
+      report.newContainerId = values.get("target-id");
+      requireMatch(
+        hexId.test(report.newContainerId ?? "") &&
+          report.newContainerId !== sourceId &&
+          report.newContainerId !== oldId,
+        "续作目标完整身份无效",
+      );
+      runId = str([
+        "container",
+        "inspect",
+        "--format",
+        '{{index .Config.Labels "adui.b4.restore-run"}}',
+        report.newContainerId,
+      ]);
+      requireMatch(/^[a-f0-9]{24}$/u.test(runId), "续作目标创建标签无效");
+      report.newContainerName = "adui-scada-b4-bootstrap-" + runId;
+      report.newVolumeName = report.newContainerName + "-data";
+      requireMatch(
+        str(["container", "inspect", "--format", "{{.Name}}", report.newContainerId]) ===
+          "/" + report.newContainerName,
+        "续作目标名称不一致",
+      );
+      verifyNew("exited");
+    } else {
+      stage = "createVolume";
+      runId = deps.randomHex(12);
+      requireMatch(/^[a-f0-9]{24}$/u.test(runId), "新资源随机标识无效");
+      report.newContainerName = "adui-scada-b4-bootstrap-" + runId;
+      report.newVolumeName = report.newContainerName + "-data";
+      requireMatch(
+        !str(["volume", "ls", "--format", "{{.Name}}"])
           .split(/\r?\n/u)
-          .includes(report.newContainerName),
-      "新资源名称已存在，拒绝复用",
-    );
-    const label = "adui.b4.restore-run=" + runId;
-    requireMatch(
-      str(["volume", "create", "--driver", "local", "--label", label, report.newVolumeName]) ===
-        report.newVolumeName,
-      "新独立卷创建回执不一致",
-    );
-    volumeCreated = true;
-    stage = "createContainer";
-    const password = deps.randomHex(32);
-    requireMatch(hexId.test(password), "独立测试凭据生成失败");
-    const id = str(
-      [
-        "create",
-        "--name",
-        report.newContainerName,
-        "--label",
-        label,
-        "--network",
-        "none",
-        "--restart",
-        "no",
-        "--ipc",
-        "private",
-        "--mount",
-        "type=volume,source=" + report.newVolumeName + ",target=/var/lib/postgresql",
-        "--env",
-        "POSTGRES_USER=" + manager,
-        "--env",
-        "POSTGRES_DB=postgres",
-        "--env",
-        "POSTGRES_PASSWORD",
-        "--env",
-        "POSTGRES_INITDB_ARGS=" + initArgs,
-        imageId,
-        "postgres",
-      ],
-      { env: { POSTGRES_PASSWORD: password } },
-    );
-    requireMatch(hexId.test(id) && id !== sourceId && id !== oldId, "新容器创建回执身份无效");
-    report.newContainerId = id;
-    verifyNew("created");
+          .includes(report.newVolumeName) &&
+          !str(["ps", "-a", "--format", "{{.Names}}"])
+            .split(/\r?\n/u)
+            .includes(report.newContainerName),
+        "新资源名称已存在，拒绝复用",
+      );
+      const label = "adui.b4.restore-run=" + runId;
+      requireMatch(
+        str(["volume", "create", "--driver", "local", "--label", label, report.newVolumeName]) ===
+          report.newVolumeName,
+        "新独立卷创建回执不一致",
+      );
+      volumeCreated = true;
+      stage = "createContainer";
+      const password = deps.randomHex(32);
+      requireMatch(hexId.test(password), "独立测试凭据生成失败");
+      const id = str(
+        [
+          "create",
+          "--name",
+          report.newContainerName,
+          "--label",
+          label,
+          "--network",
+          "none",
+          "--restart",
+          "no",
+          "--ipc",
+          "private",
+          "--mount",
+          "type=volume,source=" + report.newVolumeName + ",target=/var/lib/postgresql",
+          "--env",
+          "POSTGRES_USER=" + manager,
+          "--env",
+          "POSTGRES_DB=postgres",
+          "--env",
+          "POSTGRES_PASSWORD",
+          "--env",
+          "POSTGRES_INITDB_ARGS=" + initArgs,
+          imageId,
+          "postgres",
+        ],
+        { env: { POSTGRES_PASSWORD: password } },
+      );
+      requireMatch(hexId.test(id) && id !== sourceId && id !== oldId, "新容器创建回执身份无效");
+      report.newContainerId = id;
+      verifyNew("created");
+    }
+    const id = report.newContainerId;
     stage = "initialize";
     startAttempted = true;
     report.targetWriteAttempted = true;
@@ -564,12 +612,54 @@ export async function runRestoreRebuild(values, deps) {
     verifyNew("running");
     newCluster = identity(id, "postgres");
     requireMatch(newCluster !== sourceCluster, "新实例集群身份与原库相同");
-    const initial = catalogMetadata(pg(id, "postgres", metadataSql), initialDatabases, 1);
+    const expectedInitial = sourceRows.filter((row) => initialDatabases.includes(row[0]));
+    let initial = catalogMetadata(pg(id, "postgres", metadataSql), initialDatabases, 1);
+    if (resume) {
+      stage = "repairInitialAcl";
+      let repair;
+      try {
+        repair = buildInitialAclRepair(expectedInitial, initial, newCluster);
+      } catch {
+        throw new RestoreError("初始目录不是已确认的默认 ACL 差异，禁止续作");
+      }
+      verifyNew("running");
+      verifyOriginal();
+      requireMatch(identity(id, "postgres") === newCluster, "新目标权限修复前身份变化");
+      requireMatch(
+        isDeepStrictEqual(
+          catalogMetadata(pg(sourceId, databases[0], metadataSql), allDatabases, 6),
+          sourceRows,
+        ),
+        "原库目录在权限修复前变化",
+      );
+      report.initialAclRepairAttempted = true;
+      pgCommand(
+        id,
+        false,
+        [
+          "psql",
+          "-X",
+          "-q",
+          ...connection,
+          "-d",
+          "postgres",
+          "-v",
+          "ON_ERROR_STOP=1",
+          "--single-transaction",
+          "-f",
+          "-",
+        ],
+        Buffer.from(repair, "utf8"),
+      );
+      initial = catalogMetadata(pg(id, "postgres", metadataSql), initialDatabases, 1);
+      requireMatch(
+        isDeepStrictEqual(initial, expectedInitial),
+        "新目标权限修复后完整目录仍不一致",
+      );
+      report.initialAclRepairCompleted = true;
+    }
     requireMatch(
-      isDeepStrictEqual(
-        initial,
-        sourceRows.filter((row) => initialDatabases.includes(row[0])),
-      ),
+      isDeepStrictEqual(initial, expectedInitial),
       "新实例初始数据库目录与原库模板不一致",
     );
     report.targetBootstrapVerified = true;
@@ -699,6 +789,15 @@ export async function runRestoreRebuild(values, deps) {
         sourceCluster && identity(sourceId, databases[0]) === sourceCluster,
         "原库后置身份未确认",
       );
+      if (resume && sourceRows) {
+        requireMatch(
+          isDeepStrictEqual(
+            catalogMetadata(pg(sourceId, databases[0], metadataSql), allDatabases, 6),
+            sourceRows,
+          ),
+          "原库后置完整数据库目录变化",
+        );
+      }
       verifyGit();
       report.originalCatalogUnchanged = true;
     } catch (error) {
@@ -720,7 +819,12 @@ export async function runRestoreRebuild(values, deps) {
 }
 
 async function main() {
-  const values = parseRestoreRebuildArgs(process.argv.slice(2));
+  const cliArgs = process.argv.slice(2);
+  if (cliArgs[0] === "--resume-entry") {
+    requireMatch(cliArgs[1] === resumeConfirm, "续作入口禁止创建新恢复实例");
+    cliArgs.shift();
+  }
+  const values = parseRestoreRebuildArgs(cliArgs);
   const { runRestoreHostCli, readRestoreHost } =
     await import("./docker-db-role-b4-restore-host.mjs");
   const cwd = fileURLToPath(new URL("../", import.meta.url));

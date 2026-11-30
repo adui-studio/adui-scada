@@ -2192,3 +2192,9 @@ D5b8a 的静态代码检视不等于生产门禁安全评审完成；Issue #126 
 
 - `scripts/docker-db-role-b4-restore-initial-diagnose.mjs`：根入口 `docker:db:role:b4:restore:diagnose`，针对已创建且停止的新目标固定 14 字段与默认展开 ACL 比较；复用宿主门禁、原库六指纹、独立只读查询与停机复核。不含恢复执行或创建/删除资源路径。
 - `scripts/docker-db-role-b4-restore-initial-diagnose.cases.mjs`：7 项 Node 回归，纳入根 test:docker；诊断成功不等同严格恢复契约通过。
+
+### B4.5b-1 已创建目标的同名初始化续作
+
+- `scripts/docker-db-role-b4-restore-initial-acl.mjs`：纯函数 `buildInitialAclRepair`，仅接受实测三初始库 owner-only 与默认 ACL 差异和固定集群身份，生成前后事务门禁与两条目标 PUBLIC 撤权语句，不直接执行。
+- `scripts/docker-db-role-b4-restore-rebuild.mjs`：新增明确续作模式（根 `docker:db:role:b4:restore:resume`），禁止创建资源，固定已有新目标停止宿主指纹及原创建标签，严格 ACL 修复后复用原恢复流程。原创建模式仍保留。
+- 既有 `docker-db-role-b4-restore-rebuild.cases.mjs` 增六项回归，共 14 项；根 test:docker 已包含该文件。

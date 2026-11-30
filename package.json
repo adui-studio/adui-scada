@@ -151,6 +151,7 @@
     "docker:db:role:b4:restore:host": "node scripts/docker-db-role-b4-restore-host.mjs",
     "docker:db:role:b4:restore:compare": "node scripts/docker-db-role-b4-restore-compare.mjs",
     "docker:db:role:b4:restore:rebuild": "node scripts/docker-db-role-b4-restore-rebuild.mjs",
+    "docker:db:role:b4:restore:resume": "node scripts/docker-db-role-b4-restore-rebuild.mjs --resume-entry",
     "docker:db:role:b4:restore:diagnose": "node scripts/docker-db-role-b4-restore-initial-diagnose.mjs"
   },
   "devDependencies": {

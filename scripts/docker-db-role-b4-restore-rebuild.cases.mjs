@@ -6,6 +6,7 @@ import {
   parseRestoreRebuildArgs,
   runRestoreRebuild,
 } from "./docker-db-role-b4-restore-rebuild.mjs";
+import { buildInitialAclRepair } from "./docker-db-role-b4-restore-initial-acl.mjs";
 import { restoreDifferenceCatalogSql } from "./docker-db-role-b4-restore-difference.mjs";
 
 const head = "a".repeat(40);
@@ -57,6 +58,14 @@ const args = [
     (field, index) => "--" + field + "-sha256=" + hash(schemas[index]),
   ),
 ];
+const resumeArgs = [
+  "--confirm-resume-same-bootstrap",
+  ...args.slice(1),
+  "--target-id=" + target,
+  "--target-host-fingerprint=" + newHash,
+];
+const ownerAcl = "{adui_scada=CTc/adui_scada}";
+const templateAcl = "{=c/adui_scada,adui_scada=CTc/adui_scada}";
 const initialNames = ["postgres", "template0", "template1"];
 const allNames = ["adui_scada", "adui_scada_keycloak", ...initialNames];
 const row = (db) => [
@@ -120,7 +129,8 @@ const stopped = "exited|false|false|false";
 const privateText = "模拟敏感档案正文";
 
 function fixture(options = {}) {
-  let state = "absent";
+  let state = options.resume ? "exited" : "absent";
+  let aclWrites = 0;
   let writes = 0;
   let originalCalls = 0;
   let oldCalls = 0;
@@ -148,7 +158,7 @@ function fixture(options = {}) {
       return {
         status: "B4_RESTORE_HOST_METADATA_VERIFIED",
         restoreContainerId: target,
-        hostFingerprint: newHash,
+        hostFingerprint: options.badFingerprint ? hostHash : newHash,
         restoreStopped: phase === "exited",
         databaseWritten: false,
         imageId: options.badTarget ? "错误镜像" : image,
@@ -174,6 +184,7 @@ function fixture(options = {}) {
         if (id === "adui-scada-postgres-1") return reply(options.badSource ? old : source);
         if (["adui-scada-server-1", "adui-scada-keycloak-1"].includes(id)) return reply(stopped);
         assert.equal(id, target);
+        if (format === "{{.Name}}") return reply("/" + name);
         if (format.includes(".Mounts")) return reply(options.badMount ? "错误卷" : volume);
         if (format.includes(".Labels")) return reply(token);
         if (format === "{{.State.Running}}") return reply(String(state === "running"));
@@ -220,6 +231,18 @@ function fixture(options = {}) {
         assert.equal(state, "running");
         assert.ok(Buffer.isBuffer(invocation.input));
         assert.ok(!command.some((entry) => entry.includes("default_transaction_read_only=on")));
+        if (invocation.input.toString().includes("REVOKE CONNECT, TEMPORARY")) {
+          assert.equal(options.resume, true);
+          assert.ok(command.includes("--single-transaction") && command.includes("ON_ERROR_STOP=1"));
+          assert.match(
+            invocation.input.toString(),
+            /REVOKE CONNECT ON DATABASE "template0", "template1" FROM PUBLIC RESTRICT;/u,
+          );
+          assert.match(invocation.input.toString(), /system_identifier::text/u);
+          aclWrites++;
+          if (options.aclFailure) throw new Error(privateText);
+          return reply();
+        }
         writes++;
         if (command.includes("pg_restore")) {
           assert.ok(command.includes("--create") && command.includes("--exit-on-error"));
@@ -258,9 +281,25 @@ function fixture(options = {}) {
         if (sql.includes(restoreDifferenceCatalogSql)) return reply(roleCatalog);
         if (sql.includes("'databases'")) {
           const fresh = id === target && writes === 0;
+          const rows = (fresh ? initialNames : allNames).map(row);
+          if (options.resume) {
+            for (const entry of rows) {
+              if (!initialNames.includes(entry[0])) continue;
+              entry[13] =
+                fresh && aclWrites === 0
+                  ? entry[0] === "postgres"
+                    ? null
+                    : templateAcl
+                  : ownerAcl;
+              if (fresh && options.unexpectedAcl) entry[13] = "其他授权";
+              if (fresh && options.localeDrift) entry[5] = "其他";
+              if (fresh && aclWrites > 0 && options.aclPostDrift) entry[13] = templateAcl;
+              if (fresh && options.alreadyRepaired) entry[13] = ownerAcl;
+            }
+          }
           return reply(
             JSON.stringify({
-              databases: (fresh ? initialNames : allNames).map(row),
+              databases: rows,
               tablespaces: 2,
               bootstrap: !fresh || !options.badBootstrap,
               roleCount: fresh ? 1 : 6,
@@ -289,7 +328,7 @@ function fixture(options = {}) {
       return reply(content);
     },
   };
-  return { deps, calls, stats: () => ({ state, writes, originalCalls, oldCalls }) };
+  return { deps, calls, stats: () => ({ state, writes, aclWrites, originalCalls, oldCalls }) };
 }
 const run = (f) => runRestoreRebuild(parseRestoreRebuildArgs(args), f.deps);
 
@@ -427,4 +466,97 @@ void test("目标摘要差异和原库后置错误分别保留，禁止成功状
   assert.equal(report.newRestoreStopped, true);
   assert.equal(report.originalCatalogUnchanged, false);
   assert.equal(report.oldRestoreUnchanged, true);
+});
+
+const resumeRun = (f, input = resumeArgs) =>
+  runRestoreRebuild(parseRestoreRebuildArgs(input), f.deps);
+
+void test("续作明确绑定三个身份及目标停止宿主指纹，禁止混用创建参数", () => {
+  assert.equal(parseRestoreRebuildArgs(resumeArgs).get("target-id"), target);
+  for (const invalid of [
+    resumeArgs.slice(0, -1),
+    [...args, ...resumeArgs.slice(-2)],
+    resumeArgs.map((arg) => (arg === "--target-id=" + target ? "--target-id=" + source : arg)),
+  ]) {
+    assert.throws(() => parseRestoreRebuildArgs(invalid));
+  }
+});
+
+void test("续作只收紧实测初始 ACL 并恢复同一容器，不创建新资源", async () => {
+  const f = fixture({ resume: true });
+  const report = await resumeRun(f);
+  assert.equal(report.status, "B4_SAME_BOOTSTRAP_RESTORE_LOGICAL_MATCHED");
+  assert.equal(report.reusedExistingTarget, true);
+  assert.equal(report.newVolumeCreated, false);
+  assert.equal(report.initialAclRepairCompleted, true);
+  assert.equal(report.newContainerId, target);
+  assert.equal(report.newRestoreStopped, true);
+  assert.equal(report.originalCatalogUnchanged, true);
+  assert.equal(f.stats().aclWrites, 1);
+  assert.equal(f.stats().writes, 3);
+  assert.equal(
+    f.calls.some((call) => call[0] === "create" || (call[0] === "volume" && call[1] === "create")),
+    false,
+  );
+});
+
+void test("续作目标宿主指纹错误时不启动或写入", async () => {
+  const f = fixture({ resume: true, badFingerprint: true });
+  const report = await resumeRun(f);
+  assert.equal(report.status, "B4_SAME_BOOTSTRAP_RESTORE_FAILED");
+  assert.equal(f.calls.some((call) => call[0] === "start"), false);
+  assert.equal(f.stats().aclWrites, 0);
+  assert.equal(f.stats().writes, 0);
+});
+
+void test("未知权限、非 ACL 差异或已修复目录均拒绝自动续作", async () => {
+  for (const options of [{ unexpectedAcl: true }, { localeDrift: true }, { alreadyRepaired: true }]) {
+    const f = fixture({ resume: true, ...options });
+    const report = await resumeRun(f);
+    assert.equal(report.status, "B4_SAME_BOOTSTRAP_RESTORE_FAILED");
+    assert.equal(report.initialAclRepairAttempted, false);
+    assert.equal(report.newRestoreStopped, true);
+    assert.equal(f.stats().aclWrites, 0);
+    assert.equal(f.stats().writes, 0);
+  }
+});
+
+void test("撤权执行异常或完整目录复核失败时不继续恢复", async () => {
+  for (const options of [{ aclFailure: true }, { aclPostDrift: true }]) {
+    const f = fixture({ resume: true, ...options });
+    const report = await resumeRun(f);
+    assert.equal(report.status, "B4_SAME_BOOTSTRAP_RESTORE_FAILED");
+    assert.equal(report.initialAclRepairAttempted, true);
+    assert.equal(report.initialAclRepairCompleted, false);
+    assert.deepEqual(report.restoreStepsCompleted, []);
+    assert.equal(report.newRestoreStopped, true);
+    assert.equal(report.originalCatalogUnchanged, true);
+    assert.equal(f.stats().writes, 0);
+    assert.equal(JSON.stringify(report).includes(privateText), false);
+  }
+});
+
+void test("已确认 ACL 原始文本摘要匹配实测，事务脚本拒绝异常身份和来源", () => {
+  assert.equal(
+    hash(JSON.stringify(ownerAcl)),
+    "9806a0bb986be8a8442e7058eae6500dfc2ec14186e3dcfe37c86b36be2c967c",
+  );
+  assert.equal(
+    hash(JSON.stringify(templateAcl)),
+    "db080ad25195b80ce888c57d492a521c3cfbf087ee7888ba6c160ed10a6c6ee0",
+  );
+  const sourceRows = initialNames.map((name) => [...row(name).slice(0, 13), ownerAcl]);
+  const targetRows = initialNames.map((name, index) => [
+    ...row(name).slice(0, 13),
+    index === 0 ? null : templateAcl,
+  ]);
+  const sql = buildInitialAclRepair(sourceRows, targetRows, "456");
+  assert.equal(sql.split("DO $b4_acl$").length, 3);
+  assert.equal(sql.split("REVOKE ").length, 3);
+  assert.throws(
+    () => buildInitialAclRepair(sourceRows, targetRows, "456';其他"),
+    /禁止续作/u,
+  );
+  sourceRows[0][13] = null;
+  assert.throws(() => buildInitialAclRepair(sourceRows, targetRows, "456"), /禁止续作/u);
 });
