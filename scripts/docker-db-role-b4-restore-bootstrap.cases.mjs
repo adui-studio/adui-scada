@@ -21,7 +21,10 @@ const sql = [
   "",
   ...roles.flatMap((name) => [
     'CREATE ROLE "' + name + '";',
-    'ALTER ROLE "' + name + '" WITH ' + (name === "adui_scada" ? "SUPERUSER LOGIN;" : "NOSUPERUSER NOLOGIN;"),
+    'ALTER ROLE "' +
+      name +
+      '" WITH ' +
+      (name === "adui_scada" ? "SUPERUSER LOGIN;" : "NOSUPERUSER NOLOGIN;"),
   ]),
   'GRANT "pg_monitor" TO "adui_scada";',
   "",
@@ -31,7 +34,12 @@ const sql = [
   "",
 ].join("\n");
 const hash = (value) => createHash("sha256").update(value, "utf8").digest("hex");
-const canonicalHash = (value, key = randomKey) => hash(value.replace("\\restrict " + key, "\\restrict " + comparisonKey).replace("\\unrestrict " + key, "\\unrestrict " + comparisonKey));
+const canonicalHash = (value, key = randomKey) =>
+  hash(
+    value
+      .replace("\\restrict " + key, "\\restrict " + comparisonKey)
+      .replace("\\unrestrict " + key, "\\unrestrict " + comparisonKey),
+  );
 const expected = canonicalHash(sql);
 
 void test("新限制键只在摘要投影中替换并精确省略一条初始化角色创建", () => {
@@ -57,27 +65,57 @@ void test("不同的新限制键得到相同已确认摘要但保留各自执行
 });
 
 void test("任何角色属性或授权变化都拒绝复用原目录摘要", () => {
-  for (const drift of [sql.replace("NOSUPERUSER NOLOGIN", "SUPERUSER LOGIN"), sql.replace("GRANT", "REVOKE")]) {
+  for (const drift of [
+    sql.replace("NOSUPERUSER NOLOGIN", "SUPERUSER LOGIN"),
+    sql.replace("GRANT", "REVOKE"),
+  ]) {
     assert.throws(() => prepareSameBootstrapGlobals(drift, expected, randomKey), /原库摘要不一致/u);
   }
 });
 
 void test("即使提供匹配摘要也拒绝缺失、重复或未知角色创建", () => {
-  for (const invalid of [sql.replace(bootstrapCreate, ""), sql.replace(bootstrapCreate, bootstrapCreate + bootstrapCreate), sql.replace(bootstrapCreate, 'CREATE ROLE "other";\n')]) {
-    assert.throws(() => prepareSameBootstrapGlobals(invalid, canonicalHash(invalid), randomKey), /角色/u);
+  for (const invalid of [
+    sql.replace(bootstrapCreate, ""),
+    sql.replace(bootstrapCreate, bootstrapCreate + bootstrapCreate),
+    sql.replace(bootstrapCreate, 'CREATE ROLE "other";\n'),
+  ]) {
+    assert.throws(
+      () => prepareSameBootstrapGlobals(invalid, canonicalHash(invalid), randomKey),
+      /角色/u,
+    );
   }
 });
 
 void test("拒绝额外元命令、限制键错配及边界外语句", () => {
-  for (const invalid of [sql.replace(bootstrapCreate, "\\echo 不允许\n" + bootstrapCreate), sql.replace("\\unrestrict " + randomKey, "\\unrestrict " + comparisonKey), sql + "SELECT 1;\n", "SELECT 1;\n" + sql]) {
-    assert.throws(() => prepareSameBootstrapGlobals(invalid, canonicalHash(invalid), randomKey), /元命令边界/u);
+  for (const invalid of [
+    sql.replace(bootstrapCreate, "\\echo 不允许\n" + bootstrapCreate),
+    sql.replace("\\unrestrict " + randomKey, "\\unrestrict " + comparisonKey),
+    sql + "SELECT 1;\n",
+    "SELECT 1;\n" + sql,
+  ]) {
+    assert.throws(
+      () => prepareSameBootstrapGlobals(invalid, canonicalHash(invalid), randomKey),
+      /元命令边界/u,
+    );
   }
 });
 
 void test("拒绝错误编码、过大材料、空输入及不合法摘要或限制键", () => {
-  for (const invalid of ["", "\uFEFF" + sql, sql.replaceAll("\n", "\r\n"), sql + "\0", "x".repeat(1024 * 1024 + 1)]) {
+  for (const invalid of [
+    "",
+    "\uFEFF" + sql,
+    sql.replaceAll("\n", "\r\n"),
+    sql + "\0",
+    "x".repeat(1024 * 1024 + 1),
+  ]) {
     assert.throws(() => prepareSameBootstrapGlobals(invalid, expected, randomKey), /编码或大小/u);
   }
-  assert.throws(() => prepareSameBootstrapGlobals(sql, "错误摘要", randomKey), /摘要及新的随机限制键/u);
-  assert.throws(() => prepareSameBootstrapGlobals(sql, expected, comparisonKey), /摘要及新的随机限制键/u);
+  assert.throws(
+    () => prepareSameBootstrapGlobals(sql, "错误摘要", randomKey),
+    /摘要及新的随机限制键/u,
+  );
+  assert.throws(
+    () => prepareSameBootstrapGlobals(sql, expected, comparisonKey),
+    /摘要及新的随机限制键/u,
+  );
 });
