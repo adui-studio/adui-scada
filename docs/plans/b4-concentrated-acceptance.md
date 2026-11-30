@@ -291,3 +291,15 @@ node apps/server/prisma8-fresh-install.mjs --role-b4-lock-probe --confirm-review
 ### B4.5b-1 第六小步代码质量复验及下一执行边界
 
 维护者 d4321834ccfbd2395331c27e03b8320d517fc3d3 的准备模块 Windows 定向 6/6、Vite+ 574/412 零警告错误、中文 438、Markdown 100、Git 差异及干净工作区均通过，首次格式检查失败已复验关闭。未执行新恢复写入，E-189 仍未关闭。下一批集中建设新恢复编排，不再启动旧实例；在创建前以原库固定只读目录核实 OID 10 初始化角色、模板库及两业务库的编码、locale provider、collation、ctype、locale 与版本等实际属性，遇到定制排序规则或不匹配时停止审阅，不猜测初始化参数。先取得经批准的原库新全局和双库导出，源库维护边界、三个原始摘要及新随机限制键准备门禁均通过才允许后续阶段。新实例的创建、初始化及恢复写入须得到维护者明确专项授权；本次提交仅记录代码质量通过，无实际可执行恢复入口。后续应一次性审阅完整受控编排、测试和实机验收步骤，避免重复无意义的旧库差异诊断。
+
+### B4.5b-1 第七小步：同名初始化新隔离实例执行编排（已获维护者专项授权）
+
+维护者明确同意原库只读新导出、新独立容器与本地卷创建、仅新实例恢复写入。禁止修改或删除原库、旧恢复实例和已有备份，禁止启动原服务、修改生产角色或 Provider。新增根命令 `docker:db:role:b4:restore:rebuild`，要求 `--confirm-create-and-restore-same-bootstrap`、既有完整原/旧容器身份及六指纹参数、当前已审阅完整 Git SHA、三类实际原始 SHA-256（`--scada-sha256`、`--keycloak-sha256`、`--globals-sha256`）。`--restore-id` 与 `--host-fingerprint` 在本入口始终指向旧恢复实例，绝不是新写入目标。新目标完整 ID 只来自本次 docker create 成功回执，不允许输入既有实例复用。新容器及卷名称为本次随机生成，不是历史实测 ID。每次执行可能创建一套新资源，禁止自动重试。
+
+先取得已确认原库的完整角色/数据库边界、模板编码及简单 locale、独占维护会话、十二表空基线、原生标记、三类原始摘要；固定 PG19.0、UTF8、五库、两默认表空间，其他输入拒绝。源端新全局随机限制键材料及两库自定义档案（含数据、所有权、ACL）仅在有界内存中，记录实际摘要和长度，在写入前再次核对；不复制角色密码、不输出档案正文、不覆盖历史备份。新导出及两次源核验不是跨库原子快照，维护者须保持维护窗口独占，不并发 Docker 或 SQL 操作。
+
+源核验通过才创建新独占本地卷、新容器，使用原实际镜像、none 网络、不发布端口、非特权、独立随机测试凭据、同名 adui_scada 初始化。宿主内部阶段核验在 created/running/exited 均保留原镜像/维护状态/网络/独占卷检查；旧公开 CLI 仍固定 exited。等待 PID 1 为正式 postgres 且就绪，确认新集群身份不同、初始三库目录一致、OID 10 正确及唯一非 pg_ 角色。所有恢复写入前重新核对新完整 ID、卷、标签、宿主及集群身份；固定 psql -X、ON_ERROR_STOP=1、单事务全局材料，仅省略已确认同名初始化角色唯一 CREATE ROLE，两次 pg_restore --create --exit-on-error；无 --clean、无目标密码回显、无自动删除、无原/旧库写入。
+
+恢复后核对三类历史原始摘要、角色与控制函数 ACL 定向目录、数据库目录、存储标记、十二表空基线。异常保留失败阶段和新资源，停止后核验新宿主、旧宿主及原库六指纹和三摘要。成功 B4_SAME_BOOTSTRAP_RESTORE_LOGICAL_MATCHED / 退出 0；失败 B4_SAME_BOOTSTRAP_RESTORE_FAILED / 非零。若失败或进程中断，保留新资源及现场，不重试或删除；先确认新容器实际运行状态和原服务仍停止。targetWriteAttempted 指新目标初始化或写入可能已发生，不能将 sourceDatabaseWritten=false 解读为新目标未写入。restoreCatalogVerified、rowAuthorizationVerified、admissionPassed、serviceSwitched 保持 false；定向逻辑一致不代表完整权限契约、完整灾备或正式准入。
+
+本批 8/8 编排及 2/2 独立宿主阶段补充 Node 回归实际通过，完整宿主仓库测试因本地传输校验失败待 Windows 执行。先在实际提交完成定向、普通 Vite+ 零警告、中文、文档和 Git 差异；随后真实执行一次已授权新恢复，提供完整 JSON 和退出码，勿输出原始档案或凭据。没有真实 Docker/SQL 验收结果前不关闭 E-189。

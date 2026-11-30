@@ -2182,3 +2182,8 @@ D5b8a 的静态代码检视不等于生产门禁安全评审完成；Issue #126 
 
 - `scripts/docker-db-role-b4-restore-bootstrap.mjs`：纯函数 `prepareSameBootstrapGlobals`，供后续受控新恢复编排使用；可信源新全局导出按固定历史比较键投影核对完整摘要，实际随机键保留，仅省略唯一已初始化的固定角色 CREATE ROLE；异常失败关闭，无 SQL 执行、文件写入、网络、Docker 或 CLI。
 - `scripts/docker-db-role-b4-restore-bootstrap.cases.mjs`：6 项合成导出 Node 回归，纳入根 `test:docker`。实际目标 bootstrap、宿主、独立事务及恢复编排仍待实现与专项批准。
+
+### B4.5b-1 同名初始化新实例恢复执行
+
+- `scripts/docker-db-role-b4-restore-rebuild.mjs`：根入口 `docker:db:role:b4:restore:rebuild`，明确授权参数、真实 Git/原库/旧恢复宿主及六指纹/三摘要、源模板属性、内存新导出及摘要、随机新容器/卷，目标身份和初始化核验、仅目标恢复写入、定向目录对照、独立停机与后置复核；不复用原/旧资源，不自动重试或删除。
+- `scripts/docker-db-role-b4-restore-rebuild.cases.mjs`：8 项编排模拟回归，注册根 test:docker。既有 `scripts/docker-db-role-b4-restore-host.mjs` 增加仅内部调用的 created/running 阶段核验；原 CLI 仍固定 exited，原指纹算法不变；宿主 cases 增加一项回归。真实 PostgreSQL 与完整权限契约待验收。

@@ -152,7 +152,8 @@ function readVolumeUsers(run, volumeName) {
 }
 
 /** 只核对实际容器及挂载元数据，不连接 PostgreSQL 或证明恢复内容。 */
-export function readRestoreHost({ restoreId }, run) {
+export function readRestoreHost({ restoreId }, run, expectedState = "exited") {
+  requireMatch(["created", "running", "exited"].includes(expectedState), "恢复容器阶段状态无效");
   requireMatch(typeof restoreId === "string" && hexId.test(restoreId), "实际完整恢复容器 ID 无效");
   function snapshot() {
     const postgres = inspect(run, "container", "adui-scada-postgres-1", containerFormat);
@@ -165,7 +166,7 @@ export function readRestoreHost({ restoreId }, run) {
     requireState(postgres, "running", true);
     requireState(server, "exited", false);
     requireState(keycloak, "exited", false);
-    requireState(restore, "exited", false);
+    requireState(restore, expectedState, expectedState === "running");
     requireMatch(
       typeof restore?.name === "string" &&
         restore.name.startsWith("/") &&
@@ -236,7 +237,7 @@ export function readRestoreHost({ restoreId }, run) {
     hostFingerprint: createHash("sha256").update(JSON.stringify(before)).digest("hex"),
     originalPostgresRunning: true,
     applicationServicesStopped: true,
-    restoreStopped: true,
+    restoreStopped: expectedState === "exited",
     networkIsolated: true,
     noPublishedPorts: true,
     distinctDataVolume: true,

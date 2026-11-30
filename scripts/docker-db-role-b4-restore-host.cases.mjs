@@ -323,3 +323,20 @@ void test("目标容器缺失与目录格式错误使用不同固定诊断", () 
     message: "Docker 只读目录格式无效，内部诊断已脱敏",
   });
 });
+
+void test("新恢复编排可核对已创建和运行阶段，原公开入口仍只接受停止状态", () => {
+  for (const state of ["created", "running"]) {
+    const f = fixture();
+    f.restore.status = state;
+    f.restore.running = state === "running";
+    const report = readRestoreHost({ restoreId }, f.run, state);
+    assert.equal(report.restoreStopped, false);
+    assert.equal(report.networkIsolated, true);
+    assert.equal(report.restoreVolumeExclusive, true);
+    assert.throws(() => readRestoreHost({ restoreId }, f.run), /维护状态不一致/u);
+    f.restore.networkMode = "bridge";
+    assert.throws(() => readRestoreHost({ restoreId }, f.run, state), /隔离配置不一致/u);
+  }
+  const f = fixture();
+  assert.throws(() => readRestoreHost({ restoreId }, f.run, "paused"), /阶段状态无效/u);
+});
