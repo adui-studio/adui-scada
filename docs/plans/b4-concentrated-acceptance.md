@@ -261,3 +261,11 @@ node apps/server/prisma8-fresh-install.mjs --role-b4-lock-probe --confirm-review
 修正候选只接受维护者提供的实际完整 Container ID；通过本机 Docker inspect 读取原 PostgreSQL 与目标容器的实际数据卷挂载，分别检查卷名、local 驱动、独立挂载点，并用 Docker ps 核对恢复卷只被目标容器引用。继续要求原服务状态、恢复容器停止、镜像 ID 相同、none 网络、无发布端口、非特权、无共享命名空间/自动重启及两次目录一致。输出仅为宿主元数据指纹，明确 databaseAccessed/databaseWritten/restoreCatalogVerified/rowAuthorizationVerified/admissionPassed/serviceSwitched 均为 false。无真实完整 ID 时停止；不创建或启动容器，不连接数据库，不做目录、ACL 或数据恢复结论。
 
 最新宿主预检候选另外将 Docker inspect 非零退出与 JSON 解析异常分开诊断；Node 回归目标 8 项，协作容器已实测 8/8，Windows Vite+ 与 Docker 实机仍待验收。
+
+### B4.5b-1 第四小步：逻辑目录差异诊断（2026-11-30）
+
+维护者上一轮实机已核对宿主、原库启动前六指纹、独立集群、双侧空业务表、标记和专用角色属性、控制函数权限；Keycloak 逻辑目录 SHA-256 一致，SCADA 与 Globals 不一致。恢复实例已停止，后置宿主指纹通过；原库后置复核失败源于临时 PowerShell $I/$i 变量名冲突（E-188），原库后置六指纹必须重新复核。摘要不一致根因仍未知，不直接修改权限、恢复内容或执行导出 SQL。
+
+新增根命令 `docker:db:role:b4:restore:compare`。必须独立确认 `--confirm-restore-logical-comparison`，传入 `--expected-head`（当前实际受审阅的完整提交 SHA）、`--source-id`、`--restore-id`、`--host-fingerprint` 与六项历史独立确认指纹 `--isolation-fingerprint`、`--scada-catalog-fingerprint`、`--keycloak-plan-fingerprint`、`--projection-fingerprint`、`--dual-catalog-fingerprint`、`--schema-policy-fingerprint`。不得使用未经维护者核实的容器 ID 或指纹；先通过定向测试、Vite+、中文及文档检查，并独立确认原库双库状态。已有恢复实例、备份及原库均不得重建或清理；原应用保持停机。此入口会临时启动且尝试停止指定独立恢复 PostgreSQL，原库只读查询和逻辑导出；不批准真实业务 DML 或角色授权。
+
+报告 comparisons 按 SCADA、Keycloak、Globals 分别输出原始 SHA-256、matched、行计数、首个差异行号、行多重集合是否相同和固定差异类别计数（默认权限、授权、所有权、角色、配置、注释、其他）。这是文本启发式诊断，不是 SQL 解析或语义证明；即便 sameLineMultiset=true，也不允许原始摘要差异通过。导出只在内存中比较，不输出或持久化原文；不导出角色密码。成功要求三类摘要均匹配且恢复停机、宿主与原库后置复核全部成功；不一致返回 B4_RESTORE_LOGICAL_COMPARISON_DIFFERENT，其他失败返回 B4_RESTORE_LOGICAL_COMPARISON_FAILED，均退出非零并保留可用证据。若任一后置边界失败，先确认实际现场，不自动重试或修复；若摘要差异仍在，按固定类别设计下一轮针对性只读目录查询。任何状态均保持 restoreCatalogVerified、rowAuthorizationVerified、schemaEvolutionVerified、admissionPassed、serviceSwitched=false，直到相应独立真实验收通过。协作环境八项模拟回归通过，不代表真实 PostgreSQL 通过；正式低权限事务适配和多租户夹具尚未实施。

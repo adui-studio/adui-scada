@@ -5734,3 +5734,11 @@ Windows 先运行 `node --test scripts/docker-db-role-b4-restore-host.cases.mjs`
 ### 2026-11-30 · 恢复宿主检查诊断粒度补强
 
 源码复核发现 Docker inspect 的非零退出与 JSON 解析错误被同一 catch 合并。最新候选拆分两个阶段，并新增空输出与畸形 JSON 两种诊断回归。协作容器 Node 22.16.0 实际执行完整恢复宿主测试 **8/8**，零失败零跳过；两文件语法检查通过。此为本地 Node 测试，不是 Windows Vite+ 或 Docker 实机验收。
+
+### 2026-11-30 · B4.5b-1 逻辑目录首次实测及诊断工具候选
+
+维护者在 HEAD bc179adcf3a95ae88e976f71c48f09bbd1253d3f 的 PowerShell 真实日志显示：启动前恢复宿主指纹与原双库六项指纹、两侧十二表空基线和维护锁、独立 PostgreSQL 集群身份（190000）、存储标记、五个专用角色 NOLOGIN 等属性及控制函数权限矩阵 t|f|f|f|f 均通过。逻辑导出 Keycloak 摘要匹配，SCADA 与 Globals 不匹配；恢复容器已停止且后置宿主指纹通过。原库后置复核因隔离指纹变量被 PowerShell 大小写不敏感的循环变量覆盖而失败，最终无成功报告；不声称原库后置指纹已通过，不推断两类摘要差异的 SQL 根因。详见 E-188。
+
+新增 scripts/docker-db-role-b4-restore-compare.mjs、对应 cases.mjs、根 docker:db:role:b4:restore:compare 入口及 test:docker 注册。只允许经既有恢复宿主核验的本机 Windows Linux 引擎和完整容器 ID、固定两库、明确六指纹与干净固定 Git 提交；仅在维护窗口临时启停独立恢复实例，SQL 为只读事务，pg_dump 仅 schema-only、pg_dumpall 仅 globals-only 且 no-role-passwords；导出文本仅在进程内计算 SHA-256 与诊断，不执行 SQL，不落盘。比较原始摘要，额外报告行多重集合、首个差异行号及固定类别计数，原始不匹配始终退出非零。停机、宿主后置与原库后置失败分别记录，不用最后一次错误覆盖此前摘要结果。不代表 PostgreSQL 目录完整契约、角色密码、Keycloak 全部数据或真实业务授权已验证。
+
+协作容器 Node.js 22.16.0 实际对最终完整两文件执行 node --check 和 node --test，8/8 通过，零失败、零跳过；模块 Git Blob a9a200652ed04dab67a98d058a84786ba2e16b6d、测试 Blob 322dabdafb5cd1accbd876cd0fe82a307d613429 与远端候选相同。覆盖参数、摘要和顺序变化、差异计数及脱敏、正常启停和指纹复验、不匹配、导出失败、多个后置失败及错误原容器身份。使用模拟 Docker 和 SQL 响应，不是实机。协作容器无 pnpm/vp/Docker/PowerShell；完整 test:docker、Windows 格式及类型检查、中文、文档与实际 PostgreSQL 尚待执行。此前 247 项历史离线验收不计入本批新测试结果。原库 NOLOGIN、原 NestJS/Keycloak 停止、业务准入及服务切换均保持原边界，未执行真实启停或数据库写入。

@@ -2166,3 +2166,8 @@ D5b8a 的静态代码检视不等于生产门禁安全评审完成；Issue #126 
 - `scripts/docker-db-role-b4-restore-host.mjs`：只接受实际完整容器 ID；从 Docker inspect 的真实挂载读取原库与恢复库卷名，核对本机引擎、停机状态、镜像、网络、独立卷及卷独占引用；两次一致性复核，有限脱敏报告，无 SQL 或容器启停。
 - `scripts/docker-db-role-b4-restore-host.cases.mjs`：8 项离线正反向回归，加入根 `test:docker`；根命令 `docker:db:role:b4:restore:host` 单独执行宿主预检，不是数据库准入。
 - `scripts/docker-db-role-b4-restore-host.mjs`：只接受实际完整容器 ID，从 Docker inspect 的真实挂载中读取原库与恢复库卷名，并核验恢复卷独占引用；仅为宿主元数据只读检查，不创建/启动容器或连接数据库。
+
+### B4.5b-1 独立恢复逻辑目录对照
+
+- `scripts/docker-db-role-b4-restore-compare.mjs`：根命令 `docker:db:role:b4:restore:compare`，固定本机引擎、容器身份、Git 提交、宿主指纹及原双库六项指纹，原库只读、独立恢复实例临时启停、两库结构与全局角色导出摘要，有限脱敏差异计数及独立后置复核。原始摘要不一致始终拒绝，不修改数据库或执行导出 SQL。
+- `scripts/docker-db-role-b4-restore-compare.cases.mjs`：新增八项 Node 测试，纳入根 `test:docker`。真实恢复库完整目录及业务授权仍未验收。
