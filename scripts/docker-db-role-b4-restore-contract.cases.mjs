@@ -237,7 +237,10 @@ async function readGraphDiagnostic(f) {
   });
   assert.equal(graphQueryCount(f, "source"), 2);
   assert.equal(graphQueryCount(f, "target"), 2);
-  assert.equal(f.calls.some((call) => call.script.includes("SELECT 4 AS permissions")), false);
+  assert.equal(
+    f.calls.some((call) => call.script.includes("SELECT 4 AS permissions")),
+    false,
+  );
   assert.ok(Array.isArray(evidence));
   assert.deepEqual(
     evidence.map((entry) => entry.kind),
@@ -247,7 +250,9 @@ async function readGraphDiagnostic(f) {
 }
 
 void test("缺失 TOAST 对象只报告固定类型数量与依赖差异且不放宽门禁", async () => {
-  const evidence = await readGraphDiagnostic(fixture({ targetInventory: withoutToast(graph(200)) }));
+  const evidence = await readGraphDiagnostic(
+    fixture({ targetInventory: withoutToast(graph(200)) }),
+  );
   for (const kind of ["toast", "toastIndex"]) {
     assert.deepEqual(evidence[kind], {
       kind,
@@ -290,6 +295,9 @@ void test("任一侧差异证据复验漂移仍独立复核两侧且拒绝输出
     });
     assert.equal(graphQueryCount(f, "source"), 2);
     assert.equal(graphQueryCount(f, "target"), 2);
-    assert.equal(f.calls.some((call) => call.script.includes("SELECT 4 AS permissions")), false);
+    assert.equal(
+      f.calls.some((call) => call.script.includes("SELECT 4 AS permissions")),
+      false,
+    );
   }
 });
