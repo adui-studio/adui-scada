@@ -287,3 +287,7 @@ node apps/server/prisma8-fresh-install.mjs --role-b4-lock-probe --confirm-review
 全局导出使用新的随机限制键及 quote-all-identifiers，仅将两条限制键在摘要投影中替换为历史固定比较键；以实际原库 Globals 摘要 38b49fc8ae00188d8a057e829e5bbfc3b38adcc7e96fdb4ec640e30e443b09ca 校验完整投影。固定六角色且精确一条 CREATE ROLE "adui_scada";，只有在同名角色真实初始化已确认时才在内部恢复材料省略该行，其他 SQL 保留，包括该角色属性与成员授权；实际恢复保留新随机限制键、psql -X、ON_ERROR_STOP=1。两库逻辑档案保留所有权与 ACL，恢复时使用 --create、--exit-on-error，目标只能是新独立实例，不自动重试。依据 PostgreSQL 19 官方 [initdb](https://www.postgresql.org/docs/19/app-initdb.html)、[pg_dumpall](https://www.postgresql.org/docs/19/app-pg-dumpall.html) 与 [pg_restore](https://www.postgresql.org/docs/19/app-pgrestore.html)；固定限制键仅用于比较，不能作实际恢复安全键。
 
 本批实现无副作用的全局材料准备模块及六项合成导出 Node 测试，调用方仍须核验可信来源、固定审批摘要及目标，不能视为 SQL 消毒器、完整 SQL 解析器或实机恢复证明。无实际执行入口。新恢复完成后应核验两侧非 pg_ 角色数 6、adui_scada 均为初始化角色、实际成员/设置/依赖及所有者目录、控制函数显式 ACL 的所有者、授权来源、授权选项、三类逻辑原始摘要、标记、双库及十二表空基线、五角色 NOLOGIN；保留原库、旧恢复宿主及新恢复宿主前后证据，独立停止新实例，后置确认原库未改变。即便三类摘要一致也须独立完整权限契约核验，才进入新隔离实例中的真实低权限 Prisma 8 仓储事务；不提前开放正式 LOGIN、DML、工业控制、生产部署或合并 Draft。E-189 待新实例实际复验关闭。
+
+### B4.5b-1 第六小步代码质量复验及下一执行边界
+
+维护者 d4321834ccfbd2395331c27e03b8320d517fc3d3 的准备模块 Windows 定向 6/6、Vite+ 574/412 零警告错误、中文 438、Markdown 100、Git 差异及干净工作区均通过，首次格式检查失败已复验关闭。未执行新恢复写入，E-189 仍未关闭。下一批集中建设新恢复编排，不再启动旧实例；在创建前以原库固定只读目录核实 OID 10 初始化角色、模板库及两业务库的编码、locale provider、collation、ctype、locale 与版本等实际属性，遇到定制排序规则或不匹配时停止审阅，不猜测初始化参数。先取得经批准的原库新全局和双库导出，源库维护边界、三个原始摘要及新随机限制键准备门禁均通过才允许后续阶段。新实例的创建、初始化及恢复写入须得到维护者明确专项授权；本次提交仅记录代码质量通过，无实际可执行恢复入口。后续应一次性审阅完整受控编排、测试和实机验收步骤，避免重复无意义的旧库差异诊断。
