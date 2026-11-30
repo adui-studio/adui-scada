@@ -240,7 +240,8 @@ export async function runRestoreComparison(
     requireMatch(
       host?.status === "B4_RESTORE_HOST_METADATA_VERIFIED" &&
         host.restoreContainerId === restoreId &&
-        host.hostFingerprint === values.get(contract ? "target-host-fingerprint" : "host-fingerprint") &&
+        host.hostFingerprint ===
+          values.get(contract ? "target-host-fingerprint" : "host-fingerprint") &&
         host.databaseWritten === false &&
         host.restoreStopped === true,
       "恢复宿主指纹或维护边界不一致",
@@ -507,8 +508,8 @@ export async function runRestoreComparison(
       stage = "permissionCatalog";
       requireMatch(
         typeof reviewContract === "function" &&
-          report.comparisons.every((entry, index) =>
-            entry.matched && entry.sourceHash === values.get(digestNames[index]),
+          report.comparisons.every(
+            (entry, index) => entry.matched && entry.sourceHash === values.get(digestNames[index]),
           ),
         "恢复权限核验缺少已确认的三类原始摘要",
       );
@@ -593,7 +594,8 @@ async function main() {
     cliArgs.shift();
   }
   const values = parseRestoreCompareArgs(cliArgs);
-  const { runRestoreHostCli, readRestoreHost } = await import("./docker-db-role-b4-restore-host.mjs");
+  const { runRestoreHostCli, readRestoreHost } =
+    await import("./docker-db-role-b4-restore-host.mjs");
   const cwd = fileURLToPath(new URL("../", import.meta.url));
   let endpoint;
   function run(command, args, timeout = 10000, input) {
@@ -612,7 +614,12 @@ async function main() {
   }
   const docker = (args, input) => {
     requireMatch(endpoint, "未通过本机 Docker 宿主门禁");
-    return run("docker", ["--host", endpoint, ...args], args.includes("timeout") ? 195000 : 45000, input);
+    return run(
+      "docker",
+      ["--host", endpoint, ...args],
+      args.includes("timeout") ? 195000 : 45000,
+      input,
+    );
   };
   const readHost = (restoreId) =>
     runRestoreHostCli(
@@ -641,12 +648,17 @@ async function main() {
       ),
     );
   const reviewContract = async (context) => {
-    const { RestoreContractError, verifyRestoredCatalogContract } = await import("./docker-db-role-b4-restore-contract.mjs");
-    const { readKeycloakInstalledPlanCandidate } = await import("./docker-db-role-keycloak-plan.mjs");
-    const { verifyScadaB4CompletedCatalog } = await import("./docker-db-role-b4-permission-review.mjs");
+    const { RestoreContractError, verifyRestoredCatalogContract } =
+      await import("./docker-db-role-b4-restore-contract.mjs");
+    const { readKeycloakInstalledPlanCandidate } =
+      await import("./docker-db-role-keycloak-plan.mjs");
+    const { verifyScadaB4CompletedCatalog } =
+      await import("./docker-db-role-b4-permission-review.mjs");
     const { readDockerIsolationDirectory } = await import("./docker-db-role-isolation.mjs");
-    const { reviewDockerB4IsolationInventory } = await import("./docker-db-role-isolation-plan.mjs");
-    const { readDockerBusinessRoleDirectory, verifyDockerRoleObjectIdentity } = await import("./docker-db-role-review.mjs");
+    const { reviewDockerB4IsolationInventory } =
+      await import("./docker-db-role-isolation-plan.mjs");
+    const { readDockerBusinessRoleDirectory, verifyDockerRoleObjectIdentity } =
+      await import("./docker-db-role-review.mjs");
     const { readDockerOidcPort } = await import("./docker-stack.mjs");
     const { readFileSync } = await import("node:fs");
     const envPath = resolve(cwd, ".env");
@@ -659,7 +671,13 @@ async function main() {
           host.networkIsolated === true &&
           host.restoreVolumeExclusive === true &&
           host.databaseWritten === false &&
-          docker(["container", "inspect", "--format", "{{.Id}}", "adui-scada-postgres-1"])?.trim() === context.sourceId,
+          docker([
+            "container",
+            "inspect",
+            "--format",
+            "{{.Id}}",
+            "adui-scada-postgres-1",
+          ])?.trim() === context.sourceId,
         "恢复权限目录运行宿主边界不一致",
       );
     };
@@ -672,28 +690,59 @@ async function main() {
           port,
           execute: (side, database, sql) => {
             requireMatch(
-              ["source", "target"].includes(side) &&
-                databases.includes(database),
+              ["source", "target"].includes(side) && databases.includes(database),
               "权限目录查询目标无效",
             );
             requireMatch(
-              docker(["container", "inspect", "--format", "{{.Id}}", "adui-scada-postgres-1"])?.trim() === context.sourceId &&
-                ["adui-scada-server-1", "adui-scada-keycloak-1"].every((name) =>
-                  docker(["container", "inspect", "--format", stateFormat, name])?.trim() === stopped,
+              docker([
+                "container",
+                "inspect",
+                "--format",
+                "{{.Id}}",
+                "adui-scada-postgres-1",
+              ])?.trim() === context.sourceId &&
+                ["adui-scada-server-1", "adui-scada-keycloak-1"].every(
+                  (name) =>
+                    docker(["container", "inspect", "--format", stateFormat, name])?.trim() ===
+                    stopped,
                 ),
               "权限目录维护边界变化",
             );
             return checked(
               (args) => docker(args, Buffer.from(sql, "utf8")),
               [
-                "exec", "-i", "--user", "postgres",
+                "exec",
+                "-i",
+                "--user",
+                "postgres",
                 side === "source" ? context.sourceId : context.targetId,
-                "env", "-i", "PATH=/usr/local/bin:/usr/bin:/bin", "LC_ALL=C",
-                "PGCLIENTENCODING=UTF8", "PGCONNECT_TIMEOUT=5",
+                "env",
+                "-i",
+                "PATH=/usr/local/bin:/usr/bin:/bin",
+                "LC_ALL=C",
+                "PGCLIENTENCODING=UTF8",
+                "PGCONNECT_TIMEOUT=5",
                 "PGOPTIONS=-c default_transaction_read_only=on -c statement_timeout=30000 -c lock_timeout=5000",
-                "timeout", "180", "psql", "-X", "-w", "-q", "-A", "-t",
-                "-h", "/var/run/postgresql", "-p", "5432", "-U", "adui_scada",
-                "-d", database, "-v", "ON_ERROR_STOP=1", "-f", "-",
+                "timeout",
+                "180",
+                "psql",
+                "-X",
+                "-w",
+                "-q",
+                "-A",
+                "-t",
+                "-h",
+                "/var/run/postgresql",
+                "-p",
+                "5432",
+                "-U",
+                "adui_scada",
+                "-d",
+                database,
+                "-v",
+                "ON_ERROR_STOP=1",
+                "-f",
+                "-",
               ],
               "恢复权限目录只读查询失败",
             );
@@ -709,7 +758,11 @@ async function main() {
         },
       );
     } catch (error) {
-      throw new CompareError(error instanceof RestoreContractError ? error.message : "恢复权限目录核验未通过，内部诊断已脱敏");
+      throw new CompareError(
+        error instanceof RestoreContractError
+          ? error.message
+          : "恢复权限目录核验未通过，内部诊断已脱敏",
+      );
     }
     checkRunning();
     requireMatch(readFileSync(envPath, "utf8") === envText, "权限目录核验期间本机配置变化");

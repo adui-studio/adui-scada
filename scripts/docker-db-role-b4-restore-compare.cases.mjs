@@ -304,16 +304,26 @@ void test("定向目录查询失败保留原始摘要差异并继续停机与独
 
 const oldId = "e".repeat(64);
 const oldFingerprint = "f".repeat(64);
-const expectedDigest = compareLogicalDumps("-- 目录\nCREATE ROLE example;\n", "-- 目录\nCREATE ROLE example;\n").sourceHash;
+const expectedDigest = compareLogicalDumps(
+  "-- 目录\nCREATE ROLE example;\n",
+  "-- 目录\nCREATE ROLE example;\n",
+).sourceHash;
 const contractArgs = [
   "--confirm-restore-permission-catalog",
-  ...args.slice(1).map((arg) =>
-    arg === "--restore-id=" + restoreId ? "--restore-id=" + oldId :
-    arg === "--host-fingerprint=" + hostFingerprint ? "--host-fingerprint=" + oldFingerprint : arg
-  ),
+  ...args
+    .slice(1)
+    .map((arg) =>
+      arg === "--restore-id=" + restoreId
+        ? "--restore-id=" + oldId
+        : arg === "--host-fingerprint=" + hostFingerprint
+          ? "--host-fingerprint=" + oldFingerprint
+          : arg,
+    ),
   "--target-id=" + restoreId,
   "--target-host-fingerprint=" + hostFingerprint,
-  ...["scada-sha256", "keycloak-sha256", "globals-sha256"].map((name) => "--" + name + "=" + expectedDigest),
+  ...["scada-sha256", "keycloak-sha256", "globals-sha256"].map(
+    (name) => "--" + name + "=" + expectedDigest,
+  ),
 ];
 function contractFixture(options = {}) {
   const f = fixture(options);
@@ -339,7 +349,11 @@ function contractFixture(options = {}) {
     assert.equal(context.targetCluster, "456");
     assert.equal(f.state().running, true);
     if (options.reviewFailure) throw new Error(privateText);
-    return { status: "B4_RESTORED_PERMISSION_CATALOG_MATCHED", databaseWritten: false, admissionPassed: false };
+    return {
+      status: "B4_RESTORED_PERMISSION_CATALOG_MATCHED",
+      databaseWritten: false,
+      admissionPassed: false,
+    };
   };
   return { ...f, stats: () => ({ reviews, oldChecks }) };
 }
@@ -347,7 +361,15 @@ function contractFixture(options = {}) {
 void test("恢复权限目录明确绑定原库、旧恢复及新目标三个身份", () => {
   assert.equal(parseRestoreCompareArgs(contractArgs).get("target-id"), restoreId);
   assert.throws(() => parseRestoreCompareArgs(contractArgs.slice(0, -1)));
-  assert.throws(() => parseRestoreCompareArgs(contractArgs.map((arg) => arg === "--target-id=" + restoreId ? "--target-id=" + oldId : arg)), /必须不同/u);
+  assert.throws(
+    () =>
+      parseRestoreCompareArgs(
+        contractArgs.map((arg) =>
+          arg === "--target-id=" + restoreId ? "--target-id=" + oldId : arg,
+        ),
+      ),
+    /必须不同/u,
+  );
 });
 
 void test("三摘要及完整权限目录通过后仅停止新目标并复核原旧两侧", async () => {
@@ -360,13 +382,26 @@ void test("三摘要及完整权限目录通过后仅停止新目标并复核原
   assert.deepEqual(f.stats(), { reviews: 1, oldChecks: 2 });
   assert.equal(report.originalCatalogUnchanged, true);
   assert.equal(report.restoreStopped, true);
-  assert.equal(f.calls.some((call) => call.includes(oldId)), false);
+  assert.equal(
+    f.calls.some((call) => call.includes(oldId)),
+    false,
+  );
 });
 
 void test("原摘要、旧宿主、权限核验或后置复核失败不允许权限通过", async () => {
-  for (const options of [{ mismatch: true }, { badOld: true }, { reviewFailure: true }, { postOriginalFailure: true }, { wrongDigest: true }]) {
+  for (const options of [
+    { mismatch: true },
+    { badOld: true },
+    { reviewFailure: true },
+    { postOriginalFailure: true },
+    { wrongDigest: true },
+  ]) {
     const f = contractFixture(options);
-    const input = options.wrongDigest ? contractArgs.map((arg) => arg.startsWith("--scada-sha256=") ? "--scada-sha256=" + oldFingerprint : arg) : contractArgs;
+    const input = options.wrongDigest
+      ? contractArgs.map((arg) =>
+          arg.startsWith("--scada-sha256=") ? "--scada-sha256=" + oldFingerprint : arg,
+        )
+      : contractArgs;
     const report = await runRestoreComparison(parseRestoreCompareArgs(input), f.deps);
     assert.equal(report.restoreCatalogVerified, false);
     assert.equal(report.status, "B4_RESTORE_LOGICAL_COMPARISON_FAILED");

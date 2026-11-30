@@ -54,19 +54,21 @@ export function createCatalogSnapshot({ database, cluster, execute }) {
       typeof execute === "function",
     "权限目录快照身份无效",
   );
-  const expected = [{
-    database,
-    user: manager,
-    sessionUser: manager,
-    version: "190000",
-    readOnly: "on",
-    defaultReadOnly: "on",
-    isolation: "repeatable read",
-    cluster,
-    primary: true,
-    exclusive: true,
-    locked: true,
-  }];
+  const expected = [
+    {
+      database,
+      user: manager,
+      sessionUser: manager,
+      version: "190000",
+      readOnly: "on",
+      defaultReadOnly: "on",
+      isolation: "repeatable read",
+      cluster,
+      primary: true,
+      exclusive: true,
+      locked: true,
+    },
+  ];
   const records = [];
   let sealed = false;
   function read(statements) {
@@ -83,8 +85,14 @@ export function createCatalogSnapshot({ database, cluster, execute }) {
     let result;
     try {
       const output = execute(script);
-      requireMatch(typeof output === "string" && output.length <= 16 * 1024 * 1024, "权限目录输出超限");
-      result = output.split(/\r?\n/u).filter((line) => line.trim() !== "").map((line) => JSON.parse(line));
+      requireMatch(
+        typeof output === "string" && output.length <= 16 * 1024 * 1024,
+        "权限目录输出超限",
+      );
+      result = output
+        .split(/\r?\n/u)
+        .filter((line) => line.trim() !== "")
+        .map((line) => JSON.parse(line));
     } catch {
       throw new RestoreContractError("权限目录只读事务执行或解析失败，内部诊断已脱敏");
     }
@@ -112,7 +120,9 @@ export function createCatalogSnapshot({ database, cluster, execute }) {
       sealed = true;
       const actual = read(records.map((record) => record.statement));
       requireMatch(
-        records.every((record, index) => isDeepStrictEqual(ordered(record.rows), ordered(actual[index]))),
+        records.every((record, index) =>
+          isDeepStrictEqual(ordered(record.rows), ordered(actual[index])),
+        ),
         "权限目录整批事务复验发生变化",
       );
       return records.length;
@@ -122,7 +132,13 @@ export function createCatalogSnapshot({ database, cluster, execute }) {
 
 /** 只比较已由原所有权模块核验的对象图；TOAST 物理名称与 OID 不作为逻辑名称。 */
 export function logicalKeycloakGraph(inventory) {
-  const parentKinds = { index: "table", toast: "table", toastIndex: "toast", rowType: "table", arrayType: "rowType" };
+  const parentKinds = {
+    index: "table",
+    toast: "table",
+    toastIndex: "toast",
+    rowType: "table",
+    arrayType: "rowType",
+  };
   requireMatch(Array.isArray(inventory) && inventory.length > 0, "Keycloak 逻辑对象图为空");
   const byId = new Map(inventory.map((row) => [row.kind + ":" + row.oid, row]));
   requireMatch(byId.size === inventory.length, "Keycloak 逻辑对象标识重复");
@@ -140,40 +156,69 @@ export function logicalKeycloakGraph(inventory) {
 }
 
 /** 复用原安装后的权限契约；目标使用自身集群与对象标识，原审批指纹不改写。 */
-export async function verifyRestoredCatalogContract({ sourceCluster, targetCluster, values, port, execute }, helpers) {
+export async function verifyRestoredCatalogContract(
+  { sourceCluster, targetCluster, values, port, execute },
+  helpers,
+) {
   requireMatch(sourceCluster !== targetCluster, "原库与目标集群身份必须不同");
-  const snapshot = (side, database, cluster) => createCatalogSnapshot({
-    database,
-    cluster,
-    execute: (sql) => execute(side, database, sql),
-  });
+  const snapshot = (side, database, cluster) =>
+    createCatalogSnapshot({
+      database,
+      cluster,
+      execute: (sql) => execute(side, database, sql),
+    });
   const sourceScada = snapshot("source", scada, sourceCluster);
   const sourceKeycloak = snapshot("source", keycloak, sourceCluster);
   const targetScada = snapshot("target", scada, targetCluster);
   const targetKeycloak = snapshot("target", keycloak, targetCluster);
   const sourceIdentity = { version: "190000", systemIdentifier: sourceCluster };
   const targetIdentity = { version: "190000", systemIdentifier: targetCluster };
-  const markerSql = "SELECT core_hash::text AS hash FROM prisma_contract.marker WHERE space = 'app'";
+  const markerSql =
+    "SELECT core_hash::text AS hash FROM prisma_contract.marker WHERE space = 'app'";
   let stage = "存储标记";
   try {
     const sourceMarker = sourceScada.client.query(markerSql).rows;
     requireMatch(sourceMarker.length === 1 && hash(sourceMarker[0]?.hash), "原库存储标记格式无效");
     const storageHash = sourceMarker[0].hash;
-    requireMatch(isDeepStrictEqual(targetScada.client.query(markerSql).rows, sourceMarker), "目标存储标记不一致");
-    const sourceContext = { identity: sourceIdentity, storageHash, isolationFingerprint: values.get("isolation-fingerprint") };
+    requireMatch(
+      isDeepStrictEqual(targetScada.client.query(markerSql).rows, sourceMarker),
+      "目标存储标记不一致",
+    );
+    const sourceContext = {
+      identity: sourceIdentity,
+      storageHash,
+      isolationFingerprint: values.get("isolation-fingerprint"),
+    };
     stage = "原库 Keycloak 候选";
     const original = await helpers.readInstalledCandidate(sourceKeycloak.query, sourceContext);
-    requireMatch(original.report.planFingerprint === values.get("keycloak-plan-fingerprint"), "原库 Keycloak 候选指纹不一致");
+    requireMatch(
+      original.report.planFingerprint === values.get("keycloak-plan-fingerprint"),
+      "原库 Keycloak 候选指纹不一致",
+    );
     stage = "目标身份与业务目录";
     await helpers.verifyIdentity(targetScada.client, scada, targetIdentity);
     await helpers.verifyIdentity(targetKeycloak.client, keycloak, targetIdentity);
     await helpers.readBusinessDirectory(targetScada.client, targetIdentity, storageHash, true);
     stage = "目标全集群隔离";
-    const isolation = helpers.reviewIsolation(await helpers.readIsolation(targetScada.query, "b4-installed"), targetIdentity, storageHash);
-    const targetContext = { identity: targetIdentity, storageHash, isolationFingerprint: isolation.planFingerprint };
+    const isolation = helpers.reviewIsolation(
+      await helpers.readIsolation(targetScada.query, "b4-installed"),
+      targetIdentity,
+      storageHash,
+    );
+    const targetContext = {
+      identity: targetIdentity,
+      storageHash,
+      isolationFingerprint: isolation.planFingerprint,
+    };
     stage = "目标 Keycloak 对象图";
     const candidate = await helpers.readInstalledCandidate(targetKeycloak.query, targetContext);
-    requireMatch(isDeepStrictEqual(logicalKeycloakGraph(original.inventory), logicalKeycloakGraph(candidate.inventory)), "恢复库 Keycloak 逻辑对象图不一致");
+    requireMatch(
+      isDeepStrictEqual(
+        logicalKeycloakGraph(original.inventory),
+        logicalKeycloakGraph(candidate.inventory),
+      ),
+      "恢复库 Keycloak 逻辑对象图不一致",
+    );
     stage = "目标双库权限与例程";
     const reviewed = await helpers.verifyCompleted({
       scadaQuery: targetScada.query,
@@ -188,13 +233,16 @@ export async function verifyRestoredCatalogContract({ sourceCluster, targetClust
         reviewed.scada.installedCatalogMatched === true &&
         reviewed.keycloak.ownerProjectionMatched === true &&
         reviewed.keycloak.rolePrivilegesMatched === true &&
-        reviewed.databaseWritten === false && reviewed.admissionPassed === false,
+        reviewed.databaseWritten === false &&
+        reviewed.admissionPassed === false,
       "恢复库双库权限契约不一致",
     );
     await helpers.verifyIdentity(targetScada.client, scada, targetIdentity);
     await helpers.verifyIdentity(targetKeycloak.client, keycloak, targetIdentity);
     stage = "四组只读目录快照";
-    const snapshotQueryCounts = [sourceScada, sourceKeycloak, targetScada, targetKeycloak].map((entry) => entry.confirm());
+    const snapshotQueryCounts = [sourceScada, sourceKeycloak, targetScada, targetKeycloak].map(
+      (entry) => entry.confirm(),
+    );
     return {
       status: "B4_RESTORED_PERMISSION_CATALOG_MATCHED",
       snapshotQueryCounts,
@@ -213,7 +261,8 @@ export async function verifyRestoredCatalogContract({ sourceCluster, targetClust
       admissionPassed: false,
     };
   } catch (error) {
-    const detail = error instanceof RestoreContractError ? "；" + error.message : "，内部诊断已脱敏";
+    const detail =
+      error instanceof RestoreContractError ? "；" + error.message : "，内部诊断已脱敏";
     throw new RestoreContractError("恢复权限契约" + stage + "失败" + detail);
   }
 }
