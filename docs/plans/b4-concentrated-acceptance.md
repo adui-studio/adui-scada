@@ -303,3 +303,11 @@ node apps/server/prisma8-fresh-install.mjs --role-b4-lock-probe --confirm-review
 恢复后核对三类历史原始摘要、角色与控制函数 ACL 定向目录、数据库目录、存储标记、十二表空基线。异常保留失败阶段和新资源，停止后核验新宿主、旧宿主及原库六指纹和三摘要。成功 B4_SAME_BOOTSTRAP_RESTORE_LOGICAL_MATCHED / 退出 0；失败 B4_SAME_BOOTSTRAP_RESTORE_FAILED / 非零。若失败或进程中断，保留新资源及现场，不重试或删除；先确认新容器实际运行状态和原服务仍停止。targetWriteAttempted 指新目标初始化或写入可能已发生，不能将 sourceDatabaseWritten=false 解读为新目标未写入。restoreCatalogVerified、rowAuthorizationVerified、admissionPassed、serviceSwitched 保持 false；定向逻辑一致不代表完整权限契约、完整灾备或正式准入。
 
 本批 8/8 编排及 2/2 独立宿主阶段补充 Node 回归实际通过，完整宿主仓库测试因本地传输校验失败待 Windows 执行。先在实际提交完成定向、普通 Vite+ 零警告、中文、文档和 Git 差异；随后真实执行一次已授权新恢复，提供完整 JSON 和退出码，勿输出原始档案或凭据。没有真实 Docker/SQL 验收结果前不关闭 E-189。
+
+### B4.5b-1 第七小步实机初始化失败及定向诊断（2026-11-30）
+
+维护者在 45ddcd3a66a25f5aff6059495011f900aec62bf8 组合回归 39/39、Vite+ 576/414 零警告错误、中文 440、Markdown 100、Git 差异和干净工作区全部通过。实际 B4_SAME_BOOTSTRAP_RESTORE_FAILED、退出码 1，sourceArchivesVerified=true、initialize 阶段初始目录不一致，已创建新独立容器及卷、targetWriteAttempted=true、restoreStepsCompleted=[]，newRestoreStopped、oldRestoreUnchanged、originalCatalogUnchanged=true。未取得具体目录差异，不能认定 ACL 或 locale 为根因。保留新旧容器、卷和备份，不再次运行 rebuild，不手工调整系统目录或角色。
+
+使用根命令 `docker:db:role:b4:restore:diagnose`，要求独立确认 `--confirm-readonly-initial-catalog`、当前实际审阅 HEAD（expected-head）、原 source-id、旧 restore-id/host-fingerprint、新 target-id/target-host-fingerprint 及既有六项原库指纹。新目标和指纹必须来自实际本次失败报告，不在仓库硬编码。该入口无需再次导出档案；仅核对固定宿主隔离并启停该已存在新目标，查询原/新初始三库的 14 项字段及默认展开 ACL，严格原始差异仍保留。未知 ACL 名称脱敏、原始 ACL 与 ICU 规则只输出摘要；默认展开 ACL 不等于角色继承后的有效权限。目标必须仍为一非 pg_ 角色、三库、正确初始化身份；不继续恢复。异常保留各自阶段，尝试停止新实例并独立复核旧宿主、原库六指纹、初始三库及展开 ACL。
+
+诊断完成返回 B4_INITIAL_CATALOG_DIAGNOSED / 0（即便 initialCatalogMatched=false），执行或后置复核失败返回 B4_INITIAL_CATALOG_DIAGNOSIS_FAILED / 非零。databaseWritten=false 表示不执行数据库修改语句，不否认 PostgreSQL 启停内部写入。所有恢复/业务准入/服务切换仍不通过。协作环境 7/7 模拟回归、语法检查通过，真实 Windows Vite+、中文、文档及目录查询仍待验收。根据实际 differences、aclComparison 再决定现有新实例续作方案，不自动重试或绕过门禁。

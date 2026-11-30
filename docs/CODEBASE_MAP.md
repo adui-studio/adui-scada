@@ -2187,3 +2187,8 @@ D5b8a 的静态代码检视不等于生产门禁安全评审完成；Issue #126 
 
 - `scripts/docker-db-role-b4-restore-rebuild.mjs`：根入口 `docker:db:role:b4:restore:rebuild`，明确授权参数、真实 Git/原库/旧恢复宿主及六指纹/三摘要、源模板属性、内存新导出及摘要、随机新容器/卷，目标身份和初始化核验、仅目标恢复写入、定向目录对照、独立停机与后置复核；不复用原/旧资源，不自动重试或删除。
 - `scripts/docker-db-role-b4-restore-rebuild.cases.mjs`：8 项编排模拟回归，注册根 test:docker。既有 `scripts/docker-db-role-b4-restore-host.mjs` 增加仅内部调用的 created/running 阶段核验；原 CLI 仍固定 exited，原指纹算法不变；宿主 cases 增加一项回归。真实 PostgreSQL 与完整权限契约待验收。
+
+### B4.5b-1 初始目录差异只读诊断
+
+- `scripts/docker-db-role-b4-restore-initial-diagnose.mjs`：根入口 `docker:db:role:b4:restore:diagnose`，针对已创建且停止的新目标固定 14 字段与默认展开 ACL 比较；复用宿主门禁、原库六指纹、独立只读查询与停机复核。不含恢复执行或创建/删除资源路径。
+- `scripts/docker-db-role-b4-restore-initial-diagnose.cases.mjs`：7 项 Node 回归，纳入根 test:docker；诊断成功不等同严格恢复契约通过。
