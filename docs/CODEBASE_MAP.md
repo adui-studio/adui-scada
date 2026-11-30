@@ -2177,3 +2177,8 @@ D5b8a 的静态代码检视不等于生产门禁安全评审完成；Issue #126 
 - `scripts/docker-db-role-b4-restore-difference.mjs`：固定脱敏行差异描述及只读目录证据查询；识别 pg_dump 对象头、实际 COMMENT ON、角色动作、已知初始化身份、非 pg_ 角色属性及相关计数、pg_control_system() 所有者和 ACL。仅诊断，不改变摘要验收。
 - `scripts/docker-db-role-b4-restore-compare.mjs`：在既有 SCADA 或 Globals 不匹配时追加两侧固定只读查询，保留原三类摘要及停机、宿主、原库后置复核。无自动修复。
 - 两组 `*.cases.mjs` 共 16 项 Node 回归，新增差异测试纳入 `test:docker`。
+
+### B4.5b-1 同名初始化恢复准备
+
+- `scripts/docker-db-role-b4-restore-bootstrap.mjs`：纯函数 `prepareSameBootstrapGlobals`，供后续受控新恢复编排使用；可信源新全局导出按固定历史比较键投影核对完整摘要，实际随机键保留，仅省略唯一已初始化的固定角色 CREATE ROLE；异常失败关闭，无 SQL 执行、文件写入、网络、Docker 或 CLI。
+- `scripts/docker-db-role-b4-restore-bootstrap.cases.mjs`：6 项合成导出 Node 回归，纳入根 `test:docker`。实际目标 bootstrap、宿主、独立事务及恢复编排仍待实现与专项批准。
