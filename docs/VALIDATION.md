@@ -5747,11 +5747,11 @@ Windows 先运行 `node --test scripts/docker-db-role-b4-restore-host.cases.mjs`
 
 维护者在 HEAD 183de7810222cb770423aff43d480b59af53eb13 的实际命令报告 B4_RESTORE_LOGICAL_COMPARISON_DIFFERENT，退出码 1，failures=[]；independentClusterVerified、emptyBusinessTablesVerified、storageMarkerMatched、dedicatedRoleAttributesMatched、clusterFunctionPermissionsMatched、originalCatalogUnchanged、restoreStopped、hostReverified 均 true。原库独立后置复核通过，E-188 控制流故障已关闭。本轮日志未给出普通 Vite+、中文、文档或全量 Docker 测试通过证据。
 
-| 逻辑导出 | 原库行数 | 恢复库行数 | 原库独有 / 恢复库独有 | 首差行 | 分类 |
-| --- | ---: | ---: | --- | ---: | --- |
-| SCADA | 2594 | 2594 | 1 / 1 | 1863 | comment |
-| Keycloak | 4221 | 4221 | 0 / 0 | 无 | 原始 SHA-256 相同 |
-| Globals | 46 | 48 | 0 / 2 | 28 | role |
+| 逻辑导出 | 原库行数 | 恢复库行数 | 原库独有 / 恢复库独有 | 首差行 | 分类              |
+| -------- | -------: | ---------: | --------------------- | -----: | ----------------- |
+| SCADA    |     2594 |       2594 | 1 / 1                 |   1863 | comment           |
+| Keycloak |     4221 |       4221 | 0 / 0                 |     无 | 原始 SHA-256 相同 |
+| Globals  |       46 |         48 | 0 / 2                 |     28 | role              |
 
 SCADA 及 Globals 两侧摘要与此前失败日志一致，所有其他行差异类别为零；不能由多重集合推导语义等价。原脚本将 -- 导出注释与 COMMENT ON 归为一类，角色行也不代表角色个数；恢复实例 bootstrap 身份和控制函数所有者是否不同仍属待验证假设。原库、恢复实例及旧备份不得自动修改或替换。
 

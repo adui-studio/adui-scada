@@ -10,11 +10,41 @@ const knownRoles = new Set([
   "adui_scada_oidc_cleanup_owner",
   "pg_database_owner",
 ]);
-const knownSchemas = new Set(["pg_catalog", "public", "prisma_contract", "information_schema", "-"]);
-const knownTypes = new Set(["ACL", "COMMENT", "FUNCTION", "TABLE", "SCHEMA", "DATABASE", "DEFAULT ACL", "INDEX", "CONSTRAINT", "FK CONSTRAINT", "SEQUENCE", "TYPE"]);
+const knownSchemas = new Set([
+  "pg_catalog",
+  "public",
+  "prisma_contract",
+  "information_schema",
+  "-",
+]);
+const knownTypes = new Set([
+  "ACL",
+  "COMMENT",
+  "FUNCTION",
+  "TABLE",
+  "SCHEMA",
+  "DATABASE",
+  "DEFAULT ACL",
+  "INDEX",
+  "CONSTRAINT",
+  "FK CONSTRAINT",
+  "SEQUENCE",
+  "TYPE",
+]);
 const roleFields = [
-  "bootstrap", "superuser", "inherit", "createRole", "createDatabase", "login", "replication",
-  "bypassRls", "connectionLimit", "membershipCount", "settingCount", "sharedDependencyCount", "databaseOwnerCount",
+  "bootstrap",
+  "superuser",
+  "inherit",
+  "createRole",
+  "createDatabase",
+  "login",
+  "replication",
+  "bypassRls",
+  "connectionLimit",
+  "membershipCount",
+  "settingCount",
+  "sharedDependencyCount",
+  "databaseOwnerCount",
 ];
 
 function requireEvidence(condition) {
@@ -39,12 +69,18 @@ function describeLine(line, count) {
       objectType: knownTypes.has(type) ? type : "OTHER",
       schema: knownSchemas.has(schema) ? schema : "OTHER",
       owner: owner === "-" ? "NONE" : knownRole(owner),
-      object: schema === "pg_catalog" && /^(?:FUNCTION )?(?:"pg_control_system"|pg_control_system)\(\)$/u.test(name)
-        ? "pg_control_system()" : "OTHER",
+      object:
+        schema === "pg_catalog" &&
+        /^(?:FUNCTION )?(?:"pg_control_system"|pg_control_system)\(\)$/u.test(name)
+          ? "pg_control_system()"
+          : "OTHER",
     };
   }
-  const role = /^(CREATE|ALTER|DROP) ROLE (?:"([a-z_][a-z0-9_]*)"|([a-z_][a-z0-9_]*))(?:;| )/u.exec(line);
-  if (role) return { kind: "roleStatement", count, action: role[1], role: knownRole(role[2] ?? role[3]) };
+  const role = /^(CREATE|ALTER|DROP) ROLE (?:"([a-z_][a-z0-9_]*)"|([a-z_][a-z0-9_]*))(?:;| )/u.exec(
+    line,
+  );
+  if (role)
+    return { kind: "roleStatement", count, action: role[1], role: knownRole(role[2] ?? role[3]) };
   if (line.startsWith("COMMENT ON ")) return { kind: "sqlCommentStatement", count };
   if (line.startsWith("--")) return { kind: "otherDumpComment", count };
   return { kind: "unclassified", count };
@@ -58,14 +94,19 @@ export function describeDumpDifferenceLines(difference) {
     if (count > 0) source.push({ line, count });
     else if (count < 0) restore.push({ line, count: -count });
   }
-  const sourceHeader = source.length === 1 && source[0].count === 1 ? parseHeader(source[0].line) : null;
-  const restoreHeader = restore.length === 1 && restore[0].count === 1 ? parseHeader(restore[0].line) : null;
-  const headerPair = sourceHeader && restoreHeader ? {
-    sameObjectName: sourceHeader[1] === restoreHeader[1],
-    sameObjectType: sourceHeader[2] === restoreHeader[2],
-    sameSchema: sourceHeader[3] === restoreHeader[3],
-    sameOwner: sourceHeader[4] === restoreHeader[4],
-  } : null;
+  const sourceHeader =
+    source.length === 1 && source[0].count === 1 ? parseHeader(source[0].line) : null;
+  const restoreHeader =
+    restore.length === 1 && restore[0].count === 1 ? parseHeader(restore[0].line) : null;
+  const headerPair =
+    sourceHeader && restoreHeader
+      ? {
+          sameObjectName: sourceHeader[1] === restoreHeader[1],
+          sameObjectType: sourceHeader[2] === restoreHeader[2],
+          sameSchema: sourceHeader[3] === restoreHeader[3],
+          sameOwner: sourceHeader[4] === restoreHeader[4],
+        }
+      : null;
   return {
     sourceOnly: source.slice(0, 12).map(({ line, count }) => describeLine(line, count)),
     restoreOnly: restore.slice(0, 12).map(({ line, count }) => describeLine(line, count)),
@@ -100,7 +141,9 @@ function parseCatalog(text) {
   } catch {
     throw new Error("恢复目录定向证据 JSON 无效");
   }
-  requireEvidence(Array.isArray(value?.roles) && value.roles.length > 0 && value.roles.length <= 512);
+  requireEvidence(
+    Array.isArray(value?.roles) && value.roles.length > 0 && value.roles.length <= 512,
+  );
   const roles = new Map();
   for (const row of value.roles) {
     requireEvidence(Array.isArray(row) && row.length === roleFields.length + 1);
@@ -114,17 +157,35 @@ function parseCatalog(text) {
   const bootstrapRoles = [...roles].filter(([, fields]) => fields[0]);
   requireEvidence(bootstrapRoles.length === 1);
   const fn = value.controlFunction;
-  requireEvidence(typeof fn?.owner === "string" && fn.owner.length > 0 && typeof fn.explicitAcl === "boolean" && Array.isArray(fn.acl) && fn.acl.length <= 512);
+  requireEvidence(
+    typeof fn?.owner === "string" &&
+      fn.owner.length > 0 &&
+      typeof fn.explicitAcl === "boolean" &&
+      Array.isArray(fn.acl) &&
+      fn.acl.length <= 512,
+  );
   for (const entry of fn.acl) {
-    requireEvidence(Array.isArray(entry) && entry.length === 4 && typeof entry[0] === "string" && entry[0].length > 0 &&
-      (entry[1] === null || (typeof entry[1] === "string" && entry[1].length > 0)) && entry[2] === "EXECUTE" && typeof entry[3] === "boolean");
+    requireEvidence(
+      Array.isArray(entry) &&
+        entry.length === 4 &&
+        typeof entry[0] === "string" &&
+        entry[0].length > 0 &&
+        (entry[1] === null || (typeof entry[1] === "string" && entry[1].length > 0)) &&
+        entry[2] === "EXECUTE" &&
+        typeof entry[3] === "boolean",
+    );
   }
-  const acl = fn.acl.map((entry) => JSON.stringify(entry)).sort((left, right) => left < right ? -1 : left > right ? 1 : 0);
+  const acl = fn.acl
+    .map((entry) => JSON.stringify(entry))
+    .sort((left, right) => (left < right ? -1 : left > right ? 1 : 0));
   return { roles, bootstrap: bootstrapRoles[0][0], fn, acl };
 }
 
 function roleSummary(name, fields) {
-  return { role: knownRole(name), ...Object.fromEntries(roleFields.map((field, index) => [field, fields[index]])) };
+  return {
+    role: knownRole(name),
+    ...Object.fromEntries(roleFields.map((field, index) => [field, fields[index]])),
+  };
 }
 
 function functionSummary(fn) {
@@ -132,7 +193,10 @@ function functionSummary(fn) {
     owner: knownRole(fn.owner),
     explicitAcl: fn.explicitAcl,
     entries: fn.acl.map(([grantor, grantee, privilege, grantable]) => ({
-      grantor: knownRole(grantor), grantee: grantee === null ? "PUBLIC" : knownRole(grantee), privilege, grantable,
+      grantor: knownRole(grantor),
+      grantee: grantee === null ? "PUBLIC" : knownRole(grantee),
+      privilege,
+      grantable,
     })),
   };
 }
@@ -147,10 +211,15 @@ export function compareRestoreDifferenceCatalogs(sourceText, restoreText) {
   for (const [name, fields] of source.roles) {
     const other = restore.roles.get(name);
     if (!other) sourceOnly.push(roleSummary(name, fields));
-    else if (!isDeepStrictEqual(fields, other)) changed.push({
-      role: knownRole(name),
-      changes: roleFields.flatMap((field, index) => fields[index] === other[index] ? [] : [{ field, source: fields[index], restore: other[index] }]),
-    });
+    else if (!isDeepStrictEqual(fields, other))
+      changed.push({
+        role: knownRole(name),
+        changes: roleFields.flatMap((field, index) =>
+          fields[index] === other[index]
+            ? []
+            : [{ field, source: fields[index], restore: other[index] }],
+        ),
+      });
   }
   for (const [name, fields] of restore.roles) {
     if (!source.roles.has(name)) restoreOnly.push(roleSummary(name, fields));
@@ -162,7 +231,9 @@ export function compareRestoreDifferenceCatalogs(sourceText, restoreText) {
       sourceBootstrapRole: knownRole(source.bootstrap),
       restoreBootstrapRole: knownRole(restore.bootstrap),
       bootstrapRoleNameMatched: source.bootstrap === restore.bootstrap,
-      sourceOnly, restoreOnly, changed,
+      sourceOnly,
+      restoreOnly,
+      changed,
     },
     controlFunction: {
       source: functionSummary(source.fn),

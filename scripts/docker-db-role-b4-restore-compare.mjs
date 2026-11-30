@@ -17,20 +17,45 @@ const fingerprintNames = [
   "dual-catalog-fingerprint",
   "schema-policy-fingerprint",
 ];
-const argumentNames = ["expected-head", "source-id", "restore-id", "host-fingerprint", ...fingerprintNames];
+const argumentNames = [
+  "expected-head",
+  "source-id",
+  "restore-id",
+  "host-fingerprint",
+  ...fingerprintNames,
+];
 const databases = ["adui_scada", "adui_scada_keycloak"];
 const tables = [
-  "scada_projects", "scada_project_grants", "scada_project_versions", "scada_project_audit",
-  "scada_project_release_state", "scada_project_release_events", "scada_identities",
-  "scada_auth_sessions", "scada_external_identities", "scada_oidc_transactions",
-  "scada_tag_history_batches", "scada_tag_history_records",
+  "scada_projects",
+  "scada_project_grants",
+  "scada_project_versions",
+  "scada_project_audit",
+  "scada_project_release_state",
+  "scada_project_release_events",
+  "scada_identities",
+  "scada_auth_sessions",
+  "scada_external_identities",
+  "scada_oidc_transactions",
+  "scada_tag_history_batches",
+  "scada_tag_history_records",
 ];
 const roles = [
-  "adui_scada_runtime", "adui_scada_keycloak_runtime", "adui_scada_lock_owner",
-  "adui_scada_project_create_owner", "adui_scada_oidc_cleanup_owner",
+  "adui_scada_runtime",
+  "adui_scada_keycloak_runtime",
+  "adui_scada_lock_owner",
+  "adui_scada_project_create_owner",
+  "adui_scada_oidc_cleanup_owner",
 ];
 const kinds = ["SCADA", "Keycloak", "Globals"];
-const categories = ["defaultPrivileges", "grantOrRevoke", "ownership", "role", "configuration", "comment", "other"];
+const categories = [
+  "defaultPrivileges",
+  "grantOrRevoke",
+  "ownership",
+  "role",
+  "configuration",
+  "comment",
+  "other",
+];
 const stopped = "exited|false|false|false";
 const stateFormat = "{{.State.Status}}|{{.State.Running}}|{{.State.Paused}}|{{.State.Restarting}}";
 
@@ -51,7 +76,9 @@ export function parseRestoreCompareArgs(args) {
     if (!match) throw new CompareError("恢复库对照参数格式无效");
     const [, name, value] = match;
     requireMatch(
-      argumentNames.includes(name) && !values.has(name) && value.length === (name === "expected-head" ? 40 : 64),
+      argumentNames.includes(name) &&
+        !values.has(name) &&
+        value.length === (name === "expected-head" ? 40 : 64),
       "恢复库对照参数重复、未知或长度无效",
     );
     values.set(name, value);
@@ -84,7 +111,9 @@ export function compareLogicalDumps(source, restore) {
   const difference = new Map();
   for (const line of sourceLines) difference.set(line, (difference.get(line) ?? 0) + 1);
   for (const line of restoreLines) difference.set(line, (difference.get(line) ?? 0) - 1);
-  const counts = Object.fromEntries(categories.map((name) => [name, { sourceOnly: 0, restoreOnly: 0 }]));
+  const counts = Object.fromEntries(
+    categories.map((name) => [name, { sourceOnly: 0, restoreOnly: 0 }]),
+  );
   let sourceOnly = 0;
   let restoreOnly = 0;
   for (const [line, count] of difference) {
@@ -99,10 +128,19 @@ export function compareLogicalDumps(source, restore) {
   const matched = sourceHash === restoreHash;
   const firstDifference = sourceLines.findIndex((line, index) => line !== restoreLines[index]);
   return {
-    sourceHash, restoreHash, matched,
-    sourceLineCount: sourceLines.length, restoreLineCount: restoreLines.length,
-    sourceOnly, restoreOnly, sameLineMultiset: sourceOnly === 0 && restoreOnly === 0,
-    firstDifferentLine: matched ? null : firstDifference === -1 ? sourceLines.length + 1 : firstDifference + 1,
+    sourceHash,
+    restoreHash,
+    matched,
+    sourceLineCount: sourceLines.length,
+    restoreLineCount: restoreLines.length,
+    sourceOnly,
+    restoreOnly,
+    sameLineMultiset: sourceOnly === 0 && restoreOnly === 0,
+    firstDifferentLine: matched
+      ? null
+      : firstDifference === -1
+        ? sourceLines.length + 1
+        : firstDifference + 1,
     differences: counts,
     differenceEvidence: describeDumpDifferenceLines(difference),
   };
@@ -116,15 +154,21 @@ function checked(run, args, message) {
 
 function checkOriginalReport(report, values) {
   const fields = [
-    "isolationFingerprint", "scadaCatalogFingerprint", "keycloakPlanFingerprint",
-    "keycloakCatalogFingerprint", "dualCatalogFingerprint",
+    "isolationFingerprint",
+    "scadaCatalogFingerprint",
+    "keycloakPlanFingerprint",
+    "keycloakCatalogFingerprint",
+    "dualCatalogFingerprint",
   ];
   requireMatch(
     report?.status === "B4_DUAL_INSTALLED_STATE_VERIFIED" &&
       fields.every((field, index) => report[field] === values.get(fingerprintNames[index])) &&
       report.keycloakSchemaPolicy?.planFingerprint === values.get(fingerprintNames[5]) &&
-      report.independentConnectionsClosed === true && report.databaseWritten === false &&
-      report.businessDataWritten === false && report.runtimeLoginAllowed === false && report.admissionPassed === false,
+      report.independentConnectionsClosed === true &&
+      report.databaseWritten === false &&
+      report.businessDataWritten === false &&
+      report.runtimeLoginAllowed === false &&
+      report.admissionPassed === false,
     "原双库六项指纹或维护边界不一致",
   );
 }
@@ -133,17 +177,30 @@ export async function runRestoreComparison(values, { docker, git, readHost, read
   const sourceId = values.get("source-id");
   const restoreId = values.get("restore-id");
   const report = {
-    status: "B4_RESTORE_LOGICAL_COMPARISON_FAILED", comparisons: [], failures: [],
+    status: "B4_RESTORE_LOGICAL_COMPARISON_FAILED",
+    comparisons: [],
+    failures: [],
     catalogDifferenceEvidence: null,
-    independentClusterVerified: false, emptyBusinessTablesVerified: false, storageMarkerMatched: false,
-    dedicatedRoleAttributesMatched: false, clusterFunctionPermissionsMatched: false,
-    originalCatalogUnchanged: false, restoreStopped: false, hostReverified: false,
-    databaseWritten: false, businessDataWritten: false, restoreCatalogVerified: false,
-    rowAuthorizationVerified: false, schemaEvolutionVerified: false, admissionPassed: false, serviceSwitched: false,
+    independentClusterVerified: false,
+    emptyBusinessTablesVerified: false,
+    storageMarkerMatched: false,
+    dedicatedRoleAttributesMatched: false,
+    clusterFunctionPermissionsMatched: false,
+    originalCatalogUnchanged: false,
+    restoreStopped: false,
+    hostReverified: false,
+    databaseWritten: false,
+    businessDataWritten: false,
+    restoreCatalogVerified: false,
+    rowAuthorizationVerified: false,
+    schemaEvolutionVerified: false,
+    admissionPassed: false,
+    serviceSwitched: false,
   };
   function verifyGit() {
     requireMatch(
-      checked(git, ["rev-parse", "HEAD"], "Git 提交读取失败").trim() === values.get("expected-head") &&
+      checked(git, ["rev-parse", "HEAD"], "Git 提交读取失败").trim() ===
+        values.get("expected-head") &&
         checked(git, ["status", "--porcelain"], "Git 工作区读取失败").trim() === "",
       "Git 提交或工作区不符合验收边界",
     );
@@ -151,56 +208,166 @@ export async function runRestoreComparison(values, { docker, git, readHost, read
   function verifyHost() {
     const host = readHost(restoreId);
     requireMatch(
-      host?.status === "B4_RESTORE_HOST_METADATA_VERIFIED" && host.restoreContainerId === restoreId &&
-        host.hostFingerprint === values.get("host-fingerprint") && host.databaseWritten === false && host.restoreStopped === true,
+      host?.status === "B4_RESTORE_HOST_METADATA_VERIFIED" &&
+        host.restoreContainerId === restoreId &&
+        host.hostFingerprint === values.get("host-fingerprint") &&
+        host.databaseWritten === false &&
+        host.restoreStopped === true,
       "恢复宿主指纹或维护边界不一致",
     );
   }
   function verifyApps() {
     requireMatch(
-      checked(docker, ["container", "inspect", "--format", "{{.Id}}", "adui-scada-postgres-1"], "原容器身份读取失败").trim() === sourceId,
+      checked(
+        docker,
+        ["container", "inspect", "--format", "{{.Id}}", "adui-scada-postgres-1"],
+        "原容器身份读取失败",
+      ).trim() === sourceId,
       "原 PostgreSQL 容器身份不一致",
     );
     for (const name of ["adui-scada-server-1", "adui-scada-keycloak-1"]) {
-      requireMatch(checked(docker, ["container", "inspect", "--format", stateFormat, name], "原应用状态读取失败").trim() === stopped, "原应用未保持维护停机");
+      requireMatch(
+        checked(
+          docker,
+          ["container", "inspect", "--format", stateFormat, name],
+          "原应用状态读取失败",
+        ).trim() === stopped,
+        "原应用未保持维护停机",
+      );
     }
   }
   function pg(id, database, sql) {
     verifyApps();
-    return checked(docker, [
-      "exec", "--user", "postgres", id, "env", "-i", "PATH=/usr/local/bin:/usr/bin:/bin",
-      "PGCLIENTENCODING=UTF8", "PGCONNECT_TIMEOUT=5",
-      "PGOPTIONS=-c default_transaction_read_only=on -c statement_timeout=30000 -c lock_timeout=5000",
-      "psql", "-X", "-w", "-q", "-A", "-t", "-h", "/var/run/postgresql", "-p", "5432", "-U", "adui_scada", "-d", database,
-      "-v", "ON_ERROR_STOP=1", "-c", "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY; " + sql + " ROLLBACK;",
-    ], "数据库只读查询失败").trim();
+    return checked(
+      docker,
+      [
+        "exec",
+        "--user",
+        "postgres",
+        id,
+        "env",
+        "-i",
+        "PATH=/usr/local/bin:/usr/bin:/bin",
+        "PGCLIENTENCODING=UTF8",
+        "PGCONNECT_TIMEOUT=5",
+        "PGOPTIONS=-c default_transaction_read_only=on -c statement_timeout=30000 -c lock_timeout=5000",
+        "psql",
+        "-X",
+        "-w",
+        "-q",
+        "-A",
+        "-t",
+        "-h",
+        "/var/run/postgresql",
+        "-p",
+        "5432",
+        "-U",
+        "adui_scada",
+        "-d",
+        database,
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-c",
+        "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY; " + sql + " ROLLBACK;",
+      ],
+      "数据库只读查询失败",
+    ).trim();
   }
   function empty(id) {
     const columns = tables.map((name) => "(SELECT count(*) FROM public." + name + ")").join(", ");
-    requireMatch(pg(id, databases[0], "SELECT pg_catalog.pg_try_advisory_xact_lock(839572941652::bigint), " + columns + ";") === ["t", ...tables.map(() => "0")].join("|"), "业务空基线或维护锁不一致");
+    requireMatch(
+      pg(
+        id,
+        databases[0],
+        "SELECT pg_catalog.pg_try_advisory_xact_lock(839572941652::bigint), " + columns + ";",
+      ) === ["t", ...tables.map(() => "0")].join("|"),
+      "业务空基线或维护锁不一致",
+    );
   }
   function identity(id, database) {
-    const fields = pg(id, database, `SELECT concat_ws('|', current_database(), current_user, session_user,
+    const fields = pg(
+      id,
+      database,
+      `SELECT concat_ws('|', current_database(), current_user, session_user,
       current_setting('server_version_num'), current_setting('transaction_read_only'), current_setting('default_transaction_read_only'),
       (SELECT system_identifier::text FROM pg_catalog.pg_control_system()), NOT EXISTS (
-      SELECT 1 FROM pg_catalog.pg_stat_activity WHERE datname = current_database() AND pid <> pg_catalog.pg_backend_pid()));`).split("|");
-    requireMatch(fields.length === 8 && fields.slice(0, 6).join("|") === [database, "adui_scada", "adui_scada", "190000", "on", "on"].join("|") && /^[1-9][0-9]{0,19}$/u.test(fields[6]) && fields[7] === "t", "数据库身份、版本、只读模式或会话边界异常");
+      SELECT 1 FROM pg_catalog.pg_stat_activity WHERE datname = current_database() AND pid <> pg_catalog.pg_backend_pid()));`,
+    ).split("|");
+    requireMatch(
+      fields.length === 8 &&
+        fields.slice(0, 6).join("|") ===
+          [database, "adui_scada", "adui_scada", "190000", "on", "on"].join("|") &&
+        /^[1-9][0-9]{0,19}$/u.test(fields[6]) &&
+        fields[7] === "t",
+      "数据库身份、版本、只读模式或会话边界异常",
+    );
     return fields[6];
   }
   function dump(id, kind) {
     verifyApps();
-    const common = ["-w", "-h", "/var/run/postgresql", "-p", "5432", "-U", "adui_scada", "--quote-all-identifiers", "--restrict-key=ADuiB4Compare20261130"];
-    const command = kind === "Globals"
-      ? ["pg_dumpall", ...common, "--globals-only", "--no-role-passwords", "--database=adui_scada"]
-      : ["pg_dump", ...common, "--schema-only", "--create", "--lock-wait-timeout=5s", "--dbname=" + (kind === "SCADA" ? databases[0] : databases[1])];
-    return checked(docker, ["exec", "--user", "postgres", id, "env", "-i", "PATH=/usr/local/bin:/usr/bin:/bin", "LC_ALL=C", "PGCLIENTENCODING=UTF8", "PGCONNECT_TIMEOUT=5", "PGOPTIONS=-c default_transaction_read_only=on -c lock_timeout=5000", "timeout", "120", ...command], "逻辑目录导出失败");
+    const common = [
+      "-w",
+      "-h",
+      "/var/run/postgresql",
+      "-p",
+      "5432",
+      "-U",
+      "adui_scada",
+      "--quote-all-identifiers",
+      "--restrict-key=ADuiB4Compare20261130",
+    ];
+    const command =
+      kind === "Globals"
+        ? [
+            "pg_dumpall",
+            ...common,
+            "--globals-only",
+            "--no-role-passwords",
+            "--database=adui_scada",
+          ]
+        : [
+            "pg_dump",
+            ...common,
+            "--schema-only",
+            "--create",
+            "--lock-wait-timeout=5s",
+            "--dbname=" + (kind === "SCADA" ? databases[0] : databases[1]),
+          ];
+    return checked(
+      docker,
+      [
+        "exec",
+        "--user",
+        "postgres",
+        id,
+        "env",
+        "-i",
+        "PATH=/usr/local/bin:/usr/bin:/bin",
+        "LC_ALL=C",
+        "PGCLIENTENCODING=UTF8",
+        "PGCONNECT_TIMEOUT=5",
+        "PGOPTIONS=-c default_transaction_read_only=on -c lock_timeout=5000",
+        "timeout",
+        "120",
+        ...command,
+      ],
+      "逻辑目录导出失败",
+    );
   }
   function original() {
     verifyApps();
-    checkOriginalReport(readOriginal(fingerprintNames.slice(0, 4).map((name) => "--" + name + "=" + values.get(name))), values);
+    checkOriginalReport(
+      readOriginal(
+        fingerprintNames.slice(0, 4).map((name) => "--" + name + "=" + values.get(name)),
+      ),
+      values,
+    );
   }
   function recordFailure(stage, error) {
-    report.failures.push({ stage, message: error instanceof CompareError ? error.message : "操作失败，内部诊断已脱敏" });
+    report.failures.push({
+      stage,
+      message: error instanceof CompareError ? error.message : "操作失败，内部诊断已脱敏",
+    });
   }
   let startAttempted = false;
   let stage = "git";
@@ -214,10 +381,32 @@ export async function runRestoreComparison(values, { docker, git, readHost, read
     empty(sourceId);
     stage = "start";
     startAttempted = true;
-    requireMatch(checked(docker, ["start", restoreId], "恢复容器启动失败").trim() === restoreId, "恢复容器启动回执不一致");
+    requireMatch(
+      checked(docker, ["start", restoreId], "恢复容器启动失败").trim() === restoreId,
+      "恢复容器启动回执不一致",
+    );
     let ready = false;
     for (let attempt = 0; attempt < 30; attempt++) {
-      if (typeof docker(["exec", "--user", "postgres", restoreId, "pg_isready", "-q", "-h", "/var/run/postgresql", "-p", "5432", "-U", "adui_scada", "-d", databases[0], "-t", "2"]) === "string") {
+      if (
+        typeof docker([
+          "exec",
+          "--user",
+          "postgres",
+          restoreId,
+          "pg_isready",
+          "-q",
+          "-h",
+          "/var/run/postgresql",
+          "-p",
+          "5432",
+          "-U",
+          "adui_scada",
+          "-d",
+          databases[0],
+          "-t",
+          "2",
+        ]) === "string"
+      ) {
         ready = true;
         break;
       }
@@ -227,25 +416,54 @@ export async function runRestoreComparison(values, { docker, git, readHost, read
     stage = "identity";
     const sourceCluster = identity(sourceId, databases[0]);
     const restoreCluster = identity(restoreId, databases[0]);
-    requireMatch(sourceCluster !== restoreCluster && identity(sourceId, databases[1]) === sourceCluster && identity(restoreId, databases[1]) === restoreCluster, "双库集群身份不独立或不一致");
+    requireMatch(
+      sourceCluster !== restoreCluster &&
+        identity(sourceId, databases[1]) === sourceCluster &&
+        identity(restoreId, databases[1]) === restoreCluster,
+      "双库集群身份不独立或不一致",
+    );
     report.independentClusterVerified = true;
     empty(restoreId);
     stage = "marker";
-    const markerSql = "SELECT space::text, core_hash::text FROM prisma_contract.marker ORDER BY space;";
+    const markerSql =
+      "SELECT space::text, core_hash::text FROM prisma_contract.marker ORDER BY space;";
     const marker = pg(sourceId, databases[0], markerSql);
     requireMatch(marker && marker === pg(restoreId, databases[0], markerSql), "原生存储标记不一致");
     report.storageMarkerMatched = true;
     stage = "roles";
     const roleList = roles.map((role) => "'" + role + "'").join(", ");
-    const roleSql = "SELECT count(*) = 5 AND bool_and(NOT rolcanlogin AND NOT rolsuper AND NOT rolcreatedb AND NOT rolcreaterole AND NOT rolreplication AND NOT rolbypassrls AND NOT rolinherit) FROM pg_catalog.pg_roles WHERE rolname IN (" + roleList + ");";
-    const functionSql = "SELECT concat_ws('|', " + roles.map((role) => "pg_catalog.has_function_privilege('" + role + "', 'pg_catalog.pg_control_system()', 'EXECUTE')").join(", ") + ");";
-    for (const id of [sourceId, restoreId]) requireMatch(pg(id, databases[0], roleSql) === "t", "专用角色安全属性不一致");
+    const roleSql =
+      "SELECT count(*) = 5 AND bool_and(NOT rolcanlogin AND NOT rolsuper AND NOT rolcreatedb AND NOT rolcreaterole AND NOT rolreplication AND NOT rolbypassrls AND NOT rolinherit) FROM pg_catalog.pg_roles WHERE rolname IN (" +
+      roleList +
+      ");";
+    const functionSql =
+      "SELECT concat_ws('|', " +
+      roles
+        .map(
+          (role) =>
+            "pg_catalog.has_function_privilege('" +
+            role +
+            "', 'pg_catalog.pg_control_system()', 'EXECUTE')",
+        )
+        .join(", ") +
+      ");";
+    for (const id of [sourceId, restoreId])
+      requireMatch(pg(id, databases[0], roleSql) === "t", "专用角色安全属性不一致");
     report.dedicatedRoleAttributesMatched = true;
-    for (const id of [sourceId, restoreId]) requireMatch(pg(id, databases[0], functionSql) === "t|f|f|f|f", "集群控制函数权限不一致");
+    for (const id of [sourceId, restoreId])
+      requireMatch(pg(id, databases[0], functionSql) === "t|f|f|f|f", "集群控制函数权限不一致");
     report.clusterFunctionPermissionsMatched = true;
     stage = "logicalComparison";
-    for (const kind of kinds) report.comparisons.push({ category: kind, ...compareLogicalDumps(dump(sourceId, kind), dump(restoreId, kind)) });
-    if (report.comparisons.some((entry) => !entry.matched && ["SCADA", "Globals"].includes(entry.category))) {
+    for (const kind of kinds)
+      report.comparisons.push({
+        category: kind,
+        ...compareLogicalDumps(dump(sourceId, kind), dump(restoreId, kind)),
+      });
+    if (
+      report.comparisons.some(
+        (entry) => !entry.matched && ["SCADA", "Globals"].includes(entry.category),
+      )
+    ) {
       stage = "catalogDifferenceEvidence";
       report.catalogDifferenceEvidence = compareRestoreDifferenceCatalogs(
         pg(sourceId, databases[0], restoreDifferenceCatalogSql),
@@ -260,10 +478,22 @@ export async function runRestoreComparison(values, { docker, git, readHost, read
   }
   if (startAttempted) {
     try {
-      const state = checked(docker, ["container", "inspect", "--format", "{{.State.Running}}", restoreId], "恢复容器状态读取失败").trim();
+      const state = checked(
+        docker,
+        ["container", "inspect", "--format", "{{.State.Running}}", restoreId],
+        "恢复容器状态读取失败",
+      ).trim();
       requireMatch(state === "true" || state === "false", "恢复容器运行状态无效");
-      if (state === "true") checked(docker, ["stop", "--timeout", "30", restoreId], "恢复容器停止失败");
-      requireMatch(checked(docker, ["container", "inspect", "--format", stateFormat, restoreId], "恢复容器停机状态读取失败").trim() === stopped, "恢复实例停机未确认");
+      if (state === "true")
+        checked(docker, ["stop", "--timeout", "30", restoreId], "恢复容器停止失败");
+      requireMatch(
+        checked(
+          docker,
+          ["container", "inspect", "--format", stateFormat, restoreId],
+          "恢复容器停机状态读取失败",
+        ).trim() === stopped,
+        "恢复实例停机未确认",
+      );
       report.restoreStopped = true;
     } catch (error) {
       recordFailure("stop", error);
@@ -283,8 +513,16 @@ export async function runRestoreComparison(values, { docker, git, readHost, read
       recordFailure("postOriginal", error);
     }
   }
-  if (report.failures.length === 0 && report.comparisons.length === kinds.length && report.restoreStopped && report.hostReverified && report.originalCatalogUnchanged) {
-    report.status = report.comparisons.every((entry) => entry.matched) ? "B4_RESTORE_LOGICAL_COMPARISON_MATCHED" : "B4_RESTORE_LOGICAL_COMPARISON_DIFFERENT";
+  if (
+    report.failures.length === 0 &&
+    report.comparisons.length === kinds.length &&
+    report.restoreStopped &&
+    report.hostReverified &&
+    report.originalCatalogUnchanged
+  ) {
+    report.status = report.comparisons.every((entry) => entry.matched)
+      ? "B4_RESTORE_LOGICAL_COMPARISON_MATCHED"
+      : "B4_RESTORE_LOGICAL_COMPARISON_DIFFERENT";
   }
   return report;
 }
@@ -295,7 +533,14 @@ async function main() {
   const cwd = fileURLToPath(new URL("../", import.meta.url));
   let endpoint;
   function run(command, args, timeout = 10000) {
-    const result = spawnSync(command, args, { cwd, shell: false, windowsHide: true, stdio: ["ignore", "pipe", "pipe"], timeout, maxBuffer: 16 * 1024 * 1024 });
+    const result = spawnSync(command, args, {
+      cwd,
+      shell: false,
+      windowsHide: true,
+      stdio: ["ignore", "pipe", "pipe"],
+      timeout,
+      maxBuffer: 16 * 1024 * 1024,
+    });
     if (result.status !== 0 || result.error || !result.stdout) return null;
     // 严格解码 UTF-8，保持原始换行及字节摘要，不将导出 SQL 写入文件或终端。
     return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(result.stdout);
@@ -304,15 +549,39 @@ async function main() {
     requireMatch(endpoint, "未通过本机 Docker 宿主门禁");
     return run("docker", ["--host", endpoint, ...args], args.includes("timeout") ? 135000 : 45000);
   };
-  const readHost = (restoreId) => runRestoreHostCli(["--confirm-readonly-restore-host", "--restore-id=" + restoreId], process.platform, process.env, (args) => {
-    if (args[0] === "--host") {
-      requireMatch(!endpoint || endpoint === args[1], "本机 Docker 端点发生变化");
-      endpoint = args[1];
-    }
-    return run("docker", args);
+  const readHost = (restoreId) =>
+    runRestoreHostCli(
+      ["--confirm-readonly-restore-host", "--restore-id=" + restoreId],
+      process.platform,
+      process.env,
+      (args) => {
+        if (args[0] === "--host") {
+          requireMatch(!endpoint || endpoint === args[1], "本机 Docker 端点发生变化");
+          endpoint = args[1];
+        }
+        return run("docker", args);
+      },
+    );
+  const readOriginal = (args) =>
+    JSON.parse(
+      checked(
+        (command) => run(process.execPath, command, 180000),
+        [
+          "apps/server/prisma8-fresh-install.mjs",
+          "--role-b4-status",
+          "--phase=dual-installed",
+          ...args,
+        ],
+        "原双库状态入口执行失败",
+      ),
+    );
+  const report = await runRestoreComparison(values, {
+    docker,
+    git: (args) => run("git", args),
+    readHost,
+    readOriginal,
+    wait: delay,
   });
-  const readOriginal = (args) => JSON.parse(checked((command) => run(process.execPath, command, 180000), ["apps/server/prisma8-fresh-install.mjs", "--role-b4-status", "--phase=dual-installed", ...args], "原双库状态入口执行失败"));
-  const report = await runRestoreComparison(values, { docker, git: (args) => run("git", args), readHost, readOriginal, wait: delay });
   process.stdout.write(JSON.stringify(report, null, 2) + "\n");
   if (report.status !== "B4_RESTORE_LOGICAL_COMPARISON_MATCHED") process.exitCode = 1;
 }
@@ -321,7 +590,9 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
   try {
     await main();
   } catch (error) {
-    process.stderr.write((error instanceof CompareError ? error.message : "恢复库逻辑对照失败，内部诊断已脱敏") + "\n");
+    process.stderr.write(
+      (error instanceof CompareError ? error.message : "恢复库逻辑对照失败，内部诊断已脱敏") + "\n",
+    );
     process.exitCode = 1;
   }
 }
