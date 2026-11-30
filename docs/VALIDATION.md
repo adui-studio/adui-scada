@@ -5742,3 +5742,19 @@ Windows 先运行 `node --test scripts/docker-db-role-b4-restore-host.cases.mjs`
 新增 scripts/docker-db-role-b4-restore-compare.mjs、对应 cases.mjs、根 docker:db:role:b4:restore:compare 入口及 test:docker 注册。只允许经既有恢复宿主核验的本机 Windows Linux 引擎和完整容器 ID、固定两库、明确六指纹与干净固定 Git 提交；仅在维护窗口临时启停独立恢复实例，SQL 为只读事务，pg_dump 仅 schema-only、pg_dumpall 仅 globals-only 且 no-role-passwords；导出文本仅在进程内计算 SHA-256 与诊断，不执行 SQL，不落盘。比较原始摘要，额外报告行多重集合、首个差异行号及固定类别计数，原始不匹配始终退出非零。停机、宿主后置与原库后置失败分别记录，不用最后一次错误覆盖此前摘要结果。不代表 PostgreSQL 目录完整契约、角色密码、Keycloak 全部数据或真实业务授权已验证。
 
 协作容器 Node.js 22.16.0 实际对最终完整两文件执行 node --check 和 node --test，8/8 通过，零失败、零跳过；模块 Git Blob a9a200652ed04dab67a98d058a84786ba2e16b6d、测试 Blob 322dabdafb5cd1accbd876cd0fe82a307d613429 与远端候选相同。覆盖参数、摘要和顺序变化、差异计数及脱敏、正常启停和指纹复验、不匹配、导出失败、多个后置失败及错误原容器身份。使用模拟 Docker 和 SQL 响应，不是实机。协作容器无 pnpm/vp/Docker/PowerShell；完整 test:docker、Windows 格式及类型检查、中文、文档与实际 PostgreSQL 尚待执行。此前 247 项历史离线验收不计入本批新测试结果。原库 NOLOGIN、原 NestJS/Keycloak 停止、业务准入及服务切换均保持原边界，未执行真实启停或数据库写入。
+
+### 2026-11-30 · B4.5b-1 逻辑目录差异实机收敛及定向诊断
+
+维护者在 HEAD 183de7810222cb770423aff43d480b59af53eb13 的实际命令报告 B4_RESTORE_LOGICAL_COMPARISON_DIFFERENT，退出码 1，failures=[]；independentClusterVerified、emptyBusinessTablesVerified、storageMarkerMatched、dedicatedRoleAttributesMatched、clusterFunctionPermissionsMatched、originalCatalogUnchanged、restoreStopped、hostReverified 均 true。原库独立后置复核通过，E-188 控制流故障已关闭。本轮日志未给出普通 Vite+、中文、文档或全量 Docker 测试通过证据。
+
+| 逻辑导出 | 原库行数 | 恢复库行数 | 原库独有 / 恢复库独有 | 首差行 | 分类 |
+| --- | ---: | ---: | --- | ---: | --- |
+| SCADA | 2594 | 2594 | 1 / 1 | 1863 | comment |
+| Keycloak | 4221 | 4221 | 0 / 0 | 无 | 原始 SHA-256 相同 |
+| Globals | 46 | 48 | 0 / 2 | 28 | role |
+
+SCADA 及 Globals 两侧摘要与此前失败日志一致，所有其他行差异类别为零；不能由多重集合推导语义等价。原脚本将 -- 导出注释与 COMMENT ON 归为一类，角色行也不代表角色个数；恢复实例 bootstrap 身份和控制函数所有者是否不同仍属待验证假设。原库、恢复实例及旧备份不得自动修改或替换。
+
+新增独立定向模块，复用原三类摘要和维护窗口，仅在 SCADA 或 Globals 不匹配时追加两侧固定 SCADA 库只读目录查询。differenceEvidence 区分对象头、SQL 注释语句、其他注释及角色动作，白名单输出已知名称，其余脱敏，最多每侧 12 项；同一对象头配对仅描述字段相等，不改变摘要结果。catalogDifferenceEvidence 对比非 pg_ 角色名称（内部精确比较）、OID 10 初始化身份、七项角色属性、连接上限、成员/设置/共享依赖/数据库所有者计数和控制函数所有者、显式 ACL、授权来源与授权选项。共享依赖计数不能证明 bootstrap 固定对象没有依赖，成员/设置计数不证明内容等价；不读取角色密码或配置值，不回显未知目录正文，不执行 DDL/DML。任何新增查询失败保留三类摘要、失败阶段、独立停机和原库后置复核证据；不因诊断结果自动调整通过条件。
+
+协作容器 Node 22.16.0 实际执行四份完整代码与测试文件的 node --check、两组 node --test 共 16/16（既有对照 9/9，新增差异 7/7），零失败零跳过；本地 Git Blob 对照：对照模块 fa734134513f3879bf86791b7a351eeda81b7db4、测试 d96730abefe1cb533de9d75346205841d0d7228e、差异模块 793b69c34d1a9a9d76090ad2345c624de2ce459b、测试 8dd6b36446a2e296961f7b2bf225d1d4b22844d2。真实 PostgreSQL SQL 语法、目录语义、Windows Vite+、全量测试、文档及中文门禁仍待维护者复验。不得标记 restoreCatalogVerified、rowAuthorizationVerified、admissionPassed 或 serviceSwitched 为 true。

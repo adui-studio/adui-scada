@@ -269,3 +269,11 @@ node apps/server/prisma8-fresh-install.mjs --role-b4-lock-probe --confirm-review
 新增根命令 `docker:db:role:b4:restore:compare`。必须独立确认 `--confirm-restore-logical-comparison`，传入 `--expected-head`（当前实际受审阅的完整提交 SHA）、`--source-id`、`--restore-id`、`--host-fingerprint` 与六项历史独立确认指纹 `--isolation-fingerprint`、`--scada-catalog-fingerprint`、`--keycloak-plan-fingerprint`、`--projection-fingerprint`、`--dual-catalog-fingerprint`、`--schema-policy-fingerprint`。不得使用未经维护者核实的容器 ID 或指纹；先通过定向测试、Vite+、中文及文档检查，并独立确认原库双库状态。已有恢复实例、备份及原库均不得重建或清理；原应用保持停机。此入口会临时启动且尝试停止指定独立恢复 PostgreSQL，原库只读查询和逻辑导出；不批准真实业务 DML 或角色授权。
 
 报告 comparisons 按 SCADA、Keycloak、Globals 分别输出原始 SHA-256、matched、行计数、首个差异行号、行多重集合是否相同和固定差异类别计数（默认权限、授权、所有权、角色、配置、注释、其他）。这是文本启发式诊断，不是 SQL 解析或语义证明；即便 sameLineMultiset=true，也不允许原始摘要差异通过。导出只在内存中比较，不输出或持久化原文；不导出角色密码。成功要求三类摘要均匹配且恢复停机、宿主与原库后置复核全部成功；不一致返回 B4_RESTORE_LOGICAL_COMPARISON_DIFFERENT，其他失败返回 B4_RESTORE_LOGICAL_COMPARISON_FAILED，均退出非零并保留可用证据。若任一后置边界失败，先确认实际现场，不自动重试或修复；若摘要差异仍在，按固定类别设计下一轮针对性只读目录查询。任何状态均保持 restoreCatalogVerified、rowAuthorizationVerified、schemaEvolutionVerified、admissionPassed、serviceSwitched=false，直到相应独立真实验收通过。协作环境八项模拟回归通过，不代表真实 PostgreSQL 通过；正式低权限事务适配和多租户夹具尚未实施。
+
+### B4.5b-1 第五小步：定向差异证据（2026-11-30）
+
+维护者在 183de7810222cb770423aff43d480b59af53eb13 实机报告 DIFFERENT、退出码 1、failures=[]、原库后置六指纹、恢复停机、宿主前后核验及既有五项数据库证据通过。E-188 控制流问题关闭。SCADA 2594/2594 行（首差 1863，comment 1/1）；Keycloak 4221/4221 行完全匹配；Globals 46/48 行（首差 28，role 0/2）。原始摘要两次结果相同；原先 comment 类包含实际 COMMENT ON 及普通导出注释，不能将其等同无害注释；额外角色语句不等同额外角色数。
+
+下一轮复用 `docker:db:role:b4:restore:compare` 原参数，expected-head 使用新实际审阅提交；先完成普通 Vite+、中文、文档和两组定向回归，另行明确确认临时启停独立恢复实例。新增 differenceEvidence（每侧至多 12 个不同差异行描述，保留重复计数及截断标志）和 catalogDifferenceEvidence。SCADA/Globals 任一原始摘要不一致时才追加固定 SCADA 库的两侧只读查询，返回实际非 pg_ 角色数量、初始化 OID 10 角色类别、额外/缺失角色属性、同名角色变化、成员/设置/共享依赖/数据库所有者计数，以及控制函数所有者、显式 ACL、授权来源、授权选项和准确条目比较。未知名称只在内部比较，外部固定 OTHER；不读取角色密码或配置值，不输出 SQL 原文。OID 10、依赖数量、角色计数及有效权限均不是完整 ACL 或移除角色的许可。Keycloak 摘要一致也不是完整数据恢复、Schema 实际运行或登录验证。
+
+保持原始三类摘要硬门禁和两个退出非零状态；查询失败仍保留原始对照证据，并尝试独立停止恢复实例、宿主与原库复核。真实输出若证实额外 bootstrap 角色及控制函数所有者漂移，再专项审阅如何在保留原恢复证据的情况下建设满足原角色契约的独立测试实例；不得删除现有角色、手工修改权限、自动重建、接受未经验证的豁免或推进多租户 DML。本候选 16/16 Node 模拟回归通过，真实 SQL、Windows Vite+ 与目录实测仍待完成。

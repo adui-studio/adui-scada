@@ -5,6 +5,7 @@ import {
   parseRestoreCompareArgs,
   runRestoreComparison,
 } from "./docker-db-role-b4-restore-compare.mjs";
+import { restoreDifferenceCatalogSql } from "./docker-db-role-b4-restore-difference.mjs";
 
 const head = "a".repeat(40);
 const sourceId = "b".repeat(64);
@@ -100,6 +101,16 @@ function fixture(options = {}) {
           return [db, "adui_scada", "adui_scada", "190000", "on", "on", id === sourceId ? "123" : "456", "t"].join("|");
         }
         if (sql.includes("prisma_contract.marker")) return "space|hash";
+        if (sql.includes(restoreDifferenceCatalogSql)) {
+          if (options.catalogFailure) throw new Error(privateText);
+          const manager = ["adui_scada", id === sourceId, true, true, true, true, true, true, true, -1, 0, 0, 0, 2];
+          const roles = id === sourceId ? [manager] : [
+            manager,
+            ["postgres", true, true, true, true, true, true, true, true, -1, 0, 0, 0, 3],
+          ];
+          const owner = id === sourceId ? "adui_scada" : "postgres";
+          return JSON.stringify({ roles, controlFunction: { owner, explicitAcl: true, acl: [[owner, owner, "EXECUTE", false]] } });
+        }
         if (sql.includes("pg_roles")) return "t";
         if (sql.includes("has_function_privilege")) return "t|f|f|f|f";
         assert.fail("出现未知只读 SQL");
@@ -147,6 +158,8 @@ void test("完整匹配时复核全部指纹并仅启停独立恢复容器", asy
   const report = await runRestoreComparison(parseRestoreCompareArgs(args), f.deps);
   assert.equal(report.status, "B4_RESTORE_LOGICAL_COMPARISON_MATCHED");
   assert.equal(report.comparisons.length, 3);
+  assert.equal(report.catalogDifferenceEvidence, null);
+  assert.equal(f.calls.some((command) => command.at(-1)?.includes(restoreDifferenceCatalogSql)), false);
   assert.equal(report.originalCatalogUnchanged, true);
   assert.equal(report.hostReverified, true);
   assert.equal(report.restoreStopped, true);
@@ -164,6 +177,9 @@ void test("两类摘要不一致仍完成第三类对照、停机和原库独立
   assert.equal(report.restoreStopped, true);
   assert.equal(report.originalCatalogUnchanged, true);
   assert.equal(report.failures.length, 0);
+  assert.equal(report.catalogDifferenceEvidence.roles.restoreOnly[0].role, "postgres");
+  assert.equal(report.catalogDifferenceEvidence.controlFunction.ownerMatched, false);
+  assert.equal(f.calls.filter((command) => command.at(-1)?.includes(restoreDifferenceCatalogSql)).length, 2);
   assert.equal(JSON.stringify(report).includes(privateText), false);
 });
 
@@ -195,4 +211,16 @@ void test("原容器身份不一致时拒绝启动恢复容器和访问数据库
   assert.equal(report.failures[0].stage, "original");
   assert.equal(f.calls.some((command) => ["start", "exec", "stop"].includes(command[0])), false);
   assert.equal(f.state().originalCalls, 0);
+});
+
+void test("定向目录查询失败保留原始摘要差异并继续停机与独立复核", async () => {
+  const f = fixture({ mismatch: true, catalogFailure: true });
+  const report = await runRestoreComparison(parseRestoreCompareArgs(args), f.deps);
+  assert.equal(report.status, "B4_RESTORE_LOGICAL_COMPARISON_FAILED");
+  assert.deepEqual(report.comparisons.map((entry) => entry.matched), [false, true, false]);
+  assert.equal(report.catalogDifferenceEvidence, null);
+  assert.equal(report.failures[0].stage, "catalogDifferenceEvidence");
+  assert.equal(report.restoreStopped, true);
+  assert.equal(report.originalCatalogUnchanged, true);
+  assert.equal(JSON.stringify(report).includes(privateText), false);
 });

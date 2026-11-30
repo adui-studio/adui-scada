@@ -3,6 +3,11 @@ import { createHash } from "node:crypto";
 import { resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import {
+  compareRestoreDifferenceCatalogs,
+  describeDumpDifferenceLines,
+  restoreDifferenceCatalogSql,
+} from "./docker-db-role-b4-restore-difference.mjs";
 
 const fingerprintNames = [
   "isolation-fingerprint",
@@ -99,6 +104,7 @@ export function compareLogicalDumps(source, restore) {
     sourceOnly, restoreOnly, sameLineMultiset: sourceOnly === 0 && restoreOnly === 0,
     firstDifferentLine: matched ? null : firstDifference === -1 ? sourceLines.length + 1 : firstDifference + 1,
     differences: counts,
+    differenceEvidence: describeDumpDifferenceLines(difference),
   };
 }
 
@@ -128,6 +134,7 @@ export async function runRestoreComparison(values, { docker, git, readHost, read
   const restoreId = values.get("restore-id");
   const report = {
     status: "B4_RESTORE_LOGICAL_COMPARISON_FAILED", comparisons: [], failures: [],
+    catalogDifferenceEvidence: null,
     independentClusterVerified: false, emptyBusinessTablesVerified: false, storageMarkerMatched: false,
     dedicatedRoleAttributesMatched: false, clusterFunctionPermissionsMatched: false,
     originalCatalogUnchanged: false, restoreStopped: false, hostReverified: false,
@@ -238,6 +245,14 @@ export async function runRestoreComparison(values, { docker, git, readHost, read
     report.clusterFunctionPermissionsMatched = true;
     stage = "logicalComparison";
     for (const kind of kinds) report.comparisons.push({ category: kind, ...compareLogicalDumps(dump(sourceId, kind), dump(restoreId, kind)) });
+    if (report.comparisons.some((entry) => !entry.matched && ["SCADA", "Globals"].includes(entry.category))) {
+      stage = "catalogDifferenceEvidence";
+      report.catalogDifferenceEvidence = compareRestoreDifferenceCatalogs(
+        pg(sourceId, databases[0], restoreDifferenceCatalogSql),
+        pg(restoreId, databases[0], restoreDifferenceCatalogSql),
+      );
+    }
+    stage = "restoreEmpty";
     empty(restoreId);
     report.emptyBusinessTablesVerified = true;
   } catch (error) {

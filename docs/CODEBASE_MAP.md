@@ -2171,3 +2171,9 @@ D5b8a 的静态代码检视不等于生产门禁安全评审完成；Issue #126 
 
 - `scripts/docker-db-role-b4-restore-compare.mjs`：根命令 `docker:db:role:b4:restore:compare`，固定本机引擎、容器身份、Git 提交、宿主指纹及原双库六项指纹，原库只读、独立恢复实例临时启停、两库结构与全局角色导出摘要，有限脱敏差异计数及独立后置复核。原始摘要不一致始终拒绝，不修改数据库或执行导出 SQL。
 - `scripts/docker-db-role-b4-restore-compare.cases.mjs`：新增八项 Node 测试，纳入根 `test:docker`。真实恢复库完整目录及业务授权仍未验收。
+
+### B4.5b-1 定向目录差异证据
+
+- `scripts/docker-db-role-b4-restore-difference.mjs`：固定脱敏行差异描述及只读目录证据查询；识别 pg_dump 对象头、实际 COMMENT ON、角色动作、已知初始化身份、非 pg_ 角色属性及相关计数、pg_control_system() 所有者和 ACL。仅诊断，不改变摘要验收。
+- `scripts/docker-db-role-b4-restore-compare.mjs`：在既有 SCADA 或 Globals 不匹配时追加两侧固定只读查询，保留原三类摘要及停机、宿主、原库后置复核。无自动修复。
+- 两组 `*.cases.mjs` 共 16 项 Node 回归，新增差异测试纳入 `test:docker`。
