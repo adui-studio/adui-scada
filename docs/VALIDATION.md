@@ -5721,7 +5721,7 @@ B4.5 下一步使用既有 --role-b4-lock-probe，先只读确认 dual-installed
 
 当前新增 `scripts/docker-db-role-b4-restore-host.mjs` 和对应 Node 测试，实际协作容器 Node 22.16.0 对最终两个文件执行 node --check 及 node --test，7/7 通过、零失败零跳过；模块 Blob 865e48506534e80f9ba8d0faf395b28beba0303b，测试 Blob 8dbe3e2c3bdb667329d7f6feede4a47b9ef8dc87。最初两次语法检查分别因生成文件残留字面换行转义、Unicode 正则未转义模板大括号而停止，已修复后执行全部七项。模拟 Docker 返回目录，验证确认参数、目标 ID、镜像、停机、网络/端口、挂载、两次目录一致性及本机端点拒绝边界；不是真实 Docker 输出或数据库验收。当前无 Docker/pnpm/vp，未执行全仓格式、Lint、中文、文档及实机预检。
 
-Windows 先运行 `node --test scripts/docker-db-role-b4-restore-host.cases.mjs`、`pnpm run test:docker`、Vite+、中文与文档检查；再通过 `docker:db:role:b4:restore:host` 传入固定确认参数 `--confirm-readonly-restore-host`、此前真实恢复令牌 `--restore-token=...` 与完整容器 ID `--restore-id=...`（省略号不是有效参数），不得重新创建容器或改为可变名称。成功状态 B4_RESTORE_HOST_PREFLIGHT_VERIFIED 只代表两次宿主元数据符合限制，不是原子快照或卷内容真实性证明；restoreCatalogVerified、rowAuthorizationVerified、databaseAccessed、databaseWritten、admissionPassed、serviceSwitched 仍为 false。真实恢复目录、角色/ACL 等价性、原生低权限事务适配及多租户夹具待后续开发，任何写入另行审批。
+Windows 先运行 `node --test scripts/docker-db-role-b4-restore-host.cases.mjs`、`pnpm run test:docker`、Vite+、中文与文档检查；再通过 `docker:db:role:b4:restore:host` 传入固定确认参数 `--confirm-readonly-restore-host` 和维护者从实际 `docker ps -a --no-trunc` 输出核实的完整容器 ID `--restore-id=<实际64位ID>`。不得使用此前助手给出的示例 Token/ID，也不得重新创建容器或改为可变名称。成功状态 `B4_RESTORE_HOST_METADATA_VERIFIED` 只代表两次宿主元数据符合限制，不是原子快照或卷内容真实性证明；`restoreCatalogVerified`、`rowAuthorizationVerified`、`databaseAccessed`、`databaseWritten`、`admissionPassed`、`serviceSwitched` 仍为 false。真实恢复目录、角色/ACL 等价性、原生低权限事务适配及多租户夹具待后续开发，任何写入另行审批。
 
 ### 2026-11-30 · B4.5b-1 恢复宿主预检诊断修正（待 Windows 复验）
 

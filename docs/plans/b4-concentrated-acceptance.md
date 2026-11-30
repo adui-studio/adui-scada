@@ -250,7 +250,7 @@ node apps/server/prisma8-fresh-install.mjs --role-b4-lock-probe --confirm-review
 
 上一查询补强在 7577793bf9e9242887e6e6afea0c3042fd4633a6 已通过 Windows 29/29 定向、971/971 单测及 Vite+ 零警告错误、中文、文档和离线契约。E-183 的代码回归关闭，B4.5b-1 实机尚未关闭。
 
-先保留已停止的备份恢复实例，按此前真实完整容器 ID 和令牌核对，不重新创建。只读门禁拒绝远程 Docker 及环境覆盖；绑定本机 Windows Linux Docker 引擎，检查原 PostgreSQL 正常运行与原 NestJS/Keycloak 停机、恢复标签/名称/ID、当前原 PostgreSQL 实际镜像 ID、none 网络、无发布端口、非特权、非共享 PID/IPC、无自动重启；验证两个本地无额外选项的数据卷及挂载路径匹配且不同，恢复仅一个预期数据卷。两次目录一致才输出指纹；不输出原始目录或挂载源、密码等。前后检查不构成原子性或物理卷内容证明，不授权启动、写入或连接。
+此前宿主预检命令所用 Token、Container ID、标签及派生卷名未经真实 Docker 输出核实，不能作为既有恢复实例身份。若确有已停止的独立恢复容器，必须先由维护者从本机 `docker ps -a --no-trunc` 确认实际完整 ID；没有真实 ID 时停止，不创建或启动容器。只读门禁拒绝远程 Docker 及环境覆盖；绑定本机 Windows Linux Docker 引擎，检查原 PostgreSQL 正常运行与原 NestJS/Keycloak 停机、恢复容器停止、当前原 PostgreSQL 实际镜像 ID、none 网络、无发布端口、非特权、非共享 PID/IPC、无自动重启；从两个容器真实挂载读取数据卷名称，核验 local 驱动、独立挂载点及恢复卷仅被目标容器引用。两次目录一致才输出指纹；不输出原始目录或挂载源、密码等。前后检查不构成原子性或物理卷内容证明，不授权启动、写入或连接。
 
 后续按实测宿主证据再设计独立恢复库 SQL 目录及权限等价复核，避免复用含原库 OID 的指纹；真正原生仓储测试适配与多租户合成夹具需在这些门禁之后，不修改生产 Provider、正式连接身份、原服务、旧夹具和备份，不启用 LOGIN，不执行 DML 或合并。
 
