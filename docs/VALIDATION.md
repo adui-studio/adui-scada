@@ -5806,3 +5806,11 @@ SCADA 及 Globals 两侧摘要与此前失败日志一致，所有其他行差�
 第九小步只读权限目录核验：根入口 docker:db:role:b4:restore:contract，复用原逻辑比较及原六指纹、三历史摘要，额外绑定已恢复新目标身份与停止宿主指纹、旧恢复独立复核。仅启停现有新目标。原 Keycloak 审批指纹由真实原库目录重新构造并严格校验；目标按自身集群及对象 OID 生成新指纹，比较经既有所有权模块核验的逻辑对象图（TOAST 物理名称/OID 不作为逻辑名，保留父对象、所有者等）。目标复用现有业务目录、全集群隔离、SCADA ACL/例程、Keycloak 角色与所有权/依赖及双库投影门禁。四组只读目录先收集查询计划，再各自在独立 REPEATABLE READ READ ONLY 事务内整批复验，固定身份、独占会话、共享维护锁与证据一致；不声称跨库原子快照。仅在三历史摘要、权限目录、停机及原/旧后置复核均通过时输出 B4_RESTORE_PERMISSION_CATALOG_MATCHED 与 restoreCatalogVerified=true。目标原生严格 CLI 未执行，低权限登录、行授权、Schema 演进、准入及服务切换均未验证；本轮无真实写入或创建资源。
 
 协作 Node 22.16.0 执行新增纯契约模块 6/6 模拟测试、两个文件 Git Blob 与远端候选一致（d765c24c56fc55ce414b86d9cb0af64089712145、0c7edd81843e5bb58b0e65cea2032d15983df334）。比较编排、Keycloak 新增候选读取及其集成测试尚未在协作环境执行；Windows 完整定向、Vite+、中文/文档检查及真实 PostgreSQL 权限目录均待复验。严禁重新运行恢复写入入口或删除现场。
+
+### 2026-11-30 · B4.5b-1 第九小步真实权限目录失败及脱敏差异诊断候选
+
+维护者在 6ca16022e4068034a5e5b6d39de2b66b1ef6115e 完成定向 47/47、Vite+ 581 个格式文件/419 个受检文件零警告错误、中文 445、Markdown 100、Git 差异及工作区检查；上一提交五文件格式问题经该格式提交复验通过。实机权限契约退出 1，B4_RESTORE_LOGICAL_COMPARISON_FAILED，仅 permissionCatalog 阶段目标 Keycloak 逻辑对象图不一致。SCADA 2594、Keycloak 4221、Globals 46 行三历史原始 SHA-256 仍完全一致，独立集群、空基线、存储标记、专用角色、控制函数权限、原库后置、目标停机及宿主复核均通过。databaseWritten=false、restoreCatalogVerified=false、admissionPassed=false，不能宣称完整权限验收。实际差异类别尚未知。
+
+E-192 最小诊断候选保留既有严格对象图、SQL、指纹、ACL 及成功路径。图不匹配时原与目标 Keycloak 两组已采集查询分别在既有只读事务门禁整批复验，均通过才在 failures 的原 permissionCatalog 消息追加 JSON 固定六类对象差异计数。sourceCount/targetCount 为对象数量；graph、names、parents 各为 sourceOnly/targetOnly 多重集合差异计数，后两项仅独立投影，完整父子关系仍由 graph 比较，TOAST 两类 names 及 table 的 parents 为 null。仅输出固定类别与数量，不输出任何目录原值或 OID；任一侧复验失败不输出计数，仍独立尝试另一侧。图差异仍阻断后续权限核验；原/旧后置与目标停机逻辑保持。
+
+协作 Node.js 22.16.0 实际执行最终两个完整文件语法检查和契约专项 9/9（原 6 + 新 3，零失败零跳过），Git Blob 分别为 e3ea10d5fd0173e8a841a0d9749058a81bc7bab4、ee77e617330cc803d536d5745fdcbf5e9121db61，均与 GitHub Blob 一致。模拟夹具覆盖 TOAST 缺失、等数量但对象名称及父依赖差异、任一侧独立复验漂移；未执行真实 PostgreSQL。协作环境无 Vite+/pnpm/Docker 且 DNS 无法直取仓库，Windows 三组定向（预期 50 项）、普通 Vite+、中文、文档和实机待验收。固定同一已有目标及上一实测全部身份、指纹、摘要，只运行原 restore:contract 入口一次以取得实际差异报告；不得重新运行 rebuild/resume，不自动重试，不开放 LOGIN 或业务准入。

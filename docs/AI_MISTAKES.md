@@ -1773,3 +1773,10 @@
 ### E-189 / E-191 · 真实同名初始化续作闭环（2026-11-30）
 
 维护者 0e5f053d54f3aa256eecdad52b0befde49d5dfb2 实测 14/14、Vite+ 579/417 零警告错误、中文 443、Markdown 100、Git 差异及干净工作区通过。首次 Vite+ 两个文件格式问题由维护者修正后完整复验通过（E-180 同类格式问题）。续作退出 0，B4_SAME_BOOTSTRAP_RESTORE_LOGICAL_MATCHED，failures=[]，目标初始 ACL 修复完成、Globals/SCADA/Keycloak 三步恢复完成、三个历史原始 SHA-256 完全一致、五库与角色目录及空基线/标记匹配。复用当前已创建目标，新卷未创建，目标停止，原库及旧恢复后置复核均通过。E-189 与 E-191 的逻辑恢复问题关闭。restoreCatalogVerified、rowAuthorizationVerified、admissionPassed、serviceSwitched 仍为 false，不能将本次证据扩展为完整权限或业务验收。
+
+### E-192 · 恢复库 Keycloak 逻辑对象图不匹配缺少脱敏差异证据（PR #262，候选待实机）
+
+- **维护者实测**：e6d149184b919385104deeb9e88f9171ae9b4de6 首次定向 47/47，但 Vite+ 五个文件格式不通过；维护者完成格式修复并推送 6ca16022e4068034a5e5b6d39de2b66b1ef6115e 后，定向 47/47、Vite+ 581 格式文件及 419 受检文件零警告错误、中文 445、Markdown 100、Git 差异与干净工作区通过。实际权限目录验收退出 1，B4_RESTORE_LOGICAL_COMPARISON_FAILED；SCADA 2594 行、Keycloak 4221 行、Globals 46 行的三类历史摘要全部精确一致。唯一失败为 permissionCatalog 阶段的目标 Keycloak 逻辑对象图不一致。独立集群、十二表空基线、存储标记、五角色及控制函数权限、原库后置、目标停机和宿主复核均通过。restoreCatalogVerified、rowAuthorizationVerified、admissionPassed、serviceSwitched 均为 false。
+- **已确认缺陷与未证根因**：现有逻辑对象图已排除跨集群 OID 及 TOAST 物理名称，但保留六类对象数量、其余名称、所有者、clean 及父依赖。错误仅输出整体不一致，实际差异属于何类对象、名称还是依赖尚无证据。三份逻辑导出摘要一致不等同全部物理从属对象图一致；禁止猜测 TOAST 或类型名称根因并放宽门禁。
+- **最小诊断候选**：保持原严格逻辑图比较和成功路径、原审批指纹、SQL、权限矩阵及后置门禁不变。仅在对象图不匹配时分别复验原/目标 Keycloak 已收集的目录查询计划；两侧均一致才在既有失败消息附加六类固定对象的源/目标数量及完整图、名称、父依赖多重集合差异计数。TOAST 两类不比较物理名称，普通表无父依赖；对应诊断字段为 null。未复验通过不输出差异计数，两侧复验均独立尝试。任何差异仍退出非零，不进入后续权限契约，不回显目录名称、OID、SQL、未知角色或凭据。
+- **实际局部验证与防复发**：协作环境 Node.js 22.16.0 先复跑原完整契约模块 6/6，再对最终候选完整模块和测试执行 node --check 及 node --test，9/9、零失败零跳过。新增三项覆盖 TOAST 数量差异、等数量的名称/父依赖差异和任一侧复验漂移拒绝；均使用合成夹具，不是实际差异根因。实测模块 Blob e3ea10d5fd0173e8a841a0d9749058a81bc7bab4、测试 Blob ee77e617330cc803d536d5745fdcbf5e9121db61 与 GitHub Blob 一致。协作环境无法解析 GitHub 域名且无 Vite+/pnpm/Docker，最终全量定向、Windows 质量和真实目录待执行。失败报告须先提供可复验的固定类别证据，不自动重试、重建、恢复、调整 ACL 或启用 LOGIN；E-192 待实机诊断关闭。

@@ -327,3 +327,11 @@ Windows 先执行更新后的 14 项编排测试、普通 Vite+、中文、文�
 新增 `docker:db:role:b4:restore:contract`：要求 `--confirm-restore-permission-catalog`、上一轮真实 Git/原库/旧恢复/已恢复新目标身份、两宿主指纹、原六指纹及三个历史摘要，复用原比较门禁。仅启停现有已恢复目标，原库及旧恢复只读核验。原 Keycloak 候选重新生成并严格对应原审批指纹；新目标按自身物理 OID 与集群标识生成新指纹，Keycloak 逻辑对象图保留对象名称、所有者及依赖结构（不使用 TOAST 物理名称），复用原安装后业务目录、全集群隔离、SCADA 权限/例程、Keycloak 角色/所有权/依赖及双库目录投影。四组只读目录各自整批事务复验，核对固定管理身份、独占会话、共享维护锁与结果一致；不声称跨库原子快照。三摘要、权限目录、目标停止、原/旧后置均通过后才输出 B4_RESTORE_PERMISSION_CATALOG_MATCHED 与 restoreCatalogVerified=true。
 
 协作新增纯模块 6/6 实测；比较编排与 Keycloak 候选入口集成测试、Windows 质量及真实目录仍待验收。目标原生严格 CLI、低权限登录、行级授权、Schema 演进及服务切换尚未验证。本轮禁止创建资源、恢复写入、登录授权及原库变更。只有此步真实通过后才讨论后续原生低权限仓储事务验收。
+
+### B4.5b-1 第九小步：真实权限目录拒绝与差异定位（2026-11-30）
+
+维护者在 6ca16022e4068034a5e5b6d39de2b66b1ef6115e 实测定向 47/47、Vite+ 581/419 零警告错误、中文 445、Markdown 100 及 Git 检查通过。三个历史原始摘要仍完全一致，独立集群、空基线、存储标记、五角色/控制函数、原库后置、目标停止和宿主复核通过；唯一失败为目标 Keycloak 逻辑对象图不一致，退出 1，restoreCatalogVerified=false。E-192 记录缺少差异分类，不猜测 TOAST 或其他目录根因，不重建或续作。
+
+诊断候选保持原严格匹配及所有成功条件不变，只有原与目标 Keycloak 已采集目录各自整批只读复验一致，才在既有 permissionCatalog 失败消息的“差异计数：”后输出 JSON。固定六类 table/index/toast/toastIndex/rowType/arrayType；sourceCount/targetCount 为对象总数，graph 为完整逻辑对象关系差异，names 与 parents 为独立名称及父对象投影的多重集合差异；各自记录 sourceOnly/targetOnly，TOAST 两类 names=null，table 的 parents=null。独立投影计数为零并不证明配对关系匹配；完整图仍为硬门禁。若任一侧复验失败，仅报告差异证据未通过只读复验，不公开计数。两侧快照不声称跨库原子；外层仍独立执行原库、旧恢复和目标停机复核。
+
+协作完整模块 Node 9/9 模拟回归通过，尚未真实执行 SQL。维护者在最新审阅提交完成三组定向（预期 50 项）、普通 Vite+、中文、文档、Git 差异及干净工作区后，使用上一实际参数与新 HEAD 执行一次现有 restore:contract，返回完整失败 JSON 和退出码。非零即保留现场，不自动重试；待真实六类差异证据后审阅最小修复，不提前跳过权限门禁。若全契约匹配，仍须后置全部通过才确认 restoreCatalogVerified=true；不开放低权限登录、业务写入、Schema 演进、正式准入或服务切换。

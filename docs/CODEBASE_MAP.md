@@ -2205,3 +2205,8 @@ D5b8a 的静态代码检视不等于生产门禁安全评审完成；Issue #126 
 - `scripts/docker-db-role-b4-restore-compare.mjs`：新增 `docker:db:role:b4:restore:contract` 显式模式；三容器、两宿主指纹、原六指纹与三个历史摘要门禁，仅启停已恢复目标，停机与原/旧后置复核通过才报告权限目录成功。
 - `scripts/docker-db-role-keycloak-plan.mjs`：新增 `readKeycloakInstalledPlanCandidate`，由已安装真实目录生成既有所有权候选；原审批指纹不改写。
 - 对应三个 `.cases.mjs` 更新回归，新增契约模块用例注册根 `test:docker`。真实权限目录验收仍需 Windows 运行。
+
+### B4.5b-1 Keycloak 恢复对象图差异诊断
+
+- `scripts/docker-db-role-b4-restore-contract.mjs`：E-192 在原严格逻辑图不匹配时分别复验两侧 Keycloak 查询计划，再通过既有失败消息输出六类对象数量、完整图、名称及父依赖的脱敏多重集合差异计数。保持原指纹、SQL、严格拒绝和成功路径，不新增 CLI 或写入操作。
+- `scripts/docker-db-role-b4-restore-contract.cases.mjs`：契约专项由 6 增至 9 项，新增 TOAST 数量、等数量名称与依赖差异、复验漂移及脱敏/拒绝断言。根 test:docker 已包含此文件。

@@ -155,6 +155,42 @@ export function logicalKeycloakGraph(inventory) {
   return graph;
 }
 
+// 投影可能包含重复名称或父对象，必须按多重集合统计，不输出任何目录原值。
+function countGraphDifferences(source, target) {
+  const counts = new Map();
+  for (const entry of source) counts.set(entry, (counts.get(entry) ?? 0) + 1);
+  for (const entry of target) counts.set(entry, (counts.get(entry) ?? 0) - 1);
+  let sourceOnly = 0;
+  let targetOnly = 0;
+  for (const count of counts.values()) {
+    sourceOnly += Math.max(count, 0);
+    targetOnly += Math.max(-count, 0);
+  }
+  return { sourceOnly, targetOnly };
+}
+
+function describeGraphDifferences(source, target) {
+  const project = (entries, field) => entries.map((entry) => JSON.parse(entry)[field]);
+  return ["table", "index", "toast", "toastIndex", "rowType", "arrayType"].map((kind) => {
+    const prefix = '["' + kind + '",';
+    const left = source.filter((entry) => entry.startsWith(prefix));
+    const right = target.filter((entry) => entry.startsWith(prefix));
+    const names = ["toast", "toastIndex"].includes(kind)
+      ? null
+      : countGraphDifferences(project(left, 1), project(right, 1));
+    const parents =
+      kind === "table" ? null : countGraphDifferences(project(left, 4), project(right, 4));
+    return {
+      kind,
+      sourceCount: left.length,
+      targetCount: right.length,
+      graph: countGraphDifferences(left, right),
+      names,
+      parents,
+    };
+  });
+}
+
 /** 复用原安装后的权限契约；目标使用自身集群与对象标识，原审批指纹不改写。 */
 export async function verifyRestoredCatalogContract(
   { sourceCluster, targetCluster, values, port, execute },
@@ -212,13 +248,24 @@ export async function verifyRestoredCatalogContract(
     };
     stage = "目标 Keycloak 对象图";
     const candidate = await helpers.readInstalledCandidate(targetKeycloak.query, targetContext);
-    requireMatch(
-      isDeepStrictEqual(
-        logicalKeycloakGraph(original.inventory),
-        logicalKeycloakGraph(candidate.inventory),
-      ),
-      "恢复库 Keycloak 逻辑对象图不一致",
-    );
+    const sourceGraph = logicalKeycloakGraph(original.inventory);
+    const targetGraph = logicalKeycloakGraph(candidate.inventory);
+    if (!isDeepStrictEqual(sourceGraph, targetGraph)) {
+      // 两侧目录必须分别整批复验；任一失败则不公开未经复验的差异计数。
+      let confirmed = true;
+      for (const entry of [sourceKeycloak, targetKeycloak]) {
+        try {
+          entry.confirm();
+        } catch {
+          confirmed = false;
+        }
+      }
+      requireMatch(confirmed, "恢复库 Keycloak 逻辑对象图不一致；差异证据未通过只读复验");
+      throw new RestoreContractError(
+        "恢复库 Keycloak 逻辑对象图不一致；差异计数：" +
+          JSON.stringify(describeGraphDifferences(sourceGraph, targetGraph)),
+      );
+    }
     stage = "目标双库权限与例程";
     const reviewed = await helpers.verifyCompleted({
       scadaQuery: targetScada.query,

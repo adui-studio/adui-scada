@@ -107,7 +107,7 @@ function graph(base, parent = "realm") {
   });
   return [
     object("table", 0, parent, null),
-    object("index", 1, "realm_idx", 0),
+    object("index", 1, parent + "_idx", 0),
     object("toast", 2, "pg_toast_" + base, 0),
     object("toastIndex", 3, "pg_toast_" + base + "_index", 2),
     object("rowType", 4, parent, 0),
@@ -142,7 +142,9 @@ function fixture(options = {}) {
         report: {
           planFingerprint: source ? (options.badSource ? "0".repeat(64) : sourcePlan) : targetPlan,
         },
-        inventory: graph(source ? 100 : 200, !source && options.badGraph ? "client" : "realm"),
+        inventory: source
+          ? (options.sourceInventory ?? graph(100))
+          : (options.targetInventory ?? graph(200, options.badGraph ? "client" : "realm")),
       };
     },
     async verifyIdentity(client) {
@@ -183,9 +185,15 @@ function fixture(options = {}) {
   };
   const execute = (side, database, script) => {
     calls.push({ side, database, script });
-    return output(database, side === "source" ? "123" : "456", script, (sql) =>
-      sql.includes("prisma_contract.marker") ? [{ hash: marker }] : [{ ok: true }],
-    );
+    const graphReads = calls.filter(
+      (call) => call.side === side && call.script.includes("SELECT 1 AS graph"),
+    ).length;
+    return output(database, side === "source" ? "123" : "456", script, (sql) => {
+      if (sql.includes("prisma_contract.marker")) return [{ hash: marker }];
+      const changed =
+        side === options.unstableGraphSide && graphReads > 1 && sql.includes("SELECT 1 AS graph");
+      return [{ ok: !changed }];
+    });
   };
   const run = () =>
     verifyRestoredCatalogContract(
@@ -210,4 +218,78 @@ void test("复用既有契约检查并按目标物理身份生成新指纹，四
 void test("原审批指纹、目标对象图或 SCADA 契约不一致均拒绝通过", async () => {
   for (const options of [{ badSource: true }, { badGraph: true }, { badScada: true }])
     await assert.rejects(fixture(options).run());
+});
+
+const graphDiagnosticPrefix =
+  "恢复权限契约目标 Keycloak 对象图失败；恢复库 Keycloak 逻辑对象图不一致；差异计数：";
+const graphQueryCount = (f, side) =>
+  f.calls.filter((call) => call.side === side && call.script.includes("SELECT 1 AS graph")).length;
+const withoutToast = (inventory) =>
+  inventory.filter((row) => !["toast", "toastIndex"].includes(row.kind));
+
+async function readGraphDiagnostic(f) {
+  let evidence;
+  await assert.rejects(f.run(), (error) => {
+    assert.ok(error.message.startsWith(graphDiagnosticPrefix));
+    assert.doesNotMatch(error.message, /realm|client|pg_toast_|adui_scada|隐藏索引/u);
+    evidence = JSON.parse(error.message.slice(graphDiagnosticPrefix.length));
+    return true;
+  });
+  assert.equal(graphQueryCount(f, "source"), 2);
+  assert.equal(graphQueryCount(f, "target"), 2);
+  assert.equal(f.calls.some((call) => call.script.includes("SELECT 4 AS permissions")), false);
+  assert.ok(Array.isArray(evidence));
+  assert.deepEqual(
+    evidence.map((entry) => entry.kind),
+    ["table", "index", "toast", "toastIndex", "rowType", "arrayType"],
+  );
+  return Object.fromEntries(evidence.map((entry) => [entry.kind, entry]));
+}
+
+void test("缺失 TOAST 对象只报告固定类型数量与依赖差异且不放宽门禁", async () => {
+  const evidence = await readGraphDiagnostic(fixture({ targetInventory: withoutToast(graph(200)) }));
+  for (const kind of ["toast", "toastIndex"]) {
+    assert.deepEqual(evidence[kind], {
+      kind,
+      sourceCount: 1,
+      targetCount: 0,
+      graph: { sourceOnly: 1, targetOnly: 0 },
+      names: null,
+      parents: { sourceOnly: 1, targetOnly: 0 },
+    });
+  }
+  for (const kind of ["table", "index", "rowType", "arrayType"])
+    assert.deepEqual(evidence[kind].graph, { sourceOnly: 0, targetOnly: 0 });
+});
+
+void test("对象总数相等仍能区分名称与父对象差异且不回显目录名称", async () => {
+  const sourceInventory = [...graph(100), ...withoutToast(graph(300, "client"))];
+  const targetInventory = [...withoutToast(graph(200)), ...graph(400, "client")];
+  const targetIndex = targetInventory.find((row) => row.kind === "index" && row.parent === "200");
+  assert.ok(targetIndex);
+  targetIndex.name = "隐藏索引";
+  const evidence = await readGraphDiagnostic(fixture({ sourceInventory, targetInventory }));
+  assert.deepEqual(evidence.index.graph, { sourceOnly: 1, targetOnly: 1 });
+  assert.deepEqual(evidence.index.names, { sourceOnly: 1, targetOnly: 1 });
+  assert.deepEqual(evidence.index.parents, { sourceOnly: 0, targetOnly: 0 });
+  for (const kind of ["toast", "toastIndex"]) {
+    assert.equal(evidence[kind].sourceCount, evidence[kind].targetCount);
+    assert.deepEqual(evidence[kind].graph, { sourceOnly: 1, targetOnly: 1 });
+    assert.deepEqual(evidence[kind].parents, { sourceOnly: 1, targetOnly: 1 });
+    assert.equal(evidence[kind].names, null);
+  }
+});
+
+void test("任一侧差异证据复验漂移仍独立复核两侧且拒绝输出计数", async () => {
+  for (const unstableGraphSide of ["source", "target"]) {
+    const f = fixture({ badGraph: true, unstableGraphSide });
+    await assert.rejects(f.run(), (error) => {
+      assert.match(error.message, /逻辑对象图不一致；差异证据未通过只读复验/u);
+      assert.doesNotMatch(error.message, /差异计数|realm|client/u);
+      return true;
+    });
+    assert.equal(graphQueryCount(f, "source"), 2);
+    assert.equal(graphQueryCount(f, "target"), 2);
+    assert.equal(f.calls.some((call) => call.script.includes("SELECT 4 AS permissions")), false);
+  }
 });
