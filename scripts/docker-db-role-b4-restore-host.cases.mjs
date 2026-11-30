@@ -278,7 +278,7 @@ void test("拒绝两次目录间容器替换，错误不包含原始证据", () 
       readRestoreHost({ restoreId }, () => {
         throw new Error("模拟敏感凭据");
       }),
-    { message: "Docker 只读目录解析失败，内部诊断已脱敏" },
+    { message: "Docker 只读目录读取失败，内部诊断已脱敏" },
   );
 });
 
