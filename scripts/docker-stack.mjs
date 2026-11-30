@@ -1,5 +1,7 @@
 import { spawnSync } from "node:child_process";
-import { lstatSync, readFileSync } from "node:fs";
+import { lstatSync, readFileSync, writeFileSync } from "node:fs";
+import { X509Certificate } from "node:crypto";
+import { readLocalCa } from "./docker-web-https-smoke.mjs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { validateLabSecrets } from "./prepare-oidc-lab.mjs";
@@ -33,10 +35,13 @@ const OLD_PROJECTS = Object.freeze([
   "adui-scada-oidc-lab",
 ]);
 const MODES = new Set([
-  "plan", "infra", "up", "down", "ps", "logs", "oidc", "transaction-probe", "keycloak-business",
+  "plan", "infra", "up", "down", "ps", "logs", "oidc", "transaction-probe", "keycloak-business", "business-up", "business-stop",
 ]);
 const KEYCLOAK_BUSINESS_CONFIRMATION = "--confirm-start-local-keycloak";
 const KEYCLOAK_BUSINESS_FAILURE = "本机低权限 Keycloak 启动失败，保留现场";
+const BUSINESS_CONFIRMATION = "--confirm-start-local-business";
+const BUSINESS_FAILURE = "本机低权限业务启动失败，保留现场";
+const KEYCLOAK_ARGS = ["start-dev", "--spi-connections-jpa--quarkus--migration-strategy=validate", "--spi-connections-jpa--quarkus--initialize-empty=false", "--spi-connections-jpa--quarkus--auto-create-missing-indexes=false"];
 
 function docker(args, showOutput = false, input, timeout, runtimePassword) {
   const result = spawnSync("docker", args, {
@@ -248,8 +253,8 @@ export function verifyLocalDockerOidcBoundary(envText) {
 }
 
 /** 通过独立宿主进程校验真实发布端口和本机可信根证书。 */
-function verifyDockerHttps(ports) {
-  const result = spawnSync(process.execPath, ["scripts/docker-web-https-smoke.mjs", ...ports], {
+function verifyDockerHttps(ports, business = false) {
+  const result = spawnSync(process.execPath, ["scripts/docker-web-https-smoke.mjs", ...(business ? ["--business"] : []), ...ports], {
     cwd: ROOT,
     shell: false,
     windowsHide: true,
@@ -272,7 +277,7 @@ function readKeycloakBusinessBinding() {
 }
 
 /** 只启动既有安装的 Keycloak，固定已停止容器与当前本地镜像，不启动其他服务。 */
-function startBusinessKeycloak(run, verifyDatabase, readBinding) {
+function startBusinessKeycloak(run, verifyDatabase, readBinding, allowRunning = false) {
   try {
     const database = verifyDatabase();
     const binding = parseDockerDatabaseBinding(readBinding(), freshStorageHash);
@@ -293,13 +298,36 @@ function startBusinessKeycloak(run, verifyDatabase, readBinding) {
     const details = JSON.parse(checked(run, [
       "container", "inspect", "--format", format, ids,
     ]));
-    requireKeycloakMaintenanceContainer(ids, details);
+    const running = details[2] === true;
+    if (allowRunning && running) {
+      const [id, status, , paused, restarting, imageName, labels, restart] = details;
+      if (
+        !/^[a-f0-9]{64}$/u.test(ids) || id !== ids || status !== "running" ||
+        paused !== false || restarting !== false || imageName !== "quay.io/keycloak/keycloak:latest" ||
+        labels?.["com.docker.compose.project"] !== "adui-scada" ||
+        labels?.["com.docker.compose.service"] !== "keycloak" || restart !== "no"
+      ) throw new Error(KEYCLOAK_BUSINESS_FAILURE);
+    } else {
+      requireKeycloakMaintenanceContainer(ids, details);
+    }
     const image = checked(run, ["container", "inspect", "--format", "{{.Image}}", ids]);
     const tagged = checked(run, [
       "image", "inspect", "quay.io/keycloak/keycloak:latest", "--format", "{{.Id}}",
     ]);
     if (!/^sha256:[a-f0-9]{64}$/u.test(image) || image !== tagged) {
       throw new Error(KEYCLOAK_BUSINESS_FAILURE);
+    }
+    if (allowRunning && running) {
+      const [env, cmd] = JSON.parse(checked(run, [
+        "container", "inspect", "--format", "[{{json .Config.Env}},{{json .Config.Cmd}}]", ids,
+      ]));
+      if (
+        !Array.isArray(env) || !env.includes("KC_DB_USERNAME=adui_scada_keycloak_runtime") ||
+        !env.includes("KC_DB_PASSWORD=" + binding.password) ||
+        !env.includes("KC_DB_URL=jdbc:postgresql://postgres:5432/adui_scada_keycloak") ||
+        JSON.stringify(cmd) !== JSON.stringify(KEYCLOAK_ARGS)
+      ) throw new Error(KEYCLOAK_BUSINESS_FAILURE);
+      return "本机低权限 Keycloak 已运行";
     }
     const args = [...COMPOSE_ARGS, "-f", "deploy/docker/compose.business-keycloak.yaml"];
     const execute = (command, timeout) => {
@@ -316,6 +344,89 @@ function startBusinessKeycloak(run, verifyDatabase, readBinding) {
   }
 }
 
+/** 仅复制公开根证书至独立本机目录；已有信任锚不得静默替换。 */
+function prepareBusinessCa() {
+  const ca = new X509Certificate(readLocalCa());
+  if (!ca.ca || !ca.checkIssued(ca) || !ca.verify(ca.publicKey)) {
+    throw new Error(BUSINESS_FAILURE);
+  }
+  const path = resolve(ROOT, ".local/docker-runtime/keycloak-root-ca.pem");
+  const stat = lstatSync(path, { throwIfNoEntry: false });
+  if (stat) {
+    if (!stat.isFile() || stat.size > 32 * 1024 ||
+      new X509Certificate(readFileSync(path)).fingerprint256 !== ca.fingerprint256) {
+      throw new Error(BUSINESS_FAILURE);
+    }
+  } else {
+    writeFileSync(path, ca.toString(), { encoding: "utf8", mode: 0o644, flag: "wx" });
+  }
+}
+
+function readServerBusinessBinding() {
+  const path = resolve(ROOT, ".local/docker-runtime/server-business-database.json");
+  const stat = lstatSync(path);
+  if (!stat.isFile() || stat.size > 1024) throw new Error(BUSINESS_FAILURE);
+  return readFileSync(path, "utf8");
+}
+
+/** 从已准备的本机低权限角色启动同一项目，不初始化、迁移或重新创建数据库。 */
+function startBusinessStack(
+  envText, run, verifyDatabase, verifyHttps, verifyOidc, readKeycloakBinding,
+  readServerBinding, prepareCa,
+) {
+  try {
+    const database = verifyDatabase();
+    const keycloakText = readKeycloakBinding();
+    const keycloak = parseDockerDatabaseBinding(keycloakText, freshStorageHash);
+    const server = parseDockerDatabaseBinding(readServerBinding(), freshStorageHash);
+    if (
+      [keycloak, server].some((binding) =>
+        binding.systemIdentifier !== database.systemIdentifier ||
+        binding.storageHash !== database.storageHash ||
+        binding.password === database.password,
+      ) || server.password === keycloak.password
+    ) throw new Error(BUSINESS_FAILURE);
+    prepareCa();
+    const args = [
+      ...COMPOSE_ARGS, "-f", "deploy/docker/compose.business-keycloak.yaml",
+      "-f", "deploy/docker/compose.business.yaml",
+    ];
+    const boundRun = (command, showOutput, input, timeout) =>
+      run(command, showOutput, input, timeout, keycloak.password);
+    // 配置输出可能包含秘密，仅在进程内核对最终合并后的挂载及角色。
+    const config = JSON.parse(checked(boundRun, [...args, "config", "--format", "json"]));
+    const app = config.services?.server;
+    const mounts = app?.volumes ?? [];
+    if (
+      app?.environment?.SCADA_DOCKER_DB_BUSINESS !== "true" ||
+      app.environment.SCADA_DOCKER_DB_READONLY !== "false" ||
+      config.services?.keycloak?.environment?.KC_DB_USERNAME !== "adui_scada_keycloak_runtime" ||
+      config.services.keycloak.environment.KC_DB_PASSWORD !== keycloak.password ||
+      !Array.isArray(mounts) || mounts.length !== 2 ||
+      !mounts.some((mount) => mount.target === "/run/secrets/adui-scada-server-database.json" &&
+        mount.read_only === true && typeof mount.source === "string" &&
+        mount.source.replaceAll("\\", "/").endsWith("/.local/docker-runtime/server-business-database.json")) ||
+      !mounts.some((mount) => mount.target === "/run/secrets/adui-scada-keycloak-ca.pem" &&
+        mount.read_only === true && typeof mount.source === "string" &&
+        mount.source.replaceAll("\\", "/").endsWith("/.local/docker-runtime/keycloak-root-ca.pem"))
+    ) throw new Error(BUSINESS_FAILURE);
+    startBusinessKeycloak(run, () => database, () => keycloakText, true);
+    checked(boundRun, [
+      ...args, "up", "--build", "--pull", "never", "-d", "--no-deps",
+      "--wait", "--wait-timeout", "180", "redis", "server", "demo", "web-react", "web-vue",
+    ]);
+    const env = parseDockerEnv(envText);
+    verifyOidc(env.get("SCADA_LAB_KEYCLOAK_PORT") ?? "18443", boundRun, args);
+    verifyHttps([
+      env.get("SCADA_REACT_HTTPS_PORT") ?? "18480",
+      env.get("SCADA_VUE_HTTPS_PORT") ?? "18481",
+    ], true);
+    return "ADui SCADA 本机业务服务启动、OIDC 发现与双端未登录接口验证通过；真实用户登录与工程互通待验收";
+  } catch {
+    throw new Error(BUSINESS_FAILURE);
+  }
+}
+
 /** 已删除旧 Compose 项目并不代表旧卷消失；脚本绝不触碰旧容器和卷。 */
 export function manageDockerStack(
   mode,
@@ -327,9 +438,15 @@ export function manageDockerStack(
   prepareBinding = (input) => ensureDockerDatabaseBinding(ROOT, input, freshStorageHash),
   confirmation = [],
   readBusinessBinding = readKeycloakBusinessBinding,
+  readServerBinding = readServerBusinessBinding,
+  prepareCa = prepareBusinessCa,
 ) {
   if (!MODES.has(mode)) throw new Error("不支持的 Docker 操作");
   if (mode === "transaction-probe") requireDockerTransactionConfirmation(confirmation);
+  if (mode === "business-up" &&
+    (confirmation.length !== 1 || confirmation[0] !== BUSINESS_CONFIRMATION)) {
+    throw new Error("本机低权限业务启动需要单独明确确认");
+  }
   if (mode === "keycloak-business" &&
     (confirmation.length !== 1 || confirmation[0] !== KEYCLOAK_BUSINESS_CONFIRMATION)) {
     throw new Error("本机低权限 Keycloak 启动需要单独明确确认");
@@ -340,7 +457,8 @@ export function manageDockerStack(
     mode === "infra" ||
     mode === "oidc" ||
     mode === "transaction-probe" ||
-    mode === "keycloak-business"
+    mode === "keycloak-business" ||
+    mode === "business-up"
   ) {
     validateDockerEnv(envText);
     checked(run, [...COMPOSE_ARGS, "config", "--quiet"]);
@@ -360,6 +478,12 @@ export function manageDockerStack(
     }
     if (mode === "keycloak-business") {
       return startBusinessKeycloak(run, verifyDatabase, readBusinessBinding);
+    }
+    if (mode === "business-up") {
+      return startBusinessStack(
+        envText, run, verifyDatabase, verifyHttps, verifyOidc, readBusinessBinding,
+        readServerBinding, prepareCa,
+      );
     }
     if (mode === "transaction-probe") {
       const input = verifyDatabase();
@@ -504,7 +628,7 @@ export function manageDockerStack(
     ]);
     return "ADui SCADA 七服务启动完成：一个 PostgreSQL，容器原生只读及双端 HTTP 验证通过，常驻服务原生只读连接验证通过，宿主 HTTPS 验证通过；OIDC 登录尚未启用";
   }
-  const action = { down: ["down"], ps: ["ps"], logs: ["logs", "-f"] }[mode];
+  const action = { down: ["down"], ps: ["ps"], logs: ["logs", "-f"], "business-stop": ["stop", "web-react", "web-vue", "server", "demo", "keycloak", "redis"] }[mode];
   checked(run, [...COMPOSE_ARGS, ...action], true);
   return "ADui SCADA Docker 命令执行完成";
 }
@@ -515,6 +639,11 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     if (!MODES.has(process.argv[2])) throw new Error("不支持的 Docker 操作");
     const mode = process.argv[2];
     const confirmation = process.argv.slice(3);
+    if (["up", "infra"].includes(mode) && [
+      "server-business-database.json", "keycloak-business-database.json",
+    ].some((file) => lstatSync(resolve(ROOT, ".local/docker-runtime", file), { throwIfNoEntry: false }))) {
+      throw new Error("独立运行角色凭据已准备，禁止使用旧管理身份演示启动");
+    }
     if (mode === "transaction-probe") requireDockerTransactionConfirmation(confirmation);
     console.log(
       manageDockerStack(
@@ -541,6 +670,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       "不支持的 Docker 操作",
       "本机低权限 Keycloak 启动需要单独明确确认",
       KEYCLOAK_BUSINESS_FAILURE,
+      BUSINESS_FAILURE,
+      "本机低权限业务启动需要单独明确确认",
+      "独立运行角色凭据已准备，禁止使用旧管理身份演示启动",
       "仅允许 Windows 本机 Docker Desktop，禁止连接环境覆盖",
       "Docker 上下文名称无效",
       "Docker 必须使用 Linux 容器引擎",

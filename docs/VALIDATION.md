@@ -5828,3 +5828,7 @@ E-192 最小诊断候选保留既有严格对象图、SQL、指纹、ACL 及成�
 ### 2026-11-30 · MVP 业务仓储回滚与 Keycloak 独立启动候选
 
 协作环境实际 Node.js 22.16.0 对新 `apps/server/prisma8-business-smoke.mjs` 执行 node --check，退出 0，Git Blob 8d92888a97b8f4f5d5b06a5e23c3dd15de1b20cc 与 GitHub Blob 一致；真实执行缺少确认、非法主体标识和生产环境三组参数反例，均返回 LOCAL_RUNTIME_BUSINESS_SMOKE_FAILED/PARAMETERS、退出 1，未加载数据库依赖。未执行成功路径、固定 SDK、实际业务事务、完整 Vite+ 或 Docker。新增 Keycloak 仅启动既有低权限服务的定向模拟用例，尚未执行；Compose 解析和实际 PostgreSQL/Keycloak 启动未验证。仓储烟测仅在真实原生事务内共享连接执行实际仓储，不是每项业务独立提交、HTTP 或并发测试；只有实际执行后才可能取得回滚/越权证据。保留真实权限启用及服务切换授权边界。
+
+### 2026-11-30 · Docker 本机低权限业务装配
+
+协作环境 Node.js 22.16.0 使用 Type Stripping，完整复制并以 git hash-object 确认两个模块与远端 Git Blob 64b8eeb9848168dc72312ce9a2da4acb50e7b002、7e4a166654f071ec5ea9e1e1f80112495ad801db 一致。另行编写并实际执行 4/4 定向 Node 测试，零失败零跳过，覆盖业务模式冲突、容器固定低权限 URL、身份/角色属性/标记及集群漂移、既有只读与宿主模式保持。此为两个完整模块的局部独立测试，并非完整仓库 test:docker 或 Prisma/NestJS 编译。已新增仓库绑定及业务启动模拟用例，尚未执行。环境无 pnpm、Vite+、Docker，GitHub DNS 不可用；真实 Compose 合并、Nginx、Keycloak 及 NestJS 尚未启动。未执行实际角色准备、业务写入、身份映射、既有 Realm 回调配置或服务切换。

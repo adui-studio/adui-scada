@@ -13,17 +13,24 @@ const routes = [
   { path: "/api/v1/auth/oidc/callback", status: 404, type: "" },
 ];
 
+// 业务模式只读取未登录接口，禁止烟测触发 OIDC 登录事务。
+const businessRoutes = [
+  ...routes.slice(0, 4),
+  { path: "/api/v1/auth/me", status: 401, type: "application/json" },
+  { path: "/api/v1/projects", status: 401, type: "application/json" },
+];
+
 /** 上游与 Nginx 可能同时发送 no-store，只允许重复的相同禁止缓存指令。 */
 export function hasOnlyNoStore(value) {
   return value.split(",").every((directive) => directive.trim().toLowerCase() === "no-store");
 }
 
 /** 仅使用已验证的本机端口及可信根证书，验证 HTTPS 响应头后关闭连接。 */
-export async function verifyDockerWebHttps(port, ca) {
+export async function verifyDockerWebHttps(port, ca, business = false) {
   if (!/^[1-9][0-9]{0,4}$/u.test(port) || Number(port) > 65535 || !ca.length) {
     throw new Error("本机 HTTPS 探测配置无效");
   }
-  for (const route of routes) {
+  for (const route of business ? businessRoutes : routes) {
     await new Promise((resolveProbe, reject) => {
       const req = request(
         {
@@ -72,12 +79,14 @@ export function readLocalCa() {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
-    const ports = process.argv.slice(2);
+    const args = process.argv.slice(2);
+    const business = args[0] === "--business";
+    const ports = business ? args.slice(1) : args;
     if (ports.length !== 2 || new Set(ports).size !== 2) {
       throw new Error("本机 HTTPS 探测端口无效");
     }
     const ca = readLocalCa();
-    for (const port of ports) await verifyDockerWebHttps(port, ca);
+    for (const port of ports) await verifyDockerWebHttps(port, ca, business);
     process.stdout.write("DOCKER_WEB_HTTPS_READY\n");
   } catch {
     console.error("双端 Docker HTTPS 验证失败，请检查本机端口和 mkcert 可信证书；内部诊断已脱敏");

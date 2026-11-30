@@ -390,6 +390,14 @@ for (const key of Object.keys(packageScripts)) {
 assert.ok(read("deploy/docker/oidc-lab/adui-scada-realm.json").includes("adui-scada-bff"));
 assert.ok(read("scripts/prepare-oidc-lab.mjs").includes("randomBytes(32)"));
 assert.ok(read("scripts/prepare-oidc-lab.mjs").includes('resolve(root, ".local", "docker")'));
+const businessCompose = read("deploy/docker/compose.business.yaml");
+assert.ok(businessCompose.includes('SCADA_DOCKER_DB_BUSINESS: "true"'));
+assert.ok(businessCompose.includes("source: ../../.local/docker-runtime/server-business-database.json"));
+assert.ok(!businessCompose.includes("source: ../../.local/docker-runtime/server-database.json"));
+assert.ok(businessCompose.includes("target: /run/secrets/adui-scada-keycloak-ca.pem"));
+assert.equal(packageScripts["docker:business:up"], "node scripts/docker-stack.mjs business-up");
+assert.ok(!packageScripts.ready.includes("docker:business:up"));
+assert.ok(read("deploy/docker/nginx.business.conf").includes("if ($scheme != https) { return 404; }"));
 const nginx = read("deploy/docker/nginx.conf");
 assert.ok(nginx.includes("${SCADA_SERVER_PORT}"));
 assert.ok(nginx.includes("${SCADA_DEMO_PORT}"));

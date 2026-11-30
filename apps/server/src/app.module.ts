@@ -12,6 +12,8 @@ import { HttpReadinessIndicator } from "./health/http-readiness.indicator.js";
 import { ProjectApiModule } from "./projects/project-api.module.js";
 import { Prisma8DatabaseModule } from "./database/prisma8-database.module.js";
 import { DockerDatabaseReadinessController } from "./health/docker-database-readiness.controller.js";
+import { Prisma8IdentityModule } from "./auth/prisma8-identity.module.js";
+import { DockerBusinessReadinessController } from "./health/docker-business-readiness.controller.js";
 
 @Module({
   imports: [
@@ -42,3 +44,10 @@ export class LocalDemoAppModule {}
  */
 @Module({ imports: [AppModule, ProjectApiModule] })
 export class OidcEnabledAppModule {}
+
+/** 仅显式本机业务容器注册数据库与身份提供方就绪接口。 */
+@Module({
+  imports: [OidcEnabledAppModule, Prisma8IdentityModule],
+  controllers: [DockerBusinessReadinessController],
+})
+export class DockerBusinessAppModule {}

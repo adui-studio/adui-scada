@@ -2230,3 +2230,10 @@ D5b8a 的静态代码检视不等于生产门禁安全评审完成；Issue #126 
 - `apps/server/prisma8-business-smoke.mjs`：根命令 `docker:db:runtime:smoke`，使用真实构建产物和已授权活动测试主体，在同一低权限事务验证工程/版本/会话，主动回滚后独立核查残留。
 - `deploy/docker/compose.business-keycloak.yaml`：仅覆盖 Keycloak 的独立数据库角色与正常 Schema 校验策略。
 - `scripts/docker-stack.mjs`：新增根 `docker:keycloak:business` 显式启动动作，独立凭据和既有停止容器、本地镜像身份校验，不启动其他服务；默认演示仍不切换。
+
+### MVP Docker 业务装配
+
+- `apps/server/src/database/prisma8-runtime-boundary.ts`、`docker-readonly-config.ts`、`prisma8-database.module.ts`：docker-business 独立低权限传输及明确启动组合。
+- `apps/server/src/config/oidc-startup.config.ts`、`main.ts`、`app.module.ts`、`health/docker-business-readiness.controller.ts`：正式业务 OIDC 根模块、固定公开 CA 与内部就绪。
+- `deploy/docker/compose.business.yaml`、`nginx.business.conf`：替换原管理挂载，仅 HTTPS 开放现有 API；Realm 模板补充精确 Docker 回调，不改既有 Realm。
+- `scripts/docker-stack.mjs`、`docker-web-https-smoke.mjs`：统一 docker:business:up/stop，复用旧 Docker 探针并区分演示与业务未登录契约。

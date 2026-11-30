@@ -3,7 +3,7 @@ export interface Prisma8RuntimeConfig {
   readonly readOnly: boolean;
   readonly expectedSystemIdentifier?: string;
   /** 本机低权限业务、容器只读服务与显式临时事务探针相互隔离。 */
-  readonly transport?: "local-business" | "docker-readonly" | "docker-transaction-probe";
+  readonly transport?: "local-business" | "docker-business" | "docker-readonly" | "docker-transaction-probe";
 }
 
 export interface Prisma8RuntimeIdentity {
@@ -42,18 +42,19 @@ export function resolvePrisma8RuntimeUrl(config: Prisma8RuntimeConfig): string {
   const parameters = [...url.searchParams.entries()];
   const dockerReadOnly = config.transport === "docker-readonly";
   const dockerProbe = config.transport === "docker-transaction-probe";
-  const docker = dockerReadOnly || dockerProbe;
-  const localBusiness = config.transport === "local-business";
+  const dockerBusiness = config.transport === "docker-business";
+  const docker = dockerReadOnly || dockerProbe || dockerBusiness;
+  const business = dockerBusiness || config.transport === "local-business";
   if (
     url.protocol !== "postgresql:" ||
-    (config.transport !== undefined && !docker && !localBusiness) ||
-    ((docker || localBusiness) && config.expectedSystemIdentifier === undefined) ||
-    (localBusiness && config.readOnly !== false) ||
+    (config.transport !== undefined && !docker && !business) ||
+    ((docker || business) && config.expectedSystemIdentifier === undefined) ||
+    (business && config.readOnly !== false) ||
     (dockerReadOnly && config.readOnly !== true) ||
     (dockerProbe && config.readOnly !== false) ||
     url.hostname !== (docker ? "postgres" : "127.0.0.1") ||
     url.port !== (docker ? "5432" : "15432") ||
-    url.username !== (localBusiness ? "adui_scada_runtime" : "adui_scada") ||
+    url.username !== (business ? "adui_scada_runtime" : "adui_scada") ||
     url.pathname !== "/adui_scada" ||
     !/^[A-Za-z0-9_-]{43}$/u.test(url.password) ||
     url.hash ||
@@ -84,15 +85,15 @@ export function requirePrisma8RuntimeIdentity(
 ): void {
   const row = rows[0];
   const mode = config.readOnly ? "on" : "off";
-  const localBusiness = config.transport === "local-business";
-  const role = localBusiness ? "adui_scada_runtime" : "adui_scada";
+  const business = config.transport === "local-business" || config.transport === "docker-business";
+  const role = business ? "adui_scada_runtime" : "adui_scada";
   if (
     rows.length !== 1 ||
     !row ||
     row.database !== "adui_scada" ||
     row.role !== role ||
     row.sessionRole !== role ||
-    (localBusiness &&
+    (business &&
       (config.readOnly !== false ||
         config.expectedSystemIdentifier === undefined ||
         row.roleHardened !== true)) ||

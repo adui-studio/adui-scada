@@ -715,3 +715,99 @@ void it("本机业务 Keycloak 仅使用独立角色绑定和已停止镜像，�
   assert.ok(up[0].args.includes("deploy/docker/compose.business-keycloak.yaml"));
   assert.equal(calls.some(({ args }) => args.join(" ").includes(password)), false);
 });
+
+void it("业务启动拒绝未确认或管理绑定，成功路径只启动低权限项目", () => {
+  const id = "a".repeat(64);
+  const image = "sha256:" + "b".repeat(64);
+  const keycloak = { ...probeInput, password: "c".repeat(43) };
+  const server = { ...probeInput, password: "d".repeat(43) };
+  const calls = [];
+  const events = [];
+  let managementMount = true;
+  const run = (args, _showOutput, _input, _timeout, secret) => {
+    calls.push(args);
+    if (args[0] === "ps") {
+      return {
+        status: 0,
+        stdout: args.includes("label=com.docker.compose.service=keycloak") ? id : "",
+      };
+    }
+    if (args[0] === "container" && args[1] === "inspect") {
+      return {
+        status: 0,
+        stdout: args.includes("{{.Image}}")
+          ? image
+          : JSON.stringify([
+              id, "exited", false, false, false, "quay.io/keycloak/keycloak:latest",
+              { "com.docker.compose.project": "adui-scada", "com.docker.compose.service": "keycloak" },
+              "no",
+            ]),
+      };
+    }
+    if (args[0] === "image") return { status: 0, stdout: image };
+    if (args.includes("--format") && args.includes("config")) {
+      return {
+        status: 0,
+        stdout: JSON.stringify({
+          services: {
+            server: {
+              environment: { SCADA_DOCKER_DB_BUSINESS: "true", SCADA_DOCKER_DB_READONLY: "false" },
+              volumes: [
+                {
+                  source: "/workspace/.local/docker-runtime/" +
+                    (managementMount ? "server-database.json" : "server-business-database.json"),
+                  target: "/run/secrets/adui-scada-server-database.json",
+                  read_only: true,
+                },
+                {
+                  source: "/workspace/.local/docker-runtime/keycloak-root-ca.pem",
+                  target: "/run/secrets/adui-scada-keycloak-ca.pem",
+                  read_only: true,
+                },
+              ],
+            },
+            keycloak: {
+              environment: {
+                KC_DB_USERNAME: "adui_scada_keycloak_runtime",
+                KC_DB_PASSWORD: keycloak.password,
+              },
+            },
+          },
+        }),
+      };
+    }
+    if (args.includes("up")) {
+      assert.equal(secret, keycloak.password);
+      events.push(args.at(-1));
+    }
+    return { status: 0, stdout: "" };
+  };
+  const start = (confirmation) => manageDockerStack(
+    "business-up",
+    env,
+    run,
+    () => probeInput,
+    (ports, business) => {
+      assert.deepEqual(ports, ["18480", "18481"]);
+      assert.equal(business, true);
+      events.push("双端未登录接口");
+    },
+    (port) => {
+      assert.equal(port, "18443");
+      events.push("身份提供方发现");
+    },
+    undefined,
+    confirmation,
+    () => JSON.stringify(keycloak),
+    () => JSON.stringify(server),
+    () => undefined,
+  );
+  assert.throws(() => start([]), /需要单独明确确认/u);
+  assert.deepEqual(calls, []);
+  assert.throws(() => start(["--confirm-start-local-business"]), /低权限业务启动失败/u);
+  assert.deepEqual(events, []);
+  managementMount = false;
+  assert.match(start(["--confirm-start-local-business"]), /真实用户登录与工程互通待验收/u);
+  assert.deepEqual(events, ["keycloak", "web-vue", "身份提供方发现", "双端未登录接口"]);
+  assert.equal(calls.some((args) => args.join(" ").includes(keycloak.password)), false);
+});

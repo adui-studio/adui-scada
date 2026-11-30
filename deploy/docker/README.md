@@ -78,3 +78,13 @@ if ($LASTEXITCODE -ne 0) { throw "Keycloak 只读验收失败，保留现场" }
 ## 本机低权限业务联调候选
 
 独立角色凭据准备成功并经维护者明确授权后，可使用 `pnpm run docker:keycloak:business --confirm-start-local-keycloak` 启动既有 Keycloak 的低权限模式；该入口复用当前本机 PostgreSQL、镜像和证书，不拉取新镜像、不启动 NestJS、不重新导入 Realm。现有 Docker 管理账号演示入口保持原配置，切换后不要再用旧 docker:up 回切。业务仓储回滚验证使用 `pnpm run docker:db:runtime:smoke --confirm-rollback-business-smoke --tenant=实际测试租户 --subject=实际测试主体`，需已构建服务端且使用经审阅的活动主体；不自动创建身份或提交业务数据。上述命令均为本机专项授权入口，不属于默认 ready 或日常开发回归。本机真实角色准备、Keycloak 启动及业务联调尚未执行。
+
+## 本机完整业务容器候选
+
+已准备两个独立运行角色、已初始化的 PostgreSQL 正在运行、现有 Keycloak 容器及镜像保留时，经明确授权可统一启动：
+
+```powershell
+pnpm run docker:business:up --confirm-start-local-business
+```
+
+默认业务访问地址：React https://127.0.0.1:18480，Vue https://127.0.0.1:18481，Keycloak https://127.0.0.1:18443。端口以根 .env 为准。业务启动只挂载独立 SCADA 凭据及公开 CA，Keycloak 使用独立角色；HTTP 不开放业务 API，双端 HTTPS 共用会话协议。既有 Keycloak Client adui-scada-bff 须经授权添加 React HTTPS 固定回调地址（默认 https://127.0.0.1:18480/api/v1/auth/oidc/callback），已有 Realm 不重新导入；真实活动主体及映射需预先准备。固定 React 回调，Vue 登录完成后回 React，访问 Vue 可复用同主机 Cookie。日常使用 `pnpm run docker:business:stop` 保留 PostgreSQL 和现有容器；当前业务启动不适用于已删除容器后的首次重建。独立凭据存在时旧管理身份演示启动会拒绝。当前仅候选实现，真实角色准备、业务容器、双端登录互通与正式准入仍未实测。

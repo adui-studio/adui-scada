@@ -5,6 +5,8 @@ import { join } from "node:path";
 import { describe, it } from "node:test";
 import {
   parseDockerDatabaseBinding,
+  resolveDockerBusinessConfig,
+  resolveDockerBusinessMode,
   resolveDockerReadOnlyConfig,
   resolveDockerReadOnlyMode,
   resolveLocalBusinessConfig,
@@ -168,5 +170,51 @@ void it("本机低权限绑定只构造运行角色连接且不接受管理或�
       () => resolveLocalBusinessConfig(JSON.stringify(input), hash),
       /本机低权限业务数据库绑定无效/u,
     );
+  }
+});
+
+void it("容器业务模式只允许明确低权限 OIDC 组合", () => {
+  const business = {
+    ...mode,
+    SCADA_DOCKER_DB_READONLY: "false",
+    SCADA_DOCKER_DB_BUSINESS: "true",
+    SCADA_OIDC_ENABLED: "true",
+    SCADA_OIDC_ALLOW_INSECURE_LOOPBACK: "false",
+  };
+  assert.equal(resolveDockerBusinessMode({}), false);
+  assert.equal(resolveDockerBusinessMode(business), true);
+  for (const change of [
+    { NODE_ENV: "development" },
+    { SCADA_DOCKER_DB_READONLY: "true" },
+    { SCADA_DATABASE_RUNTIME_ENABLED: "true" },
+    { SCADA_OIDC_ENABLED: "false" },
+    { SCADA_OIDC_ALLOW_INSECURE_LOOPBACK: "true" },
+    { SCADA_LOCAL_DEMO_API_ENABLED: "true" },
+    { SCADA_DATABASE_URL: "fixture" },
+    { NODE_TLS_REJECT_UNAUTHORIZED: "0" },
+  ]) {
+    assert.throws(
+      () => resolveDockerBusinessMode({ ...business, ...change }),
+      /必须与宿主、只读及不安全认证模式隔离/u,
+    );
+  }
+});
+
+void it("容器业务绑定固定运行角色、容器地址和明确集群", () => {
+  const config = resolveDockerBusinessConfig(JSON.stringify(binding), hash);
+  const url = new URL(resolvePrisma8RuntimeUrl(config));
+  assert.equal(config.transport, "docker-business");
+  assert.equal(url.hostname, "postgres");
+  assert.equal(url.port, "5432");
+  assert.equal(url.username, "adui_scada_runtime");
+  assert.equal(config.readOnly, false);
+  assert.equal(config.expectedSystemIdentifier, binding.systemIdentifier);
+  for (const change of [
+    { readOnly: true },
+    { expectedSystemIdentifier: undefined },
+    { connectionString: config.connectionString.replace("adui_scada_runtime", "adui_scada") },
+    { connectionString: config.connectionString.replace("postgres:5432", "127.0.0.1:15432") },
+  ]) {
+    assert.throws(() => resolvePrisma8RuntimeUrl({ ...config, ...change }), /仅允许/u);
   }
 });

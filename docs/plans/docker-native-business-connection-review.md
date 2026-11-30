@@ -106,3 +106,11 @@ PR #258 已合入集成分支 `569bc45c2162eda28d8161011455d5810e6804fc`。B2 �
 新增 `docker:db:runtime:smoke`。在明确授权的本机低权限角色已经启用、NestJS 已构建、维护者已经审阅活动测试主体后，参数为 `--confirm-rollback-business-smoke --tenant=实际租户 --subject=实际主体`。复用实际 Prisma8Service、原生工程版本仓储及会话仓储；使用随机工程 ID，在同一真实写事务中创建工程、追加和读取两版历史、检查过期修订冲突、其他主体及其他租户访问拒绝、Cookie/CSRF 与会话撤销。仓储共享该回滚事务的连接，不测试每个 HTTP 操作独立提交；主动抛出固定异常触发回滚，再用独立事务检查本次工程、版本、授权、审计、发布初态和会话均不存在。既有主体仅供读取/授权，不修改其数据。不创建身份，不启用网络 OIDC，不启动后台清理，不触碰发布/设备控制，不输出凭据或业务正文。真实运行必须单独授权，当前仅新增入口。
 
 新增 `docker:keycloak:business --confirm-start-local-keycloak`。复用本机 Docker、严格业务契约及独立 Keycloak 凭据，检查实际集群、凭据非管理密码、唯一停止的既有 Keycloak 容器及当前本地镜像 ID；仅通过业务 Compose 覆盖启动 Keycloak，不启动其他服务、不拉取新镜像、不执行 Realm 导入，Schema 参数固定 validate/initialize-empty=false/auto-create-missing-indexes=false。密码仅经子进程环境注入（本机 Docker 管理者可见容器环境），不进入命令行或报告。启动命令成功不代表 Schema 演进、Discovery、用户登录或业务准入已通过。原 docker:up 保持原演示配置，已启用独立运行角色后不得用旧入口回切 Keycloak，完整业务容器入口将在双端联调后统一。未经明确授权不执行本机启动和数据库写入。
+
+## 11. 本机完整业务容器候选
+
+新增 `docker:business:up --confirm-start-local-business`，前提为当前已初始化 PostgreSQL 正在运行、两个独立运行角色已准备、既有 Keycloak 容器与本机镜像仍存在。统一复用现有 Compose 项目和卷：严格宿主业务契约核验、两个独立绑定和公开 mkcert CA 准备、最终 Compose 合并后的低权限角色和挂载目标校验、既有低权限 Keycloak 启动/复用、Redis、NestJS、Demo、React、Vue 启动、OIDC Discovery/JWKS 与双端 HTTPS 未登录接口核验。禁止自动初始化、迁移、拉取新镜像、重建数据库、启用角色或创建身份；旧 docker:up/docker:infra 在本机独立凭据存在时拒绝回退管理账号。使用 docker:business:stop 停止六个应用/辅助服务并保留 PostgreSQL 和现有容器，便于再次启动。docker:down 删除容器后不属于本入口当前支持的重启路径。
+
+NestJS 显式 docker-business 模式只构造 adui_scada_runtime 容器内连接，复用原生事务校验和正式 OIDC 根模块；健康接口仅容器回环读取数据库身份及 Discovery。Docker 业务覆盖通过相同挂载目标替换管理文件，单独只读挂载公开 CA；固定公开 Issuer、两个 Web HTTPS Origin、BFF Client 和事务加密密钥。React/Vue 共用 Nginx 业务模板，HTTP 不开放 /api/v1/，HTTPS 保持同源 API、禁止记录授权码回调 URL，不新增前端 Token 或设备写入。固定 React HTTPS 为回调，保持现有同主机 Cookie 共享协议；Vue 发起登录后回到 React，打开 Vue 即可共享会话，未新增跨 Origin 动态回调协议。
+
+新 Realm 模板登记默认 React 开发及 Docker HTTPS 两个精确回调。既有 Realm 不重新导入、不自动修改：实际业务登录前须由维护者通过 Keycloak 管理界面为 adui-scada-bff 添加当前 React HTTPS 的固定回调（默认 https://127.0.0.1:18480/api/v1/auth/oidc/callback），并使用已审阅的活动主体及映射。成功启动仅表示运行连接、Discovery/JWKS 与未登录拒绝契约通过；不等同实际用户登录、工程跨端互通、正式发布或生产准入。协作环境两份完整连接边界模块的四项独立定向 Node 用例通过，实际 Docker/Prisma/NestJS 联调仍待集中验收。

@@ -5,8 +5,10 @@ import {
   prisma8RuntimeStorageHash,
 } from "./prisma8.service.js";
 import {
+  loadDockerBusinessConfig,
   loadDockerReadOnlyConfig,
   loadLocalBusinessConfig,
+  resolveDockerBusinessMode,
   resolveDockerReadOnlyMode,
   resolveLocalBusinessMode,
 } from "./docker-readonly-config.js";
@@ -18,6 +20,9 @@ import type { Prisma8RuntimeConfig } from "./prisma8-runtime-boundary.js";
     {
       provide: PRISMA8_RUNTIME_CONFIG,
       useFactory: (): Prisma8RuntimeConfig => {
+        if (resolveDockerBusinessMode(process.env)) {
+          return loadDockerBusinessConfig(prisma8RuntimeStorageHash);
+        }
         if (resolveLocalBusinessMode(process.env)) {
           return loadLocalBusinessConfig(prisma8RuntimeStorageHash);
         }
