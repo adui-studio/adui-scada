@@ -6,10 +6,7 @@ import { isDeepStrictEqual } from "node:util";
 
 const dataTarget = "/var/lib/postgresql";
 const hexId = /^[a-f0-9]{64}$/u;
-const endpoints = [
-  "npipe:////./pipe/dockerDesktopLinuxEngine",
-  "npipe:////./pipe/docker_engine",
-];
+const endpoints = ["npipe:////./pipe/dockerDesktopLinuxEngine", "npipe:////./pipe/docker_engine"];
 
 // 只读取固定目录字段，不读取容器环境变量、完整配置或凭据。
 const containerFormat = [
@@ -156,10 +153,7 @@ function readVolumeUsers(run, volumeName) {
 
 /** 只核对实际容器及挂载元数据，不连接 PostgreSQL 或证明恢复内容。 */
 export function readRestoreHost({ restoreId }, run) {
-  requireMatch(
-    typeof restoreId === "string" && hexId.test(restoreId),
-    "实际完整恢复容器 ID 无效",
-  );
+  requireMatch(typeof restoreId === "string" && hexId.test(restoreId), "实际完整恢复容器 ID 无效");
   function snapshot() {
     const postgres = inspect(run, "container", "adui-scada-postgres-1", containerFormat);
     const server = inspect(run, "container", "adui-scada-server-1", containerFormat);
@@ -215,8 +209,7 @@ export function readRestoreHost({ restoreId }, run) {
     requireDataMount(originalMount, originalData);
     requireDataMount(restoreMount, restoreData);
     requireMatch(
-      originalData.name !== restoreData.name &&
-        originalData.mountpoint !== restoreData.mountpoint,
+      originalData.name !== restoreData.name && originalData.mountpoint !== restoreData.mountpoint,
       "恢复数据卷与原业务数据卷不独立",
     );
     const volumeUsers = readVolumeUsers(run, restoreData.name);

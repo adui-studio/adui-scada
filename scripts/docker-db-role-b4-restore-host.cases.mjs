@@ -316,13 +316,10 @@ void test("只允许 Windows 本机 Linux 引擎，实际 inspect 全部锁定�
 });
 
 void test("目标容器缺失与目录格式错误使用不同固定诊断", () => {
-  const f = fixture();
-  assert.throws(
-    () => readRestoreHost({ restoreId }, () => ""),
-    { message: "Docker 只读目录读取失败，内部诊断已脱敏" },
-  );
-  assert.throws(
-    () => readRestoreHost({ restoreId }, () => "{"),
-    { message: "Docker 只读目录格式无效，内部诊断已脱敏" },
-  );
+  assert.throws(() => readRestoreHost({ restoreId }, () => ""), {
+    message: "Docker 只读目录读取失败，内部诊断已脱敏",
+  });
+  assert.throws(() => readRestoreHost({ restoreId }, () => "{"), {
+    message: "Docker 只读目录格式无效，内部诊断已脱敏",
+  });
 });
