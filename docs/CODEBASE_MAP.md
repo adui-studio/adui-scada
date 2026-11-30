@@ -2198,3 +2198,10 @@ D5b8a 的静态代码检视不等于生产门禁安全评审完成；Issue #126 
 - `scripts/docker-db-role-b4-restore-initial-acl.mjs`：纯函数 `buildInitialAclRepair`，仅接受实测三初始库 owner-only 与默认 ACL 差异和固定集群身份，生成前后事务门禁与两条目标 PUBLIC 撤权语句，不直接执行。
 - `scripts/docker-db-role-b4-restore-rebuild.mjs`：新增明确续作模式（根 `docker:db:role:b4:restore:resume`），禁止创建资源，固定已有新目标停止宿主指纹及原创建标签，严格 ACL 修复后复用原恢复流程。原创建模式仍保留。
 - 既有 `docker-db-role-b4-restore-rebuild.cases.mjs` 增六项回归，共 14 项；根 test:docker 已包含该文件。
+
+### B4.5b-1 已恢复目标的权限目录只读核验
+
+- `scripts/docker-db-role-b4-restore-contract.mjs`：只读查询计划/整批事务复验、物理身份与维护锁门禁、Keycloak 逻辑对象图和既有双库权限契约组合检查。目标独立生成指纹；不执行 DDL/DML、登录准入或跨库原子快照。
+- `scripts/docker-db-role-b4-restore-compare.mjs`：新增 `docker:db:role:b4:restore:contract` 显式模式；三容器、两宿主指纹、原六指纹与三个历史摘要门禁，仅启停已恢复目标，停机与原/旧后置复核通过才报告权限目录成功。
+- `scripts/docker-db-role-keycloak-plan.mjs`：新增 `readKeycloakInstalledPlanCandidate`，由已安装真实目录生成既有所有权候选；原审批指纹不改写。
+- 对应三个 `.cases.mjs` 更新回归，新增契约模块用例注册根 `test:docker`。真实权限目录验收仍需 Windows 运行。

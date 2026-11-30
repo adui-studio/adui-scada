@@ -6,6 +6,7 @@ import {
   readKeycloakOwnershipPreview,
   readKeycloakOwnershipCandidate,
   readKeycloakInstalledOwnership,
+  readKeycloakInstalledPlanCandidate,
   verifyKeycloakOwnershipCatalog,
   verifyKeycloakOwnershipBaseline,
   verifyKeycloakOwnershipProjection,
@@ -1101,5 +1102,27 @@ void test("Keycloak 错误投影、未知提交、连接关闭或独立核验失
       fault === "fingerprint",
     );
     assert.equal(checks, fault === "independent" ? 1 : 0);
+  }
+});
+
+void test("恢复内部候选从已转移目录重新生成指纹并拒绝安全基线或所有者漂移", async () => {
+  const data = projectedFixture();
+  const result = await readKeycloakInstalledPlanCandidate(
+    async (_step, sql) => ({ rows: data.rows[data.calls.push(sql) - 1] }),
+    context,
+  );
+  assert.deepEqual(result, data.candidate);
+  assert.equal(data.calls.length, 2);
+  assert.match(data.calls[0], /current_setting\('transaction_read_only'\) = 'on'/u);
+  for (const fault of ["baseline", "owner"]) {
+    const invalid = projectedFixture();
+    if (fault === "baseline") invalid.rows[0][0].rolesHardened = false;
+    else invalid.rows[1][0].owner = "adui_scada";
+    await assert.rejects(() =>
+      readKeycloakInstalledPlanCandidate(
+        async (_step, sql) => ({ rows: invalid.rows[invalid.calls.push(sql) - 1] }),
+        context,
+      ),
+    );
   }
 });

@@ -319,3 +319,11 @@ node apps/server/prisma8-fresh-install.mjs --role-b4-lock-probe --confirm-review
 根命令 `docker:db:role:b4:restore:resume` 要求 `--confirm-resume-same-bootstrap`、原重建全部实际参数（Git HEAD、原/旧身份及宿主指纹、六项指纹、三个原始摘要）及 `--target-id`、`--target-host-fingerprint`（来自上一真实新实例报告）。该入口拒绝创建确认参数。通过原只读导出及完整安全门禁后仅启停已存在目标；验证新目标创建标签、名称、独占卷、镜像、停止指纹、同名 OID 10、独立集群及固定初始三库。严格要求 source/target 14 字段除 datacl 外一致且精确匹配已观察 ACL；只在目标单事务撤销 postgres 的 PUBLIC CONNECT/TEMPORARY 及两个模板的 PUBLIC CONNECT，事务内前后核验身份及 ACL，事务后再读完整目录，全部匹配才执行原全局和双库恢复。原库完整五库目录在撤权前及后置再复核。任何差异或已经修复的 ACL 都拒绝自动续作；不得重复执行创建入口或续作失败后自动重试。
 
 Windows 先执行更新后的 14 项编排测试、普通 Vite+、中文、文档、Git 差异，然后一次续作。报告 reusedExistingTarget=true、newVolumeCreated=false、initialAclRepairAttempted/Completed=true、restoreStepsCompleted 三步及原有完整逻辑验收与停止状态；任何非零保留现场。原库和旧恢复不可写入；完整权限契约、低权限仓储及业务准入仍未验收。协作环境本地前一候选同逻辑 14/14 通过，最终远端格式化文件与真实 SQL 未验收。E-191/E-189 待真实恢复。
+
+### B4.5b-1 第九小步：已恢复目标的权限目录核验（2026-11-30）
+
+第八小步已在维护者 0e5f053d54f3aa256eecdad52b0befde49d5dfb2 实机通过，定向 14/14、Vite+ 579/417 零警告错误、中文 443、Markdown 100、Git 差异及干净工作区通过。B4_SAME_BOOTSTRAP_RESTORE_LOGICAL_MATCHED 退出 0，三历史摘要全部匹配、三初始 ACL 修复及 Globals/SCADA/Keycloak 完成、目标停机、原库/旧恢复未变；E-189/E-191 逻辑恢复修复关闭。禁止重新执行 rebuild 或 resume。
+
+新增 `docker:db:role:b4:restore:contract`：要求 `--confirm-restore-permission-catalog`、上一轮真实 Git/原库/旧恢复/已恢复新目标身份、两宿主指纹、原六指纹及三个历史摘要，复用原比较门禁。仅启停现有已恢复目标，原库及旧恢复只读核验。原 Keycloak 候选重新生成并严格对应原审批指纹；新目标按自身物理 OID 与集群标识生成新指纹，Keycloak 逻辑对象图保留对象名称、所有者及依赖结构（不使用 TOAST 物理名称），复用原安装后业务目录、全集群隔离、SCADA 权限/例程、Keycloak 角色/所有权/依赖及双库目录投影。四组只读目录各自整批事务复验，核对固定管理身份、独占会话、共享维护锁与结果一致；不声称跨库原子快照。三摘要、权限目录、目标停止、原/旧后置均通过后才输出 B4_RESTORE_PERMISSION_CATALOG_MATCHED 与 restoreCatalogVerified=true。
+
+协作新增纯模块 6/6 实测；比较编排与 Keycloak 候选入口集成测试、Windows 质量及真实目录仍待验收。目标原生严格 CLI、低权限登录、行级授权、Schema 演进及服务切换尚未验证。本轮禁止创建资源、恢复写入、登录授权及原库变更。只有此步真实通过后才讨论后续原生低权限仓储事务验收。

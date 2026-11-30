@@ -1769,3 +1769,7 @@
 - **确认根因**：原库三库显式 ACL 均仅有 adui_scada 的 CREATE、TEMPORARY、CONNECT（授权来源同名、无授权选项）；新目标 postgres 默认 ACL 额外 PUBLIC CONNECT/TEMPORARY，template0/template1 显式 ACL 额外 PUBLIC CONNECT。无其他 13 字段差异。按诊断原始文本 JSON 摘要复算确认原库 owner-only ACL 及新模板默认 ACL；未见 Locale 或所有权漂移。E-189 完整恢复仍未验收。
 - **候选最小修复**：新增已创建目标的显式续作模式，固定三个不同容器 ID、旧和新停止宿主指纹、原六指纹及三个历史摘要；通过目标创建标签、实际容器名称及独占卷门禁，只复用当前新实例，不创建资源。严格要求源三库 ACL 为实测 owner-only、目标三库为实测默认 ACL、其余 13 字段完全一致、目标仍为一非 pg_ 角色及三库。仅在独立目标事务内核对集群、管理身份、无其他客户端、角色/库/表空间数量及 ACL，执行固定 REVOKE CONNECT/TEMPORARY ON DATABASE，事务内核对最终 ACL；随后重新读取全部 14 字段，匹配后才执行原有全局及双库恢复。拒绝其他 ACL、已收紧目标及任何漂移，禁止重试或删除现场。原库和旧实例绝不写入。
 - **验证边界**：协作环境 Node 22.16.0 对本地上一候选完整代码副本应用相同逻辑修改后语法检查及 14/14 模拟回归通过（原 8 + 新 6）。新增 ACL 模块 Blob 96bbc24b8bbf28c9ce89bfab0bab80f7c4b3a53e 与实测本地一致；远端编排及用例基于维护者格式化版本独立应用相同改动，不能将本地副本测试声称为最终提交完整文件复验。协作环境 DNS 无法直取仓库、无 Vite+ 或 Docker，Windows 最终文件、真实 SQL 和恢复待验收。E-191 未关闭。
+
+### E-189 / E-191 · 真实同名初始化续作闭环（2026-11-30）
+
+维护者 0e5f053d54f3aa256eecdad52b0befde49d5dfb2 实测 14/14、Vite+ 579/417 零警告错误、中文 443、Markdown 100、Git 差异及干净工作区通过。首次 Vite+ 两个文件格式问题由维护者修正后完整复验通过（E-180 同类格式问题）。续作退出 0，B4_SAME_BOOTSTRAP_RESTORE_LOGICAL_MATCHED，failures=[]，目标初始 ACL 修复完成、Globals/SCADA/Keycloak 三步恢复完成、三个历史原始 SHA-256 完全一致、五库与角色目录及空基线/标记匹配。复用当前已创建目标，新卷未创建，目标停止，原库及旧恢复后置复核均通过。E-189 与 E-191 的逻辑恢复问题关闭。restoreCatalogVerified、rowAuthorizationVerified、admissionPassed、serviceSwitched 仍为 false，不能将本次证据扩展为完整权限或业务验收。

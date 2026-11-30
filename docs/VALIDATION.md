@@ -5798,3 +5798,11 @@ SCADA 及 Globals 两侧摘要与此前失败日志一致，所有其他行差�
 新增 docker:db:role:b4:restore:resume 独立入口，复用 docker-db-role-b4-restore-rebuild.mjs，新增纯模块 docker-db-role-b4-restore-initial-acl.mjs。仅在目标停止指纹、三身份、原六指纹、历史三摘要、随机创建标签与名称、独占卷等既有门禁通过后启停现有新实例。源与目标完整 14 字段重新查询，必须为实测唯一 ACL 差异；单事务 psql -X/ON_ERROR_STOP/--single-transaction 内固定前后身份、初始角色/库/表空间数量、ACL 及独占连接检查，只撤销目标三初始库已有的 PUBLIC 权限（postgres CONNECT/TEMPORARY，两模板 CONNECT）；不直接更新系统目录。事务内校验最终原始 ACL，事务后再次读取 14 字段、严格比较，再恢复全局和双库。原库完整数据库目录额外在撤权前及后置核验。拒绝已经修复或部分恢复的目标，未取得新的审批证据不得再次运行；失败停止后保留报告，不删除资源。仍按原逻辑摘要、角色和函数 ACL、五库目录、空业务基线、存储标记及原/旧目标后置门禁验收，不能等同完整业务权限契约。
 
 协作 Node 22.16.0 实际执行本地上一候选完整副本同样逻辑修改后三文件语法检查与 14/14 模拟回归（原 8 + 新 6，零失败零跳过）。新增 ACL 模块本地和远端 Blob 96bbc24b8bbf28c9ce89bfab0bab80f7c4b3a53e 一致。远端编排与用例基于维护者格式化版本应用同样改动；因 DNS 无法直取完整仓库，尚未实际执行最终两个远端文件的完整组合，不能混作最终 Blob 验收。Windows Vite+、中文、文档、真实 PostgreSQL SQL 与恢复仍待验收。
+
+### B4.5b-1 第八小步实机通过及第九小步候选（2026-11-30）
+
+维护者 0e5f053d54f3aa256eecdad52b0befde49d5dfb2：定向 14/14，Vite+ 579/417 零警告错误，中文 443，Markdown 100，Git 差异及工作区通过；真实续作退出 0，B4_SAME_BOOTSTRAP_RESTORE_LOGICAL_MATCHED，failures=[]。reusedExistingTarget=true、newVolumeCreated=false、initialAclRepairAttempted/Completed=true、restoreStepsCompleted=[Globals,SCADA,Keycloak]，三个历史 SHA-256 全匹配，targetBootstrapVerified、targetRoleCatalogMatched、targetDatabaseCatalogMatched、emptyBusinessTablesVerified、storageMarkerMatched、newRestoreStopped、oldRestoreUnchanged、originalCatalogUnchanged 均为 true，sourceDatabaseWritten=false。目标曾真实写入；restoreCatalogVerified、rowAuthorizationVerified、admissionPassed、serviceSwitched 仍为 false。E-189/E-191 逻辑恢复修复实机闭环。
+
+第九小步只读权限目录核验：根入口 docker:db:role:b4:restore:contract，复用原逻辑比较及原六指纹、三历史摘要，额外绑定已恢复新目标身份与停止宿主指纹、旧恢复独立复核。仅启停现有新目标。原 Keycloak 审批指纹由真实原库目录重新构造并严格校验；目标按自身集群及对象 OID 生成新指纹，比较经既有所有权模块核验的逻辑对象图（TOAST 物理名称/OID 不作为逻辑名，保留父对象、所有者等）。目标复用现有业务目录、全集群隔离、SCADA ACL/例程、Keycloak 角色与所有权/依赖及双库投影门禁。四组只读目录先收集查询计划，再各自在独立 REPEATABLE READ READ ONLY 事务内整批复验，固定身份、独占会话、共享维护锁与证据一致；不声称跨库原子快照。仅在三历史摘要、权限目录、停机及原/旧后置复核均通过时输出 B4_RESTORE_PERMISSION_CATALOG_MATCHED 与 restoreCatalogVerified=true。目标原生严格 CLI 未执行，低权限登录、行授权、Schema 演进、准入及服务切换均未验证；本轮无真实写入或创建资源。
+
+协作 Node 22.16.0 执行新增纯契约模块 6/6 模拟测试、两个文件 Git Blob 与远端候选一致（d765c24c56fc55ce414b86d9cb0af64089712145、0c7edd81843e5bb58b0e65cea2032d15983df334）。比较编排、Keycloak 新增候选读取及其集成测试尚未在协作环境执行；Windows 完整定向、Vite+、中文/文档检查及真实 PostgreSQL 权限目录均待复验。严禁重新运行恢复写入入口或删除现场。

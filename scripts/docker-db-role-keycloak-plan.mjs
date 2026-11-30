@@ -515,6 +515,20 @@ export async function verifyKeycloakOwnershipCatalog(
   return verifyOwnershipCatalog(query, context, candidate, expectedPlanFingerprint, "projected");
 }
 
+/** 内部只读候选，用于跨集群逻辑对象图对照；不得回显 inventory 或 SQL。 */
+export async function readKeycloakInstalledPlanCandidate(query, context) {
+  try {
+    const baselineRows = (await query("Keycloak 恢复目录基线", baselineSql("projected-read-only")))?.rows;
+    requireMatch(isDeepStrictEqual(baselineRows, [baseline]), "Keycloak 恢复目录安全基线不一致");
+    const objects = (await query("Keycloak 恢复对象图", inventorySql))?.rows;
+    const inventory = normalizeInventory(objects, runtime).map((row) => ({ ...row, owner: manager }));
+    return buildKeycloakOwnershipPlan({ ...context, baselineRows, objects: inventory });
+  } catch (error) {
+    if (error instanceof DockerKeycloakOwnershipError) throw error;
+    throw new DockerKeycloakOwnershipError("Keycloak 恢复候选查询失败，内部诊断已脱敏");
+  }
+}
+
 /** 独立只读核验已转移目录，不接受外部对象列表，不批准所有权转移或服务切换。 */
 export async function readKeycloakInstalledOwnership(query, context, expectedPlanFingerprint) {
   return verifyOwnershipCatalog(

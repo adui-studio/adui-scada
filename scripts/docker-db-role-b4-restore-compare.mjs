@@ -24,6 +24,8 @@ const argumentNames = [
   "host-fingerprint",
   ...fingerprintNames,
 ];
+const contractConfirm = "--confirm-restore-permission-catalog";
+const digestNames = ["scada-sha256", "keycloak-sha256", "globals-sha256"];
 const databases = ["adui_scada", "adui_scada_keycloak"];
 const tables = [
   "scada_projects",
@@ -66,24 +68,36 @@ function requireMatch(condition, message) {
 }
 
 export function parseRestoreCompareArgs(args) {
+  const contract = args[0] === contractConfirm;
+  const allowed = contract
+    ? [...argumentNames, "target-id", "target-host-fingerprint", ...digestNames]
+    : argumentNames;
   requireMatch(
-    args[0] === "--confirm-restore-logical-comparison" && args.length === argumentNames.length + 1,
+    (args[0] === "--confirm-restore-logical-comparison" || contract) &&
+      args.length === allowed.length + 1,
     "必须独立确认恢复库逻辑对照并提供全部实际身份及指纹",
   );
   const values = new Map();
   for (const arg of args.slice(1)) {
-    const match = /^--([a-z-]+)=([a-f0-9]+)$/u.exec(arg);
+    const match = /^--([a-z0-9-]+)=([a-f0-9]+)$/u.exec(arg);
     if (!match) throw new CompareError("恢复库对照参数格式无效");
     const [, name, value] = match;
     requireMatch(
-      argumentNames.includes(name) &&
+      allowed.includes(name) &&
         !values.has(name) &&
         value.length === (name === "expected-head" ? 40 : 64),
       "恢复库对照参数重复、未知或长度无效",
     );
     values.set(name, value);
   }
-  requireMatch(values.get("source-id") !== values.get("restore-id"), "原库与恢复容器身份必须不同");
+  requireMatch(
+    new Set([
+      values.get("source-id"),
+      values.get("restore-id"),
+      ...(contract ? [values.get("target-id")] : []),
+    ]).size === (contract ? 3 : 2),
+    "原库与恢复容器身份必须不同",
+  );
   return values;
 }
 
@@ -173,9 +187,13 @@ function checkOriginalReport(report, values) {
   );
 }
 
-export async function runRestoreComparison(values, { docker, git, readHost, readOriginal, wait }) {
+export async function runRestoreComparison(
+  values,
+  { docker, git, readHost, readOriginal, wait, reviewContract },
+) {
   const sourceId = values.get("source-id");
-  const restoreId = values.get("restore-id");
+  const contract = values.has("target-id");
+  const restoreId = contract ? values.get("target-id") : values.get("restore-id");
   const report = {
     status: "B4_RESTORE_LOGICAL_COMPARISON_FAILED",
     comparisons: [],
@@ -192,6 +210,7 @@ export async function runRestoreComparison(values, { docker, git, readHost, read
     databaseWritten: false,
     businessDataWritten: false,
     restoreCatalogVerified: false,
+    permissionCatalog: null,
     rowAuthorizationVerified: false,
     schemaEvolutionVerified: false,
     admissionPassed: false,
@@ -206,11 +225,22 @@ export async function runRestoreComparison(values, { docker, git, readHost, read
     );
   }
   function verifyHost() {
+    if (contract) {
+      const old = readHost(values.get("restore-id"));
+      requireMatch(
+        old?.status === "B4_RESTORE_HOST_METADATA_VERIFIED" &&
+          old.restoreContainerId === values.get("restore-id") &&
+          old.hostFingerprint === values.get("host-fingerprint") &&
+          old.restoreStopped === true &&
+          old.databaseWritten === false,
+        "旧恢复宿主指纹或维护状态不一致",
+      );
+    }
     const host = readHost(restoreId);
     requireMatch(
       host?.status === "B4_RESTORE_HOST_METADATA_VERIFIED" &&
         host.restoreContainerId === restoreId &&
-        host.hostFingerprint === values.get("host-fingerprint") &&
+        host.hostFingerprint === values.get(contract ? "target-host-fingerprint" : "host-fingerprint") &&
         host.databaseWritten === false &&
         host.restoreStopped === true,
       "恢复宿主指纹或维护边界不一致",
@@ -473,6 +503,29 @@ export async function runRestoreComparison(values, { docker, git, readHost, read
     stage = "restoreEmpty";
     empty(restoreId);
     report.emptyBusinessTablesVerified = true;
+    if (contract) {
+      stage = "permissionCatalog";
+      requireMatch(
+        typeof reviewContract === "function" &&
+          report.comparisons.every((entry, index) =>
+            entry.matched && entry.sourceHash === values.get(digestNames[index]),
+          ),
+        "恢复权限核验缺少已确认的三类原始摘要",
+      );
+      report.permissionCatalog = await reviewContract({
+        sourceId,
+        targetId: restoreId,
+        sourceCluster,
+        targetCluster: restoreCluster,
+        values,
+      });
+      requireMatch(
+        report.permissionCatalog?.status === "B4_RESTORED_PERMISSION_CATALOG_MATCHED" &&
+          report.permissionCatalog.databaseWritten === false &&
+          report.permissionCatalog.admissionPassed === false,
+        "恢复库权限目录契约未通过",
+      );
+    }
   } catch (error) {
     recordFailure(stage, error);
   }
@@ -520,24 +573,36 @@ export async function runRestoreComparison(values, { docker, git, readHost, read
     report.hostReverified &&
     report.originalCatalogUnchanged
   ) {
-    report.status = report.comparisons.every((entry) => entry.matched)
-      ? "B4_RESTORE_LOGICAL_COMPARISON_MATCHED"
-      : "B4_RESTORE_LOGICAL_COMPARISON_DIFFERENT";
+    if (contract) {
+      report.restoreCatalogVerified =
+        report.permissionCatalog?.status === "B4_RESTORED_PERMISSION_CATALOG_MATCHED";
+      if (report.restoreCatalogVerified) report.status = "B4_RESTORE_PERMISSION_CATALOG_MATCHED";
+    } else {
+      report.status = report.comparisons.every((entry) => entry.matched)
+        ? "B4_RESTORE_LOGICAL_COMPARISON_MATCHED"
+        : "B4_RESTORE_LOGICAL_COMPARISON_DIFFERENT";
+    }
   }
   return report;
 }
 
 async function main() {
-  const values = parseRestoreCompareArgs(process.argv.slice(2));
-  const { runRestoreHostCli } = await import("./docker-db-role-b4-restore-host.mjs");
+  const cliArgs = process.argv.slice(2);
+  if (cliArgs[0] === "--contract-entry") {
+    requireMatch(cliArgs[1] === contractConfirm, "权限目录入口必须明确确认核验");
+    cliArgs.shift();
+  }
+  const values = parseRestoreCompareArgs(cliArgs);
+  const { runRestoreHostCli, readRestoreHost } = await import("./docker-db-role-b4-restore-host.mjs");
   const cwd = fileURLToPath(new URL("../", import.meta.url));
   let endpoint;
-  function run(command, args, timeout = 10000) {
+  function run(command, args, timeout = 10000, input) {
     const result = spawnSync(command, args, {
       cwd,
       shell: false,
       windowsHide: true,
-      stdio: ["ignore", "pipe", "pipe"],
+      input,
+      stdio: [input === undefined ? "ignore" : "pipe", "pipe", "pipe"],
       timeout,
       maxBuffer: 16 * 1024 * 1024,
     });
@@ -545,9 +610,9 @@ async function main() {
     // 严格解码 UTF-8，保持原始换行及字节摘要，不将导出 SQL 写入文件或终端。
     return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(result.stdout);
   }
-  const docker = (args) => {
+  const docker = (args, input) => {
     requireMatch(endpoint, "未通过本机 Docker 宿主门禁");
-    return run("docker", ["--host", endpoint, ...args], args.includes("timeout") ? 135000 : 45000);
+    return run("docker", ["--host", endpoint, ...args], args.includes("timeout") ? 195000 : 45000, input);
   };
   const readHost = (restoreId) =>
     runRestoreHostCli(
@@ -575,15 +640,94 @@ async function main() {
         "原双库状态入口执行失败",
       ),
     );
+  const reviewContract = async (context) => {
+    const { RestoreContractError, verifyRestoredCatalogContract } = await import("./docker-db-role-b4-restore-contract.mjs");
+    const { readKeycloakInstalledPlanCandidate } = await import("./docker-db-role-keycloak-plan.mjs");
+    const { verifyScadaB4CompletedCatalog } = await import("./docker-db-role-b4-permission-review.mjs");
+    const { readDockerIsolationDirectory } = await import("./docker-db-role-isolation.mjs");
+    const { reviewDockerB4IsolationInventory } = await import("./docker-db-role-isolation-plan.mjs");
+    const { readDockerBusinessRoleDirectory, verifyDockerRoleObjectIdentity } = await import("./docker-db-role-review.mjs");
+    const { readDockerOidcPort } = await import("./docker-stack.mjs");
+    const { readFileSync } = await import("node:fs");
+    const envPath = resolve(cwd, ".env");
+    const envText = readFileSync(envPath, "utf8");
+    const port = readDockerOidcPort(envText);
+    const checkRunning = () => {
+      const host = readRestoreHost({ restoreId: context.targetId }, docker, "running");
+      requireMatch(
+        host.restoreContainerId === context.targetId &&
+          host.networkIsolated === true &&
+          host.restoreVolumeExclusive === true &&
+          host.databaseWritten === false &&
+          docker(["container", "inspect", "--format", "{{.Id}}", "adui-scada-postgres-1"])?.trim() === context.sourceId,
+        "恢复权限目录运行宿主边界不一致",
+      );
+    };
+    checkRunning();
+    let review;
+    try {
+      review = await verifyRestoredCatalogContract(
+        {
+          ...context,
+          port,
+          execute: (side, database, sql) => {
+            requireMatch(
+              ["source", "target"].includes(side) &&
+                databases.includes(database),
+              "权限目录查询目标无效",
+            );
+            requireMatch(
+              docker(["container", "inspect", "--format", "{{.Id}}", "adui-scada-postgres-1"])?.trim() === context.sourceId &&
+                ["adui-scada-server-1", "adui-scada-keycloak-1"].every((name) =>
+                  docker(["container", "inspect", "--format", stateFormat, name])?.trim() === stopped,
+                ),
+              "权限目录维护边界变化",
+            );
+            return checked(
+              (args) => docker(args, Buffer.from(sql, "utf8")),
+              [
+                "exec", "-i", "--user", "postgres",
+                side === "source" ? context.sourceId : context.targetId,
+                "env", "-i", "PATH=/usr/local/bin:/usr/bin:/bin", "LC_ALL=C",
+                "PGCLIENTENCODING=UTF8", "PGCONNECT_TIMEOUT=5",
+                "PGOPTIONS=-c default_transaction_read_only=on -c statement_timeout=30000 -c lock_timeout=5000",
+                "timeout", "180", "psql", "-X", "-w", "-q", "-A", "-t",
+                "-h", "/var/run/postgresql", "-p", "5432", "-U", "adui_scada",
+                "-d", database, "-v", "ON_ERROR_STOP=1", "-f", "-",
+              ],
+              "恢复权限目录只读查询失败",
+            );
+          },
+        },
+        {
+          readInstalledCandidate: readKeycloakInstalledPlanCandidate,
+          verifyIdentity: verifyDockerRoleObjectIdentity,
+          readBusinessDirectory: readDockerBusinessRoleDirectory,
+          readIsolation: readDockerIsolationDirectory,
+          reviewIsolation: reviewDockerB4IsolationInventory,
+          verifyCompleted: verifyScadaB4CompletedCatalog,
+        },
+      );
+    } catch (error) {
+      throw new CompareError(error instanceof RestoreContractError ? error.message : "恢复权限目录核验未通过，内部诊断已脱敏");
+    }
+    checkRunning();
+    requireMatch(readFileSync(envPath, "utf8") === envText, "权限目录核验期间本机配置变化");
+    return review;
+  };
   const report = await runRestoreComparison(values, {
     docker,
     git: (args) => run("git", args),
     readHost,
     readOriginal,
     wait: delay,
+    reviewContract,
   });
   process.stdout.write(JSON.stringify(report, null, 2) + "\n");
-  if (report.status !== "B4_RESTORE_LOGICAL_COMPARISON_MATCHED") process.exitCode = 1;
+  const expectedStatus = values.has("target-id")
+    ? "B4_RESTORE_PERMISSION_CATALOG_MATCHED"
+    : "B4_RESTORE_LOGICAL_COMPARISON_MATCHED";
+  if (report.status !== expectedStatus) process.exitCode = 1;
 }
 
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
