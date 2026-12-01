@@ -15,6 +15,7 @@ const LOOPBACK = "127.0.0.1";
 
 const SAFE_PAGE_ERRORS = new Set([
   "未找到工程管理入口",
+  "未找到工程管理 TDesign 按钮",
   "未找到本地草稿保存按钮",
   "没有找到草稿操作菜单",
   "自动保存不是关闭状态",
@@ -55,6 +56,9 @@ const PAGE_ERROR_TYPES = new Map([
   ["DOMException", "浏览器存储或 DOM 异常"],
   ["Error", "页面脚本断言异常"],
 ]);
+
+const SAFE_PROJECT_BROWSER_FIRST_PAGE =
+  /^(?:React|Vue) 工程管理首页：(?:列表返回错误|工程标识或顺序不一致|修订号不一致|页码不正确|上一页未禁用)$/;
 
 const SAFE_FAILURES = new Set([
   "Docker 业务浏览器仅支持只读或明确确认的一份专用工程往返",
@@ -124,6 +128,7 @@ export function describeProjectBrowserFailure(error) {
   }
   if (
     SAFE_FAILURES.has(message) ||
+    SAFE_PROJECT_BROWSER_FIRST_PAGE.test(message) ||
     SAFE_SAVE_TIMING_TIMEOUT.test(message) ||
     SAFE_SAVE_BASELINE_MISMATCH.test(message)
   ) {
@@ -375,7 +380,7 @@ export function pageStateInPage() {
     nextEnabled: buttons[1] ? !buttons[1].disabled : false,
     pageNumber: Number(
       panel
-        .querySelector(".studio-project-browser-pagination span")
+        .querySelector('.studio-project-browser-pagination > span[role="status"]')
         ?.textContent?.match(/第\s*(\d+)\s*页/)?.[1],
     ),
   };
@@ -1217,6 +1222,23 @@ export async function openProjectInPage(projectId, headRevision, mode) {
   }
 }
 
+/** 严格核对首页内容及分页；只输出固定失败类别，不回显工程摘要。 */
+export function requireProjectBrowserFirstPage(first, initial, name) {
+  assert.equal(first.error, false, name + " 工程管理首页：列表返回错误");
+  assert.deepEqual(
+    first.ids,
+    initial.map((project) => project.projectId),
+    name + " 工程管理首页：工程标识或顺序不一致",
+  );
+  assert.deepEqual(
+    first.revisions,
+    initial.map((project) => project.headRevision),
+    name + " 工程管理首页：修订号不一致",
+  );
+  assert.equal(first.pageNumber, 1, name + " 工程管理首页：页码不正确");
+  assert.equal(first.prevEnabled, false, name + " 工程管理首页：上一页未禁用");
+}
+
 export function clickBrowserControlInPage(kind) {
   const panel = document.querySelector(".studio-project-browser-panel");
   const buttons = [...(panel?.querySelectorAll(".studio-project-browser-pagination button") || [])];
@@ -1409,17 +1431,7 @@ async function verifyStudio(session, origin, name, requireMultiPage) {
       ? state
       : null;
   }, name + " 工程管理列表");
-  assert.equal(first.error, false, name + " 工程管理返回错误");
-  assert.deepEqual(
-    first.ids,
-    initial.map((p) => p.projectId),
-  );
-  assert.deepEqual(
-    first.revisions,
-    initial.map((p) => p.headRevision),
-  );
-  assert.equal(first.pageNumber, 1);
-  assert.equal(first.prevEnabled, false);
+  requireProjectBrowserFirstPage(first, initial, name);
   report("授权工程分页");
   let paginated = false;
   if (first.nextEnabled) {

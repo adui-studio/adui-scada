@@ -5848,3 +5848,9 @@ E-192 最小诊断候选保留既有严格对象图、SQL、指纹、ACL 及成�
 ### 2026-12-01 · E-194 本机业务启动实际复验
 
 维护者同步 bf42376c45d4b3fc0df26efac0a55a4ccb4e27d4 后执行 `pnpm run docker:business:up --confirm-start-local-business`，实机终端明确报告“ADui SCADA 本机业务服务启动、OIDC 发现与双端未登录接口验证通过；真实用户登录与工程互通待验收”。据此记录该入口的启动、Discovery 和双端未登录验证通过，E-194 启动阻塞解除；未提供独立退出码、具体 SDK 拒绝 SQL 或完整质量链新日志，不补造证据。不据此确认实际用户登录、工程持久化写入、跨端 UI 保存、越权拒绝、完整权限矩阵、生产准入或恢复库严格物理目录。当前本轮仅文档修订，未重新执行 pnpm/Vite+/Docker/PostgreSQL 或浏览器测试。下一阶段使用现有业务身份与浏览器入口，保留本机凭据、容器、数据及发布安全门禁。
+
+### 2026-12-01 · 真实登录与工程往返通过，Studio 首页待复验
+
+维护者本机 `pnpm run docker:business:browser --confirm-lab adui_scada` 实际完成真实 OIDC 登录、React Origin 创建首版、Vue Origin 追加第二版、React Origin 回读两版及摘要核对。一份专用测试工程已持久化。React 工程管理菜单与首页摘要阶段返回通用脱敏断言失败，退出码 1；后续草稿、CAS 保护、Vue Studio 未获通过证据。未提供该轮本地 HEAD，不补造证据。
+
+E-195 候选仅修改共享浏览器测试及定向用例：直接状态节点页码、五类原有严格首页断言与固定诊断。协作环境从候选实际 Git Blob 提取函数和新增用例，以 V8 模拟断言实际执行两项均通过；未执行完整 Node 套件、Vite+、中文/文档检查或真实 Chrome。下一轮复用原已授权测试工程，不带 `--confirm-lab adui_scada` 执行业务浏览器；不得将 HTTP 夹具往返当作 Studio 编辑保存或完整 MVP 验收。

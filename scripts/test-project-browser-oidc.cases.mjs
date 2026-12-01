@@ -18,6 +18,8 @@ import {
   triggerStudioResumeInPage,
   openProjectInPage,
   requireAuthorizedProjectPage,
+  pageStateInPage,
+  requireProjectBrowserFirstPage,
   requireRealMultiPageCoverage,
   prepareAuthorizedMultiPageInPage,
   resolveProjectBrowserMode,
@@ -192,6 +194,85 @@ void describe("OIDC 工程浏览器专项环境保护", () => {
       () => requireAuthorizedProjectPage({ status: 0, projects: [] }),
       (error) => describeProjectBrowserFailure(error) === "工程列表接口状态异常",
     );
+  });
+
+  void it("分页页码只读取独立状态节点而不读取按钮内部的 span", () => {
+    const originalDocument = globalThis.document;
+    const previous = { disabled: true, textContent: "上一页" };
+    const next = { disabled: true, textContent: "下一页" };
+    const refresh = { disabled: false, textContent: "刷新" };
+    const panel = {
+      querySelector(selector) {
+        if (selector === ".studio-project-browser-pagination span") return previous;
+        if (selector === '.studio-project-browser-pagination > span[role="status"]') {
+          return { textContent: "第 1 页 · 每页 10 条" };
+        }
+        return null;
+      },
+      querySelectorAll(selector) {
+        if (selector === ".studio-project-browser-pagination button") return [previous, next];
+        if (selector === "button") return [refresh, previous, next];
+        if (selector === ".studio-project-browser-item") {
+          return [
+            {
+              querySelector: (kind) =>
+                kind === "code" ? { textContent: "test-project" } : { textContent: "修订 #2" },
+            },
+          ];
+        }
+        return [];
+      },
+    };
+    globalThis.document = {
+      querySelector: (selector) => (selector === ".studio-project-browser-panel" ? panel : null),
+    };
+    try {
+      assert.deepEqual(pageStateInPage(), {
+        ids: ["test-project"],
+        revisions: [2],
+        empty: false,
+        error: false,
+        busy: false,
+        prevEnabled: false,
+        nextEnabled: false,
+        pageNumber: 1,
+      });
+    } finally {
+      if (originalDocument === undefined) delete globalThis.document;
+      else globalThis.document = originalDocument;
+    }
+  });
+
+  void it("首页五项原始断言保持严格且只返回固定脱敏诊断", () => {
+    const initial = [{ projectId: "private-project", headRevision: 2 }];
+    const page = {
+      error: false,
+      ids: ["private-project"],
+      revisions: [2],
+      pageNumber: 1,
+      prevEnabled: false,
+    };
+    const failures = [
+      { override: { error: true }, reason: "列表返回错误" },
+      { override: { ids: ["other-project"] }, reason: "工程标识或顺序不一致" },
+      { override: { revisions: [3] }, reason: "修订号不一致" },
+      { override: { pageNumber: 0 }, reason: "页码不正确" },
+      { override: { prevEnabled: true }, reason: "上一页未禁用" },
+    ];
+    for (const name of ["React", "Vue"]) {
+      assert.doesNotThrow(() => requireProjectBrowserFirstPage(page, initial, name));
+      for (const { override, reason } of failures) {
+        const message = name + " 工程管理首页：" + reason;
+        assert.throws(
+          () => requireProjectBrowserFirstPage({ ...page, ...override }, initial, name),
+          (error) => describeProjectBrowserFailure(error) === message,
+        );
+        assert.equal(
+          describeProjectBrowserFailure(new Error(message + "；Bearer secret")),
+          "浏览器安全回归断言失败，检查终端测试条件及真实页面状态",
+        );
+      }
+    }
   });
 
   void it("页面安全诊断不得输出任意未知错误内容", () => {
