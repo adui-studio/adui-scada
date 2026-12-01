@@ -1540,7 +1540,9 @@ async function verifyDockerBusinessRoundTrip(session, origins) {
   const secondRead = await session.evaluate(readCasProjectInPage, origins[0], projectId, 2);
   assert.deepEqual(firstRead, first, "React 首版回读发生变化");
   assert.equal(secondRead.contentHash, saved.contentHash, "React 与 Vue 第二版摘要不一致");
-  process.stdout.write("真实双端工程往返通过：React 创建、Vue 追加、React 回读两版；保留一份专用测试工程。\n");
+  process.stdout.write(
+    "真实双端工程往返通过：React 创建、Vue 追加、React 回读两版；保留一份专用测试工程。\n",
+  );
 }
 
 async function run() {
@@ -1551,7 +1553,9 @@ async function run() {
   let prepareProject = false;
   if (dockerBusiness) {
     prepareProject =
-      parameters.length === 3 && parameters[1] === "--confirm-lab" && parameters[2] === "adui_scada";
+      parameters.length === 3 &&
+      parameters[1] === "--confirm-lab" &&
+      parameters[2] === "adui_scada";
     if (parameters.length !== 1 && !prepareProject) {
       throw new Error("Docker 业务浏览器仅支持只读或明确确认的一份专用工程往返");
     }

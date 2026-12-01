@@ -13,8 +13,11 @@ function parseArgs(args) {
   const tenantId = args[1]?.startsWith("--tenant=") ? args[1].slice(9) : "";
   const subjectId = args[2]?.startsWith("--subject=") ? args[2].slice(10) : "";
   requireMatch(
-    args.length === 3 && args[0] === confirmation && idPattern.test(tenantId) &&
-      idPattern.test(subjectId) && process.env.NODE_ENV !== "production",
+    args.length === 3 &&
+      args[0] === confirmation &&
+      idPattern.test(tenantId) &&
+      idPattern.test(subjectId) &&
+      process.env.NODE_ENV !== "production",
   );
   return Object.freeze({ tenantId, subjectId });
 }
@@ -34,20 +37,16 @@ try {
   const principal = parseArgs(process.argv.slice(2));
   stage = "START";
   await import("reflect-metadata");
-  const { Prisma8Service, prisma8RuntimeStorageHash } = await import(
-    "./dist/database/prisma8.service.js"
-  );
+  const { Prisma8Service, prisma8RuntimeStorageHash } =
+    await import("./dist/database/prisma8.service.js");
   const { loadLocalBusinessConfig } = await import("./dist/database/docker-readonly-config.js");
   const { nativeTextTransaction } = await import("./dist/database/prisma8-text-transaction.js");
-  const { Prisma8RuntimeProjectVersionStore } = await import(
-    "./dist/projects/prisma8-runtime-project-version-store.js"
-  );
-  const { ProjectVersionAccessDeniedError, ProjectRevisionConflictError } = await import(
-    "./dist/projects/project-version-store.js"
-  );
-  const { Prisma8RuntimeAuthSessionService } = await import(
-    "./dist/auth/prisma8-runtime-identity.service.js"
-  );
+  const { Prisma8RuntimeProjectVersionStore } =
+    await import("./dist/projects/prisma8-runtime-project-version-store.js");
+  const { ProjectVersionAccessDeniedError, ProjectRevisionConflictError } =
+    await import("./dist/projects/project-version-store.js");
+  const { Prisma8RuntimeAuthSessionService } =
+    await import("./dist/auth/prisma8-runtime-identity.service.js");
   const { createBlankStudioDocument } = await import("@adui/scada-core");
   const config = loadLocalBusinessConfig(prisma8RuntimeStorageHash);
   const service = new Prisma8Service(config);
@@ -81,8 +80,12 @@ try {
         const current = await projects.getProject(principal, projectId);
         const versions = await projects.listVersions(principal, projectId, { limit: 2 });
         requireMatch(
-          current.headRevision === 2 && second.revision === 2 &&
-            isDeepStrictEqual(versions.map((item) => item.revision), [2, 1]) &&
+          current.headRevision === 2 &&
+            second.revision === 2 &&
+            isDeepStrictEqual(
+              versions.map((item) => item.revision),
+              [2, 1],
+            ) &&
             (await projects.read(principal, projectId, 1)).contentHash === first.contentHash &&
             (await projects.read(principal, projectId, 2)).contentHash === second.contentHash &&
             second.document.projectName === updated.projectName,
@@ -92,19 +95,27 @@ try {
           ProjectRevisionConflictError,
         );
         for (const actor of [other, foreign]) {
-          await requireDenied(() => projects.read(actor, projectId, 1), ProjectVersionAccessDeniedError);
+          await requireDenied(
+            () => projects.read(actor, projectId, 1),
+            ProjectVersionAccessDeniedError,
+          );
         }
         stage = "SESSION";
         issued = await sessions.issueForVerifiedSubject(principal);
-        const authenticated = await sessions.authenticateCookieSession(issued.token, issued.csrfToken);
+        const authenticated = await sessions.authenticateCookieSession(
+          issued.token,
+          issued.csrfToken,
+        );
         const rejected = await sessions.authenticateCookieSession(
           issued.token,
           "scada_csrf_" + randomBytes(32).toString("base64url"),
         );
         requireMatch(
-          authenticated.authenticated && authenticated.sessionId === issued.sessionId &&
+          authenticated.authenticated &&
+            authenticated.sessionId === issued.sessionId &&
             isDeepStrictEqual(authenticated.principal, principal) &&
-            !rejected.authenticated && rejected.reason === "csrf_rejected" &&
+            !rejected.authenticated &&
+            rejected.reason === "csrf_rejected" &&
             (await sessions.revokeForVerifiedSubject(other, issued.sessionId)) === false &&
             (await sessions.revokeForVerifiedSubject(principal, issued.sessionId)) === true &&
             (await sessions.authenticateWithSession(issued.token)) === null,
@@ -137,20 +148,24 @@ try {
     await service.onModuleDestroy();
     stage = previous;
   }
-  process.stdout.write(JSON.stringify({
-    status: "LOCAL_RUNTIME_BUSINESS_ROLLBACK_VERIFIED",
-    projectVersionsVerified: true,
-    revisionConflictVerified: true,
-    projectAuthorizationVerified: true,
-    cookieSessionVerified: true,
-    rollbackVerified: true,
-    providerClosed: true,
-    businessDataCommitted: false,
-    oidcLoginVerified: false,
-    admissionPassed: false,
-  }) + "\n");
+  process.stdout.write(
+    JSON.stringify({
+      status: "LOCAL_RUNTIME_BUSINESS_ROLLBACK_VERIFIED",
+      projectVersionsVerified: true,
+      revisionConflictVerified: true,
+      projectAuthorizationVerified: true,
+      cookieSessionVerified: true,
+      rollbackVerified: true,
+      providerClosed: true,
+      businessDataCommitted: false,
+      oidcLoginVerified: false,
+      admissionPassed: false,
+    }) + "\n",
+  );
 } catch {
   // 不回显主体、工程、令牌、连接串、SQL 或底层错误。
-  process.stdout.write(JSON.stringify({ status: "LOCAL_RUNTIME_BUSINESS_SMOKE_FAILED", stage }) + "\n");
+  process.stdout.write(
+    JSON.stringify({ status: "LOCAL_RUNTIME_BUSINESS_SMOKE_FAILED", stage }) + "\n",
+  );
   process.exitCode = 1;
 }

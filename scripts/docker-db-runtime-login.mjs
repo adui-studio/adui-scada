@@ -83,7 +83,9 @@ const roleSql = `SELECT rolcanlogin = $3 AND rolpassword IS NOT DISTINCT FROM $4
 
 async function check(client, sql, values) {
   const result = await client.query(sql, values);
-  requireMatch(result.command === "SELECT" && result.rows.length === 1 && result.rows[0]?.ok === true);
+  requireMatch(
+    result.command === "SELECT" && result.rows.length === 1 && result.rows[0]?.ok === true,
+  );
 }
 
 /** 只修改两个已安装运行角色的登录属性；不创建角色、授权、业务行或切换服务。 */

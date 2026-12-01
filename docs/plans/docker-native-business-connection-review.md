@@ -17,7 +17,7 @@
 | 宿主原生连接     | 127.0.0.1:15432/adui_scada | 固定非生产连接入口                           |
 | 容器常驻连接     | postgres:5432/adui_scada   | docker-readonly、严格只读、无 OIDC/工程 API  |
 | 容器独立临时事务 | postgres:5432/adui_scada   | docker-transaction-probe、显式确认、单连接池 |
-| 本机低权限业务   | 127.0.0.1:15432/adui_scada | local-business、显式启用、固定独立运行角色    |
+| 本机低权限业务   | 127.0.0.1:15432/adui_scada | local-business、显式启用、固定独立运行角色   |
 
 [Compose](../../deploy/docker/compose.yaml) 将 PostgreSQL POSTGRES_USER 与 Keycloak KC_DB_USERNAME 都设置为 adui_scada，并使用同一随机数据库密码。Keycloak 独立逻辑库的初始 SQL 仅创建数据库。固定原生运行时边界同样要求当前角色、会话角色均为 adui_scada。当前角色及两个数据库的实际所有权、角色属性、有效权限和 PUBLIC 权限尚未通过本次真实目录核验；配置中的共享身份不是数据库级最小权限证据。default_transaction_read_only 是连接模式，不等于角色无写权限。
 

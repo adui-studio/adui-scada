@@ -3,7 +3,11 @@ export interface Prisma8RuntimeConfig {
   readonly readOnly: boolean;
   readonly expectedSystemIdentifier?: string;
   /** 本机低权限业务、容器只读服务与显式临时事务探针相互隔离。 */
-  readonly transport?: "local-business" | "docker-business" | "docker-readonly" | "docker-transaction-probe";
+  readonly transport?:
+    | "local-business"
+    | "docker-business"
+    | "docker-readonly"
+    | "docker-transaction-probe";
 }
 
 export interface Prisma8RuntimeIdentity {

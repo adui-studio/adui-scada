@@ -356,6 +356,12 @@ void it("Docker 身份绑定在业务事务内复核实际 PostgreSQL 集群标�
     () => reconcileLabIdentity(rejected.client, target, parseLabIdentityArgs(applyArguments)),
     /未通过 Prisma 8 原生存储标记验证/u,
   );
-  assert.equal(rejected.calls.some((call) => call.query.includes("INSERT")), false);
-  assert.equal(rejected.calls.some((call) => call.query === "ROLLBACK"), true);
+  assert.equal(
+    rejected.calls.some((call) => call.query.includes("INSERT")),
+    false,
+  );
+  assert.equal(
+    rejected.calls.some((call) => call.query === "ROLLBACK"),
+    true,
+  );
 });
