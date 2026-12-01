@@ -5808,3 +5808,7 @@ Write-Host "原生临时事务实机验收退出码：$LASTEXITCODE"
 ```
 
 预期固定提示「原生临时表提交、回滚及清理验证通过；未写入正式业务表，常驻服务仍为只读」，退出码 0。缺少或额外确认参数在 Docker 调用前拒绝。前置核验失败、真实 SDK 不支持临时语句、提交/回滚或连接关闭异常必须停止并保留现场，不自动重试、改密码、重置、迁移或清卷。此命令会执行临时表 DDL/DML，非严格只读，不得用它替代真实身份、会话、工程业务表写入、ACL 或发布验收。
+
+### MVP · Docker 业务真实 Studio 编辑保存验收
+
+在现有本机业务容器、普通预绑定用户及受信 HTTPS 根证书已就绪时，运行 `pnpm run test:projects:oidc:config`（已包含新增七项独立 Node 模拟回归），再显式执行 `pnpm run docker:business:browser --verify-studio-save --confirm-lab adui_scada`。该模式只接受唯一原两版空白专用工程，允许真实 UI 分别追加 3、4 两版；不是只读命令。验收须同时取得 React/Vue HTTP 201、CAS、实际图元变化和四份不可变快照回读，不得用模拟或单纯 API 夹具替代 UI。失败可能已经部分提交，停止并先核对实际版本，不自动重试。完整检查按 MVP 集中质量链执行，当前仍待真实本机验收；详见 [Docker 业务联调](plans/docker-native-business-connection-review.md)。

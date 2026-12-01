@@ -9,12 +9,34 @@ import { setTimeout as pause } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { resolveReadonlyProbeOrigins } from "./verify-oidc-https-readonly.mjs";
 import { resolveLabIdentityTarget } from "./oidc-lab-identity.mjs";
+import {
+  resolveDockerBusinessBrowserMode,
+  requireBusinessStudioFixture,
+  requireBusinessStudioSnapshot,
+  requireBusinessStudioStart,
+  readBusinessStudioSnapshotInPage,
+  installBusinessStudioSaveGuardInPage,
+  armBusinessStudioSaveInPage,
+  businessStudioSaveStateInPage,
+  businessStudioUiStateInPage,
+  addBusinessStudioSymbolInPage,
+  clickBusinessStudioSaveInPage,
+  requireBusinessStudioSaved,
+} from "./docker-business-studio-save.mjs";
 
 const ROOT_ENV = fileURLToPath(new URL("../.env", import.meta.url));
 const LOOPBACK = "127.0.0.1";
 
 const SAFE_PAGE_ERRORS = new Set([
   "未找到工程管理入口",
+  "真实 Studio 保存：快照读取目标不合法",
+  "真实 Studio 保存：快照读取失败",
+  "真实 Studio 保存：写入守卫未就绪",
+  "真实 Studio 保存：图元操作不合法",
+  "真实 Studio 保存：图元库入口不可用",
+  "真实 Studio 保存：新增图元未完成",
+  "真实 Studio 保存：服务端菜单不可用",
+  "真实 Studio 保存：保存按钮不可用",
   "未找到工程管理 TDesign 按钮",
   "未找到本地草稿保存按钮",
   "没有找到草稿操作菜单",
@@ -67,7 +89,18 @@ const SAFE_PROJECT_BROWSER_FIRST_PAGE =
 const SAFE_STUDIO_LOAD_FAILURE =
   /^(?:React|Vue) (?:取消载入|模拟远端水位冲突|确认后版本变化|确认载入)：(?:确认结果不一致|操作未结束|画布发生变化|草稿记录发生变化|自动保存状态异常|CAS 基线异常|当前工程关联异常)$/;
 
+const SAFE_BUSINESS_STUDIO_FAILURE =
+  /^(?:React|Vue) 真实 Studio 保存：(?:页面未就绪|会话未就绪|组态入口不可用|工程载入结果异常|CAS 或画布状态未就绪|新增图元失败|写入守卫未就绪|保存按钮不可用|写入结果未就绪|工程写入被守卫拒绝|真实响应未通过|保存后 CAS 未就绪|出现额外工程写入)$/;
+const SAFE_BUSINESS_STUDIO_GUARD =
+  /^(?:React|Vue) 真实 Studio 保存：工程写入被守卫拒绝（(?:请求边界不匹配|身份或 CAS 不匹配|图元数量不匹配|新增图元不匹配|原工程内容发生变化|请求结构无法解析)）$/;
+const SAFE_BUSINESS_STUDIO_HTTP = /^(?:React|Vue) 真实 Studio 保存：服务端 HTTP [1-5][0-9]{2}$/;
 const SAFE_FAILURES = new Set([
+  "真实 Studio 保存：无法确认唯一专用工程",
+  "真实 Studio 保存：无法确认唯一两版专用工程",
+  "真实 Studio 保存：原两版不是预期空白夹具",
+  "真实 Studio 保存：快照或摘要不一致",
+  "真实 Studio 保存：真实响应与持久化快照不一致",
+  "真实 Studio 保存：既有历史快照发生变化",
   "Docker 业务浏览器仅支持只读或明确确认的一份专用工程往返",
   "本机 Docker 业务端口与固定数据库边界不一致",
   "Vue 专用工程追加失败",
@@ -136,6 +169,9 @@ export function describeProjectBrowserFailure(error) {
   if (
     SAFE_FAILURES.has(message) ||
     SAFE_PROJECT_BROWSER_FIRST_PAGE.test(message) ||
+    SAFE_BUSINESS_STUDIO_FAILURE.test(message) ||
+    SAFE_BUSINESS_STUDIO_GUARD.test(message) ||
+    SAFE_BUSINESS_STUDIO_HTTP.test(message) ||
     SAFE_STUDIO_LOAD_FAILURE.test(message) ||
     SAFE_SAVE_TIMING_TIMEOUT.test(message) ||
     SAFE_SAVE_BASELINE_MISMATCH.test(message)
@@ -1640,20 +1676,181 @@ async function verifyDockerBusinessRoundTrip(session, origins) {
   );
 }
 
+/** 独立保存专项复用已通过的真实 Studio 打开流程，不运行创建夹具或模拟冲突入口。 */
+async function openBusinessStudioVersion(session, origin, name, snapshot) {
+  const failure = (reason) => name + " 真实 Studio 保存：" + reason;
+  await session.send("Page.navigate", { url: origin + "/" });
+  try {
+    await waitFor(
+      () =>
+        session.evaluate(function (expected) {
+          return location.origin === expected && document.readyState === "complete";
+        }, origin),
+      failure("页面未就绪"),
+    );
+  } catch {
+    throw new Error(failure("页面未就绪"));
+  }
+  try {
+    await waitFor(() => session.evaluate(authenticatedInPage, origin), failure("会话未就绪"));
+  } catch {
+    throw new Error(failure("会话未就绪"));
+  }
+  assert.equal(
+    await session.evaluate(enterStudioInPage),
+    true,
+    failure("组态入口不可用"),
+  );
+  const opened = await session.evaluate(
+    openProjectInPage,
+    snapshot.projectId,
+    snapshot.revision,
+    "confirm",
+  );
+  assert.deepEqual(
+    opened,
+    { confirmCount: 1, intercepted: 0, outcome: "confirm" },
+    failure("工程载入结果异常"),
+  );
+  assert.equal(
+    await session.evaluate(waitForStudioActionIdleInPage),
+    true,
+    failure("CAS 或画布状态未就绪"),
+  );
+  const state = await session.evaluate(businessStudioUiStateInPage);
+  assert.equal(state.projectId, snapshot.projectId, failure("CAS 或画布状态未就绪"));
+  assert.equal(state.baseline, snapshot.revision, failure("CAS 或画布状态未就绪"));
+  assert.equal(state.head, snapshot.revision, failure("CAS 或画布状态未就绪"));
+  assert.equal(state.count, snapshot.revision - 2, failure("CAS 或画布状态未就绪"));
+  assert.equal(state.busy, false, failure("CAS 或画布状态未就绪"));
+  assert.equal(state.error, false, failure("CAS 或画布状态未就绪"));
+  const guard = await session.evaluate(businessStudioSaveStateInPage);
+  assert.equal(guard.attempts, 0, failure("出现额外工程写入"));
+  assert.equal(guard.blocked, 0, failure("出现额外工程写入"));
+}
+
+async function readBusinessStudioSnapshot(session, origin, projectId, revision) {
+  const snapshot = await session.evaluate(
+    readBusinessStudioSnapshotInPage,
+    origin,
+    projectId,
+    revision,
+  );
+  return requireBusinessStudioSnapshot(snapshot, projectId, revision);
+}
+
+async function appendBusinessStudioVersion(session, origin, name, before, type) {
+  const failure = (reason) => name + " 真实 Studio 保存：" + reason;
+  process.stdout.write(name + "：正在确认专用工程及原 CAS 基线\n");
+  await openBusinessStudioVersion(session, origin, name, before);
+  process.stdout.write(name + "：正在通过图元库修改真实画布\n");
+  assert.equal(
+    await session.evaluate(addBusinessStudioSymbolInPage, type, before.revision - 1),
+    true,
+    failure("新增图元失败"),
+  );
+  assert.equal(
+    await session.evaluate(armBusinessStudioSaveInPage, origin, before, type),
+    true,
+    failure("写入守卫未就绪"),
+  );
+  process.stdout.write(name + "：正在通过正式 UI 保存一次服务端版本\n");
+  assert.equal(
+    await session.evaluate(clickBusinessStudioSaveInPage),
+    true,
+    failure("保存按钮不可用"),
+  );
+  let result;
+  try {
+    result = await waitFor(async () => {
+      const state = await session.evaluate(businessStudioSaveStateInPage);
+      return state.finished || state.blocked > 0 ? state : null;
+    }, failure("写入结果未就绪"));
+  } catch {
+    throw new Error(failure("写入结果未就绪"));
+  }
+  if (result.blocked > 0) {
+    const message = failure("工程写入被守卫拒绝（" + result.reason + "）");
+    throw new Error(
+      SAFE_BUSINESS_STUDIO_GUARD.test(message) ? message : failure("工程写入被守卫拒绝"),
+    );
+  }
+  assert.equal(result.attempts, 1, failure("工程写入被守卫拒绝"));
+  if (
+    result.status !== 201 &&
+    Number.isInteger(result.status) &&
+    result.status >= 100 &&
+    result.status <= 599
+  ) {
+    throw new Error(failure("服务端 HTTP " + result.status));
+  }
+  assert.equal(result.status, 201, failure("真实响应未通过"));
+  assert.ok(result.saved, failure("真实响应未通过"));
+  const revision = before.revision + 1;
+  try {
+    await waitFor(async () => {
+      const state = await session.evaluate(businessStudioUiStateInPage);
+      return (
+        state.projectId === before.projectId &&
+        state.count === before.revision - 1 &&
+        state.head === revision &&
+        state.baseline === revision &&
+        state.savedRevision === revision &&
+        !state.busy &&
+        !state.error
+      );
+    }, failure("保存后 CAS 未就绪"));
+  } catch {
+    throw new Error(failure("保存后 CAS 未就绪"));
+  }
+  const snapshot = await readBusinessStudioSnapshot(session, origin, before.projectId, revision);
+  const finalGuard = await session.evaluate(businessStudioSaveStateInPage);
+  requireBusinessStudioSaved(finalGuard, snapshot, before, type);
+  process.stdout.write(
+    name + "：真实 HTTP 201、界面 CAS、内容和快照摘要核对通过，修订号 " + revision + "\n",
+  );
+  return snapshot;
+}
+
+async function verifyDockerBusinessStudioSave(session, origins) {
+  process.stdout.write("正在只读核对唯一既有专用工程及两个原始快照。\n");
+  const projectId = requireBusinessStudioFixture(
+    requireAuthorizedProjectPage(await session.evaluate(projectsInPage)),
+  );
+  const first = await readBusinessStudioSnapshot(session, origins[0], projectId, 1);
+  const second = await readBusinessStudioSnapshot(session, origins[0], projectId, 2);
+  requireBusinessStudioStart(first, second, projectId);
+  // 必须早于双端应用构造 API Client；导航后未显式武装的页面拒绝全部工程写入。
+  await session.send("Page.addScriptToEvaluateOnNewDocument", {
+    source: "(" + installBusinessStudioSaveGuardInPage.toString() + ")();",
+  });
+  const third = await appendBusinessStudioVersion(session, origins[0], "React", second, "tank");
+  const fourth = await appendBusinessStudioVersion(session, origins[1], "Vue", third, "pump");
+  process.stdout.write("React：正在重新打开版本 4 并核对四份真实历史快照。\n");
+  await openBusinessStudioVersion(session, origins[0], "React", fourth);
+  for (const snapshot of [first, second, third, fourth]) {
+    const read = await readBusinessStudioSnapshot(session, origins[0], projectId, snapshot.revision);
+    assert.deepEqual(read, snapshot, "真实 Studio 保存：既有历史快照发生变化");
+  }
+  const guard = await session.evaluate(businessStudioSaveStateInPage);
+  assert.equal(guard.attempts, 0, "React 真实 Studio 保存：出现额外工程写入");
+  assert.equal(guard.blocked, 0, "React 真实 Studio 保存：出现额外工程写入");
+  process.stdout.write(
+    "双端真实 Studio 编辑保存通过；仅原专用工程追加版本 3 和 4，四版快照均已核对，未创建或发布工程。\n",
+  );
+}
+
 async function run() {
   const parameters = process.argv.slice(2);
   const dockerBusiness = parameters[0] === "--docker-business";
   let origins;
   let mode;
   let prepareProject = false;
+  let saveStudio = false;
   if (dockerBusiness) {
-    prepareProject =
-      parameters.length === 3 &&
-      parameters[1] === "--confirm-lab" &&
-      parameters[2] === "adui_scada";
-    if (parameters.length !== 1 && !prepareProject) {
-      throw new Error("Docker 业务浏览器仅支持只读或明确确认的一份专用工程往返");
-    }
+    const dockerMode = resolveDockerBusinessBrowserMode(parameters.slice(1));
+    prepareProject = dockerMode.prepareProject;
+    saveStudio = dockerMode.saveStudio;
     requireBrowserTrust(process.env);
     const { readDockerBusinessHost } = await import("./docker-stack.mjs");
     origins = readDockerBusinessHost(readFileSync(ROOT_ENV, "utf8")).origins;
@@ -1706,6 +1903,10 @@ async function run() {
       "真实 OIDC 登录",
       180000,
     );
+    if (saveStudio) {
+      await verifyDockerBusinessStudioSave(session, origins);
+      return;
+    }
     if (prepareProject) await verifyDockerBusinessRoundTrip(session, origins);
     if (mode.prepareMultiPage) {
       const result = await session.evaluate(prepareAuthorizedMultiPageInPage, origins[0]);

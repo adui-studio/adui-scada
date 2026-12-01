@@ -2244,3 +2244,9 @@ D5b8a 的静态代码检视不等于生产门禁安全评审完成；Issue #126 
 - `scripts/docker-stack.mjs`：共用实际 Docker 地址，独立身份维护入口复用严格本机数据库核验和运行角色绑定。
 - `scripts/oidc-lab-identity.mjs`：docker:business:identity 复用既有预绑定与显式提交入口，增加实际集群参数，不改变运行角色授权。
 - `scripts/test-project-browser-oidc.mjs`：docker:business:browser 复用原双端 Studio 验证；明确确认时额外执行一份专用工程的真实跨端 HTTP 版本往返。
+
+### MVP · Docker 业务双端真实 Studio 编辑保存
+
+- `scripts/docker-business-studio-save.mjs`：独立参数、唯一既有夹具、Core 契约摘要验证、单次工程追加 Fetch 守卫、正式图元库/保存 UI 探针及持久化内容断言。
+- `scripts/docker-business-studio-save.cases.mjs`：七项 Node 定向模拟回归，接入根 `test:projects:oidc:config` 与既有 ready。
+- `scripts/test-project-browser-oidc.mjs`：复用现有本机 Docker HTTPS、隔离浏览器、真实登录和显式载入入口；新增 `--verify-studio-save --confirm-lab adui_scada` 独立模式，默认只读与原新建夹具模式不变。详细安全边界见 [真实编辑保存验收](plans/docker-native-business-connection-review.md)。

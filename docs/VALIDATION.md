@@ -5866,3 +5866,9 @@ E-196 只调整共享浏览器测试与模拟用例：视口网格四个几何�
 维护者日志明确 fast-forward e85486dc..8d467be3，随后 `pnpm run docker:business:browser` 实际完成 React、Vue 首页及组态入口、真实 BFF 会话及授权列表、首页摘要、临时 IndexedDB 草稿保存和自动保存、取消载入保护、模拟远端修订水位冲突、模拟确认后远端版本变化阻断、确认载入和 CAS 基线。两端分别输出通过总结，最终输出“双框架 OIDC 工程管理专项通过；服务端工程未新增、未覆盖、未发布”。此前 E-195/E-196 实机阻塞均已解除。两端均未覆盖有效第二页，未独立记录退出码、上轮唯一失败断言或 DOM 差异，不能补造。此轮结果为维护者实机证据，当前协作环境仅补录文档，未重跑 Node、Vite+、完整 ready、真实浏览器或数据库。
 
 既有同一主体 HTTP 夹具真实创建与追加、跨端回读已验证；本次模拟水位变化不是实际并发写入，也不验证不同主体/租户行授权。下一步按专用工程两次真实 UI 内容修改与跨端回读步骤验收；未执行前不标记 Studio 保存、真实行权限、正式发布或完整 MVP 通过。
+
+### 2026-12-01 · 双端 Docker Studio 真实编辑保存候选
+
+新增 `scripts/docker-business-studio-save.mjs` 和 `scripts/docker-business-studio-save.cases.mjs`，实际将最终 Git Blob a9cfe47f27241d7845f924b7919c819b87d94b92、2b6f673b45e36f71cd46275bab18dfebc20582e4 解码至本地并独立验证 Git Blob SHA 完全一致。在 Node.js 22.16.0 下两份完整文件 node --check 退出 0，node --test **7/7 通过**（零失败、零跳过）；覆盖互斥确认、唯一两版夹具、包含元数据的 SHA-256、未武装及重复武装拒绝、React/Vue 预期追加、重复/其他工程/创建/发布/错误 Origin/CAS/CSRF/设备绑定/旧内容变化拒绝，以及真实响应与独立快照不一致拒绝。HTTP 响应为测试 Mock，并非真实数据库写入。主脚本 Blob 0bee03979df43274c6827a74620966b8ed894e0c 去除 ESM 声明与替换 import.meta 后 V8 解析通过，并对其实际固定诊断函数执行四组合法及附加敏感文本反例，均符合预期；未实际运行完整主脚本 Node 入口。根 `test:projects:oidc:config` 已接入新用例，既有 ready 调用路径保持。
+
+协作环境无法解析 GitHub DNS、无 pnpm/Vite+ 或本机业务 Docker，尚未运行全仓格式/Lint、完整离线套件、中文/文档、真实 Chrome/Keycloak/NestJS/PostgreSQL 或最终 ready。仅维护者明确使用新确认参数后才可在现有授权专用工程追加两版；执行失败或部分成功不自动重试、不新建、不覆盖历史、不发布。以真实 HTTP 201、双端界面 CAS、实际持久化内容及四版回读结果为验收依据。
