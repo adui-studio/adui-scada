@@ -5844,3 +5844,7 @@ E-192 最小诊断候选保留既有严格对象图、SQL、指纹、ACL 及成�
 ### 2026-12-01 · E-193 实际续作成功，E-194 原生标记读取阻塞
 
 维护者在 e98bf41206baef35abe03d28fb4517057fe92f2d 实际返回 LOCAL_RUNTIME_LOGINS_READY，runtimeLoginAllowed=true，businessDataWritten=false、rowAuthorizationVerified=false、admissionPassed=false、serviceSwitched=false。Keycloak 启动后 NestJS 已注册全部业务和身份路由，但退出 1，双端 Created；PostgreSQL 连续报告 marker 表权限拒绝。修复仅低权限业务模式 SDK 重复首次 marker 校验，启动及事务强制身份和存储哈希检查不变。官方运行时参考支持 verifyMarker: false；仓库锁定版本实际编译和真实运行仍待验证。协作环境 Node.js 22.16.0 对与实现相同的核心函数独立执行三组定向检查 3/3（旧模式默认、宿主业务、容器业务），不等同执行仓库完整用例或真实 SDK。新增仓库定向用例未运行。只需重新构建并启动业务模式，不重复登录准备或 ready。
+
+### 2026-12-01 · E-194 本机业务启动实际复验
+
+维护者同步 bf42376c45d4b3fc0df26efac0a55a4ccb4e27d4 后执行 `pnpm run docker:business:up --confirm-start-local-business`，实机终端明确报告“ADui SCADA 本机业务服务启动、OIDC 发现与双端未登录接口验证通过；真实用户登录与工程互通待验收”。据此记录该入口的启动、Discovery 和双端未登录验证通过，E-194 启动阻塞解除；未提供独立退出码、具体 SDK 拒绝 SQL 或完整质量链新日志，不补造证据。不据此确认实际用户登录、工程持久化写入、跨端 UI 保存、越权拒绝、完整权限矩阵、生产准入或恢复库严格物理目录。当前本轮仅文档修订，未重新执行 pnpm/Vite+/Docker/PostgreSQL 或浏览器测试。下一阶段使用现有业务身份与浏览器入口，保留本机凭据、容器、数据及发布安全门禁。

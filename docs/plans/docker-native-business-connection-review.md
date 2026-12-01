@@ -128,3 +128,25 @@ Docker 模式不再借用 Vite 开发端口或要求向根 .env 写入管理连�
 ### Prisma 原生标记读取兼容（E-194）
 
 真实独立角色登录已通过，后续启动失败时 PostgreSQL 报告 marker 表权限拒绝。当前运行角色仅有 space/core_hash 列 SELECT，而固定原生 SDK 首次查询还读取自身的契约标记。仅本机/容器低权限业务模式使用官方 verifyMarker: false 关闭重复 SDK 检查，继续在提供方初始化和事务前后硬验证相同存储哈希、集群及身份，不扩大列/表 ACL 或修改标记。其他模式保留 onFirstUse。修复待实际构建和启动复验；保持已启用的独立凭据及现有 Keycloak，不重新执行角色准备。
+
+## 13. 本机业务启动实测通过后的真实联调（2026-12-01）
+
+维护者已同步 bf42376c45d4b3fc0df26efac0a55a4ccb4e27d4，并实际运行 `docker:business:up --confirm-start-local-business`，终端确认业务服务启动、OIDC 发现和双端未登录接口验证通过。E-194 不再阻塞启动。本轮不重复启动、角色准备、初始化、Realm 导入、灾备诊断或完整 ready；仅文档修订不要求重建业务镜像。
+
+### 13.1 可信身份准备
+
+- 按根 .env 的实际端口使用现有 HTTPS 服务。默认 Keycloak 为 https://127.0.0.1:18443，React 为 https://127.0.0.1:18480，Vue 为 https://127.0.0.1:18481；自定义端口以实际配置为准。维护者在 Keycloak 的 adui-scada Realm 中核对 adui-scada-bff 客户端的固定 React HTTPS 回调，默认 https://127.0.0.1:18480/api/v1/auth/oidc/callback；不得添加通配回调或关闭 TLS 校验。
+- 使用已有普通测试用户；若尚无用户，由维护者在该 Realm 内明确创建并核对其实际 UUID。不要使用 Keycloak 管理员账号充当业务测试身份，不输出密码、Cookie、Client Secret 或数据库凭据。
+- 若尚未确认可信预绑定，先使用实际租户、主体和 Keycloak UUID 执行只读预览：`pnpm run docker:business:identity --tenant <实际租户> --subject <实际主体> --keycloak-sub <实际UUID>`。参数为分别传入的值，不使用等号；尖括号内容仅表示待替换的参数，不是可执行命令。已匹配的绑定直接复用；预览明确无冲突且维护者批准新增测试身份时，才用相同参数追加 `--apply --confirm-lab adui_scada`。绑定不授予工程 ACL，拒绝覆盖、重新激活或隐式关联已有授权。出现拒绝时停止，不自动重试或直接修改业务表。
+
+### 13.2 一次真实浏览器联调
+
+保持当前本机业务容器运行，在可信 mkcert 根证书已经安装到 Windows 系统信任库时，于 PowerShell 设置 `$env:NODE_USE_SYSTEM_CA = "1"`；也可使用已核验的 `NODE_EXTRA_CA_CERTS` 根证书路径。不得关闭证书校验。
+
+- 已有授权工程，仅核验登录及工程管理：`pnpm run docker:business:browser`。此模式不会创建服务端工程，但需要至少一份授权工程。
+- 新库或需验证真实 HTTP 持久化往返时，经维护者明确同意保留一份新专用测试工程后执行 `pnpm run docker:business:browser --confirm-lab adui_scada`。在打开的隔离 Chrome/Edge 中手工完成普通 Keycloak 用户登录，不在终端输入密码。脚本等待真实 BFF 会话，使用随机工程 ID 完成 React Origin 创建首版、Vue Origin 追加第二版、React Origin 回读两版及摘要，再分别核对 Studio 工程列表、取消载入保护、模拟修订水位冲突和确认载入后的 CAS 基线。此路径产生真实会话与一份持久化测试工程，不自动删除或发布；失败后先保留现场，不盲目重复创建。
+- 成功依据为脚本真实输出及退出码 0。仅出现“真实 OIDC 会话已在 React Origin 验证”不是双端全部通过；需取得工程往返及两端 Studio 最终结果。授权工程不足十一项时不声称有效第二页已覆盖。
+
+### 13.3 尚未覆盖的 MVP 边界
+
+上述往返使用真实浏览器 Origin 的 HTTP 夹具，两版文档内容相同，不能证明实际编辑器内容修改及跨端 UI 保存。后续需在专用工程上分别通过 React/Vue Studio 修改不同内容、真实保存及跨端重新载入，并核对修订号、快照和内容摘要。实际不同主体及不同租户拒绝、真实低权限仓储回滚、并发和发布/运行时专项按既有安全边界验收；未实测的项目不标记通过。正式发布、工业设备写入及生产准入不由本机业务启动或上述联调自动开放。严格恢复物理目录仍为独立未通过专项。
