@@ -1,5 +1,5 @@
 import { createHash, createHmac, pbkdf2Sync, randomBytes } from "node:crypto";
-import { lstatSync, mkdirSync, realpathSync, writeFileSync } from "node:fs";
+import { lstatSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const roles = [
@@ -11,6 +11,7 @@ const roles = [
   },
 ];
 const confirmation = "--confirm-enable-local-runtime-logins";
+const resumeConfirmation = "--confirm-resume-local-runtime-logins";
 const failure = "本机运行角色登录准备失败";
 
 export class LocalRuntimeLoginError extends Error {}
@@ -37,7 +38,7 @@ function createRuntimeVerifier(password) {
 }
 
 /** 秘密只写固定 Git 忽略目录；先完整落盘，再允许数据库变更，绝不覆盖已有文件。 */
-function stageRuntimeCredentials(root, identity, storageHash) {
+function stageRuntimeCredentials(root, identity, storageHash, resume, managerPassword) {
   requireMatch(
     typeof identity.systemIdentifier === "string" &&
       /^[1-9][0-9]{0,19}$/u.test(identity.systemIdentifier),
@@ -49,18 +50,49 @@ function stageRuntimeCredentials(root, identity, storageHash) {
   requireMatch(lstatSync(parent).isDirectory() && realpathSync(parent) === parent);
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   requireMatch(lstatSync(dir).isDirectory() && realpathSync(dir) === dir);
-  for (const { file } of roles) {
-    requireMatch(!lstatSync(join(dir, file), { throwIfNoEntry: false }));
-  }
-  return roles.map(({ role, database, file }) => {
-    const password = randomBytes(32).toString("base64url");
-    writeFileSync(
-      join(dir, file),
-      JSON.stringify({ password, systemIdentifier: identity.systemIdentifier, storageHash }) + "\n",
-      { encoding: "utf8", mode: 0o600, flag: "wx", flush: true },
-    );
-    return { role, database, password, verifier: createRuntimeVerifier(password) };
+  const credentials = roles.map(({ role, database, file }) => {
+    const path = join(dir, file);
+    const stat = lstatSync(path, { throwIfNoEntry: false });
+    if (resume) {
+      requireMatch(stat?.isFile() && stat.size > 0 && stat.size <= 1024);
+      const binding = JSON.parse(readFileSync(path, "utf8"));
+      requireMatch(
+        binding !== null &&
+          typeof binding === "object" &&
+          !Array.isArray(binding) &&
+          Object.keys(binding).length === 3 &&
+          ["password", "systemIdentifier", "storageHash"].every((key) =>
+            Object.hasOwn(binding, key),
+          ) &&
+          binding.systemIdentifier === identity.systemIdentifier &&
+          binding.storageHash === storageHash &&
+          typeof binding.password === "string" &&
+          /^[A-Za-z0-9_-]{43}$/u.test(binding.password),
+      );
+      return { role, database, path, password: binding.password };
+    }
+    requireMatch(!stat);
+    return { role, database, path, password: randomBytes(32).toString("base64url") };
   });
+  requireMatch(
+    new Set([managerPassword, ...credentials.map(({ password }) => password)]).size === 3,
+  );
+  if (!resume) {
+    for (const { path, password } of credentials) {
+      writeFileSync(
+        path,
+        JSON.stringify({ password, systemIdentifier: identity.systemIdentifier, storageHash }) +
+          "\n",
+        { encoding: "utf8", mode: 0o600, flag: "wx", flush: true },
+      );
+    }
+  }
+  return credentials.map(({ role, database, password }) => ({
+    role,
+    database,
+    password,
+    verifier: createRuntimeVerifier(password),
+  }));
 }
 
 const boundarySql = `SELECT current_user = 'adui_scada' AND session_user = 'adui_scada'
@@ -69,10 +101,10 @@ const boundarySql = `SELECT current_user = 'adui_scada' AND session_user = 'adui
   AND current_setting('transaction_isolation') = 'serializable'
   AND NOT pg_catalog.pg_is_in_recovery()
   AND (SELECT system_identifier::text FROM pg_catalog.pg_control_system()) = $1
-  AND (SELECT core_hash::text FROM prisma_contract.marker WHERE space = 'app') = $2
-  AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_stat_activity
-    WHERE datname IN ('adui_scada', 'adui_scada_keycloak') AND backend_type = 'client backend'
-      AND pid <> pg_catalog.pg_backend_pid()) AS ok`;
+  AND (SELECT core_hash::text FROM prisma_contract.marker WHERE space = 'app') = $2 AS ok`;
+const quietSql = `SELECT NOT EXISTS (SELECT 1 FROM pg_catalog.pg_stat_activity
+  WHERE datname IN ('adui_scada', 'adui_scada_keycloak') AND backend_type = 'client backend'
+    AND pid <> pg_catalog.pg_backend_pid()) AS ok`;
 const roleSql = `SELECT rolcanlogin = $3 AND rolpassword IS NOT DISTINCT FROM $4::text
   AND NOT (rolsuper OR rolcreatedb OR rolcreaterole OR rolreplication OR rolbypassrls OR rolinherit)
   AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_auth_members m WHERE r.oid IN (m.roleid, m.member, m.grantor))
@@ -94,15 +126,31 @@ export async function enableLocalRuntimeLogins({
   root,
   identity,
   storageHash,
+  managerPassword,
   readInstalledState,
   readHostBoundary,
   createManager,
   createRuntime,
 }) {
-  requireMatch(confirm === confirmation && identity.version === "190000");
+  requireMatch(
+    (confirm === confirmation || confirm === resumeConfirmation) &&
+      identity.version === "190000" &&
+      typeof managerPassword === "string" &&
+      /^[A-Za-z0-9_-]{43}$/u.test(managerPassword),
+  );
+  const resume = confirm === resumeConfirmation;
   let stage = "双库已安装权限核验";
   let committed = false;
   let commitAttempted = false;
+  let begun = false;
+  let rolledBack = false;
+  const checkQuiet = async (client) => {
+    requireMatch(
+      (await client.query("SELECT pg_catalog.pg_stat_clear_snapshot()")).command === "SELECT",
+    );
+    await check(client, quietSql, []);
+  };
+  let credentials;
   try {
     const installed = await readInstalledState();
     requireMatch(
@@ -112,39 +160,50 @@ export async function enableLocalRuntimeLogins({
         installed.keycloakMaintenanceVerified === true &&
         installed.runtimeLoginAllowed === false,
     );
-    stage = "独立秘密文件准备";
-    const credentials = stageRuntimeCredentials(root, identity, storageHash);
-    stage = "运行角色事务";
+    stage = "运行角色事务启动";
     const manager = createManager();
-    let begun = false;
     try {
       await manager.connect();
       requireMatch(
         (await manager.query("BEGIN ISOLATION LEVEL SERIALIZABLE READ WRITE")).command === "BEGIN",
       );
       begun = true;
+      stage = "运行角色事务锁";
       await check(
         manager,
         "SELECT pg_catalog.pg_try_advisory_xact_lock(839572941652::bigint) AS ok",
         [],
       );
+      stage = "运行角色事务身份";
       await check(manager, boundarySql, [identity.systemIdentifier, storageHash]);
-      for (const { role, database, verifier } of credentials) {
+      stage = "运行角色事务双库空闲检查，请先停止 NestJS 与 Keycloak";
+      await checkQuiet(manager);
+      stage = "运行角色事务未登录属性核验";
+      for (const { role, database } of roles) {
         await check(manager, roleSql, [role, database, false, null]);
+      }
+      stage = "独立秘密文件准备";
+      credentials = stageRuntimeCredentials(root, identity, storageHash, resume, managerPassword);
+      stage = "运行角色事务登录属性变更";
+      for (const { role, database, verifier } of credentials) {
         requireMatch(
           (await manager.query("ALTER ROLE " + role + " LOGIN PASSWORD '" + verifier + "'"))
             .command === "ALTER",
         );
         await check(manager, roleSql, [role, database, true, verifier]);
       }
+      stage = "运行角色事务后置空闲检查";
       await check(manager, boundarySql, [identity.systemIdentifier, storageHash]);
+      await checkQuiet(manager);
+      stage = "运行角色事务提交";
       commitAttempted = true;
       requireMatch((await manager.query("COMMIT")).command === "COMMIT");
       committed = true;
     } finally {
       try {
-        if (begun && !committed) {
+        if (begun && !committed && !commitAttempted) {
           requireMatch((await manager.query("ROLLBACK")).command === "ROLLBACK");
+          rolledBack = true;
         }
       } finally {
         await manager.end();
@@ -195,7 +254,15 @@ export async function enableLocalRuntimeLogins({
       failure +
         "：" +
         stage +
-        (committed ? "；角色事务已提交" : commitAttempted ? "；提交结果待确认" : "") +
+        (committed
+          ? "；角色事务已提交"
+          : commitAttempted
+            ? "；提交结果待确认"
+            : rolledBack
+              ? "；角色事务已确认回滚"
+              : begun
+                ? "；角色事务回滚未确认"
+                : "") +
         "；保留现场，禁止自动重试",
     );
   }

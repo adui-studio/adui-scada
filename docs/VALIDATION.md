@@ -5836,3 +5836,7 @@ E-192 最小诊断候选保留既有严格对象图、SQL、指纹、ACL 及成�
 ### 2026-11-30 · Docker 业务联调地址与身份目标
 
 协作环境 Node.js 22.16.0 对新增完整 `scripts/docker-business-host.mjs` 与 `scripts/docker-business-host.cases.mjs` 实际运行 node --test：3/3、零失败零跳过。Git Blob 分别为 cf039e82f7ac88c8e995bdd56dc51064bf052d25 与 3bc22b3443de19ca99dc0da32448226fd2a019ec，均与本地实测文件一致。覆盖 Docker 自定义/默认端口、拒绝冲突与非法端口、独立运行绑定与管理凭据/集群/存储标记漂移拒绝。新增身份事务集群断言、现有脚本接线和根命令静态校验尚未在完整仓库执行；当前容器无法解析 GitHub 域名、无固定 pnpm/Vite+/Docker，未运行真实数据库、业务容器、Keycloak 或浏览器。专用工程往返仅在明确确认时产生一份测试工程和第二版，使用现有已审阅的 API 夹具；不视为编辑器 UI 保存或发布验收。真实角色、身份与业务数据尚未变更，保持 PR Draft，后续一次本机集中执行。
+
+### 2026-12-01 · MVP 完整质量验收与运行角色启动阻塞
+
+维护者已完成 bff1b0ac9e8017ac1493faadbfbc5810fbf2e3e7 的完整 ready：Vite+ 589/425 零警告错误、971/971 单测、317/317 Docker 模拟、71/71 HTTP E2E、中文 453、Markdown 100、React/Vue/NestJS 构建成功；React 构建大分包警告不阻断。第二次独立数据库状态返回 FRESH_DATABASE_VERIFIED、PG190000、原集群 7712647207520530475、原存储哈希。角色准备连续失败，现场保留且 Keycloak 已退出、NestJS 仍运行；未取得成功的 LOGIN/业务启动证据。E-193 修复最终模块和测试在 Node.js 22.16.0 实测 6/6，包含原三项与空闲/角色拒绝、原凭据续作、残缺及跨集群拒绝三项。未执行真实 PostgreSQL、Windows Vite+ 或全仓 ready；后续仅验证此次启动修复，不重复无关全量质量链。

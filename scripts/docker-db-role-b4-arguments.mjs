@@ -113,6 +113,10 @@ export function parseB4PersistenceAction(args) {
   if (args[0] === "--role-b4-runtime-login") {
     const prefix = "--system-identifier=";
     const system = args[2];
+    const confirm =
+      args[1] === "--confirm-resume-local-runtime-logins"
+        ? args[1]
+        : "--confirm-enable-local-runtime-logins";
     if (
       typeof system !== "string" ||
       !system.startsWith(prefix) ||
@@ -125,7 +129,7 @@ export function parseB4PersistenceAction(args) {
       expectedSystemIdentifier: system.slice(prefix.length),
       ...requireArgs(
         args,
-        [args[0], "--confirm-enable-local-runtime-logins", system],
+        [args[0], confirm, system],
         [isolation, scada, keycloak, projection],
       ),
     };

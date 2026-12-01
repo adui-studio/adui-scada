@@ -590,6 +590,7 @@ async function main() {
           root,
           identity,
           storageHash: freshStorageHash,
+          managerPassword: new URL(writable).password,
           readInstalledState: () => reader.read("dual-installed"),
           readHostBoundary: reader.readHostBoundary,
           createManager: () => reader.createClient("adui_scada", false),

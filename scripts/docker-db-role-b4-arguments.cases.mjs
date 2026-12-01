@@ -182,11 +182,16 @@ void test("本机运行角色登录准备仅接受明确确认、实际集群及
     expectedKeycloakPlanFingerprint: c,
     expectedKeycloakProjectionFingerprint: d,
   });
+  const resume = args.map((value, index) =>
+    index === 1 ? "--confirm-resume-local-runtime-logins" : value,
+  );
+  assert.deepEqual(parseB4PersistenceAction(resume), parseB4PersistenceAction(args));
   for (const invalid of [
     args.filter((_, index) => index !== 1),
     args.filter((_, index) => index !== 2),
     args.map((value, index) => (index === 2 ? "--system-identifier=0" : value)),
     [...args, "--apply"],
+    [...args, "--confirm-resume-local-runtime-logins"],
   ]) {
     assert.throws(() => parseB4PersistenceAction(invalid));
   }

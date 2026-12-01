@@ -98,3 +98,7 @@ pnpm run docker:business:up --confirm-start-local-business
 3. 保持系统根证书可信（Windows PowerShell 可设置 `$env:NODE_USE_SYSTEM_CA = "1"`）。运行 `pnpm run docker:business:browser` 使用现有测试工程完成真实登录及双端 Studio 检查；对于空业务库，经明确批准可运行 `pnpm run docker:business:browser --confirm-lab adui_scada`，在隔离浏览器内手工登录后创建一份专用测试工程、Vue 追加第二版、React 回读并复用现有双端 Studio 验证。测试数据保留，不自动删除或发布。
 
 这些命令尚未在真实本机业务环境执行；正式发布、生产准入及设备控制不在本次入口的授权范围。
+
+### 运行角色准备的失败续作
+
+准备登录前停止现有 NestJS 和 Keycloak，保留 PostgreSQL 运行。已有两份独立凭据但准备失败时，不删除文件；仅经确认使用原命令，将首项确认参数替换为 --confirm-resume-local-runtime-logins，保持原实际集群及四项权限指纹。脚本会验证两角色尚未启用且无密码、两文件完整匹配当前集群和存储标记后复用；已有角色启用、提交结果未知、缺失或漂移均不得自动续作。仅在 LOCAL_RUNTIME_LOGINS_READY 后执行 docker:business:up。当前恢复库及其他项目的容器和卷保持不变。

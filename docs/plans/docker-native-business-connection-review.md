@@ -120,3 +120,7 @@ NestJS 显式 docker-business 模式只构造 adui_scada_runtime 容器内连接
 Docker 模式不再借用 Vite 开发端口或要求向根 .env 写入管理连接字符串。业务身份入口 `docker:business:identity` 只在实际原库严格核验与独立运行绑定匹配后，由既有管理工具读取本机凭据并在事务内检查集群标识；预览与显式 apply 语义不变，禁止覆盖已有映射、重新激活主体或隐式授予 ACL。既有 Realm Client 的 React HTTPS 固定回调及实际普通用户 UUID 仍须经维护者审阅，不自动创建 Keycloak 用户或重新导入 Realm。
 
 业务浏览器入口 `docker:business:browser` 使用 Docker 根配置的两个 HTTPS Origin，复用手工真实登录、双框架工程管理与 Studio 载入检查，默认只读工程；附加 `--confirm-lab adui_scada` 后，仅创建一份随机专用测试工程，复用已存在的 CAS HTTP 夹具完成 React 创建、Vue 追加第二版、React 回读两版与摘要一致性。测试工程保留，不删除其他数据；不得将 HTTP 版本往返描述为编辑器保存或真实发布验收。此入口不加载管理凭据，不启动容器或修改角色。一次集中启动、登录、双端联调之后再关闭 MVP 实机验收。
+
+### 运行角色准备失败后的续作（E-193）
+
+先停止当前本机 NestJS 与 Keycloak，保留 PostgreSQL、恢复实例、原凭据及卷。首次准备使用 --confirm-enable-local-runtime-logins；若事务失败留下两份秘密文件且未确认启用角色，可将原确认参数替换为 --confirm-resume-local-runtime-logins，保留实际集群和四项指纹。续作必须重新通过原双库安装状态、管理事务锁、双库空闲、两角色 NOLOGIN/无密码、角色属性和跨库 CONNECT 核验，只读取两份完整匹配的独立普通文件；不覆盖、不补写、不回退管理身份。提交后或提交未知的失败不得重试。仅 LOCAL_RUNTIME_LOGINS_READY 后允许进入业务启动。真实续作待验收。
