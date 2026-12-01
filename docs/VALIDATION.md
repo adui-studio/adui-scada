@@ -5854,3 +5854,9 @@ E-192 最小诊断候选保留既有严格对象图、SQL、指纹、ACL 及成�
 维护者本机 `pnpm run docker:business:browser --confirm-lab adui_scada` 实际完成真实 OIDC 登录、React Origin 创建首版、Vue Origin 追加第二版、React Origin 回读两版及摘要核对。一份专用测试工程已持久化。React 工程管理菜单与首页摘要阶段返回通用脱敏断言失败，退出码 1；后续草稿、CAS 保护、Vue Studio 未获通过证据。未提供该轮本地 HEAD，不补造证据。
 
 E-195 候选仅修改共享浏览器测试及定向用例：直接状态节点页码、五类原有严格首页断言与固定诊断。协作环境从候选实际 Git Blob 提取函数和新增用例，以 V8 模拟断言实际执行两项均通过；未执行完整 Node 套件、Vite+、中文/文档检查或真实 Chrome。下一轮复用原已授权测试工程，不带 `--confirm-lab adui_scada` 执行业务浏览器；不得将 HTTP 夹具往返当作 Studio 编辑保存或完整 MVP 验收。
+
+### 2026-12-01 · E-195 首页实机通过与 E-196 载入保护候选
+
+维护者再次运行 `pnpm run docker:business:browser`，拉取显示 Already up to date，真实 OIDC 会话、React 授权列表与首页摘要通过，分页和临时 IndexedDB 草稿保存/自动保存阶段后进入取消载入与画布保护，通用断言失败，退出码 1。未提供本地完整 HEAD 或实际失败断言。尚未确认有效第二页已覆盖，Vue 未取得完整 Studio 结果。
+
+E-196 只调整共享浏览器测试与模拟用例：视口网格四个几何属性规范化（其他 SVG 内容不变）、隔离本轮 Dialog、取消关闭等待、工程弹层超时拒绝、外部点击关闭文件菜单及四个载入阶段脱敏诊断。候选两份实际 Blob 的相关函数及八项测试（四项既有测试适配、四项新增）在 V8 模拟执行 8/8，完整文件去除 ESM 声明并替换 import.meta 后 V8 解析通过，不等同 Node 仓库测试、vp check 或真实浏览器；协作环境 GitHub DNS 不可用，缺 pnpm/vp。继续保留全部原业务断言、原草稿和专用工程，下一轮不带创建确认参数。
