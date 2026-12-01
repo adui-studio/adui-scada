@@ -24,6 +24,15 @@ export interface Prisma8RuntimeIdentity {
   readonly roleHardened?: boolean;
 }
 
+/** 低权限业务由自身的强制标记校验接管 SDK 的首次查询检查，其他模式保持默认。 */
+export function resolvePrisma8MarkerVerification(
+  config: Prisma8RuntimeConfig,
+): false | "onFirstUse" {
+  return config.transport === "local-business" || config.transport === "docker-business"
+    ? false
+    : "onFirstUse";
+}
+
 /** 当前提供方仅面向已初始化的本机业务库，不接受历史库或调用方连接选项。 */
 export function resolvePrisma8RuntimeUrl(config: Prisma8RuntimeConfig): string {
   const input = config.connectionString;

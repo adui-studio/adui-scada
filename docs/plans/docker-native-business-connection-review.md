@@ -124,3 +124,7 @@ Docker 模式不再借用 Vite 开发端口或要求向根 .env 写入管理连�
 ### 运行角色准备失败后的续作（E-193）
 
 先停止当前本机 NestJS 与 Keycloak，保留 PostgreSQL、恢复实例、原凭据及卷。首次准备使用 --confirm-enable-local-runtime-logins；若事务失败留下两份秘密文件且未确认启用角色，可将原确认参数替换为 --confirm-resume-local-runtime-logins，保留实际集群和四项指纹。续作必须重新通过原双库安装状态、管理事务锁、双库空闲、两角色 NOLOGIN/无密码、角色属性和跨库 CONNECT 核验，只读取两份完整匹配的独立普通文件；不覆盖、不补写、不回退管理身份。提交后或提交未知的失败不得重试。仅 LOCAL_RUNTIME_LOGINS_READY 后允许进入业务启动。真实续作待验收。
+
+### Prisma 原生标记读取兼容（E-194）
+
+真实独立角色登录已通过，后续启动失败时 PostgreSQL 报告 marker 表权限拒绝。当前运行角色仅有 space/core_hash 列 SELECT，而固定原生 SDK 首次查询还读取自身的契约标记。仅本机/容器低权限业务模式使用官方 verifyMarker: false 关闭重复 SDK 检查，继续在提供方初始化和事务前后硬验证相同存储哈希、集群及身份，不扩大列/表 ACL 或修改标记。其他模式保留 onFirstUse。修复待实际构建和启动复验；保持已启用的独立凭据及现有 Keycloak，不重新执行角色准备。

@@ -9,6 +9,7 @@ import contractJson from "../generated/prisma8-runtime/contract.json" with { typ
 import {
   Prisma8RuntimeLifecycle,
   requirePrisma8RuntimeIdentity,
+  resolvePrisma8MarkerVerification,
   resolvePrisma8RuntimeUrl,
   type Prisma8RuntimeConfig,
   type Prisma8RuntimeIdentity,
@@ -73,7 +74,12 @@ function createRuntime(config: Prisma8RuntimeConfig): Prisma8RuntimePort<Prisma8
     },
     async verify() {
       await verifyIdentity();
-      runtime = postgres({ contract, pg: pool });
+      // 已通过真实身份与存储哈希硬校验；低权限模式不重复读取 SDK 标记的其他列。
+      runtime = postgres({
+        contract,
+        pg: pool,
+        verifyMarker: resolvePrisma8MarkerVerification(config),
+      });
       const scope = "prisma8-provider-" + randomUUID();
       const missing = await runtime.orm.public.ScadaProject.where({
         tenantId: scope,

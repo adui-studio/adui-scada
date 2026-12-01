@@ -5840,3 +5840,7 @@ E-192 最小诊断候选保留既有严格对象图、SQL、指纹、ACL 及成�
 ### 2026-12-01 · MVP 完整质量验收与运行角色启动阻塞
 
 维护者已完成 bff1b0ac9e8017ac1493faadbfbc5810fbf2e3e7 的完整 ready：Vite+ 589/425 零警告错误、971/971 单测、317/317 Docker 模拟、71/71 HTTP E2E、中文 453、Markdown 100、React/Vue/NestJS 构建成功；React 构建大分包警告不阻断。第二次独立数据库状态返回 FRESH_DATABASE_VERIFIED、PG190000、原集群 7712647207520530475、原存储哈希。角色准备连续失败，现场保留且 Keycloak 已退出、NestJS 仍运行；未取得成功的 LOGIN/业务启动证据。E-193 修复最终模块和测试在 Node.js 22.16.0 实测 6/6，包含原三项与空闲/角色拒绝、原凭据续作、残缺及跨集群拒绝三项。未执行真实 PostgreSQL、Windows Vite+ 或全仓 ready；后续仅验证此次启动修复，不重复无关全量质量链。
+
+### 2026-12-01 · E-193 实际续作成功，E-194 原生标记读取阻塞
+
+维护者在 e98bf41206baef35abe03d28fb4517057fe92f2d 实际返回 LOCAL_RUNTIME_LOGINS_READY，runtimeLoginAllowed=true，businessDataWritten=false、rowAuthorizationVerified=false、admissionPassed=false、serviceSwitched=false。Keycloak 启动后 NestJS 已注册全部业务和身份路由，但退出 1，双端 Created；PostgreSQL 连续报告 marker 表权限拒绝。修复仅低权限业务模式 SDK 重复首次 marker 校验，启动及事务强制身份和存储哈希检查不变。官方运行时参考支持 verifyMarker: false；仓库锁定版本实际编译和真实运行仍待验证。协作环境 Node.js 22.16.0 对与实现相同的核心函数独立执行三组定向检查 3/3（旧模式默认、宿主业务、容器业务），不等同执行仓库完整用例或真实 SDK。新增仓库定向用例未运行。只需重新构建并启动业务模式，不重复登录准备或 ready。

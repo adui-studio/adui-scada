@@ -1788,3 +1788,9 @@
 维护者 2026-12-01 于 bff1b0ac9e8017ac1493faadbfbc5810fbf2e3e7 完整 ready 通过：971/971 单测、317/317 Docker 模拟、71/71 HTTP E2E、Vite+ 589/425 零警告错误、中文 453、Markdown 100、三端构建成功；数据库 status 首次宿主核验失败、再次实际 FRESH_DATABASE_VERIFIED。角色准备首次因 Keycloak 未停止拒绝；第二次进入运行角色事务失败，第三次独立秘密文件准备失败。随后 docker ps 显示 NestJS 仍运行、Keycloak 已停止。其他连接为高度可疑原因，第二次具体 SQL 断言未证；第三次可能因既有凭据拒绝覆盖，实际文件未直接读取。没有提交成功或提交未知报告，不据此冒称实际回滚已确认。
 
 最小修复：两角色 NOLOGIN/无密码及既有安装权限核验保留；同一管理事务先锁定、核对身份、刷新统计快照确认双库空闲、核对两角色安全属性及 CONNECT，再准备秘密文件。显式续作确认 --confirm-resume-local-runtime-logins 仅接受两份完整固定普通文件、当前集群和存储哈希、三份互异凭据；不生成缺失文件或覆盖旧文件。提交前再次刷新统计并核对双库空闲。错误分离启动、锁、身份、空闲、未登录角色、文件、登录属性、提交等固定阶段，明确回滚是否确认；提交结果未知不再主动发回滚或重试。维护者须先停止当前 NestJS 与 Keycloak，保留 PostgreSQL 和所有恢复实例。未改变数据库授权或业务数据。协作环境 Node.js 22.16.0 实测最终登录模块及测试 6/6；Blob fba2da92bf60d42a843747247fdd17aef369b4c8、f2f37bfb698fe93e1858db889a794e90a15ef952 与实测文件逐字一致。参数接线及实际 PostgreSQL 尚未运行，不宣称 E-193 关闭。
+
+### E-194 · Prisma 8 首次查询的标记读取超出低权限列授权（PR #262，候选待实机）
+
+维护者 2026-12-01 实际在 e98bf41206baef35abe03d28fb4517057fe92f2d 使用原凭据续作，返回 LOCAL_RUNTIME_LOGINS_READY；两角色真实登录核验成功，未写业务数据，E-193 续作阻塞已解除。随后业务 Compose 创建 Keycloak、NestJS 和双端 Web；Keycloak 运行，NestJS 重启退出 1，双端 Web 保持 Created。NestJS 已完成模块和路由注册，但顶层启动日志只报告 Error；PostgreSQL 自 08:55:21 UTC 连续报告 permission denied for table marker（不是 11 月历史工程权限拒绝）。现有 B4 列级 ACL 只允许运行角色 SELECT marker.space 和 marker.core_hash，独立登录准备已实测使用这两列成功。固定 @prisma/orm-postgres 8.0.0-rc.25 默认首次使用还执行 SDK 的 marker 校验；官方运行时参考明确支持 verifyMarker: false，官方后续修复说明 rc.25 标记读取失败会阻断查询。尚未直接取得失败 SQL 的 STATEMENT 或运行固定 SDK 复现，因此具体多读列名仍未确认；现有证据高度指向 SDK 重复标记读取。
+
+最小修复：仅 local-business 和 docker-business 通过 verifyMarker: false 关闭 SDK 自带首次查询校验，其他模式显式保留 onFirstUse 默认行为。保留提供方启动前后及业务事务前后的真实数据库、角色、集群、存储哈希与读写模式强制验证，不扩大权限、不修改 marker、合同、Schema、登录属性或依赖版本。新增现有提供方测试中的低权限标记模式及错误标记/角色拒绝用例；协作环境 Node.js 22.16.0 独立执行与实现相同的标记模式及身份核验核心函数三组定向检查 3/3，未执行完整仓库测试、固定 SDK 编译或真实 Docker。后续只同步修复并重新业务启动，不再次准备已成功的 LOGIN。
