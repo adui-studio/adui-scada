@@ -72,16 +72,23 @@ A7 只评审 A1–A6b 累计候选和原有正式发布路径，不实现真实�
 
 | 门禁  | 验收方式                                                                                                                                                                                           | 当前                                         |
 | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
-| A8-01 | deps/config/env/messages、Vite+ 格式/Lint/类型、Core/服务端/Web 构建、完整 ready，保留真实退出码                                                                                                   | 局部严格类型检查通过，完整 ready 待          |
-| A8-02 | ready 中的 test:unit 与 test:gateway（预期 67 个原生定义，区分平台跳过）、test:e2e:server；核对第 4 节安全负向用例                                                                                 | A6b 9/9 局部通过，完整 67 项及 Vitest/E2E 待 |
-| A8-03 | 独立 NestJS lab:gateway:sse 实际启动、固定 Host/回环/GET/请求体/未知路径、后台 freshness、正常停止与子进程退出确认；默认及 OIDC 根不暴露实验接口，未注册回滚路由；生产实验入口拒绝                 | 待                                           |
-| A8-04 | 分别启动 lab:gateway:react / lab:gateway:vue，执行 test:gateway:browser，真实逐端 TCP 静默、STALE/GOOD、采样时间不被心跳或降级刷新、卸载连接回收；人工检查两端 SVG/四类 Tag/模拟警示与默认模式隔离 | 隔离 Chromium 导航被管理策略拒绝；正式双端待 |
-| A8-05 | Windows Ctrl+C 实际退出、适用的原生真实子进程故障；POSIX SIGSTOP/SIGCONT 若 Windows 跳过则保留已有 Linux 证据并单列结果，不伪装为全平台无跳过                                                      | 待                                           |
-| A8-06 | 既有适用真实 PostgreSQL、OIDC/HTTPS、跨租户追加拒绝、发布只读及 Docker HTTPS 真实 TCP 故障专项按已确认隔离环境与独立授权执行；不因模拟网关通过而省略，也不重新启动或初始化未获授权的数据库         | 待                                           |
-| A8-07 | 固定拒绝、现有正式发布 Runtime UNAVAILABLE、无业务写入/设备直连、无锁文件或部署变化复核；文档/证据与最终 HEAD 一致                                                                                 | 11 个关键路径静态一致；最终证据待            |
+| A8-01 | deps/config/env/messages、Vite+ 格式/Lint/类型、Core/服务端/Web 构建、完整 ready，保留真实退出码                                                                                                   | 局部严格类型检查通过，完整 ready 待          | Windows 完整 ready 退出码 0；vp check 619/452 零警告错误 
+| A8-02 | ready 中的 test:unit 与 test:gateway（预期 67 个原生定义，区分平台跳过）、test:e2e:server；核对第 4 节安全负向用例                                                                                 | A6b 9/9 局部通过，完整 67 项及 Vitest/E2E 待 | 单测 999/999、E2E 71/71；网关 65 通过、2 个 Windows 平台跳过、0 失败 
+| A8-03 | 独立 NestJS lab:gateway:sse 实际启动、固定 Host/回环/GET/请求体/未知路径、后台 freshness、正常停止与子进程退出确认；默认及 OIDC 根不暴露实验接口，未注册回滚路由；生产实验入口拒绝                 | 待                                           | 4181 快照/SSE 及双端实际可用；根模块隔离 E2E 新增待复验，启动/停止待确认 
+| A8-04 | 分别启动 lab:gateway:react / lab:gateway:vue，执行 test:gateway:browser，真实逐端 TCP 静默、STALE/GOOD、采样时间不被心跳或降级刷新、卸载连接回收；人工检查两端 SVG/四类 Tag/模拟警示与默认模式隔离 | 隔离 Chromium 导航被管理策略拒绝；正式双端待 | React/Vue 真实 SSE、TCP 静默、STALE、恢复及卸载均通过，退出码 0 
+| A8-05 | Windows Ctrl+C 实际退出、适用的原生真实子进程故障；POSIX SIGSTOP/SIGCONT 若 Windows 跳过则保留已有 Linux 证据并单列结果，不伪装为全平台无跳过                                                      | 待                                           | 待 Windows Ctrl+C、子进程退出确认及 4181/4182/4183 端口释放 
+| A8-06 | 既有适用真实 PostgreSQL、OIDC/HTTPS、跨租户追加拒绝、发布只读及 Docker HTTPS 真实 TCP 故障专项按已确认隔离环境与独立授权执行；不因模拟网关通过而省略，也不重新启动或初始化未获授权的数据库         | 待                                           | 未执行真实 PostgreSQL、IdP/OIDC 网络及工业现场专项 
+| A8-07 | 固定拒绝、现有正式发布 Runtime UNAVAILABLE、无业务写入/设备直连、无锁文件或部署变化复核；文档/证据与最终 HEAD 一致                                                                                 | 11 个关键路径静态一致；最终证据待            | 11 个关键正式路径与 main Blob 一致；固定拒绝保持，最终 HEAD 复核待完成 
 
 实际浏览器测试不属于 ready。A8 结束前必须明确区分实际通过、失败、跳过、历史证据与阻塞；若只完成本机模拟闭环，则仅验收该子范围，所有生产准入项仍保持拒绝。没有维护者明确合并授权前，PR #263 保持 Draft。
 
 ### 2026-12-02 · A8 第一轮实际证据
 
 基线 23747e9f2c6743d133edfc7348c01a71b248029e。实际 Node 22.16.0 对哈希一致的原 A6b Node 测试及真实 Core 源码子集执行 9/9、退出 0、无跳过；局部 TypeScript 5.8.3 严格检查退出 0。A6a 相关 19 个路径 Blob 未变化，前序 58/58 不计为本轮完整重跑。隔离 Chromium 144.0.7559.96 首次导航遭 ERR_BLOCKED_BY_ADMINISTRATOR，退出 1，未建立浏览器 SSE；正式双端浏览器未运行，不绕过管理策略。GitHub 直接克隆 DNS 失败，无固定 pnpm/Vite+、完整依赖或当前 HEAD CI 记录。正式工具链、真实 NestJS、Windows、双端联调及适用真实安全专项待实测。A8 未通过完整验收，固定拒绝不放宽。见 [VALIDATION](VALIDATION.md)。
+
+
+### 2026-12-02 · A8 Windows 实际证据（基线 8d0d6969）
+
+维护者完整 `ready` 退出码 0：619 个格式文件、452 个零警告错误受检文件、999/999 单测、67 个网关原生用例（65 通过、2 个 Windows 平台跳过、0 失败）、71/71 服务端 E2E、102 份 Markdown；React/Vue/Server 构建通过。React 主 chunk 591.62 kB 仅触发非致命分包建议。独立浏览器专项退出码 0，React/Vue 均完成真实 SSE、TCP 静默、采样时间保护、快照恢复和卸载。两个跳过分别为 Windows 不支持的 POSIX SIGTERM 进程信号专项，以及使用 SIGSTOP 暂停子进程的 freshness 专项；不得改写成 67/67 无跳过。Prisma 代码生成报告 databaseAccessed=false。
+
+默认 AppModule 与 OIDC 根模块不应挂载网关实验路径的两项负向 E2E 已新增，尚待复验。独立 NestJS 实验服务在浏览器专项期间提供了正确的固定 SIMULATION 快照及 SSE，但当前没有独立启动日志、Ctrl+C 退出码及端口释放证据。真实 PostgreSQL、IdP/HTTPS 及工业现场专项未执行；生产准入 11 项仍不因本地模拟验收放宽。详见 [VALIDATION](VALIDATION.md)。

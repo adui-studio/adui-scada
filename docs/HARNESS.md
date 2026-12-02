@@ -5890,3 +5890,19 @@ bf9ea933 最终文档检查 100 份、退出码 0，维护者明确授权 #262 �
 协作环境已实际通过 A6b 九项原生回归和 Core/Runtime 局部严格类型检查；未执行完整 ready 和 67 项原生链。隔离 Chromium 探针首次导航被管理策略拒绝，未建立真实 SSE，禁止绕过环境限制。维护者在 Windows 已有工作区使用固定工具链、确认无未提交修改后，切换 feat/v0.4-trusted-acquisition 并仅快进同步该 Draft PR；如依赖未就绪，使用既有锁文件 pnpm install --frozen-lockfile。集中执行 `pnpm run ready` 一次（内含 test:gateway、typecheck、Vitest、HTTP E2E、构建与文档检查），报告首个失败或完整退出码；不重复预先执行 ready 内同一测试。格式失败时按实际 vp check 诊断处理并保留 diff，未经核验不改动无关代码。仅在已有配置及授权范围执行，不运行数据库初始化、重置、迁移、真实发布或设备写入。
 
 质量链通过后，分别在三个终端启动 lab:gateway:sse、lab:gateway:react、lab:gateway:vue，再独立执行 `pnpm run test:gateway:browser`；手工打开 4182/#/runtime、4183/#/runtime 核对模拟警示、SVG、四类 Tag，随后 Ctrl+C 停止本批启动的三个进程，核对 Windows 退出及端口释放。不停止其他本机服务；已有端口占用则停止实验启动并报告。默认/OIDC 业务根的网关路径隔离、回滚路由未注册、非生产模式门禁及适用已授权真实业务专项继续按 [网关发布安全准入评审](GATEWAY_RELEASE_ADMISSION_REVIEW.md) 验收。
+
+### 2026-12-02 · V0.4 A8 Windows 实际质量与浏览器结果
+
+维护者在 `8d0d6969` 实际完成冻结锁文件安装、Vite+ 格式/Lint/类型检查、完整 `pnpm run ready`（退出码 0），并独立执行 `pnpm run test:gateway:browser`（退出码 0）。实际统计：619 文件格式通过、452 文件零警告错误、单测 999/999、网关原生 65 通过/2 个 Windows 平台跳过/0 失败、服务端 E2E 71/71、docs:check 102 份；React/Vue 构建与 Server 构建通过。React 主 chunk 591.62 kB 触发非致命分包建议。Prisma 生成报告 databaseAccessed=false，本轮未进行真实数据库迁移或业务写入。
+
+网关 2 项跳过必须保留：SIGTERM 子进程信号用例提示需实际控制台验收；SIGSTOP 暂停采集 freshness 用例仅适用于非 Windows。双端浏览器专项已逐端真实验证 SSE、TCP 下行静默、STALE、采样时间不刷新、新快照恢复和卸载释放；不是人工视觉验收。独立 NestJS 服务及 React/Vue 开发服务在浏览器测试时已可访问，仍需确认本批进程的启动日志、Ctrl+C 关闭、子进程退出和端口释放。
+
+**剩余 Windows 手工关闭验收**：在本批启动的三个终端分别按 Ctrl+C（不要结束其他服务），然后只读检查：
+```powershell
+$ports = 4181, 4182, 4183
+Get-NetTCPConnection -State Listen -LocalPort $ports -ErrorAction SilentlyContinue |
+    Select-Object LocalAddress, LocalPort, OwningProcess
+```
+无输出表示这三个端口当前没有监听；若仍有记录，先用 `Get-Process -Id <OwningProcess>` 核实进程归属，不要自动 Stop-Process。记录网关进程最终退出码及端口结果。两项 POSIX 用例跳过不要求在 Windows 伪造 SIGSTOP/SIGTERM 通过。
+
+本轮另新增默认 AppModule 与 OIDC 根模块均不得挂载 `/gateway-lab/tags`、`/gateway-lab/events` 的负向 E2E；新用例须在更新后 HEAD 上通过 `pnpm run test:e2e:server`，并复验 `vp check` 与 `pnpm run docs:check`。真实 PostgreSQL/IdP、工业设备及生产发布仍不在本次本机模拟验收范围。

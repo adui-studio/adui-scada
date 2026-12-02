@@ -3622,3 +3622,9 @@ PR #263 在 A7 23747e9f2c6743d133edfc7348c01a71b248029e 上实际运行哈希一
 ### 2026-12-02 · V0.4 A8 Windows 格式与类型修复候选
 
 维护者同步 25dd78b1 后，冻结安装、初始质量检查、43 项离线测试及 Core 构建通过；ready 在 22 个格式文件处退出 1，随后 vp check --fix 格式化完成但报告双端 TS7016 和两条集合展开 Lint（E-201）。本轮补齐网关代理 d.mts，保留固定回环只读配置与认证头清理；两个集合遍历改为具名 Array.from 快照，通知及关闭语义不变。协作实际局部 TypeScript 两种模块解析通过，原代理和集合语义探针 3/3；不是完整 Vite+。本机格式化尚未推送，须保留改动、快进同步、重新格式化并完成零告警 vp check、完整 ready 及双端实际联调。A8 仍待验收，正式发布固定拒绝。
+
+### 2026-12-02 · V0.4 A8 Windows 集中验收进展
+
+维护者在 Windows 提交并推送格式整理提交 `8d0d6969`（22 文件），`vp check --fix` 后正式 `vp check` 619 文件格式通过、452 文件零警告/Lint/TypeScript 错误；完整 `pnpm run ready` 退出码 0，单元 999/999、网关 65 通过/2 个 Windows 平台跳过/0 失败、服务端 E2E 71/71、文档 102 份，React/Vue/Server 构建通过。随后 `test:gateway:browser` 退出码 0，React 和 Vue 两端实际 SSE、TCP 静默、STALE/采样时间保护、完整快照恢复及卸载释放均通过。React 主 chunk 591.62 kB 有非致命分包建议。Prisma 生成报告 databaseAccessed=false，未执行数据库写入。
+
+A8-01、A8-02、A8-04 已取得 Windows 实际证据；A8-03 服务端及双端端点实际可用，但独立启动/停止和根模块隔离仍需补证；A8-05 等待 Ctrl+C、子进程退出与端口释放；A8-06 真实 PostgreSQL/IdP/工业现场专项未执行；A8-07 11 个关键正式安全路径与 main 保持一致，固定发布拒绝不变。新增默认 AppModule 与 OIDC 根模块对网关实验路由 404 的两项 E2E 回归候选，待本次更新 HEAD 复验。PR #263 保持 Draft。

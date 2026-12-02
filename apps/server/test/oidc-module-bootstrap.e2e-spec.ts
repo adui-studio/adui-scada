@@ -233,4 +233,22 @@ describe("OIDC 根模块与工程 API Guard 启动装配（端到端）", () => 
     expect(reads[1]?.parameters).toEqual([actor.tenantId, "", "", actor.subjectId, 20]);
     expect(reads[1]?.text).toContain("g.permission = 'project:read'");
   });
+
+  it("OIDC 根模块不挂载隔离网关实验 HTTP 与 SSE 接口", async () => {
+    const routes = [
+      ["get", "/gateway-lab/tags"],
+      ["head", "/gateway-lab/events"],
+      ["post", "/gateway-lab/tags"],
+    ] as const;
+
+    for (const [method, path] of routes) {
+      const response =
+        method === "get"
+          ? await request(app.getHttpServer()).get(path)
+          : method === "head"
+            ? await request(app.getHttpServer()).head(path)
+            : await request(app.getHttpServer()).post(path).send({});
+      expect(response.status).toBe(404);
+    }
+  });
 });

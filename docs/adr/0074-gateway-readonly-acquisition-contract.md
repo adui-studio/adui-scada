@@ -144,3 +144,9 @@ A6a 新增 10 项原生用例，与既有 48 项合计 58/58；真实子进程�
 ## 2026-12-02 · A8 第一轮局部实测
 
 在 A7 23747e9f 基线，实际 A6b 原生回归 9/9 和真实 Core/Runtime 子集 TypeScript 严格检查通过；隔离浏览器探针因管理策略拒绝本机导航，未进行 SSE 浏览器联调。前序 58 项保持历史证据，相关 19 个路径 Blob 未变化，完整 67 项仍须在固定工具链执行。A8 未整体完成，正式发布、真实机器身份、可信映射、现场只读策略、生产权限与审计仍保留独立拒绝门禁。详见 [VALIDATION](../VALIDATION.md) 和 [网关发布安全准入评审](../GATEWAY_RELEASE_ADMISSION_REVIEW.md)。
+
+## 2026-12-02 · A8 Windows 完整质量链与双端浏览器实测
+
+维护者在 Windows 的 `8d0d6969` 基线完成 `pnpm run ready`，退出码 0：Vite+ 619 文件格式正确、452 文件零警告错误；单测 999/999、网关原生 65 通过/2 个 Windows 平台跳过、服务端 E2E 71/71、文档 102 份，双端 Web 和 Server 构建通过。React 主 chunk 591.62 kB 仅有非致命分包提示。独立 `test:gateway:browser` 退出 0，React/Vue 真实 SSE、TCP 静默、STALE、采样时间保护、完整快照恢复及卸载通过。A8-04 通过。
+
+A8-03 在测试期间可访问固定 4181 快照和 SSE，但独立进程的 Ctrl+C/子进程退出确认尚无记录；新增默认及 OIDC 根模块不暴露 `/gateway-lab` 路由的 E2E 待复验。A8-05 保留两个 Windows 平台跳过并等待控制台停止和端口回收证据；A8-06 真实数据库、IdP 与工业现场证据未执行。Prisma 代码生成明确 databaseAccessed=false。详见 [VALIDATION](../VALIDATION.md) 与 [网关发布安全准入评审](../GATEWAY_RELEASE_ADMISSION_REVIEW.md)。

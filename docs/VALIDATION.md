@@ -6073,3 +6073,25 @@ A8-01、A8-02 部分实测，A8-04 浏览器环境阻塞，A8-07 部分静态核
 本轮仅补网关代理同名 d.mts，接收器和 HTTP 两处展开改为显式 Array.from 具名快照；保持原代理 MJS、回环门禁、认证头清理、通知成员资格检查、异常隔离及订阅关闭语义。不改依赖、TSConfig、Lint、锁文件、数据库及发布拒绝策略。协作环境重新获取错误复盘全文并审阅相关条目（E-003/006/008/013/038/085/087/169/199 等），未逐段人工复阅全部长文。实际原代理 Blob 6d3ab39b3fbaa13989b032f1678f5803b8b884c9 一致；TypeScript 5.8.3 严格 NodeNext 导入缺声明复现 TS7016、退出 2，加入声明后 NodeNext 与 Bundler 各退出 0（本地结构化类型夹具，不是 Vite 真实依赖）；Node 22.16.0 原代理实测和两个独立集合语义夹具合计 3/3、零失败/跳过、退出 0。新增声明 Blob b6bd8f18dbf92a04550b98db69fd468910bafc5e 与局部实测一致。协作环境仍无固定 Vite+、pnpm 与完整仓库，不能宣告 22 个文件已经在远端完成格式化或正式 Lint 通过。
 
 维护者本机格式化未推送；先保留本机 diff，再仅快进同步远端候选并重新执行实际 vp check --fix，核对格式化差异及 vp check 零错误/警告，再执行完整 ready，记录实际统计和退出码。A8 未整体通过，PR 保持 Draft。
+
+### 2026-12-02 · V0.4 A8 Windows 完整质量链及双端真实浏览器验收（PR #263）
+
+维护者 Windows 在提交 `8d0d6969c9b7f72ed9066bf60f05065829b6575e` 实际运行。PowerShell 7.6.10、pnpm 12.23.0；先 `vp check --fix`，随后以 Git 提交 `8d0d6969` 推送 22 个文件的格式整理（930 insertions / 457 deletions），冻结锁文件安装通过且未修改锁文件。
+
+- `vp check --fix`：619 个文件格式化通过；紧接的正式 `vp check`：452 个受检文件，0 警告、0 Lint 错误、0 TypeScript 错误。
+- `pnpm run ready` 最终退出码 **0**。依赖目录 13 清单/54 Catalog、共享配置 11 个 TSConfig、环境/LF、中文文案 479 文件均通过；离线 Prisma 原生契约及 CLI 测试 37/37、4/4；Core、Web React/Vue、Server、Gateway 类型检查和构建均通过。生成步骤明确报告 `databaseAccessed=false`，本轮未执行数据库迁移、重置或业务写入。
+- Vitest 单元测试 84 文件、999/999；服务端 E2E 7 文件、71/71；文档检查 102 份通过。Docker/OIDC/发布只读等 ready 中配置与原生安全回归均按日志执行通过。
+- 网关原生专项 67 项：65 通过、0 失败、2 项 Windows 平台跳过。两项跳过分别为 POSIX `SIGTERM` 进程信号用例（明确提示 Windows 须做控制台验收）和使用 `SIGSTOP` 暂停子进程的 freshness 用例；不能将其写成 67/67 无跳过。
+- React 与 Vue 构建均成功。React 主 JS chunk 591.62 kB，Vite 给出超过 500 kB 的分包建议；这是非致命构建提示，不影响本次 ready 退出码。
+- 维护者随后执行 `pnpm run test:gateway:browser`，最终退出码 0。脚本实际检查 4182/4183 两端页面及固定 `/gateway-lab/tags` 快照，然后逐端使用 Chromium、真实同源 SSE 与 TCP 故障代理；React 和 Vue 均报告真实 SSE、TCP 静默、采样时间保护、快照恢复及卸载通过。该结果覆盖 A8-04 的自动浏览器专项，不等于人工视觉验收，也不证明 Windows Ctrl+C 清理已完成。
+
+A8 当前边界：
+- A8-01 完整质量链：通过（基线为 `8d0d6969`）。
+- A8-02 单测、网关原生和服务端 E2E：通过，保留两项 Windows 平台跳过。
+- A8-03 独立实验 HTTP/SSE 在浏览器专项期间可用，固定模拟快照和双端数据链通过；另补默认 AppModule 与 OIDC 根模块对 `/gateway-lab` 路由均返回 404 的 E2E 回归候选，待本次新增 E2E 复验。服务启动来源及独立 Ctrl+C/子进程退出、端口释放证据仍待确认。
+- A8-04 React/Vue 真实浏览器 TCP 故障恢复：通过；人工 SVG/Tag 视觉验收未单独提供记录。
+- A8-05 Windows Ctrl+C、子进程退出确认和 4181/4182/4183 端口释放：待维护者实际核验。POSIX 暂停用例按平台跳过保留。
+- A8-06 真实 PostgreSQL、真实 IdP/OIDC 网络、现场机器身份/工业只读及发布安全专项：未执行；ready 中离线/Mock 安全测试不替代真实服务证据。
+- A8-07 11 个关键正式发布/根模块/Runtime/锁文件与 main 的 Git Blob 仍一致；发布与内部回滚固定拒绝，PR 保持 Draft。生产准入不因本机模拟通过而放宽。
+
+本次新增默认根模块和 OIDC 根模块的网关实验路由隔离 E2E 测试定义尚未运行；在更新后的 PR HEAD 上执行 `pnpm run test:e2e:server`、`vp check` 和 `pnpm run docs:check` 复验后，才能关闭该项。A8 尚未整体完成。

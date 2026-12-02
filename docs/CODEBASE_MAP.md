@@ -2333,3 +2333,8 @@ D5b8a 的静态代码检视不等于生产门禁安全评审完成；Issue #126 
 
 - `scripts/gateway-lab-dev-proxy.d.mts`：与现有 MJS 同名的严格类型声明，复用两端 Vite 导入，固定本机代理配置及 ClientRequest 回调。
 - `apps/server/src/gateway-lab/local-gateway-receiver.ts`、`local-gateway-http.ts`：具名集合快照，保持通知和关闭语义；详见 [VALIDATION](VALIDATION.md) 中 A8 Windows 实测与 E-201。
+
+### V0.4 A8 · 网关实验根模块隔离回归
+
+- `apps/server/test/app.e2e-spec.ts`：默认 AppModule 对 `/gateway-lab/tags`、`/gateway-lab/events` 不注册 GET/HEAD/POST 实验入口。
+- `apps/server/test/oidc-module-bootstrap.e2e-spec.ts`：OIDC 业务根模块同样不装配隔离网关实验入口；新增两项 E2E 候选，待 `test:e2e:server` 实际复验。实验服务只由独立 `apps/server/src/gateway-lab/main.ts` 装配 LocalGatewayLabModule 和 LocalGatewayHttp。
