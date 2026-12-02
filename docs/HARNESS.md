@@ -5898,11 +5898,13 @@ bf9ea933 最终文档检查 100 份、退出码 0，维护者明确授权 #262 �
 网关 2 项跳过必须保留：SIGTERM 子进程信号用例提示需实际控制台验收；SIGSTOP 暂停采集 freshness 用例仅适用于非 Windows。双端浏览器专项已逐端真实验证 SSE、TCP 下行静默、STALE、采样时间不刷新、新快照恢复和卸载释放；不是人工视觉验收。独立 NestJS 服务及 React/Vue 开发服务在浏览器测试时已可访问，仍需确认本批进程的启动日志、Ctrl+C 关闭、子进程退出和端口释放。
 
 **剩余 Windows 手工关闭验收**：在本批启动的三个终端分别按 Ctrl+C（不要结束其他服务），然后只读检查：
+
 ```powershell
 $ports = 4181, 4182, 4183
 Get-NetTCPConnection -State Listen -LocalPort $ports -ErrorAction SilentlyContinue |
     Select-Object LocalAddress, LocalPort, OwningProcess
 ```
+
 无输出表示这三个端口当前没有监听；若仍有记录，先用 `Get-Process -Id <OwningProcess>` 核实进程归属，不要自动 Stop-Process。记录网关进程最终退出码及端口结果。两项 POSIX 用例跳过不要求在 Windows 伪造 SIGSTOP/SIGTERM 通过。
 
 本轮另新增默认 AppModule 与 OIDC 根模块均不得挂载 `/gateway-lab/tags`、`/gateway-lab/events` 的负向 E2E；新用例须在更新后 HEAD 上通过 `pnpm run test:e2e:server`，并复验 `vp check` 与 `pnpm run docs:check`。真实 PostgreSQL/IdP、工业设备及生产发布仍不在本次本机模拟验收范围。
