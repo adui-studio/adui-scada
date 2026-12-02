@@ -62,7 +62,11 @@ const scripts = json("package.json").scripts;
 assert.ok(scripts.ready?.includes("pnpm run build:core && vp check"), "质量检查前必须构建 Core");
 // 本地合成网关暂由根目录管理，不增加工作区清单或独立依赖。
 assert.equal(scripts["lab:gateway"], "node apps/gateway/src/main.ts");
-assert.equal(scripts["test:gateway"], "node --test apps/gateway/test/synthetic-gateway.cases.mjs");
+assert.equal(scripts["lab:gateway:continuous"], "node apps/gateway/src/main.ts --continuous");
+assert.equal(
+  scripts["test:gateway"],
+  "node --test apps/gateway/test/synthetic-gateway.cases.mjs apps/gateway/test/scheduled-gateway.cases.mjs",
+);
 assert.equal(scripts["typecheck:gateway"], "tsc -p apps/gateway/tsconfig.json");
 assert.ok(scripts.ready?.includes("pnpm run typecheck:gateway &&"));
 assert.ok(scripts.ready?.includes("pnpm run test:gateway &&"));

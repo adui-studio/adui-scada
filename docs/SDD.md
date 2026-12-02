@@ -1652,3 +1652,7 @@ React/Vue 运行页可显式导入当前或可迁移 Schema 的最大 2 MiB JSON
 ## 2026-12-02 · V0.4 A3 本地合成驱动与独立入口
 
 依 [ADR-0074](adr/0074-gateway-readonly-acquisition-contract.md)，ReadonlyGatewayDriver 暂定义 connect(signal)、read(signal)、close() 异步只读端口；SyntheticGatewayDriver 单次连接/关闭生命周期，取消时不消耗模拟步骤，关闭不可复活。固定四种 Tag 类型：数值、布尔、文本及 BAD/null 未知类型。runSyntheticGateway 顺序连接、读取、经 A2 parseGatewayAcquisitionBatch 校验、等待输出、最终关闭；固定三批，序列 1/2/3，snapshot/delta/delta。CLI 以随机 UUID 实验会话和外层 SIMULATION 模式输出 NDJSON，额外参数拒绝，不接受外部设备、网络地址或配置。输出阻塞、真实取消、重连和长时间资源预算尚待 A4；接收方的 A2 会话验证测试只说明本地契约通过，不证明平台来源认证或正式工业数据。
+
+## 2026-12-02 · V0.4 A4 调度生命周期与失败语义
+
+ScheduledGateway 为一次性本地合成调度实例。每次操作由 bounded 建立独立取消控制器与截止定时器，等待至多一次取消宽限；截止后即使取得成功结果也不再使用，晚到拒绝被处理而非未处理 Promise。仅连接或读取失败/超时且操作已结束、close 成功时消耗重试预算并建立新会话。退避与成功输出后的间隔均可取消；重复 run 拒绝，stop 幂等。返回 GatewayRunResult 分离原操作 code、确认输出数 deliveredBatches、重试数 retries、cleanup 及 quarantined；quarantined 为真时无论原 code 是否 COMPLETED 均不得宣告成功，实际 CLI 退出 1。输出计数不是接收方确认或持久化证明，取消竞争或截断写入不得据此推导实际接收量。具体候选参数与待验收边界见 [ADR-0074](adr/0074-gateway-readonly-acquisition-contract.md)。

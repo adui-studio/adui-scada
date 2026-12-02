@@ -4,7 +4,7 @@ ADui Studio 维护的工业 SCADA / HMI 研发项目。**当前提供本地模�
 
 ## 当前阶段（2026-12-02）
 
-本地模拟 MVP 第一闭环已完成维护者 Windows 验收：完整质量链 1762 项、Studio 浏览器 312 项、UI 32 场景、Tag/Interop/SSE 双端通过，真实 Docker/OIDC 业务联调、跨租户读取隔离、同租户授权与 CAS 201+409、发布只读专项以及双端人工验收 20/20 均通过。最终文档检查 100 份、退出码 0。PR #262 已合并至 MVP 集成分支，PR #198 已获授权合并 main。V0.4 在 Draft PR #263 累计开发 A1 至 A8；A3 新增独立有限合成网关候选，详见 [验收记录](docs/VALIDATION.md)。
+本地模拟 MVP 第一闭环已完成维护者 Windows 验收：完整质量链 1762 项、Studio 浏览器 312 项、UI 32 场景、Tag/Interop/SSE 双端通过，真实 Docker/OIDC 业务联调、跨租户读取隔离、同租户授权与 CAS 201+409、发布只读专项以及双端人工验收 20/20 均通过。最终文档检查 100 份、退出码 0。PR #262 已合并至 MVP 集成分支，PR #198 已获授权合并 main。V0.4 在 Draft PR #263 累计开发 A1 至 A8；A4 新增有界持续合成采集与故障恢复候选，详见 [验收记录](docs/VALIDATION.md)。
 
 数据库采用 PostgreSQL 19 与 Prisma 8 原生契约，当前 Catalog 固定 Prisma CLI 8.0.0-rc.35、PostgreSQL ORM 8.0.0-rc.25，均为预发布版本。旧迁移及兼容实验已停止，已有本机业务库不得重新初始化。正式发布安全门禁仍固定拒绝，真实工业网关、可信采集、持久化历史公开能力、生产准入和正式发布均未完成。
 
@@ -58,11 +58,12 @@ pnpm run dev:vue
 
 ```powershell
 pnpm run lab:gateway
+pnpm run lab:gateway:continuous
 pnpm run test:gateway
 pnpm run typecheck:gateway
 ```
 
-独立进程只向标准输出写入三行带 SIMULATION 外层标记的 JSON（完整快照及两个连续增量），四种固定 Tag 类型，无设备时间或平台认证声明。正常完成后自动退出，不监听端口、不读取设备或业务配置、不访问数据库。根脚本管理此候选，暂不增加工作区清单或锁文件改动；正式 Vite+ 和 Windows 环境待集中验收。参见 [ADR-0074](docs/adr/0074-gateway-readonly-acquisition-contract.md)。
+默认独立进程向标准输出写入三行带 SIMULATION 外层标记的 JSON（完整快照及两个连续增量），正常完成后自动退出。显式持续入口按每次输出确认后间隔一秒继续采样，可用 Ctrl+C 请求停止；真实 Windows 控制台信号验收仍待执行。四种固定 Tag 类型，无设备时间或平台认证声明；连接、读取、输出及关闭有超时门禁，故障重连分配新实验会话，输出不确定不重发。不监听端口、不读取设备或业务配置、不访问数据库；EOF 及截断帧不得视为完整新数据。根脚本管理此候选，暂不增加工作区清单或锁文件改动；正式 Vite+ 和 Windows 环境待集中验收。参见 [ADR-0074](docs/adr/0074-gateway-readonly-acquisition-contract.md)。
 
 NestJS 本地探针：`pnpm run dev:server`，按模板访问 http://127.0.0.1:13001/health。
 

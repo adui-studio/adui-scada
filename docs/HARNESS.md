@@ -5864,3 +5864,7 @@ bf9ea933 最终文档检查 100 份、退出码 0，维护者明确授权 #262 �
 ### 2026-12-02 · V0.4 A3 根目录网关检查入口
 
 根目录新增 `pnpm run lab:gateway`（固定三行模拟 NDJSON 后退出）、`pnpm run test:gateway`（Node 原生 14 项测试，含真实子进程）与 `pnpm run typecheck:gateway`（共享 Node TSConfig）。后两项加入既有 ready，config:check 核对第十一个 TSConfig 消费端及新脚本。暂不新增 workspace manifest 或手写锁文件；保留原生 Node TypeScript 执行方式，无新依赖。Node 22.16.0 局部实际测试 14/14、局部类型/中文检查通过；正式工具链、Windows、完整 ready 集中验收，具体证据见 [VALIDATION](VALIDATION.md)。A4 再补足持续运行、真实故障、资源释放和超时门禁。
+
+### 2026-12-02 · V0.4 A4 网关调度专项
+
+`pnpm run lab:gateway` 保留三批默认诊断；`pnpm run lab:gateway:continuous` 显式持续合成采集，Ctrl+C 请求停止（Windows 控制台待实机）。`pnpm run test:gateway` 串联两份 Node 测试定义，原 14 项及新增 17 项；既有 ready 调用该入口及 typecheck:gateway，config:check 同步核验。Linux Node 22.16.0 实际 31/31、无跳过，含真实 SIGTERM；Windows 自动用例明确跳过该 POSIX 信号路径，须另做实际 Ctrl+C 验收。Linux 另执行实际饱和及关闭管道探针，均退出 1。固定工具链、完整 ready、真实协议与后续 A5/A6 业务联调均待验收。详见 [VALIDATION](VALIDATION.md)。

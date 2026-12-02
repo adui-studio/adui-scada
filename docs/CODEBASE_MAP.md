@@ -2284,3 +2284,12 @@ D5b8a 的静态代码检视不等于生产门禁安全评审完成；Issue #126 
 - 根 `package.json`、`scripts/check-shared-config.mjs`：新增 lab:gateway/test:gateway/typecheck:gateway，后两项纳入 ready，纳入共享配置检查。
 
 见 [ADR-0074](adr/0074-gateway-readonly-acquisition-contract.md)。本地合成进程不是常驻生产网关；没有网络监听、设备连接、真实机器身份、数据库或 UI 变更。
+
+### V0.4 A4 · 有界合成调度及故障回归
+
+- `apps/gateway/src/scheduled-gateway.ts`：一次性调度、每操作截止与宽限、串行采集、A2 固定映射门禁、新会话快照、有界重连、关闭与隔离诊断。
+- `apps/gateway/src/main.ts`：有限默认入口及唯一可选持续参数、异步文件描述符输出、信号停止、有界隔离退出。
+- `apps/gateway/test/scheduled-gateway.cases.mjs`：新增 17 项 Node 原生调度/故障/实际持续子进程回归；原 A3 14 项保留。
+- 根 `package.json` 和 `scripts/check-shared-config.mjs`：新增持续入口、统一两份网关测试，既有 ready 链无需新增重复步骤。
+
+仍由根目录管理，无工作区清单/锁文件/依赖变更。见 [ADR-0074](adr/0074-gateway-readonly-acquisition-contract.md)。

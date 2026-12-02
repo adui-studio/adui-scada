@@ -5995,3 +5995,17 @@ GitHub 直连在协作容器 DNS 失败，无 pnpm、Vite+ 与 Oxfmt 项目环�
 - 根脚本仅新增三个入口并将 typecheck:gateway、test:gateway 接入 ready；静态 JSON/脚本锚点与变更文档链接检查。完整共享配置、依赖、格式、Lint、文档和正式质量链仍待验收。
 
 当前 CLI 固定有限采样，输出写入可能阻塞，真实背压超时、信号退出、持续调度及断线恢复属于 A4；实际传输字节上限、可信机器登记、平台投影和生产准入尚未实现。协作容器无法直连 GitHub、缺少固定 pnpm、Vite+、Oxfmt，不冒称正式验收通过。
+
+### 2026-12-02 · V0.4 A4 局部验证（PR #263）
+
+基于 A3 c7473608a23da1b434c5ebe5263b759d98245870，重新获取 AI_MISTAKES 全文并筛查异步取消、资源重入、超时、错误保留、Node 进程、中文/格式、工具链和证据边界条目，读取实际 A3 源码、测试、根脚本、共享配置及 ADR-0074。A4 新增一次性有界合成调度，重连预算固定总数；只有旧连接/读取操作结束且驱动关闭成功才允许重连，迟到结果不输出；输出失败/超时及非法批次不重试，未释放资源要求隔离退出。CLI 默认仍三批，显式持续模式每次确认输出后间隔 1000ms。所有预设均为本地实验参数，不是生产 SLA。
+
+实际验证于隔离协作目录，Node 22.16.0：
+
+- `node --experimental-strip-types --disable-warning=ExperimentalWarning --test apps/gateway/test/*.cases.mjs`：31/31，退出码 0，无跳过（原 A3 14 项与新增 A4 17 项），含实际独立进程持续输出四批后 SIGTERM 正常退出、原有限入口及重启。覆盖可取消超时、迟到拒绝、不合作读取、重连前关闭、退避停止、输出挂起、关闭失败/超时、固定映射及启动/停止边界。真实信号用例 Windows 明确跳过，仍须实际控制台验证。
+- Linux 真实管道探针：预填满 65536 字节的 OS stdout 管道并保持读取端不消费，进程退出 1（约 0.211 秒），固定诊断 OUTPUT_FAILED，预填充内容完全不变；关闭读取端的真实管道同样退出 1、OUTPUT_FAILED。首次探针错误地只预期 OUTPUT_TIMEOUT，实际非阻塞写入立即失败；随后按不允许成功/重发的语义复验两种真实故障，均通过。该结果不证明 OS 写入必定等待超时，模拟挂起测试独立覆盖截止及隔离。
+- TypeScript 5.8.3、@types/node 25.1.0 局部严格检查（ES2023、NodeNext、verbatimModuleSyntax、erasableSyntaxOnly、noEmit、noUnusedLocals/Parameters、noFallthroughCasesInSwitch）退出码 0；原仓库中文文案检查器扫描隔离夹具 15 个文件通过；新增 Node 测试语法检查通过。非正式固定工具链或全仓检查。
+- 已执行文件与远端候选 Blob 完全一致：main.ts ad91ef6d7c95c471384d7467178c0d583e7af1b1；scheduled-gateway.ts b212c1570768f9d6bf24f9d9e7d61eeb8063f836；scheduled-gateway.cases.mjs 8cbe72c2a7e330ed71ec2ae841b0794a3163279c。保留 A3 驱动、有限测试辅助函数、原测试及 A2 Core。
+- 根脚本新增 lab:gateway:continuous、test:gateway 扩展两份测试；ready 原命令不变，config:check 同步约束。静态文档链接和 ADR/LF/需求编号另行核对。
+
+当前计数为已确认输出而非服务端接收/持久化，未确认输出或进程退出可能留下截断帧；接收方须丢弃并处理 EOF，A5 尚未实现。Node 事件循环中的超时无法强制中断阻塞 JavaScript；真实协议库及外部监督进程、Windows 控制台、正式 Node 24.18.0/pnpm 12.23.0/TypeScript 6/Vite+、完整 ready 及现场安全证据仍待对应验收。不修改生产权限、业务数据或正式发布固定拒绝。
