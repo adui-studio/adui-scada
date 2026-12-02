@@ -12,6 +12,7 @@ const expected = new Map([
   ["apps/web-vue/tsconfig.app.json", "@adui/tsconfig/vue"],
   ["apps/web-vue/tsconfig.node.json", "@adui/tsconfig/vue-node"],
   ["apps/server/tsconfig.json", "@adui/tsconfig/nest"],
+  ["apps/gateway/tsconfig.json", "@adui/tsconfig/node"],
   ["packages/core/tsconfig.json", "@adui/tsconfig/core"],
   ["packages/api-client/tsconfig.json", "@adui/tsconfig/browser"],
   ["packages/draft-storage/tsconfig.json", "@adui/tsconfig/browser"],
@@ -59,6 +60,30 @@ assert.equal(coreBuildConfig.compilerOptions?.rewriteRelativeImportExtensions, t
 assert.equal(coreBuildConfig.compilerOptions?.noEmit, false);
 const scripts = json("package.json").scripts;
 assert.ok(scripts.ready?.includes("pnpm run build:core && vp check"), "质量检查前必须构建 Core");
+// 本地合成网关暂由根目录管理，不增加工作区清单或独立依赖。
+assert.equal(scripts["lab:gateway"], "node apps/gateway/src/main.ts");
+assert.equal(scripts["lab:gateway:continuous"], "node apps/gateway/src/main.ts --continuous");
+assert.equal(
+  scripts["lab:gateway:receiver"],
+  "pnpm run build:core && node apps/server/scripts/lab-gateway-receiver.mjs",
+);
+assert.equal(
+  scripts["lab:gateway:sse"],
+  "pnpm run build:server && node apps/server/dist/gateway-lab/main.js --local-gateway-lab",
+);
+assert.equal(
+  scripts["test:gateway"],
+  "pnpm run build:core && node --test apps/gateway/test/synthetic-gateway.cases.mjs apps/gateway/test/scheduled-gateway.cases.mjs apps/server/test/gateway-lab-receiver.cases.mjs apps/server/test/gateway-lab-supervisor.cases.mjs packages/runtime/test/gateway-lab-runtime.cases.mjs",
+);
+assert.equal(scripts["lab:gateway:react"], "vp -C apps/web-react dev --mode gateway-lab");
+assert.equal(scripts["lab:gateway:vue"], "vp -C apps/web-vue dev --mode gateway-lab");
+assert.equal(
+  scripts["test:gateway:browser"],
+  "node scripts/test-runtime-sse-browser.mjs --gateway-lab",
+);
+assert.equal(scripts["typecheck:gateway"], "tsc -p apps/gateway/tsconfig.json");
+assert.ok(scripts.ready?.includes("pnpm run typecheck:gateway &&"));
+assert.ok(scripts.ready?.includes("pnpm run test:gateway &&"));
 for (const name of ["build", "typecheck", "start:dev"]) {
   assert.ok(
     json("apps/server/package.json").scripts?.[name]?.includes(

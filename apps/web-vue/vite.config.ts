@@ -3,11 +3,21 @@ import vue from "@vitejs/plugin-vue";
 import { defineConfig, lazyPlugins, loadEnv } from "vite-plus";
 import { fileURLToPath } from "node:url";
 import { resolveLoopbackOidcHttpsProxy } from "../../scripts/oidc-https-dev-proxy.mjs";
+import { resolveGatewayLabDev } from "../../scripts/gateway-lab-dev-proxy.mjs";
 
 // 两套 Web 均读取仓库根目录唯一的 .env，不受 vp -C 工作目录影响。
 const envDir = fileURLToPath(new URL("../../", import.meta.url));
 
-export default defineConfig(({ mode, command }) => {
+export default defineConfig(({ mode, command, isPreview }) => {
+  const gatewayLab = resolveGatewayLabDev(mode, command, isPreview, process.env.NODE_ENV, "vue");
+  if (gatewayLab) {
+    return {
+      envDir,
+      plugins: lazyPlugins(() => [vue(), tailwindcss()]),
+      server: gatewayLab,
+    };
+  }
+
   // SCADA_* 仅用于服务端配置；Vite 只向浏览器公开 VITE_* 变量。
   const env = loadEnv(mode, envDir, "SCADA_");
   const host = env.SCADA_WEB_HOST || "127.0.0.1";

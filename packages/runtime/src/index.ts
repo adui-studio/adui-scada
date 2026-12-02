@@ -74,3 +74,11 @@ export {
   simulationTrendPaths,
 } from "./local-project-simulation.ts";
 export type { LocalProjectSimulationSource } from "./local-project-simulation.ts";
+
+export {
+  GatewayLabRuntime,
+  GATEWAY_LAB_STATUS_LABELS,
+  initialGatewayLabState,
+} from "./gateway-lab-runtime.ts";
+export type { GatewayLabState } from "./gateway-lab-runtime.ts";
+export { createGatewayLabDocument } from "./gateway-lab-document.ts";

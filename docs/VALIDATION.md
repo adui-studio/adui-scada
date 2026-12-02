@@ -5961,3 +5961,189 @@ PR #262 最终阶段审阅基于 ee2bc59a：目标 feat/mvp-first-integration（
 维护者 fast-forward ee2bc59a..bf9ea933，执行 pnpm run docs:check，实际 100 份 Markdown 检查通过，明确打印“最终文档检查退出码：0”，随后明确同意合并。GitHub 先核对 PR #262 指派 adui-dev、head bf9ea933、目标 feat/mvp-first-integration 及 base d8363fb4（behind 0），解除 Draft 后以 expected head 约束执行 Merge commit；返回 merged=true，合并提交 4eac6f4afd57eea935639977433b4de5274094ba，目标分支回读一致。其 tree 与 bf9ea933 一致；对比实测 b687fe46 仅六份文档变化。既有自动化与人工证据不重复执行。
 
 已定位现有 #198，目标 main（4aabaa8a49e944daa3fe3c4232edc3f22cc7dd0c），审阅时 212 个提交、391 个文件、ahead 212/behind 0；GitHub 回读可合并，暂无远端状态/Check Runs 或审阅线程。此为关键阶段及配置审阅，不是对全部差异逐行独立安全审计。相较已验收代码未发现新代码漂移。本轮更新当前阶段、端口及 Docker 操作说明等文档，不修改代码、权限和运行环境。新的文档变更须按实际 docs:check 验证；不写为已通过。预发布 Prisma、可变 latest 镜像、未选定项目许可证、远端 CI 缺失及既有生产安全事项均须保留，不宣称正式发布或生产资格。
+
+### 2026-12-02 · #198 合并 main 与 V0.4 A1 设计候选
+
+维护者提交最终主分支集成文档检查日志：同步至 9e9917dd 后 100 份 Markdown 通过，明确退出码 0，并授权 #198 合并 main。GitHub 核对 head、base、可合并状态和 adui-dev 指派后完成 Merge commit 19671051cad40e33588d88f6d6eff0e5c6f9668b；回读 merged=true，比较 9e9917dd 至该合并提交无文件差异。后续维护者提交 1de3108c 仅调整本文件人工验收表格格式，作为 V0.4 A1 基线。此前 1762 项测试和双端人工 20/20 仅为已验收 MVP 的证据，不重复计数为 V0.4 结果。
+
+A1 提交 [ADR-0074](adr/0074-gateway-readonly-acquisition-contract.md) 及相关阶段文档，复核实际 TagStore 质量序列、Core 类型/历史、Runtime 数据源与现有发布安全门禁。没有业务代码、配置、依赖或数据库改动。协作容器无法解析 GitHub 主机且无项目 pnpm 工具链；本批通过 GitHub 文件树进行变更文档链接、ADR 状态和需求编号的局部静态核对，不代表完整 docs:check 或 Vite+ 检查。真实网关、A2 至 A8 自动化及运行验收均待后续实施；不放宽发布门禁，不执行设备操作。
+
+### 2026-12-02 · V0.4 A2 局部验证（PR #263）
+
+基于 A1 fc4ee7d52bcb7d022f3a7dc9615ee876f4f2fbd2，读取完整 AI_MISTAKES 文档并筛查相关约束，重点核对 E-003、E-006、E-013、E-038、E-085 至 E-102、E-129、E-133、E-169 与 E-199；以现有 TagDefinitionCatalog、TagStore、Core ES2022 无 DOM 配置和 vite-plus/test 规范为准。新增源码、测试的 Git Blob SHA 与协作容器中执行文件完全一致，分别为 3faa28aacdc2c57c60c78899806bcd27889adf04、3543ff47290f8f055fd38894e3a5b7657e9c1528。依赖的原仓库 Tag 定义与 TagStore 源码也核对 Git Blob SHA 73789f9c765bd971244e9f5ba947ca2cb61fcb24、78e22557523275fecb9e6172cc6b02230c60c58b。
+
+实际局部验证：
+
+- Node 22.16.0，临时隔离目录通过 node --experimental-strip-types --test 执行原 gateway-acquisition.test.ts；只在临时 node_modules 中提供基于 Node 内置 test/assert 的最小 vite-plus/test 适配，未修改实际生产或测试源码。27/27 通过，退出码 0，无跳过。此为相同测试定义的局部运行，不是正式 Vitest。
+- TypeScript 5.8.3，实际 Core 新文件及原依赖以 strict、ES2022 lib、NodeNext、noUnusedLocals/Parameters、noFallthroughCasesInSwitch、erasableSyntaxOnly 与 noEmit 检查，退出码 0；测试文件使用临时适配类型声明亦通过，不代表仓库固定 TypeScript 6/Vite+ 全量类型检查。
+- 原仓库 check-chinese-messages.mjs（Blob 3b0b0a862ca3b15018d8fbd04cbb8f1eceb99cd9）在隔离目录扫描新增源码/测试和两份原依赖，根必需文件以空占位构成局部夹具，退出码 0；不登记全仓 messages:check 通过。
+- 变更文档相对链接、ADR 编号及状态、需求编号唯一性和 LF 局部静态核对；不登记完整 docs:check 通过。
+
+GitHub 直连在协作容器 DNS 失败，无 pnpm、Vite+ 与 Oxfmt 项目环境。正式 vp check（含格式、Lint、类型）、vp test run packages/core/test/gateway-acquisition.test.ts、完整 messages:check、docs:check 和 ready 待阶段集中执行。现有业务代码仅新增 Core 模块和导出，无网关进程、生产接口、数据持久化、真实工业协议、机器身份认证或发布安全门禁变更。本批 27 项局部测试不能代替真实双端、网络或工业安全验收。
+
+### 2026-12-02 · V0.4 A3 局部验证（PR #263）
+
+基于 A2 ce2ce47ef70b376a70c2d52f7ba2261bc1772488，重新获取 AI_MISTAKES 全文并筛查 E-003、E-006、E-013 至 E-015、E-022、E-038、E-085 至 E-102、E-133、E-138、E-169、E-186、E-199 等相关约束；读取实际根脚本、pnpm workspace、共享 TSConfig、配置检查、现有本地报警 Lab 与 ADR-0074。新增独立有限合成进程，不启动网络或真实设备，不读取用户业务配置，不新增第三方依赖、工作区清单或锁文件。
+
+实测于隔离协作目录，Node 22.16.0：
+
+- `node --experimental-strip-types --disable-warning=ExperimentalWarning --test apps/gateway/test/synthetic-gateway.cases.mjs`：原生 Node 14/14、退出码 0、无跳过，不使用 Vitest 适配。测试实际启动四次独立子进程，其中三次正常输出三批后退出，另一次额外参数拒绝且无采样。重启随机会话不同、旧会话报文拒绝；不代表真实机器认证。
+- 直接运行 main.ts 实际输出三行 SIMULATION NDJSON，序列 1/2/3、snapshot/delta/delta；数值 40/42/44，布尔与文本交替，未知类型 BAD/null，源时间 null。每批通过 A2 契约校验，不写入业务数据。
+- TypeScript 5.8.3 与容器已有 @types/node 25.1.0，使用与共享 Node 配置对应的 strict、ES2023、NodeNext、verbatimModuleSyntax、erasableSyntaxOnly、noEmit 与未使用项检查，实际入口及传递依赖通过，退出码 0。与仓库固定 TypeScript 6.0.3/Node 类型版本不同，不代表正式 typecheck:gateway 通过。
+- 原仓库中文文案检查器在隔离夹具扫描 13 个自有代码或配置文件，退出码 0；部分根文件为空占位，未运行全仓 messages:check。测试文件 node --check 退出码 0。
+- 本地文件及远端候选 Blob SHA 对照：main.ts 06325e16ae03ded6cdf82e29f34c916157931a9f；synthetic-driver.ts c6f8a748d329e43a8ee5b8ecc923ce81f28d0362；synthetic-gateway.ts 98a0dc22c4ec1f79ad22ab0c85cfb1ae74e29478；tsconfig.json 3fbb5667a002278d7e4435db1b31da370e7b76a9；synthetic-gateway.cases.mjs 60a054a05b6993871d2abbb7c8003a5970deae72。A2 Core 三个依赖 Blob 与前批一致。
+- 根脚本仅新增三个入口并将 typecheck:gateway、test:gateway 接入 ready；静态 JSON/脚本锚点与变更文档链接检查。完整共享配置、依赖、格式、Lint、文档和正式质量链仍待验收。
+
+当前 CLI 固定有限采样，输出写入可能阻塞，真实背压超时、信号退出、持续调度及断线恢复属于 A4；实际传输字节上限、可信机器登记、平台投影和生产准入尚未实现。协作容器无法直连 GitHub、缺少固定 pnpm、Vite+、Oxfmt，不冒称正式验收通过。
+
+### 2026-12-02 · V0.4 A4 局部验证（PR #263）
+
+基于 A3 c7473608a23da1b434c5ebe5263b759d98245870，重新获取 AI_MISTAKES 全文并筛查异步取消、资源重入、超时、错误保留、Node 进程、中文/格式、工具链和证据边界条目，读取实际 A3 源码、测试、根脚本、共享配置及 ADR-0074。A4 新增一次性有界合成调度，重连预算固定总数；只有旧连接/读取操作结束且驱动关闭成功才允许重连，迟到结果不输出；输出失败/超时及非法批次不重试，未释放资源要求隔离退出。CLI 默认仍三批，显式持续模式每次确认输出后间隔 1000ms。所有预设均为本地实验参数，不是生产 SLA。
+
+实际验证于隔离协作目录，Node 22.16.0：
+
+- `node --experimental-strip-types --disable-warning=ExperimentalWarning --test apps/gateway/test/*.cases.mjs`：31/31，退出码 0，无跳过（原 A3 14 项与新增 A4 17 项），含实际独立进程持续输出四批后 SIGTERM 正常退出、原有限入口及重启。覆盖可取消超时、迟到拒绝、不合作读取、重连前关闭、退避停止、输出挂起、关闭失败/超时、固定映射及启动/停止边界。真实信号用例 Windows 明确跳过，仍须实际控制台验证。
+- Linux 真实管道探针：预填满 65536 字节的 OS stdout 管道并保持读取端不消费，进程退出 1（约 0.211 秒），固定诊断 OUTPUT_FAILED，预填充内容完全不变；关闭读取端的真实管道同样退出 1、OUTPUT_FAILED。首次探针错误地只预期 OUTPUT_TIMEOUT，实际非阻塞写入立即失败；随后按不允许成功/重发的语义复验两种真实故障，均通过。该结果不证明 OS 写入必定等待超时，模拟挂起测试独立覆盖截止及隔离。
+- TypeScript 5.8.3、@types/node 25.1.0 局部严格检查（ES2023、NodeNext、verbatimModuleSyntax、erasableSyntaxOnly、noEmit、noUnusedLocals/Parameters、noFallthroughCasesInSwitch）退出码 0；原仓库中文文案检查器扫描隔离夹具 15 个文件通过；新增 Node 测试语法检查通过。非正式固定工具链或全仓检查。
+- 已执行文件与远端候选 Blob 完全一致：main.ts ad91ef6d7c95c471384d7467178c0d583e7af1b1；scheduled-gateway.ts b212c1570768f9d6bf24f9d9e7d61eeb8063f836；scheduled-gateway.cases.mjs 8cbe72c2a7e330ed71ec2ae841b0794a3163279c。保留 A3 驱动、有限测试辅助函数、原测试及 A2 Core。
+- 根脚本新增 lab:gateway:continuous、test:gateway 扩展两份测试；ready 原命令不变，config:check 同步约束。静态文档链接和 ADR/LF/需求编号另行核对。
+
+当前计数为已确认输出而非服务端接收/持久化，未确认输出或进程退出可能留下截断帧；接收方须丢弃并处理 EOF，A5 尚未实现。Node 事件循环中的超时无法强制中断阻塞 JavaScript；真实协议库及外部监督进程、Windows 控制台、正式 Node 24.18.0/pnpm 12.23.0/TypeScript 6/Vite+、完整 ready 及现场安全证据仍待对应验收。不修改生产权限、业务数据或正式发布固定拒绝。
+
+### 2026-12-02 · V0.4 A5 局部验证（PR #263）
+
+基于 A4 7d5a07f47c17d22061f7bf8aa42af1dd90c7dacb，重新获取 AI_MISTAKES.md 全文并筛查相关错误条目，结合 ADR-0074、现有 NestJS 配置、Core TagStore、A2 会话门禁、A4 子进程输出契约和共享脚本实现本机接收候选。选择固定子进程私有 stdout 而非公开采集路由；实验作用域和 SIMULATION 均不作为正式认证证据。
+
+隔离协作目录实测：
+
+- Node 22.16.0 原生 Node 三份网关/接收测试合计 48/48，退出码 0、无跳过：原 A3 14 项、A4 17 项、新增 A5 17 项。包含分片及中文多字节、单批原始字节限制、非法 UTF-8/JSON/重复键、固定作用域、新旧管道及会话、重放/序列缺口、平台序列不复用、超时及倒退时钟、冻结通知、订阅异常/重入/上限与真实子进程接收。测试的是本机隔离候选，不是生产 ACL、机器认证、真实工业网络或 NestJS HTTP。
+- 实际有限子进程 CLI 输出三批；接收端观察 snapshot/delta/delta，液位最终 44，EOF 使三个正常 Tag 为 STALE，未知类型 BAD/null；三份实际采样与派生失效的序列、接收时间和 lastSampleAt 分离。实际来源明确 SIMULATION，machineIdentityAuthenticated=false。
+- TypeScript 5.8.3、@types/node 25.1.0，以实际 A2 和 TagStore 相关源码、A5 共享目录、临时 Core 局部编译产物及实际接收器/网关源码执行严格类型检查通过；首次手工编译验证命令遗漏相应 TS 扩展名配置，补齐 allowImportingTsExtensions 后通过，不修改生产配置。未执行仓库完整 Core 构建或正式 Node 24.18.0/pnpm 12.23.0/TypeScript 6/Vite+。
+- 仓库原中文文案检查器在隔离夹具中检查 22 个自有代码或配置文件通过；新增两个 MJS 文件语法检查通过。隔离 NestJS module 及 spec 已编写但依赖不可用，装配、销毁测试与正式 NestJS 编译未执行。
+- 本地实际文件与远端候选 Blob 核对：gateway-lab-catalog.ts f789941fece8bef3d719d496b4ecff2bcad66c16；synthetic-driver.ts 50374a755cd51678d4f159ba51c1de35b9db1d6a；local-gateway-receiver.ts 0191213700d756a69e2bf066447806203ecf3cdf；lab-gateway-receiver.mjs 7331c6d073b41fe88080718b88e5ca109cbf8ecf；gateway-lab-receiver.cases.mjs 0a65546d3a4dda05fc137aec1ca1e5ed9152e70d。未执行的 Nest 模块及 spec Blob 分别为 12f36cbc0b7f20312c27c72d8f1304cfc5b91345、5fcd463beae10f4a01c1fb6ba9db066ed396803c。
+- 根脚本、Core 根导出及共享检查按实际仓库入口更新；ready 原命令不变。实际根工具链与完整 docs:check 尚未运行。
+
+A5 不新增公开路由、不连接设备、不继承业务凭据、不访问数据库、不启动生产服务，不改变已有 AppModule 或发布安全门禁。当前 freshness 没有独立后台定时器，持续监督、周期失效、SSE 与双端订阅属于 A6；真实身份、工程 ACL、Windows、正式工具链及完整生产证据另行验收。
+
+### 2026-12-02 · V0.4 A6a 局部验证（PR #263）
+
+基于 A5 c8026b8f67876fb3cd6899ab42519526b9054f31，重新获取 AI_MISTAKES.md 并检索过程监督、SSE、关闭、背压及质量相关经验，核对现有 NestJS HTTP 安全策略、隔离模块、Core 作用域、网关 CLI 与共享配置。A6 拆分服务端 A6a 与后续双端 A6b；本批固定实验服务仅回环，不连接正式业务环境。
+
+- 隔离协作目录实际 Node 22.16.0 执行四份原生测试共 58/58、退出码 0、无跳过（A3 14 + A4 17 + A5 17 + A6a 10）。新增十项覆盖实际 SIGKILL 后先失效再重启、平台序列递增、实际 SIGSTOP/SIGCONT 在无客户端读取时自动过期及恢复、短命进程固定重启预算、退避停止与启动前停止、同步订阅停止不重入、两条真实回环 SSE 一致、HTTP 主机/跨站/方法/请求体/路径拒绝、16 路容量及释放、同步首帧背压、未确认退出禁止重启。最后两项分别使用故障夹具，不声称真实 TCP 饱和或不可杀死进程。
+- 真实子进程正常停止的单独探针观察液位 42、GOOD、sequence=2，停止后为 STALE、sequence=3，lastSampleAt 不变；实际重启和双 SSE 另有回归。原生 HTTP 测试直接装配 LocalGatewayHttp，不是 NestJS 或双浏览器测试。
+- TypeScript 5.8.3 与容器 Node 类型，使用实际 Core 相关源码子集及局部编译产物检查接收器、监督器与 HTTP 类通过；原中文检查器隔离目录 26 个自有代码/配置文件通过；新增 MJS 语法通过。未运行正式 Core 完整构建、NestJS 入口类型检查/装配、Vite+、Windows 或完整 ready。
+- 实测文件 Git Blob：gateway-lab-catalog.ts a69f19060c64effeadf9e03b3db0324ba66cade6、local-gateway-receiver.ts d38051997e4b524e7c6393b6932aa2b21b123c49、local-gateway-supervisor.ts 9fc56ca9885154da2d32638c2bf74853c8fa30f8、local-gateway-http.ts 7bc2d26b46a45e957e40847af2bc79858d037103、gateway-lab-supervisor.cases.mjs 94be0e53f5cee13e486a5bf001b40631d9613740；未执行的 NestJS 独立入口候选 54d596e3ab2574715b1e3d1a409d767821d5d5e2。根脚本/共享配置按原入口接线，正式工具链尚待执行。
+
+A6a 阶段结束仍不宣告 A6 整体完成。Windows POSIX 暂停用例明确跳过；实际 Windows 停止确认、NestJS 启动与关闭、共享 Runtime、React/Vue 浏览器、生产认证及现场网络须独立验收。没有修改默认 AppModule、业务数据库或正式发布拒绝策略。
+
+### 2026-12-02 · V0.4 A6b 候选验证（PR #263）
+
+基于 A6a 6655e1e93287be418577e4f7878e299fd80883c6；重新获取 AGENTS.md 和 AI_MISTAKES.md，重点核对 E-002/003/006/007/008/014/022/031/038/085/087/088/089/091/093/095/099–103/128/131/133/165/169/199/200。错误复盘文档体积超出单次输出预算，完整文件已获取，但未逐段完整审阅，不能声称完成全文人工审阅。
+
+- 协作环境 Node 22.16.0 实际运行与 GitHub Blob 6d3ab39b3fbaa13989b032f1678f5803b8b884c9 一致的代理源码：node --check 退出 0，独立 Node assert 探针核验默认关闭、生产/构建/预览拒绝、固定回环端口、固定路径、禁用跨域/WebSocket 与凭据头移除，退出 0。这是代理函数和回调夹具验证，不代表实际 Vite 代理或网络已经验收。
+- 本批九项原生回归定义覆盖固定工程、空/完整快照、平台连续重启快照、STALE 与采样时间、重连水位、非法来源与序列、自动过期、同步首帧关闭及代理门禁；当前未执行完整测试文件。前序 A6a 的 58/58 仍是旧批次证据。
+- 新增真实 Chromium/CDP 双端逐一 TCP 静默专项候选，尚未运行。不能将浏览器脚本存在视为通过。GitHub 直接克隆 DNS 失败，固定 pnpm/Vite+、正式 TypeScript、Windows、NestJS 装配、完整 ready、正式文档与中文检查均待实机。
+- 无依赖、锁文件、数据库、现场设备、机器认证、业务 ACL 或正式发布门禁变更。PR 保持 Draft，A6 未整体通过，A7/A8 尚待执行。
+
+### 2026-12-02 · V0.4 A7 发布安全准入评审（PR #263）
+
+基于 A6b 6c14151f04f2a8ac61c00c87fd59953c32b714c1；重新读取 AGENTS.md、获取 AI_MISTAKES.md 全文并重点审阅 E-038/047/085/087–089/091/093/095/099–102/139/157/163–165/169/183/197–200。全文体积超过单次输出预算，未逐段完整审阅；A7 按 ADR-0074 仅修改文档，不修改代码、测试、配置或锁文件。
+
+- 完整非截断 Git tree 比对 main 1de3108c91302ee91db6b344594aa78fef17d901，累计 47 个变化路径；默认 AppModule、正式 main、工程控制器/过滤器、发布门禁、原生发布仓储、工程 Guard、PublishedRuntime/视图、Core 预检、pnpm 锁文件共 11 个关键文件 Blob 一致。未发现非 gateway-lab 既有服务端源码、数据库 Schema/部署/compose 及正式发布、报警、历史相关核心文件变更。
+- 真实协作容器 Node 22.16.0：复制 project-release-safety-gate.ts，git hash-object 等于远端 Blob beae664dac4c68871fb63efcb0203cd59fd71dc3；临时预检夹具模拟通过、失败和抛错，实际 node --experimental-strip-types --test 执行 7/7、失败/跳过 0、退出码 0。覆盖静态工程、预检失败、异常脱敏、缺失上下文/工程不符、隐藏规则及未知绑定、破损目录和 getter、伪造放行字段；检查固定异常、冻结阻塞、脱敏与未修改静态工程。临时探针不提交，不计入 67 项网关或正式 Vitest 统计；不是实际 Core、NestJS、PostgreSQL 测试。
+- 源码核对新发布与内部回滚调用 switchRelease，固定 gate 先于事件 INSERT/指针 UPDATE；既有合法历史幂等回执在当前授权和请求语义核对后返回，零新写入。既有仓储与 HTTP 测试定义分别覆盖拒绝零 DML 与固定 503/no-store；未重新执行正式测试。A6a 前序 58/58 和 A6b 局部证据范围不变。
+- 新增 [网关发布安全准入评审](GATEWAY_RELEASE_ADMISSION_REVIEW.md)，记录 11 个生产证据缺口、7 组 A8 验收门禁及新增实验路由隔离的待实测项。当前 git ls-remote DNS 失败，容器无 pnpm/Vite+，未运行全仓检查、正式 Windows、NestJS、浏览器及真实业务/工业专项。正式发布和回滚新状态切换继续固定拒绝，不操作数据库、授权、设备或部署。A7 是评审交付，不是生产安全通过，A8 尚待执行。
+
+### 2026-12-02 · V0.4 A8 第一轮集中验收（部分实测，PR #263）
+
+验收基线 23747e9f2c6743d133edfc7348c01a71b248029e。协作容器无法解析 github.com（git ls-remote 退出码 128），仅有 Node 22.16.0 和 TypeScript 5.8.3，未取得仓库固定 Node 24.18.0、pnpm/Vite+ 及完整依赖；本次没有新增代码、测试、配置、依赖或数据库操作。
+
+- 从该 HEAD 取回实际 Core document.ts、gateway-lab-catalog.ts、tag-definition.ts、tag-store.ts，Runtime gateway-lab-document.ts、gateway-lab-runtime.ts、tag-source.ts，gateway-lab-runtime.cases.mjs 和 gateway-lab-dev-proxy.mjs，共九份源码/测试；逐一 git hash-object 与该 HEAD 的 Blob 比对一致。仅在临时目录用最小包入口直接重导出上述真实 Core 源码，不替换 Core 校验逻辑、不改测试文件。实际执行 `node --experimental-strip-types --test packages/runtime/test/gateway-lab-runtime.cases.mjs`，9/9 通过、失败 0、跳过 0、退出码 0。覆盖固定工程、空快照、连续序列、质量/采样时间、重连、伪造来源和非法字段、自动过期、同步失败清理及代理配置。该运行不是完整工作区 Core 构建、pnpm run test:gateway 或 Vitest。
+- 对上述真实 TypeScript Core/Runtime 子集执行 tsc 5.8.3 strict/noEmit、ES2023、Bundler、DOM、verbatimModuleSyntax、noUnusedLocals/noUnusedParameters/noFallthroughCasesInSwitch，退出码 0；另实际转译同一子集供隔离浏览器探针加载。正式 TypeScript 版本、Vite+、React/Vue 和 NestJS 编译未执行。
+- 实际启动 Chromium 144.0.7559.96 的隔离浏览器探针，使用上述 Runtime 转译产物、真实本机 HTTP/SSE 夹具及哈希一致的仓库 sse-fault-proxy.mjs（2aba7c25f89e87127cdb9e177bae275dffc8dd69）。页面首次导航被协作环境管理策略拒绝（net::ERR_BLOCKED_BY_ADMINISTRATOR，探针退出码 1），未建立浏览器 SSE，未执行 TCP 静默、恢复及卸载断言；已清理本次探针进程，不绕过管理策略。此探针不等于正式 test:gateway:browser，后者仍待维护者双端真实执行。
+- A6a 基线 6655e1e93287be418577e4f7878e299fd80883c6 至本次 HEAD，19 个相关网关/Core 源码、配置和测试路径 Git Blob 未变化；前序 58/58 是历史实际结果，不算本轮重新运行。正式 test:gateway 预期 67 个定义，须以同一 HEAD 的真实完整测试统计确认通过、失败和平台跳过；不把 58 与 9 的不同执行批次宣传为本轮 67/67。
+- Git tree 静态核对 11 个关键正式根模块、发布仓储/门禁、工程 Guard、发布 Runtime、Core 预检及锁文件与 main 1de3108c91302ee91db6b344594aa78fef17d901 一致；当前 HEAD 无 GitHub Actions PR 工作流或 combined status 记录，不能声称 CI 已通过。A7 的固定安全门禁局部证据保持原范围。
+
+A8-01、A8-02 部分实测，A8-04 浏览器环境阻塞，A8-07 部分静态核对；A8-03/05/06 待实际执行。详见 [网关发布安全准入评审](GATEWAY_RELEASE_ADMISSION_REVIEW.md) 和 [HARNESS](HARNESS.md)。A8 尚未验收完成，PR 保持 Draft，正式发布与内部回滚新状态切换继续固定拒绝，不新增真实设备、生产权限或数据库操作。
+
+### 2026-12-02 · V0.4 A8 Windows 首轮失败与 E-201 修复候选（PR #263）
+
+维护者在 25dd78b17120a9c8d4c78cf02802106672e164e8 实际完成快进同步、pnpm 12.23.0 冻结锁文件安装、依赖目录（13 清单/54 Catalog）、共享配置（11 TSConfig）、环境与 LF、中文文案（479 文件）、离线测试 2/2、37/37、4/4 和 Core 构建；代码生成报告 databaseAccessed=false。首次 ready 在 vp check 的 22 个格式文件处退出 1。vp check --fix 完成格式化，但 451 受检文件仍有两处 TS7016 与两处 unicorn(no-useless-spread)，后续测试未运行，详见 [AI_MISTAKES](AI_MISTAKES.md) 中 E-201。
+
+本轮仅补网关代理同名 d.mts，接收器和 HTTP 两处展开改为显式 Array.from 具名快照；保持原代理 MJS、回环门禁、认证头清理、通知成员资格检查、异常隔离及订阅关闭语义。不改依赖、TSConfig、Lint、锁文件、数据库及发布拒绝策略。协作环境重新获取错误复盘全文并审阅相关条目（E-003/006/008/013/038/085/087/169/199 等），未逐段人工复阅全部长文。实际原代理 Blob 6d3ab39b3fbaa13989b032f1678f5803b8b884c9 一致；TypeScript 5.8.3 严格 NodeNext 导入缺声明复现 TS7016、退出 2，加入声明后 NodeNext 与 Bundler 各退出 0（本地结构化类型夹具，不是 Vite 真实依赖）；Node 22.16.0 原代理实测和两个独立集合语义夹具合计 3/3、零失败/跳过、退出 0。新增声明 Blob b6bd8f18dbf92a04550b98db69fd468910bafc5e 与局部实测一致。协作环境仍无固定 Vite+、pnpm 与完整仓库，不能宣告 22 个文件已经在远端完成格式化或正式 Lint 通过。
+
+维护者本机格式化未推送；先保留本机 diff，再仅快进同步远端候选并重新执行实际 vp check --fix，核对格式化差异及 vp check 零错误/警告，再执行完整 ready，记录实际统计和退出码。A8 未整体通过，PR 保持 Draft。
+
+### 2026-12-02 · V0.4 A8 Windows 完整质量链及双端真实浏览器验收（PR #263）
+
+维护者 Windows 在提交 `8d0d6969c9b7f72ed9066bf60f05065829b6575e` 实际运行。PowerShell 7.6.10、pnpm 12.23.0；先 `vp check --fix`，随后以 Git 提交 `8d0d6969` 推送 22 个文件的格式整理（930 insertions / 457 deletions），冻结锁文件安装通过且未修改锁文件。
+
+- `vp check --fix`：619 个文件格式化通过；紧接的正式 `vp check`：452 个受检文件，0 警告、0 Lint 错误、0 TypeScript 错误。
+- `pnpm run ready` 最终退出码 **0**。依赖目录 13 清单/54 Catalog、共享配置 11 个 TSConfig、环境/LF、中文文案 479 文件均通过；离线 Prisma 原生契约及 CLI 测试 37/37、4/4；Core、Web React/Vue、Server、Gateway 类型检查和构建均通过。生成步骤明确报告 `databaseAccessed=false`，本轮未执行数据库迁移、重置或业务写入。
+- Vitest 单元测试 84 文件、999/999；服务端 E2E 7 文件、71/71；文档检查 102 份通过。Docker/OIDC/发布只读等 ready 中配置与原生安全回归均按日志执行通过。
+- 网关原生专项 67 项：65 通过、0 失败、2 项 Windows 平台跳过。两项跳过分别为 POSIX `SIGTERM` 进程信号用例（明确提示 Windows 须做控制台验收）和使用 `SIGSTOP` 暂停子进程的 freshness 用例；不能将其写成 67/67 无跳过。
+- React 与 Vue 构建均成功。React 主 JS chunk 591.62 kB，Vite 给出超过 500 kB 的分包建议；这是非致命构建提示，不影响本次 ready 退出码。
+- 维护者随后执行 `pnpm run test:gateway:browser`，最终退出码 0。脚本实际检查 4182/4183 两端页面及固定 `/gateway-lab/tags` 快照，然后逐端使用 Chromium、真实同源 SSE 与 TCP 故障代理；React 和 Vue 均报告真实 SSE、TCP 静默、采样时间保护、快照恢复及卸载通过。该结果覆盖 A8-04 的自动浏览器专项，不等于人工视觉验收，也不证明 Windows Ctrl+C 清理已完成。
+
+A8 当前边界：
+
+- A8-01 完整质量链：通过（基线为 `8d0d6969`）。
+- A8-02 单测、网关原生和服务端 E2E：通过，保留两项 Windows 平台跳过。
+- A8-03 独立实验 HTTP/SSE 在浏览器专项期间可用，固定模拟快照和双端数据链通过；另补默认 AppModule 与 OIDC 根模块对 `/gateway-lab` 路由均返回 404 的 E2E 回归候选，待本次新增 E2E 复验。服务启动来源及独立 Ctrl+C/子进程退出、端口释放证据仍待确认。
+- A8-04 React/Vue 真实浏览器 TCP 故障恢复：通过；人工 SVG/Tag 视觉验收未单独提供记录。
+- A8-05 Windows Ctrl+C、子进程退出确认和 4181/4182/4183 端口释放：待维护者实际核验。POSIX 暂停用例按平台跳过保留。
+- A8-06 真实 PostgreSQL、真实 IdP/OIDC 网络、现场机器身份/工业只读及发布安全专项：未执行；ready 中离线/Mock 安全测试不替代真实服务证据。
+- A8-07 11 个关键正式发布/根模块/Runtime/锁文件与 main 的 Git Blob 仍一致；发布与内部回滚固定拒绝，PR 保持 Draft。生产准入不因本机模拟通过而放宽。
+
+本次新增默认根模块和 OIDC 根模块的网关实验路由隔离 E2E 测试定义尚未运行；在更新后的 PR HEAD 上执行 `pnpm run test:e2e:server`、`vp check` 和 `pnpm run docs:check` 复验后，才能关闭该项。A8 尚未整体完成。
+
+### 2026-12-02 · V0.4 A8 最新 HEAD 增量复验与端口释放检查（b612c47b）
+
+维护者 Windows 在 `b612c47b3c5b0614169c46e5ac4eb1a35e1ca46b` 执行增量复验：
+
+- `vp check`：619 个文件格式正确，452 个受检文件零警告、零 Lint 错误、零 TypeScript 错误。
+- `pnpm run test:e2e:server`：7 个测试文件、73/73 通过。默认 AppModule 与 OIDC 根模块分别验证 GET `/gateway-lab/tags`、HEAD `/gateway-lab/events`、POST `/gateway-lab/tags` 均返回 404。
+- `pnpm run docs:check`：102 个 Markdown 文件通过，退出码 0。该结果对应本次文档提交之前的 b612c47b；文档再次更新后须重跑。
+- `Get-NetTCPConnection -State Listen -LocalPort 4181, 4182, 4183` 无输出，确认检查时三个实验端口均无监听。终端 Ctrl+C/网关子进程最终退出码未单独留档，因此只确认端口释放，不推断完整进程树退出。
+
+完整 `pnpm run ready`、单测 999/999、网关原生 65 通过/2 个 Windows 平台跳过/0 失败及 React/Vue/Server 构建仍引用 `8d0d6969` 基线；未在 b612c47b 重跑完整 ready。
+
+A8 状态：A8-01 完整 ready 基线及最新增量检查通过；A8-02 最新服务端 E2E 73/73，单测与网关统计保留原基线及两项平台跳过；A8-03 根模块隔离 E2E 通过但进程退出码未留档；A8-04 React/Vue 自动浏览器专项通过，人工视觉检查未单独记录；A8-05 端口释放通过但进程退出码未留档；A8-06 真实 PostgreSQL、IdP/OIDC HTTPS 和工业现场专项未执行；A8-07 main 与候选分支比较为 15 ahead/0 behind，11 个关键正式路径未进入 PR 变更，固定发布/回滚拒绝保持。本次文档提交后的 docs:check 待复验。
+
+本机模拟闭环不构成真实设备认证、生产发布或现场安全准入。PR #263 保持 Draft、指派 `adui-dev`；不合并、不发布、不连接真实设备、不执行数据库迁移或业务写入。
+
+### 2026-12-02 · V0.4 A8 最终收口评审（本机模拟闭环范围）
+
+**评审 HEAD：** `3860b383fa15bd0ea678f60bc0e22522b38d537b`。本节结论依据维护者 Windows 实际日志、既有提交绑定的测试结果及当前 PR 差异；不将不同提交的结果合并成同一 HEAD 的完整 ready。
+
+#### 1. 已取得的本机模拟闭环证据
+
+- `8d0d6969`：完整 `pnpm run ready` 退出码 0；Vite+ 619 个文件格式正确、452 个受检文件零警告/Lint/TypeScript 错误；单测 999/999；网关原生 65 通过、2 个 Windows 平台跳过、0 失败；服务端 E2E 71/71；文档 102 份；React/Vue/Server 构建通过。
+- `8d0d6969`：`pnpm run test:gateway:browser` 退出码 0。React/Vue 逐端真实 SSE、TCP 下行静默、Tag STALE、采样时间保护、完整快照恢复及页面卸载释放通过。
+- `b612c47b3c5b0614169c46e5ac4eb1a35e1ca46b`：增量 `vp check` 619/452 零警告错误；`pnpm run test:e2e:server` 7 文件、73/73 通过。默认 AppModule 与 OIDC 根模块下 GET `/gateway-lab/tags`、HEAD `/gateway-lab/events`、POST `/gateway-lab/tags` 均返回 404。
+- `b612c47b`：Windows 对 4181、4182、4183 的 LISTEN 检查无输出，确认三个实验端口均已释放；没有单独留存终端 Ctrl+C 或网关子进程最终退出码。
+- `3860b383`：维护者随后在该 HEAD 实际执行 `pnpm run docs:check`，102 个 Markdown 文件通过，退出码 0。当前 HEAD 相对 `b612c47b` 仅为五份文档变更。
+
+#### 2. A8 门禁结论
+
+| 门禁                             | 最终结论                     | 证据边界                                                                                                                                                                  |
+| -------------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A8-01 完整质量链                 | 通过（分提交证据）           | 完整 ready 绑定 `8d0d6969`；`b612c47b` 的 vp check/E2E 增量复验通过；`3860b383` 的 docs:check 通过。未在最新 HEAD 重跑完整 ready。                                        |
+| A8-02 自动化回归                 | 通过（保留平台跳过）         | 单测 999/999、网关 65 通过/2 跳过/0 失败绑定 `8d0d6969`；最新代码 HEAD 服务端 E2E 73/73。                                                                                 |
+| A8-03 NestJS 实验隔离与生命周期  | 部分通过                     | 默认/OIDC 根模块的路由隔离 E2E 通过，独立服务在浏览器专项期间实际可用；独立停止和子进程最终退出码未留档。                                                                 |
+| A8-04 React/Vue 真实浏览器联调   | 自动专项通过                 | SSE、TCP 静默、STALE、采样时间保护、快照恢复和卸载释放通过；人工 SVG/Tag 视觉验收未单独留档。                                                                             |
+| A8-05 Windows 进程停止与资源回收 | 部分通过                     | 4181/4182/4183 均无 LISTEN 记录；Ctrl+C 和网关子进程最终退出码未留档，不推断完整进程树退出。                                                                              |
+| A8-06 真实服务及工业安全专项     | 未执行                       | 真实 PostgreSQL、IdP/OIDC HTTPS、跨租户追加拒绝、机器身份、真实工业协议只读和现场安全专项未取得本轮证据。                                                                 |
+| A8-07 正式安全边界与文档一致性   | 本机范围通过，生产准入未通过 | 11 个关键正式安全路径未进入本 PR 变更；发布/内部回滚新状态切换继续固定拒绝；当前 HEAD docs:check 102 份通过。GitHub 未提供本提交对应的 Actions workflow run/status 记录。 |
+
+#### 3. 最终评审结论
+
+**本机模拟采集功能闭环的核心验收通过，按已取得证据完成阶段性验收。A8 全部子门禁不宣告全部通过，也不将本机模拟阶段标记为生产准入完成。**
+
+保留以下明确遗留：A8-03/A8-05 的进程最终退出码证据不完整；A8-06 的真实服务、真实身份和工业现场专项未执行；A8-04 的人工视觉验收没有独立记录。上述项目应作为后续独立工作项，不通过降低断言或伪造证据关闭。
+
+#### 4. 后续安全边界
+
+本机实验只使用固定 SIMULATION 数据和本机回环入口。真实机器身份、租户/工程/Tag 授权映射、跨重启防重放、真实设备协议只读、网络隔离、真实数据库与 IdP、审计及现场审批仍须分别取得证据。正式发布和内部回滚新状态切换继续固定拒绝；不连接 PLC/DCS、不开放设备写入、不执行未经授权的数据库迁移或业务写入。
+
+PR #263 保持 Draft，Assignee 为 `adui-dev`。未经 ADui 明确授权，不合并、不发布、不部署。

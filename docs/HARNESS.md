@@ -5856,3 +5856,67 @@ b687fe46 的完整 ready 共 1762/1762，Vite+ 591/427 文件、文档 100 份�
 ### MVP · #262 合并后主分支集成
 
 bf9ea933 最终文档检查 100 份、退出码 0，维护者明确授权 #262 合并；4eac6f4 文件树与 bf9ea933 完全一致。现有 #198 从 feat/mvp-first-integration 合入 main，保持 Draft，维护者指派 adui-dev。相对 b687fe46 已验收代码，仅文档变化；不重复运行已通过的完整质量链、真实 CAS、发布及浏览器专项。当前只修正对外 README、Docker 启动说明、Agent 及验收文档，执行一次 docs:check 即可验证本轮文档。合并 #198 前重新核对 head/base、GitHub 合并状态和适用门禁；须另行获得维护者明确授权。未经授权不打标签、不发布、不部署，不更换已初始化数据库。
+
+### 2026-12-02 · V0.4 集中开发质量门禁
+
+按 [ADR-0074](adr/0074-gateway-readonly-acquisition-contract.md) 的 A1 至 A8 累计候选，A1 只进行文档检查和设计审阅；A2/A3/A4 优先覆盖 Core 纯契约、网关进程生命周期及故障定向测试，A5/A6 覆盖可信作用域和双框架联调。A7 另行复核发布安全拒绝，A8 执行完整 ready、真实进程、双端浏览器和适用隔离业务专项。新增测试接入既有统一工具链；实际未执行的检查必须明确标记待验证。不得反复要求维护者运行无关全量回归，也不降低安全门禁。
+
+### 2026-12-02 · V0.4 A3 根目录网关检查入口
+
+根目录新增 `pnpm run lab:gateway`（固定三行模拟 NDJSON 后退出）、`pnpm run test:gateway`（Node 原生 14 项测试，含真实子进程）与 `pnpm run typecheck:gateway`（共享 Node TSConfig）。后两项加入既有 ready，config:check 核对第十一个 TSConfig 消费端及新脚本。暂不新增 workspace manifest 或手写锁文件；保留原生 Node TypeScript 执行方式，无新依赖。Node 22.16.0 局部实际测试 14/14、局部类型/中文检查通过；正式工具链、Windows、完整 ready 集中验收，具体证据见 [VALIDATION](VALIDATION.md)。A4 再补足持续运行、真实故障、资源释放和超时门禁。
+
+### 2026-12-02 · V0.4 A4 网关调度专项
+
+`pnpm run lab:gateway` 保留三批默认诊断；`pnpm run lab:gateway:continuous` 显式持续合成采集，Ctrl+C 请求停止（Windows 控制台待实机）。`pnpm run test:gateway` 串联两份 Node 测试定义，原 14 项及新增 17 项；既有 ready 调用该入口及 typecheck:gateway，config:check 同步核验。Linux Node 22.16.0 实际 31/31、无跳过，含真实 SIGTERM；Windows 自动用例明确跳过该 POSIX 信号路径，须另做实际 Ctrl+C 验收。Linux 另执行实际饱和及关闭管道探针，均退出 1。固定工具链、完整 ready、真实协议与后续 A5/A6 业务联调均待验收。详见 [VALIDATION](VALIDATION.md)。
+
+### 2026-12-02 · V0.4 A5 本地接收专项
+
+`pnpm run lab:gateway:receiver` 构建 Core 并启动固定有限子进程私有管道实验；仅三批合成数据，验证快照/增量、EOF 后 STALE 与 BAD/null。test:gateway 统一先构建 Core，再执行 A3 14、A4 17、A5 17 项 Node 原生用例；ready 仍调用该入口，根 Vitest 的 apps/server/src/**/*.spec.ts 已包含隔离模块装配候选。协作环境仅能使用 Node 22.16.0、TypeScript 5.8.3 与编译的实际 Core 相关源码子集，原生测试 48/48、局部类型与中文检查通过；正式 pnpm/Core 完整构建、NestJS/Vite+、Windows 与完整 ready 待集中验收。A6 补足持续进程监督和周期 freshness 生命周期，再验证双端只读订阅；真实工业机器身份和授权保持独立门禁。详见 [VALIDATION](VALIDATION.md)。
+
+### 2026-12-02 · V0.4 A6a 监督与 SSE 专项
+
+`pnpm run lab:gateway:sse` 使用既有 build:server 后启动独立实验入口（构建含代码生成，不执行数据库初始化/迁移）；仅 127.0.0.1:4181，GET /gateway-lab/tags 和 /gateway-lab/events。实际 NestJS 入口、Windows 控制台及正式构建待验收。test:gateway 新增十项原生用例，四份测试累计 58/58（Linux Node 22.16.0 局部实际，无跳过），其中 POSIX SIGSTOP/SIGCONT 用例 Windows 跳过，需单列实机验收。真实回环 HTTP 测试不依赖 NestJS；未确认退出和首帧背压使用故障夹具。ready 原入口不变。A6b 再接入共享 Runtime 与双端，不把两个原生 SSE 客户端当作两端浏览器通过。详见 [VALIDATION](VALIDATION.md)。
+
+### 2026-12-02 · V0.4 A6b 本机网关双端验收候选
+
+分别启动三个终端：`pnpm run lab:gateway:sse`（127.0.0.1:4181）、`pnpm run lab:gateway:react`（127.0.0.1:4182）、`pnpm run lab:gateway:vue`（127.0.0.1:4183）。浏览器打开各 Web 地址的 #/runtime。独立 gateway-lab 模式仅用于非生产 Vite 开发，不使用业务 OIDC 代理，不改变根 .env 或默认应用。运行 `pnpm run test:gateway`（既有 58 项加本批九项定义，预期 67 项，平台跳过按实际报告）和 `pnpm run test:gateway:browser`。后者逐端连接真实回环 SSE、实际阻断 TCP 下行、核对过期、采样时间不变、重建连接、新快照恢复及卸载释放；不是同时双浏览器测试。A6a 已有同时两路原生 SSE 一致证据。ready 已含 test:gateway，浏览器专项独立于 ready。当前协作环境缺少固定 pnpm/Vite+ 和完整依赖，未执行正式测试链或浏览器专项。
+
+### 2026-12-02 · V0.4 A7 安全回归与 A8 集中验收矩阵
+
+[网关发布安全准入评审](GATEWAY_RELEASE_ADMISSION_REVIEW.md) 固定现有发布安全 gate、原生仓储、HTTP E2E、根模块、网关与 Runtime 回归位置及 A8-01～A8-07 门禁。现有 ready 已含原生 test:gateway 和相关 Vitest/HTTP E2E，不重复新增质量链；test:gateway:browser 独立执行。新增实验路径在非实验业务根的真实 HTTP 拒绝、无回滚路由、实际独立 NestJS 启停及非实验 Vite 模式隔离须额外核实。协作局部门禁探针 7/7 使用实际 gate 源码及预检替身，未纳入仓库回归统计；正式工具链/真实业务安全证据待 A8。禁止为取得通过而降低断言、绕过门禁或操作未经授权的数据库。
+
+### 2026-12-02 · V0.4 A8 第一轮结果与集中复验
+
+协作环境已实际通过 A6b 九项原生回归和 Core/Runtime 局部严格类型检查；未执行完整 ready 和 67 项原生链。隔离 Chromium 探针首次导航被管理策略拒绝，未建立真实 SSE，禁止绕过环境限制。维护者在 Windows 已有工作区使用固定工具链、确认无未提交修改后，切换 feat/v0.4-trusted-acquisition 并仅快进同步该 Draft PR；如依赖未就绪，使用既有锁文件 pnpm install --frozen-lockfile。集中执行 `pnpm run ready` 一次（内含 test:gateway、typecheck、Vitest、HTTP E2E、构建与文档检查），报告首个失败或完整退出码；不重复预先执行 ready 内同一测试。格式失败时按实际 vp check 诊断处理并保留 diff，未经核验不改动无关代码。仅在已有配置及授权范围执行，不运行数据库初始化、重置、迁移、真实发布或设备写入。
+
+质量链通过后，分别在三个终端启动 lab:gateway:sse、lab:gateway:react、lab:gateway:vue，再独立执行 `pnpm run test:gateway:browser`；手工打开 4182/#/runtime、4183/#/runtime 核对模拟警示、SVG、四类 Tag，随后 Ctrl+C 停止本批启动的三个进程，核对 Windows 退出及端口释放。不停止其他本机服务；已有端口占用则停止实验启动并报告。默认/OIDC 业务根的网关路径隔离、回滚路由未注册、非生产模式门禁及适用已授权真实业务专项继续按 [网关发布安全准入评审](GATEWAY_RELEASE_ADMISSION_REVIEW.md) 验收。
+
+### 2026-12-02 · V0.4 A8 Windows 实际质量与浏览器结果
+
+维护者在 `8d0d6969` 实际完成冻结锁文件安装、Vite+ 格式/Lint/类型检查、完整 `pnpm run ready`（退出码 0），并独立执行 `pnpm run test:gateway:browser`（退出码 0）。实际统计：619 文件格式通过、452 文件零警告错误、单测 999/999、网关原生 65 通过/2 个 Windows 平台跳过/0 失败、服务端 E2E 71/71、docs:check 102 份；React/Vue 构建与 Server 构建通过。React 主 chunk 591.62 kB 触发非致命分包建议。Prisma 生成报告 databaseAccessed=false，本轮未进行真实数据库迁移或业务写入。
+
+网关 2 项跳过必须保留：SIGTERM 子进程信号用例提示需实际控制台验收；SIGSTOP 暂停采集 freshness 用例仅适用于非 Windows。双端浏览器专项已逐端真实验证 SSE、TCP 下行静默、STALE、采样时间不刷新、新快照恢复和卸载释放；不是人工视觉验收。独立 NestJS 服务及 React/Vue 开发服务在浏览器测试时已可访问，仍需确认本批进程的启动日志、Ctrl+C 关闭、子进程退出和端口释放。
+
+**剩余 Windows 手工关闭验收**：在本批启动的三个终端分别按 Ctrl+C（不要结束其他服务），然后只读检查：
+
+```powershell
+$ports = 4181, 4182, 4183
+Get-NetTCPConnection -State Listen -LocalPort $ports -ErrorAction SilentlyContinue |
+    Select-Object LocalAddress, LocalPort, OwningProcess
+```
+
+无输出表示这三个端口当前没有监听；若仍有记录，先用 `Get-Process -Id <OwningProcess>` 核实进程归属，不要自动 Stop-Process。记录网关进程最终退出码及端口结果。两项 POSIX 用例跳过不要求在 Windows 伪造 SIGSTOP/SIGTERM 通过。
+
+本轮另新增默认 AppModule 与 OIDC 根模块均不得挂载 `/gateway-lab/tags`、`/gateway-lab/events` 的负向 E2E；新用例须在更新后 HEAD 上通过 `pnpm run test:e2e:server`，并复验 `vp check` 与 `pnpm run docs:check`。真实 PostgreSQL/IdP、工业设备及生产发布仍不在本次本机模拟验收范围。
+
+### 2026-12-02 · A8 最新 HEAD 增量复验与 Windows 端口释放观察
+
+在 `b612c47b3c5b0614169c46e5ac4eb1a35e1ca46b` 执行 `vp check`（619 个格式文件、452 个受检文件零警告/Lint/TypeScript 错误）、`pnpm run test:e2e:server`（7 个文件、73/73）和 `pnpm run docs:check`（102 个 Markdown，退出码 0）。默认 AppModule 与 OIDC 根模块的三条实验路由隔离断言均通过：GET `/gateway-lab/tags`、HEAD `/gateway-lab/events`、POST `/gateway-lab/tags` 返回 404。
+
+随后检查 4181、4182、4183 的 LISTEN 记录无输出，确认三个实验端口已释放。日志未单独记录终端 Ctrl+C 或网关子进程最终退出码，不据此推断完整进程树退出。完整 ready、999/999 单测及网关 65 通过/2 个 Windows 平台跳过/0 失败仍为 `8d0d6969` 基线；本次文档提交后须再次执行 docs:check。
+
+### 2026-12-02 · V0.4 A8 最终收口结论
+
+维护者已在评审 HEAD `3860b383fa15bd0ea678f60bc0e22522b38d537b` 实际执行 `pnpm run docs:check`，102 个 Markdown 文件通过，退出码 0。此前代码 HEAD `b612c47b` 的 `vp check`（619 格式文件、452 受检文件零警告/Lint/TypeScript 错误）及服务端 E2E（7 文件、73/73）通过；完整 ready、999/999 单测、网关原生 65 通过/2 跳过仍绑定 `8d0d6969`。React/Vue 自动浏览器专项通过，4181/4182/4183 均无 LISTEN 记录。
+
+本机模拟采集功能闭环的核心验收通过，按证据完成阶段性验收；A8 全部子门禁不宣告全部通过。A8-03/A8-05 缺少 Ctrl+C/子进程最终退出码；A8-04 人工视觉验收未留档；A8-06 真实 PostgreSQL、IdP/OIDC HTTPS、跨租户追加和工业现场专项未执行。端口释放不等同于完整进程树退出。后续真实工业安全准入独立评审，禁止将模拟数据、回环入口或本机测试视为设备身份、生产授权或现场验收。

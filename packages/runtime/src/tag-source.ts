@@ -52,71 +52,86 @@ export function createSseTagSource(preset: DemoTagSourcePreset = "standalone"): 
     },
 
     subscribe(handlers: ReadonlyTagSourceHandlers): ReadonlyTagSubscription {
-      let closed = false;
-      let stream: EventSource | null = null;
-      let silenceTimer: ReturnType<typeof setTimeout> | null = null;
-      let lastActivityAt = Date.now();
-      const visibilityDocument = typeof document === "undefined" ? null : document;
+      return subscribeSseEvents(routes.events, handlers);
+    },
+  };
+}
 
-      const clearSilenceTimer = (): void => {
-        if (silenceTimer !== null) clearTimeout(silenceTimer);
-        silenceTimer = null;
-      };
-      const checkSilence = (): void => {
-        if (closed) return;
-        // 后台标签页可能冻结计时器，以最后一次真实 SSE 事件时间判断传输是否静默。
-        const remaining = SSE_TRANSPORT_TIMEOUT_MS - (Date.now() - lastActivityAt);
-        if (remaining > 0) {
-          clearSilenceTimer();
-          silenceTimer = setTimeout(checkSilence, remaining);
-          return;
-        }
-        handlers.onDisconnected();
-        // 断连回调可能同步关闭 Runtime，不得在关闭后重建连接。
-        if (closed) return;
-        stream?.close();
-        connect();
-      };
-      const armSilenceTimer = (): void => {
-        lastActivityAt = Date.now();
-        clearSilenceTimer();
-        silenceTimer = setTimeout(checkSilence, SSE_TRANSPORT_TIMEOUT_MS);
-      };
-      const connect = (): void => {
-        const next = new EventSource(routes.events);
-        stream = next;
-        next.onmessage = (event) => {
-          if (closed || stream !== next) return;
-          armSilenceTimer();
-          handlers.onMessage(event.data);
-        };
-        // 具名心跳仅证明传输存活，不转发成 Tag 数据或修改数据质量。
-        next.addEventListener("heartbeat", () => {
-          if (closed || stream !== next) return;
-          armSilenceTimer();
-        });
-        next.onerror = () => {
-          if (closed || stream !== next) return;
-          // 短暂网络错误交由 EventSource 原生重连，长期无响应交由定时器重建。
-          handlers.onDisconnected();
-        };
-        armSilenceTimer();
-      };
+/** 固定同源只读传输；具名心跳不进入业务采样。 */
+export function subscribeSseEvents(
+  route: (typeof DEMO_ROUTES)[DemoTagSourcePreset]["events"] | "/gateway-lab/events",
+  handlers: ReadonlyTagSourceHandlers,
+): ReadonlyTagSubscription {
+  if (
+    route !== "/demo/events" &&
+    route !== "/api/dev/demo/events" &&
+    route !== "/gateway-lab/events"
+  ) {
+    throw new TypeError("不支持的同源 SSE 路径");
+  }
+  let closed = false;
+  let stream: EventSource | null = null;
+  let silenceTimer: ReturnType<typeof setTimeout> | null = null;
+  let lastActivityAt = Date.now();
+  const visibilityDocument = typeof document === "undefined" ? null : document;
 
-      const onVisibilityChange = (): void => {
-        if (visibilityDocument?.visibilityState === "visible") checkSilence();
-      };
-      connect();
-      visibilityDocument?.addEventListener("visibilitychange", onVisibilityChange);
-      return {
-        close(): void {
-          closed = true;
-          clearSilenceTimer();
-          visibilityDocument?.removeEventListener("visibilitychange", onVisibilityChange);
-          stream?.close();
-          stream = null;
-        },
-      };
+  const clearSilenceTimer = (): void => {
+    if (silenceTimer !== null) clearTimeout(silenceTimer);
+    silenceTimer = null;
+  };
+  const checkSilence = (): void => {
+    if (closed) return;
+    // 后台标签页可能冻结计时器，以最后一次真实 SSE 事件时间判断传输是否静默。
+    const remaining = SSE_TRANSPORT_TIMEOUT_MS - (Date.now() - lastActivityAt);
+    if (remaining > 0) {
+      clearSilenceTimer();
+      silenceTimer = setTimeout(checkSilence, remaining);
+      return;
+    }
+    handlers.onDisconnected();
+    // 断连回调可能同步关闭 Runtime，不得在关闭后重建连接。
+    if (closed) return;
+    stream?.close();
+    connect();
+  };
+  const armSilenceTimer = (): void => {
+    lastActivityAt = Date.now();
+    clearSilenceTimer();
+    silenceTimer = setTimeout(checkSilence, SSE_TRANSPORT_TIMEOUT_MS);
+  };
+  const connect = (): void => {
+    const next = new EventSource(route);
+    stream = next;
+    next.onmessage = (event) => {
+      if (closed || stream !== next) return;
+      armSilenceTimer();
+      handlers.onMessage(event.data);
+    };
+    // 具名心跳仅证明传输存活，不转发成 Tag 数据或修改数据质量。
+    next.addEventListener("heartbeat", () => {
+      if (closed || stream !== next) return;
+      armSilenceTimer();
+    });
+    next.onerror = () => {
+      if (closed || stream !== next) return;
+      // 短暂网络错误交由 EventSource 原生重连，长期无响应交由定时器重建。
+      handlers.onDisconnected();
+    };
+    armSilenceTimer();
+  };
+
+  const onVisibilityChange = (): void => {
+    if (visibilityDocument?.visibilityState === "visible") checkSilence();
+  };
+  connect();
+  visibilityDocument?.addEventListener("visibilitychange", onVisibilityChange);
+  return {
+    close(): void {
+      closed = true;
+      clearSilenceTimer();
+      visibilityDocument?.removeEventListener("visibilitychange", onVisibilityChange);
+      stream?.close();
+      stream = null;
     },
   };
 }

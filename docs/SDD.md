@@ -1640,3 +1640,37 @@ React/Vue 运行页可显式导入当前或可迁移 Schema 的最大 2 MiB JSON
 正式 OidcEnabledAppModule 仍经 ProjectApiModule 导入 ScadaIdentityModule 与 ProjectPersistenceModule，二者直接复用已验收的 Prisma8IdentityModule、Prisma8AuthorizationModule、Prisma8ProjectPersistenceModule，共用唯一 Prisma8DatabaseModule/Prisma8Service。身份模块通过重新导出原生模块提供会话、授权及可信 OIDC 配置，保留现有 Controller、Guard、CSRF、审计和授权码兑换；工程控制器既有两个类令牌暂以 useExisting 指向同一原生版本/发布仓储实例，不实例化旧 Prisma 7 仓储，不增加旧库兼容适配。默认 AppModule 仍无数据库、身份或工程 API；OIDC 启用的正式应用代码已切换，保持本机非生产连接白名单，实际新根模块验收待完成。正式可写模式恢复当前 Issuer 每 30 秒、最多 128 条过期 OIDC 登录事务清理，启动幂等、关闭清理定时器并等待正在执行的任务；严格只读模式禁用调度。发布/回滚生产安全门禁不变，回滚仍无公开 HTTP 路由，不增加工业设备操作。
 
 不改变现有 HTTP 输入输出、权限动作、工程快照、CAS 或数据库结构；当前已验收的原生仓储直接承担业务调用。过渡类令牌只是同实例依赖注入引用，待删除旧代码时统一改为无旧依赖的原生业务端口。
+
+## 2026-12-02 · V0.4 A1 采集会话候选契约
+
+[ADR-0074](adr/0074-gateway-readonly-acquisition-contract.md) 细化第 3 节的 DriverAdapter 占位及 TagValue：候选独立采集批次 v1 包含会话、批序列、snapshot/delta 与有界样本；仅平台分配 serverTimestamp、投影 sequence 和来源证据。新会话完整快照先行，拒绝越权、缺口、重复、旧代次、非法类型及超限；连接心跳不恢复 Tag 质量，STALE 为平台派生状态。TagStore 已有派生质量序列推进，不能直接复用网关批序列；历史仅接受后续经过可信来源验证的实际采样，不归档运行时派生质量。本轮仅设计，不增加导出、公开 API 或 Schema 版本。
+
+## 2026-12-02 · V0.4 A2 共享采集解析及会话水位候选
+
+依 [ADR-0074](adr/0074-gateway-readonly-acquisition-contract.md)，新增共享 GatewayAcquisitionBatch/Sample 与严格 JSON 对象和文本解析、冻结结果及 GatewayAcquisitionSession。受信调用方从既有 TagDefinitionCatalog 明确选取最多 256 个映射 Tag；首份完整快照后才允许连续 delta，拒绝旧会话、非法字段、越权 Tag 和类型错误，不推进批次水位或最后成功接收时间。缺口、首次增量、重复新快照或接收时钟倒退使本会话需重同步；关闭及失效均不可在同一实例中恢复。平台接收时间由调用方提供，不允许报文自报；未知类型只允许 BAD/null，平台派生 STALE 不允许由网关发送。单会话状态只保存元数据，不保存旧实时值，不等同实际身份认证、平台投影、事务提交、历史采样或报警触发；真实传输字节边界与来源注册/撤销仍待 A3/A5 实现。
+
+## 2026-12-02 · V0.4 A3 本地合成驱动与独立入口
+
+依 [ADR-0074](adr/0074-gateway-readonly-acquisition-contract.md)，ReadonlyGatewayDriver 暂定义 connect(signal)、read(signal)、close() 异步只读端口；SyntheticGatewayDriver 单次连接/关闭生命周期，取消时不消耗模拟步骤，关闭不可复活。固定四种 Tag 类型：数值、布尔、文本及 BAD/null 未知类型。runSyntheticGateway 顺序连接、读取、经 A2 parseGatewayAcquisitionBatch 校验、等待输出、最终关闭；固定三批，序列 1/2/3，snapshot/delta/delta。CLI 以随机 UUID 实验会话和外层 SIMULATION 模式输出 NDJSON，额外参数拒绝，不接受外部设备、网络地址或配置。输出阻塞、真实取消、重连和长时间资源预算尚待 A4；接收方的 A2 会话验证测试只说明本地契约通过，不证明平台来源认证或正式工业数据。
+
+## 2026-12-02 · V0.4 A4 调度生命周期与失败语义
+
+ScheduledGateway 为一次性本地合成调度实例。每次操作由 bounded 建立独立取消控制器与截止定时器，等待至多一次取消宽限；截止后即使取得成功结果也不再使用，晚到拒绝被处理而非未处理 Promise。仅连接或读取失败/超时且操作已结束、close 成功时消耗重试预算并建立新会话。退避与成功输出后的间隔均可取消；重复 run 拒绝，stop 幂等。返回 GatewayRunResult 分离原操作 code、确认输出数 deliveredBatches、重试数 retries、cleanup 及 quarantined；quarantined 为真时无论原 code 是否 COMPLETED 均不得宣告成功，实际 CLI 退出 1。输出计数不是接收方确认或持久化证明，取消竞争或截断写入不得据此推导实际接收量。具体候选参数与待验收边界见 [ADR-0074](adr/0074-gateway-readonly-acquisition-contract.md)。
+
+## 2026-12-02 · V0.4 A5 接收帧与投影生命周期
+
+依 [ADR-0074](adr/0074-gateway-readonly-acquisition-contract.md)，接收器 open 仅由本机进程所有者以固定作用域调用，返回冻结的 push/end 闭包；新 open 撤销旧闭包，end 区分 CLOSED/TRUNCATED/INACTIVE。每个活动管道仅预分配一个 1 MiB 帧缓存，按 LF 切分后严格解码，拒绝非规范 JSON；每管道四会话、每实例 256 已使用会话和 16 订阅上限。批次先经共享会话门禁，再分配每 Tag 平台序列和时间并提交 TagStore；随后冻结发布，不允许订阅回调同步重入。旧会话、跨作用域、非法帧、时钟倒退与 EOF 不允许伪造采样，失效事件保留最后实际接收时间 lastSampleAt。新会话只接受完整初始快照，不重置平台序列；过期阈值 5000ms 为候选本机预设，检查发生在读取、接收或显式 freshness 调用，不承诺后台实时调度。隔离模块不连接真实身份/工程服务；有限实验、正式 NestJS 装配和后续双端/生产验证必须分别记录。
+
+## 2026-12-02 · V0.4 A6a 监督及订阅生命周期
+
+依 [ADR-0074](adr/0074-gateway-readonly-acquisition-contract.md)，LocalGatewaySupervisor 一次性启动，任一时刻只拥有一个活动子进程及管道；停止或故障先撤销管道，再确认 close，未获确认返回 UNCONFIRMED_EXIT 而非正常停止。每 250ms 检查 freshness，管道 10 秒无输出终止；最多两次重启、间隔 1500ms。正常停止发送 SIGTERM，1 秒后补 SIGKILL，2.5 秒未确认失败。LocalGatewayHttp 仅固定 GET /gateway-lab/tags 与 GET /gateway-lab/events，输出 A5 完整实验事件，SSE 首快照、后变更与 5 秒具名心跳，至多 16 路；背压立即断开，关闭清理订阅。固定本机访问限制不构成正式身份认证。A6b 的工程读取、Runtime 和双端仍未实施。
+
+## 2026-12-02 · V0.4 A6b 共享 Runtime 与双框架适配
+
+GatewayLabRuntime 仅消费固定同源 /gateway-lab/events。先检查事件大小、规范 JSON、固定 SIMULATION / machineIdentityAuthenticated=false、租户工程映射、四类 Tag、UTC 毫秒时间、序列和质量，再一次提交至私有 TagStore。允许首个空快照等待，后续完整快照必须覆盖四类；活动连接中网关重启产生的平台快照仍按每 Tag 连续序列验证，首次或传输重连才允许重新建立平台水位。未经快照的增量、重复、缺口、越权、倒退或伪造质量转换使本实例停止并降级，不允许迟到消息复活。
+
+lastSampleAt 独立于质量转换时间；无新事件时每秒及页面恢复可见时按 5 秒预算检查每 Tag，仅本地派生 STALE，不占用平台序列。断连或本地过期后同一采样时间不能恢复正常质量，新样本必须通过校验且在本机时间窗内。未知类型固定 BAD/null。15 秒传输静默复用共享 SSE 传输重建，具名心跳不作为采样。固定工程通过共享 Schema 校验，双端页面分别使用 React Effect 和 Vue 挂载/卸载生命周期释放订阅；只显示正常质量值，其余显示占位及质量。
+
+## 2026-12-02 · V0.4 A7 安全门禁控制流复核
+
+[网关发布安全准入评审](GATEWAY_RELEASE_ADMISSION_REVIEW.md) 复核原生 publish 与内部 rollback 的共同 switchRelease：事务内身份/ACL、版本/代次与完整性检查后执行静态兼容性，再执行固定 requireProjectReleaseSafety；发布事件 INSERT 和指针 UPDATE CAS 均位于固定拒绝之后。评估异常返回固定阻塞类别；HTTP 门禁错误为无内部阻塞的 503/no-store。已提交同语义幂等回执在授权及语义锁内读取后直接返回，不是新状态切换。没有新增回滚 HTTP 路由、可信准入状态、放行参数或生产数据接入。

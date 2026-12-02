@@ -164,4 +164,22 @@ describe("应用控制器（端到端）", () => {
       await closingApp.close();
     }
   });
+
+  it("默认根模块不挂载隔离网关实验 HTTP 与 SSE 接口", async () => {
+    const routes = [
+      ["get", "/gateway-lab/tags"],
+      ["head", "/gateway-lab/events"],
+      ["post", "/gateway-lab/tags"],
+    ] as const;
+
+    for (const [method, path] of routes) {
+      const response =
+        method === "get"
+          ? await request(app.getHttpServer()).get(path)
+          : method === "head"
+            ? await request(app.getHttpServer()).head(path)
+            : await request(app.getHttpServer()).post(path).send({});
+      expect(response.status).toBe(404);
+    }
+  });
 });
