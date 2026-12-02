@@ -2250,3 +2250,9 @@ D5b8a 的静态代码检视不等于生产门禁安全评审完成；Issue #126 
 - `scripts/docker-business-studio-save.mjs`：独立参数、唯一既有夹具、Core 契约摘要验证、单次工程追加 Fetch 守卫、正式图元库/保存 UI 探针及持久化内容断言。
 - `scripts/docker-business-studio-save.cases.mjs`：七项 Node 定向模拟回归，接入根 `test:projects:oidc:config` 与既有 ready。
 - `scripts/test-project-browser-oidc.mjs`：复用现有本机 Docker HTTPS、隔离浏览器、真实登录和显式载入入口；新增 `--verify-studio-save --confirm-lab adui_scada` 独立模式，默认只读与原新建夹具模式不变。详细安全边界见 [真实编辑保存验收](plans/docker-native-business-connection-review.md)。
+
+### MVP · Docker 业务双主体授权与并发
+
+- `scripts/test-oidc-dual-cas.mjs`：增加 Docker 宿主模式、原四版专用工程只读 SHA-256 与第二主体 404 检查、真实管理目标校验、独立专用工程授权前拒绝、事务前后集群与标记核验及原历史后置检查；复用原双浏览器 CAS、审计和连接回收。旧开发 Lab 模式保持原入口。
+- `scripts/test-oidc-dual-cas.cases.mjs`：新增五项 Docker 定向回归，保留既有十六项；根 `test:oidc:dual:config` 与 ready 路径不变。
+- 根 `docker:business:dual`：默认只读；仅显式 `--run-cas --confirm-lab adui_scada` 允许独立新测试工程及固定 ACL，详见 [业务联调](plans/docker-native-business-connection-review.md)。

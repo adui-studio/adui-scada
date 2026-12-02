@@ -5890,3 +5890,9 @@ E-196 只调整共享浏览器测试与模拟用例：视口网格四个几何�
 维护者提供的同步日志显示 Already up to date；未单独打印本地完整 HEAD。随后执行 `pnpm run build:server` 与显式确认的 `docker:db:runtime:smoke`，使用既有预绑定活动测试主体。Core tsc、Prisma 8 runtime-emit、NestJS build 后成功进入真实业务烟测。FRESH_RUNTIME_CONTRACT_EMITTED 报 storageHash 9ab29293ba3d8ce61b05d057a1bfe85acd0b730793971d16dfaa199d4a514436、tables=12、columns=85、checks=36、indexes=20、foreignKeys=13、comments=119、databaseAccessed=false。最终报告 LOCAL_RUNTIME_BUSINESS_ROLLBACK_VERIFIED，projectVersionsVerified、revisionConflictVerified、projectAuthorizationVerified、cookieSessionVerified、rollbackVerified、providerClosed 均为 true；businessDataCommitted、oidcLoginVerified、admissionPassed 均为 false。依据现有烟测源码，独立回读确认本次随机夹具的工程、版本、授权、审计、发布初态和会话六类记录均不存在。未单独记录数字退出码，不补造。此为维护者真实低权限仓储证据，本轮仅补录文档，未重跑数据库、Vite+ 或 ready。
 
 此专项验证随机其他主体/租户读取拒绝及过期修订拒绝，不等同两个已登录活动主体的实际 HTTP 权限拒绝、真实并发竞争或全部权限矩阵。此前四版工程保存证据保留，不重复运行原写入专项；发布/Runtime 和生产准入尚待独立验收。
+
+### 2026-12-02 · Docker 双主体授权与真实 CAS 验收候选
+
+维护者确认两个普通测试用户已完成预绑定，未提供本轮实际双登录输出，不视为真实双主体通过。新增 Docker 业务入口，复用现有正式同源 API、隔离浏览器和专用工程 ACL/审计逻辑。原四版工程仅只读核验四版 SHA-256、两版空白夹具与水箱/水泵内容，第二主体必须收到三条真实 404；显式确认后另建随机空白夹具，在授权前检查读取/追加 404，随后仅给第二主体该新工程三项固定 ACL，授权事务前后核验真实数据库、角色、PG19、存储哈希及集群。竞争成功必须取得 HTTP 201+409、最终水位 2、成功版本与审计一致、首版及原四版保持不变。只读预检不连接管理授权客户端，不创建工程或授予 ACL。
+
+协作环境 Node.js 22.16.0 实际运行从候选 Blob df2f9133a748ef8490a63cc540b1aa8c3d203a1c、d980d036616f75e13beea2950e7c709211ee68b4 提取的六个相关函数、常量和六项原样测试，复核组合文本 UTF-8 长度 14370、FNV-1a ff88d244 后 `node --check`、`node --test` **6/6 通过**（五新增、一既有，零失败零跳过）。覆盖互斥参数/TLS、唯一四版夹具、404 严格拒绝、集群标记校验、授权事务前后失败回滚和既有固定 ACL 条件。数据库与浏览器响应为 Mock，不等同真实 PostgreSQL/HTTP 验收。GitHub DNS 不可用，无法克隆完整仓库；本轮未运行完整 21 项、Vite+、中文/文档检查、真实 Docker 或完整 ready。按新命令显式确认才会创建测试夹具与授权；失败保留现场，不自动重试或授予原工程权限。

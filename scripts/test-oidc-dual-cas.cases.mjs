@@ -11,6 +11,10 @@ import {
   grantSecondSubject,
   identityInPage,
   parseDualOidcMode,
+  parseDockerDualOidcMode,
+  findDockerStudioProjectInPage,
+  requireDockerProjectReadDeniedInPage,
+  requireDockerCasDatabase,
   readCasProjectInPage,
   requireCasResult,
   requireDifferentSubjects,
@@ -43,6 +47,98 @@ void describe("真实双 Keycloak 主体 CAS 浏览器安全预检", () => {
     ]) {
       assert.throws(() => parseDualOidcMode(args), /只支持只读预检或显式确认的本机 CAS 验收/);
     }
+  });
+
+  void it("Docker 双主体仅接受只读或明确确认 CAS，拒绝不可信宿主环境", () => {
+    assert.deepEqual(parseDockerDualOidcMode([], {}), { write: false });
+    assert.deepEqual(
+      parseDockerDualOidcMode(["--run-cas", "--confirm-lab", "adui_scada"], {}),
+      { write: true },
+    );
+    for (const args of [
+      ["--run-cas"],
+      ["--run-late-response", "--confirm-lab", "adui_scada"],
+      ["--run-cas", "--confirm-lab", "other"],
+      ["--run-cas", "--confirm-lab", "adui_scada", "--force"],
+    ]) {
+      assert.throws(() => parseDockerDualOidcMode(args, {}), /只支持只读或显式确认/);
+    }
+    for (const env of [{ NODE_ENV: "production" }, { NODE_TLS_REJECT_UNAUTHORIZED: "0" }]) {
+      assert.throws(() => parseDockerDualOidcMode([], env), /必须保持可信 TLS/);
+    }
+  });
+
+  void it("Docker 原工程必须为完整首页唯一四版专用夹具", async () => {
+    const candidate = { projectId, headRevision: 4 };
+    const runtime = {
+      location: { origin },
+      fetch: async () => Response.json([candidate, { projectId: "other", headRevision: 1 }]),
+    };
+    assert.equal(await findDockerStudioProjectInPage(origin, runtime), projectId);
+    for (const projects of [
+      [],
+      [{ ...candidate, headRevision: 3 }],
+      [candidate, candidate],
+      Array.from({ length: 10 }, () => candidate),
+    ]) {
+      const invalid = { ...runtime, fetch: async () => Response.json(projects) };
+      await assert.rejects(findDockerStudioProjectInPage(origin, invalid), /无法确认原四版/);
+    }
+    await assert.rejects(
+      findDockerStudioProjectInPage("https://example.com", runtime),
+      /无法确认原四版/,
+    );
+  });
+
+  void it("另一活动主体必须收到三条真实 404，不能以未登录或服务故障代替", async () => {
+    const paths = [];
+    const runtime = {
+      location: { origin },
+      fetch: async (path, init) => {
+        paths.push(path);
+        assert.equal(init.method, "GET");
+        assert.equal(init.credentials, "same-origin");
+        assert.equal(init.redirect, "error");
+        return new Response("敏感正文", { status: 404 });
+      },
+    };
+    assert.equal(await requireDockerProjectReadDeniedInPage(origin, projectId, 4, runtime), true);
+    const base = "/api/v1/projects/" + projectId;
+    assert.deepEqual(paths, [base, base + "/versions?limit=10", base + "/versions/4"]);
+    for (const status of [200, 401, 403, 409, 500]) {
+      const invalid = { ...runtime, fetch: async () => new Response("敏感正文", { status }) };
+      await assert.rejects(
+        requireDockerProjectReadDeniedInPage(origin, projectId, 4, invalid),
+        { name: "Error", message: "Docker 双主体专项未获得真实工程读取拒绝" },
+      );
+    }
+    await assert.rejects(
+      requireDockerProjectReadDeniedInPage(origin, "other-project", 4, runtime),
+      /未获得真实工程读取拒绝/,
+    );
+  });
+
+  void it("Docker 授权事务须校验实际数据库集群及原生标记，拒绝错误目标", async () => {
+    const systemIdentifier = "123456789";
+    const queries = [];
+    const client = {
+      query: async (statement, values) => {
+        queries.push({ statement, values });
+        return { rows: [{ verified: 1 }] };
+      },
+    };
+    await requireDockerCasDatabase(client, systemIdentifier);
+    assert.equal(queries.length, 1);
+    assert.equal(queries[0].values[1], systemIdentifier);
+    assert.match(queries[0].values[0], /^[0-9a-f]{64}$/u);
+    assert.match(queries[0].statement, /pg_control_system/);
+    assert.match(queries[0].statement, /session_user = 'adui_scada'/);
+    await assert.rejects(
+      requireDockerCasDatabase({ query: async () => ({ rows: [] }) }, systemIdentifier),
+      /数据库身份或标记不一致/,
+    );
+    await assert.rejects(requireDockerCasDatabase(client, "other"), /数据库身份或标记不一致/);
+    assert.equal(queries.length, 1);
   });
 
   void it("拒绝相同主体、不同租户和非法的可信身份上下文", () => {
@@ -216,6 +312,52 @@ void describe("真实双 Keycloak 主体 CAS 浏览器安全预检", () => {
       grantSecondSubject(client, "existing-project", first, second),
       /专用工程 ACL 准备失败/,
     );
+  });
+
+  void it("Docker 专用授权在同一事务前后核验集群，漂移时只回滚不提交", async () => {
+    const systemIdentifier = "123456789";
+    for (const failAt of [0, 1, 2]) {
+      const sql = [];
+      let checks = 0;
+      const client = {
+        query: async (statement, values) => {
+          sql.push({ statement, values });
+          if (statement.includes("FROM prisma_contract.marker")) {
+            checks += 1;
+            return { rows: checks === failAt ? [] : [{ verified: 1 }] };
+          }
+          if (statement.includes("FROM public.scada_projects")) {
+            return { rows: [{ head_revision: "1" }] };
+          }
+          if (statement.includes("FROM public.scada_project_versions")) {
+            return { rows: [{ created_by: first.subjectId }] };
+          }
+          if (statement.includes("FROM public.scada_identities")) {
+            return { rows: [{ subject_id: first.subjectId }, { subject_id: second.subjectId }] };
+          }
+          if (statement.includes("FROM public.scada_project_grants")) {
+            return {
+              rows: ["project:read", "version:read", "version:append"].map((permission) => ({
+                subject_id: first.subjectId,
+                permission,
+              })),
+            };
+          }
+          return { rows: [] };
+        },
+      };
+      const operation = grantSecondSubject(client, projectId, first, second, systemIdentifier);
+      if (failAt === 0) await operation;
+      else await assert.rejects(operation, /专用工程 ACL 准备失败/);
+      assert.equal(sql[0].statement, "BEGIN ISOLATION LEVEL SERIALIZABLE");
+      assert.equal(sql.at(-1).statement, failAt === 0 ? "COMMIT" : "ROLLBACK");
+      const inserts = sql.filter((row) => row.statement.startsWith("INSERT"));
+      assert.equal(inserts.length, failAt === 1 ? 0 : 1);
+      if (inserts.length) {
+        assert.deepEqual(inserts[0].values, [first.tenantId, projectId, second.subjectId]);
+      }
+      assert.equal(checks, failAt === 1 ? 1 : 2);
+    }
   });
 
   void it("真实数据库摘要和操作主体必须与 HTTP CAS 成功者一致", async () => {

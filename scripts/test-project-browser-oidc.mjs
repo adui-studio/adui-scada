@@ -235,7 +235,7 @@ export function resolveProjectBrowserLab(env) {
   return origins;
 }
 
-function requireBrowserTrust(env) {
+export function requireBrowserTrust(env) {
   if (env.NODE_EXTRA_CA_CERTS !== undefined && !existsSync(env.NODE_EXTRA_CA_CERTS)) {
     throw new Error("配置的 Node.js 本机根证书无法读取");
   }
