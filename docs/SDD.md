@@ -63,9 +63,10 @@ interface TagValue {
   serverTimestamp: string;
   sequence: number;
 }
-interface DriverAdapter {
-  connect(): Promise<void>;
-  disconnect(): Promise<void>;
+interface ReadonlyGatewayDriver {
+  connect(signal: AbortSignal): Promise<void>;
+  read(signal: AbortSignal): Promise<readonly GatewayAcquisitionSample[]>;
+  close(): Promise<void>;
 }
 ```
 
