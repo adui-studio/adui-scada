@@ -6155,3 +6155,20 @@ PR #263 保持 Draft，Assignee 为 `adui-dev`。未经 ADui 明确授权，不�
 `pnpm run docs:check` 的 102 份通过结果对应格式整理前的 `33012666`，**不能绑定到 `c935e24d` 或本次新文档 HEAD**；本次新增 ADR/架构文档后，须在新分支最新 HEAD 重新执行 docs:check。`vp check --fix` 是本次格式/Lint/类型实测，不代表完整 ready、测试、生产运行或工业安全验收。
 
 下一阶段文档提案见 [ADR-0075](adr/0075-gateway-machine-identity-and-trusted-uplink.md)。本批仅定义机器身份、登记、授权映射、mTLS 候选上行、持久化会话 fencing/防重放及 OPC UA/Modbus TCP/MQTT 只读准入边界；没有实现真实认证、协议驱动、数据库 Schema 或生产网络。设备型号、部署平台、PKI/证书责任、网络拓扑和第一种 PoC 协议未确认前，不建立真实设备连接。
+
+### 2026-12-02 · PR #264 ADR-0075 设计分支 Windows 验收
+
+**验收 HEAD：** `842501d52f7d2eafe67478a1547425d6cbcaa8c2`（分支 `docs/gateway-trust-design`，PR #264）。
+
+维护者 Windows 实际执行记录：
+
+1. 首次 `vp check` 发现 `docs/ARCHITECTURE.md` 与 `docs/adr/0075-gateway-machine-identity-and-trusted-uplink.md` 格式不符合仓库规范，退出码非零；该次失败未记为通过。
+2. 执行 `vp check --fix`，随后提交 `842501d5`，只修改上述两份文档，35 insertions / 35 deletions。
+3. 在最新提交上重新执行 `vp check`：620 个文件格式正确，452 个受检文件零警告、零 Lint 错误、零 TypeScript 错误。
+4. 在同一提交上执行 `pnpm run docs:check`：103 个 Markdown 文件通过，退出码 0。
+
+本次只验证格式、Lint、TypeScript 与静态文档规则；没有运行完整 `pnpm run ready`、单元测试、E2E、真实 NestJS/数据库或工业现场专项。PR #264 仍为 Draft，Assignee `adui-dev`，base 为 `feat/v0.4-trusted-acquisition`；PR #263 仍为 Draft、未合并。重复执行 `git switch --track` 因本地分支已存在而提示失败，不影响实际检查结果。
+
+**验收结论：** ADR-0075 设计文档分支的格式与静态文档检查通过；不代表 Proposed 设计已 Accepted，不代表生产机器身份、mTLS、协议只读或生产准入已实现/通过。
+
+**下一阶段阻塞：** A9-01/A9-02 需要确认设备品牌、型号、固件、可用协议、Gateway OS、PKI/CA 所有者、网络拓扑和隔离 PoC 条件。未取得这些输入前，不新增生产身份 Schema/API，不创建证书/密钥，不安装真实协议驱动，不连接 PLC/DCS，不开放设备写入。
