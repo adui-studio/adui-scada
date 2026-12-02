@@ -3,7 +3,7 @@
 - 状态：Proposed
 - 日期：2026-12-02
 - 关联需求：FR-003、FR-004、FR-009、FR-010、FR-014、NFR-001、NFR-002、NFR-003、NFR-005、NFR-006
-- 关联：[ADR-0002](0002-industrial-io-security.md)、[ADR-0069](0069-release-pointer-atomic-publication-design.md)、[ADR-0074](0074-gateway-readonly-acquisition-contract.md)
+- 关联：[ADR-0002](0002-industrial-io-security.md)、[ADR-0069](0069-release-pointer-atomic-publication-design.md)、[ADR-0074](0074-gateway-readonly-acquisition-contract.md)、[ADR-0076](0076-docker-gateway-simulator.md)
 
 ## 1. 背景与当前事实
 
@@ -143,12 +143,14 @@ Gateway 只允许向固定平台端点出站。现场网络侧只允许 Gateway 
 
 ## 10. 待维护者确认的输入
 
-1. 第一批目标设备的品牌、型号、固件版本及可用协议/安全功能。
-2. Gateway 的目标运行环境（Windows/Linux/工控机/容器）、私钥保护能力及现场运维方式。
-3. 现场是否有企业 CA/PKI，证书签发、审批、轮换和紧急吊销由谁负责。
-4. Gateway 到平台的目标网络路径、固定接入域名/端口、TLS 终止位置、代理和防火墙策略。
-5. 是否存在离线站点、断网缓存、跨站多 Gateway、主备切换和时间同步要求。
-6. 第一阶段希望优先 PoC 的协议及可用的隔离测试设备/模拟器。
+1. 第一批暂时没有真实设备；当前先使用协议无关的确定性合成驱动，真实设备品牌、型号、固件及安全功能待设备到位后补充。
+2. 首批模拟 Gateway 环境已确认使用 Docker；未来生产部署平台、主机密钥保护能力及现场运维方式仍待确认。
+3. 企业 CA/PKI 是否存在、所有者、证书签发/审批/轮换/紧急撤销责任仍未确认。
+4. 当前 Docker 模拟器不建立网络连接；未来 Gateway 到平台的固定域名/端口、TLS 终止位置、代理和防火墙策略仍未确认。
+5. 离线站点、断网缓存、跨站多 Gateway、主备切换和时间同步要求仍待现场信息。
+6. 工业协议暂不选定；当前 A9-01 不模拟 OPC UA、Modbus TCP 或 MQTT。真实设备及协议 PoC 待设备与现场测试条件明确后单独评审。
+
+当前模拟器运行边界见 [ADR-0076](0076-docker-gateway-simulator.md)。该决策仅确认 A9-01 的隔离模拟环境，不关闭真实现场资产清单，也不批准 A9-02 生产 PKI 或 A9-04 mTLS 实现。
 
 在这些输入得到确认前，所有具体证书、协议库、数据库表和部署配置均保持未决。本 ADR 保持 Proposed；它是设计提案，不授予真实设备连接、生产部署、正式发布或设备写入权限。
 
@@ -157,3 +159,8 @@ Gateway 只允许向固定平台端点出站。现场网络侧只允许 Gateway 
 浏览器和桌面端不得连接 PLC/DCS；Gateway 不向平台开放任意反向控制接口；工程 JSON 不携带设备地址或凭据；生产采集只读优先。正式发布和内部回滚新状态切换继续遵循 ADR-0069 的既有固定拒绝门禁，不因本 ADR 或 A8 本机模拟验收而放宽。
 
 本 ADR 不改变 ADR-0002、ADR-0074 的 Proposed 状态。现场 PoC、安全审批和维护者后续明确决策完成前，不将任何候选机制标记为 Accepted 或生产可用。
+
+
+## A9-01 模拟环境决策引用
+
+维护者确认首批无真实设备，先用协议无关模拟器，Gateway 环境为 Docker，工业协议暂不选定。该输入仅允许推进 [ADR-0076](0076-docker-gateway-simulator.md) 所定义的无网络 Docker 模拟配置；不代表现场资产/网络清单已完成，也不批准创建 CA/证书、生产身份 Schema/API、mTLS 入口或真实协议驱动。ADR-0075 继续保持 Proposed。

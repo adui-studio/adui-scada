@@ -3667,3 +3667,11 @@ PR #264（`docs/gateway-trust-design`）最新已验证提交为 `842501d52f7d2e
 以上仅为格式、Lint、类型及静态文档检查证据，不代表完整 `pnpm run ready`、单元/E2E、真实 NestJS/数据库、机器身份、协议驱动或工业现场安全验收。PR #264 仍只包含 9 份文档变更，没有代码、数据库 Schema/迁移、依赖、锁文件或设备连接变更。
 
 ADR-0075 继续保持 Proposed。A9-01/A9-02 仍需确认第一批设备品牌/型号/固件及可用协议、Gateway 运行 OS 与密钥保护能力、CA/PKI 责任、Gateway 到平台的网络拓扑/接入端点，以及隔离 PoC 环境。输入确认前不安装真实协议库、不创建生产证书/密钥、不新增生产身份 Schema/API、不连接真实 PLC/DCS、不开放设备写入。PR #263 与 PR #264 均保持 Draft，不合并、不发布。
+
+### 2026-12-02 · A9-01 Docker 隔离模拟网关实施候选
+
+维护者已确认首批暂无真实 PLC，先使用协议无关模拟器；Gateway 首批环境为 Docker；工业协议暂不选定。依据 [ADR-0076](adr/0076-docker-gateway-simulator.md)，新增独立 `adui-scada-gateway-simulator` Compose 项目，复用既有 SyntheticGatewayDriver / ScheduledGateway，持续输出 `SIMULATION` NDJSON 到 Docker 日志。容器固定 `network_mode: none`、无端口/卷/环境变量/secrets/devices，使用 Node 24.18.0-bookworm-slim、非 root 用户、只读根文件系统、cap_drop ALL、no-new-privileges 和资源/日志限制；不加入现有七服务业务栈，不连接 Server、数据库或 PLC。
+
+本批新增 Dockerfile、独立 Compose、静态安全契约测试及 pnpm 命令，并将测试纳入 ready。当前只完成代码候选与文档记录；本协作环境没有对该分支执行 Node/Vite+/Docker 实测，不能宣称静态测试、Compose config、镜像构建、运行或 SIGTERM 已通过。维护者需在 Windows Docker Desktop 实际验收。
+
+A9-01 只完成协议无关 Docker 模拟运行配置；真实设备型号/固件、现场网络和平台端点仍未取得。A9-02 的 CA/PKI 所有者、CSR 审批、密钥保护和证书生命周期仍未确认；不创建测试/生产证书，不新增生产身份 Schema/API，不安装协议库，不连接真实 PLC/DCS。PR #265 作为 PR #264 的 stacked Draft PR，未经授权不合并。

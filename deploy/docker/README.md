@@ -1,12 +1,43 @@
 # ADui SCADA · Docker 本机全新安装与启动
 
-唯一 Compose 文件为 `deploy/docker/compose.yaml`，项目名 **adui-scada**。七个服务为 web-react、web-vue、server、demo、postgres、redis、keycloak。业务库和 Keycloak 库使用同一个 PostgreSQL 19 实例中的独立逻辑数据库；正式业务结构由 Prisma 8 原生契约管理。仅用于 Windows 本机 Docker Desktop 的 Linux 引擎，不是生产部署。
+主业务 Compose 文件为 `deploy/docker/compose.yaml`，项目名 **adui-scada**，包含 web-react、web-vue、server、demo、postgres、redis、keycloak 七个服务。A9-01 另有完全独立的 `compose.gateway-simulator.yaml`，项目名 `adui-scada-gateway-simulator`，不加入或修改七服务业务栈。业务库和 Keycloak 库使用同一个 PostgreSQL 19 实例中的独立逻辑数据库；正式业务结构由 Prisma 8 原生契约管理。仅用于 Windows 本机 Docker Desktop 的 Linux 引擎，不是生产部署。
 
 ## 当前本机业务环境（2026-12-02）
 
 维护者已经完成独立 SCADA/Keycloak 运行角色、本机 Docker HTTPS、真实 OIDC、工程保存及 CAS、权限拒绝和三项发布只读联调；完整自动化与双端人工 20/20 通过。PR #262 已合并至 MVP 集成分支。保留已有库、角色、证书、秘密文件、身份绑定、工程及容器，不重复初始化或迁移。
 
 现有服务正常时只需 `pnpm run docker:ps`，无需重启。已切换低权限业务角色的环境如确需启动，应使用下文“本机完整业务容器”入口，不执行旧管理身份 `docker:up`。正式发布及生产部署仍禁止。历史各阶段记录中的“待验收”只代表当时状态。
+
+## A9-01 Docker 隔离模拟网关
+
+该模拟器是独立 Compose 项目，不调用现有 docker:up / docker:down，不会启动、停止、重建或连接七服务业务栈。它复用 A8 已有的 SyntheticGatewayDriver 与共享 Gateway Acquisition v1 契约，以 --continuous 每秒输出一条外层标记为 SIMULATION 的 NDJSON 记录。
+
+容器安全边界：
+
+- network_mode: none，没有 Docker 网络、宿主端口映射或平台上行。
+- 不声明环境变量、env_file、卷、设备挂载或 Docker secrets；不读取根目录业务 .env。
+- Node 24.18.0-bookworm-slim，非 root 用户，根文件系统只读，删除全部 Linux capabilities，启用 no-new-privileges。
+- 限制 CPU、内存、PID 数和日志轮转；关闭时向进程发送 SIGTERM，等待最多 5 秒。
+- 不安装协议库、不模拟 OPC UA/Modbus TCP/MQTT、不创建证书/密钥、不连接 Server/数据库/PLC。
+
+Windows PowerShell 使用以下命令：
+
+```powershell
+pnpm run docker:gateway:simulator:config
+if ($LASTEXITCODE -ne 0) { throw "模拟网关 Compose 配置检查失败" }
+
+pnpm run docker:gateway:simulator
+if ($LASTEXITCODE -ne 0) { throw "模拟网关容器启动失败" }
+
+# 在另一个终端查看持续采样日志
+pnpm run docker:gateway:simulator:logs
+
+# 另一个终端执行停止及清理
+pnpm run docker:gateway:simulator:stop
+pnpm run docker:gateway:simulator:down
+```
+
+down 只删除该独立模拟项目的容器/编排资源，不带 -v，不接触业务数据库、业务卷、证书或现有容器。容器日志是模拟诊断输出，不是平台已接收或持久化的采样证明；此配置也不验证 mTLS、机器身份、真实协议或生产只读安全.
 
 ## 已初始化但尚未切换独立运行角色的本机环境
 

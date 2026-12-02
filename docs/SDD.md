@@ -1675,3 +1675,11 @@ lastSampleAt 独立于质量转换时间；无新事件时每秒及页面恢复�
 ## 2026-12-02 · V0.4 A7 安全门禁控制流复核
 
 [网关发布安全准入评审](GATEWAY_RELEASE_ADMISSION_REVIEW.md) 复核原生 publish 与内部 rollback 的共同 switchRelease：事务内身份/ACL、版本/代次与完整性检查后执行静态兼容性，再执行固定 requireProjectReleaseSafety；发布事件 INSERT 和指针 UPDATE CAS 均位于固定拒绝之后。评估异常返回固定阻塞类别；HTTP 门禁错误为无内部阻塞的 503/no-store。已提交同语义幂等回执在授权及语义锁内读取后直接返回，不是新状态切换。没有新增回滚 HTTP 路由、可信准入状态、放行参数或生产数据接入。
+
+## 2026-12-02 · V0.5 A9-01 Docker 隔离模拟网关
+
+依据 [ADR-0076](adr/0076-docker-gateway-simulator.md)，首批没有真实 PLC，Gateway 首批运行环境采用 Docker，工业协议暂不选定。新增独立 Compose 项目 `adui-scada-gateway-simulator`，复用 A8 已有 `SyntheticGatewayDriver` / `ScheduledGateway` 和 Gateway Acquisition v1 契约；容器以 `--continuous` 模式每秒输出外层 `SIMULATION` 标记的 NDJSON 日志。它不向 NestJS 上行，不接数据库，不监听或连接任何网络，不模拟 OPC UA/Modbus TCP/MQTT。
+
+镜像固定 Node 24.18.0-bookworm-slim，只复制根 ESM package.json、Gateway 源码和三份最小 Core 源文件，不安装依赖。Compose 使用 `network_mode: none`、只读根文件系统、镜像内 node 非 root 用户、cap_drop ALL、no-new-privileges、0.5 CPU/128 MiB/64 PID、10 MiB × 3 日志轮转和 5 秒停止宽限期；不声明端口、卷、环境变量、secrets 或设备挂载。独立 pnpm 命令只管理该 Compose 项目，不操作现有七服务业务栈。
+
+本容器日志不是平台接收回执、机器身份认证、mTLS、持久化水位或生产采样证明。A9-01 仅完成协议无关模拟运行配置；真实设备型号/固件、现场网络与平台端点仍待取得。A9-02 的 CA/PKI 所有者、CSR 审批、密钥保护及证书生命周期仍未确认，因此不创建证书/密钥、不新增生产身份 Schema/API、不安装协议库、不连接真实 PLC/DCS。
