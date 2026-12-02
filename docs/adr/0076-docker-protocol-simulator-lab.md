@@ -77,6 +77,7 @@ OPC UA 已确定为 A9 首个协议；Modbus TCP、MQTT 作为后续独立 profi
 | 候选 | 已核实的公开能力 | 主要限制/待核验 | 初步定位 |
 | --- | --- | --- | --- |
 | umati Sample-Server（OPC UA） | 基于 open62541，提供 Docker 镜像；覆盖 Machine Tool、Woodworking、GMS、Additive Manufacturing 等伴随规范；README 声明写请求被忽略；仓库 LICENSE 为 MPL-2.0。 | 源码启用 AcceptAll、SecurityPolicy None 和匿名访问；证书失败有默认配置回退；部分 NodeSet AccessLevel=3。不得用于只读/证书安全验收。 | 后续独立实现 Browse/Read 互操作候选。 |
+| node-opcua Server/Client（项目自有模拟器候选） | 上游 TypeScript OPC UA SDK；Server/Client 子包清单均为 2.189.0、MIT，Node.js >=22.13.0；Server 文档展示只提供 getter 的只读变量。 | 与 Gateway 使用同一 SDK，需独立测试写入拒绝；实际 npm 发布包、传递依赖、漏洞与锁文件尚未核验。 | 首个确定性只读模拟器与 Gateway 客户端候选，依赖需经 Windows Catalog/锁文件审查后引入。 |
 | PY Modbus Test Suite（Modbus TCP 等） | 基于 pymodbus，提供 Docker Compose 测试套件、多个协议变体及故障注入配置；项目说明固定 pymodbus 版本并通过 smoke suite 管理升级。 | 当前初筛未确认仓库许可证、镜像发布来源与维护承诺；需要审查源码、许可证和具体读写功能码行为。 | Modbus 客户端协议边界、异常帧和故障恢复测试候选。 |
 | Eclipse Mosquitto + 自建模拟发布端（MQTT） | Mosquitto 官方 Docker Image 由 Eclipse Foundation 维护；支持 MQTT 5.0/3.1.1/3.1；项目采用 EPL/EDL。 | Mosquitto 本身是 Broker，不是完整设备模拟器；仍需单独确定可复现的模拟发布端、Topic 数据模型及 ACL 测试夹具。 | MQTT Broker/订阅 ACL 基础设施候选。 |
 | Cowpoke（多协议） | 项目介绍支持 Modbus TCP、OPC UA、MQTT/Sparkplug B 等多协议模拟；提供 Docker 镜像；采用 AGPL-3.0。 | 同一产品也包含协议客户端写能力、历史、报警及管理面；需评估 AGPL 对项目分发/服务使用的影响，并严格禁用写操作，不能因其宣称模拟器就默认满足本项目只读安全。 | 多协议快速探索候选，不作为默认依赖或首选方案。 |
