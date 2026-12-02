@@ -6044,3 +6044,12 @@ A6a 阶段结束仍不宣告 A6 整体完成。Windows POSIX 暂停用例明确�
 - 本批九项原生回归定义覆盖固定工程、空/完整快照、平台连续重启快照、STALE 与采样时间、重连水位、非法来源与序列、自动过期、同步首帧关闭及代理门禁；当前未执行完整测试文件。前序 A6a 的 58/58 仍是旧批次证据。
 - 新增真实 Chromium/CDP 双端逐一 TCP 静默专项候选，尚未运行。不能将浏览器脚本存在视为通过。GitHub 直接克隆 DNS 失败，固定 pnpm/Vite+、正式 TypeScript、Windows、NestJS 装配、完整 ready、正式文档与中文检查均待实机。
 - 无依赖、锁文件、数据库、现场设备、机器认证、业务 ACL 或正式发布门禁变更。PR 保持 Draft，A6 未整体通过，A7/A8 尚待执行。
+
+### 2026-12-02 · V0.4 A7 发布安全准入评审（PR #263）
+
+基于 A6b 6c14151f04f2a8ac61c00c87fd59953c32b714c1；重新读取 AGENTS.md、获取 AI_MISTAKES.md 全文并重点审阅 E-038/047/085/087–089/091/093/095/099–102/139/157/163–165/169/183/197–200。全文体积超过单次输出预算，未逐段完整审阅；A7 按 ADR-0074 仅修改文档，不修改代码、测试、配置或锁文件。
+
+- 完整非截断 Git tree 比对 main 1de3108c91302ee91db6b344594aa78fef17d901，累计 47 个变化路径；默认 AppModule、正式 main、工程控制器/过滤器、发布门禁、原生发布仓储、工程 Guard、PublishedRuntime/视图、Core 预检、pnpm 锁文件共 11 个关键文件 Blob 一致。未发现非 gateway-lab 既有服务端源码、数据库 Schema/部署/compose 及正式发布、报警、历史相关核心文件变更。
+- 真实协作容器 Node 22.16.0：复制 project-release-safety-gate.ts，git hash-object 等于远端 Blob beae664dac4c68871fb63efcb0203cd59fd71dc3；临时预检夹具模拟通过、失败和抛错，实际 node --experimental-strip-types --test 执行 7/7、失败/跳过 0、退出码 0。覆盖静态工程、预检失败、异常脱敏、缺失上下文/工程不符、隐藏规则及未知绑定、破损目录和 getter、伪造放行字段；检查固定异常、冻结阻塞、脱敏与未修改静态工程。临时探针不提交，不计入 67 项网关或正式 Vitest 统计；不是实际 Core、NestJS、PostgreSQL 测试。
+- 源码核对新发布与内部回滚调用 switchRelease，固定 gate 先于事件 INSERT/指针 UPDATE；既有合法历史幂等回执在当前授权和请求语义核对后返回，零新写入。既有仓储与 HTTP 测试定义分别覆盖拒绝零 DML 与固定 503/no-store；未重新执行正式测试。A6a 前序 58/58 和 A6b 局部证据范围不变。
+- 新增 [网关发布安全准入评审](GATEWAY_RELEASE_ADMISSION_REVIEW.md)，记录 11 个生产证据缺口、7 组 A8 验收门禁及新增实验路由隔离的待实测项。当前 git ls-remote DNS 失败，容器无 pnpm/Vite+，未运行全仓检查、正式 Windows、NestJS、浏览器及真实业务/工业专项。正式发布和回滚新状态切换继续固定拒绝，不操作数据库、授权、设备或部署。A7 是评审交付，不是生产安全通过，A8 尚待执行。

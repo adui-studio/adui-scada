@@ -2324,3 +2324,7 @@ D5b8a 的静态代码检视不等于生产门禁安全评审完成；Issue #126 
 - `apps/web-react/src/runtime/GatewayLabPage.tsx` 与 `apps/web-vue/src/runtime/GatewayLabPage.vue`：独立实验显示与挂载/卸载。
 - `scripts/gateway-lab-dev-proxy.mjs`：仅实验开发模式固定回环同源代理。
 - `packages/runtime/test/gateway-lab-runtime.cases.mjs`：原生回归；`scripts/test-runtime-sse-browser.mjs` 的 --gateway-lab 模式复用真实 TCP 故障代理，待实际双端验收。
+
+### V0.4 A7 · 正式发布安全准入评审
+
+[网关发布安全准入评审](GATEWAY_RELEASE_ADMISSION_REVIEW.md) 记录固定正式 gate（project-release-safety-gate.ts）、原生发布/内部回滚仓储（prisma8-runtime-project-release-store.ts）、工程 HTTP 权限及异常映射、PublishedRuntime 静态读取与隔离 gateway-lab 的实际路径和已有回归位置。A7 仅文档，不新增代码入口或依赖；11 个生产证据维度和 A8 集中验收矩阵待对应实测。

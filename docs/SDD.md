@@ -1670,3 +1670,7 @@ ScheduledGateway 为一次性本地合成调度实例。每次操作由 bounded 
 GatewayLabRuntime 仅消费固定同源 /gateway-lab/events。先检查事件大小、规范 JSON、固定 SIMULATION / machineIdentityAuthenticated=false、租户工程映射、四类 Tag、UTC 毫秒时间、序列和质量，再一次提交至私有 TagStore。允许首个空快照等待，后续完整快照必须覆盖四类；活动连接中网关重启产生的平台快照仍按每 Tag 连续序列验证，首次或传输重连才允许重新建立平台水位。未经快照的增量、重复、缺口、越权、倒退或伪造质量转换使本实例停止并降级，不允许迟到消息复活。
 
 lastSampleAt 独立于质量转换时间；无新事件时每秒及页面恢复可见时按 5 秒预算检查每 Tag，仅本地派生 STALE，不占用平台序列。断连或本地过期后同一采样时间不能恢复正常质量，新样本必须通过校验且在本机时间窗内。未知类型固定 BAD/null。15 秒传输静默复用共享 SSE 传输重建，具名心跳不作为采样。固定工程通过共享 Schema 校验，双端页面分别使用 React Effect 和 Vue 挂载/卸载生命周期释放订阅；只显示正常质量值，其余显示占位及质量。
+
+## 2026-12-02 · V0.4 A7 安全门禁控制流复核
+
+[网关发布安全准入评审](GATEWAY_RELEASE_ADMISSION_REVIEW.md) 复核原生 publish 与内部 rollback 的共同 switchRelease：事务内身份/ACL、版本/代次与完整性检查后执行静态兼容性，再执行固定 requireProjectReleaseSafety；发布事件 INSERT 和指针 UPDATE CAS 均位于固定拒绝之后。评估异常返回固定阻塞类别；HTTP 门禁错误为无内部阻塞的 503/no-store。已提交同语义幂等回执在授权及语义锁内读取后直接返回，不是新状态切换。没有新增回滚 HTTP 路由、可信准入状态、放行参数或生产数据接入。

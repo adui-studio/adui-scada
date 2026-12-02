@@ -5880,3 +5880,7 @@ bf9ea933 最终文档检查 100 份、退出码 0，维护者明确授权 #262 �
 ### 2026-12-02 · V0.4 A6b 本机网关双端验收候选
 
 分别启动三个终端：`pnpm run lab:gateway:sse`（127.0.0.1:4181）、`pnpm run lab:gateway:react`（127.0.0.1:4182）、`pnpm run lab:gateway:vue`（127.0.0.1:4183）。浏览器打开各 Web 地址的 #/runtime。独立 gateway-lab 模式仅用于非生产 Vite 开发，不使用业务 OIDC 代理，不改变根 .env 或默认应用。运行 `pnpm run test:gateway`（既有 58 项加本批九项定义，预期 67 项，平台跳过按实际报告）和 `pnpm run test:gateway:browser`。后者逐端连接真实回环 SSE、实际阻断 TCP 下行、核对过期、采样时间不变、重建连接、新快照恢复及卸载释放；不是同时双浏览器测试。A6a 已有同时两路原生 SSE 一致证据。ready 已含 test:gateway，浏览器专项独立于 ready。当前协作环境缺少固定 pnpm/Vite+ 和完整依赖，未执行正式测试链或浏览器专项。
+
+### 2026-12-02 · V0.4 A7 安全回归与 A8 集中验收矩阵
+
+[网关发布安全准入评审](GATEWAY_RELEASE_ADMISSION_REVIEW.md) 固定现有发布安全 gate、原生仓储、HTTP E2E、根模块、网关与 Runtime 回归位置及 A8-01～A8-07 门禁。现有 ready 已含原生 test:gateway 和相关 Vitest/HTTP E2E，不重复新增质量链；test:gateway:browser 独立执行。新增实验路径在非实验业务根的真实 HTTP 拒绝、无回滚路由、实际独立 NestJS 启停及非实验 Vite 模式隔离须额外核实。协作局部门禁探针 7/7 使用实际 gate 源码及预检替身，未纳入仓库回归统计；正式工具链/真实业务安全证据待 A8。禁止为取得通过而降低断言、绕过门禁或操作未经授权的数据库。
