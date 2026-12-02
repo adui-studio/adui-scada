@@ -3686,3 +3686,13 @@ ADR-0075 继续保持 Proposed。A9-01/A9-02 仍需确认第一批设备品牌/�
 - 多协议：Cowpoke 项目说明支持 Modbus TCP、OPC UA、MQTT/Sparkplug B 等并提供 Docker 镜像，但采用 AGPL-3.0，且同时包含写能力，须单独评估许可证和禁写边界。
 
 详细对比及公开来源见 [ADR-0076](adr/0076-docker-protocol-simulator-lab.md)。目前不选定首个协议、不拉取镜像、不引入依赖。
+
+### 2026-12-02 · A9 首个协议 OPC UA 与多协议网关架构决策
+
+维护者确认首个协议为 OPC UA，主要目标为建立长期可扩展的多协议网关。新增 [ADR-0077](adr/0077-multiprotocol-gateway-adapter-architecture.md)（Proposed），规定协议驱动独立于共享 Core/Runtime，通用运行器统一处理会话、取消、超时、重试、背压和资源回收；协议注册采用显式静态装配，设备地址与 NodeId/寄存器/Topic 映射不进入工程 JSON。现有 `ScheduledGateway` 仍硬编码 SIMULATION 目录与会话，不直接复用为生产运行器。
+
+首个 OPC UA 模拟器采用项目自有确定性只读 Server 作为主测试夹具，SDK 候选为 `node-opcua-server@2.189.0` 和 `node-opcua-client@2.189.0`；上游包清单声明 MIT、Node.js >=22.13.0，目标仓库 Node 24.18.0 满足最低版本。依赖尚未安装或写入 Catalog/Manifest/锁文件，待 Windows pnpm 12.23.0 进行 registry/依赖树审查后再实施。模拟 Server 固定 NodeId、CurrentRead、无 setter，需实际验证 Write 被服务端拒绝。
+
+另审查 umati Sample-Server（open62541）源码：存在 AcceptAll、SecurityPolicy None、匿名访问、证书加载失败回退默认配置，部分 NodeSet AccessLevel=3；因此不作为只读安全/证书认证验收，只保留为后续隔离 Browse/Read 互操作烟测候选。详细证据、版本和阶段边界见 [ADR-0076](adr/0076-docker-protocol-simulator-lab.md)。
+
+本轮仍为文档决策：没有新增依赖、锁文件、Docker Compose、Dockerfile、容器、证书、协议驱动或设备连接。下一步在 Windows 核对并引入固定 SDK 依赖，建立 internal 网络的独立 OPC UA simulator/Gateway Docker 实验环境。
