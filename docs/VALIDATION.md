@@ -6172,3 +6172,13 @@ PR #263 保持 Draft，Assignee 为 `adui-dev`。未经 ADui 明确授权，不�
 **验收结论：** ADR-0075 设计文档分支的格式与静态文档检查通过；不代表 Proposed 设计已 Accepted，不代表生产机器身份、mTLS、协议只读或生产准入已实现/通过。
 
 **下一阶段阻塞：** A9-01/A9-02 需要确认设备品牌、型号、固件、可用协议、Gateway OS、PKI/CA 所有者、网络拓扑和隔离 PoC 条件。未取得这些输入前，不新增生产身份 Schema/API，不创建证书/密钥，不安装真实协议驱动，不连接 PLC/DCS，不开放设备写入。
+
+### 2026-12-02 · A9 Docker 协议模拟实验设计（未实施）
+
+维护者输入：无真实设备，第一批先使用模拟器；Gateway 环境 Docker；协议尚未确定。新增 [ADR-0076](adr/0076-docker-protocol-simulator-lab.md) 作为 Proposed 设计基线。
+
+本次仅新增文档设计，未创建 Docker Compose、Dockerfile、协议模拟器镜像/容器/网络、协议依赖、驱动代码、测试证书或生产密钥；未执行 Docker 构建、容器启动、网络隔离或协议读写测试。因此本记录不是 Docker 环境验收或协议 PoC 通过。
+
+设计要求：模拟器与 Gateway 分离；专用网络默认 internal、无宿主机端口发布和公网/生产网访问；无 Docker socket、业务 .env、生产凭据或宿主敏感目录挂载；运行容器以非 root、只读根文件系统、最小 capabilities、no-new-privileges 和资源限制为目标。协议候选为 OPC UA、Modbus TCP、MQTT，当前不确定优先级，不锁定具体镜像、库或版本。
+
+下一步：完成协议模拟器对比并由维护者选定首个 profile；之后再实施 Compose 实验骨架，实际验证容器网络边界、只读操作集合、故障恢复、资源回收及统一 Core 采集契约。真实 PLC/DCS、生产 PKI、mTLS 和设备写入均不在本阶段范围。
