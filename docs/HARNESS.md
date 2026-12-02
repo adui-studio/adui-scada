@@ -5812,3 +5812,7 @@ Write-Host "原生临时事务实机验收退出码：$LASTEXITCODE"
 ### MVP · Docker 业务真实 Studio 编辑保存验收
 
 在现有本机业务容器、普通预绑定用户及受信 HTTPS 根证书已就绪时，运行 `pnpm run test:projects:oidc:config`（已包含新增七项独立 Node 模拟回归），再显式执行 `pnpm run docker:business:browser --verify-studio-save --confirm-lab adui_scada`。该模式只接受唯一原两版空白专用工程，允许真实 UI 分别追加 3、4 两版；不是只读命令。验收须同时取得 React/Vue HTTP 201、CAS、实际图元变化和四份不可变快照回读，不得用模拟或单纯 API 夹具替代 UI。失败可能已经部分提交，停止并先核对实际版本，不自动重试。完整检查按 MVP 集中质量链执行，当前仍待真实本机验收；详见 [Docker 业务联调](plans/docker-native-business-connection-review.md)。
+
+### 2026-12-02 · MVP 真实编辑保存通过后的仓储验收
+
+维护者 a3134903 实机离线 50/50、双端真实 UI 保存版本 3/4 及四版历史回读通过。原两版起步模式已经完成，不得重复运行。下一步保持业务服务运行，构建当前宿主服务端（`pnpm run build:server`），由维护者明确确认原活动测试主体及本机目标后使用第 10 节既有 `docker:db:runtime:smoke --confirm-rollback-business-smoke --tenant=实际租户 --subject=实际主体` 命令，详见 [业务联调](plans/docker-native-business-connection-review.md)。此命令有真实事务写入但设计为主动回滚，独立检查六类本次记录无残留；不得将其视作只读或生产准入。不要输入或输出密钥，不重复角色准备、启动或完整 ready；最终质量链留待 MVP 集中验收。
