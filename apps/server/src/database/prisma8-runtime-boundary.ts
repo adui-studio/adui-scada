@@ -2,8 +2,12 @@ export interface Prisma8RuntimeConfig {
   readonly connectionString: string | undefined;
   readonly readOnly: boolean;
   readonly expectedSystemIdentifier?: string;
-  /** 容器只读服务或显式临时事务探针；不用于常驻业务可写装配。 */
-  readonly transport?: "docker-readonly" | "docker-transaction-probe";
+  /** 本机低权限业务、容器只读服务与显式临时事务探针相互隔离。 */
+  readonly transport?:
+    | "local-business"
+    | "docker-business"
+    | "docker-readonly"
+    | "docker-transaction-probe";
 }
 
 export interface Prisma8RuntimeIdentity {
@@ -17,6 +21,16 @@ export interface Prisma8RuntimeIdentity {
   readonly readOnly: string;
   readonly defaultReadOnly: string;
   readonly recovery: boolean;
+  readonly roleHardened?: boolean;
+}
+
+/** 低权限业务由自身的强制标记校验接管 SDK 的首次查询检查，其他模式保持默认。 */
+export function resolvePrisma8MarkerVerification(
+  config: Prisma8RuntimeConfig,
+): false | "onFirstUse" {
+  return config.transport === "local-business" || config.transport === "docker-business"
+    ? false
+    : "onFirstUse";
 }
 
 /** 当前提供方仅面向已初始化的本机业务库，不接受历史库或调用方连接选项。 */
@@ -41,16 +55,19 @@ export function resolvePrisma8RuntimeUrl(config: Prisma8RuntimeConfig): string {
   const parameters = [...url.searchParams.entries()];
   const dockerReadOnly = config.transport === "docker-readonly";
   const dockerProbe = config.transport === "docker-transaction-probe";
-  const docker = dockerReadOnly || dockerProbe;
+  const dockerBusiness = config.transport === "docker-business";
+  const docker = dockerReadOnly || dockerProbe || dockerBusiness;
+  const business = dockerBusiness || config.transport === "local-business";
   if (
     url.protocol !== "postgresql:" ||
-    (config.transport !== undefined && !docker) ||
-    (docker && config.expectedSystemIdentifier === undefined) ||
+    (config.transport !== undefined && !docker && !business) ||
+    ((docker || business) && config.expectedSystemIdentifier === undefined) ||
+    (business && config.readOnly !== false) ||
     (dockerReadOnly && config.readOnly !== true) ||
     (dockerProbe && config.readOnly !== false) ||
     url.hostname !== (docker ? "postgres" : "127.0.0.1") ||
     url.port !== (docker ? "5432" : "15432") ||
-    url.username !== "adui_scada" ||
+    url.username !== (business ? "adui_scada_runtime" : "adui_scada") ||
     url.pathname !== "/adui_scada" ||
     !/^[A-Za-z0-9_-]{43}$/u.test(url.password) ||
     url.hash ||
@@ -81,12 +98,18 @@ export function requirePrisma8RuntimeIdentity(
 ): void {
   const row = rows[0];
   const mode = config.readOnly ? "on" : "off";
+  const business = config.transport === "local-business" || config.transport === "docker-business";
+  const role = business ? "adui_scada_runtime" : "adui_scada";
   if (
     rows.length !== 1 ||
     !row ||
     row.database !== "adui_scada" ||
-    row.role !== "adui_scada" ||
-    row.sessionRole !== "adui_scada" ||
+    row.role !== role ||
+    row.sessionRole !== role ||
+    (business &&
+      (config.readOnly !== false ||
+        config.expectedSystemIdentifier === undefined ||
+        row.roleHardened !== true)) ||
     row.schema !== "public" ||
     !/^19[0-9]{4}$/u.test(row.version) ||
     !/^[1-9][0-9]{0,19}$/u.test(row.systemIdentifier) ||

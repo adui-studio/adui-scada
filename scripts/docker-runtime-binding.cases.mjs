@@ -5,8 +5,12 @@ import { join } from "node:path";
 import { describe, it } from "node:test";
 import {
   parseDockerDatabaseBinding,
+  resolveDockerBusinessConfig,
+  resolveDockerBusinessMode,
   resolveDockerReadOnlyConfig,
   resolveDockerReadOnlyMode,
+  resolveLocalBusinessConfig,
+  resolveLocalBusinessMode,
 } from "../apps/server/src/database/docker-readonly-config.ts";
 import { resolvePrisma8RuntimeUrl } from "../apps/server/src/database/prisma8-runtime-boundary.ts";
 import { ensureDockerDatabaseBinding } from "./docker-runtime-binding.mjs";
@@ -129,4 +133,88 @@ void describe("Docker 常驻原生只读数据库绑定", () => {
       rmSync(root, { recursive: true, force: true });
     }
   });
+});
+
+void it("本机低权限模式须显式启用且不允许生产或其他启动模式", () => {
+  const local = { SCADA_DATABASE_RUNTIME_ENABLED: "true", SCADA_OIDC_ENABLED: "true" };
+  assert.equal(resolveLocalBusinessMode({}), false);
+  assert.equal(resolveLocalBusinessMode(local), true);
+  for (const change of [
+    { SCADA_DATABASE_RUNTIME_ENABLED: "1" },
+    { NODE_ENV: "production" },
+    { SCADA_SERVER_HOST: "0.0.0.0" },
+    { HOST: "0.0.0.0" },
+    { SCADA_OIDC_ENABLED: "false" },
+    { SCADA_LOCAL_DEMO_API_ENABLED: "true" },
+    { SCADA_DOCKER_DB_READONLY: "true" },
+  ]) {
+    assert.throws(() => resolveLocalBusinessMode({ ...local, ...change }), /仅允许非生产回环/u);
+  }
+});
+
+void it("本机低权限绑定只构造运行角色连接且不接受管理或其他目标参数", () => {
+  const config = resolveLocalBusinessConfig(JSON.stringify(binding), hash);
+  const url = new URL(resolvePrisma8RuntimeUrl(config));
+  assert.equal(url.username, "adui_scada_runtime");
+  assert.equal(url.hostname, "127.0.0.1");
+  assert.equal(url.port, "15432");
+  assert.equal(config.readOnly, false);
+  assert.equal(config.expectedSystemIdentifier, binding.systemIdentifier);
+  for (const input of [
+    { ...binding, role: "adui_scada" },
+    { ...binding, storageHash: "b".repeat(64) },
+    { ...binding, password: "invalid" },
+    { ...binding, systemIdentifier: "0" },
+  ]) {
+    assert.throws(
+      () => resolveLocalBusinessConfig(JSON.stringify(input), hash),
+      /本机低权限业务数据库绑定无效/u,
+    );
+  }
+});
+
+void it("容器业务模式只允许明确低权限 OIDC 组合", () => {
+  const business = {
+    ...mode,
+    SCADA_DOCKER_DB_READONLY: "false",
+    SCADA_DOCKER_DB_BUSINESS: "true",
+    SCADA_OIDC_ENABLED: "true",
+    SCADA_OIDC_ALLOW_INSECURE_LOOPBACK: "false",
+  };
+  assert.equal(resolveDockerBusinessMode({}), false);
+  assert.equal(resolveDockerBusinessMode(business), true);
+  for (const change of [
+    { NODE_ENV: "development" },
+    { SCADA_DOCKER_DB_READONLY: "true" },
+    { SCADA_DATABASE_RUNTIME_ENABLED: "true" },
+    { SCADA_OIDC_ENABLED: "false" },
+    { SCADA_OIDC_ALLOW_INSECURE_LOOPBACK: "true" },
+    { SCADA_LOCAL_DEMO_API_ENABLED: "true" },
+    { SCADA_DATABASE_URL: "fixture" },
+    { NODE_TLS_REJECT_UNAUTHORIZED: "0" },
+  ]) {
+    assert.throws(
+      () => resolveDockerBusinessMode({ ...business, ...change }),
+      /必须与宿主、只读及不安全认证模式隔离/u,
+    );
+  }
+});
+
+void it("容器业务绑定固定运行角色、容器地址和明确集群", () => {
+  const config = resolveDockerBusinessConfig(JSON.stringify(binding), hash);
+  const url = new URL(resolvePrisma8RuntimeUrl(config));
+  assert.equal(config.transport, "docker-business");
+  assert.equal(url.hostname, "postgres");
+  assert.equal(url.port, "5432");
+  assert.equal(url.username, "adui_scada_runtime");
+  assert.equal(config.readOnly, false);
+  assert.equal(config.expectedSystemIdentifier, binding.systemIdentifier);
+  for (const change of [
+    { readOnly: true },
+    { expectedSystemIdentifier: undefined },
+    { connectionString: config.connectionString.replace("adui_scada_runtime", "adui_scada") },
+    { connectionString: config.connectionString.replace("postgres:5432", "127.0.0.1:15432") },
+  ]) {
+    assert.throws(() => resolvePrisma8RuntimeUrl({ ...config, ...change }), /仅允许/u);
+  }
 });

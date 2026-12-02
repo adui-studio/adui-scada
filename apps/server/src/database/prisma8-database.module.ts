@@ -4,7 +4,14 @@ import {
   Prisma8Service,
   prisma8RuntimeStorageHash,
 } from "./prisma8.service.js";
-import { loadDockerReadOnlyConfig, resolveDockerReadOnlyMode } from "./docker-readonly-config.js";
+import {
+  loadDockerBusinessConfig,
+  loadDockerReadOnlyConfig,
+  loadLocalBusinessConfig,
+  resolveDockerBusinessMode,
+  resolveDockerReadOnlyMode,
+  resolveLocalBusinessMode,
+} from "./docker-readonly-config.js";
 import type { Prisma8RuntimeConfig } from "./prisma8-runtime-boundary.js";
 
 /** 正式业务仓储统一导入此原生模块，禁止逐请求创建连接池。 */
@@ -13,6 +20,12 @@ import type { Prisma8RuntimeConfig } from "./prisma8-runtime-boundary.js";
     {
       provide: PRISMA8_RUNTIME_CONFIG,
       useFactory: (): Prisma8RuntimeConfig => {
+        if (resolveDockerBusinessMode(process.env)) {
+          return loadDockerBusinessConfig(prisma8RuntimeStorageHash);
+        }
+        if (resolveLocalBusinessMode(process.env)) {
+          return loadLocalBusinessConfig(prisma8RuntimeStorageHash);
+        }
         if (resolveDockerReadOnlyMode(process.env)) {
           return loadDockerReadOnlyConfig(prisma8RuntimeStorageHash);
         }

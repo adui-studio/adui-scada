@@ -40,6 +40,7 @@ const defaults = {
   SCADA_DB_USER: "adui_scada",
   SCADA_DB_PASSWORD: "",
   SCADA_DATABASE_URL: "",
+  SCADA_DATABASE_RUNTIME_ENABLED: "false",
   SCADA_OIDC_ENABLED: "false",
   SCADA_OIDC_ALLOW_INSECURE_LOOPBACK: "false",
   SCADA_OIDC_ISSUER: "",
@@ -118,6 +119,7 @@ if (existsSync(resolve(root, ".env"))) {
         "SCADA_LOG_LEVEL：必须是已支持的日志级别",
       );
     } else if (
+      key === "SCADA_DATABASE_RUNTIME_ENABLED" ||
       key === "SCADA_API_DOCS_ENABLED" ||
       key === "SCADA_LOCAL_DEMO_API_ENABLED" ||
       key === "SCADA_OIDC_ENABLED" ||
@@ -346,6 +348,27 @@ assert.ok(
     !packageScripts["docker:up"].includes("role-isolation-plan"),
   "真实隔离变更预览必须独立执行",
 );
+assert.equal(
+  packageScripts["docker:db:role:isolation:status"],
+  "node apps/server/prisma8-fresh-install.mjs --role-isolation-status",
+);
+assert.equal(
+  packageScripts["docker:db:role:isolation:execute"],
+  "node apps/server/prisma8-fresh-install.mjs --role-isolation-execute",
+);
+assert.equal(
+  packageScripts["docker:db:role:object-review"],
+  "node apps/server/prisma8-fresh-install.mjs --role-object-review",
+);
+assert.ok(packageScripts["test:docker"].includes("scripts/docker-db-role-object-review.cases.mjs"));
+assert.ok(
+  !packageScripts.ready.includes("docker:db:role:object-review") &&
+    !packageScripts["docker:up"].includes("role-object-review"),
+  "真实对象评审必须独立执行",
+);
+for (const name of ["ready", "docker:up", "mvp:verify:baseline"]) {
+  assert.ok(!packageScripts[name].includes("role:isolation:execute"), "隔离写入事务必须独立确认");
+}
 assert.ok(compose.includes('SCADA_DOCKER_DB_READONLY: "true"'));
 assert.ok(compose.includes("source: ../../.local/docker-runtime/server-database.json"));
 assert.ok(nest.includes("DockerReadOnlyDatabaseAppModule"));
@@ -367,6 +390,30 @@ for (const key of Object.keys(packageScripts)) {
 assert.ok(read("deploy/docker/oidc-lab/adui-scada-realm.json").includes("adui-scada-bff"));
 assert.ok(read("scripts/prepare-oidc-lab.mjs").includes("randomBytes(32)"));
 assert.ok(read("scripts/prepare-oidc-lab.mjs").includes('resolve(root, ".local", "docker")'));
+const businessCompose = read("deploy/docker/compose.business.yaml");
+assert.ok(businessCompose.includes('SCADA_DOCKER_DB_BUSINESS: "true"'));
+assert.ok(
+  businessCompose.includes("source: ../../.local/docker-runtime/server-business-database.json"),
+);
+assert.ok(!businessCompose.includes("source: ../../.local/docker-runtime/server-database.json"));
+assert.ok(businessCompose.includes("target: /run/secrets/adui-scada-keycloak-ca.pem"));
+assert.equal(packageScripts["docker:business:up"], "node scripts/docker-stack.mjs business-up");
+assert.equal(
+  packageScripts["docker:business:identity"],
+  "node scripts/oidc-lab-identity.mjs --docker-business",
+);
+assert.equal(
+  packageScripts["docker:business:browser"],
+  "node scripts/test-project-browser-oidc.mjs --docker-business",
+);
+assert.ok(packageScripts["test:docker"].includes("scripts/docker-business-host.cases.mjs"));
+for (const command of ["docker:business:identity", "docker:business:browser"]) {
+  assert.ok(!packageScripts.ready.includes(command), "真实身份与浏览器联调必须独立确认");
+}
+assert.ok(!packageScripts.ready.includes("docker:business:up"));
+assert.ok(
+  read("deploy/docker/nginx.business.conf").includes("if ($scheme != https) { return 404; }"),
+);
 const nginx = read("deploy/docker/nginx.conf");
 assert.ok(nginx.includes("${SCADA_SERVER_PORT}"));
 assert.ok(nginx.includes("${SCADA_DEMO_PORT}"));

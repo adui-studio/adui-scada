@@ -5808,3 +5808,47 @@ Write-Host "原生临时事务实机验收退出码：$LASTEXITCODE"
 ```
 
 预期固定提示「原生临时表提交、回滚及清理验证通过；未写入正式业务表，常驻服务仍为只读」，退出码 0。缺少或额外确认参数在 Docker 调用前拒绝。前置核验失败、真实 SDK 不支持临时语句、提交/回滚或连接关闭异常必须停止并保留现场，不自动重试、改密码、重置、迁移或清卷。此命令会执行临时表 DDL/DML，非严格只读，不得用它替代真实身份、会话、工程业务表写入、ACL 或发布验收。
+
+### MVP · Docker 业务真实 Studio 编辑保存验收
+
+在现有本机业务容器、普通预绑定用户及受信 HTTPS 根证书已就绪时，运行 `pnpm run test:projects:oidc:config`（已包含新增七项独立 Node 模拟回归），再显式执行 `pnpm run docker:business:browser --verify-studio-save --confirm-lab adui_scada`。该模式只接受唯一原两版空白专用工程，允许真实 UI 分别追加 3、4 两版；不是只读命令。验收须同时取得 React/Vue HTTP 201、CAS、实际图元变化和四份不可变快照回读，不得用模拟或单纯 API 夹具替代 UI。失败可能已经部分提交，停止并先核对实际版本，不自动重试。完整检查按 MVP 集中质量链执行，当前仍待真实本机验收；详见 [Docker 业务联调](plans/docker-native-business-connection-review.md)。
+
+### 2026-12-02 · MVP 真实编辑保存通过后的仓储验收
+
+维护者 a3134903 实机离线 50/50、双端真实 UI 保存版本 3/4 及四版历史回读通过。原两版起步模式已经完成，不得重复运行。下一步保持业务服务运行，构建当前宿主服务端（`pnpm run build:server`），由维护者明确确认原活动测试主体及本机目标后使用第 10 节既有 `docker:db:runtime:smoke --confirm-rollback-business-smoke --tenant=实际租户 --subject=实际主体` 命令，详见 [业务联调](plans/docker-native-business-connection-review.md)。此命令有真实事务写入但设计为主动回滚，独立检查六类本次记录无残留；不得将其视作只读或生产准入。不要输入或输出密钥，不重复角色准备、启动或完整 ready；最终质量链留待 MVP 集中验收。
+
+### MVP · Docker 业务真实双主体授权与 CAS
+
+两位普通用户已预绑定且原四版 Studio 专用工程存在时，设置已信任的 Node 根证书，执行 `pnpm run test:oidc:dual:config`，预期 21/21。默认 `pnpm run docker:business:dual` 只读核对两独立真实会话及原工程的三条授权拒绝；明确批准保留另一随机专用工程与三项 ACL 后，可直接执行 `pnpm run docker:business:dual --run-cas --confirm-lab adui_scada`，无需重复登录预检模式。真实验收须取得授权前 GET/POST 404、同修订竞争 201+409、最终修订号 2、审计主体匹配、双端摘要及原四版历史保持，并取得成功退出。候选仅定向 Node 模拟 6/6，完整离线及真实浏览器待维护者执行；若部分持久化后失败，保留现场，不重试或更改原四版工程。详见 [Docker 业务联调](plans/docker-native-business-connection-review.md)。
+
+### 2026-12-02 · Docker 双主体租户不一致后的专项分流
+
+364c0cc3 实机离线 21/21，通过两次真实登录但同租户前置退出 1，未进入工程创建或 ACL 事务。候选新增 `docker:business:dual --verify-cross-tenant`（无写入确认、禁止与 CAS 混用）；先验证第二主体 React/Vue 一致性，再核验真正跨租户时原四版工程的三个 404 和前后摘要、修订水位、两会话一致。意外跨租户即使持有 CAS 确认也只执行该只读核验，并非零退出明确 CAS 未执行。若需同租户并发，使用现有同租户另一主体，或按既有身份预览与确认流程绑定新的普通测试用户，禁止覆盖已有绑定。完整专项、真实跨租户与同租户竞争分别记录，详见 [业务联调](plans/docker-native-business-connection-review.md)。
+
+### MVP · 跨租户读取通过后的同租户 CAS
+
+维护者在 6f9aa29e 实机完成双主体离线 24/24 和真实跨租户只读专项，不重复该专项或已完成的 Docker 启动、四版 Studio 保存和低权限回滚。先选择第一主体同本地租户的另一位普通测试用户；没有则在现有 Realm 创建新普通用户，从管理后台核对真实 UUID，并执行 `docker:business:identity --tenant 实际第一租户 --subject 新本地主体 --keycloak-sub 实际新UUID` 只读预览，确认无冲突后由维护者使用相同参数追加 `--apply --confirm-lab adui_scada`。既有跨租户两用户不改绑、不授权原工程。随后按既有明确确认命令执行真实同租户 CAS，取得三条原工程 404、新工程授权前 GET/POST 404、201+409、修订 2、审计和原四版完整性。真实跨租户 GET 通过不覆盖跨租户写入；最新完整质量链待集中验收。
+
+### MVP · 同租户 CAS 通过后的联调边界
+
+维护者在 22ccacd3 实机完成新普通主体预览与显式绑定、真实同租户 CAS，取得原工程三条 GET 404、新工程授权前 GET/POST 404、授权后 201+409、最终修订 2、审计及历史/摘要复核通过。保留原四版与新两版工程，不重跑创建命令。后续复用现有本机 Docker、已绑定普通用户和可信 HTTPS，先覆盖服务端已保存版本只读预检及 React/Vue 已发布只读页面的真实拒绝；旧 `test:release:preflight:oidc:browser`、`test:release:preflight:oidc:studio:browser`、`test:published:oidc:browser` 当前解析开发 Lab Origin，尚未适配 Docker，不直接在业务模式调用。不授予发布 ACL、不修改发布指针、不构造已发布夹具、不关闭正式安全门禁。模拟 Runtime 与完整质量链另按最终验收安排，保留生产安全评审与跨租户 POST 的未验证状态。
+
+### MVP · Docker 发布预检与已发布 Runtime 只读拒绝
+
+在现有可信本机 Docker 服务、原四版专用工程和原持有者 Keycloak 普通用户保持不变时，执行 `pnpm run test:release:preflight:oidc:config`、`pnpm run test:release:preflight:oidc:studio:config`、`pnpm run test:published:oidc:config`，预期分别 15、14、15 项。真实专项依次为 `docker:business:release:preflight`、`docker:business:release:studio`、`docker:business:published`，不接受附加参数或写入确认。只取严格校验的 Docker HTTPS Origin，复用完整首页唯一四版夹具、四版真实快照校验和前后摘要；不误选新两版 CAS 工程。三项分别核对真实服务端预检、双框架按钮及模拟拒绝本地保护、原已存在但无 release:read 的工程真实发布读取 404。登录均使用原工程持有者；无需再绑定用户、创建工程、重启或重建业务服务。预检静态通过不等于正式发布许可；三个命令不修改工程、ACL、发布指针或工业设备，保持固定发布安全门禁。实机验收与完整质量链仍待执行。
+
+### MVP · 三项发布只读通过后的集中质量与模拟运行验收
+
+维护者在 c5b07ed5 完整三组 Node 44/44、三项真实双框架发布只读专项通过；首次 Studio 夹具识别失败在同一提交重跑未复现，原因未定。无需重复真实 OIDC 发布或 CAS 写入。根 `pnpm run ready` 是集中质量入口（不包含真实浏览器）；通过后以 `readDockerBusinessHost(readFileSync(".env", "utf8")).origins` 获取实际两端 Docker HTTPS Origin，仅在当前 PowerShell 会话覆盖 `SCADA_REACT_URL` 和 `SCADA_VUE_URL`（均为首页 URL，保留系统 CA）。依次执行 `test:browser`、`test:ui:browser`、`test:tags:browser`、`test:interop`、`test:sse:browser`，复用现有隔离浏览器与模拟服务，不以开发端口或旧 Docker 演示故障代理入口替代实际业务地址。SSE 现有专项覆盖心跳、Tag 静默过期、连接静默重建和退出资源清理；真实 TCP 故障代理的 Docker 业务 HTTPS 适配不在本轮。另从同源 `/demo/project` 获取临时 JSON（可补充声明 string/unknown 的测试 Tag），两端在“运行监控”通过“导入工程模拟运行”检查本地独立合成数据、数值趋势、切换 Tag、真实采样 CSV、无正常数值时空态、非法导入保留会话、返回内置示例及离开运行页。禁止将模拟 CSV 当作数据库历史，不创建正式发布快照或重启现有 Docker。真实本地模拟页面检查与全部自动门禁尚待维护者验收。
+
+### MVP · 集中自动化通过后的最终模拟页面检查
+
+b687fe46 的完整 ready 共 1762/1762，Vite+ 591/427 文件、文档 100 份，构建无失败；Docker HTTPS 实际 Studio 312/312、UI 32 场景、Tag、Interop、SSE 双端通过。已通过专项不再重复执行。React 入口包 591.62 kB 超出 500 kB 分包提示阈值，后续优化不阻断本轮验收。
+
+使用现有本机 Docker 两套 HTTPS 页面，在独立临时文件目录保存从真实同源 /demo/project GET 获取的 0.3.0 演示工程副本，修改副本 projectId/projectName 并增加不绑定图元的 string 与 unknown Tag（tagId/displayName/dataType/unit/description），另保存非法 JSON。两端在运行监控点击导入工程模拟运行：确认本地合成、非正式发布提示，数值 Tag 连续更新、布尔/文本值、unknown BAD 且显示 --；趋势默认数值 Tag，实际样本产生后可见折线，CSV 导出为单 Tag、UTC 时间、质量、JSON 原值及序列号，切换后只保留新 Tag 采样；unknown 不出现正常数值曲线、仍保留 BAD 原样本；非法 JSON 保留当前运行会话，返回内置示例并切换工作台时正确清除导入工程及趋势。可选用开发者工具核对导入模式无活动 SSE、无工程 API 写请求；实际定时器释放已有共享源单测证据，不把肉眼观察当资源计数。只生成临时本地文件，不修改仓库、原工程、ACL、发布记录或数据库。两端人工结果待回报；之后审阅 PR，未经明确授权不合并。
+
+### MVP · 人工验收闭环与最终合并门禁
+
+维护者已确认双框架本地模拟运行人工验收 20/20，详情见 [VALIDATION](VALIDATION.md)。完整 ready（1762 项）、五项实际 Docker 浏览器回归及既有真实 OIDC/CAS/发布只读证据继续绑定此前实测代码；本轮只更新验收文档，不要求重复执行所有已通过的用例。
+
+最终同步后执行 pnpm run docs:check，确认退出码 0。PR #262 保持 Draft，目标为 feat/mvp-first-integration，不是 main；仅在维护者明确同意后，核对当前 head、目标分支、合并状态及适用 GitHub 门禁，再执行合并。阶段集成分支进入 main、打标签、发布或部署须另行授权；无远端 CI 结果不能写为 CI 通过。正式发布安全门禁、真实工业接入和生产准入不因本次人工通过而放宽。

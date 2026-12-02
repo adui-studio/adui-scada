@@ -1,0 +1,52 @@
+# 叠加于原单项目与 Keycloak 业务覆盖；仅本机明确授权启动使用。
+services:
+  server:
+    environment:
+      SCADA_DOCKER_DB_READONLY: "false"
+      SCADA_DOCKER_DB_BUSINESS: "true"
+      SCADA_OIDC_ENABLED: "true"
+      SCADA_OIDC_ALLOW_INSECURE_LOOPBACK: "false"
+      SCADA_OIDC_ISSUER: "https://127.0.0.1:${SCADA_LAB_KEYCLOAK_PORT:-18443}/realms/adui-scada"
+      SCADA_OIDC_CLIENT_ID: adui-scada-bff
+      SCADA_OIDC_CLIENT_SECRET: "${SCADA_LAB_CLIENT_SECRET:?缺少本机身份客户端凭据}"
+      SCADA_OIDC_TRANSACTION_ENCRYPTION_KEY: "${SCADA_LAB_TRANSACTION_ENCRYPTION_KEY:?缺少本机身份事务密钥}"
+      SCADA_OIDC_REDIRECT_URI: "https://127.0.0.1:${SCADA_REACT_HTTPS_PORT:-18480}/api/v1/auth/oidc/callback"
+      SCADA_OIDC_WEB_ORIGINS: "https://127.0.0.1:${SCADA_REACT_HTTPS_PORT:-18480},https://127.0.0.1:${SCADA_VUE_HTTPS_PORT:-18481}"
+    volumes:
+      # Compose 按挂载目标合并：替换原管理绑定，不额外挂载管理凭据。
+      - type: bind
+        source: ../../.local/docker-runtime/server-business-database.json
+        target: /run/secrets/adui-scada-server-database.json
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ../../.local/docker-runtime/keycloak-root-ca.pem
+        target: /run/secrets/adui-scada-keycloak-ca.pem
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:'+process.env.SCADA_SERVER_PORT+'/health/database', {redirect:'error'}).then(async r => { const state = await r.json(); process.exit(r.ok && state.status === 'ok' && state.mode === 'docker-business' ? 0 : 1); }).catch(() => process.exit(1))"
+      timeout: 15s
+      start_period: 30s
+  web-react:
+    volumes:
+      - type: bind
+        source: ./nginx.business.conf
+        target: /etc/nginx/templates/default.conf.template
+        read_only: true
+        bind:
+          create_host_path: false
+  web-vue:
+    volumes:
+      - type: bind
+        source: ./nginx.business.conf
+        target: /etc/nginx/templates/default.conf.template
+        read_only: true
+        bind:
+          create_host_path: false

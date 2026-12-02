@@ -337,3 +337,31 @@ void describe("OIDC Lab 手动身份预绑定安全门禁", () => {
     );
   });
 });
+
+void it("Docker 身份绑定在业务事务内复核实际 PostgreSQL 集群标识", async () => {
+  const fake = fakeDatabase();
+  const target = {
+    ...resolveLabIdentityTarget(env()),
+    expectedSystemIdentifier: "123456789",
+  };
+  await reconcileLabIdentity(fake.client, target, parseLabIdentityArgs(baseArguments));
+  const marker = fake.calls.find((call) => call.query.includes("prisma_contract.marker"));
+  assert.ok(marker);
+  assert.match(marker.query, /pg_catalog\.pg_control_system\(\)/u);
+  assert.equal(marker.params.length, 2);
+  assert.equal(marker.params[1], target.expectedSystemIdentifier);
+
+  const rejected = fakeDatabase({ noMarker: true });
+  await assert.rejects(
+    () => reconcileLabIdentity(rejected.client, target, parseLabIdentityArgs(applyArguments)),
+    /未通过 Prisma 8 原生存储标记验证/u,
+  );
+  assert.equal(
+    rejected.calls.some((call) => call.query.includes("INSERT")),
+    false,
+  );
+  assert.equal(
+    rejected.calls.some((call) => call.query === "ROLLBACK"),
+    true,
+  );
+});

@@ -2038,3 +2038,230 @@ D5b8a 的静态代码检视不等于生产门禁安全评审完成；Issue #126 
 
 - `scripts/docker-db-role-isolation.mjs` 与 `scripts/docker-db-role-isolation.cases.mjs`：六类固定只读目录、完整矩阵与四项独立回归，B2 事务集成另三项；`docker:db:role:isolation:inspect` 仅独立执行。
 - `scripts/docker-db-role-isolation-plan.mjs` 与 `scripts/docker-db-role-isolation-plan.cases.mjs`：固定已验收 PG19.0 全目录基线、分组只读变更预览和五项离线测试，`docker:db:role:isolation:plan` 复用原只读入口，所有写入许可保持 false。
+
+### 2026-11-28 · B3.2 实机验收及剩余 MVP 累计开发
+
+维护者于 d3a7429779c5735e64c645e764017ffa7fc047b2 验收：Docker 98/98、Prisma 8 全新专项 29/29（合计 127/127），Vite+ 525 格式/364 受检零警告错误，中文 390、Markdown 99、环境及 LF 和 git diff --check 通过；格式化提交 e04775bcfa559b7d51001c9bb19c6ce319aa4690 已推送。真实 PG19.0 隔离预览 5 库/19 角色/25 ACL/95 有效权限，拟移除 8 项 PUBLIC ACL 并保留 17 项直接 ACL，指纹 0d0ead9db7e280d0d6e66464f36d392212206d71f3bdf5f57f05dbea55b45e37，rolesPrepared=true、rolledBack=true、databaseWritten=false、changeAllowed=false、isolationPassed=false；OIDC 只读和七服务回归退出 0。PR #261 经明确授权 Squash 合入 d8363fb476ee08521e1c9fb107ecd1088914ae2b。
+
+维护者要求剩余 B3.3/B4/C/D/E/F 在累计分支开发并集中验收，不取消真实目录、授权、登录及服务切换的独立安全门禁。当前累计分支先实现 B3.3 候选：复用同一固定事务锁与原计划指纹，完整前后状态分别严格验证，五条固定 REVOKE，回滚演练及独立提交参数，提交后官方严格结构、注释、双库目录与独立只读状态复核。不改变角色 LOGIN、业务行、服务身份或发布门禁；未连接数据库，未实测 Windows 全链。B4 正式业务最小权限/行锁及 Keycloak 全对象所有权、C 正式运行连接、D 真登录、E 双端业务互通、F 完整验收仍待实现或实际验证。新增 mvp:verify:baseline 仅集中既有质量链与真实只读基线，不得作为 MVP 完成证据。
+
+### B4 双库对象清单只读候选
+
+新增 `pnpm run docker:db:role:object-review`。首先通过原生严格契约、注释、双库与 B3 完整状态核查，再分别以固定管理角色及 REPEATABLE READ READ ONLY 事务读取两库对象目录。核对 Schema、关系、显式列 ACL、例程、类型、默认 ACL、扩展、策略、事件触发器、外部服务/包装器、发布定义以及当前数据库共享角色依赖。对象名称与 ACL 仅在本地用于稳定 SHA-256 证据；报告输出分类数量、所有者类别、未知所有者及角色依赖数量，不返回原始对象名、函数正文、订阅连接信息、外部服务选项、业务行或凭据。该目录不等于所有可执行权限、完整所有权转移方案或行锁最小权限评审；仍需要核对实际 Keycloak 版本全部对象类型及 Schema 管理需求。缺失、重复或未知目录形状失败，角色或集群漂移拒绝结果。前后 B3 计划指纹和隔离状态必须一致。B4 正式授权、所有权转移、C 正式模式和 D/E 真联调仍未实现，不自动授予 UPDATE、GRANT ALL 或切换服务。
+
+集中基线命令 `pnpm run mvp:verify:baseline` 串联现有完整 ready、严格数据库状态、上述双库对象评审、现有 OIDC 只读探针及七服务状态；只用于集中质量链和真实只读基线，不执行隔离、所有权变更、LOGIN 或业务写入。新增隔离前后投影/事务/故障测试、参数确认测试及对象目录离线回归尚未运行完整项目工具链；不登记为通过。
+
+### B4 共享依赖范围修正
+
+依据 PostgreSQL 19 官方 `pg_shdepend` 定义，该目录是全集群共享目录，`dbid=0` 表示共享对象，非零 `dbid` 指向对象所属数据库；依赖类型至少区分 OWNER、ACL、INITACL 和 POLICY。此前候选只筛选当前数据库 `dbid`，会漏掉同一集群其他数据库及共享对象的依赖。现改为按固定四个角色 OID 汇总全集群所有依赖，记录数据库范围分类、对象目录 OID、子对象号和依赖类型，原始 OID 仅用于指纹，不回显。新增当前库、其他库、集群共享及 INITACL 回归，并拒绝数据库 OID 与范围标签矛盾。该修正仍是只读审计，不执行任何角色变更或 ACL 授权。
+
+### B4 全集群共享依赖复核补充
+
+已将 `pg_shdepend` 读取从当前数据库改为全集群共享目录：按固定四个角色过滤，包含 `dbid=0` 的共享对象及其他数据库中的依赖，并按 OWNER、ACL、INITACL、POLICY 等依赖类别与共享/当前库/其他库范围汇总。原始对象 OID 仅进入指纹，不在报告中输出。该目录在 PostgreSQL 19 官方文档中明确为全集群共享目录，且 `dbid` 为零表示共享对象；依赖类型区分所有权、ACL、初始 ACL 和策略引用。参考：[PostgreSQL 19 pg_shdepend](https://www.postgresql.org/docs/19/catalog-pg-shdepend.html)。
+
+- `scripts/docker-db-role-business-acl.mjs`：B4 固定业务列权限矩阵及只读候选，复用 `docker:db:role:object-review` 的 SCADA 事务；`scripts/docker-db-role-business-acl.cases.mjs` 对照原生契约并覆盖最小授权/漂移拒绝。候选不执行 SQL。
+
+### B4 固定行锁例程候选
+
+- `scripts/docker-db-role-lock-routines.mjs`：固定九条锁例程与最小所有者授权文本、独立指纹；不执行任何 SQL。
+- `scripts/docker-db-role-lock-routines.cases.mjs`：五项 Node 离线回归，纳入 `test:docker`。
+- `scripts/docker-db-role-business-acl.mjs`：现有只读预览增加 `lockRoutinePreview`，保留原列权限指纹与未通过的真实准入标志。
+
+### B4 受限写入候选
+
+- `scripts/docker-db-role-restricted-writes.mjs`：原子首版工程初始化及绑定固定本机 Issuer 的零参数有界清理候选、独立指纹；不安装函数或执行写入。
+- `scripts/docker-db-role-restricted-writes.cases.mjs`：五项 Node 离线回归，纳入 `test:docker`。
+- `scripts/docker-db-role-business-acl.mjs`：`restrictedWritePreview`，收敛工程主表直接 INSERT 候选，八项实际权限阻塞保持。
+
+### B4 例程安装前置与未授权角色证据
+
+- `scripts/docker-db-role-b4-preflight.mjs`：16 项固定安装前目录核验、三个角色创建候选、先前置后业务列权限编排、未来可写安装事务授权前三角色九项布尔核验；只读查询，不执行安装。
+- `scripts/docker-db-role-b4-preflight.cases.mjs`：8 项 Node 离线测试，含候选清单精确对照、前置失败阻止业务列授权读取，纳入 `test:docker`。
+- `scripts/docker-db-role-object-review.mjs`：SCADA 只读目录事务调用 `readScadaB4BusinessPreparation`；保留原双库边界、回滚和连接清理。
+
+### B4 安装后例程目录核验
+
+- `scripts/docker-db-role-b4-routine-review.mjs`：基于固定 11 例程构造预期签名、正文、属性与执行权限；仅执行目录 SELECT，后续安装事务调用。
+- `scripts/docker-db-role-b4-routine-review.cases.mjs`：七项 Node 离线回归，纳入 `test:docker`，覆盖真实候选对照、目录漂移及执行 ACL 拒绝。
+
+### B4 安装后角色与表列权限核验
+
+- `scripts/docker-db-role-b4-permission-review.mjs`：`buildScadaB4PermissionExpectations` 复用固定业务/专用所有者候选；`verifyScadaB4InstalledPermissions` 五条 SELECT 核验角色、数据库、直接 ACL 和有效表列权限；`verifyScadaB4InstalledCatalog` 联合现有例程核验，供未来同一受控事务调用。
+- `scripts/docker-db-role-b4-permission-review.cases.mjs`：九项 Node 回归（包含组合门禁），纳入 `test:docker`。
+- `scripts/docker-db-role-business-acl.mjs`：共享 `scadaBusinessGrantCandidates`，保持原 21 条候选与指纹。
+
+### B4 受控安装回滚演练
+
+- `scripts/docker-db-role-b4-rehearsal.mjs`：`buildScadaB4RehearsalPlan`、`runScadaB4RollbackRehearsal`，固定计划、受控依赖、同事务执行和组合目录门禁、回滚及独立基线复核；尚无真实 CLI/宿主适配器。
+- `scripts/docker-db-role-b4-preflight.mjs`：新增 `readScadaB4RehearsalPreparation`，固定可写 SERIALIZABLE 演练前置查询，不改变原只读入口。
+- `scripts/docker-db-role-b4-rehearsal.cases.mjs`：九项 Node 回归，纳入 `test:docker`。
+
+### B4 宿主及同事务适配与 CLI
+
+- `scripts/docker-db-role-b4-host.mjs`：`createScadaB4IsolationReader`、`createScadaB4HostReader` 与 `readScadaB4HostPlan`，复用既有核验器，生成严格只读计划并为原回滚核心提供固定证据。
+- `scripts/docker-db-role-b4-host.cases.mjs`：七项 Node 模拟连接与宿主证据回归，纳入 `test:docker`。
+- `scripts/docker-stack.mjs`：`readDockerOidcPort`、`verifyLocalDockerOidcBoundary`，复用已有本机 Docker OIDC Discovery/JWKS 核验，不启动或修改服务。
+- `scripts/prisma8-fresh-install.mjs`、`apps/server/prisma8-fresh-install.mjs`：新增 B4 白名单与真实宿主适配，根脚本 `docker:db:role:b4:plan`、`docker:db:role:b4:rehearse`；后者必须有独立确认和真实计划指纹，只允许回滚。
+
+### B4 Keycloak 逐对象所有权候选
+
+- `scripts/docker-db-role-keycloak-plan.mjs`：`buildKeycloakOwnershipPlan`、`verifyKeycloakOwnershipProjection`、`readKeycloakOwnershipPreview`，七项强化前置、六类对象图、固定表所有权候选与脱敏指纹；投影比较不连接数据库写事务。
+- `scripts/docker-db-role-keycloak-plan.cases.mjs`：七项 Node 局部回归，纳入 `test:docker`。
+- `scripts/docker-db-role-object-review.mjs`：可选 Keycloak 所有权预览在原 Keycloak 库只读事务中完成；原默认对象评审不变。
+- `scripts/prisma8-fresh-install.mjs`、`apps/server/prisma8-fresh-install.mjs`：新增独立只读参数 `--role-keycloak-plan`，根脚本 `docker:db:role:keycloak:plan`；B3.3 未实际隔离时拒绝，前后仍核对原双库与集群；无演练或正式执行入口。
+
+### B4 Keycloak 所有权前后目录门禁
+
+- `scripts/docker-db-role-keycloak-plan.mjs`：新增 `readKeycloakOwnershipCandidate`、`verifyKeycloakOwnershipBaseline` 与 `verifyKeycloakOwnershipCatalog`，复用原始对象图、固定指纹及两种前置事务模式；四条固定目录查询核对原始/投影状态的共享依赖、直接数据库 ACL 和有效权限，仍无写事务入口。
+- `scripts/docker-db-role-keycloak-plan.cases.mjs`：新增八项 Node 回归，共十五项；原 `test:docker` 注册入口保持不变。
+
+### B4 双库回滚演练及运行角色业务探针
+
+- `scripts/docker-db-role-keycloak-rehearsal.mjs`：`runKeycloakOwnershipRollbackRehearsal`，固定候选、隔离维护证据、事务锁与会话排除、逐表所有权投影、强制回滚与独立复核；`docker-db-role-keycloak-plan.cases.mjs` 扩展至 20 项。
+- `scripts/docker-db-role-b4-runtime-probe.mjs`：`verifyScadaB4RuntimeProbe`，使用合成夹具、角色切换、受限业务操作、精确拒绝及回滚/无残留核验；`docker-db-role-b4-runtime-probe.fixture.mjs` 为测试专用模拟驱动，`docker-db-role-b4-runtime-probe.cases.mjs` 新增四项 Node 测试并注册 `test:docker`。
+- `scripts/docker-db-role-b4-rehearsal.mjs`：组合目录后强制调用业务探针；计划版本 2 与独立 `--confirm-rollback-business-fixtures`，保留 92 条安装目录候选及完整外层回滚。
+- `scripts/prisma8-fresh-install.mjs` / `apps/server/prisma8-fresh-install.mjs`：增加 `docker:db:role:keycloak:rehearse` 严格参数及停止容器核验，SCADA 回滚入口增加独立确认。不执行服务停启或正式安装。
+
+### B4 双库跨阶段目录投影
+
+- `scripts/docker-db-role-b4-phase.mjs`：`buildB4KeycloakDependencyScope`、`verifyB4KeycloakDependencyScope`，严格限定 101 个普通表 OID、固定目标库/角色、共享依赖类型及集群标识。
+- `scripts/docker-db-role-keycloak-plan.mjs`：新增内部只读 `readKeycloakInstalledOwnership`，从已转移的六类对象恢复原候选和确认指纹，沿用原目录与有效权限核验；不输出内部表 OID。
+- `scripts/docker-db-role-b4-permission-review.mjs`：新增 `verifyScadaB4CompletedCatalog`，双库只读投影组合及精确共享依赖；原六查询安装后核验保持严格基线。当前为内部校验器，未接实际宿主或 CLI。
+- `scripts/docker-db-role-b4-rehearsal.mjs`：原连接未确认关闭时不启动独立复核；专项测试扩展。
+- `scripts/docker-db-role-b4-phase.cases.mjs`：三项 Node 独立回归，纳入 test:docker；Keycloak 增三项及 SCADA 回滚增一项组合回归，后两组待真实 Node 复跑。
+
+### B4 原生业务仓储例程接入
+
+- `apps/server/src/database/prisma8-b4-routines.ts`：九条固定行锁例程及原子工程首版查询适配，严格绑定参数、文本列和首版状态，不回退直接表操作。
+- `apps/server/src/auth/prisma8-session-operations.ts`：签发会话改用活动身份共享锁例程。
+- `apps/server/src/projects/prisma8-runtime-project-version-store.ts`：首版例程及同事务快照/审计/初始状态/ACL 回读，追加锁内身份与授权复核。
+- `apps/server/src/projects/prisma8-runtime-project-release-store.ts`：发布读、发布与内部回滚的受保护行锁接入固定例程；安全门禁保持。
+- `scripts/docker-db-role-b4-native-routines.cases.mjs`：五项 Node 模拟事务专项，纳入 test:docker；三组现有原生仓储 Vitest 测试同步更新。
+- OIDC 固定 Issuer 清理、真实宿主及持久化、实际并发与权限验收仍待完成；当前未切换部署身份。
+
+### B4 持久化及集中验收候选
+
+- `apps/server/src/database/prisma8-b4-oidc-cleanup.ts`：固定本机 Issuer 函数体、同语句绑定与零参数清理；`scripts/docker-db-role-restricted-writes.mjs` 共用定义。
+- `scripts/docker-db-role-b4-arguments.mjs`：独立持久化、阶段状态及双连接夹具参数门禁。
+- `scripts/docker-db-role-b4-installed-state.mjs`：双库独立事务、原 B3 隔离指纹恢复、阶段精确目录。
+- `scripts/docker-db-role-b4-rehearsal.mjs` / `scripts/docker-db-role-keycloak-rehearsal.mjs`：保持回滚入口，独立持久化模式与提交后核验。
+- `scripts/docker-db-role-b4-concurrency.mjs`：现有已审阅夹具的身份/授权共享锁与独立排他锁冲突探针，不提交业务数据。
+- `scripts/docker-db-role-keycloak-schema-policy.mjs`：绑定实际维护镜像的 validate/manual 策略候选，不执行迁移。
+- `apps/server/prisma8-fresh-install.mjs`：上述本机宿主入口；`docs/plans/b4-concentrated-acceptance.md` 为集中验收清单和独立审批顺序。当前完整真实验收未完成。
+
+### 2026-11-28 · E-182 控制函数 ACL 候选修复
+
+- `scripts/docker-db-role-b4-preflight.mjs`：固定控制函数 ACL 查询表达式，安装前精确三项（OWNER/PUBLIC/SCADA_RUNTIME），原所有者及授权属性绑定前置证据和指纹。
+- `scripts/docker-db-role-b4-rehearsal.mjs`：计划版本 3，共 93 条固定目录语句；在未授权专用角色核验后首条新增本库固定 PUBLIC EXECUTE 撤销（RESTRICT），旧 S 作废。
+- `scripts/docker-db-role-b4-permission-review.mjs`：安装后精确两项 ACL（OWNER/SCADA_RUNTIME）和原五角色有效权限矩阵；回滚独立原始前置与持久化独立后置保留。真实复验待执行。
+
+### 2026-11-28 · B4.5 专用夹具生命周期
+
+- scripts/docker-db-role-b4-lock-fixture.mjs：固定十二表空基线与九行精确夹具、预检/创建/清理编排、Core 快照端口、本机恢复清单、提交/回滚及独立复验；不新增生产授权。
+- scripts/docker-db-role-b4-lock-fixture.cases.mjs：12 项模拟事务及本机临时文件专项，纳入 test:docker。
+- scripts/docker-db-role-b4-arguments.mjs、apps/server/prisma8-fresh-install.mjs：新增三种严格确认动作，复用双库安装状态与原生宿主边界；真实 Core 从服务端既有工作区依赖加载。真实写入与清理尚待维护者单独验收，不改变原并发探针或安装入口。
+
+### B4.5b-1 独立恢复宿主预检
+
+- `scripts/docker-db-role-b4-restore-host.mjs`：只接受实际完整容器 ID；从 Docker inspect 的真实挂载读取原库与恢复库卷名，核对本机引擎、停机状态、镜像、网络、独立卷及卷独占引用；两次一致性复核，有限脱敏报告，无 SQL 或容器启停。
+- `scripts/docker-db-role-b4-restore-host.cases.mjs`：8 项离线正反向回归，加入根 `test:docker`；根命令 `docker:db:role:b4:restore:host` 单独执行宿主预检，不是数据库准入。
+- `scripts/docker-db-role-b4-restore-host.mjs`：只接受实际完整容器 ID，从 Docker inspect 的真实挂载中读取原库与恢复库卷名，并核验恢复卷独占引用；仅为宿主元数据只读检查，不创建/启动容器或连接数据库。
+
+### B4.5b-1 独立恢复逻辑目录对照
+
+- `scripts/docker-db-role-b4-restore-compare.mjs`：根命令 `docker:db:role:b4:restore:compare`，固定本机引擎、容器身份、Git 提交、宿主指纹及原双库六项指纹，原库只读、独立恢复实例临时启停、两库结构与全局角色导出摘要，有限脱敏差异计数及独立后置复核。原始摘要不一致始终拒绝，不修改数据库或执行导出 SQL。
+- `scripts/docker-db-role-b4-restore-compare.cases.mjs`：新增八项 Node 测试，纳入根 `test:docker`。真实恢复库完整目录及业务授权仍未验收。
+
+### B4.5b-1 定向目录差异证据
+
+- `scripts/docker-db-role-b4-restore-difference.mjs`：固定脱敏行差异描述及只读目录证据查询；识别 pg_dump 对象头、实际 COMMENT ON、角色动作、已知初始化身份、非 pg_ 角色属性及相关计数、pg_control_system() 所有者和 ACL。仅诊断，不改变摘要验收。
+- `scripts/docker-db-role-b4-restore-compare.mjs`：在既有 SCADA 或 Globals 不匹配时追加两侧固定只读查询，保留原三类摘要及停机、宿主、原库后置复核。无自动修复。
+- 两组 `*.cases.mjs` 共 16 项 Node 回归，新增差异测试纳入 `test:docker`。
+
+### B4.5b-1 同名初始化恢复准备
+
+- `scripts/docker-db-role-b4-restore-bootstrap.mjs`：纯函数 `prepareSameBootstrapGlobals`，供后续受控新恢复编排使用；可信源新全局导出按固定历史比较键投影核对完整摘要，实际随机键保留，仅省略唯一已初始化的固定角色 CREATE ROLE；异常失败关闭，无 SQL 执行、文件写入、网络、Docker 或 CLI。
+- `scripts/docker-db-role-b4-restore-bootstrap.cases.mjs`：6 项合成导出 Node 回归，纳入根 `test:docker`。实际目标 bootstrap、宿主、独立事务及恢复编排仍待实现与专项批准。
+
+### B4.5b-1 同名初始化新实例恢复执行
+
+- `scripts/docker-db-role-b4-restore-rebuild.mjs`：根入口 `docker:db:role:b4:restore:rebuild`，明确授权参数、真实 Git/原库/旧恢复宿主及六指纹/三摘要、源模板属性、内存新导出及摘要、随机新容器/卷，目标身份和初始化核验、仅目标恢复写入、定向目录对照、独立停机与后置复核；不复用原/旧资源，不自动重试或删除。
+- `scripts/docker-db-role-b4-restore-rebuild.cases.mjs`：8 项编排模拟回归，注册根 test:docker。既有 `scripts/docker-db-role-b4-restore-host.mjs` 增加仅内部调用的 created/running 阶段核验；原 CLI 仍固定 exited，原指纹算法不变；宿主 cases 增加一项回归。真实 PostgreSQL 与完整权限契约待验收。
+
+### B4.5b-1 初始目录差异只读诊断
+
+- `scripts/docker-db-role-b4-restore-initial-diagnose.mjs`：根入口 `docker:db:role:b4:restore:diagnose`，针对已创建且停止的新目标固定 14 字段与默认展开 ACL 比较；复用宿主门禁、原库六指纹、独立只读查询与停机复核。不含恢复执行或创建/删除资源路径。
+- `scripts/docker-db-role-b4-restore-initial-diagnose.cases.mjs`：7 项 Node 回归，纳入根 test:docker；诊断成功不等同严格恢复契约通过。
+
+### B4.5b-1 已创建目标的同名初始化续作
+
+- `scripts/docker-db-role-b4-restore-initial-acl.mjs`：纯函数 `buildInitialAclRepair`，仅接受实测三初始库 owner-only 与默认 ACL 差异和固定集群身份，生成前后事务门禁与两条目标 PUBLIC 撤权语句，不直接执行。
+- `scripts/docker-db-role-b4-restore-rebuild.mjs`：新增明确续作模式（根 `docker:db:role:b4:restore:resume`），禁止创建资源，固定已有新目标停止宿主指纹及原创建标签，严格 ACL 修复后复用原恢复流程。原创建模式仍保留。
+- 既有 `docker-db-role-b4-restore-rebuild.cases.mjs` 增六项回归，共 14 项；根 test:docker 已包含该文件。
+
+### B4.5b-1 已恢复目标的权限目录只读核验
+
+- `scripts/docker-db-role-b4-restore-contract.mjs`：只读查询计划/整批事务复验、物理身份与维护锁门禁、Keycloak 逻辑对象图和既有双库权限契约组合检查。目标独立生成指纹；不执行 DDL/DML、登录准入或跨库原子快照。
+- `scripts/docker-db-role-b4-restore-compare.mjs`：新增 `docker:db:role:b4:restore:contract` 显式模式；三容器、两宿主指纹、原六指纹与三个历史摘要门禁，仅启停已恢复目标，停机与原/旧后置复核通过才报告权限目录成功。
+- `scripts/docker-db-role-keycloak-plan.mjs`：新增 `readKeycloakInstalledPlanCandidate`，由已安装真实目录生成既有所有权候选；原审批指纹不改写。
+- 对应三个 `.cases.mjs` 更新回归，新增契约模块用例注册根 `test:docker`。真实权限目录验收仍需 Windows 运行。
+
+### B4.5b-1 Keycloak 恢复对象图差异诊断
+
+- `scripts/docker-db-role-b4-restore-contract.mjs`：E-192 在原严格逻辑图不匹配时分别复验两侧 Keycloak 查询计划，再通过既有失败消息输出六类对象数量、完整图、名称及父依赖的脱敏多重集合差异计数。保持原指纹、SQL、严格拒绝和成功路径，不新增 CLI 或写入操作。
+- `scripts/docker-db-role-b4-restore-contract.cases.mjs`：契约专项由 6 增至 9 项，新增 TOAST 数量、等数量名称与依赖差异、复验漂移及脱敏/拒绝断言。根 test:docker 已包含此文件。
+
+### MVP 本机低权限业务连接
+
+- `apps/server/src/database/prisma8-runtime-boundary.ts`：新增 local-business 传输类型、固定低权限账号及显式集群绑定，保留旧三种连接限制。
+- `apps/server/src/database/docker-readonly-config.ts`：复用绑定解析，新增本机低权限模式校验与独立秘密文件读取。
+- `apps/server/src/database/prisma8.service.ts`、`prisma8-read-transaction.ts`：启动及现有事务边界增加角色属性检查，不修改业务仓储 SQL。
+- `apps/server/src/database/prisma8-database.module.ts`、`apps/server/src/main.ts`：接入显式本机低权限模式与启动失败关闭，复用原生 OIDC 业务根模块。
+- 根 `.env.example`、`scripts/check-env-config.mjs`：新增默认关闭的 SCADA_DATABASE_RUNTIME_ENABLED；既有 `prisma8-provider.cases.mjs` 与 `docker-runtime-binding.cases.mjs` 补四项定向用例。
+
+### MVP 独立运行角色凭据准备
+
+- `scripts/docker-db-runtime-login.mjs`：两个独立随机凭据、固定秘密文件、不覆盖、固定角色 SCRAM 登录事务与独立连接只读核验；无授权扩展和服务切换。
+- `scripts/docker-db-runtime-login.cases.mjs`：三项定向模拟测试，纳入现有 test:docker。
+- `apps/server/prisma8-fresh-install.mjs`、`scripts/docker-db-role-b4-arguments.mjs`：根命令 `docker:db:runtime:prepare` 显式确认、固定实际集群、复用已安装双库目录；不进入默认启动或 ready 的真实操作链。新增参数用例待集中复验。
+
+### MVP 低权限业务联调
+
+- `apps/server/prisma8-business-smoke.mjs`：根命令 `docker:db:runtime:smoke`，使用真实构建产物和已授权活动测试主体，在同一低权限事务验证工程/版本/会话，主动回滚后独立核查残留。
+- `deploy/docker/compose.business-keycloak.yaml`：仅覆盖 Keycloak 的独立数据库角色与正常 Schema 校验策略。
+- `scripts/docker-stack.mjs`：新增根 `docker:keycloak:business` 显式启动动作，独立凭据和既有停止容器、本地镜像身份校验，不启动其他服务；默认演示仍不切换。
+
+### MVP Docker 业务装配
+
+- `apps/server/src/database/prisma8-runtime-boundary.ts`、`docker-readonly-config.ts`、`prisma8-database.module.ts`：docker-business 独立低权限传输及明确启动组合。
+- `apps/server/src/config/oidc-startup.config.ts`、`main.ts`、`app.module.ts`、`health/docker-business-readiness.controller.ts`：正式业务 OIDC 根模块、固定公开 CA 与内部就绪。
+- `deploy/docker/compose.business.yaml`、`nginx.business.conf`：替换原管理挂载，仅 HTTPS 开放现有 API；Realm 模板补充精确 Docker 回调，不改既有 Realm。
+- `scripts/docker-stack.mjs`、`docker-web-https-smoke.mjs`：统一 docker:business:up/stop，复用旧 Docker 探针并区分演示与业务未登录契约。
+
+### MVP Docker 业务联调入口
+
+- `scripts/docker-business-host.mjs`：已验证根配置的 Docker 发布地址与管理端身份绑定目标解析，三项定向测试纳入 test:docker。
+- `scripts/docker-stack.mjs`：共用实际 Docker 地址，独立身份维护入口复用严格本机数据库核验和运行角色绑定。
+- `scripts/oidc-lab-identity.mjs`：docker:business:identity 复用既有预绑定与显式提交入口，增加实际集群参数，不改变运行角色授权。
+- `scripts/test-project-browser-oidc.mjs`：docker:business:browser 复用原双端 Studio 验证；明确确认时额外执行一份专用工程的真实跨端 HTTP 版本往返。
+
+### MVP · Docker 业务双端真实 Studio 编辑保存
+
+- `scripts/docker-business-studio-save.mjs`：独立参数、唯一既有夹具、Core 契约摘要验证、单次工程追加 Fetch 守卫、正式图元库/保存 UI 探针及持久化内容断言。
+- `scripts/docker-business-studio-save.cases.mjs`：七项 Node 定向模拟回归，接入根 `test:projects:oidc:config` 与既有 ready。
+- `scripts/test-project-browser-oidc.mjs`：复用现有本机 Docker HTTPS、隔离浏览器、真实登录和显式载入入口；新增 `--verify-studio-save --confirm-lab adui_scada` 独立模式，默认只读与原新建夹具模式不变。详细安全边界见 [真实编辑保存验收](plans/docker-native-business-connection-review.md)。
+
+### MVP · Docker 业务双主体授权与并发
+
+- `scripts/test-oidc-dual-cas.mjs`：增加 Docker 宿主模式、原四版专用工程只读 SHA-256 与第二主体 404 检查、真实管理目标校验、独立专用工程授权前拒绝、事务前后集群与标记核验及原历史后置检查；复用原双浏览器 CAS、审计和连接回收。旧开发 Lab 模式保持原入口。
+- `scripts/test-oidc-dual-cas.cases.mjs`：新增五项 Docker 定向回归，保留既有十六项；根 `test:oidc:dual:config` 与 ready 路径不变。
+- 根 `docker:business:dual`：默认只读；仅显式 `--run-cas --confirm-lab adui_scada` 允许独立新测试工程及固定 ACL，详见 [业务联调](plans/docker-native-business-connection-review.md)。
+
+- `docker:business:dual --verify-cross-tenant`：独立只读跨租户验收；`resolveDockerDualIdentity` 先核对第二主体跨端会话，再对不同租户强制禁写，原工程历史及两会话前后核对，禁止以跨租户通过替代同租户 CAS。
+
+### MVP Docker 发布只读联调
+
+- `scripts/test-oidc-release-preflight.mjs`：共享只读模式解析、Docker 原四版专用工程识别及历史复核；固定目标服务端预检，不允许额外写入参数。复用 `test-oidc-dual-cas.mjs` 既有四版历史函数，仅新增导出。
+- `scripts/test-oidc-studio-release-preflight.mjs`：真实 Studio 发布预检按钮、模拟拒绝和本地保护复用 Docker 解析及原四版夹具；不改应用。
+- `scripts/test-oidc-published-runtime-readonly.mjs`：Docker 只读模式使用实际存在的原四版工程验证独立发布读取 404，原开发 Lab 随机缺失工程模式保持。
+- 根脚本：`docker:business:release:preflight`、`docker:business:release:studio`、`docker:business:published`，均禁止写入参数；三组既有配置专项仍进入 ready。

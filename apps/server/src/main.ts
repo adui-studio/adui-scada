@@ -7,7 +7,11 @@ import type { NestExpressApplication } from "@nestjs/platform-express";
 import { Logger } from "nestjs-pino";
 import { resolveOidcStartupConfig } from "./config/oidc-startup.config.js";
 import { resolveServerStartupConfig } from "./config/server-startup.config.js";
-import { resolveDockerReadOnlyMode } from "./database/docker-readonly-config.js";
+import {
+  resolveDockerBusinessMode,
+  resolveDockerReadOnlyMode,
+  resolveLocalBusinessMode,
+} from "./database/docker-readonly-config.js";
 import { allowLocalDemoTelemetry } from "./demo/local-demo-access.js";
 import { getLocalOpenApiUrl, setupLocalOpenApi } from "./openapi/scada-openapi.js";
 import { applyHttpSecurityHeaders } from "./security/http-security.js";
@@ -25,8 +29,10 @@ if (existsSync(envPath)) loadEnvFile(envPath);
 async function bootstrap(): Promise<void> {
   // AppModule 在模块求值时会创建 Pino 配置，必须在 .env 加载后再导入。
   const { port, host, localDocs } = resolveServerStartupConfig(process.env);
+  const dockerBusiness = resolveDockerBusinessMode(process.env);
   const oidc = resolveOidcStartupConfig(process.env);
   const dockerReadOnly = resolveDockerReadOnlyMode(process.env);
+  const localBusiness = resolveLocalBusinessMode(process.env);
   const allowDemo = allowLocalDemoTelemetry({
     enabled: process.env.SCADA_LOCAL_DEMO_API_ENABLED,
     nodeEnv: process.env.NODE_ENV,
@@ -37,15 +43,22 @@ async function bootstrap(): Promise<void> {
   }
 
   // 常驻容器只读模式仅装配原生数据库；身份与工程 API 仍须独立启用 OIDC。
-  const { AppModule, LocalDemoAppModule, OidcEnabledAppModule, DockerReadOnlyDatabaseAppModule } =
-    await import("./app.module.js");
-  const rootModule = dockerReadOnly
-    ? DockerReadOnlyDatabaseAppModule
-    : oidc.enabled
-      ? OidcEnabledAppModule
-      : allowDemo
-        ? LocalDemoAppModule
-        : AppModule;
+  const {
+    AppModule,
+    LocalDemoAppModule,
+    OidcEnabledAppModule,
+    DockerReadOnlyDatabaseAppModule,
+    DockerBusinessAppModule,
+  } = await import("./app.module.js");
+  const rootModule = dockerBusiness
+    ? DockerBusinessAppModule
+    : dockerReadOnly
+      ? DockerReadOnlyDatabaseAppModule
+      : oidc.enabled
+        ? OidcEnabledAppModule
+        : allowDemo
+          ? LocalDemoAppModule
+          : AppModule;
   // 关闭默认 100 KiB 解析器，显式将 JSON 与表单请求体限制为 Core 的 2 MiB 上限。
   const app = await NestFactory.create<NestExpressApplication>(rootModule, {
     ...SCADA_NEST_HTTP_OPTIONS,
@@ -65,11 +78,15 @@ async function bootstrap(): Promise<void> {
   try {
     await app.listen(port, host);
   } catch (error) {
-    if (dockerReadOnly) {
+    if (dockerReadOnly || localBusiness || dockerBusiness) {
       try {
         await app.close();
       } catch {
-        throw new Error("Docker 正式只读服务启动及资源关闭失败");
+        throw new Error(
+          localBusiness || dockerBusiness
+            ? "低权限业务服务启动及资源关闭失败"
+            : "Docker 正式只读服务启动及资源关闭失败",
+        );
       }
     }
     throw error;

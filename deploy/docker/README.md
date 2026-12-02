@@ -74,3 +74,31 @@ if ($LASTEXITCODE -ne 0) { throw "Keycloak 只读验收失败，保留现场" }
 ```
 
 宿主访问 https://127.0.0.1:18443/realms/adui-scada，端口复用根 SCADA_LAB_KEYCLOAK_PORT；服务端容器固定连接 keycloak:8443，HTTP Host 与 TLS 证书身份仍匹配公开 Issuer（127.0.0.1）。仅以 mkcert 公开根证书为受控信任锚，规范化证书后经标准输入传递给两个一次性探针，不安装或修改系统 CA、不读取任何私钥、Client Secret、Cookie 或数据库凭据。两个视角各 GET 固定 Discovery 和 JWKS 路径，禁止重定向、固定 8 秒请求期限、256 KiB 响应上限；必须匹配公开 Issuer、授权/Token/JWKS 端点及 Authorization Code、PKCE S256、RS256、client_secret_basic 等能力。真实 RSA 公钥解析、至少 2048 位、重复 kid 和私钥字段拒绝，排序无关的签名公钥集合摘要必须一致。诊断按宿主/容器及 Discovery/JWKS 阶段脱敏，不输出原文。该命令不启动或清理任何容器，不启动 OIDC 模块，不连接业务数据库；不属于默认 ready 的真实联调链。当前同一叶证书在本机服务间复用，不能把本机 TLS/公钥一致性探针视为生产服务独立身份认证或 ID Token 验签。新镜像的真实 Windows 联调待验收。
+
+## 本机低权限业务联调候选
+
+独立角色凭据准备成功并经维护者明确授权后，可使用 `pnpm run docker:keycloak:business --confirm-start-local-keycloak` 启动既有 Keycloak 的低权限模式；该入口复用当前本机 PostgreSQL、镜像和证书，不拉取新镜像、不启动 NestJS、不重新导入 Realm。现有 Docker 管理账号演示入口保持原配置，切换后不要再用旧 docker:up 回切。业务仓储回滚验证使用 `pnpm run docker:db:runtime:smoke --confirm-rollback-business-smoke --tenant=实际测试租户 --subject=实际测试主体`，需已构建服务端且使用经审阅的活动主体；不自动创建身份或提交业务数据。上述命令均为本机专项授权入口，不属于默认 ready 或日常开发回归。本机真实角色准备、Keycloak 启动及业务联调尚未执行。
+
+## 本机完整业务容器候选
+
+已准备两个独立运行角色、已初始化的 PostgreSQL 正在运行、现有 Keycloak 容器及镜像保留时，经明确授权可统一启动：
+
+```powershell
+pnpm run docker:business:up --confirm-start-local-business
+```
+
+默认业务访问地址：React https://127.0.0.1:18480，Vue https://127.0.0.1:18481，Keycloak https://127.0.0.1:18443。端口以根 .env 为准。业务启动只挂载独立 SCADA 凭据及公开 CA，Keycloak 使用独立角色；HTTP 不开放业务 API，双端 HTTPS 共用会话协议。既有 Keycloak Client adui-scada-bff 须经授权添加 React HTTPS 固定回调地址（默认 https://127.0.0.1:18480/api/v1/auth/oidc/callback），已有 Realm 不重新导入；真实活动主体及映射需预先准备。固定 React 回调，Vue 登录完成后回 React，访问 Vue 可复用同主机 Cookie。日常使用 `pnpm run docker:business:stop` 保留 PostgreSQL 和现有容器；当前业务启动不适用于已删除容器后的首次重建。独立凭据存在时旧管理身份演示启动会拒绝。当前仅候选实现，真实角色准备、业务容器、双端登录互通与正式准入仍未实测。
+
+## 本机业务集中联调
+
+完成独立角色准备并明确授权本机业务启动后，使用本节替代原 Vite 开发联调配置，不需要改写根 .env 或将管理连接字符串传给浏览器。以下操作均只针对当前已初始化的本机业务库。
+
+1. 使用 `pnpm run docker:business:up --confirm-start-local-business` 启动既有业务栈。在 Keycloak 管理界面审阅 adui-scada Realm 的 adui-scada-bff Client，补充当前 React HTTPS 固定回调；确认一个普通测试用户并取得其实际 UUID。
+2. 使用 `pnpm run docker:business:identity --tenant mvp-test --subject mvp-engineer --keycloak-sub 实际用户UUID` 预览本机测试主体映射。上述租户和主体为示例，替换为维护者审阅的标识；明确批准新增映射时才追加 `--apply --confirm-lab adui_scada`。不授予工程 ACL、不修改既有映射。
+3. 保持系统根证书可信（Windows PowerShell 可设置 `$env:NODE_USE_SYSTEM_CA = "1"`）。运行 `pnpm run docker:business:browser` 使用现有测试工程完成真实登录及双端 Studio 检查；对于空业务库，经明确批准可运行 `pnpm run docker:business:browser --confirm-lab adui_scada`，在隔离浏览器内手工登录后创建一份专用测试工程、Vue 追加第二版、React 回读并复用现有双端 Studio 验证。测试数据保留，不自动删除或发布。
+
+这些命令尚未在真实本机业务环境执行；正式发布、生产准入及设备控制不在本次入口的授权范围。
+
+### 运行角色准备的失败续作
+
+准备登录前停止现有 NestJS 和 Keycloak，保留 PostgreSQL 运行。已有两份独立凭据但准备失败时，不删除文件；仅经确认使用原命令，将首项确认参数替换为 --confirm-resume-local-runtime-logins，保持原实际集群及四项权限指纹。脚本会验证两角色尚未启用且无密码、两文件完整匹配当前集群和存储标记后复用；已有角色启用、提交结果未知、缺失或漂移均不得自动续作。仅在 LOCAL_RUNTIME_LOGINS_READY 后执行 docker:business:up。当前恢复库及其他项目的容器和卷保持不变。

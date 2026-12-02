@@ -3,6 +3,7 @@ import { test } from "node:test";
 import {
   Prisma8RuntimeLifecycle,
   requirePrisma8RuntimeIdentity,
+  resolvePrisma8MarkerVerification,
   resolvePrisma8RuntimeUrl,
 } from "../apps/server/src/database/prisma8-runtime-boundary.ts";
 
@@ -212,4 +213,88 @@ void test("启动与关闭同时失败保留两类脱敏原因", async () => {
   );
   await assert.rejects(lifecycle.stop(), /关闭失败/u);
   assert.throws(() => lifecycle.client, /已关闭/u);
+});
+
+void test("本机业务连接只接受独立角色与明确集群，不回退管理身份", () => {
+  const connectionString = base.replace("adui_scada:", "adui_scada_runtime:");
+  const business = { ...config, connectionString, readOnly: false, transport: "local-business" };
+  const url = new URL(resolvePrisma8RuntimeUrl(business));
+  assert.equal(url.username, "adui_scada_runtime");
+  assert.match(url.searchParams.get("options") ?? "", /default_transaction_read_only=off/u);
+  for (const invalid of [
+    { ...business, connectionString: base },
+    { ...business, readOnly: true },
+    { ...business, expectedSystemIdentifier: undefined },
+    { ...business, transport: undefined },
+    { ...business, connectionString: connectionString.replace("127.0.0.1", "postgres") },
+  ]) {
+    assert.throws(() => resolvePrisma8RuntimeUrl(invalid), /仅允许/u);
+  }
+});
+
+void test("本机业务事务拒绝管理会话、角色提权、标记及集群漂移", () => {
+  const business = { ...config, readOnly: false, transport: "local-business" };
+  const row = {
+    ...identity,
+    role: "adui_scada_runtime",
+    sessionRole: "adui_scada_runtime",
+    roleHardened: true,
+    readOnly: "off",
+    defaultReadOnly: "off",
+  };
+  requirePrisma8RuntimeIdentity([row], business, storageHash);
+  for (const drift of [
+    { role: "adui_scada" },
+    { sessionRole: "adui_scada" },
+    { roleHardened: false },
+    { roleHardened: undefined },
+    { systemIdentifier: "999" },
+    { storageHash: "b".repeat(64) },
+    { readOnly: "on" },
+  ]) {
+    assert.throws(
+      () => requirePrisma8RuntimeIdentity([{ ...row, ...drift }], business, storageHash),
+      /不一致/u,
+    );
+  }
+  assert.throws(
+    () =>
+      requirePrisma8RuntimeIdentity(
+        [row],
+        { ...business, expectedSystemIdentifier: undefined },
+        storageHash,
+      ),
+    /不一致/u,
+  );
+});
+
+void test("低权限业务关闭重复 SDK 标记查询但仍强制检查实际标记和身份", () => {
+  assert.equal(resolvePrisma8MarkerVerification(config), "onFirstUse");
+  for (const transport of ["docker-readonly", "docker-transaction-probe"]) {
+    assert.equal(resolvePrisma8MarkerVerification({ ...config, transport }), "onFirstUse");
+  }
+  for (const transport of ["local-business", "docker-business"]) {
+    const business = { ...config, readOnly: false, transport };
+    assert.equal(resolvePrisma8MarkerVerification(business), false);
+    const row = {
+      ...identity,
+      role: "adui_scada_runtime",
+      sessionRole: "adui_scada_runtime",
+      roleHardened: true,
+      readOnly: "off",
+      defaultReadOnly: "off",
+    };
+    requirePrisma8RuntimeIdentity([row], business, storageHash);
+    for (const drift of [
+      { storageHash: null },
+      { storageHash: "b".repeat(64) },
+      { systemIdentifier: "999" },
+      { roleHardened: false },
+    ]) {
+      assert.throws(
+        () => requirePrisma8RuntimeIdentity([{ ...row, ...drift }], business, storageHash),
+        /不一致/u,
+      );
+    }
+  }
 });

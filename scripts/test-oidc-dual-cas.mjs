@@ -11,8 +11,15 @@ import { fileURLToPath } from "node:url";
 import {
   describeBrowserPageException,
   resolveProjectBrowserLab,
+  requireBrowserTrust,
 } from "./test-project-browser-oidc.mjs";
 import { resolveLabIdentityTarget } from "./oidc-lab-identity.mjs";
+import { freshStorageHash } from "./prisma8-fresh-install.mjs";
+import {
+  readBusinessStudioSnapshotInPage,
+  requireBusinessStudioSnapshot,
+  requireBusinessStudioStart,
+} from "./docker-business-studio-save.mjs";
 
 const ROOT_ENV = fileURLToPath(new URL("../.env", import.meta.url));
 const SERVER_PACKAGE = fileURLToPath(new URL("../apps/server/package.json", import.meta.url));
@@ -23,6 +30,20 @@ const PROJECT_PATTERN =
   /^b34-oidc-cas-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 const SAFE_ERRORS = new Set([
+  "Docker 双主体专项只支持只读或显式确认的本机 CAS 验收",
+  "Docker 双主体专项必须保持可信 TLS 和非生产宿主环境",
+  "配置的 Node.js 本机根证书无法读取",
+  "请预先设置 NODE_EXTRA_CA_CERTS 或 NODE_USE_SYSTEM_CA=1，保持 TLS 校验",
+  "Docker 双主体专项无法确认原四版专用工程",
+  "Docker 双主体专项原工程快照不一致",
+  "Docker 双主体专项另一主体的跨端会话不一致",
+  "Docker 双主体专项第一主体的会话发生变化",
+  "Docker 跨租户专项必须使用两个不同租户的已预绑定主体",
+  "Docker 同租户 CAS 未执行：请使用与第一主体同租户的另一已预绑定用户，禁止覆盖已有绑定",
+  "Docker 双主体专项未获得真实工程读取拒绝",
+  "Docker 双主体专项未获得真实工程追加拒绝",
+  "Docker 双主体专项数据库身份或标记不一致",
+  "Docker 双主体专项首版历史发生变化",
   "双身份专项只支持只读预检或显式确认的本机 CAS 验收",
   "双身份专项仅允许可信本机 OIDC Lab",
   "未找到本机 Chrome/Edge 浏览器",
@@ -66,20 +87,191 @@ export function parseDualOidcMode(args) {
   throw new Error("双身份专项只支持只读预检或显式确认的本机 CAS 验收");
 }
 
-export function requireDifferentSubjects(first, second) {
-  const valid = (item) =>
+/** Docker 宿主模式禁止旧 Lab 迟到写入入口，不从开发端口推导目标。 */
+export function parseDockerDualOidcMode(args, env) {
+  if (env.NODE_ENV === "production" || env.NODE_TLS_REJECT_UNAUTHORIZED === "0") {
+    throw new Error("Docker 双主体专项必须保持可信 TLS 和非生产宿主环境");
+  }
+  if (args.length === 0) return { write: false };
+  if (args.length === 1 && args[0] === "--verify-cross-tenant") {
+    return { write: false, crossTenant: true };
+  }
+  if (
+    args.length === 3 &&
+    args[0] === "--run-cas" &&
+    args[1] === "--confirm-lab" &&
+    args[2] === "adui_scada"
+  ) {
+    return { write: true };
+  }
+  throw new Error("Docker 双主体专项只支持只读或显式确认的本机 CAS 验收");
+}
+
+/** 只读取当前登录主体的完整首页，拒绝歧义，不选择其他业务工程。 */
+export async function findDockerStudioProjectInPage(origin, runtime = globalThis) {
+  const reason = "Docker 双主体专项无法确认原四版专用工程";
+  if (runtime.location.origin !== origin) throw new Error(reason);
+  const response = await runtime.fetch("/api/v1/projects?limit=10", {
+    method: "GET",
+    credentials: "same-origin",
+    cache: "no-store",
+    redirect: "error",
+  });
+  if (response.status !== 200) throw new Error(reason);
+  const projects = await response.json();
+  if (!Array.isArray(projects) || projects.length >= 10) throw new Error(reason);
+  const candidates = projects.filter(
+    (project) =>
+      project?.headRevision === 4 &&
+      /^b34-oidc-cas-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(
+        project?.projectId ?? "",
+      ),
+  );
+  if (candidates.length !== 1) throw new Error(reason);
+  return candidates[0].projectId;
+}
+
+/** 工程 ACL 不存在时，正式 API 按领域错误契约返回 404；不把 401 或网络错误当成拒绝通过。 */
+export async function requireDockerProjectReadDeniedInPage(
+  origin,
+  projectId,
+  revision,
+  runtime = globalThis,
+) {
+  const reason = "Docker 双主体专项未获得真实工程读取拒绝";
+  if (
+    runtime.location.origin !== origin ||
+    !/^b34-oidc-cas-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(
+      projectId,
+    ) ||
+    ![1, 4].includes(revision)
+  ) {
+    throw new Error(reason);
+  }
+  const base = "/api/v1/projects/" + encodeURIComponent(projectId);
+  for (const path of [base, base + "/versions?limit=10", base + "/versions/" + revision]) {
+    const response = await runtime.fetch(path, {
+      method: "GET",
+      credentials: "same-origin",
+      cache: "no-store",
+      redirect: "error",
+    });
+    if (response.status !== 404) throw new Error(reason);
+  }
+  return true;
+}
+
+/** 复用身份绑定工具的实际管理目标，在授权事务中重新核验集群、角色及原生契约。 */
+export async function requireDockerCasDatabase(client, systemIdentifier) {
+  const reason = "Docker 双主体专项数据库身份或标记不一致";
+  if (!/^[1-9][0-9]{0,19}$/u.test(systemIdentifier ?? "")) throw new Error(reason);
+  const result = await client.query(
+    "SELECT 1 FROM prisma_contract.marker WHERE space = 'app' AND core_hash::text = $1 " +
+      "AND current_database() = 'adui_scada' AND current_user = 'adui_scada' " +
+      "AND session_user = 'adui_scada' AND current_setting('server_version_num')::integer BETWEEN 190000 AND 199999 " +
+      "AND NOT pg_is_in_recovery() " +
+      "AND (SELECT system_identifier::text FROM pg_catalog.pg_control_system()) = $2",
+    [freshStorageHash, systemIdentifier],
+  );
+  if (result.rows.length !== 1) throw new Error(reason);
+}
+
+export async function findDockerStudioProject(browser, origin) {
+  try {
+    return await browser.evaluate(findDockerStudioProjectInPage, origin);
+  } catch {
+    throw new Error("Docker 双主体专项无法确认原四版专用工程");
+  }
+}
+
+async function requireDockerProjectReadDenied(browser, origin, projectId, revision) {
+  const reason = "Docker 双主体专项未获得真实工程读取拒绝";
+  try {
+    const denied = await browser.evaluate(
+      requireDockerProjectReadDeniedInPage,
+      origin,
+      projectId,
+      revision,
+    );
+    assert.equal(denied, true, new Error(reason));
+  } catch {
+    throw new Error(reason);
+  }
+}
+
+/** 核对旧专用工程的四版快照；本轮始终不修改其 ACL 或内容。 */
+export async function readDockerStudioHistory(browser, origin, projectId) {
+  try {
+    const snapshots = [];
+    for (const revision of [1, 2, 3, 4]) {
+      const snapshot = await browser.evaluate(
+        readBusinessStudioSnapshotInPage,
+        origin,
+        projectId,
+        revision,
+      );
+      snapshots.push(requireBusinessStudioSnapshot(snapshot, projectId, revision));
+    }
+    requireBusinessStudioStart(snapshots[0], snapshots[1], projectId);
+    const third = snapshots[2].document;
+    const fourth = snapshots[3].document;
+    const nodes = fourth.pages[0]?.nodes;
+    const previous = third.pages[0]?.nodes;
+    if (
+      fourth.pages.length !== 1 ||
+      third.pages.length !== 1 ||
+      fourth.tags.length !== 0 ||
+      third.tags.length !== 0 ||
+      nodes?.length !== 2 ||
+      previous?.length !== 1 ||
+      previous[0]?.type !== "tank" ||
+      nodes[0]?.type !== "tank" ||
+      nodes[1]?.type !== "pump"
+    ) {
+      throw new Error("Docker 双主体专项原工程快照不一致");
+    }
+    return snapshots.map((snapshot) => snapshot.contentHash);
+  } catch {
+    throw new Error("Docker 双主体专项原工程快照不一致");
+  }
+}
+
+function validPrincipal(item) {
+  return (
     item &&
     typeof item.tenantId === "string" &&
     PRINCIPAL_PATTERN.test(item.tenantId) &&
     typeof item.subjectId === "string" &&
-    PRINCIPAL_PATTERN.test(item.subjectId);
-  if (!valid(first) || !valid(second)) throw new Error("真实身份响应格式不正确");
+    PRINCIPAL_PATTERN.test(item.subjectId)
+  );
+}
+
+export function requireDifferentSubjects(first, second) {
+  if (!validPrincipal(first) || !validPrincipal(second)) {
+    throw new Error("真实身份响应格式不正确");
+  }
   if (first.tenantId !== second.tenantId) {
     throw new Error("两次登录所属租户不一致，请核对第二位测试用户的本机身份预绑定");
   }
   if (first.subjectId === second.subjectId) {
     throw new Error("两次登录映射到同一本地主体，第二个浏览器须使用另一位已预绑定的测试用户");
   }
+}
+
+/** 先确认第二主体跨端一致；不同租户仅允许只读拒绝验证，绝不进入 CAS 写入。 */
+export function resolveDockerDualIdentity(first, secondLogin, second, mode) {
+  if (!validPrincipal(first) || !validPrincipal(secondLogin) || !validPrincipal(second)) {
+    throw new Error("真实身份响应格式不正确");
+  }
+  assert.deepEqual(second, secondLogin, new Error("Docker 双主体专项另一主体的跨端会话不一致"));
+  if (first.tenantId !== second.tenantId) {
+    return { write: false, crossTenant: true };
+  }
+  requireDifferentSubjects(first, second);
+  if (mode.crossTenant) {
+    throw new Error("Docker 跨租户专项必须使用两个不同租户的已预绑定主体");
+  }
+  return { write: mode.write, crossTenant: false };
 }
 
 export function requireCasResult(results) {
@@ -561,13 +753,14 @@ export async function waitForLogin(session, origin, label) {
 }
 
 /** 仅给本次新建的空白专用工程增加第二主体三项 ACL，绝不关联现有工程。 */
-export async function grantSecondSubject(client, projectId, first, second) {
+export async function grantSecondSubject(client, projectId, first, second, systemIdentifier) {
   requireDifferentSubjects(first, second);
   if (!PROJECT_PATTERN.test(projectId)) {
     throw new Error("专用工程 ACL 准备失败，请检查隔离 Lab 身份绑定");
   }
   await client.query("BEGIN ISOLATION LEVEL SERIALIZABLE");
   try {
+    if (systemIdentifier !== undefined) await requireDockerCasDatabase(client, systemIdentifier);
     const project = await client.query(
       "SELECT head_revision FROM public.scada_projects " +
         "WHERE tenant_id = $1 AND project_id = $2 FOR UPDATE",
@@ -608,6 +801,7 @@ export async function grantSecondSubject(client, projectId, first, second) {
         "($1, $2, $3, 'version:read'), ($1, $2, $3, 'version:append')",
       [first.tenantId, projectId, second.subjectId],
     );
+    if (systemIdentifier !== undefined) await requireDockerCasDatabase(client, systemIdentifier);
     await client.query("COMMIT");
   } catch {
     await client.query("ROLLBACK");
@@ -653,10 +847,26 @@ export async function verifyCasAudit(client, projectId, first, second, winnerInd
 /** 双人手工登录永远由维护者完成，不把任何密码、Cookie、主体 ID 发回日志。 */
 async function run() {
   if (!existsSync(ROOT_ENV)) throw new Error("双身份专项仅允许可信本机 OIDC Lab");
-  loadEnvFile(ROOT_ENV);
-  const mode = parseDualOidcMode(process.argv.slice(2));
-  const origins = resolveProjectBrowserLab(process.env);
-  const target = resolveLabIdentityTarget(process.env);
+  const parameters = process.argv.slice(2);
+  const dockerBusiness = parameters[0] === "--docker-business";
+  let mode;
+  let origins;
+  let target;
+  let readDockerTarget;
+  if (dockerBusiness) {
+    mode = parseDockerDualOidcMode(parameters.slice(1), process.env);
+    requireBrowserTrust(process.env);
+    const { readDockerBusinessHost, readDockerBusinessIdentityTarget } =
+      await import("./docker-stack.mjs");
+    const envText = readFileSync(ROOT_ENV, "utf8");
+    origins = readDockerBusinessHost(envText).origins;
+    readDockerTarget = () => readDockerBusinessIdentityTarget(envText);
+  } else {
+    loadEnvFile(ROOT_ENV);
+    mode = parseDualOidcMode(parameters);
+    origins = resolveProjectBrowserLab(process.env);
+    target = resolveLabIdentityTarget(process.env);
+  }
   const executable = executablePath();
   if (!executable) throw new Error("未找到本机 Chrome/Edge 浏览器");
   for (const origin of origins) {
@@ -675,9 +885,11 @@ async function run() {
     const secondBrowser = await startBrowser(executable);
     browsers.push(secondBrowser);
     process.stdout.write(
-      "第二个隔离浏览器必须登录另一位 Keycloak 测试用户，且已预绑定到与第一位相同的本机租户。\n",
+      mode.crossTenant
+        ? "第二个隔离浏览器必须登录预绑定到不同本机租户的 Keycloak 测试用户。\n"
+        : "第二个隔离浏览器必须登录另一位 Keycloak 测试用户，且已预绑定到与第一位相同的本机租户。\n",
     );
-    await waitForLogin(secondBrowser, origins[0], "第二位主体");
+    const secondLogin = await waitForLogin(secondBrowser, origins[0], "第二位主体");
     await secondBrowser.send("Page.navigate", { url: origins[1] + "/" });
     let second = null;
     for (let attempt = 0; attempt < 75; attempt += 1) {
@@ -689,13 +901,76 @@ async function run() {
       }
       await pause(200);
     }
-    requireDifferentSubjects(first, second);
-    process.stdout.write("两个独立 Keycloak 浏览器均已建立真实 BFF 会话，主体不同且租户一致。\n");
-    if (!mode.write) {
+    let identityMode = mode;
+    if (dockerBusiness) {
+      identityMode = resolveDockerDualIdentity(first, secondLogin, second, mode);
+    } else {
+      requireDifferentSubjects(first, second);
+    }
+    process.stdout.write(
+      identityMode.crossTenant
+        ? "两个隔离浏览器已建立跨租户真实 BFF 会话；仅核验读取隔离，不允许 CAS 写入。\n"
+        : "两个独立 Keycloak 浏览器均已建立真实 BFF 会话，主体不同且租户一致。\n",
+    );
+    let originalProject;
+    let originalHashes;
+    if (dockerBusiness) {
+      assert.deepEqual(
+        await firstBrowser.evaluate(identityInPage, origins[0]),
+        first,
+        new Error("Docker 双主体专项第一主体的会话发生变化"),
+      );
+      process.stdout.write("正在只读核验原四版专用工程与第二主体授权隔离。\n");
+      originalProject = await findDockerStudioProject(firstBrowser, origins[0]);
+      originalHashes = await readDockerStudioHistory(firstBrowser, origins[0], originalProject);
+      await requireDockerProjectReadDenied(secondBrowser, origins[1], originalProject, 4);
+      assert.deepEqual(
+        await secondBrowser.evaluate(identityInPage, origins[1]),
+        second,
+        new Error("Docker 双主体专项另一主体的跨端会话不一致"),
+      );
+      process.stdout.write("原四版工程摘要通过；第二位已登录主体的三条真实读取请求均返回 404。\n");
+      if (identityMode.crossTenant) {
+        assert.deepEqual(
+          await readDockerStudioHistory(firstBrowser, origins[0], originalProject),
+          originalHashes,
+          new Error("Docker 双主体专项原工程快照不一致"),
+        );
+        assert.equal(
+          await findDockerStudioProject(firstBrowser, origins[0]),
+          originalProject,
+          new Error("Docker 双主体专项原工程快照不一致"),
+        );
+        assert.deepEqual(
+          await firstBrowser.evaluate(identityInPage, origins[0]),
+          first,
+          new Error("Docker 双主体专项第一主体的会话发生变化"),
+        );
+        assert.deepEqual(
+          await secondBrowser.evaluate(identityInPage, origins[1]),
+          second,
+          new Error("Docker 双主体专项另一主体的跨端会话不一致"),
+        );
+        process.stdout.write(
+          "真实跨租户读取隔离专项通过：三条 GET 均返回 404，原四版工程历史保持不变；未创建工程或修改 ACL。\n",
+        );
+        if (!mode.crossTenant) {
+          throw new Error(
+            "Docker 同租户 CAS 未执行：请使用与第一主体同租户的另一已预绑定用户，禁止覆盖已有绑定",
+          );
+        }
+        return;
+      }
+    }
+    if (!identityMode.write) {
       process.stdout.write("双主体 OIDC 只读预检通过；没有创建工程或修改授权。\n");
       return;
     }
 
+    if (dockerBusiness) {
+      process.stdout.write("正在核验本机独立业务数据库目标。\n");
+      target = readDockerTarget();
+    }
     const serverRequire = createRequire(SERVER_PACKAGE);
     const { Client } = serverRequire("pg");
     client = new Client({
@@ -704,12 +979,33 @@ async function run() {
       query_timeout: 10000,
     });
     await client.connect();
+    if (dockerBusiness) {
+      await requireDockerCasDatabase(client, target.expectedSystemIdentifier);
+    }
 
     const projectId = PROJECT_PREFIX + randomUUID();
     assert.match(projectId, PROJECT_PATTERN, "专用工程 ID 不符合受控随机命名要求");
     await firstBrowser.evaluate(createCasProjectInPage, origins[0], projectId);
     process.stdout.write("已在本机 Lab 创建独立双主体 CAS 专用工程：" + projectId + "\n");
-    await grantSecondSubject(client, projectId, first, second);
+    if (dockerBusiness) {
+      process.stdout.write("正在验证新专用工程授权前的读取和追加拒绝。\n");
+      await requireDockerProjectReadDenied(secondBrowser, origins[1], projectId, 1);
+      const denied = await secondBrowser.evaluate(appendCasVersionInPage, origins[1], projectId);
+      assert.deepEqual(
+        await secondBrowser.evaluate(identityInPage, origins[1]),
+        second,
+        new Error("Docker 双主体专项另一主体的跨端会话不一致"),
+      );
+      assert.equal(denied.status, 404, new Error("Docker 双主体专项未获得真实工程追加拒绝"));
+      process.stdout.write("新专用工程未授权时真实读取和追加均返回 404。\n");
+    }
+    await grantSecondSubject(
+      client,
+      projectId,
+      first,
+      second,
+      dockerBusiness ? target.expectedSystemIdentifier : undefined,
+    );
     const [firstRead, secondRead] = await Promise.all([
       firstBrowser.evaluate(readCasProjectInPage, origins[0], projectId, 1),
       secondBrowser.evaluate(readCasProjectInPage, origins[1], projectId, 1),
@@ -784,20 +1080,59 @@ async function run() {
       secondBrowser.evaluate(appendCasVersionInPage, origins[1], projectId),
     ]);
     const outcome = requireCasResult(results);
-    await verifyCasAudit(
-      client,
-      projectId,
-      first,
-      second,
-      outcome.winnerIndex,
-      outcome.contentHash,
-    );
+    if (dockerBusiness) {
+      await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
+      try {
+        await requireDockerCasDatabase(client, target.expectedSystemIdentifier);
+        await verifyCasAudit(
+          client,
+          projectId,
+          first,
+          second,
+          outcome.winnerIndex,
+          outcome.contentHash,
+        );
+        await requireDockerCasDatabase(client, target.expectedSystemIdentifier);
+      } finally {
+        await client.query("ROLLBACK");
+      }
+    } else {
+      await verifyCasAudit(
+        client,
+        projectId,
+        first,
+        second,
+        outcome.winnerIndex,
+        outcome.contentHash,
+      );
+    }
     const [afterFirst, afterSecond] = await Promise.all([
       firstBrowser.evaluate(readCasProjectInPage, origins[0], projectId, 2),
       secondBrowser.evaluate(readCasProjectInPage, origins[1], projectId, 2),
     ]);
     assert.deepEqual(afterFirst, afterSecond, "两会话最终读取的版本必须一致");
     assert.equal(afterFirst.contentHash, outcome.contentHash, "最终摘要与提交结果不一致");
+    if (dockerBusiness) {
+      const latestFirst = await firstBrowser.evaluate(
+        readCasProjectInPage,
+        origins[0],
+        projectId,
+        1,
+      );
+      assert.deepEqual(latestFirst, firstRead, new Error("Docker 双主体专项首版历史发生变化"));
+      assert.deepEqual(
+        await readDockerStudioHistory(firstBrowser, origins[0], originalProject),
+        originalHashes,
+        new Error("Docker 双主体专项原工程快照不一致"),
+      );
+      assert.equal(
+        await findDockerStudioProject(firstBrowser, origins[0]),
+        originalProject,
+        new Error("Docker 双主体专项原工程快照不一致"),
+      );
+      await requireDockerProjectReadDenied(secondBrowser, origins[1], originalProject, 4);
+      process.stdout.write("原四版工程历史及第二主体读取拒绝保持不变，未修改或发布原工程。\n");
+    }
     process.stdout.write(
       "真实双 Keycloak 主体 HTTP CAS 专项通过：201＋409，最终修订号为 2，审计主体匹配。测试工程保留供复核。\n",
     );
