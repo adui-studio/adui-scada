@@ -58,7 +58,7 @@ void test("模拟网关镜像只复制必要源码并以非 root 用户运行", 
   ]) {
     assert.ok(dockerfile.includes(source), `Dockerfile 未复制必要源文件：${source}`);
   }
-  assert.doesNotMatch(dockerfile, /^\s*(?:RUN|EXPOSE|VOLUME|ENTRYPOINT)\b/m);
+  assert.doesNotMatch(dockerfile, /^\s*(?:RUN|ENV|EXPOSE|VOLUME|ENTRYPOINT)\b/m);
   assert.doesNotMatch(dockerfile, /(?:\.env|\.pem|\.key|secret|apps\/server|apps\/web)/i);
   assert.doesNotMatch(dockerfile, /^COPY\s+\.\s+/m);
   assert.match(dockerignore, /^\.env$/m);
