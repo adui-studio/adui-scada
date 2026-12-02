@@ -271,3 +271,9 @@ pnpm run docker:business:published
 首次 ready 在 1b9a6c56 的七脚本格式处退出 1，维护者使用 vp check --fix 提交 b687fe46，GitHub 差异回读确认七个脚本仅格式变化。第二次 ready 完整运行，Vite+ 591 文件格式及 427 文件零警告/Lint/类型错误、455 文件中文文案、100 份 Markdown、独立类型检查和 React/Vue/NestJS 构建日志无失败；Vitest 971/971、30 组 Node 720/720、HTTP E2E 71/71，合计 1762 项。React 入口 591.62 kB 的 500 kB 分包提示不阻断构建，列入性能优化。实际 Docker HTTPS 18480/18481 上 Studio 312/312，双框架双分辨率双主题四工作区 32 场景，Tag/Interop/SSE 心跳、过期、重连和退出释放全部通过。两条完整命令链最终未单独打印数值退出码。
 
 本轮最后一项为两端真实页面导入本地临时演示 JSON（含合法 string/unknown Tag），观察合成数据、未知质量 BAD、数值趋势及 CSV、切换趋势 Tag、非法导入保护、返回内置示例与退出页面。只使用临时文件和当前模拟，不创建服务端工程、发布或 ACL，不重新执行已经通过的 CAS、发布、ready 与综合浏览器专项。成功后提交最终人工验收记录，保持 Draft 等待维护者明确合并授权。未验证真实跨租户 POST、正式发布与授权发布成功、业务 HTTPS TCP 真实故障、生产灾备及工业现场。
+
+### 13.18 本地模拟 MVP 人工验收闭环与 PR 审阅（2026-12-02）
+
+维护者在 ee2bc59a 文档版本上准备临时演示工程和非法 JSON，并明确确认 React/Vue 人工验收各十项，20/20。该工程使用 Schema 0.3.0、1 页、5 图元和 5 Tag，覆盖 number/boolean/string/unknown；确认导入、SVG、模拟标识、值与质量、数值趋势、Tag 切换隔离、未知类型曲线空态、CSV、非法导入保护、返回示例与页面切换。人工结果来自维护者，不宣称 Agent 独立浏览器复跑、CSV 文件逐字节审计或页面请求/定时器计数。
+
+此前自动化 1762/1762、Studio 312/312、UI 32 场景及 Tag/Interop/SSE 均已实机通过；真实跨租户 GET 隔离、同租户授权与 CAS、三项发布只读专项也已实机通过。本地模拟 MVP 第一闭环完成验收。#262 阶段审阅时 head 为 ee2bc59a，相对 feat/mvp-first-integration ahead 113、behind 0、128 文件，GitHub 可合并且无已有审阅线程或远端 CI 结果；目标分支相对 main ahead 97、behind 0。保持目标与 Draft 不变，最终文档检查和明确合并授权仍需完成。此次关键安全代码复核不代表全部差异逐行独立审计，也不允许正式发布、设备写入、生产部署或自动合并 main。

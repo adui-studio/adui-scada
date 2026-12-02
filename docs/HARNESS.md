@@ -5846,3 +5846,9 @@ Write-Host "原生临时事务实机验收退出码：$LASTEXITCODE"
 b687fe46 的完整 ready 共 1762/1762，Vite+ 591/427 文件、文档 100 份，构建无失败；Docker HTTPS 实际 Studio 312/312、UI 32 场景、Tag、Interop、SSE 双端通过。已通过专项不再重复执行。React 入口包 591.62 kB 超出 500 kB 分包提示阈值，后续优化不阻断本轮验收。
 
 使用现有本机 Docker 两套 HTTPS 页面，在独立临时文件目录保存从真实同源 /demo/project GET 获取的 0.3.0 演示工程副本，修改副本 projectId/projectName 并增加不绑定图元的 string 与 unknown Tag（tagId/displayName/dataType/unit/description），另保存非法 JSON。两端在运行监控点击导入工程模拟运行：确认本地合成、非正式发布提示，数值 Tag 连续更新、布尔/文本值、unknown BAD 且显示 --；趋势默认数值 Tag，实际样本产生后可见折线，CSV 导出为单 Tag、UTC 时间、质量、JSON 原值及序列号，切换后只保留新 Tag 采样；unknown 不出现正常数值曲线、仍保留 BAD 原样本；非法 JSON 保留当前运行会话，返回内置示例并切换工作台时正确清除导入工程及趋势。可选用开发者工具核对导入模式无活动 SSE、无工程 API 写请求；实际定时器释放已有共享源单测证据，不把肉眼观察当资源计数。只生成临时本地文件，不修改仓库、原工程、ACL、发布记录或数据库。两端人工结果待回报；之后审阅 PR，未经明确授权不合并。
+
+### MVP · 人工验收闭环与最终合并门禁
+
+维护者已确认双框架本地模拟运行人工验收 20/20，详情见 [VALIDATION](VALIDATION.md)。完整 ready（1762 项）、五项实际 Docker 浏览器回归及既有真实 OIDC/CAS/发布只读证据继续绑定此前实测代码；本轮只更新验收文档，不要求重复执行所有已通过的用例。
+
+最终同步后执行 pnpm run docs:check，确认退出码 0。PR #262 保持 Draft，目标为 feat/mvp-first-integration，不是 main；仅在维护者明确同意后，核对当前 head、目标分支、合并状态及适用 GitHub 门禁，再执行合并。阶段集成分支进入 main、打标签、发布或部署须另行授权；无远端 CI 结果不能写为 CI 通过。正式发布安全门禁、真实工业接入和生产准入不因本次人工通过而放宽。
