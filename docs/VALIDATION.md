@@ -6175,13 +6175,13 @@ PR #263 保持 Draft，Assignee 为 `adui-dev`。未经 ADui 明确授权，不�
 
 ### 2026-12-02 · A9 Docker 协议模拟实验设计（未实施）
 
-维护者输入：无真实设备，第一批先使用模拟器；Gateway 环境 Docker；协议尚未确定。新增 [ADR-0076](adr/0076-docker-protocol-simulator-lab.md) 作为 Proposed 设计基线。
+本节记录最初的阶段输入：无真实设备，第一批先使用模拟器；Gateway 环境 Docker；当时协议尚未确定。后续维护者已选择 OPC UA 为首个协议，并新增 ADR-0077 多协议适配架构；当前最新决策以本文件后续“A9 OPC UA 首协议决策与模拟器源码安全审查”记录为准。
 
 本次仅新增文档设计，未创建 Docker Compose、Dockerfile、协议模拟器镜像/容器/网络、协议依赖、驱动代码、测试证书或生产密钥；未执行 Docker 构建、容器启动、网络隔离或协议读写测试。因此本记录不是 Docker 环境验收或协议 PoC 通过。
 
-设计要求：模拟器与 Gateway 分离；专用网络默认 internal、无宿主机端口发布和公网/生产网访问；无 Docker socket、业务 .env、生产凭据或宿主敏感目录挂载；运行容器以非 root、只读根文件系统、最小 capabilities、no-new-privileges 和资源限制为目标。协议候选为 OPC UA、Modbus TCP、MQTT，当前不确定优先级，不锁定具体镜像、库或版本。
+当时的通用设计要求：模拟器与 Gateway 分离；专用网络默认 internal、无宿主机端口发布和公网/生产网访问；无 Docker socket、业务 .env、生产凭据或宿主敏感目录挂载；运行容器以非 root、只读根文件系统、最小 capabilities、no-new-privileges 和资源限制为目标。该阶段曾列出 OPC UA、Modbus TCP、MQTT 三个候选；当前已选择 OPC UA，具体 SDK 仍待依赖与锁文件审查。
 
-下一步：完成协议模拟器对比并由维护者选定首个 profile；之后再实施 Compose 实验骨架，实际验证容器网络边界、只读操作集合、故障恢复、资源回收及统一 Core 采集契约。真实 PLC/DCS、生产 PKI、mTLS 和设备写入均不在本阶段范围。
+该历史阶段的下一步计划已由后续 OPC UA 选择决策更新。当前待办是核对 node-opcua Server/Client 2.189.0 的实际发布包、依赖树与许可证，完成 Windows Catalog/锁文件更新后，再实施 Compose 实验骨架和只读协议回归。真实 PLC/DCS、生产 PKI、mTLS 和设备写入均不在本阶段范围。
 
 ### 2026-12-02 · A9 协议模拟器公开资料初筛（未安装）
 
