@@ -6182,3 +6182,9 @@ PR #263 保持 Draft，Assignee 为 `adui-dev`。未经 ADui 明确授权，不�
 设计要求：模拟器与 Gateway 分离；专用网络默认 internal、无宿主机端口发布和公网/生产网访问；无 Docker socket、业务 .env、生产凭据或宿主敏感目录挂载；运行容器以非 root、只读根文件系统、最小 capabilities、no-new-privileges 和资源限制为目标。协议候选为 OPC UA、Modbus TCP、MQTT，当前不确定优先级，不锁定具体镜像、库或版本。
 
 下一步：完成协议模拟器对比并由维护者选定首个 profile；之后再实施 Compose 实验骨架，实际验证容器网络边界、只读操作集合、故障恢复、资源回收及统一 Core 采集契约。真实 PLC/DCS、生产 PKI、mTLS 和设备写入均不在本阶段范围。
+
+### 2026-12-02 · A9 协议模拟器公开资料初筛（未安装）
+
+初筛了 umati Sample-Server（OPC UA）、PY Modbus Test Suite、Eclipse Mosquitto 官方 Docker Image 和 Cowpoke 多协议模拟器的公开项目说明。资料显示：umati Sample-Server 提供 Docker 镜像、MPL-2.0，客户端只读且写请求被忽略，但模拟值不保证工艺相关；PY Modbus Test Suite 提供 Docker Compose 与故障注入，许可证/镜像来源待核验；Mosquitto 官方镜像由 Eclipse Foundation 维护，支持 MQTT 5.0/3.1.1/3.1，EPL/EDL，但需另配模拟发布端；Cowpoke 提供多协议模拟但采用 AGPL-3.0，且具有写能力，需额外评估许可证与禁写边界。公开来源链接和详细限制见 [ADR-0076](adr/0076-docker-protocol-simulator-lab.md)。
+
+本轮仅浏览公开资料，未下载源码、拉取镜像、启动容器、安装依赖或连接任何设备；不构成许可证法律意见、镜像安全审计或协议只读验证。首个协议仍由维护者决定。
