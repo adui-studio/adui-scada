@@ -4,7 +4,7 @@ ADui Studio 维护的工业 SCADA / HMI 研发项目。**当前提供本地模�
 
 ## 当前阶段（2026-12-02）
 
-本地模拟 MVP 第一闭环已完成维护者 Windows 验收：完整质量链 1762 项、Studio 浏览器 312 项、UI 32 场景、Tag/Interop/SSE 双端通过，真实 Docker/OIDC 业务联调、跨租户读取隔离、同租户授权与 CAS 201+409、发布只读专项以及双端人工验收 20/20 均通过。最终文档检查 100 份、退出码 0。PR #262 已合并至 MVP 集成分支，PR #198 负责进入 main 的独立最终审阅；详见 [验收记录](docs/VALIDATION.md)。
+本地模拟 MVP 第一闭环已完成维护者 Windows 验收：完整质量链 1762 项、Studio 浏览器 312 项、UI 32 场景、Tag/Interop/SSE 双端通过，真实 Docker/OIDC 业务联调、跨租户读取隔离、同租户授权与 CAS 201+409、发布只读专项以及双端人工验收 20/20 均通过。最终文档检查 100 份、退出码 0。PR #262 已合并至 MVP 集成分支，PR #198 已获授权合并 main。V0.4 在 Draft PR #263 累计开发 A1 至 A8；A3 新增独立有限合成网关候选，详见 [验收记录](docs/VALIDATION.md)。
 
 数据库采用 PostgreSQL 19 与 Prisma 8 原生契约，当前 Catalog 固定 Prisma CLI 8.0.0-rc.35、PostgreSQL ORM 8.0.0-rc.25，均为预发布版本。旧迁移及兼容实验已停止，已有本机业务库不得重新初始化。正式发布安全门禁仍固定拒绝，真实工业网关、可信采集、持久化历史公开能力、生产准入和正式发布均未完成。
 
@@ -23,7 +23,7 @@ ADui Studio 维护的工业 SCADA / HMI 研发项目。**当前提供本地模�
 
 ## 模板与依赖
 
-对照 React、Vue、NestJS、Tauri 四套模板，当前已建立双框架 Web、原生 NestJS 本机业务服务及 Tauri 桌面工程；独立工业网关仍待开发。
+对照 React、Vue、NestJS、Tauri 四套模板，当前已建立双框架 Web、原生 NestJS 本机业务服务及 Tauri 桌面工程；真实工业协议网关仍待开发；当前 apps/gateway 只包含本地合成诊断进程。
 根目录唯一 `.editorconfig` 约定 UTF-8 / LF / 2 空格。TypeScript 统一继承 `@adui/tsconfig/react`、`@adui/tsconfig/vue`、`@adui/tsconfig/nest` 等配置入口；Format / Lint 由 `@adui/tooling` 提供，并由根 `vite.config.ts` 统一生效。
 
 所有第三方依赖版本在 `pnpm-workspace.yaml` Catalog 中维护，包间使用 `workspace:*`。TypeScript 采用 6.0.3，测试统一使用 Vite+ 集成的 Vitest。
@@ -53,6 +53,16 @@ pnpm run dev:vue
 ```
 
 按当前根 `.env.example` 模板：React http://127.0.0.1:15173、Vue http://127.0.0.1:15174、模拟端 http://127.0.0.1:14178。实际端口以根 `.env` 和启动输出为准。
+
+### V0.4 本地合成网关候选
+
+```powershell
+pnpm run lab:gateway
+pnpm run test:gateway
+pnpm run typecheck:gateway
+```
+
+独立进程只向标准输出写入三行带 SIMULATION 外层标记的 JSON（完整快照及两个连续增量），四种固定 Tag 类型，无设备时间或平台认证声明。正常完成后自动退出，不监听端口、不读取设备或业务配置、不访问数据库。根脚本管理此候选，暂不增加工作区清单或锁文件改动；正式 Vite+ 和 Windows 环境待集中验收。参见 [ADR-0074](docs/adr/0074-gateway-readonly-acquisition-contract.md)。
 
 NestJS 本地探针：`pnpm run dev:server`，按模板访问 http://127.0.0.1:13001/health。
 

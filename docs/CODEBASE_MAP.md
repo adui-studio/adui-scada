@@ -2273,3 +2273,14 @@ D5b8a 的静态代码检视不等于生产门禁安全评审完成；Issue #126 
 - `packages/core/test/gateway-acquisition.test.ts`：27 项定向正常与安全负向场景，沿用根 Vitest glob，不新增依赖或脚本。
 
 见 [ADR-0074](adr/0074-gateway-readonly-acquisition-contract.md)。A2 尚未创建 apps/gateway，不注册 HTTP 路由、机器身份、Tag 分发、真实设备、数据库写入、历史归档或正式发布。
+
+### V0.4 A3 · 独立有限合成网关候选
+
+- `apps/gateway/src/synthetic-driver.ts`：只读异步驱动端口、固定四类 Tag 目录、确定性采样及单次连接/关闭生命周期。
+- `apps/gateway/src/synthetic-gateway.ts`：三批顺序采集，经共享 A2 契约验证后等待输出，最终关闭驱动。
+- `apps/gateway/src/main.ts`：独立 CLI、随机实验会话、标准输出 SIMULATION 外层 NDJSON、固定错误与退出码。
+- `apps/gateway/tsconfig.json`：继承共享 Node TSConfig；暂由根目录管理，不引入工作区清单。
+- `apps/gateway/test/synthetic-gateway.cases.mjs`：14 项 Node 原生测试，含真实子进程启动、重启与拒绝。
+- 根 `package.json`、`scripts/check-shared-config.mjs`：新增 lab:gateway/test:gateway/typecheck:gateway，后两项纳入 ready，纳入共享配置检查。
+
+见 [ADR-0074](adr/0074-gateway-readonly-acquisition-contract.md)。本地合成进程不是常驻生产网关；没有网络监听、设备连接、真实机器身份、数据库或 UI 变更。

@@ -1648,3 +1648,7 @@ React/Vue 运行页可显式导入当前或可迁移 Schema 的最大 2 MiB JSON
 ## 2026-12-02 · V0.4 A2 共享采集解析及会话水位候选
 
 依 [ADR-0074](adr/0074-gateway-readonly-acquisition-contract.md)，新增共享 GatewayAcquisitionBatch/Sample 与严格 JSON 对象和文本解析、冻结结果及 GatewayAcquisitionSession。受信调用方从既有 TagDefinitionCatalog 明确选取最多 256 个映射 Tag；首份完整快照后才允许连续 delta，拒绝旧会话、非法字段、越权 Tag 和类型错误，不推进批次水位或最后成功接收时间。缺口、首次增量、重复新快照或接收时钟倒退使本会话需重同步；关闭及失效均不可在同一实例中恢复。平台接收时间由调用方提供，不允许报文自报；未知类型只允许 BAD/null，平台派生 STALE 不允许由网关发送。单会话状态只保存元数据，不保存旧实时值，不等同实际身份认证、平台投影、事务提交、历史采样或报警触发；真实传输字节边界与来源注册/撤销仍待 A3/A5 实现。
+
+## 2026-12-02 · V0.4 A3 本地合成驱动与独立入口
+
+依 [ADR-0074](adr/0074-gateway-readonly-acquisition-contract.md)，ReadonlyGatewayDriver 暂定义 connect(signal)、read(signal)、close() 异步只读端口；SyntheticGatewayDriver 单次连接/关闭生命周期，取消时不消耗模拟步骤，关闭不可复活。固定四种 Tag 类型：数值、布尔、文本及 BAD/null 未知类型。runSyntheticGateway 顺序连接、读取、经 A2 parseGatewayAcquisitionBatch 校验、等待输出、最终关闭；固定三批，序列 1/2/3，snapshot/delta/delta。CLI 以随机 UUID 实验会话和外层 SIMULATION 模式输出 NDJSON，额外参数拒绝，不接受外部设备、网络地址或配置。输出阻塞、真实取消、重连和长时间资源预算尚待 A4；接收方的 A2 会话验证测试只说明本地契约通过，不证明平台来源认证或正式工业数据。

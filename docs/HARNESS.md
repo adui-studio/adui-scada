@@ -5860,3 +5860,7 @@ bf9ea933 最终文档检查 100 份、退出码 0，维护者明确授权 #262 �
 ### 2026-12-02 · V0.4 集中开发质量门禁
 
 按 [ADR-0074](adr/0074-gateway-readonly-acquisition-contract.md) 的 A1 至 A8 累计候选，A1 只进行文档检查和设计审阅；A2/A3/A4 优先覆盖 Core 纯契约、网关进程生命周期及故障定向测试，A5/A6 覆盖可信作用域和双框架联调。A7 另行复核发布安全拒绝，A8 执行完整 ready、真实进程、双端浏览器和适用隔离业务专项。新增测试接入既有统一工具链；实际未执行的检查必须明确标记待验证。不得反复要求维护者运行无关全量回归，也不降低安全门禁。
+
+### 2026-12-02 · V0.4 A3 根目录网关检查入口
+
+根目录新增 `pnpm run lab:gateway`（固定三行模拟 NDJSON 后退出）、`pnpm run test:gateway`（Node 原生 14 项测试，含真实子进程）与 `pnpm run typecheck:gateway`（共享 Node TSConfig）。后两项加入既有 ready，config:check 核对第十一个 TSConfig 消费端及新脚本。暂不新增 workspace manifest 或手写锁文件；保留原生 Node TypeScript 执行方式，无新依赖。Node 22.16.0 局部实际测试 14/14、局部类型/中文检查通过；正式工具链、Windows、完整 ready 集中验收，具体证据见 [VALIDATION](VALIDATION.md)。A4 再补足持续运行、真实故障、资源释放和超时门禁。

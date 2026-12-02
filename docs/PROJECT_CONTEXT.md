@@ -3590,3 +3590,7 @@ PR #262 仍为 Draft，指派 adui-dev，目标 feat/mvp-first-integration 而�
 ### 2026-12-02 · V0.4 A2 共享采集契约与会话门禁候选
 
 PR #263 在既有 feat/v0.4-trusted-acquisition 上累计 A2：共享 Core 新增独立采集 v1 批次、严格对象/文本解析、冻结数据及已隔离会话的快照/连续增量水位门禁；新增 27 项正常、非法、超限、错会话、越权、缺口、时钟和关闭回归。候选源码与本地测试文件分别核对 Git Blob 3faa28aacdc2c57c60c78899806bcd27889adf04、3543ff47290f8f055fd38894e3a5b7657e9c1528。协作环境 Node 22.16.0 用临时 node:test/断言适配执行原 27 项测试定义，27/27；TypeScript 5.8.3 严格 ES2022/erasableSyntaxOnly 局部检查通过，复用实际 Tag 定义和 TagStore 源码。正式 Vite+、Vitest、完整 docs:check、messages:check 与 ready 待集中验收，详见 [VALIDATION](VALIDATION.md)。A3 后续才创建独立合成网关进程；真实机器身份、平台投影序列、网络传输、来源授权和正式发布安全门禁不变。
+
+### 2026-12-02 · V0.4 A3 独立有限合成网关候选
+
+PR #263 在 ce2ce47 的 A2 共享采集候选上新增 apps/gateway 独立有限合成进程、四类固定实验 Tag、一次性只读驱动生命周期及原生 Node 14 项测试。输出三行 SIMULATION NDJSON（快照及两个连续增量），随机实验会话 ID，全部源时间 null；未知类型 BAD/null。实际进程启动、重启、退出及旧会话拒绝均通过局部测试。根目录新增 lab:gateway、test:gateway、typecheck:gateway，后两项进入 ready，继续复用共享 TSConfig。协作环境缺少 pnpm/Vite+，暂不新建应用 package.json 或手工调整锁文件。Node 22.16.0 原生 14/14、TypeScript 5.8.3 局部类型和中文检查通过，正式 Node 24.18.0/Windows 工具链及完整 ready 尚待集中验证。A4 进入持续调度、超时、背压、取消、断线与故障恢复设计和实现；A5 才涉及平台真实接收边界。现有 Docker、业务库、双端与正式发布固定拒绝不变。

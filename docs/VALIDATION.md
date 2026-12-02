@@ -5980,3 +5980,18 @@ A1 提交 [ADR-0074](adr/0074-gateway-readonly-acquisition-contract.md) 及相�
 - 变更文档相对链接、ADR 编号及状态、需求编号唯一性和 LF 局部静态核对；不登记完整 docs:check 通过。
 
 GitHub 直连在协作容器 DNS 失败，无 pnpm、Vite+ 与 Oxfmt 项目环境。正式 vp check（含格式、Lint、类型）、vp test run packages/core/test/gateway-acquisition.test.ts、完整 messages:check、docs:check 和 ready 待阶段集中执行。现有业务代码仅新增 Core 模块和导出，无网关进程、生产接口、数据持久化、真实工业协议、机器身份认证或发布安全门禁变更。本批 27 项局部测试不能代替真实双端、网络或工业安全验收。
+
+### 2026-12-02 · V0.4 A3 局部验证（PR #263）
+
+基于 A2 ce2ce47ef70b376a70c2d52f7ba2261bc1772488，重新获取 AI_MISTAKES 全文并筛查 E-003、E-006、E-013 至 E-015、E-022、E-038、E-085 至 E-102、E-133、E-138、E-169、E-186、E-199 等相关约束；读取实际根脚本、pnpm workspace、共享 TSConfig、配置检查、现有本地报警 Lab 与 ADR-0074。新增独立有限合成进程，不启动网络或真实设备，不读取用户业务配置，不新增第三方依赖、工作区清单或锁文件。
+
+实测于隔离协作目录，Node 22.16.0：
+
+- `node --experimental-strip-types --disable-warning=ExperimentalWarning --test apps/gateway/test/synthetic-gateway.cases.mjs`：原生 Node 14/14、退出码 0、无跳过，不使用 Vitest 适配。测试实际启动四次独立子进程，其中三次正常输出三批后退出，另一次额外参数拒绝且无采样。重启随机会话不同、旧会话报文拒绝；不代表真实机器认证。
+- 直接运行 main.ts 实际输出三行 SIMULATION NDJSON，序列 1/2/3、snapshot/delta/delta；数值 40/42/44，布尔与文本交替，未知类型 BAD/null，源时间 null。每批通过 A2 契约校验，不写入业务数据。
+- TypeScript 5.8.3 与容器已有 @types/node 25.1.0，使用与共享 Node 配置对应的 strict、ES2023、NodeNext、verbatimModuleSyntax、erasableSyntaxOnly、noEmit 与未使用项检查，实际入口及传递依赖通过，退出码 0。与仓库固定 TypeScript 6.0.3/Node 类型版本不同，不代表正式 typecheck:gateway 通过。
+- 原仓库中文文案检查器在隔离夹具扫描 13 个自有代码或配置文件，退出码 0；部分根文件为空占位，未运行全仓 messages:check。测试文件 node --check 退出码 0。
+- 本地文件及远端候选 Blob SHA 对照：main.ts 06325e16ae03ded6cdf82e29f34c916157931a9f；synthetic-driver.ts c6f8a748d329e43a8ee5b8ecc923ce81f28d0362；synthetic-gateway.ts 98a0dc22c4ec1f79ad22ab0c85cfb1ae74e29478；tsconfig.json 3fbb5667a002278d7e4435db1b31da370e7b76a9；synthetic-gateway.cases.mjs 60a054a05b6993871d2abbb7c8003a5970deae72。A2 Core 三个依赖 Blob 与前批一致。
+- 根脚本仅新增三个入口并将 typecheck:gateway、test:gateway 接入 ready；静态 JSON/脚本锚点与变更文档链接检查。完整共享配置、依赖、格式、Lint、文档和正式质量链仍待验收。
+
+当前 CLI 固定有限采样，输出写入可能阻塞，真实背压超时、信号退出、持续调度及断线恢复属于 A4；实际传输字节上限、可信机器登记、平台投影和生产准入尚未实现。协作容器无法直连 GitHub、缺少固定 pnpm、Vite+、Oxfmt，不冒称正式验收通过。
