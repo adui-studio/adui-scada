@@ -15,6 +15,10 @@
 | `apps/web-vue/src/App.vue`                      | Vue Web 应用根，按需加载 Runtime                             |
 | `apps/web-vue/src/runtime/RuntimePage.vue`      | Vue 只读水处理监控                                           |
 | `apps/server/src/`                              | NestJS 12 ESM 模块化启动和本地 GET /health                   |
+| `apps/gateway/src/`                             | 独立只读合成网关、有限/持续调度及 SIMULATION NDJSON 输出      |
+| `deploy/docker/compose.gateway-simulator.yaml`  | A9-01 独立 Docker 模拟项目；无网络、端口、卷和凭据           |
+| `deploy/docker/Dockerfile.gateway-simulator`    | Node 24.18.0 非 root、只读根文件系统模拟网关镜像             |
+| `scripts/docker-gateway-simulator.cases.mjs`    | 模拟网关 Compose / Dockerfile / 启动命令静态安全回归          |
 | `apps/server/test/`                             | Vitest + Supertest E2E 验证                                  |
 | `apps/desktop/src-tauri/`                       | Tauri 2 Rust 桌面壳及最小能力权限                            |
 | `apps/desktop/src-tauri/tauri.vue.conf.json`    | 选择 Vue Web 构建目标                                        |
@@ -35,7 +39,7 @@
 
 当前桌面 MSI 使用 `--mode desktop` 静态切换离线模拟；Web 开发仍使用 `/demo` 代理。两种模式共用一份演示工程，均不得被解释为现场生产数据。
 
-目标但**尚未完整实现**：完整 Studio 图元管理和编辑能力、生产 NestJS API、Tauri 生产离线数据能力与 3D 引擎。`apps/gateway` 已存在 V0.4 本机合成驱动、调度及隔离实验接收链路；尚无真实 OPC UA/Modbus TCP/MQTT 驱动、生产机器身份、生产上行或设备授权映射。V0.2 首批 `src/studio` 已建立，Studio 与 Runtime 共用一个 Web 应用，但 Runtime 不依赖编辑器代码。
+目标但**尚未完整实现**：完整 Studio 图元管理和编辑能力、生产 NestJS API、Tauri 生产离线数据能力与 3D 引擎。`apps/gateway` 已存在 V0.4 本机合成驱动、调度及隔离实验接收链路；A9-01 增加 `deploy/docker/Dockerfile.gateway-simulator` 与 `compose.gateway-simulator.yaml`，仅在无网络容器中输出合成 NDJSON。尚无真实 OPC UA/Modbus TCP/MQTT 驱动、生产机器身份、生产上行或设备授权映射。V0.2 首批 `src/studio` 已建立，Studio 与 Runtime 共用一个 Web 应用，但 Runtime 不依赖编辑器代码。
 
 [架构](ARCHITECTURE.md) · [开发进度](PROJECT_CONTEXT.md) · [Harness](HARNESS.md)
 
@@ -49,6 +53,15 @@
 - `.dockerignore`：限制 Docker build context，不上传本地依赖、构建产物及私有环境文件。
 
 见 [部署说明](../deploy/docker/README.md)。**尚未 Docker 运行验收**，不代表生产部署能力。
+
+## A9-01 Docker 隔离模拟网关
+
+- `deploy/docker/compose.gateway-simulator.yaml`：独立 Compose 项目，只启动一个无网络合成网关容器，不加入现有七服务业务栈。
+- `deploy/docker/Dockerfile.gateway-simulator`：基于 Node 24.18.0，复用 `apps/gateway` 与最小 Core 源码，不安装新依赖。
+- `scripts/docker-gateway-simulator.cases.mjs`：静态检查网络、端口、挂载、凭据、权限、资源限制和 pnpm 命令。
+- 容器只把 `SIMULATION` NDJSON 写入 Docker 日志，不向 Server 上行；不模拟工业协议，不构成机器身份或生产安全验证。
+
+实际 Docker Desktop 构建、启动、日志、SIGTERM 停止及容器清理仍需维护者在 Windows 验收。
 
 ## 统一环境变量与 LF
 

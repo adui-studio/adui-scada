@@ -5920,3 +5920,29 @@ Get-NetTCPConnection -State Listen -LocalPort $ports -ErrorAction SilentlyContin
 维护者已在评审 HEAD `3860b383fa15bd0ea678f60bc0e22522b38d537b` 实际执行 `pnpm run docs:check`，102 个 Markdown 文件通过，退出码 0。此前代码 HEAD `b612c47b` 的 `vp check`（619 格式文件、452 受检文件零警告/Lint/TypeScript 错误）及服务端 E2E（7 文件、73/73）通过；完整 ready、999/999 单测、网关原生 65 通过/2 跳过仍绑定 `8d0d6969`。React/Vue 自动浏览器专项通过，4181/4182/4183 均无 LISTEN 记录。
 
 本机模拟采集功能闭环的核心验收通过，按证据完成阶段性验收；A8 全部子门禁不宣告全部通过。A8-03/A8-05 缺少 Ctrl+C/子进程最终退出码；A8-04 人工视觉验收未留档；A8-06 真实 PostgreSQL、IdP/OIDC HTTPS、跨租户追加和工业现场专项未执行。端口释放不等同于完整进程树退出。后续真实工业安全准入独立评审，禁止将模拟数据、回环入口或本机测试视为设备身份、生产授权或现场验收。
+
+## A9-01 Docker 隔离模拟网关验收
+
+独立模拟 Compose 不属于现有七服务业务栈，项目名固定为 `adui-scada-gateway-simulator`。仓库静态回归由 `pnpm run test:docker:gateway` 执行，并已纳入 `pnpm run ready`；它检查单服务结构、`network_mode: none`、无端口/卷/环境变量/secrets/devices、只读根文件系统、capabilities/权限、资源限制、日志轮转、Dockerfile 复制白名单、固定 Node 版本和独立 pnpm 命令。
+
+Windows Docker Desktop 实际验收步骤：
+
+```powershell
+pnpm run test:docker:gateway
+if ($LASTEXITCODE -ne 0) { throw "Docker 模拟网关静态回归失败" }
+
+pnpm run docker:gateway:simulator:config
+if ($LASTEXITCODE -ne 0) { throw "Docker 模拟网关 Compose 配置失败" }
+
+pnpm run docker:gateway:simulator
+if ($LASTEXITCODE -ne 0) { throw "Docker 模拟网关容器启动失败" }
+
+pnpm run docker:gateway:simulator:logs
+# 另一个终端执行
+pnpm run docker:gateway:simulator:stop
+if ($LASTEXITCODE -ne 0) { throw "Docker 模拟网关停止失败" }
+pnpm run docker:gateway:simulator:down
+if ($LASTEXITCODE -ne 0) { throw "Docker 模拟网关清理失败" }
+```
+
+维护者还需确认容器确实以非 root、无网络方式运行；日志包含连续 `SIMULATION` 记录；SIGTERM 后容器退出；独立项目资源清理完成；原 `adui-scada` 七服务、业务数据库和卷未受影响。静态 Node 测试与 `docker compose config` 均不能代替真实镜像构建、启动、日志和停止验收。该模拟器不验证 mTLS、工业协议、真实设备只读或生产安全准入。

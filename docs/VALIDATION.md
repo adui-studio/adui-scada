@@ -6172,3 +6172,15 @@ PR #263 保持 Draft，Assignee 为 `adui-dev`。未经 ADui 明确授权，不�
 **验收结论：** ADR-0075 设计文档分支的格式与静态文档检查通过；不代表 Proposed 设计已 Accepted，不代表生产机器身份、mTLS、协议只读或生产准入已实现/通过。
 
 **下一阶段阻塞：** A9-01/A9-02 需要确认设备品牌、型号、固件、可用协议、Gateway OS、PKI/CA 所有者、网络拓扑和隔离 PoC 条件。未取得这些输入前，不新增生产身份 Schema/API，不创建证书/密钥，不安装真实协议驱动，不连接 PLC/DCS，不开放设备写入。
+
+### 2026-12-02 · A9-01 Docker 隔离模拟网关（代码候选，待 Windows 验收）
+
+**目标分支：** `feat/a9-docker-simulator`，基于 `docs/gateway-trust-design`（PR #264 的分支）。
+
+本批新增 `deploy/docker/Dockerfile.gateway-simulator`、`deploy/docker/compose.gateway-simulator.yaml`、`scripts/docker-gateway-simulator.cases.mjs` 和五项独立 pnpm Docker 命令；新增静态测试 `test:docker:gateway` 并接入 `ready`。同步更新 ADR-0076、ADR-0075、AGENTS、架构、代码地图、需求、SDD、Harness、Docker README、PROJECT_CONTEXT。
+
+**安全设计预期（尚未实测）：** 单容器、`network_mode: none`、无端口/卷/环境变量/secrets/devices、只读根文件系统、非 root、cap_drop ALL、no-new-privileges、0.5 CPU/128 MiB/64 PID、10 MiB × 3 日志轮转、5 秒停止宽限期。镜像固定 Node 24.18.0-bookworm-slim，只复制必要源码，不安装新依赖。容器仅向 Docker 日志输出 `SIMULATION` NDJSON，不向平台上行。
+
+**本轮未执行：** Node 测试、Vite+、中文文案检查、docs:check、完整 ready、Docker Compose config、镜像 build/up、日志采样、SIGTERM stop/down 均未在本协作环境执行。静态测试源文件已添加，不得记为通过；所有 Windows 与 Docker Desktop 结果待维护者回报。
+
+**阶段边界：** A9-01 的模拟运行环境已确定，真实设备资产/现场网络清单仍未完成；工业协议仍未选择。A9-02 的 CA/PKI 所有者、CSR 审批、私钥保护和证书生命周期未确认，不创建证书/密钥、不新增生产身份 Schema/API、不安装协议库、不连接 PLC/DCS、不开放设备写入。该模拟器不是 mTLS、真实协议或生产只读安全验收。

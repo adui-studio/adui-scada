@@ -1,0 +1,25 @@
+name: adui-scada-gateway-simulator
+
+services:
+  gateway-simulator:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile.gateway-simulator
+    image: adui-scada-gateway-simulator:local
+    init: true
+    restart: "no"
+    stop_grace_period: 5s
+    network_mode: none
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 64
+    mem_limit: 128m
+    cpus: 0.5
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"

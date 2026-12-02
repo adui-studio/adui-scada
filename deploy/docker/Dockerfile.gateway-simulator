@@ -1,0 +1,15 @@
+FROM node:24.18.0-bookworm-slim
+
+WORKDIR /workspace
+
+COPY --chown=node:node package.json ./package.json
+COPY --chown=node:node apps/gateway/src/ ./apps/gateway/src/
+COPY --chown=node:node \
+  packages/core/src/gateway-acquisition.ts \
+  packages/core/src/gateway-lab-catalog.ts \
+  packages/core/src/tag-definition.ts \
+  ./packages/core/src/
+
+USER node
+
+CMD ["node", "apps/gateway/src/main.ts", "--continuous"]
