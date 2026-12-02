@@ -118,7 +118,9 @@ export class LocalGatewayReceiver {
   private publish(kind: TagChange["kind"], values: readonly TagValue[]): void {
     if (kind === "delta" && values.length === 0) return;
     const event = this.event(kind, values);
-    for (const listener of [...this.listeners]) {
+    // 固定本轮通知快照，仍按当前成员资格跳过已取消的监听器。
+    const listeners = Array.from(this.listeners);
+    for (const listener of listeners) {
       if (!this.listeners.has(listener)) continue;
       try {
         listener(event);

@@ -6065,3 +6065,11 @@ A6a 阶段结束仍不宣告 A6 整体完成。Windows POSIX 暂停用例明确�
 - Git tree 静态核对 11 个关键正式根模块、发布仓储/门禁、工程 Guard、发布 Runtime、Core 预检及锁文件与 main 1de3108c91302ee91db6b344594aa78fef17d901 一致；当前 HEAD 无 GitHub Actions PR 工作流或 combined status 记录，不能声称 CI 已通过。A7 的固定安全门禁局部证据保持原范围。
 
 A8-01、A8-02 部分实测，A8-04 浏览器环境阻塞，A8-07 部分静态核对；A8-03/05/06 待实际执行。详见 [网关发布安全准入评审](GATEWAY_RELEASE_ADMISSION_REVIEW.md) 和 [HARNESS](HARNESS.md)。A8 尚未验收完成，PR 保持 Draft，正式发布与内部回滚新状态切换继续固定拒绝，不新增真实设备、生产权限或数据库操作。
+
+### 2026-12-02 · V0.4 A8 Windows 首轮失败与 E-201 修复候选（PR #263）
+
+维护者在 25dd78b17120a9c8d4c78cf02802106672e164e8 实际完成快进同步、pnpm 12.23.0 冻结锁文件安装、依赖目录（13 清单/54 Catalog）、共享配置（11 TSConfig）、环境与 LF、中文文案（479 文件）、离线测试 2/2、37/37、4/4 和 Core 构建；代码生成报告 databaseAccessed=false。首次 ready 在 vp check 的 22 个格式文件处退出 1。vp check --fix 完成格式化，但 451 受检文件仍有两处 TS7016 与两处 unicorn(no-useless-spread)，后续测试未运行，详见 [AI_MISTAKES](AI_MISTAKES.md) 中 E-201。
+
+本轮仅补网关代理同名 d.mts，接收器和 HTTP 两处展开改为显式 Array.from 具名快照；保持原代理 MJS、回环门禁、认证头清理、通知成员资格检查、异常隔离及订阅关闭语义。不改依赖、TSConfig、Lint、锁文件、数据库及发布拒绝策略。协作环境重新获取错误复盘全文并审阅相关条目（E-003/006/008/013/038/085/087/169/199 等），未逐段人工复阅全部长文。实际原代理 Blob 6d3ab39b3fbaa13989b032f1678f5803b8b884c9 一致；TypeScript 5.8.3 严格 NodeNext 导入缺声明复现 TS7016、退出 2，加入声明后 NodeNext 与 Bundler 各退出 0（本地结构化类型夹具，不是 Vite 真实依赖）；Node 22.16.0 原代理实测和两个独立集合语义夹具合计 3/3、零失败/跳过、退出 0。新增声明 Blob b6bd8f18dbf92a04550b98db69fd468910bafc5e 与局部实测一致。协作环境仍无固定 Vite+、pnpm 与完整仓库，不能宣告 22 个文件已经在远端完成格式化或正式 Lint 通过。
+
+维护者本机格式化未推送；先保留本机 diff，再仅快进同步远端候选并重新执行实际 vp check --fix，核对格式化差异及 vp check 零错误/警告，再执行完整 ready，记录实际统计和退出码。A8 未整体通过，PR 保持 Draft。

@@ -2328,3 +2328,8 @@ D5b8a 的静态代码检视不等于生产门禁安全评审完成；Issue #126 
 ### V0.4 A7 · 正式发布安全准入评审
 
 [网关发布安全准入评审](GATEWAY_RELEASE_ADMISSION_REVIEW.md) 记录固定正式 gate（project-release-safety-gate.ts）、原生发布/内部回滚仓储（prisma8-runtime-project-release-store.ts）、工程 HTTP 权限及异常映射、PublishedRuntime 静态读取与隔离 gateway-lab 的实际路径和已有回归位置。A7 仅文档，不新增代码入口或依赖；11 个生产证据维度和 A8 集中验收矩阵待对应实测。
+
+### V0.4 A8 · 代理声明及集合快照修复
+
+- `scripts/gateway-lab-dev-proxy.d.mts`：与现有 MJS 同名的严格类型声明，复用两端 Vite 导入，固定本机代理配置及 ClientRequest 回调。
+- `apps/server/src/gateway-lab/local-gateway-receiver.ts`、`local-gateway-http.ts`：具名集合快照，保持通知和关闭语义；详见 [VALIDATION](VALIDATION.md) 中 A8 Windows 实测与 E-201。

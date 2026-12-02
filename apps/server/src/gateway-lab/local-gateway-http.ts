@@ -116,6 +116,8 @@ export class LocalGatewayHttp {
 
   close(): void {
     this.closed = true;
-    for (const dispose of [...this.streams]) dispose();
+    // 固定本轮关闭快照，允许释放回调移除当前集合成员。
+    const streams = Array.from(this.streams);
+    for (const dispose of streams) dispose();
   }
 }
