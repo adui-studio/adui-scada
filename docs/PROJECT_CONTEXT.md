@@ -3667,3 +3667,32 @@ PR #264（`docs/gateway-trust-design`）最新已验证提交为 `842501d52f7d2e
 以上仅为格式、Lint、类型及静态文档检查证据，不代表完整 `pnpm run ready`、单元/E2E、真实 NestJS/数据库、机器身份、协议驱动或工业现场安全验收。PR #264 仍只包含 9 份文档变更，没有代码、数据库 Schema/迁移、依赖、锁文件或设备连接变更。
 
 ADR-0075 继续保持 Proposed。A9-01/A9-02 仍需确认第一批设备品牌/型号/固件及可用协议、Gateway 运行 OS 与密钥保护能力、CA/PKI 责任、Gateway 到平台的网络拓扑/接入端点，以及隔离 PoC 环境。输入确认前不安装真实协议库、不创建生产证书/密钥、不新增生产身份 Schema/API、不连接真实 PLC/DCS、不开放设备写入。PR #263 与 PR #264 均保持 Draft，不合并、不发布。
+
+### 2026-12-02 · A9 第一批输入确认与 Docker 模拟实验设计
+
+维护者最初确认：第一批没有真实设备，先使用模拟器；Gateway 目标运行环境为 Docker。当时优先协议尚未确定，因此先形成 Docker 协议模拟实验设计。该初始状态已由后续决策更新：维护者现已选择 OPC UA 作为首个协议，长期目标为多协议网关；当前阶段仍不连接 PLC/DCS。
+
+新增 [ADR-0076](adr/0076-docker-protocol-simulator-lab.md)（Proposed），明确模拟器与 Gateway 客户端分离部署、专用内部网络、默认不发布宿主端口、无 Docker socket/业务凭据挂载、非 root/只读文件系统/最小权限/资源限制目标，以及 OPC UA、Modbus TCP、MQTT 三种独立候选 profile 和统一 Tag/故障/只读验收场景。该 ADR 仅为设计提案，尚未创建 Compose、容器、网络、镜像、驱动或测试证书。
+
+原计划先比较三个协议再选择首个协议；该选择步骤已完成，当前按后续 OPC UA 决策推进。A8 固定 SIMULATION 本机合成链路不等于协议模拟器，不构成生产机器身份、mTLS、授权映射或工业安全证明。
+
+### 2026-12-02 · A9 协议模拟器候选资料初筛
+
+完成公开资料初筛，尚未下载、安装或运行任何镜像：
+
+- OPC UA：umati Sample-Server 基于 open62541，提供 Docker 镜像和多类工业伴随规范示例；其 README 表明客户端只读、写请求被忽略，许可证为 MPL-2.0，但模拟值不保证工艺相关，公开实例含匿名/无安全模式，不作为可信身份测试环境。
+- Modbus：PY Modbus Test Suite 基于 pymodbus，提供 Docker Compose、多协议变体和故障注入；许可证与镜像来源尚待核验。
+- MQTT：Eclipse Mosquitto 官方 Docker Image 由 Eclipse Foundation 维护，支持 MQTT 5.0/3.1.1/3.1，采用 EPL/EDL；它是 Broker，不是完整设备模拟器，仍需独立确定模拟发布端。
+- 多协议：Cowpoke 项目说明支持 Modbus TCP、OPC UA、MQTT/Sparkplug B 等并提供 Docker 镜像，但采用 AGPL-3.0，且同时包含写能力，须单独评估许可证和禁写边界。
+
+详细对比及公开来源见 [ADR-0076](adr/0076-docker-protocol-simulator-lab.md)。目前不选定首个协议、不拉取镜像、不引入依赖。
+
+### 2026-12-02 · A9 首个协议 OPC UA 与多协议网关架构决策
+
+维护者确认首个协议为 OPC UA，主要目标为建立长期可扩展的多协议网关。新增 [ADR-0077](adr/0077-multiprotocol-gateway-adapter-architecture.md)（Proposed），规定协议驱动独立于共享 Core/Runtime，通用运行器统一处理会话、取消、超时、重试、背压和资源回收；协议注册采用显式静态装配，设备地址与 NodeId/寄存器/Topic 映射不进入工程 JSON。现有 `ScheduledGateway` 仍硬编码 SIMULATION 目录与会话，不直接复用为生产运行器。
+
+首个 OPC UA 模拟器采用项目自有确定性只读 Server 作为主测试夹具，SDK 候选为 `node-opcua-server@2.189.0` 和 `node-opcua-client@2.189.0`；上游包清单声明 MIT、Node.js >=22.13.0，目标仓库 Node 24.18.0 满足最低版本。依赖尚未安装或写入 Catalog/Manifest/锁文件，待 Windows pnpm 12.23.0 进行 registry/依赖树审查后再实施。模拟 Server 固定 NodeId、CurrentRead、无 setter，需实际验证 Write 被服务端拒绝。
+
+另审查 umati Sample-Server（open62541）源码：存在 AcceptAll、SecurityPolicy None、匿名访问、证书加载失败回退默认配置，部分 NodeSet AccessLevel=3；因此不作为只读安全/证书认证验收，只保留为后续隔离 Browse/Read 互操作烟测候选。详细证据、版本和阶段边界见 [ADR-0076](adr/0076-docker-protocol-simulator-lab.md)。
+
+本轮仍为文档决策：没有新增依赖、锁文件、Docker Compose、Dockerfile、容器、证书、协议驱动或设备连接。下一步在 Windows 核对并引入固定 SDK 依赖，建立 internal 网络的独立 OPC UA simulator/Gateway Docker 实验环境。

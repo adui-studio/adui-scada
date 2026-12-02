@@ -4,7 +4,7 @@
 
 > 2026-11-27 最新决策：维护者已删除旧开发数据库环境，停止历史迁移接管及专用实例实验。后续以 [ADR-0073](adr/0073-prisma8-fresh-install.md) 为准；下文旧实验记录仅供追溯，不是当前验收前置条件。
 
-> **大部分为目标设计。** V0.1 已有共享 Core/Runtime、Vue/React Web、NestJS 服务和 Tauri 2 桌面壳；V0.4 A8 已建立 `apps/gateway` 本机合成进程、隔离接收/监督、回环 SSE 与 React/Vue 实验入口。当前仅为固定 SIMULATION 本机闭环，尚无真实 OPC UA/Modbus TCP/MQTT 驱动、机器身份、生产 mTLS 上行或真实设备授权映射。实际目录见 [CODEBASE_MAP](CODEBASE_MAP.md)，实现边界见 [V0.1 实施记录](V0.1_IMPLEMENTATION.md)，范围见 [REQUIREMENTS](REQUIREMENTS.md)。
+> **大部分为目标设计。** V0.1 已有共享 Core/Runtime、Vue/React Web、NestJS 服务和 Tauri 2 桌面壳；V0.4 A8 已建立 `apps/gateway` 本机合成进程、隔离接收/监督、回环 SSE 与 React/Vue 实验入口。当前仅为固定 SIMULATION 本机闭环，尚无真实 OPC UA/Modbus TCP/MQTT 驱动、机器身份、生产 mTLS 上行或真实设备授权映射。A9 已选择 OPC UA 为首个协议，长期采用多协议适配架构；[ADR-0076](adr/0076-docker-protocol-simulator-lab.md) 与 [ADR-0077](adr/0077-multiprotocol-gateway-adapter-architecture.md) 均为 Proposed 设计，尚未创建 Compose、模拟器容器或协议驱动。实际目录见 [CODEBASE_MAP](CODEBASE_MAP.md)，实现边界见 [V0.1 实施记录](V0.1_IMPLEMENTATION.md)，范围见 [REQUIREMENTS](REQUIREMENTS.md)。
 
 ## 1. 架构原则
 
@@ -47,27 +47,27 @@ Tauri 并非同时运行两种前端；将按构建目标分别选择。Server �
 
 ## 3. 选型与状态
 
-| 领域     | 目标方案                                | 现状                                        |
-| -------- | --------------------------------------- | ------------------------------------------- |
-| 工程     | Vite+ 1.5、pnpm workspace               | 已配置；原锁文件待目标环境复验              |
-| Web      | Vue 3、React 19、TypeScript             | 已创建两个最小 Web Runtime                  |
-| UI       | TDesign React/Vue Next + @adui/theme    | 双框架已使用，主题包待 Windows 验收         |
-| 2D       | SVG + 自研独立编辑/渲染核心             | V0.1 只读；V0.2 首批本地 Studio 编辑命令    |
-| 共享数据 | Document / TagValue / 质量状态          | V0.1 已实现本地模拟核心，未持久化           |
-| 3D       | Three.js 自研 Core + Vue/React adapters | 后续，非 V1 前置                            |
-| 桌面     | Tauri 2                                 | 已创建 Windows 优先桌面壳；未验证打包       |
-| 业务 API | NestJS                                  | 已创建本地 /health；业务 API 尚未实现       |
-| 业务数据 | PostgreSQL + Prisma                     | 候选                                        |
-| 历史库   | TimescaleDB                             | 候选；时序迁移独立管理                      |
-| 实时     | WebSocket + Redis                       | 候选；V0.1 仅 demo 使用 localhost SSE       |
-| 网关     | 独立 `apps/gateway` + 平台隔离接收      | V0.4 本机合成链路；生产身份/驱动/上行未实现 |
-| 协议     | OPC UA / Modbus TCP / MQTT              | 目标；版本/驱动待 PoC                       |
+| 领域     | 目标方案                                | 现状                                                                     |
+| -------- | --------------------------------------- | ------------------------------------------------------------------------ |
+| 工程     | Vite+ 1.5、pnpm workspace               | 已配置；原锁文件待目标环境复验                                           |
+| Web      | Vue 3、React 19、TypeScript             | 已创建两个最小 Web Runtime                                               |
+| UI       | TDesign React/Vue Next + @adui/theme    | 双框架已使用，主题包待 Windows 验收                                      |
+| 2D       | SVG + 自研独立编辑/渲染核心             | V0.1 只读；V0.2 首批本地 Studio 编辑命令                                 |
+| 共享数据 | Document / TagValue / 质量状态          | V0.1 已实现本地模拟核心，未持久化                                        |
+| 3D       | Three.js 自研 Core + Vue/React adapters | 后续，非 V1 前置                                                         |
+| 桌面     | Tauri 2                                 | 已创建 Windows 优先桌面壳；未验证打包                                    |
+| 业务 API | NestJS                                  | 已创建本地 /health；业务 API 尚未实现                                    |
+| 业务数据 | PostgreSQL + Prisma                     | 候选                                                                     |
+| 历史库   | TimescaleDB                             | 候选；时序迁移独立管理                                                   |
+| 实时     | WebSocket + Redis                       | 候选；V0.1 仅 demo 使用 localhost SSE                                    |
+| 网关     | 独立 `apps/gateway` + 平台隔离接收      | V0.4 本机合成链路；A9 选定 OPC UA 首个 PoC；生产身份/协议驱动/上行未实现 |
+| 协议     | OPC UA / Modbus TCP / MQTT              | 目标；版本/驱动待 PoC                                                    |
 
 ## 4. 模块与依赖约束
 
 长期目标：`core/document` 管 Schema/迁移；`editor-core` 管命令、撤销重做、几何；`renderer-svg` 管工业矢量图元；`tag-engine` 管类型、质量、快照和增量；`adapter-vue`、`adapter-react` 管框架生命周期及界面。运行时不得反向依赖编辑器；所有核心包不得依赖 Vue/React；前端不能直接连接 PLC。
 
-V0.1 实际使用 `packages/core` 聚合 Document、TagStore、Simulator、SVG 的纯 TypeScript 实现，暂不为尚未稳定的接口建立多个空包。`examples/water-treatment` 是只监听 127.0.0.1 的模拟链路，用于检验工程 Schema、质量和只读可视化，不能直接视为生产 Runtime/API。V0.4 A8 在 `apps/gateway` 实现了合成驱动与有界调度，并通过隔离服务端接收器和双框架实验页面验证本机模拟链路；该能力不包含真实协议驱动、机器认证或生产传输。
+V0.1 实际使用 `packages/core` 聚合 Document、TagStore、Simulator、SVG 的纯 TypeScript 实现，暂不为尚未稳定的接口建立多个空包。`examples/water-treatment` 是只监听 127.0.0.1 的模拟链路，用于检验工程 Schema、质量和只读可视化，不能直接视为生产 Runtime/API。V0.4 A8 在 `apps/gateway` 实现了合成驱动与有界调度，并通过隔离服务端接收器和双框架实验页面验证本机模拟链路；该能力不包含真实协议驱动、机器认证或生产传输。A9 已选择 OPC UA 首个协议；协议驱动应按 [ADR-0077](adr/0077-multiprotocol-gateway-adapter-architecture.md) 保持独立适配层，Core/Runtime 不依赖协议 SDK。
 
 3D 使用独立的 Three.js 引擎抽象，未来经共享设备 ID、Tag ID 与场景协议接入，不要求与 SVG 共享底层 Renderer。
 
@@ -116,6 +116,8 @@ V0.1 不建立工业网络连接；模拟服务不可暴露到公网。演示的
 - [ADR-0005：跨框架共享开发配置](adr/0005-shared-toolchain-config.md) — Accepted
 - [ADR-0074：独立只读网关与 Tag 会话契约](adr/0074-gateway-readonly-acquisition-contract.md) — Proposed
 - [ADR-0075：生产网关机器身份与可信上行](adr/0075-gateway-machine-identity-and-trusted-uplink.md) — Proposed
+- [ADR-0076：Docker 隔离工业协议模拟实验环境](adr/0076-docker-protocol-simulator-lab.md) — Proposed
+- [ADR-0077：框架无关的多协议只读网关适配架构](adr/0077-multiprotocol-gateway-adapter-architecture.md) — Proposed
 
 重大架构变更应新增 ADR，保留历史决策。
 
