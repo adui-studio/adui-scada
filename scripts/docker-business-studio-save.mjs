@@ -106,7 +106,9 @@ export function requireBusinessStudioStart(first, second, projectId) {
 export async function readBusinessStudioSnapshotInPage(origin, projectId, revision) {
   if (
     location.origin !== origin ||
-    !/^b34-oidc-cas-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(projectId) ||
+    !/^b34-oidc-cas-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(
+      projectId,
+    ) ||
     ![1, 2, 3, 4].includes(revision)
   ) {
     throw new Error("真实 Studio 保存：快照读取目标不合法");
@@ -263,7 +265,9 @@ export function armBusinessStudioSaveInPage(origin, before, type, runtime = glob
     state.blocked !== 0 ||
     runtime.location.origin !== origin ||
     !/^https:\/\/127\.0\.0\.1:[0-9]+$/.test(origin) ||
-    !/^b34-oidc-cas-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(before?.projectId ?? "") ||
+    !/^b34-oidc-cas-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(
+      before?.projectId ?? "",
+    ) ||
     before.document?.projectId !== before.projectId ||
     !((before.revision === 2 && type === "tank") || (before.revision === 3 && type === "pump"))
   ) {

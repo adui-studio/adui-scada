@@ -127,11 +127,7 @@ export function parseB4PersistenceAction(args) {
     return {
       action: "role-b4-runtime-login",
       expectedSystemIdentifier: system.slice(prefix.length),
-      ...requireArgs(
-        args,
-        [args[0], confirm, system],
-        [isolation, scada, keycloak, projection],
-      ),
+      ...requireArgs(args, [args[0], confirm, system], [isolation, scada, keycloak, projection]),
     };
   }
   if (args[0] === "--role-b4-status") {

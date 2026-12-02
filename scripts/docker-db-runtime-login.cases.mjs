@@ -130,15 +130,18 @@ void test("明确续作仅复用两个完整匹配的既有凭据，不覆盖原
   const changes = { failAlter: true };
   const f = fixture(t, changes);
   await assert.rejects(f.run(), /运行角色事务.*已确认回滚/u);
-  const files = ["server-business-database.json", "keycloak-business-database.json"].map(
-    (file) => join(bindingDir(f.root), file),
+  const files = ["server-business-database.json", "keycloak-business-database.json"].map((file) =>
+    join(bindingDir(f.root), file),
   );
   const before = files.map((file) => readFileSync(file, "utf8"));
   changes.failAlter = false;
   f.events.length = 0;
   const report = await f.run({ confirm: "--confirm-resume-local-runtime-logins" });
   assert.equal(report.status, "LOCAL_RUNTIME_LOGINS_READY");
-  assert.deepEqual(files.map((file) => readFileSync(file, "utf8")), before);
+  assert.deepEqual(
+    files.map((file) => readFileSync(file, "utf8")),
+    before,
+  );
   assert.deepEqual(
     f.login.map(({ password }) => password),
     before.map((text) => JSON.parse(text).password),

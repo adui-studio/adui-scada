@@ -721,11 +721,7 @@ void describe("OIDC 工程浏览器专项环境保护", () => {
     };
     globalThis.document = {
       querySelectorAll: (selector) =>
-        selector === ".t-dialog"
-          ? currentVisible
-            ? [oldDialog, currentDialog]
-            : [oldDialog]
-          : [],
+        selector === ".t-dialog" ? (currentVisible ? [oldDialog, currentDialog] : [oldDialog]) : [],
       querySelector(selector) {
         if (selector === ".studio-project-browser-panel") return { querySelectorAll: () => [item] };
         if (selector === '[aria-label="服务端工程版本"]') {
@@ -823,11 +819,7 @@ void describe("OIDC 工程浏览器专项环境保护", () => {
     globalThis.document = {
       querySelector: (selector) => (selector === ".studio-file-menu" ? menu : null),
       querySelectorAll: (selector) =>
-        selector === ".t-dialog"
-          ? dialogVisible
-            ? [oldDialog, currentDialog]
-            : [oldDialog]
-          : [],
+        selector === ".t-dialog" ? (dialogVisible ? [oldDialog, currentDialog] : [oldDialog]) : [],
       body: {
         dispatchEvent(event) {
           if (event.type === "mousedown" && event.bubbles) closeRequests += 1;

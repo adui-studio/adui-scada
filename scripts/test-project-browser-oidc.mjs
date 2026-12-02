@@ -475,8 +475,7 @@ export function stateInPage() {
   if (!source) throw new Error("工程画布快照缺失或辅助网格重复");
   const canvas = source.cloneNode(true);
   const viewportGrids = [...canvas.children].filter(
-    (node) =>
-      node.localName === "rect" && node.getAttribute("fill") === "url(#scada-studio-grid)",
+    (node) => node.localName === "rect" && node.getAttribute("fill") === "url(#scada-studio-grid)",
   );
   if (viewportGrids.length > 1) throw new Error("工程画布快照缺失或辅助网格重复");
   // 仅规范化随视口变化的辅助网格几何，网格存在性和其他 SVG 内容仍严格比较。
@@ -1696,11 +1695,7 @@ async function openBusinessStudioVersion(session, origin, name, snapshot) {
   } catch {
     throw new Error(failure("会话未就绪"));
   }
-  assert.equal(
-    await session.evaluate(enterStudioInPage),
-    true,
-    failure("组态入口不可用"),
-  );
+  assert.equal(await session.evaluate(enterStudioInPage), true, failure("组态入口不可用"));
   const opened = await session.evaluate(
     openProjectInPage,
     snapshot.projectId,
@@ -1829,7 +1824,12 @@ async function verifyDockerBusinessStudioSave(session, origins) {
   process.stdout.write("React：正在重新打开版本 4 并核对四份真实历史快照。\n");
   await openBusinessStudioVersion(session, origins[0], "React", fourth);
   for (const snapshot of [first, second, third, fourth]) {
-    const read = await readBusinessStudioSnapshot(session, origins[0], projectId, snapshot.revision);
+    const read = await readBusinessStudioSnapshot(
+      session,
+      origins[0],
+      projectId,
+      snapshot.revision,
+    );
     assert.deepEqual(read, snapshot, "真实 Studio 保存：既有历史快照发生变化");
   }
   const guard = await session.evaluate(businessStudioSaveStateInPage);

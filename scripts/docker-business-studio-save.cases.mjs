@@ -68,7 +68,9 @@ function snapshot(document, revision) {
   };
   return {
     ...payload,
-    contentHash: createHash("sha256").update(JSON.stringify(stable(payload))).digest("hex"),
+    contentHash: createHash("sha256")
+      .update(JSON.stringify(stable(payload)))
+      .digest("hex"),
   };
 }
 
