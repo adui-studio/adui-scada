@@ -2315,3 +2315,12 @@ D5b8a 的静态代码检视不等于生产门禁安全评审完成；Issue #126 
 - 根 `package.json` 和 `scripts/check-shared-config.mjs`：新增 lab:gateway:sse，test:gateway 增第四份测试定义；ready 原入口不变。
 
 详见 [ADR-0074](adr/0074-gateway-readonly-acquisition-contract.md)。A6b 共享 Runtime、固定工程及 React/Vue 接入尚待开发。
+
+### V0.4 A6b · 网关实验共享运行时与双端入口
+
+- `packages/runtime/src/gateway-lab-runtime.ts`：固定来源、作用域、序列、采样时间与质量校验；独立只读运行状态、过期与释放。
+- `packages/runtime/src/gateway-lab-document.ts`：固定四类 Tag 与 SVG 实验工程。
+- `packages/runtime/src/tag-source.ts`：提取共用 SSE 传输生命周期，原两种模拟数据源路径保持。
+- `apps/web-react/src/runtime/GatewayLabPage.tsx` 与 `apps/web-vue/src/runtime/GatewayLabPage.vue`：独立实验显示与挂载/卸载。
+- `scripts/gateway-lab-dev-proxy.mjs`：仅实验开发模式固定回环同源代理。
+- `packages/runtime/test/gateway-lab-runtime.cases.mjs`：原生回归；`scripts/test-runtime-sse-browser.mjs` 的 --gateway-lab 模式复用真实 TCP 故障代理，待实际双端验收。

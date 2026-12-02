@@ -128,3 +128,9 @@ A6 拆分为 A6a 服务端监督/只读传输与 A6b 共享 Runtime、React/Vue 
 独立 NestJS 入口 apps/server/src/gateway-lab/main.ts 仅接受非生产环境显式 --local-gateway-lab 参数，使用既有隔离模块及共享 HTTP 安全策略，监听 127.0.0.1:4181；不加载根 .env、默认 AppModule、身份、数据库或现有业务路由。启动命令先走既有服务端构建，涉及代码生成而非数据库迁移/初始化；此入口未在正式 NestJS 环境执行。Node 原生真实回环 HTTP 测试直接装配同一 LocalGatewayHttp 和接收器，不冒称真实 NestJS 装配通过。
 
 A6a 新增 10 项原生用例，与既有 48 项合计 58/58；真实子进程异常终止、新进程快照恢复、POSIX 暂停/恢复时无读取自动过期、真实双 SSE 订阅一致和 16 路上限通过。未获 close 与首帧背压使用明确故障夹具；Windows 控制台、NestJS 正式启动、浏览器、共享 Runtime 适配和工程固定映射留待 A6b/集中验收。不得开放真实协议、生产授权或正式发布门禁。
+
+## 2026-12-02 · A6b 固定实验工程与双端共享 Runtime 候选
+
+独立 GatewayLabRuntime 复用只读 SSE 传输，不将完整 GatewayLabEvent 丢弃为无来源普通 TagChange。严格验证固定 scope、SIMULATION、machineIdentityAuthenticated=false、平台序列、已知四类 Tag 与规范 UTC 时间，保留独立 lastSampleAt。允许初始空快照等待，活动连接中的后续完整网关快照须按每 Tag 连续平台序列推进；传输重连先完整快照。错误终止订阅，断连/过期只派生本地 STALE，既不推进平台序列也不修改采样时间，同一旧采样不能恢复正常质量。每秒及恢复可见时检查 5 秒本地采样预算，15 秒 SSE 静默重建；心跳不刷新采样。未知类型固定 BAD/null。
+
+固定 Schema 工程与独立私有状态只为实验运行。React/Vue 共用同一 Runtime，使用各自页面生命周期；仅显式 gateway-lab 非生产开发服务提供 127.0.0.1:4182/4183 同源固定代理至 4181，清除认证请求头，不装配业务 OIDC 代理。默认/生产/桌面路径不改变，不增加现场设备、工程写入、报警历史或正式发布准入。新增九项原生回归与逐端真实 TCP 故障浏览器入口；局部代理源码及探针已实际通过，原生完整文件、正式 NestJS、Vite+、Windows 及双端浏览器尚待验收。ADR 保持 Proposed，A6 不宣告整体完成。

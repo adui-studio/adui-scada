@@ -12,7 +12,14 @@ const router = createRouter({
   history: createWebHashHistory(),
   routes: [
     { path: "/", name: "home", component: () => import("./WorkspaceHome.vue") },
-    { path: "/runtime", name: "runtime", component: () => import("./runtime/RuntimePage.vue") },
+    {
+      path: "/runtime",
+      name: "runtime",
+      component: () =>
+        import.meta.env.MODE === "gateway-lab"
+          ? import("./runtime/GatewayLabPage.vue")
+          : import("./runtime/RuntimePage.vue"),
+    },
     {
       path: "/published",
       name: "published",

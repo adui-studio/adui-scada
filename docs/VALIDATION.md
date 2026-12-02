@@ -6035,3 +6035,12 @@ A5 不新增公开路由、不连接设备、不继承业务凭据、不访问�
 - 实测文件 Git Blob：gateway-lab-catalog.ts a69f19060c64effeadf9e03b3db0324ba66cade6、local-gateway-receiver.ts d38051997e4b524e7c6393b6932aa2b21b123c49、local-gateway-supervisor.ts 9fc56ca9885154da2d32638c2bf74853c8fa30f8、local-gateway-http.ts 7bc2d26b46a45e957e40847af2bc79858d037103、gateway-lab-supervisor.cases.mjs 94be0e53f5cee13e486a5bf001b40631d9613740；未执行的 NestJS 独立入口候选 54d596e3ab2574715b1e3d1a409d767821d5d5e2。根脚本/共享配置按原入口接线，正式工具链尚待执行。
 
 A6a 阶段结束仍不宣告 A6 整体完成。Windows POSIX 暂停用例明确跳过；实际 Windows 停止确认、NestJS 启动与关闭、共享 Runtime、React/Vue 浏览器、生产认证及现场网络须独立验收。没有修改默认 AppModule、业务数据库或正式发布拒绝策略。
+
+### 2026-12-02 · V0.4 A6b 候选验证（PR #263）
+
+基于 A6a 6655e1e93287be418577e4f7878e299fd80883c6；重新获取 AGENTS.md 和 AI_MISTAKES.md，重点核对 E-002/003/006/007/008/014/022/031/038/085/087/088/089/091/093/095/099–103/128/131/133/165/169/199/200。错误复盘文档体积超出单次输出预算，完整文件已获取，但未逐段完整审阅，不能声称完成全文人工审阅。
+
+- 协作环境 Node 22.16.0 实际运行与 GitHub Blob 6d3ab39b3fbaa13989b032f1678f5803b8b884c9 一致的代理源码：node --check 退出 0，独立 Node assert 探针核验默认关闭、生产/构建/预览拒绝、固定回环端口、固定路径、禁用跨域/WebSocket 与凭据头移除，退出 0。这是代理函数和回调夹具验证，不代表实际 Vite 代理或网络已经验收。
+- 本批九项原生回归定义覆盖固定工程、空/完整快照、平台连续重启快照、STALE 与采样时间、重连水位、非法来源与序列、自动过期、同步首帧关闭及代理门禁；当前未执行完整测试文件。前序 A6a 的 58/58 仍是旧批次证据。
+- 新增真实 Chromium/CDP 双端逐一 TCP 静默专项候选，尚未运行。不能将浏览器脚本存在视为通过。GitHub 直接克隆 DNS 失败，固定 pnpm/Vite+、正式 TypeScript、Windows、NestJS 装配、完整 ready、正式文档与中文检查均待实机。
+- 无依赖、锁文件、数据库、现场设备、机器认证、业务 ACL 或正式发布门禁变更。PR 保持 Draft，A6 未整体通过，A7/A8 尚待执行。

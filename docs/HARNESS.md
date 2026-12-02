@@ -5876,3 +5876,7 @@ bf9ea933 最终文档检查 100 份、退出码 0，维护者明确授权 #262 �
 ### 2026-12-02 · V0.4 A6a 监督与 SSE 专项
 
 `pnpm run lab:gateway:sse` 使用既有 build:server 后启动独立实验入口（构建含代码生成，不执行数据库初始化/迁移）；仅 127.0.0.1:4181，GET /gateway-lab/tags 和 /gateway-lab/events。实际 NestJS 入口、Windows 控制台及正式构建待验收。test:gateway 新增十项原生用例，四份测试累计 58/58（Linux Node 22.16.0 局部实际，无跳过），其中 POSIX SIGSTOP/SIGCONT 用例 Windows 跳过，需单列实机验收。真实回环 HTTP 测试不依赖 NestJS；未确认退出和首帧背压使用故障夹具。ready 原入口不变。A6b 再接入共享 Runtime 与双端，不把两个原生 SSE 客户端当作两端浏览器通过。详见 [VALIDATION](VALIDATION.md)。
+
+### 2026-12-02 · V0.4 A6b 本机网关双端验收候选
+
+分别启动三个终端：`pnpm run lab:gateway:sse`（127.0.0.1:4181）、`pnpm run lab:gateway:react`（127.0.0.1:4182）、`pnpm run lab:gateway:vue`（127.0.0.1:4183）。浏览器打开各 Web 地址的 #/runtime。独立 gateway-lab 模式仅用于非生产 Vite 开发，不使用业务 OIDC 代理，不改变根 .env 或默认应用。运行 `pnpm run test:gateway`（既有 58 项加本批九项定义，预期 67 项，平台跳过按实际报告）和 `pnpm run test:gateway:browser`。后者逐端连接真实回环 SSE、实际阻断 TCP 下行、核对过期、采样时间不变、重建连接、新快照恢复及卸载释放；不是同时双浏览器测试。A6a 已有同时两路原生 SSE 一致证据。ready 已含 test:gateway，浏览器专项独立于 ready。当前协作环境缺少固定 pnpm/Vite+ 和完整依赖，未执行正式测试链或浏览器专项。
