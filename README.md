@@ -1,14 +1,20 @@
 # ADui SCADA
 
-> 2026-11-27 原生收敛： 当前数据库路线：只使用 PostgreSQL 19 与 Prisma 8 原生契约。旧迁移及兼容实验已停止；正式原生根模块切换通过维护者 Windows 验收。清理分支仍待依赖锁刷新及全量验证，已有本机业务库不得重新初始化。
+ADui Studio 维护的工业 SCADA / HMI 研发项目。**当前提供本地模拟运行、双框架组态编辑、受控工程保存与发布预检，不是可用于现场生产控制的 SCADA 系统。**
 
-ADui Studio 维护的开源工业 SCADA / HMI 研发项目。**当前提供模拟运行、受控的发布快照只读预览与双框架组态编辑子集，不是可用于现场生产控制的 SCADA 系统。**
+## 当前阶段（2026-12-02）
+
+本地模拟 MVP 第一闭环已完成维护者 Windows 验收：完整质量链 1762 项、Studio 浏览器 312 项、UI 32 场景、Tag/Interop/SSE 双端通过，真实 Docker/OIDC 业务联调、跨租户读取隔离、同租户授权与 CAS 201+409、发布只读专项以及双端人工验收 20/20 均通过。最终文档检查 100 份、退出码 0。PR #262 已合并至 MVP 集成分支，PR #198 负责进入 main 的独立最终审阅；详见 [验收记录](docs/VALIDATION.md)。
+
+数据库采用 PostgreSQL 19 与 Prisma 8 原生契约，当前 Catalog 固定 Prisma CLI 8.0.0-rc.35、PostgreSQL ORM 8.0.0-rc.25，均为预发布版本。旧迁移及兼容实验已停止，已有本机业务库不得重新初始化。正式发布安全门禁仍固定拒绝，真实工业网关、可信采集、持久化历史公开能力、生产准入和正式发布均未完成。
+
+仓库暂未选定项目许可证；源码公开不等于已获得开源许可。第三方依赖和供应方技能遵循各自许可。
 
 ## 已实现的主要研发子集
 
 - **apps/web-react / apps/web-vue**：React 19、Vue 3 两个正式 Web 版本，包含运行监控、已发布只读预览和 SVG Studio；共享工程 Schema、编辑器契约、运行时规则、主题以及工业质量语义。
 - **Studio**：本地图元/图层编辑、Tag 定义与绑定、页面、JSON 导入导出、IndexedDB 草稿、版本历史与双框架往返；涉及服务端工程和发布时继续使用原有受控读写及授权边界。
-- **packages/theme、packages/tailwind**：跨框架统一视觉 Token、TDesign 主题映射和 Studio 布局。D5c1 候选整体重设计使用浅色工作区、深色 SVG 画布与独立导航轨道。
+- **packages/theme、packages/tailwind**：跨框架统一视觉 Token、TDesign 主题映射和 Studio 布局。双端采用统一工作区、共享主题及独立导航轨道。
 - **packages/core / packages/runtime**：框架无关工程模型、Tag 质量、模拟数据、只读 SSE 与只读发布快照渲染。
 - **apps/server**：NestJS 模块化服务；OIDC/BFF、工程与发布接口按现有配置和权限控制启用，不能等同于现场工业接入。
 - **examples/water-treatment / apps/desktop**：本机水处理模拟器与 Tauri Windows 桌面壳。
@@ -17,7 +23,7 @@ ADui Studio 维护的开源工业 SCADA / HMI 研发项目。**当前提供模�
 
 ## 模板与依赖
 
-对照用户提供的 React、Vue、NestJS、Tauri 四套默认模板；目前已建立 React/Vue、NestJS 本地进程探针与 Tauri 桌面工程；后端业务和工业网关暂不接入。
+对照 React、Vue、NestJS、Tauri 四套模板，当前已建立双框架 Web、原生 NestJS 本机业务服务及 Tauri 桌面工程；独立工业网关仍待开发。
 根目录唯一 `.editorconfig` 约定 UTF-8 / LF / 2 空格。TypeScript 统一继承 `@adui/tsconfig/react`、`@adui/tsconfig/vue`、`@adui/tsconfig/nest` 等配置入口；Format / Lint 由 `@adui/tooling` 提供，并由根 `vite.config.ts` 统一生效。
 
 所有第三方依赖版本在 `pnpm-workspace.yaml` Catalog 中维护，包间使用 `workspace:*`。TypeScript 采用 6.0.3，测试统一使用 Vite+ 集成的 Vitest。
@@ -46,9 +52,9 @@ pnpm run dev:react
 pnpm run dev:vue
 ```
 
-React: http://127.0.0.1:5173 · Vue: http://127.0.0.1:5174 · 模拟端: http://127.0.0.1:4178
+按当前根 `.env.example` 模板：React http://127.0.0.1:15173、Vue http://127.0.0.1:15174、模拟端 http://127.0.0.1:14178。实际端口以根 `.env` 和启动输出为准。
 
-NestJS 本地探针：`pnpm run dev:server`，访问 http://127.0.0.1:3001/health。
+NestJS 本地探针：`pnpm run dev:server`，按模板访问 http://127.0.0.1:13001/health。
 
 Tauri（Windows，需 Rust 和 WebView2 等前置环境）：先启动模拟服务，再运行 `pnpm run desktop:dev:react` 或 `pnpm run desktop:dev:vue`；打包执行 `pnpm run desktop:build:react` 或 `pnpm run desktop:build:vue`。打包产物不包含模拟 SSE 服务，当前不保证离线监控。
 
@@ -64,16 +70,15 @@ Tauri（Windows，需 Rust 和 WebView2 等前置环境）：先启动模拟服�
 
 Tauri MSI 构建（`desktop:build:react:msi` / `desktop:build:vue:msi`）使用独立的 `--mode desktop` Web 构建，内置**明确标注的离线模拟数据源**，无需运行 `pnpm run dev:demo`。Web 开发与桌面开发模式仍需本地 SSE 模拟服务。模拟数据不是 PLC/DCS 实际采集，不能用于生产控制。详情见 [桌面端说明](apps/desktop/README.md)。
 
-## Docker 本地演示部署（V0.1）
+## Docker 本地模拟与业务模式
 
-已预留 Docker Compose 演示运行方式，分别构建 React / Vue 静态 Web、NestJS 健康检查服务和只读模拟 SSE。**仅绑定本机 127.0.0.1，不可视为生产 SCADA 部署。**
+当前单一 Compose 项目 adui-scada 已完成本机低权限业务模式的实机联调，七个服务仅通过回环宿主端口访问，绝非生产部署。已有运行中的业务环境先检查状态，不需要重新初始化、构建或启动：
 
 ```powershell
-pnpm run docker:plan
-pnpm run docker:up
+pnpm run docker:ps
 ```
 
-访问 React：`http://127.0.0.1:8080`；Vue：`http://127.0.0.1:8081`。详情与安全边界见 [Docker 演示说明](deploy/docker/README.md)，部署决策见 [ADR-0007](docs/adr/0007-docker-demo-deployment.md)。维护者已确认原 V0.1 Docker 演示运行成功；本轮环境变量及 Nginx 动态端口改造尚待重新构建验收。
+已准备独立角色、可信证书和现有容器，且确实需要重新启动本机业务服务时，经明确授权使用 `pnpm run docker:business:up --confirm-start-local-business`；不要退回管理身份 `docker:up`。全新空库须按独立预览及授权步骤初始化，不能直接套用已有环境的操作。React HTTPS 默认 https://127.0.0.1:18480，Vue HTTPS 默认 https://127.0.0.1:18481，Keycloak HTTPS 默认 https://127.0.0.1:18443；HTTP 18080/18081 不开放业务 API。详见 [Docker 安装与启动说明](deploy/docker/README.md)。
 
 ## 统一环境变量（唯一根目录 .env）
 
@@ -84,9 +89,13 @@ if (!(Test-Path .env)) { Copy-Item .env.example .env }
 pnpm run env:check
 ```
 
-根模板包含开发端口 `SCADA_REACT_DEV_PORT=5173` / `SCADA_VUE_DEV_PORT=5174`、后端 `SCADA_SERVER_PORT=3001`、模拟数据 `SCADA_DEMO_PORT=4178`，以及 Docker Web 宿主机端口 `SCADA_REACT_PORT=8080` / `SCADA_VUE_PORT=8081`。旧的分散 `.env.example` 已移除；之前复制过的子目录 `.env` 不会被自动删除，但**不再读取**，请检查并手动迁移需要的值。
+当前根模板包含开发端口 `SCADA_REACT_DEV_PORT=15173` / `SCADA_VUE_DEV_PORT=15174`、后端 `SCADA_SERVER_PORT=13001`、模拟数据 `SCADA_DEMO_PORT=14178`，Docker HTTP 宿主端口 `SCADA_REACT_PORT=18080` / `SCADA_VUE_PORT=18081`，HTTPS 宿主端口 `SCADA_REACT_HTTPS_PORT=18480` / `SCADA_VUE_HTTPS_PORT=18481`。旧的分散 `.env.example` 已移除；之前复制过的子目录 `.env` 不会被自动删除，但**不再读取**，请检查并手动迁移需要的值。
 
 仓库统一 LF：`.editorconfig` + `@adui/tooling/format` + `.gitattributes`；Windows 不再依赖用户全局 `core.autocrlf` 选择。具体使用和安全限制见 [环境配置规范](docs/ENVIRONMENT.md)、[ADR-0010](docs/adr/0010-root-env-lf.md)。真实 `.env` 不入库，不包含设备凭据。
+
+---
+
+以下为历史开发批次记录，保留当时的功能范围和验收状态；当前能力及操作入口以上方阶段说明、根配置和最新验收文档为准。
 
 ## V0.2 组态编辑器首批功能（开发分支）
 

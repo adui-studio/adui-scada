@@ -2,6 +2,10 @@
 
 项目遵循 [Agent Engineering Kit V1.1 初始化规范](https://github.com/adui-dev/agent-engineering-kit/blob/main/prompts/project-initialization.zh-CN.md)。本文件为统一入口，仓库事实以实际代码与配置为准。
 
+## 当前里程碑（2026-12-02）
+
+本地模拟 MVP 已完成维护者集中自动化 1762 项、双端浏览器综合回归、真实 Docker/OIDC/低权限工程事务与 CAS、发布只读安全验证、双端人工 20/20 和最终文档检查 100 份（退出码 0）。PR #262 已合并到 feat/mvp-first-integration（4eac6f4），进入 main 的现有 PR #198 独立审阅。以最新 [项目上下文](docs/PROJECT_CONTEXT.md) 和 [验收](docs/VALIDATION.md) 为当前事实，下方长篇阶段记录仅为历史背景。当前技术栈以仓库配置为准，禁止回到旧数据库迁移或重新初始化现有库；正式发布固定拒绝，生产安全及工业网关另行验收。
+
 ## 编码前强制必读（适用于每个 AI Agent）
 
 **每次开始编写或修改任何代码之前，必须先重新读取 [AI 编码错误复盘与防复发清单](docs/AI_MISTAKES.md) 全文**，并核对本次修改相关的错误编号。不得以对话记忆、摘要、之前已经读过或只浏览标题替代。配置、Prisma SQL、浏览器脚本、测试、依赖声明和锁文件同样适用。

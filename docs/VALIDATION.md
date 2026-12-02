@@ -5955,3 +5955,9 @@ React/Vue 真实 HTTP 预检核验版本、摘要、400/409、no-store 及四版
 汇总：b687fe46 完整 ready 的 1762 项测试及双端 Studio 312/312、UI 32 场景、Tag、Interop、SSE 通过；此前真实 Keycloak、低权限数据库、四版工程保存、跨租户读取 404、同租户 ACL 与 CAS 201+409、三项真实发布只读专项通过；本次人工 20/20 补齐既定本地模拟第一闭环。最终数值退出码未独立打印。最新文档提交尚未执行 docs:check，不重复计算已通过测试，不宣称生产或正式发布准入。
 
 PR #262 最终阶段审阅基于 ee2bc59a：目标 feat/mvp-first-integration（非 main），相对目标 113 个提交、128 个变更文件、behind 0，GitHub 报告可合并；未见远端提交状态/Check Runs 或已有审阅线程。重点复核原生工程追加同事务身份/ACL/CAS、事务前后数据库边界、正式发布切换固定拒绝、Docker 回环和 HTTPS 业务入口、独立运行角色及配置占位符；本次不是对所有变更逐行独立审计。按本地模拟范围未发现新的明确阻断性问题；最终文档检查、维护者合并授权及合并时基线再核验仍待完成。
+
+### 2026-12-02 · 最终文档检查通过与 #262 合并证据
+
+维护者 fast-forward ee2bc59a..bf9ea933，执行 pnpm run docs:check，实际 100 份 Markdown 检查通过，明确打印“最终文档检查退出码：0”，随后明确同意合并。GitHub 先核对 PR #262 指派 adui-dev、head bf9ea933、目标 feat/mvp-first-integration 及 base d8363fb4（behind 0），解除 Draft 后以 expected head 约束执行 Merge commit；返回 merged=true，合并提交 4eac6f4afd57eea935639977433b4de5274094ba，目标分支回读一致。其 tree 与 bf9ea933 一致；对比实测 b687fe46 仅六份文档变化。既有自动化与人工证据不重复执行。
+
+已定位现有 #198，目标 main（4aabaa8a49e944daa3fe3c4232edc3f22cc7dd0c），审阅时 212 个提交、391 个文件、ahead 212/behind 0；GitHub 回读可合并，暂无远端状态/Check Runs 或审阅线程。此为关键阶段及配置审阅，不是对全部差异逐行独立安全审计。相较已验收代码未发现新代码漂移。本轮更新当前阶段、端口及 Docker 操作说明等文档，不修改代码、权限和运行环境。新的文档变更须按实际 docs:check 验证；不写为已通过。预发布 Prisma、可变 latest 镜像、未选定项目许可证、远端 CI 缺失及既有生产安全事项均须保留，不宣称正式发布或生产资格。
