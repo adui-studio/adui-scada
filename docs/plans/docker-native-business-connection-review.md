@@ -235,3 +235,11 @@ pnpm run docker:business:dual --verify-cross-tenant
 维护者实际同步 6f9aa29e，完整离线 24/24（零失败、零跳过），随后独立跨租户模式明确返回“真实跨租户读取隔离专项通过：三条 GET 均返回 404，原四版工程历史保持不变；未创建工程或修改 ACL”。按实际脚本，第二主体 React/Vue 会话一致、两个主体属于不同本地租户、两会话及原四版摘要和水位前后复核通过。E-198 实机诊断闭环；未单独打印最终数值退出码，不扩大为跨租户 POST 或同租户 CAS 通过。
 
 保留现有两位用户与其绑定，以持有原四版工程的第一主体为同租户 CAS 基准。若没有可复用的同租户普通用户，则在现有 adui-scada Realm 创建第三位普通测试用户，核对新用户 UUID，使用第一主体实际本地 tenantId 和新的未使用 subjectId（例如 mvp-editor-b）按 13.9 进行预览，确认无冲突后显式 apply。不要使用跨租户第二主体 UUID、重绑既有映射、授予原工程 ACL 或重启/重新初始化 Docker。待该用户预绑定完成且维护者明确批准保留新专用测试工程及三项 ACL，再使用已通过离线测试的原 CAS 命令 `pnpm run docker:business:dual --run-cas --confirm-lab adui_scada`。第一浏览器登录原持有者，第二浏览器登录同租户的新主体。若失败，保留现场并先只读核查，不盲目重试。
+
+### 13.13 真实同租户双主体授权与并发通过（2026-12-02）
+
+维护者同步 22ccacd3，使用既有身份工具完成第三位同租户普通测试主体的只读预览与明确确认绑定，输出绑定提交且无工程授权。随后 `docker:business:dual --run-cas --confirm-lab adui_scada` 实际通过：同租户不同主体真实登录，原四版工程三条 GET 404，独立随机 CAS 新工程授权前 GET/POST 404，三项 ACL 授权后同修订竞争 201+409，最终修订 2，成功版本及审计匹配，双端摘要、首版和原四版工程完整，原工程未授权、未修改、未发布。终端明确输出成功，未另打印数值退出码。保留两份工程及三位现有身份；不重复绑定、创建、角色准备或重启服务。该结果不覆盖真实跨租户追加拒绝。
+
+### 13.14 下一阶段只读发布与模拟 Runtime 验收边界
+
+核对现有 `scripts/test-oidc-release-preflight.mjs`、`scripts/test-oidc-studio-release-preflight.mjs` 和 `scripts/test-oidc-published-runtime-readonly.mjs`：三者仍调用 `resolveProjectBrowserLab`，不得直接作为当前 Docker 业务验收命令。后续适配仅复用现有 Docker 可信 Origin 与 BFF 会话，不连接管理库或授予 ACL；对原四版夹具的已保存版本执行只读发布预检，核对摘要、水位、非法版本 400、过期水位 409 和禁止缓存；对未授予 release:read 的普通主体验证正式发布读取真实 404、无 SVG 和无实时数据冒充。双框架预检明确不是正式发布许可。原生 `project-release-safety-gate.ts` 保持固定 fail-closed，未完成 Runtime 准入和工业只读策略时不允许任何工程正式发布；不创建伪造已发布记录、不绕过门禁、不打开工业设备写入。非生产 MVP 的模拟 Runtime、Tag 与质量、趋势和完整质量链按既有需求集中核验，不将正式发布成功或生产资格混同。此为下一阶段计划，未新增执行入口，未声明通过。

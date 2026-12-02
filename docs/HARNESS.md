@@ -5828,3 +5828,7 @@ Write-Host "原生临时事务实机验收退出码：$LASTEXITCODE"
 ### MVP · 跨租户读取通过后的同租户 CAS
 
 维护者在 6f9aa29e 实机完成双主体离线 24/24 和真实跨租户只读专项，不重复该专项或已完成的 Docker 启动、四版 Studio 保存和低权限回滚。先选择第一主体同本地租户的另一位普通测试用户；没有则在现有 Realm 创建新普通用户，从管理后台核对真实 UUID，并执行 `docker:business:identity --tenant 实际第一租户 --subject 新本地主体 --keycloak-sub 实际新UUID` 只读预览，确认无冲突后由维护者使用相同参数追加 `--apply --confirm-lab adui_scada`。既有跨租户两用户不改绑、不授权原工程。随后按既有明确确认命令执行真实同租户 CAS，取得三条原工程 404、新工程授权前 GET/POST 404、201+409、修订 2、审计和原四版完整性。真实跨租户 GET 通过不覆盖跨租户写入；最新完整质量链待集中验收。
+
+### MVP · 同租户 CAS 通过后的联调边界
+
+维护者在 22ccacd3 实机完成新普通主体预览与显式绑定、真实同租户 CAS，取得原工程三条 GET 404、新工程授权前 GET/POST 404、授权后 201+409、最终修订 2、审计及历史/摘要复核通过。保留原四版与新两版工程，不重跑创建命令。后续复用现有本机 Docker、已绑定普通用户和可信 HTTPS，先覆盖服务端已保存版本只读预检及 React/Vue 已发布只读页面的真实拒绝；旧 `test:release:preflight:oidc:browser`、`test:release:preflight:oidc:studio:browser`、`test:published:oidc:browser` 当前解析开发 Lab Origin，尚未适配 Docker，不直接在业务模式调用。不授予发布 ACL、不修改发布指针、不构造已发布夹具、不关闭正式安全门禁。模拟 Runtime 与完整质量链另按最终验收安排，保留生产安全评审与跨租户 POST 的未验证状态。
