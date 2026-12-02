@@ -3628,3 +3628,18 @@ PR #263 在 A7 23747e9f2c6743d133edfc7348c01a71b248029e 上实际运行哈希一
 维护者在 Windows 提交并推送格式整理提交 `8d0d6969`（22 文件），`vp check --fix` 后正式 `vp check` 619 文件格式通过、452 文件零警告/Lint/TypeScript 错误；完整 `pnpm run ready` 退出码 0，单元 999/999、网关 65 通过/2 个 Windows 平台跳过/0 失败、服务端 E2E 71/71、文档 102 份，React/Vue/Server 构建通过。随后 `test:gateway:browser` 退出码 0，React 和 Vue 两端实际 SSE、TCP 静默、STALE/采样时间保护、完整快照恢复及卸载释放均通过。React 主 chunk 591.62 kB 有非致命分包建议。Prisma 生成报告 databaseAccessed=false，未执行数据库写入。
 
 A8-01、A8-02、A8-04 已取得 Windows 实际证据；A8-03 服务端及双端端点实际可用，但独立启动/停止和根模块隔离仍需补证；A8-05 等待 Ctrl+C、子进程退出与端口释放；A8-06 真实 PostgreSQL/IdP/工业现场专项未执行；A8-07 11 个关键正式安全路径与 main 保持一致，固定发布拒绝不变。新增默认 AppModule 与 OIDC 根模块对网关实验路由 404 的两项 E2E 回归候选，待本次更新 HEAD 复验。PR #263 保持 Draft。
+
+### 2026-12-02 · V0.4 A8 最新 HEAD 增量复验与端口释放检查（b612c47b）
+
+维护者 Windows 在 `b612c47b3c5b0614169c46e5ac4eb1a35e1ca46b` 执行增量复验：
+
+- `vp check`：619 个文件格式正确，452 个受检文件零警告、零 Lint 错误、零 TypeScript 错误。
+- `pnpm run test:e2e:server`：7 个测试文件、73/73 通过。默认 AppModule 与 OIDC 根模块分别验证 GET `/gateway-lab/tags`、HEAD `/gateway-lab/events`、POST `/gateway-lab/tags` 均返回 404。
+- `pnpm run docs:check`：102 个 Markdown 文件通过，退出码 0。该结果对应本次文档提交之前的 b612c47b；文档再次更新后须重跑。
+- `Get-NetTCPConnection -State Listen -LocalPort 4181, 4182, 4183` 无输出，确认检查时三个实验端口均无监听。终端 Ctrl+C/网关子进程最终退出码未单独留档，因此只确认端口释放，不推断完整进程树退出。
+
+完整 `pnpm run ready`、单测 999/999、网关原生 65 通过/2 个 Windows 平台跳过/0 失败及 React/Vue/Server 构建仍引用 `8d0d6969` 基线；未在 b612c47b 重跑完整 ready。
+
+A8 状态：A8-01 完整 ready 基线及最新增量检查通过；A8-02 最新服务端 E2E 73/73，单测与网关统计保留原基线及两项平台跳过；A8-03 根模块隔离 E2E 通过但进程退出码未留档；A8-04 React/Vue 自动浏览器专项通过，人工视觉检查未单独记录；A8-05 端口释放通过但进程退出码未留档；A8-06 真实 PostgreSQL、IdP/OIDC HTTPS 和工业现场专项未执行；A8-07 main 与候选分支比较为 15 ahead/0 behind，11 个关键正式路径未进入 PR 变更，固定发布/回滚拒绝保持。本次文档提交后的 docs:check 待复验。
+
+本机模拟闭环不构成真实设备认证、生产发布或现场安全准入。PR #263 保持 Draft、指派 `adui-dev`；不合并、不发布、不连接真实设备、不执行数据库迁移或业务写入。

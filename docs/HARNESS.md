@@ -5908,3 +5908,9 @@ Get-NetTCPConnection -State Listen -LocalPort $ports -ErrorAction SilentlyContin
 无输出表示这三个端口当前没有监听；若仍有记录，先用 `Get-Process -Id <OwningProcess>` 核实进程归属，不要自动 Stop-Process。记录网关进程最终退出码及端口结果。两项 POSIX 用例跳过不要求在 Windows 伪造 SIGSTOP/SIGTERM 通过。
 
 本轮另新增默认 AppModule 与 OIDC 根模块均不得挂载 `/gateway-lab/tags`、`/gateway-lab/events` 的负向 E2E；新用例须在更新后 HEAD 上通过 `pnpm run test:e2e:server`，并复验 `vp check` 与 `pnpm run docs:check`。真实 PostgreSQL/IdP、工业设备及生产发布仍不在本次本机模拟验收范围。
+
+### 2026-12-02 · A8 最新 HEAD 增量复验与 Windows 端口释放观察
+
+在 `b612c47b3c5b0614169c46e5ac4eb1a35e1ca46b` 执行 `vp check`（619 个格式文件、452 个受检文件零警告/Lint/TypeScript 错误）、`pnpm run test:e2e:server`（7 个文件、73/73）和 `pnpm run docs:check`（102 个 Markdown，退出码 0）。默认 AppModule 与 OIDC 根模块的三条实验路由隔离断言均通过：GET `/gateway-lab/tags`、HEAD `/gateway-lab/events`、POST `/gateway-lab/tags` 返回 404。
+
+随后检查 4181、4182、4183 的 LISTEN 记录无输出，确认三个实验端口已释放。日志未单独记录终端 Ctrl+C 或网关子进程最终退出码，不据此推断完整进程树退出。完整 ready、999/999 单测及网关 65 通过/2 个 Windows 平台跳过/0 失败仍为 `8d0d6969` 基线；本次文档提交后须再次执行 docs:check。
