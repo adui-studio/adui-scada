@@ -5840,3 +5840,9 @@ Write-Host "原生临时事务实机验收退出码：$LASTEXITCODE"
 ### MVP · 三项发布只读通过后的集中质量与模拟运行验收
 
 维护者在 c5b07ed5 完整三组 Node 44/44、三项真实双框架发布只读专项通过；首次 Studio 夹具识别失败在同一提交重跑未复现，原因未定。无需重复真实 OIDC 发布或 CAS 写入。根 `pnpm run ready` 是集中质量入口（不包含真实浏览器）；通过后以 `readDockerBusinessHost(readFileSync(".env", "utf8")).origins` 获取实际两端 Docker HTTPS Origin，仅在当前 PowerShell 会话覆盖 `SCADA_REACT_URL` 和 `SCADA_VUE_URL`（均为首页 URL，保留系统 CA）。依次执行 `test:browser`、`test:ui:browser`、`test:tags:browser`、`test:interop`、`test:sse:browser`，复用现有隔离浏览器与模拟服务，不以开发端口或旧 Docker 演示故障代理入口替代实际业务地址。SSE 现有专项覆盖心跳、Tag 静默过期、连接静默重建和退出资源清理；真实 TCP 故障代理的 Docker 业务 HTTPS 适配不在本轮。另从同源 `/demo/project` 获取临时 JSON（可补充声明 string/unknown 的测试 Tag），两端在“运行监控”通过“导入工程模拟运行”检查本地独立合成数据、数值趋势、切换 Tag、真实采样 CSV、无正常数值时空态、非法导入保留会话、返回内置示例及离开运行页。禁止将模拟 CSV 当作数据库历史，不创建正式发布快照或重启现有 Docker。真实本地模拟页面检查与全部自动门禁尚待维护者验收。
+
+### MVP · 集中自动化通过后的最终模拟页面检查
+
+b687fe46 的完整 ready 共 1762/1762，Vite+ 591/427 文件、文档 100 份，构建无失败；Docker HTTPS 实际 Studio 312/312、UI 32 场景、Tag、Interop、SSE 双端通过。已通过专项不再重复执行。React 入口包 591.62 kB 超出 500 kB 分包提示阈值，后续优化不阻断本轮验收。
+
+使用现有本机 Docker 两套 HTTPS 页面，在独立临时文件目录保存从真实同源 /demo/project GET 获取的 0.3.0 演示工程副本，修改副本 projectId/projectName 并增加不绑定图元的 string 与 unknown Tag（tagId/displayName/dataType/unit/description），另保存非法 JSON。两端在运行监控点击导入工程模拟运行：确认本地合成、非正式发布提示，数值 Tag 连续更新、布尔/文本值、unknown BAD 且显示 --；趋势默认数值 Tag，实际样本产生后可见折线，CSV 导出为单 Tag、UTC 时间、质量、JSON 原值及序列号，切换后只保留新 Tag 采样；unknown 不出现正常数值曲线、仍保留 BAD 原样本；非法 JSON 保留当前运行会话，返回内置示例并切换工作台时正确清除导入工程及趋势。可选用开发者工具核对导入模式无活动 SSE、无工程 API 写请求；实际定时器释放已有共享源单测证据，不把肉眼观察当资源计数。只生成临时本地文件，不修改仓库、原工程、ACL、发布记录或数据库。两端人工结果待回报；之后审阅 PR，未经明确授权不合并。
