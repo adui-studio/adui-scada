@@ -3657,3 +3657,13 @@ A8 状态：A8-01 完整 ready 基线及最新增量检查通过；A8-02 最新�
 A8 本机模拟采集功能闭环按既有证据完成阶段性验收；A8-03/A8-05 的 Ctrl+C/子进程最终退出码未留档，A8-04 人工视觉验收未单独记录，A8-06 真实服务和工业现场专项未执行，不能宣称生产准入通过。
 
 下一阶段独立设计见 [ADR-0075](adr/0075-gateway-machine-identity-and-trusted-uplink.md)，当前仅为 Proposed 文档提案：研究机器身份、登记/证书生命周期、服务端授权映射、跨重启 fencing/防重放及协议级只读准入。新分支 `docs/gateway-trust-design` 以 `feat/v0.4-trusted-acquisition` 为基线，属于依赖 PR #263 的 stacked 文档评审；本批不修改代码、数据库 Schema、依赖、锁文件、网络配置或设备，不创建证书/密钥，不执行生产操作。设备清单、运行平台、PKI 所有者、网络拓扑和第一种 PoC 协议仍待维护者确认。
+
+### 2026-12-02 · PR #264 Windows 验收及 A9 前置输入
+
+PR #264（`docs/gateway-trust-design`）最新已验证提交为 `842501d52f7d2eafe67478a1547425d6cbcaa8c2`，以 PR #263 分支 `feat/v0.4-trusted-acquisition` 为 base，属于 stacked Draft PR。GitHub 已核实 PR #264 与 PR #263 均指派给 `adui-dev`，均未合并；PR #263 HEAD 为 `c935e24d472cf0f99ab24219b2377e0367dd96cb`。
+
+维护者 Windows 验收：首次 `vp check` 发现 `docs/ARCHITECTURE.md` 与 ADR-0075 格式问题；执行 `vp check --fix` 后提交 `842501d5`，仅整理这两份文档（35 insertions / 35 deletions）。在该提交上再次执行 `vp check`：620 个文件格式正确，452 个受检文件零警告、零 Lint 错误、零 TypeScript 错误；同一 HEAD 上 `pnpm run docs:check`：103 个 Markdown 文件通过。第二次 `git switch --track` 因本地分支已存在而提示失败，不影响已在该分支上完成的检查。
+
+以上仅为格式、Lint、类型及静态文档检查证据，不代表完整 `pnpm run ready`、单元/E2E、真实 NestJS/数据库、机器身份、协议驱动或工业现场安全验收。PR #264 仍只包含 9 份文档变更，没有代码、数据库 Schema/迁移、依赖、锁文件或设备连接变更。
+
+ADR-0075 继续保持 Proposed。A9-01/A9-02 仍需确认第一批设备品牌/型号/固件及可用协议、Gateway 运行 OS 与密钥保护能力、CA/PKI 责任、Gateway 到平台的网络拓扑/接入端点，以及隔离 PoC 环境。输入确认前不安装真实协议库、不创建生产证书/密钥、不新增生产身份 Schema/API、不连接真实 PLC/DCS、不开放设备写入。PR #263 与 PR #264 均保持 Draft，不合并、不发布。
