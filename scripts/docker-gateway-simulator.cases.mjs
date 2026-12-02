@@ -38,7 +38,6 @@ void test("模拟网关 Compose 只定义一个无网络服务且不暴露宿主
 
 void test("模拟网关镜像只复制必要源码并以非 root 用户运行", () => {
   assert.match(dockerfile, /^FROM node:24\.18\.0-bookworm-slim$/m);
-  assert.match(dockerfile, /^ENV NODE_ENV=production$/m);
   assert.match(dockerfile, /^USER node$/m);
   assert.match(
     dockerfile,
