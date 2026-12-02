@@ -3586,3 +3586,7 @@ PR #262 仍为 Draft，指派 adui-dev，目标 feat/mvp-first-integration 而�
 ### 2026-12-02 · 首个本地模拟 MVP 合并 main，启动 V0.4 A1
 
 维护者在 9e9917dd 的最终 docs:check 验收 100 份 Markdown、退出码 0 后授权 #198 合并 main。GitHub 返回 Merge commit 19671051cad40e33588d88f6d6eff0e5c6f9668b，回读已合并且与 9e9917dd 文件差异为零。随后维护者提交 1de3108c91302ee91db6b344594aa78fef17d901，仅整理 VALIDATION.md 人工验收表格；保留此提交为新阶段基线，不改变已验收业务。下一阶段暂称 V0.4，按维护者确认的集中开发方式推进 A1 至 A8。A1 仅提交 [ADR-0074](adr/0074-gateway-readonly-acquisition-contract.md) 及同步文档，当前尚无独立网关源码、真实工业协议或机器身份接收。正式发布固定拒绝；真实跨租户追加、Docker HTTPS TCP 故障、生产灾备及许可证/CI/镜像固定仍待独立处理。保留现有数据和部署，不重新初始化数据库，不更改依赖。
+
+### 2026-12-02 · V0.4 A2 共享采集契约与会话门禁候选
+
+PR #263 在既有 feat/v0.4-trusted-acquisition 上累计 A2：共享 Core 新增独立采集 v1 批次、严格对象/文本解析、冻结数据及已隔离会话的快照/连续增量水位门禁；新增 27 项正常、非法、超限、错会话、越权、缺口、时钟和关闭回归。候选源码与本地测试文件分别核对 Git Blob 3faa28aacdc2c57c60c78899806bcd27889adf04、3543ff47290f8f055fd38894e3a5b7657e9c1528。协作环境 Node 22.16.0 用临时 node:test/断言适配执行原 27 项测试定义，27/27；TypeScript 5.8.3 严格 ES2022/erasableSyntaxOnly 局部检查通过，复用实际 Tag 定义和 TagStore 源码。正式 Vite+、Vitest、完整 docs:check、messages:check 与 ready 待集中验收，详见 [VALIDATION](VALIDATION.md)。A3 后续才创建独立合成网关进程；真实机器身份、平台投影序列、网络传输、来源授权和正式发布安全门禁不变。

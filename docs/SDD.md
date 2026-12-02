@@ -1644,3 +1644,7 @@ React/Vue 运行页可显式导入当前或可迁移 Schema 的最大 2 MiB JSON
 ## 2026-12-02 · V0.4 A1 采集会话候选契约
 
 [ADR-0074](adr/0074-gateway-readonly-acquisition-contract.md) 细化第 3 节的 DriverAdapter 占位及 TagValue：候选独立采集批次 v1 包含会话、批序列、snapshot/delta 与有界样本；仅平台分配 serverTimestamp、投影 sequence 和来源证据。新会话完整快照先行，拒绝越权、缺口、重复、旧代次、非法类型及超限；连接心跳不恢复 Tag 质量，STALE 为平台派生状态。TagStore 已有派生质量序列推进，不能直接复用网关批序列；历史仅接受后续经过可信来源验证的实际采样，不归档运行时派生质量。本轮仅设计，不增加导出、公开 API 或 Schema 版本。
+
+## 2026-12-02 · V0.4 A2 共享采集解析及会话水位候选
+
+依 [ADR-0074](adr/0074-gateway-readonly-acquisition-contract.md)，新增共享 GatewayAcquisitionBatch/Sample 与严格 JSON 对象和文本解析、冻结结果及 GatewayAcquisitionSession。受信调用方从既有 TagDefinitionCatalog 明确选取最多 256 个映射 Tag；首份完整快照后才允许连续 delta，拒绝旧会话、非法字段、越权 Tag 和类型错误，不推进批次水位或最后成功接收时间。缺口、首次增量、重复新快照或接收时钟倒退使本会话需重同步；关闭及失效均不可在同一实例中恢复。平台接收时间由调用方提供，不允许报文自报；未知类型只允许 BAD/null，平台派生 STALE 不允许由网关发送。单会话状态只保存元数据，不保存旧实时值，不等同实际身份认证、平台投影、事务提交、历史采样或报警触发；真实传输字节边界与来源注册/撤销仍待 A3/A5 实现。

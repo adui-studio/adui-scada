@@ -2265,3 +2265,11 @@ D5b8a 的静态代码检视不等于生产门禁安全评审完成；Issue #126 
 - `scripts/test-oidc-studio-release-preflight.mjs`：真实 Studio 发布预检按钮、模拟拒绝和本地保护复用 Docker 解析及原四版夹具；不改应用。
 - `scripts/test-oidc-published-runtime-readonly.mjs`：Docker 只读模式使用实际存在的原四版工程验证独立发布读取 404，原开发 Lab 随机缺失工程模式保持。
 - 根脚本：`docker:business:release:preflight`、`docker:business:release:studio`、`docker:business:published`，均禁止写入参数；三组既有配置专项仍进入 ready。
+
+### V0.4 A2 · 共享只读采集契约候选
+
+- `packages/core/src/gateway-acquisition.ts`：独立 v1 批次与样本类型、固定字段/稠密数组/UTF-8 文本预算/严格时间/质量校验、冻结结果及单会话映射和批次水位门禁。
+- `packages/core/src/index.ts`：共享 Core 导出；不改 TagStore、Schema 或其既有导出。
+- `packages/core/test/gateway-acquisition.test.ts`：27 项定向正常与安全负向场景，沿用根 Vitest glob，不新增依赖或脚本。
+
+见 [ADR-0074](adr/0074-gateway-readonly-acquisition-contract.md)。A2 尚未创建 apps/gateway，不注册 HTTP 路由、机器身份、Tag 分发、真实设备、数据库写入、历史归档或正式发布。

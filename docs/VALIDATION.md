@@ -5967,3 +5967,16 @@ PR #262 最终阶段审阅基于 ee2bc59a：目标 feat/mvp-first-integration（
 维护者提交最终主分支集成文档检查日志：同步至 9e9917dd 后 100 份 Markdown 通过，明确退出码 0，并授权 #198 合并 main。GitHub 核对 head、base、可合并状态和 adui-dev 指派后完成 Merge commit 19671051cad40e33588d88f6d6eff0e5c6f9668b；回读 merged=true，比较 9e9917dd 至该合并提交无文件差异。后续维护者提交 1de3108c 仅调整本文件人工验收表格格式，作为 V0.4 A1 基线。此前 1762 项测试和双端人工 20/20 仅为已验收 MVP 的证据，不重复计数为 V0.4 结果。
 
 A1 提交 [ADR-0074](adr/0074-gateway-readonly-acquisition-contract.md) 及相关阶段文档，复核实际 TagStore 质量序列、Core 类型/历史、Runtime 数据源与现有发布安全门禁。没有业务代码、配置、依赖或数据库改动。协作容器无法解析 GitHub 主机且无项目 pnpm 工具链；本批通过 GitHub 文件树进行变更文档链接、ADR 状态和需求编号的局部静态核对，不代表完整 docs:check 或 Vite+ 检查。真实网关、A2 至 A8 自动化及运行验收均待后续实施；不放宽发布门禁，不执行设备操作。
+
+### 2026-12-02 · V0.4 A2 局部验证（PR #263）
+
+基于 A1 fc4ee7d52bcb7d022f3a7dc9615ee876f4f2fbd2，读取完整 AI_MISTAKES 文档并筛查相关约束，重点核对 E-003、E-006、E-013、E-038、E-085 至 E-102、E-129、E-133、E-169 与 E-199；以现有 TagDefinitionCatalog、TagStore、Core ES2022 无 DOM 配置和 vite-plus/test 规范为准。新增源码、测试的 Git Blob SHA 与协作容器中执行文件完全一致，分别为 3faa28aacdc2c57c60c78899806bcd27889adf04、3543ff47290f8f055fd38894e3a5b7657e9c1528。依赖的原仓库 Tag 定义与 TagStore 源码也核对 Git Blob SHA 73789f9c765bd971244e9f5ba947ca2cb61fcb24、78e22557523275fecb9e6172cc6b02230c60c58b。
+
+实际局部验证：
+
+- Node 22.16.0，临时隔离目录通过 node --experimental-strip-types --test 执行原 gateway-acquisition.test.ts；只在临时 node_modules 中提供基于 Node 内置 test/assert 的最小 vite-plus/test 适配，未修改实际生产或测试源码。27/27 通过，退出码 0，无跳过。此为相同测试定义的局部运行，不是正式 Vitest。
+- TypeScript 5.8.3，实际 Core 新文件及原依赖以 strict、ES2022 lib、NodeNext、noUnusedLocals/Parameters、noFallthroughCasesInSwitch、erasableSyntaxOnly 与 noEmit 检查，退出码 0；测试文件使用临时适配类型声明亦通过，不代表仓库固定 TypeScript 6/Vite+ 全量类型检查。
+- 原仓库 check-chinese-messages.mjs（Blob 3b0b0a862ca3b15018d8fbd04cbb8f1eceb99cd9）在隔离目录扫描新增源码/测试和两份原依赖，根必需文件以空占位构成局部夹具，退出码 0；不登记全仓 messages:check 通过。
+- 变更文档相对链接、ADR 编号及状态、需求编号唯一性和 LF 局部静态核对；不登记完整 docs:check 通过。
+
+GitHub 直连在协作容器 DNS 失败，无 pnpm、Vite+ 与 Oxfmt 项目环境。正式 vp check（含格式、Lint、类型）、vp test run packages/core/test/gateway-acquisition.test.ts、完整 messages:check、docs:check 和 ready 待阶段集中执行。现有业务代码仅新增 Core 模块和导出，无网关进程、生产接口、数据持久化、真实工业协议、机器身份认证或发布安全门禁变更。本批 27 项局部测试不能代替真实双端、网络或工业安全验收。

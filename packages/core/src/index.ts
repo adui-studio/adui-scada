@@ -25,6 +25,23 @@ export type { TagDataType, TagDefinition } from "./tag-definition.ts";
 export { TAG_QUALITIES, TAG_QUALITY_LABELS, TagStore, validateTagValue } from "./tag-store.ts";
 export type { TagChange, TagListener, TagQuality, TagScalar, TagValue } from "./tag-store.ts";
 export {
+  GATEWAY_ACQUISITION_VERSION,
+  MAX_GATEWAY_BATCH_BYTES,
+  MAX_GATEWAY_BATCH_SAMPLES,
+  GatewayAcquisitionSession,
+  parseGatewayAcquisitionBatch,
+  parseGatewayAcquisitionJson,
+} from "./gateway-acquisition.ts";
+export type {
+  GatewayAcquisitionQuality,
+  GatewayAcquisitionSample,
+  GatewayAcquisitionBatch,
+  GatewayAcquisitionSessionStatus,
+  GatewayAcquisitionSessionState,
+  GatewayAcquisitionRejectCode,
+  GatewayAcquisitionResult,
+} from "./gateway-acquisition.ts";
+export {
   MAX_TAG_HISTORY_BUFFER_SAMPLES,
   TagHistoryBuffer,
   TagHistorySampler,
