@@ -17,6 +17,7 @@ const scheduled = read("apps/gateway/src/scheduled-gateway.ts");
 const driver = read("apps/gateway/src/synthetic-driver.ts");
 
 void test("模拟网关 Compose 只定义一个无网络服务且不暴露宿主资源", () => {
+  assert.match(compose, /^name: adui-scada-gateway-simulator$/m);
   assert.deepEqual(compose.match(/^  [a-z][a-z0-9-]*:$/gm), ["  gateway-simulator:"]);
   assert.match(compose, /^    network_mode: none$/m);
   assert.match(compose, /^    read_only: true$/m);
