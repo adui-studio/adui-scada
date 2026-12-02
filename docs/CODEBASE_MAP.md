@@ -1,5 +1,9 @@
 # ADui SCADA · 代码地图
 
+> 2026-11-27 原生收敛： 正式服务只使用 `apps/server/src/database/prisma8.service.ts` 及 `prisma8-database.module.ts`；认证端口位于 `auth/auth-session.service.ts`、`auth/oidc-login-transaction.service.ts`，工程端口位于 `projects/project-version-store.ts`、`projects/project-release-store.ts`。历史归档读写均走原生事务。全新源为 `apps/server/prisma/contract.prisma` 与 `initial-comments.sql`；旧迁移文件及实验源码从当前分支移除，历史可追溯至合并提交 `0c27ffa6ddd7348652af6e353da8e5648af645b1`。
+
+> 2026-11-27 最新决策：维护者已删除旧开发数据库环境，停止历史迁移接管及专用实例实验。后续以 [ADR-0073](adr/0073-prisma8-fresh-install.md) 为准；下文旧实验记录仅供追溯，不是当前验收前置条件。
+
 > **开始编码前**：按根目录 [AGENTS.md](../AGENTS.md) 的要求，先重读 [AI 编码错误复盘清单](AI_MISTAKES.md) 全文；本文件只用来定位代码与文档，不能替代复盘与仓库规范。
 
 > 2026-11-09，基于 V0.1 Web 整合开发分支；分支尚待完整本地依赖安装、类型检查及构建验收。
@@ -1581,3 +1585,683 @@ D5b8a 的静态代码检视不等于生产门禁安全评审完成；Issue #126 
 - `packages/core/src/tag-history-persistence.ts`：复合键、持久化端口、回执严格匹配、单缓冲单写入协调与同批重试。
 - `packages/core/src/index.ts`：新增公共协调器、范围、请求、回执与端口类型。
 - `packages/core/test/tag-history-persistence.test.ts`：模拟回执丢失、错配、并发、身份范围与外部改变等定向用例。
+
+## D5c7 · 归档事务与首个 MVP 模拟集成候选
+
+- `apps/server/prisma/schema.prisma`、`apps/server/prisma/migrations/20261124100000_tag_history_archive/migration.sql`：独立历史批次及记录复合键、索引和中文注释。
+- `apps/server/src/history/tag-history-record-codec.ts`、`apps/server/src/history/prisma-tag-history-store.ts`：规范记录、幂等事务、内部有界查询；无公开路由。
+- `apps/server/src/history/tag-history-record-codec.spec.ts`、`apps/server/test/prisma-tag-history.db-spec.ts`：规范编码与隔离数据库回归候选。
+- `packages/runtime/src/local-project-simulation.ts`、`packages/runtime/test/local-project-simulation.test.ts`：共享本地模拟、原始会话趋势、CSV 与测试。
+- React/Vue 的 `src/runtime/RuntimePage` 及共享 `packages/runtime/src/runtime.css`：导入、模拟、页面与 Tag 选择、趋势及下载。
+
+## Prisma 8 渐进迁移 · 第一阶段
+
+- `apps/server/prisma.config.ts`：新版 CLI 的无连接契约生成配置，共享原 Schema。
+- `apps/server/prisma7.config.ts`：旧版 Client 生成及原迁移配置，继续读取根 .env。
+- `scripts/prisma7-cli.mjs`、`scripts/prisma7-cli.cases.mjs`：已安装兼容 CLI 入口解析与拒绝异常包的独立测试。
+- `scripts/init-docker-db.mjs`、`scripts/verify-fresh-postgres-migrations.mjs`：保留原迁移安全边界，显式解析 Prisma 7 兼容入口。
+- 根及服务端 `package.json`：新增 db:prisma8:emit，纳入 ready；其余数据库命令仍使用 Prisma 7。生成的新版契约目录为 `apps/server/src/generated/prisma8/`。
+
+## Prisma 8 渐进迁移 · 阶段二候选
+
+- `apps/server/src/database/prisma8-readonly-target.ts`：隔离数据库 URL 校验。
+- `apps/server/src/database/prisma8-readonly-probe.ts`：强类型 Contract、外部 pg 连接池、原生 SQL / Prisma 8 工程联合查询比对，按所有权释放资源。
+- `apps/server/src/database/prisma8-readonly-target.spec.ts`：连接目标正反向单测。
+- `apps/server/test/prisma8-readonly.db-spec.ts`：独立 PostgreSQL 只读专项；空库明确区分 EMPTY，不冒充正向样本验收。
+- `apps/server/tsconfig.json`：服务端显式启用 resolveJsonModule。未修改前端、旧版数据库服务、Prisma Schema、生成契约、依赖或迁移记录。
+
+### Prisma 8 历史只读候选入口
+
+- `apps/server/src/database/prisma8-readonly-client.ts`：共享只读探针客户端工厂。
+- `apps/server/src/database/prisma8-readonly-probe.ts`：独立工程查询和可选历史对照入口。
+- `apps/server/src/history/prisma8-tag-history-reader.ts`：有界历史查询及结果解码校验。
+- `apps/server/src/history/prisma8-history-readonly.ts`：实际历史样本与参数化原生 SQL 对照。
+- `apps/server/src/history/prisma8-tag-history-reader.spec.ts`：历史查询边界单测。
+- `apps/server/test/prisma8-readonly.db-spec.ts`：本机隔离数据库只读专项。
+- `scripts/prisma8-cli.mjs`、`scripts/prisma8-cli.cases.mjs`：复用服务端已安装的 Prisma 8 CLI，从根目录执行 Skills 同步、列表及离线契约生成，拒绝其他命令。
+- 根脚本 `db:prisma8:skills`、`db:prisma8:skills:list`、`test:prisma8:cli`、`test:db:prisma8:readonly`：根目录统一同步、入口保护测试及真实数据库专项。
+
+- `apps/server/test/prisma8-history-compare.db-spec.ts`：独立真实数据库非空三方对照；复用 Prisma 7 历史归档仓储写合成夹具、原生参数化 SQL 与 Prisma 7 / 8 各自查询，逐项对照独立预期；先校验隔离目标，结束仅按三个随机联合工程主键事务清理并核对零残留。
+- 根命令 `test:db:prisma8:history:compare`：只运行该真实数据库测试。其写入明确区别于原只读探针，不纳入 ready；默认 test:db 真实数据库套件包含该用例。
+
+### Prisma 8 历史写入事务候选入口
+
+- `apps/server/src/history/prisma8-tag-history-store.ts`：固定作用域、事务前规范编码及不可变快照、Prisma 8 回调事务、参数化批次冲突处理、类型化明细批量写入、完整重放比较与提交后回执。
+- `apps/server/src/history/prisma8-tag-history-store.spec.ts`：五项输入、边界及完整内容校验测试。
+- `apps/server/test/prisma8-history-write.db-spec.ts`：显式隔离库真实候选写入、双版本互相重放与并发、SQLSTATE 约束故障回滚、三方结果及精确清理。
+- 根命令 `test:db:prisma8:history:write`：仅该真实专项。保留原只读专项与历史非空三方对照；不切换 Prisma 7 正式实现。
+
+### Prisma 8 工程版本写入候选
+
+- `apps/server/src/projects/prisma8-project-version-store.ts`：独立创建/追加事务候选、请求校验、隔离库边界、ACL/CAS、快照与审计回读。
+- `apps/server/src/projects/prisma8-project-version-store.spec.ts`：五项请求边界测试定义。
+- `apps/server/test/prisma8-project-version.db-spec.ts`：真实 PostgreSQL 双版本创建与追加、并发、约束回滚及随机夹具清理专项。
+- `pnpm run test:db:prisma8:project:version`：仅运行上述真实数据库测试。正式 Prisma 7 工程仓储不变。
+
+### Prisma 8 工程查询候选
+
+- `apps/server/src/projects/prisma8-project-query-store.ts`：独立列表、详情、版本分页、快照、发布预检查询候选及输入、权限、元数据校验。
+- `apps/server/src/projects/prisma8-project-query-store.spec.ts`：六项输入边界和快照完整性测试定义。
+- `apps/server/test/prisma8-project-query.db-spec.ts`：双版本真实数据库查询对照、两位数修订分页、租户及权限隔离、元数据篡改、撤权和精确清理。
+- `pnpm run test:db:prisma8:project:query`：仅运行查询专项，不替换正式 Prisma 7 仓储。
+
+### Prisma 8 发布候选
+
+- `apps/server/src/projects/prisma8-project-release-store.ts`：当前发布读取、会话与 ACL 行锁、双 CAS、幂等重放、默认拒绝门禁、事件和指针事务。
+- `apps/server/src/projects/prisma8-project-release-store.spec.ts`：五项输入边界和默认安全拒绝测试定义。
+- `apps/server/test/prisma8-project-release.db-spec.ts`：真实 PostgreSQL 专项，隔离测试门禁、双版本读取及发布、并发 CAS、回滚、授权与会话失效、精确清理。
+- `pnpm run test:db:prisma8:project:release`：仅运行新增真实专项；正式 Prisma 7 仓储、回滚写入口及生产安全门禁不变。
+
+### Prisma 8 身份会话候选
+
+- `apps/server/src/auth/prisma8-auth-session.service.ts`：预绑定身份查询、会话签发、Bearer/Cookie 认证、CSRF、撤销及隔离事务边界。
+- `apps/server/src/auth/prisma8-auth-session.service.spec.ts`：四项非法输入与零数据库调用单测定义。
+- `apps/server/test/prisma8-auth-session.db-spec.ts`：双版本真实 PostgreSQL 会话互认、外部身份映射、摘要与有效期、CSRF、跨租户拒绝、并发撤销、过期、未来签发、停用及精确清理。
+- `pnpm run test:db:prisma8:auth:session`：独立真实专项，正式 Prisma 7 认证服务不变。
+
+### Prisma 8 OIDC 登录事务候选
+
+- `apps/server/src/auth/prisma8-oidc-login-transaction.service.ts`：隔离创建、一次性消费、AES-GCM/PKCE 兼容及专用 Issuer 过期清理候选。
+- `apps/server/src/auth/prisma8-oidc-login-transaction.service.spec.ts`：五项输入门禁及固定错误脱敏单测定义。
+- `apps/server/test/prisma8-oidc-login-transaction.db-spec.ts`：真实 PostgreSQL 双版本创建与消费、跨版本竞争、时效、密文绑定、篡改拒绝和有界清理专项。
+- `pnpm run test:db:prisma8:auth:oidc`：独立隔离库专项；不替换正式 OIDC 登录事务服务。
+
+### Prisma 8 工程 ACL Guard 候选
+
+- `apps/server/src/auth/prisma8-scada-project.guard.ts`：独立前置 ACL 候选，隔离事务边界、可信复合范围、完整权限集合与固定审计。
+- `apps/server/src/auth/prisma8-scada-project.guard.spec.ts`：七项输入、范围、完整权限集、未知动作、隔离边界和异常脱敏测试定义。
+- `apps/server/test/prisma8-project-acl.db-spec.ts`：两个随机租户、四个身份、三个工程的六项权限双版本对照、专用撤权与仓储锁内复核、精确夹具清理。
+- `pnpm run test:db:prisma8:project:acl`：独立真实专项，不接管正式授权管理或生产路由。
+
+### Prisma 8 迁移接管只读预检
+
+- `scripts/inspect-prisma8-migration-readiness.mjs`：现有迁移/Contract 静态基线提取、显式隔离连接、只读迁移登记与系统目录核对、目录指纹及待审查结论。
+- `scripts/inspect-prisma8-migration-readiness.cases.mjs`：九项离线测试定义，真实仓库文件静态基线及模拟数据库负向/关闭边界。
+- `pnpm run test:prisma8:migration:preflight`：离线测试，纳入后续完整 ready；`pnpm run db:prisma8:migration:preflight`：人工运行真实只读专项，不纳入 ready。
+- [ADR-0072](adr/0072-prisma8-migration-adoption-review.md)：原生约束保留、签名与迁移基线、后续唯一所有权接管的待评审方案。
+
+### Prisma 8 原生约束保留评审与参考库对照
+
+- `apps/server/src/database/prisma8-readonly-target.ts`：保留原只读验收库入口，增加仅供迁移目录对照的独立参考库白名单入口，不扩展其他业务探针权限。
+- `scripts/inspect-prisma8-migration-readiness.mjs`：共享只读快照读取，原预检输出不变；独立参考库对照逐项比较受检目录和查询上下文，不将原始数据库定义写入日志。
+- `scripts/compare-prisma8-migration-reference.mjs` / `pnpm run db:prisma8:migration:compare`：人工双库只读对照入口，仅允许两个显式本机隔离库，禁止签名。参考库需另行明确授权建立并独立重放。
+- `scripts/inspect-prisma8-migration-readiness.cases.mjs`：原九项加新增六项离线定义，继续通过原 test:prisma8:migration:preflight 入口纳入未来完整 ready。
+
+### 独立参考库历史重放门禁
+
+- `apps/server/prisma7-reference.config.ts`：独立参考库专用 Prisma 7 配置，只读取固定参考库 URL 和子进程显式确认，不回退业务数据库。
+- `scripts/replay-prisma8-migration-reference.mjs`：固定验收指纹和 Contract、空库/其他连接只读门禁、Prisma 7.10.1 固定 deploy/status、首次/二次目录与迁移登记比较。
+- `scripts/replay-prisma8-migration-reference.cases.mjs`：九项安全门禁及模拟重放控制流测试；`pnpm run test:prisma8:migration:replay` 纳入后续完整 ready。
+- `pnpm run db:prisma8:migration:replay --confirm-adui-scada-fresh-prisma8-ref`：人工确认、手工建立的专用空库才允许执行真实历史重放；不创建、重置、删除数据库，不授予签名许可。
+
+### 原生 Prisma 8 Contract 独立候选
+
+- `apps/server/prisma/native-contract.template.prisma`：物理结构优先的原生 PSL 模板；运行时从已匹配的参考库目录补齐 36 个精确命名的 CHECK。候选恢复六字段末次事件外键，反向单值导航兼容性单独评审。
+- `apps/server/prisma8-native.config.ts`：独立候选配置，离线命令不传数据库连接，官方只读验证入口临时注入受限测试库连接；源码和生成物仅在根忽略目录 .artifacts/prisma8-native，正式配置与生成物保持不变。
+- `scripts/inspect-prisma8-migration-readiness.mjs`：内部复用双库只读目录匹配流程供候选提取，原入口报告形状、指纹及查询序列不变。
+- `scripts/prisma8-native-contract-review.mjs`：普通 CHECK 谓词提取、PSL 模板填充、物理 IR 和运行时领域模型/映射/关系/生成器对照。
+- `scripts/prisma8-native-contract.mjs` / `pnpm run db:prisma8:native:review`：显式双库只读采集、锁定已验收指纹与 Prisma 8 版本、独立离线 emit 和评审；禁止覆盖旧产物或签名。
+- `scripts/prisma8-native-contract.cases.mjs` / `pnpm run test:prisma8:native`：九项离线模拟回归（含表名 UTF-16 字典序）；CLI 四项、迁移预检十六项及重放门禁九项，均纳入未来完整 ready，真实候选生成保持人工独立执行。
+
+### 原生候选离线运行时兼容评审
+
+- `scripts/prisma8-native-runtime-review.mjs` / `pnpm run db:prisma8:native:runtime`：验证已验收候选标识和唯一允许的关系差异；服务端 TypeScript 双契约内存编译，禁止写回生成物或接管数据库，依赖保留的原生候选。
+- `scripts/prisma8-native-runtime.cases.mjs` / `pnpm run test:prisma8:native:runtime`：六项离线回归，含真实 TypeScript 最小编译夹具，纳入 ready，不依赖候选或数据库。
+- `pnpm run db:prisma8:native:skills:list`：通过现有 CLI 固定映射查询独立原生配置的根目录 Skills 列表；CLI 五项回归，正式同步入口不变。
+
+### 原生候选发布关系只读查询评审
+
+- `apps/server/prisma8-native-query-probe.mjs` / `pnpm run db:prisma8:native:query`：只连接已验收本机测试库，复用目录预检、保留契约和六字段关系差异门禁；在同一只读事务内比较独立 SQL、正式 ORM 和原生 ORM 发布状态/末次事件，不输出业务记录。
+- `scripts/prisma8-native-query-review.mjs`：六字段闭包、bigint、空关联、显式事件读取与隔离范围结果的独立比较器。
+- `scripts/prisma8-native-query.cases.mjs` / `pnpm run test:prisma8:native:query`：七项离线回归，纳入 ready；真实库查询仍为单独手工专项。
+
+### Prisma 8 原生候选官方结构验证
+
+- scripts/prisma8-cli.mjs / pnpm run db:prisma8:native:schema:verify：根目录精确白名单包装 Prisma 8 官方 db verify --schema-only；仅允许本机 adui_scada_test，连接强制只读、超时与 public search_path，不将凭据放入 CLI 参数。
+- scripts/prisma8-cli.cases.mjs：CLI 离线模拟回归扩展为八项，验证 schema-only 参数、隔离库 URL 守卫、只读连接选项、离线生成不继承数据库 URL及拒绝写入命令。真实官方 verifier 仍需 Windows 单独执行。
+
+### 原生迁移基线与注释补充评审（规划）
+
+- 现有 `scripts/inspect-prisma8-migration-readiness.mjs` 的非主键索引目录查询不包含底层主键索引；历史 SQL 已确认两个归档主键索引有中文注释，需独立补充只读检查。
+- [ADR-0072](adr/0072-prisma8-migration-adoption-review.md) 定义最终 119 个注释对象、主键索引补充核验、独立空迁移图的离线候选生成及后续真实重放门禁；补充只读核验和独立离线候选门禁入口见下节；真实重放尚无执行脚本。当前官方 schema-only 入口已通过维护者 Windows 真库验收，禁止签名及正式接管。
+
+### Prisma 8 主键索引与最终中文注释补充核验
+
+- `scripts/prisma8-native-catalog-supplement.mjs`：当前八项历史 SQL 固定字面量注释提取、最终注释对象检查、主键索引结构与双库定义对照、独立范围指纹。
+- `scripts/inspect-prisma8-migration-readiness.mjs`：新增独立补充快照入口，仅该入口增加主键索引 SELECT；原非主键目录及指纹、既有报告和查询顺序保持。
+- `scripts/compare-prisma8-catalog-supplement.mjs` / `pnpm run db:prisma8:native:catalog`：真实双库只读专项，校验历史原文 SHA-256、明确隔离 URL、旧指纹及补充证据，不输出数据库行或凭据。
+- `scripts/prisma8-native-catalog-supplement.cases.mjs` / `pnpm run test:prisma8:native:catalog`：七项离线判定测试；原 `test:prisma8:migration:preflight` 扩至十九项，均纳入 ready，真实专项不纳入 ready。
+- 离线基线候选生成及重放入口尚未开放，须单独批准。
+
+### Prisma 8 原生迁移基线独立离线候选门禁
+
+- `apps/server/prisma8-native-baseline.config.ts`：独立无数据库连接、无 dotenv 配置，消费根忽略目录 .artifacts/prisma8-native-baseline 中的保留候选副本及全新 migrations 图。
+- `apps/server/prisma8-native-baseline-plan.mjs` / `pnpm run db:prisma8:native:baseline:plan --confirm-offline-baseline`：仅明确确认后进入真实离线规划。复核原生契约与正式契约物理及运行时评审、声明标识、历史迁移，保留两个原始生成目录。
+- `scripts/prisma8-native-baseline.mjs`：固定版本与包内 CLI 路径、安全目录及环境白名单、独立原文副本、固定空起点规划、生成物形状与目标快照内容门禁；只返回 BASELINE_ARTIFACT_REVIEW_REQUIRED、签名和部署许可均否。
+- `scripts/prisma8-native-baseline.cases.mjs` / `pnpm run test:prisma8:native:baseline`：原九项模拟 CLI 与本地文件系统测试已更新为十二项，纳入 ready；真实离线规划不纳入 ready。生成包 DDL、操作内容、注释、依赖解析及新空库重放仍须独立审查。
+
+### 原生离线基线 E-144 复验入口
+
+- scripts/prisma8-native-baseline.mjs：固定 RC 成功 Envelope、实际操作摘要及执行预览对照；拒绝非新增、诊断、临时值、扩展、已应用语句和异常目录，保留完整目标快照比较。
+- pnpm run db:prisma8:native:baseline:review：复用 apps/server/prisma8-native-baseline-plan.mjs 的历史和原生评审，仅只读验收已有独立基线，不启动生成 CLI。生成入口原确认参数及禁止覆盖保护保持。
+- 原九项模拟门禁更新真实形状并增加三项回归，共十二项，继续纳入 ready。真实候选缺少全部 119 项注释，待独立 DDL 评审。
+
+### 原生基线固定原件 DDL/注释文本专项
+
+- scripts/prisma8-native-baseline-ddl.mjs：固定实际原包十文件及历史八份 SQL 指纹；复用已验收物理 IR，独立生成受控类型、默认值、主键、CHECK、索引及外键的精确文本；按 ID、依赖阶段及全文核对 46 条实际 execute SQL，不执行 SQL。复用历史注释提取器生成 119 项 public 限定独立审查文本与指纹。
+- pnpm run db:prisma8:native:baseline:ddl：复用既有候选只读复验入口，输出固定原包与 DDL/注释审查状态；pnpm run db:prisma8:native:baseline:comments：同门禁后向标准输出附加注释审查文本，不写入迁移目录。两个入口不运行规划、自发射或数据库。
+- pnpm run test:prisma8:native:baseline:ddl：八项离线回归，纳入 ready；真实固定候选专项仍独立运行。原包仍缺 119 项注释，状态 DDL_TEXT_MATCHED_COMMENTS_BLOCKED，签名及部署许可否。
+
+### 原生基线独立中文注释自发射候选
+
+- scripts/prisma8-native-baseline-comments.mjs：受控注释文本转换、参数化预/后置检查、官方脚手架追加、干跑输出解析及完整迁移操作与元数据比较；不接触数据库。
+- scripts/prisma8-native-baseline-comment-emission.mjs：独立文件副本、固定 Node 子进程、原件回读、干跑/自发射及 migration check 完整性门禁，失败保留证据。
+- apps/server/prisma8-native-baseline-comments.config.ts：不加载环境或数据库连接，输出到服务端忽略目录，使用已安装固定依赖；原基线与正式生成物不变。
+- pnpm run test:prisma8:native:baseline:comments：十项纯离线逻辑测试（含 E-146 脚手架语法定位回归），纳入 ready。pnpm run db:prisma8:native:baseline:comments:emit --confirm-offline-comments：明确确认后才运行真实离线自发射，不纳入 ready；成功仍仅 COMMENTS_EMITTED_REVIEW_REQUIRED。
+
+### 独立原生中文注释候选部署前离线复验
+
+- scripts/prisma8-native-baseline-candidate.mjs：固定已验收迁移标识与独立配置字节指纹，十四文件精确树、完整源码/操作/快照及历史成功证据比较、确定性证据清单与指纹。
+- scripts/prisma8-native-baseline-comment-emission.mjs 的 runCandidateReview：仅复验已有候选，固定已安装 RC 的 dry-run 与 migration check，逐阶段复查原件和证据不变，不写新文件或执行数据库命令。
+- pnpm run test:prisma8:native:baseline:candidate：七项离线合成回归，纳入 ready；pnpm run db:prisma8:native:baseline:comments:review：真实独立只读入口，不纳入 ready。输出 CANDIDATE_PREFLIGHT_REVIEW_REQUIRED、签名/部署许可否，真实首次文件指纹待采集。
+
+### 固定候选证据与第三座专用空库只读预检
+
+- scripts/prisma8-native-baseline-accepted-evidence.json：维护者 PR #222 实际十四文件证据清单及指纹，不含生成物正文或凭据。
+- scripts/prisma8-native-baseline-preflight.mjs：固定完整证据、第三座专用库显式 URL 与连接参数、只读事务及 23 类目录/会话检查，回滚关闭和脱敏诊断。
+- scripts/prisma8-native-baseline-comment-emission.mjs：候选复验前固定证据比较，requireLockedCandidateEvidence 用于数据库预检结束后的文件再核对。
+- pnpm run test:prisma8:native:baseline:preflight：十项离线合成测试（含 E-147/E-148 字符码及脱敏诊断回归），纳入 ready；pnpm run db:prisma8:native:baseline:preflight --confirm-adui-scada-fresh-prisma8-native：只读真实入口，不纳入 ready，须单独设置专用环境变量 SCADA_PRISMA8_NATIVE_BASELINE_DATABASE_URL。输出 NATIVE_EMPTY_PREFLIGHT_REVIEW_REQUIRED；不创建库、不写数据库、不签名或部署。
+
+### 原生基线独立迁移入口
+
+- `apps/server/prisma8-native-baseline-migrate.config.ts`：第三座专用库固定配置，独立于原离线配置。
+- `apps/server/prisma8-native-baseline-migrate.mjs`：原件与空库复验、官方在线路径及独立应用包装。
+- `scripts/prisma8-native-baseline-migrate.mjs` / `.cases.mjs`：固定参数、机器响应、唯一迁移边和标记检查及离线回归。
+
+### 原生基线迁移失败恢复检查
+
+- `scripts/prisma8-native-baseline-recovery.mjs`：再次写入冻结门禁、固定进程/官方/SQLSTATE 诊断、第三座库只读目录及 marker/ledger 匹配统计。
+- `scripts/prisma8-native-baseline-recovery.cases.mjs` / `pnpm run test:prisma8:native:baseline:recovery`：六项模拟回归；真实 PostgreSQL 与固定 RC 元数据待验证。
+- `pnpm run db:prisma8:native:baseline:migrate --inspect-adui-scada-fresh-prisma8-native-state`：仅恢复只读入口，不启动官方迁移，不清理数据库，原有迁移确认暂时拒绝。
+
+### 原生基线恢复评审后的单次诊断执行
+
+- `scripts/prisma8-native-baseline-retry.mjs` / `.cases.mjs`：固定一次性确认、独占尝试记录及官方直接错误封装识别，五项独立回归。
+- `scripts/prisma8-native-baseline-recovery.mjs` / `.cases.mjs`：保留旧确认冻结与只读状态检查，补充直接错误封装回归；`test:prisma8:native:baseline:recovery` 合计十二项。
+- `pnpm run db:prisma8:native:baseline:migrate --confirm-adui-scada-fresh-prisma8-native-retry-once`：仅维护者人工确认后使用，原预检和候选保护不变，禁止重复调用及清理尝试记录。
+
+### 真实单次恢复后的严格结构只读对照
+
+- `apps/server/prisma8-native-baseline-migrate.mjs` / `scripts/prisma8-native-baseline-recovery.mjs`：原写入确认与单次恢复确认全部冻结，不依赖尝试记录是否存在，既有只读恢复入口保持可用。
+- `scripts/prisma8-cli.mjs` / `.cases.mjs`：新增固定严格结构只读映射；沿用本机 adui_scada_test URL 白名单，不允许第三座专用库或附加参数。
+- `pnpm run db:prisma8:native:schema:verify:strict`：官方 schema-only + strict + JSON，只用于本机控制组差异调查，真实 RC 结构校验结果待验收。原宽容入口不变。
+
+### 固定候选执行检查离线评审
+
+- `scripts/prisma8-native-baseline-execution-review.mjs` / `.cases.mjs`：结构检查条件提取及四项模拟回归；仅统计注释检查覆盖。
+- `apps/server/prisma8-native-baseline-execution-review.mjs`：固定 RC、原包及十四文件门禁，读取并复核 ops.json，不启动任何 CLI 或数据库连接。
+- `pnpm run test:prisma8:native:baseline:execution`：定向测试；`pnpm run db:prisma8:native:baseline:execution:review`：离线 JSON 证据入口，不加入自动迁移或自动部署流程。
+
+### 固定迁移目标直接结构对照
+
+- `scripts/prisma8-native-direct-schema-review.mjs` / `.cases.mjs`：固定历史验收库连接、公开直接校验顺序、目标及结果验证、脱敏路径、关闭与证据复核保护和七项模拟回归。
+- `apps/server/prisma8-native-direct-schema-review.mjs`：复用固定证据门禁、核对快照与根契约，动态装载官方控制入口；只允许历史验收库两种只读验证。
+- `pnpm run test:prisma8:native:baseline:direct-schema`：纯模拟定向测试，加入 ready；`pnpm run db:prisma8:native:baseline:direct-schema:review`：单独执行的真实只读专项，不加入 ready。
+
+### 原生迁移结构失败离线诊断
+
+- `scripts/prisma8-native-schema-failure-review.mjs` / `.cases.mjs`：唯一错误封装、差异类别及路径脱敏的离线解析，七项模拟回归。
+- `scripts/prisma8-native-direct-schema-review.mjs`：导出既有 `allowedPaths`，复用契约路径白名单，不改变原有直接验证。
+- `apps/server/prisma8-native-schema-failure-review.mjs`：固定候选证据、标准输入限制及报告入口，不连接数据库。
+- `pnpm run test:prisma8:native:baseline:schema-failure`：纯离线测试，加入 ready；`pnpm run db:prisma8:native:baseline:schema-failure:review`：已有机器输出离线解析，不加入 ready。
+
+## 2026-11-26 · 第四座独立实例复现入口
+
+- `scripts/prisma8-native-isolated-repro.mjs`：固定第四座专用连接、Docker 镜像及资源边界、集群身份、一次性记录、两路脱敏差异提取与原始捕获文本加密保存。
+- `scripts/prisma8-native-baseline-preflight.mjs`：内部共享二十三类只读检查，新增固定第四座角色/库名/170011/集群标识分支；第三座公开入口及连接白名单保持不变。
+- `apps/server/prisma8-native-repro.config.ts`：只接受第四座专用连接，消费独立十四文件副本。
+- `apps/server/prisma8-native-isolated-repro.mjs`：官方离线复验、独立候选、容器和 TCP 集群身份核验、唯一在线预览、再次预检、一次性记录和固定迁移调用；结果仅为取证评审。
+- `pnpm run test:prisma8:native:baseline:repro`：八项离线测试，纳入 ready；原空库专项扩至十二项。
+- `pnpm run db:prisma8:native:baseline:repro --confirm-adui-scada-fresh-prisma8-repro-once`：已单独授权的第四座本机单次实验，专用环境变量 SCADA_PRISMA8_NATIVE_REPRO_PASSWORD，真实入口不纳入 ready，不创建/重置数据库，不重复运行。
+
+### 2026-11-26 · CHECK 表达式修复离线入口
+
+- `scripts/prisma8-native-check-repair.mjs`：两项真实失败谓词的精确 PSL 属性替换；严格比较新官方契约与原契约，除两项 expression 和新 storageHash 外拒绝任何差异。
+- `scripts/prisma8-native-check-repair.cases.mjs`：七项离线回归，纳入 ready。
+- `apps/server/prisma8-native-check-repair.config.ts`：不含数据库连接的固定离线配置，独立输出根目录 .artifacts/prisma8-native-check-repair。
+- `apps/server/prisma8-native-check-repair.mjs`：复核原包、十四文件指纹、正式生成物、历史八迁移及 119 项历史注释，固定 RC 的 contract emit，检查新契约声明哈希与官方静态装载；禁止覆盖、签名、部署或迁移。
+- `pnpm run test:prisma8:native:baseline:check-repair`：离线回归；`pnpm run db:prisma8:native:baseline:check-repair --confirm-offline-check-repair`：独立发射，不连接数据库，不纳入 ready 的实际发射。
+- 第四座原复现入口和专用 config 均已新增无条件写入冻结；原凭据校验、加密证据格式与诊断解析保留供历史审查。原八项测试外新增冻结回归一项。
+
+### 2026-11-26 · CHECK 修复完整离线迁移包
+
+- `scripts/prisma8-native-check-repair-package.mjs`：固定新契约三文件指纹、两项结构谓词严格差异及新包证据指纹；八项回归，纳入 ready。
+- `scripts/prisma8-native-baseline.mjs`：提取共享离线规划产物检查，保留旧入口固定目标与名称；新入口明确传入固定修复目标。
+- `apps/server/prisma8-native-check-repair-plan.config.ts`、`apps/server/prisma8-native-check-repair-complete.config.ts`：两份无数据库连接配置，独立生成目录 plan 与 complete，配置原文指纹受控。
+- `apps/server/prisma8-native-check-repair-package.mjs`：原件和第四座副本复核、固定 RC 空起点规划、46 项 DDL、119 项注释、165 项操作官方干跑/自发射、迁移完整性检查，24 文件证据报告；不访问数据库，不改写旧候选。
+- `pnpm run test:prisma8:native:baseline:check-repair-package`：纯离线回归；`pnpm run db:prisma8:native:baseline:check-repair-package --confirm-offline-check-repair-package`：真实离线生成，独立授权，不加入 ready 实际发射。
+- `apps/server/.artifacts/prisma8-native-check-repair-package`：精确生成物排除，仍检查相邻目录和自有源码。四座数据库冻结、正式 Prisma 7 保持不变。
+
+### 2026-11-26 · 固定 CHECK 修复迁移包复验
+
+- `scripts/prisma8-native-check-repair-package-accepted-evidence.json`：维护者真实报告的 24 文件及两份配置固定证据。
+- `scripts/prisma8-native-check-repair-package-review.mjs`：固定清单和原始字节门禁、阶段复核与封闭官方命令序列。
+- `scripts/prisma8-native-check-repair-package-review.cases.mjs`：十项离线回归，纳入 ready。
+- `apps/server/prisma8-native-check-repair-package-review.mjs`：复用既有规划、DDL、注释、执行检查语义，重新官方干跑与完整性校验。
+- `apps/server/prisma8-native-check-repair-package.mjs`：新增明确的已有包复验模式，原生成确认与禁止覆盖保持不变。
+- `pnpm run db:prisma8:native:baseline:check-repair-package:review`：只在原验收工作区复验固定产物，不纳入 ready 的真实官方执行；无数据库访问。
+
+### 2026-11-26 · 固定 CHECK 往返离线计划
+
+- `scripts/prisma8-native-check-roundtrip.mjs`：固定两项谓词的三阶段计划、精确元数据及输入结果判定，未认证观察不得宣称真实往返。
+- `scripts/prisma8-native-check-roundtrip.cases.mjs`：八项纯离线回归，纳入 ready。
+- `apps/server/prisma8-native-check-repair-package.mjs`：新增独立 `--plan-check-roundtrip` 模式，复用完整官方离线复验与固定证据门禁，不改变原生成及复验分支，不连接数据库。
+- `pnpm run db:prisma8:native:baseline:check-roundtrip:plan`：原工作区已有包的只读计划输出，实际数据库执行与观察采集尚未实现或授权。
+
+### 2026-11-26 · 固定 CHECK 往返事务模拟与隔离边界
+
+- `scripts/prisma8-native-check-roundtrip-execution.mjs`：真实验收计划指纹复算、模拟目标边界和回滚式事务协议；无真实连接入口。
+- `scripts/prisma8-native-check-roundtrip-execution.cases.mjs`：十二项离线模拟回归，纳入 ready。
+- `apps/server/prisma8-native-check-repair-package.mjs`：仅为既有往返计划分支新增固定指纹门禁，不改变官方修复包生成及完整复验入口。
+- `pnpm run test:prisma8:native:baseline:check-roundtrip-execution`：纯模拟，无数据库访问。
+
+### 2026-11-26 · 第五座创建前宿主机只读预检
+
+- `scripts/prisma8-native-check-roundtrip-host.mjs`：固定本机 Docker 端点、镜像、资源及 Windows TCP 记录检查；失败停止，报告不授予创建许可。
+- `scripts/prisma8-native-check-roundtrip-host.cases.mjs`：八项模拟子进程回归，`pnpm run test:prisma8:native:baseline:check-roundtrip-host` 纳入 ready。
+- `pnpm run db:prisma8:native:baseline:check-roundtrip:host-preflight`：只读宿主机实际入口，不纳入 ready，不连接数据库、不创建实例或保留端口。
+
+### 2026-11-26 · 第五座创建前冻结库目录只读采集
+
+- `scripts/prisma8-native-check-roundtrip-host.mjs`：提取内部已核验宿主机调用上下文，原宿主机只读报告不变；单独确认后才调用固定目录采集核心。
+- `scripts/prisma8-native-check-roundtrip-reference.mjs`：受控容器身份、两个只读系统目录、四库排序规则及版本核验，不创建资源、不读取业务表、不输出原始标识。
+- `scripts/prisma8-native-check-roundtrip-reference-entry.mjs`：独立真实只读入口，要求单独确认参数；失败固定脱敏诊断。
+- `scripts/prisma8-native-check-roundtrip-reference.cases.mjs`：七项注入子进程回归，`pnpm run test:prisma8:native:baseline:check-roundtrip-reference` 纳入 ready；`pnpm run db:prisma8:native:baseline:check-roundtrip:reference-preflight --confirm-frozen-catalog-readonly` 真实入口不纳入 ready。
+
+### 2026-11-27 · 冻结库排序规则报告修正
+
+- `scripts/prisma8-native-check-roundtrip-reference.mjs`：明确区分版本 MATCHED 与 UNAVAILABLE；增加固定镜像 ID、挂载目标 JSON、指定运行环境路径的 docker diff 观察，完整运行时身份认证保持 false。
+- `scripts/prisma8-native-check-roundtrip-reference.cases.mjs`：现为十二项注入子进程回归，原测试入口与 ready 注册不变；真实入口及确认参数不变，不新增依赖。
+
+### 2026-11-27 · 第五座待审批创建契约
+
+- `scripts/prisma8-native-check-roundtrip-creation.mjs`：固定参考报告、待审批资源与初始化契约、独立创建计划指纹及纯请求匹配器，不授予实际许可。
+- `scripts/prisma8-native-check-roundtrip-creation-entry.mjs`：复用既有四库只读采集的真实入口，仅输出待审批计划；确认参数沿用冻结库只读确认。
+- `scripts/prisma8-native-check-roundtrip-creation.cases.mjs`：八项离线回归，`pnpm run test:prisma8:native:baseline:check-roundtrip-creation` 纳入 ready；`pnpm run db:prisma8:native:baseline:check-roundtrip:creation-plan --confirm-frozen-catalog-readonly` 不纳入 ready，不创建资源。
+
+### 2026-11-27 · 第五座停止态资源创建执行器
+
+- `scripts/prisma8-native-check-roundtrip-create-stopped.mjs`：固定已验收创建指纹、专用凭据白名单、同一端点重新只读预检、工作区独占尝试登记、专用卷/网络/停止态容器创建及归属复验；不启动、不清理、不重试。真实 `db:prisma8:native:baseline:check-roundtrip:create-stopped` 不纳入 ready，须单独授权。
+- `scripts/prisma8-native-check-roundtrip-create-stopped.cases.mjs`：八项注入子进程及真实临时目录回归，`test:prisma8:native:baseline:check-roundtrip-create-stopped` 纳入 ready。
+- `scripts/prisma8-native-check-roundtrip-host.mjs`：新增只读上下文接口返回原已核验端点与报告，原宿主机和参考目录入口的公开报告不变。
+- `.artifacts/prisma8-native-check-roundtrip-creation/attempt.json` 与 `result.json`：真实创建时生成的本地保留记录，已由既有 `.artifacts/` 忽略规则覆盖，不含凭据。
+
+## 2026-11-27 · 原生全新安装
+
+- `apps/server/prisma/contract.prisma`：Git 原生 PSL 全新契约，保留已验收业务约束。
+- `apps/server/prisma/initial-comments.sql`：一百一十九条固定中文注释，不含历史迁移重放。
+- `apps/server/prisma8-fresh.config.ts`：独立配置，生成产物位于根目录 .artifacts/prisma8-fresh。
+- `apps/server/prisma8-fresh-install.mjs`：官方发射、固定本机空库身份核验、只读规划、显式首次初始化、注释与严格验证。
+- `scripts/prisma8-fresh-install.mjs`、`scripts/prisma8-fresh-install.cases.mjs`：连接、契约与计划边界、诊断脱敏及离线回归。
+- `scripts/prisma8-native-baseline-preflight.mjs`：复用二十三类目录只读检查，新增全新业务库集群标识与 PostgreSQL 19 实际版本核验。
+- `scripts/docker-stack.mjs`：新增仅基础设施启动模式，根 docker:up 使用该模式，正式应用 Provider 尚未切换。
+
+### 全新原生运行时评审
+
+- `scripts/prisma8-native-runtime-review.mjs`：保留历史候选门禁，新增全新存储标识及原生生成物的服务端内存类型评审。
+- `scripts/prisma8-fresh-runtime-probe.mjs`、`scripts/prisma8-fresh-runtime-probe.cases.mjs`：同一调用方连接的只读 ORM 探针、前后身份复核及失败脱敏关闭回归。
+- `apps/server/prisma8-fresh-install.mjs`：新增独立只读 runtime-review 模式，复用严格结构及注释核验，不触发首次写入分支；正式 DatabaseModule 不变。
+- `pnpm run db:prisma8:fresh:runtime:review`：实际原生契约类型与已初始化本机业务库的只读运行时验收，不属于自动 ready。
+
+### 原生 NestJS 数据库提供方
+
+- `apps/server/prisma8-runtime.config.ts`：固定原生 PSL 离线生成路径，不接受连接。
+- `apps/server/src/database/prisma8-runtime-boundary.ts`：本机 URL、实际标记和生命周期硬门禁。
+- `apps/server/src/database/prisma8.service.ts` 与 `prisma8-database.module.ts`：原生类型客户端、共享连接池、Nest 生命周期，尚未挂载正式业务模块。
+- `apps/server/prisma8-provider-smoke.mjs`：使用编译后的独立模块完成真实只读装配烟测。
+- `scripts/prisma8-provider.cases.mjs`：八项边界与生命周期专项，纳入 test:prisma8:fresh。
+- `pnpm run db:prisma8:fresh:runtime:generate`：离线生成原生运行时契约，服务端 db:generate 同步生成两代客户端。
+- `pnpm run db:prisma8:fresh:provider:smoke`：构建后执行的真实本机只读烟测，不纳入自动 ready 的真实连接阶段。
+
+### 原生身份与工程 ACL 查询仓储
+
+- `apps/server/src/auth/authorization-read-store.ts`：共同只读查询端口、输入与可信主体保护。
+- `apps/server/src/auth/prisma7-authorization-read-store.ts`：旧正式模块显式过渡实现。
+- `apps/server/src/auth/prisma8-authorization-read-store.ts`、`prisma8-authorization.module.ts`：新原生仓储和互斥装配，复用唯一原生 Provider。
+- `apps/server/src/database/prisma8-read-transaction.ts`：同一事务内前后复核身份、标记、隔离与只读模式。
+- `apps/server/src/auth/oidc-callback.service.ts`、`scada-project.guard.ts`：只依赖统一读仓储端口；身份模块显式导出跨模块注入令牌。
+- `scripts/prisma8-authorization-read.cases.mjs`、`apps/server/src/auth/prisma8-authorization-read-store.spec.ts`：边界及查询回归。
+- `apps/server/prisma8-provider-smoke.mjs`：真实 Nest 原生查询与 Guard 拒绝扩展烟测，不改变原有命令或初始化分支。
+
+### 原生身份事务接入候选
+
+- `apps/server/src/auth/prisma8-auth-transaction-port.ts`、`prisma8-session-operations.ts`、`prisma8-oidc-login-operations.ts`：共享原生会话和 OIDC 操作逻辑，历史隔离候选仍独立校验目标。
+- `apps/server/src/auth/prisma8-runtime-identity.service.ts`、`prisma8-identity.module.ts`：新原生身份服务及独立 Nest 装配，不挂正式 HTTP 路由。
+- `apps/server/src/database/prisma8-read-transaction.ts`：原生读事务与显式可写事务边界；`prisma8.service.ts` 提供共享运行时入口。
+- `apps/server/prisma8-provider-smoke.mjs`、`apps/server/src/auth/prisma8-runtime-identity.service.spec.ts`：原生身份只读烟测与事务模拟回归。
+
+### 原生工程查询候选
+
+- `apps/server/src/database/prisma8-text-transaction.ts`：两代契约独立适配的参数化文本查询与影响行数，支持 BigInt；原身份端口转发并保持原异常语义。
+- `apps/server/src/projects/prisma8-project-query-store.ts`：共享五项查询业务操作，历史候选原隔离门禁和构造签名保持。
+- `apps/server/src/projects/prisma8-runtime-project-query-store.ts`、`prisma8-project-query.module.ts`：原生业务库查询及独立 Nest 装配；四项共享锁查询在严格只读配置提前拒绝。
+- `apps/server/src/projects/prisma8-runtime-project-query-store.spec.ts`、`apps/server/src/database/database.module.spec.ts`：十项查询回归及一项原生模块隔离断言；既有只读烟测新增列表与锁模式拒绝。
+
+### 全新原生工程持久化
+
+- `apps/server/src/projects/prisma8-runtime-project-version-store.ts`：当前原生工程读写仓储；继承五项原生查询，新增创建和 CAS 追加。
+- `apps/server/src/projects/prisma8-project-persistence.module.ts`：原生工程读写统一装配，取代独立查询模块。
+- `apps/server/src/projects/prisma8-runtime-project-version-store.spec.ts`：十一项原生写事务模拟回归。
+- `apps/server/prisma8-provider-smoke.mjs`：原生工程读写模块装配及严格只读写入拒绝。
+
+### 全新原生发布仓储
+
+- `apps/server/src/projects/prisma8-runtime-project-release-store.ts`：原生当前发布读取、发布及内部回滚，固定安全拒绝、参数化 SQL、独立 ACL、幂等及指针 CAS。
+- `apps/server/src/projects/prisma8-runtime-project-release-store.spec.ts`：15 项原生模拟事务回归。
+- `apps/server/src/projects/prisma8-project-persistence.module.ts`：共享原生版本与发布仓储装配。
+- `apps/server/prisma8-provider-smoke.mjs`：新增当前发布锁读取、发布及回滚严格只读拒绝核验。
+
+### 正式原生 HTTP 应用装配
+
+- `apps/server/src/app.module.ts`：OIDC 启用根模块经现有 ProjectApiModule 统一使用原生业务仓储；默认应用不注册数据库。
+- `apps/server/src/auth/scada-identity.module.ts`：正式身份 Controller、Guard、审计与原生身份模块重新导出。
+- `apps/server/src/projects/project-persistence.module.ts`：正式工程令牌引用原生版本及发布仓储的同一实例。
+- `apps/server/src/auth/prisma8-runtime-identity.service.ts`：正式可写模式恢复定时清理，严格只读模式禁用调度。
+- `apps/server/test/oidc-module-bootstrap.e2e-spec.ts`：实际根模块的内存事务 HTTP 验收及唯一提供方检查。
+- `apps/server/prisma8-provider-smoke.mjs`：正式根模块的真实 PostgreSQL 严格只读装配及关闭验证。
+
+### 原生 Docker 启动与容器探针
+
+- `scripts/docker-stack.mjs`：Windows 本机 Docker 上下文保护、固定启动顺序、严格库验证、标准输入烟测。
+- `scripts/docker-stack.cases.mjs`：18 项 Docker 启动与部署安全配置回归。
+- `apps/server/container-prisma8-smoke.mjs`：容器内部复用正式原生只读探针及双端 HTTP/SSE 代理核验。
+- `apps/server/prisma8-provider-smoke.mjs`：宿主/容器共享只读根模块验收，容器 transport 独立受限。
+- `apps/server/src/database/prisma8-runtime-boundary.ts`：容器只读 transport 必须绑定固定 postgres:5432 及已核验集群；默认宿主白名单不变。
+- `deploy/docker/README.md`：当前原生安装、启动、访问与验收说明。
+
+### 双端 Docker HTTPS 候选
+
+- `deploy/docker/compose.yaml`、`deploy/docker/nginx.conf`、`deploy/docker/Dockerfile.web`：共享 HTTP/HTTPS 双监听、回环发布和叶证书只读挂载。
+- `scripts/docker-web-https-smoke.mjs`：宿主严格 TLS 只读探针、六条固定 GET 路径、SSE 缓存策略与连接清理、脱敏机器标志。
+- `scripts/docker-stack.mjs`、`scripts/docker-stack.cases.mjs`：端口冲突验证、宿主探针门禁及 22 项启动/部署安全回归定义。
+- `.env.example`、`scripts/check-env-config.mjs`：双端 HTTPS 端口配置与旧根环境文件的缺省值兼容。
+
+### Docker Keycloak 可信 Discovery/JWKS 只读候选
+
+- `apps/server/container-oidc-discovery.mjs`：两种固定网络视角、公开 Issuer 与严格 TLS/IP 身份、有限 JSON、元数据/RS256 公钥校验、固定脱敏机器结果；仅按显式入口执行。
+- `scripts/docker-oidc-probe.mjs`：复用本机公开 CA、标准输入、宿主/容器报告及公钥集合一致性；固定阶段错误诊断。
+- `scripts/docker-stack.mjs`：新增受控只读 oidc 模式，保持原有启动及数据库验证流程；`deploy/docker/Dockerfile.server` 仅复制独立探针。
+- `scripts/docker-oidc-discovery.cases.mjs` 10 项、原 `scripts/docker-stack.cases.mjs` 25 项，通过现有 test:docker 纳入 ready；真实 docker:oidc:probe 仅手工执行。
+
+### 正式 OIDC Docker 传输候选
+
+- `apps/server/src/auth/docker-oidc-transport.ts`：固定 Keycloak 内部 HTTPS 请求、公开 Host 与 IP 证书身份、仅授权码 Basic POST、有限 JSON、取消和错误脱敏；不实现 OIDC 协议本身。
+- `apps/server/src/config/oidc-startup.config.ts` / `apps/server/src/auth/oidc-provider-discovery.service.ts`：可选受信 CA 注入、固定元数据端点、SDK 显式 JWS 签名验证；环境解析及 Docker 启用开关保持原状。
+- `apps/server/container-oidc-discovery.mjs` / `scripts/docker-oidc-probe.mjs`：容器显式验收复用编译后正式 Discovery 服务，要求 formalClientVerified，宿主独立比较公钥集合。
+- `scripts/docker-oidc-transport.cases.mjs`：六项离线传输测试进入 test:docker；`apps/server/src/auth/oidc-provider-discovery.service.spec.ts` 增加两项正式配置/签名测试。
+
+### Docker 常驻原生只读数据库候选
+
+- `apps/server/src/database/docker-readonly-config.ts`：固定显式容器模式、三字段绑定解析与固定容器只读 URL。
+- `scripts/docker-runtime-binding.mjs`：宿主严格预检后建立独立本地文件，既有文件只核对不覆盖；`scripts/docker-runtime-binding.cases.mjs` 七项离线测试。
+- `apps/server/src/app.module.ts`、`apps/server/src/main.ts`、`apps/server/src/database/prisma8-database.module.ts`：专用常驻只读根模块，正式 Prisma8Service 唯一装配，原默认与 OIDC 根模块不变。
+- `apps/server/src/health/docker-database-readiness.controller.ts`：容器自身回环 GET /health/database，固定只读响应或 503；`apps/server/test/docker-readonly.e2e-spec.ts` 五项 HTTP 回归。
+- `deploy/docker/compose.yaml`、`scripts/docker-stack.mjs`、`apps/server/container-prisma8-smoke.mjs`：单文件只读挂载、常驻数据库健康探针、报告硬门禁和双端公开接口拒绝。既有独立烟测保留。
+
+### 容器原生临时事务探针候选
+
+- `apps/server/src/database/docker-native-transaction-probe.ts`：单独确认参数、同一后端临时表提交/回滚回读及清理，禁止只读连接、后端漂移、影响行数异常和伪回滚成功。
+- `apps/server/src/database/docker-readonly-config.ts`、`prisma8-runtime-boundary.ts`、`prisma8.service.ts`：新增仅独立探针使用的 docker-transaction-probe transport，复用固定库、角色、绑定及集群门禁，单连接池；原常驻模块装配不变。
+- `apps/server/container-native-transaction-probe.mjs`、`deploy/docker/Dockerfile.server`、`scripts/docker-stack.mjs`：显式一次执行，严格数据库前置验证，标准输入绑定复核，固定脱敏报告及关闭。
+- `scripts/docker-native-transaction-probe.cases.mjs`、`scripts/docker-stack.cases.mjs`：八项探针和三项宿主编排离线新增回归；真实执行不进入默认启动和 ready。
+
+### Docker 原生业务角色只读核查候选（PR #257）
+
+- `scripts/docker-db-role-review.mjs`：固定两库目录查询、只读事务、前后身份与集群复核、共享角色权限摘要、12 个业务表矩阵、脱敏及失败关闭。
+- `scripts/docker-db-role-review.cases.mjs`：8 项 Node 离线专项，覆盖共享身份拒绝准入、权限与标记缺失、连接/后置漂移/关闭失败及脱敏。
+- `apps/server/prisma8-fresh-install.mjs`、`scripts/prisma8-fresh-install.mjs`：新增独立 `--role-review`，复用现有严格核验及固定回环连接，前后核对 Docker 集群与旧容器拒绝；`package.json` 提供 `docker:db:role:review`，`test:docker` 只纳入离线用例。
+
+### Docker 独立运行角色准备预览候选（B1）
+
+- `scripts/docker-db-role-bootstrap-plan.mjs`：固定真实目录基线及 8 条 SQL 预览纯函数，不执行 SQL；`scripts/docker-db-role-bootstrap-plan.cases.mjs`：5 项离线测试。
+- `apps/server/prisma8-fresh-install.mjs`、`scripts/prisma8-fresh-install.mjs`：新增 `--role-plan`，复用已验收的双库只读核查；`package.json` 提供 `docker:db:role:plan`，只将离线测试纳入 `test:docker`。实际入口不进入默认启动或 ready。
+- [角色准备预览与权限矩阵](plans/docker-native-role-bootstrap-plan.md)：B1 边界、当前原生仓储权限、锁与 Keycloak 所有权阻塞。
+
+### Docker 独立运行角色事务候选（B2）
+
+- `scripts/docker-db-role-bootstrap.mjs`：固定 SQL 事务演练、独立确认提交及只读状态核查，事务内角色属性/精确 ACL/有效权限/启动读取校验、失败保护。
+- `scripts/docker-db-role-bootstrap.cases.mjs`：8 项 Node 离线事务测试；`scripts/docker-db-role-review.mjs` 抽取同一业务事务目录核验，并在既有用例增加两项事务边界测试。
+- `apps/server/prisma8-fresh-install.mjs`、`scripts/prisma8-fresh-install.mjs`：独立确认和只读状态入口，复用严格原生契约及双库目录，后置独立复验；`package.json` 与 `scripts/check-env-config.mjs` 约束不得进入常驻启动及 ready。
+- [角色准备预览与事务门禁](plans/docker-native-role-bootstrap-plan.md)：执行边界、回滚演练及正式提交审批。
+
+### B3 全集群权限与跨库隔离
+
+- `scripts/docker-db-role-isolation.mjs` 与 `scripts/docker-db-role-isolation.cases.mjs`：六类固定只读目录、完整矩阵与四项独立回归，B2 事务集成另三项；`docker:db:role:isolation:inspect` 仅独立执行。
+- `scripts/docker-db-role-isolation-plan.mjs` 与 `scripts/docker-db-role-isolation-plan.cases.mjs`：固定已验收 PG19.0 全目录基线、分组只读变更预览和五项离线测试，`docker:db:role:isolation:plan` 复用原只读入口，所有写入许可保持 false。
+
+### 2026-11-28 · B3.2 实机验收及剩余 MVP 累计开发
+
+维护者于 d3a7429779c5735e64c645e764017ffa7fc047b2 验收：Docker 98/98、Prisma 8 全新专项 29/29（合计 127/127），Vite+ 525 格式/364 受检零警告错误，中文 390、Markdown 99、环境及 LF 和 git diff --check 通过；格式化提交 e04775bcfa559b7d51001c9bb19c6ce319aa4690 已推送。真实 PG19.0 隔离预览 5 库/19 角色/25 ACL/95 有效权限，拟移除 8 项 PUBLIC ACL 并保留 17 项直接 ACL，指纹 0d0ead9db7e280d0d6e66464f36d392212206d71f3bdf5f57f05dbea55b45e37，rolesPrepared=true、rolledBack=true、databaseWritten=false、changeAllowed=false、isolationPassed=false；OIDC 只读和七服务回归退出 0。PR #261 经明确授权 Squash 合入 d8363fb476ee08521e1c9fb107ecd1088914ae2b。
+
+维护者要求剩余 B3.3/B4/C/D/E/F 在累计分支开发并集中验收，不取消真实目录、授权、登录及服务切换的独立安全门禁。当前累计分支先实现 B3.3 候选：复用同一固定事务锁与原计划指纹，完整前后状态分别严格验证，五条固定 REVOKE，回滚演练及独立提交参数，提交后官方严格结构、注释、双库目录与独立只读状态复核。不改变角色 LOGIN、业务行、服务身份或发布门禁；未连接数据库，未实测 Windows 全链。B4 正式业务最小权限/行锁及 Keycloak 全对象所有权、C 正式运行连接、D 真登录、E 双端业务互通、F 完整验收仍待实现或实际验证。新增 mvp:verify:baseline 仅集中既有质量链与真实只读基线，不得作为 MVP 完成证据。
+
+### B4 双库对象清单只读候选
+
+新增 `pnpm run docker:db:role:object-review`。首先通过原生严格契约、注释、双库与 B3 完整状态核查，再分别以固定管理角色及 REPEATABLE READ READ ONLY 事务读取两库对象目录。核对 Schema、关系、显式列 ACL、例程、类型、默认 ACL、扩展、策略、事件触发器、外部服务/包装器、发布定义以及当前数据库共享角色依赖。对象名称与 ACL 仅在本地用于稳定 SHA-256 证据；报告输出分类数量、所有者类别、未知所有者及角色依赖数量，不返回原始对象名、函数正文、订阅连接信息、外部服务选项、业务行或凭据。该目录不等于所有可执行权限、完整所有权转移方案或行锁最小权限评审；仍需要核对实际 Keycloak 版本全部对象类型及 Schema 管理需求。缺失、重复或未知目录形状失败，角色或集群漂移拒绝结果。前后 B3 计划指纹和隔离状态必须一致。B4 正式授权、所有权转移、C 正式模式和 D/E 真联调仍未实现，不自动授予 UPDATE、GRANT ALL 或切换服务。
+
+集中基线命令 `pnpm run mvp:verify:baseline` 串联现有完整 ready、严格数据库状态、上述双库对象评审、现有 OIDC 只读探针及七服务状态；只用于集中质量链和真实只读基线，不执行隔离、所有权变更、LOGIN 或业务写入。新增隔离前后投影/事务/故障测试、参数确认测试及对象目录离线回归尚未运行完整项目工具链；不登记为通过。
+
+### B4 共享依赖范围修正
+
+依据 PostgreSQL 19 官方 `pg_shdepend` 定义，该目录是全集群共享目录，`dbid=0` 表示共享对象，非零 `dbid` 指向对象所属数据库；依赖类型至少区分 OWNER、ACL、INITACL 和 POLICY。此前候选只筛选当前数据库 `dbid`，会漏掉同一集群其他数据库及共享对象的依赖。现改为按固定四个角色 OID 汇总全集群所有依赖，记录数据库范围分类、对象目录 OID、子对象号和依赖类型，原始 OID 仅用于指纹，不回显。新增当前库、其他库、集群共享及 INITACL 回归，并拒绝数据库 OID 与范围标签矛盾。该修正仍是只读审计，不执行任何角色变更或 ACL 授权。
+
+### B4 全集群共享依赖复核补充
+
+已将 `pg_shdepend` 读取从当前数据库改为全集群共享目录：按固定四个角色过滤，包含 `dbid=0` 的共享对象及其他数据库中的依赖，并按 OWNER、ACL、INITACL、POLICY 等依赖类别与共享/当前库/其他库范围汇总。原始对象 OID 仅进入指纹，不在报告中输出。该目录在 PostgreSQL 19 官方文档中明确为全集群共享目录，且 `dbid` 为零表示共享对象；依赖类型区分所有权、ACL、初始 ACL 和策略引用。参考：[PostgreSQL 19 pg_shdepend](https://www.postgresql.org/docs/19/catalog-pg-shdepend.html)。
+
+- `scripts/docker-db-role-business-acl.mjs`：B4 固定业务列权限矩阵及只读候选，复用 `docker:db:role:object-review` 的 SCADA 事务；`scripts/docker-db-role-business-acl.cases.mjs` 对照原生契约并覆盖最小授权/漂移拒绝。候选不执行 SQL。
+
+### B4 固定行锁例程候选
+
+- `scripts/docker-db-role-lock-routines.mjs`：固定九条锁例程与最小所有者授权文本、独立指纹；不执行任何 SQL。
+- `scripts/docker-db-role-lock-routines.cases.mjs`：五项 Node 离线回归，纳入 `test:docker`。
+- `scripts/docker-db-role-business-acl.mjs`：现有只读预览增加 `lockRoutinePreview`，保留原列权限指纹与未通过的真实准入标志。
+
+### B4 受限写入候选
+
+- `scripts/docker-db-role-restricted-writes.mjs`：原子首版工程初始化及绑定固定本机 Issuer 的零参数有界清理候选、独立指纹；不安装函数或执行写入。
+- `scripts/docker-db-role-restricted-writes.cases.mjs`：五项 Node 离线回归，纳入 `test:docker`。
+- `scripts/docker-db-role-business-acl.mjs`：`restrictedWritePreview`，收敛工程主表直接 INSERT 候选，八项实际权限阻塞保持。
+
+### B4 例程安装前置与未授权角色证据
+
+- `scripts/docker-db-role-b4-preflight.mjs`：16 项固定安装前目录核验、三个角色创建候选、先前置后业务列权限编排、未来可写安装事务授权前三角色九项布尔核验；只读查询，不执行安装。
+- `scripts/docker-db-role-b4-preflight.cases.mjs`：8 项 Node 离线测试，含候选清单精确对照、前置失败阻止业务列授权读取，纳入 `test:docker`。
+- `scripts/docker-db-role-object-review.mjs`：SCADA 只读目录事务调用 `readScadaB4BusinessPreparation`；保留原双库边界、回滚和连接清理。
+
+### B4 安装后例程目录核验
+
+- `scripts/docker-db-role-b4-routine-review.mjs`：基于固定 11 例程构造预期签名、正文、属性与执行权限；仅执行目录 SELECT，后续安装事务调用。
+- `scripts/docker-db-role-b4-routine-review.cases.mjs`：七项 Node 离线回归，纳入 `test:docker`，覆盖真实候选对照、目录漂移及执行 ACL 拒绝。
+
+### B4 安装后角色与表列权限核验
+
+- `scripts/docker-db-role-b4-permission-review.mjs`：`buildScadaB4PermissionExpectations` 复用固定业务/专用所有者候选；`verifyScadaB4InstalledPermissions` 五条 SELECT 核验角色、数据库、直接 ACL 和有效表列权限；`verifyScadaB4InstalledCatalog` 联合现有例程核验，供未来同一受控事务调用。
+- `scripts/docker-db-role-b4-permission-review.cases.mjs`：九项 Node 回归（包含组合门禁），纳入 `test:docker`。
+- `scripts/docker-db-role-business-acl.mjs`：共享 `scadaBusinessGrantCandidates`，保持原 21 条候选与指纹。
+
+### B4 受控安装回滚演练
+
+- `scripts/docker-db-role-b4-rehearsal.mjs`：`buildScadaB4RehearsalPlan`、`runScadaB4RollbackRehearsal`，固定计划、受控依赖、同事务执行和组合目录门禁、回滚及独立基线复核；尚无真实 CLI/宿主适配器。
+- `scripts/docker-db-role-b4-preflight.mjs`：新增 `readScadaB4RehearsalPreparation`，固定可写 SERIALIZABLE 演练前置查询，不改变原只读入口。
+- `scripts/docker-db-role-b4-rehearsal.cases.mjs`：九项 Node 回归，纳入 `test:docker`。
+
+### B4 宿主及同事务适配与 CLI
+
+- `scripts/docker-db-role-b4-host.mjs`：`createScadaB4IsolationReader`、`createScadaB4HostReader` 与 `readScadaB4HostPlan`，复用既有核验器，生成严格只读计划并为原回滚核心提供固定证据。
+- `scripts/docker-db-role-b4-host.cases.mjs`：七项 Node 模拟连接与宿主证据回归，纳入 `test:docker`。
+- `scripts/docker-stack.mjs`：`readDockerOidcPort`、`verifyLocalDockerOidcBoundary`，复用已有本机 Docker OIDC Discovery/JWKS 核验，不启动或修改服务。
+- `scripts/prisma8-fresh-install.mjs`、`apps/server/prisma8-fresh-install.mjs`：新增 B4 白名单与真实宿主适配，根脚本 `docker:db:role:b4:plan`、`docker:db:role:b4:rehearse`；后者必须有独立确认和真实计划指纹，只允许回滚。
+
+### B4 Keycloak 逐对象所有权候选
+
+- `scripts/docker-db-role-keycloak-plan.mjs`：`buildKeycloakOwnershipPlan`、`verifyKeycloakOwnershipProjection`、`readKeycloakOwnershipPreview`，七项强化前置、六类对象图、固定表所有权候选与脱敏指纹；投影比较不连接数据库写事务。
+- `scripts/docker-db-role-keycloak-plan.cases.mjs`：七项 Node 局部回归，纳入 `test:docker`。
+- `scripts/docker-db-role-object-review.mjs`：可选 Keycloak 所有权预览在原 Keycloak 库只读事务中完成；原默认对象评审不变。
+- `scripts/prisma8-fresh-install.mjs`、`apps/server/prisma8-fresh-install.mjs`：新增独立只读参数 `--role-keycloak-plan`，根脚本 `docker:db:role:keycloak:plan`；B3.3 未实际隔离时拒绝，前后仍核对原双库与集群；无演练或正式执行入口。
+
+### B4 Keycloak 所有权前后目录门禁
+
+- `scripts/docker-db-role-keycloak-plan.mjs`：新增 `readKeycloakOwnershipCandidate`、`verifyKeycloakOwnershipBaseline` 与 `verifyKeycloakOwnershipCatalog`，复用原始对象图、固定指纹及两种前置事务模式；四条固定目录查询核对原始/投影状态的共享依赖、直接数据库 ACL 和有效权限，仍无写事务入口。
+- `scripts/docker-db-role-keycloak-plan.cases.mjs`：新增八项 Node 回归，共十五项；原 `test:docker` 注册入口保持不变。
+
+### B4 双库回滚演练及运行角色业务探针
+
+- `scripts/docker-db-role-keycloak-rehearsal.mjs`：`runKeycloakOwnershipRollbackRehearsal`，固定候选、隔离维护证据、事务锁与会话排除、逐表所有权投影、强制回滚与独立复核；`docker-db-role-keycloak-plan.cases.mjs` 扩展至 20 项。
+- `scripts/docker-db-role-b4-runtime-probe.mjs`：`verifyScadaB4RuntimeProbe`，使用合成夹具、角色切换、受限业务操作、精确拒绝及回滚/无残留核验；`docker-db-role-b4-runtime-probe.fixture.mjs` 为测试专用模拟驱动，`docker-db-role-b4-runtime-probe.cases.mjs` 新增四项 Node 测试并注册 `test:docker`。
+- `scripts/docker-db-role-b4-rehearsal.mjs`：组合目录后强制调用业务探针；计划版本 2 与独立 `--confirm-rollback-business-fixtures`，保留 92 条安装目录候选及完整外层回滚。
+- `scripts/prisma8-fresh-install.mjs` / `apps/server/prisma8-fresh-install.mjs`：增加 `docker:db:role:keycloak:rehearse` 严格参数及停止容器核验，SCADA 回滚入口增加独立确认。不执行服务停启或正式安装。
+
+### B4 双库跨阶段目录投影
+
+- `scripts/docker-db-role-b4-phase.mjs`：`buildB4KeycloakDependencyScope`、`verifyB4KeycloakDependencyScope`，严格限定 101 个普通表 OID、固定目标库/角色、共享依赖类型及集群标识。
+- `scripts/docker-db-role-keycloak-plan.mjs`：新增内部只读 `readKeycloakInstalledOwnership`，从已转移的六类对象恢复原候选和确认指纹，沿用原目录与有效权限核验；不输出内部表 OID。
+- `scripts/docker-db-role-b4-permission-review.mjs`：新增 `verifyScadaB4CompletedCatalog`，双库只读投影组合及精确共享依赖；原六查询安装后核验保持严格基线。当前为内部校验器，未接实际宿主或 CLI。
+- `scripts/docker-db-role-b4-rehearsal.mjs`：原连接未确认关闭时不启动独立复核；专项测试扩展。
+- `scripts/docker-db-role-b4-phase.cases.mjs`：三项 Node 独立回归，纳入 test:docker；Keycloak 增三项及 SCADA 回滚增一项组合回归，后两组待真实 Node 复跑。
+
+### B4 原生业务仓储例程接入
+
+- `apps/server/src/database/prisma8-b4-routines.ts`：九条固定行锁例程及原子工程首版查询适配，严格绑定参数、文本列和首版状态，不回退直接表操作。
+- `apps/server/src/auth/prisma8-session-operations.ts`：签发会话改用活动身份共享锁例程。
+- `apps/server/src/projects/prisma8-runtime-project-version-store.ts`：首版例程及同事务快照/审计/初始状态/ACL 回读，追加锁内身份与授权复核。
+- `apps/server/src/projects/prisma8-runtime-project-release-store.ts`：发布读、发布与内部回滚的受保护行锁接入固定例程；安全门禁保持。
+- `scripts/docker-db-role-b4-native-routines.cases.mjs`：五项 Node 模拟事务专项，纳入 test:docker；三组现有原生仓储 Vitest 测试同步更新。
+- OIDC 固定 Issuer 清理、真实宿主及持久化、实际并发与权限验收仍待完成；当前未切换部署身份。
+
+### B4 持久化及集中验收候选
+
+- `apps/server/src/database/prisma8-b4-oidc-cleanup.ts`：固定本机 Issuer 函数体、同语句绑定与零参数清理；`scripts/docker-db-role-restricted-writes.mjs` 共用定义。
+- `scripts/docker-db-role-b4-arguments.mjs`：独立持久化、阶段状态及双连接夹具参数门禁。
+- `scripts/docker-db-role-b4-installed-state.mjs`：双库独立事务、原 B3 隔离指纹恢复、阶段精确目录。
+- `scripts/docker-db-role-b4-rehearsal.mjs` / `scripts/docker-db-role-keycloak-rehearsal.mjs`：保持回滚入口，独立持久化模式与提交后核验。
+- `scripts/docker-db-role-b4-concurrency.mjs`：现有已审阅夹具的身份/授权共享锁与独立排他锁冲突探针，不提交业务数据。
+- `scripts/docker-db-role-keycloak-schema-policy.mjs`：绑定实际维护镜像的 validate/manual 策略候选，不执行迁移。
+- `apps/server/prisma8-fresh-install.mjs`：上述本机宿主入口；`docs/plans/b4-concentrated-acceptance.md` 为集中验收清单和独立审批顺序。当前完整真实验收未完成。
+
+### 2026-11-28 · E-182 控制函数 ACL 候选修复
+
+- `scripts/docker-db-role-b4-preflight.mjs`：固定控制函数 ACL 查询表达式，安装前精确三项（OWNER/PUBLIC/SCADA_RUNTIME），原所有者及授权属性绑定前置证据和指纹。
+- `scripts/docker-db-role-b4-rehearsal.mjs`：计划版本 3，共 93 条固定目录语句；在未授权专用角色核验后首条新增本库固定 PUBLIC EXECUTE 撤销（RESTRICT），旧 S 作废。
+- `scripts/docker-db-role-b4-permission-review.mjs`：安装后精确两项 ACL（OWNER/SCADA_RUNTIME）和原五角色有效权限矩阵；回滚独立原始前置与持久化独立后置保留。真实复验待执行。
+
+### 2026-11-28 · B4.5 专用夹具生命周期
+
+- scripts/docker-db-role-b4-lock-fixture.mjs：固定十二表空基线与九行精确夹具、预检/创建/清理编排、Core 快照端口、本机恢复清单、提交/回滚及独立复验；不新增生产授权。
+- scripts/docker-db-role-b4-lock-fixture.cases.mjs：12 项模拟事务及本机临时文件专项，纳入 test:docker。
+- scripts/docker-db-role-b4-arguments.mjs、apps/server/prisma8-fresh-install.mjs：新增三种严格确认动作，复用双库安装状态与原生宿主边界；真实 Core 从服务端既有工作区依赖加载。真实写入与清理尚待维护者单独验收，不改变原并发探针或安装入口。
+
+### B4.5b-1 独立恢复宿主预检
+
+- `scripts/docker-db-role-b4-restore-host.mjs`：只接受实际完整容器 ID；从 Docker inspect 的真实挂载读取原库与恢复库卷名，核对本机引擎、停机状态、镜像、网络、独立卷及卷独占引用；两次一致性复核，有限脱敏报告，无 SQL 或容器启停。
+- `scripts/docker-db-role-b4-restore-host.cases.mjs`：8 项离线正反向回归，加入根 `test:docker`；根命令 `docker:db:role:b4:restore:host` 单独执行宿主预检，不是数据库准入。
+- `scripts/docker-db-role-b4-restore-host.mjs`：只接受实际完整容器 ID，从 Docker inspect 的真实挂载中读取原库与恢复库卷名，并核验恢复卷独占引用；仅为宿主元数据只读检查，不创建/启动容器或连接数据库。
+
+### B4.5b-1 独立恢复逻辑目录对照
+
+- `scripts/docker-db-role-b4-restore-compare.mjs`：根命令 `docker:db:role:b4:restore:compare`，固定本机引擎、容器身份、Git 提交、宿主指纹及原双库六项指纹，原库只读、独立恢复实例临时启停、两库结构与全局角色导出摘要，有限脱敏差异计数及独立后置复核。原始摘要不一致始终拒绝，不修改数据库或执行导出 SQL。
+- `scripts/docker-db-role-b4-restore-compare.cases.mjs`：新增八项 Node 测试，纳入根 `test:docker`。真实恢复库完整目录及业务授权仍未验收。
+
+### B4.5b-1 定向目录差异证据
+
+- `scripts/docker-db-role-b4-restore-difference.mjs`：固定脱敏行差异描述及只读目录证据查询；识别 pg_dump 对象头、实际 COMMENT ON、角色动作、已知初始化身份、非 pg_ 角色属性及相关计数、pg_control_system() 所有者和 ACL。仅诊断，不改变摘要验收。
+- `scripts/docker-db-role-b4-restore-compare.mjs`：在既有 SCADA 或 Globals 不匹配时追加两侧固定只读查询，保留原三类摘要及停机、宿主、原库后置复核。无自动修复。
+- 两组 `*.cases.mjs` 共 16 项 Node 回归，新增差异测试纳入 `test:docker`。
+
+### B4.5b-1 同名初始化恢复准备
+
+- `scripts/docker-db-role-b4-restore-bootstrap.mjs`：纯函数 `prepareSameBootstrapGlobals`，供后续受控新恢复编排使用；可信源新全局导出按固定历史比较键投影核对完整摘要，实际随机键保留，仅省略唯一已初始化的固定角色 CREATE ROLE；异常失败关闭，无 SQL 执行、文件写入、网络、Docker 或 CLI。
+- `scripts/docker-db-role-b4-restore-bootstrap.cases.mjs`：6 项合成导出 Node 回归，纳入根 `test:docker`。实际目标 bootstrap、宿主、独立事务及恢复编排仍待实现与专项批准。
+
+### B4.5b-1 同名初始化新实例恢复执行
+
+- `scripts/docker-db-role-b4-restore-rebuild.mjs`：根入口 `docker:db:role:b4:restore:rebuild`，明确授权参数、真实 Git/原库/旧恢复宿主及六指纹/三摘要、源模板属性、内存新导出及摘要、随机新容器/卷，目标身份和初始化核验、仅目标恢复写入、定向目录对照、独立停机与后置复核；不复用原/旧资源，不自动重试或删除。
+- `scripts/docker-db-role-b4-restore-rebuild.cases.mjs`：8 项编排模拟回归，注册根 test:docker。既有 `scripts/docker-db-role-b4-restore-host.mjs` 增加仅内部调用的 created/running 阶段核验；原 CLI 仍固定 exited，原指纹算法不变；宿主 cases 增加一项回归。真实 PostgreSQL 与完整权限契约待验收。
+
+### B4.5b-1 初始目录差异只读诊断
+
+- `scripts/docker-db-role-b4-restore-initial-diagnose.mjs`：根入口 `docker:db:role:b4:restore:diagnose`，针对已创建且停止的新目标固定 14 字段与默认展开 ACL 比较；复用宿主门禁、原库六指纹、独立只读查询与停机复核。不含恢复执行或创建/删除资源路径。
+- `scripts/docker-db-role-b4-restore-initial-diagnose.cases.mjs`：7 项 Node 回归，纳入根 test:docker；诊断成功不等同严格恢复契约通过。
+
+### B4.5b-1 已创建目标的同名初始化续作
+
+- `scripts/docker-db-role-b4-restore-initial-acl.mjs`：纯函数 `buildInitialAclRepair`，仅接受实测三初始库 owner-only 与默认 ACL 差异和固定集群身份，生成前后事务门禁与两条目标 PUBLIC 撤权语句，不直接执行。
+- `scripts/docker-db-role-b4-restore-rebuild.mjs`：新增明确续作模式（根 `docker:db:role:b4:restore:resume`），禁止创建资源，固定已有新目标停止宿主指纹及原创建标签，严格 ACL 修复后复用原恢复流程。原创建模式仍保留。
+- 既有 `docker-db-role-b4-restore-rebuild.cases.mjs` 增六项回归，共 14 项；根 test:docker 已包含该文件。
+
+### B4.5b-1 已恢复目标的权限目录只读核验
+
+- `scripts/docker-db-role-b4-restore-contract.mjs`：只读查询计划/整批事务复验、物理身份与维护锁门禁、Keycloak 逻辑对象图和既有双库权限契约组合检查。目标独立生成指纹；不执行 DDL/DML、登录准入或跨库原子快照。
+- `scripts/docker-db-role-b4-restore-compare.mjs`：新增 `docker:db:role:b4:restore:contract` 显式模式；三容器、两宿主指纹、原六指纹与三个历史摘要门禁，仅启停已恢复目标，停机与原/旧后置复核通过才报告权限目录成功。
+- `scripts/docker-db-role-keycloak-plan.mjs`：新增 `readKeycloakInstalledPlanCandidate`，由已安装真实目录生成既有所有权候选；原审批指纹不改写。
+- 对应三个 `.cases.mjs` 更新回归，新增契约模块用例注册根 `test:docker`。真实权限目录验收仍需 Windows 运行。
+
+### B4.5b-1 Keycloak 恢复对象图差异诊断
+
+- `scripts/docker-db-role-b4-restore-contract.mjs`：E-192 在原严格逻辑图不匹配时分别复验两侧 Keycloak 查询计划，再通过既有失败消息输出六类对象数量、完整图、名称及父依赖的脱敏多重集合差异计数。保持原指纹、SQL、严格拒绝和成功路径，不新增 CLI 或写入操作。
+- `scripts/docker-db-role-b4-restore-contract.cases.mjs`：契约专项由 6 增至 9 项，新增 TOAST 数量、等数量名称与依赖差异、复验漂移及脱敏/拒绝断言。根 test:docker 已包含此文件。
+
+### MVP 本机低权限业务连接
+
+- `apps/server/src/database/prisma8-runtime-boundary.ts`：新增 local-business 传输类型、固定低权限账号及显式集群绑定，保留旧三种连接限制。
+- `apps/server/src/database/docker-readonly-config.ts`：复用绑定解析，新增本机低权限模式校验与独立秘密文件读取。
+- `apps/server/src/database/prisma8.service.ts`、`prisma8-read-transaction.ts`：启动及现有事务边界增加角色属性检查，不修改业务仓储 SQL。
+- `apps/server/src/database/prisma8-database.module.ts`、`apps/server/src/main.ts`：接入显式本机低权限模式与启动失败关闭，复用原生 OIDC 业务根模块。
+- 根 `.env.example`、`scripts/check-env-config.mjs`：新增默认关闭的 SCADA_DATABASE_RUNTIME_ENABLED；既有 `prisma8-provider.cases.mjs` 与 `docker-runtime-binding.cases.mjs` 补四项定向用例。
+
+### MVP 独立运行角色凭据准备
+
+- `scripts/docker-db-runtime-login.mjs`：两个独立随机凭据、固定秘密文件、不覆盖、固定角色 SCRAM 登录事务与独立连接只读核验；无授权扩展和服务切换。
+- `scripts/docker-db-runtime-login.cases.mjs`：三项定向模拟测试，纳入现有 test:docker。
+- `apps/server/prisma8-fresh-install.mjs`、`scripts/docker-db-role-b4-arguments.mjs`：根命令 `docker:db:runtime:prepare` 显式确认、固定实际集群、复用已安装双库目录；不进入默认启动或 ready 的真实操作链。新增参数用例待集中复验。
+
+### MVP 低权限业务联调
+
+- `apps/server/prisma8-business-smoke.mjs`：根命令 `docker:db:runtime:smoke`，使用真实构建产物和已授权活动测试主体，在同一低权限事务验证工程/版本/会话，主动回滚后独立核查残留。
+- `deploy/docker/compose.business-keycloak.yaml`：仅覆盖 Keycloak 的独立数据库角色与正常 Schema 校验策略。
+- `scripts/docker-stack.mjs`：新增根 `docker:keycloak:business` 显式启动动作，独立凭据和既有停止容器、本地镜像身份校验，不启动其他服务；默认演示仍不切换。
+
+### MVP Docker 业务装配
+
+- `apps/server/src/database/prisma8-runtime-boundary.ts`、`docker-readonly-config.ts`、`prisma8-database.module.ts`：docker-business 独立低权限传输及明确启动组合。
+- `apps/server/src/config/oidc-startup.config.ts`、`main.ts`、`app.module.ts`、`health/docker-business-readiness.controller.ts`：正式业务 OIDC 根模块、固定公开 CA 与内部就绪。
+- `deploy/docker/compose.business.yaml`、`nginx.business.conf`：替换原管理挂载，仅 HTTPS 开放现有 API；Realm 模板补充精确 Docker 回调，不改既有 Realm。
+- `scripts/docker-stack.mjs`、`docker-web-https-smoke.mjs`：统一 docker:business:up/stop，复用旧 Docker 探针并区分演示与业务未登录契约。
+
+### MVP Docker 业务联调入口
+
+- `scripts/docker-business-host.mjs`：已验证根配置的 Docker 发布地址与管理端身份绑定目标解析，三项定向测试纳入 test:docker。
+- `scripts/docker-stack.mjs`：共用实际 Docker 地址，独立身份维护入口复用严格本机数据库核验和运行角色绑定。
+- `scripts/oidc-lab-identity.mjs`：docker:business:identity 复用既有预绑定与显式提交入口，增加实际集群参数，不改变运行角色授权。
+- `scripts/test-project-browser-oidc.mjs`：docker:business:browser 复用原双端 Studio 验证；明确确认时额外执行一份专用工程的真实跨端 HTTP 版本往返。
+
+### MVP · Docker 业务双端真实 Studio 编辑保存
+
+- `scripts/docker-business-studio-save.mjs`：独立参数、唯一既有夹具、Core 契约摘要验证、单次工程追加 Fetch 守卫、正式图元库/保存 UI 探针及持久化内容断言。
+- `scripts/docker-business-studio-save.cases.mjs`：七项 Node 定向模拟回归，接入根 `test:projects:oidc:config` 与既有 ready。
+- `scripts/test-project-browser-oidc.mjs`：复用现有本机 Docker HTTPS、隔离浏览器、真实登录和显式载入入口；新增 `--verify-studio-save --confirm-lab adui_scada` 独立模式，默认只读与原新建夹具模式不变。详细安全边界见 [真实编辑保存验收](plans/docker-native-business-connection-review.md)。
+
+### MVP · Docker 业务双主体授权与并发
+
+- `scripts/test-oidc-dual-cas.mjs`：增加 Docker 宿主模式、原四版专用工程只读 SHA-256 与第二主体 404 检查、真实管理目标校验、独立专用工程授权前拒绝、事务前后集群与标记核验及原历史后置检查；复用原双浏览器 CAS、审计和连接回收。旧开发 Lab 模式保持原入口。
+- `scripts/test-oidc-dual-cas.cases.mjs`：新增五项 Docker 定向回归，保留既有十六项；根 `test:oidc:dual:config` 与 ready 路径不变。
+- 根 `docker:business:dual`：默认只读；仅显式 `--run-cas --confirm-lab adui_scada` 允许独立新测试工程及固定 ACL，详见 [业务联调](plans/docker-native-business-connection-review.md)。
+
+- `docker:business:dual --verify-cross-tenant`：独立只读跨租户验收；`resolveDockerDualIdentity` 先核对第二主体跨端会话，再对不同租户强制禁写，原工程历史及两会话前后核对，禁止以跨租户通过替代同租户 CAS。
+
+### MVP Docker 发布只读联调
+
+- `scripts/test-oidc-release-preflight.mjs`：共享只读模式解析、Docker 原四版专用工程识别及历史复核；固定目标服务端预检，不允许额外写入参数。复用 `test-oidc-dual-cas.mjs` 既有四版历史函数，仅新增导出。
+- `scripts/test-oidc-studio-release-preflight.mjs`：真实 Studio 发布预检按钮、模拟拒绝和本地保护复用 Docker 解析及原四版夹具；不改应用。
+- `scripts/test-oidc-published-runtime-readonly.mjs`：Docker 只读模式使用实际存在的原四版工程验证独立发布读取 404，原开发 Lab 随机缺失工程模式保持。
+- 根脚本：`docker:business:release:preflight`、`docker:business:release:studio`、`docker:business:published`，均禁止写入参数；三组既有配置专项仍进入 ready。

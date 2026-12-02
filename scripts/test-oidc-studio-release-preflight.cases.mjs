@@ -280,6 +280,15 @@ void describe("真实 Keycloak Studio 发布预检浏览器只读安全门禁", 
     assert.equal(calls.length, 0);
   });
 
+  void it("Docker 只读边界失败沿用固定诊断并拒绝附加敏感文本", () => {
+    const message = "Docker 发布专项必须保持可信 TLS 和非生产宿主环境";
+    assert.equal(describeStudioPreflightFailure(new Error(message)), message);
+    assert.equal(
+      describeStudioPreflightFailure(new Error(message + " Cookie=secret")),
+      "真实 Studio 发布预检专项未通过，内部信息已脱敏",
+    );
+  });
+
   void it("任何浏览器异常及隐藏密钥都只能输出固定中文类别", () => {
     assert.equal(
       describeStudioPreflightFailure(new Error("Cookie=private access_token=secret")),

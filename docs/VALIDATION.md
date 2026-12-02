@@ -1,5 +1,9 @@
 # ADui SCADA · 文档校验机制
 
+> 2026-11-27 原生收敛： PR #249：Windows 28+64+65=157 项全部通过，621 文件格式化、459 文件无警告/类型错误，中文检查486文件、文档97份；真实 PG19 只读烟测四项原生标志均 true，指纹与 12 表/85 字段/36 CHECK/20 索引/13 外键/119 注释保持一致，退出 0。验收 HEAD `567ca65e392db29c16abf61106df444abad1c120`。后续删除旧数据库路径的分支尚未通过 Windows 构建、测试、依赖锁刷新或真实烟测。
+
+> 2026-11-27 最新决策：维护者已删除旧开发数据库环境，停止历史迁移接管及专用实例实验。后续以 [ADR-0073](adr/0073-prisma8-fresh-install.md) 为准；下文旧实验记录仅供追溯，不是当前验收前置条件。
+
 ## 执行
 
 ```powershell
@@ -4757,3 +4761,1203 @@ React/Vue 已同步重写 TagManager 为轻量搜索目录与独立 TDesign Dial
 新增 9 项正式测试定义，覆盖空缓冲/上限、成功确认及序号、模拟提交后回执丢失、七类错配回执、同步异常、并发提交、单写入者、复合键范围及外部批次改变。既有五份 46 项继续回归，目标六份共 55 项。协作容器 Node.js 22.16.0 独立 node:test 共 30/30（新增持久化 9 项、既有归档 8 项、采样 13 项）通过，0 失败。新增测试采用原 Vitest 用例逻辑及 Node 断言适配（仅替换测试入口及相对导入）；既有归档、采样为此前独立对应场景。源码本地 Git Blob：tag-history-persistence.ts 9a9d52cfbaec98c7ca82cee942a762df953b0d54、tag-history.ts 28a2cc4e90135ebdf658ed9ff67ed701dd77632b、tag-store.ts 78e22557523275fecb9e6172cc6b02230c60c58b；新增仓库测试还原导入后的 Blob f5e514878ad8306431c4d107149bfc3665e07dce。未运行正式 Vitest、Vite+ 或完整 ready；模拟端口不代表真实数据库事务、幂等约束或崩溃恢复。
 
 Windows 待执行 `vp check`、`vp test run packages/core/test/tag-history-persistence.test.ts packages/core/test/tag-history-archive.test.ts packages/core/test/tag-history-sampler.test.ts packages/core/test/tag-history-buffer.test.ts packages/core/test/tag-history.test.ts packages/core/test/tag-store.test.ts`、`pnpm run messages:check`、`pnpm run docs:check`；完整 ready 待执行。
+
+### D5c7 首个 MVP 集成分支验收矩阵（待执行）
+
+D5c6 的维护者实际定向结果：vp check 463 格式/305 受检零警告错误，六文件 55/55，messages:check 332 文件，docs:check 95 份。合并提交 4aabaa8a49e944daa3fe3c4232edc3f22cc7dd0c。
+
+D5c7 候选新增规范编码 4 项、真实 PostgreSQL 归档 5 项、共享模拟 Runtime 3 项。真实数据库测试仅允许显式 SCADA_TEST_DATABASE_URL 指向本机 adui_scada_test，新增迁移须先验证 Prisma Schema、生成 Client，再经明确隔离环境授权部署；不执行 reset，不使用普通开发库/生产库。完整门禁包含 ready、UI/Studio、Tag CRUD、工程互通、草稿安全、版本及多标签、历史迁移、发布预检、SSE 与故障恢复。新增双端导入模拟验收：由 Studio 导出同一工程，另一框架导入运行；选择多页面，验证类型匹配、unknown BAD、不访问服务器、趋势单 Tag 和 CSV 真实质量；错误 JSON 保持当前会话，切换/返回/离开清理定时器，正式发布路由不变。模拟导出不代表数据库历史查询。未执行的门禁一律标为待执行，不要求维护者逐小批复验。
+
+#### D5c7 独立契约检查记录
+
+协作环境通过 GitHub 读取当前源码，针对实际历史缓冲、规范编码与本地模拟模块仅擦除 TypeScript 类型后进行独立 JavaScript 执行，工程解析使用已校验形状的替身，时钟与定时器采用可控替身。8/8 场景通过：原始值及质量往返、负零保留、批次与派生字段边界、损坏记录拒绝、模拟快照类型、单订阅及 120 秒窗口、切换隔离与停止回收、趋势断点及 CSV 文本保护。来源 Blob：tag-store.ts 78e22557523275fecb9e6172cc6b02230c60c58b、tag-history.ts 28a2cc4e90135ebdf658ed9ff67ed701dd77632b、tag-history-record-codec.ts 5f6eefe3c3ef2c28a726b1b3ef4a606e4f132110、local-project-simulation.ts 6d8ff8b7d342f4152d4a0d06986ba93a6942050c。
+
+另外对 schema.prisma b4d60d7122f13a0e8f3da9fc3fa54c79c9372816 与 migration.sql 8eafcbee4bb2c7c7101b7f1e68d8834ccd7db9d6 独立静态检查 8/8：单事务、两表及 15 个物理字段中文注释、关联说明、复合外键名称、查询索引和反向关系。现有全新库迁移验证脚本动态枚举迁移目录，无须固定数量调整。
+
+以上不是正式 Vitest、Prisma validate、Vite+、类型检查、真实数据库或浏览器验收。协作容器 Node.js 22.16.0 低于仓库最低 22.18.0，未安装 pnpm/Vite+，无法解析 GitHub 与 npm Registry 域名；PR #198 初始提交未返回 CI 运行记录。保留 Draft，继续将完整质量链及实际浏览器作为统一验收前置条件，不请求维护者执行中间定向验收。
+
+#### D5c7 · E-131 React 运行页语法阻塞修复
+
+维护者 Windows 首次执行 PR #198 的 vp check --fix 在 RuntimePage.tsx:123:4 遇到 Unexpected token，格式化失败，后续质量门禁未执行。远端旧 Blob d2a50e98e4d0277990dacbbc87e6025deba83811 经完整文件回读确认残留旧 Effect 和重复 svg 声明。仅删除残留；修复提交 15f98671dfe5f8a01c35f463b0b1cdeb040faef2 的 Blob 5ce8ad1f52d20b72a3d0c7ce5f7d8ca845e148fb 与容器完整文件 git hash-object 一致。Node.js 22.16.0 / TypeScript 5.8.3 的 TSX createSourceFile 解析诊断由 3 条降至 0 条；未执行项目真实 TypeScript 6、Vite+、Lint、Vitest、数据库和浏览器。维护者先在最新分支执行 vp check --fix、vp check 与 pnpm run typecheck:web，再继续统一验收。
+
+#### D5c7 · E-131/E-132 实测及 E-133 修复
+
+维护者 Windows 按 db:validate → db:generate → build:core → vp check --fix → vp check 执行，Prisma 7.10.1 Schema 校验/Client 生成、Core 编译完成；469 文件格式正确、311 受检文件零警告错误。原 TSX 语法阻塞与因旧生成产物造成的 25 项类型错误消失。独立 Web 检查在 React tsc --build 报 4 项 TS1294，后续检查尚未运行；日志无 HEAD，不将结果严格绑定到某提交。
+
+修复共享 Core 两个历史类的四个参数属性，改为显式只读字段赋值；远端提交 b0c1d7f7fc4eccbe91d9c46431f34a3bd599290e、1098b214e4d89fa98719ce017aca99765510dc37。协作端使用 Node.js 22.16.0/TypeScript 5.8.3，对实际构造函数摘录（最小依赖类型声明）执行启用 erasableSyntaxOnly 的严格编译实验，修复前四项 TS1294、退出码 2，修复后零项、退出码 0；Node 原生类型擦除构造验证通过。该实验不代替完整 TypeScript 6 项目检查。
+
+本次复验顺序：db:validate、db:generate、build:core、vp check --fix、vp check、typecheck:web、typecheck:server、messages:check、docs:check。前序门禁通过后再运行原有历史专项、ready 与隔离数据库及双端浏览器验收。禁止根据本次局部检查执行自动合并或生产数据库操作。
+
+#### MVP · 依赖升级独立分支验收门禁（待执行）
+
+维护者此前 Windows 日志显示旧依赖下 Prisma 校验及生成、Core 构建、Vite+ 469 格式文件及 311 受检零警告错误、独立 Web/Server 类型检查、79 文件 956/956 单测、6 文件 63/63 HTTP E2E、React/Vue 构建通过；该记录不能覆盖新依赖。
+
+升级候选按维护者 Registry 输出更新 Catalog，普通外部 npm 依赖采用 ^，TypeScript 固定 6.x 范围。Vite/Vitest 保留与已安装 Vite+ 精确配套的版本，依赖检查脚本将核对其实际 package.json 声明。Prisma 8 RC 需要单独迁移，不改变现有 Schema、迁移、事务或安全门禁。按维护者最新要求保留 Node.js 24.18.0、Node 类型 ^24.19.2，三个 Dockerfile 使用 Node 24.18.0 基础镜像。维护者已报告全局 vp upgrade 从 1.5.0 成功更新为 1.8.0，项目内依赖安装、pnpm 12.23.0、Tauri Rust 依赖及新版 Docker 镜像仍待实际验证。
+
+实际验收顺序：Node.js 24.18.0 与 pnpm 12.23.0 → pnpm install --no-frozen-lockfile → pnpm install --frozen-lockfile → pnpm run deps:check → Prisma Schema 校验/Client 生成 → Core 构建 → vp check --fix / vp check → 独立 Web/Server 类型检查及完整 ready。桌面端在原 Cargo.toml 所在目录执行 cargo update、cargo check --locked，并复验两端 MSI 构建。提交真实生成的两份锁文件前不得合并。Docker 镜像仅配置升级，禁止启动已有数据库卷；备份恢复演练、PostgreSQL 主版本迁移、Redis 数据兼容、Keycloak 登录与隔离库测试另行验证。协作端没有实际执行 Registry 解析、Cargo、Docker 或正式测试。
+
+#### MVP · 依赖升级 Windows 实测与合并范围
+
+维护者 Windows 在 f99b2a483037041346e6269c0728bdeb2b64254a 拉取后使用 Node.js 24.18.0、pnpm 12.23.0、Vite+ 1.8.0 实际完成依赖安装与冻结锁文件复验，依赖目录 13 清单 / 54 Catalog 项通过，Vite+ 469 格式文件 / 311 受检零警告错误，独立 Web 与 Server 类型检查通过，Vitest 5.1.1 单元 79 文件 956/956、HTTP E2E 6 文件 63/63、文档 95 份及 React/Vue 构建通过。日志末尾显示 NestJS 构建的 Prisma Client 生成完成，未独立打印 ready 最终退出码。维护者随后提交 9f1ff67f1230c1d27051fa564d685be4463dd96e，锁文件、供应链精确例外清单与 Vue 格式调整已在 GitHub 核对。React 有一个超过 500 kB 的分包警告，不影响该次构建成功。
+
+Rust Cargo.lock 未更新，仍锁定 tauri 2.12.5 与 tauri-build 2.7.4；恢复原 Cargo.toml 的 2.x 声明，避免合入已知不匹配的冻结锁文件。桌面 Rust 升级另行执行真实 Cargo 解析与构建。维护者明确授权 PR #199 合入 MVP 集成分支，而非 main；该授权不等价于真实 PostgreSQL、Redis、Keycloak、浏览器、桌面或生产环境升级验收。未启动新 Docker 镜像、未迁移或清空数据库。Prisma 8 将在独立候选分支渐进迁移。
+
+#### MVP · Prisma 8 第一阶段验证记录（2026-11-24）
+
+基线为 PR #199 合并提交 9424b167a78f8ab3b4a85683ce03249ed8786d80。已读取 Prisma 官方 PostgreSQL 渐进迁移指南，新增双版本配置与独立契约生成入口。协作容器 Node.js 22.16.0 运行新兼容 CLI 解析测试 `node --test prisma7-cli.cases.mjs`，4/4 通过、退出码 0；实际测试为临时模拟安装包目录中的清单及入口解析，不执行 Prisma CLI、不连接数据库。源码 Git Blob c5428de111a2463fc242120ff8d705a7fe997cec、测试 Blob 7beb2e40b76c883871cebf3ef1a209a63b7810a2 与远端一致。
+
+正式验收顺序：在 Node.js 24.18.0 与 pnpm 12.23.0 环境通过真实 Registry 安装并生成锁文件，冻结安装，核对 prisma 和 prisma7 CLI 主版本；执行 db:validate、db:generate、db:prisma8:emit、test:docker:db、空库迁移脚本的离线保护用例与完整 ready。需要提交真实生成的 pnpm-lock.yaml 和 Prisma 8 契约文件，检查生成物不包含连接凭据。尚未实际执行新版 CLI、生成契约、数据库迁移、正式 Vite+ 及项目回归，不标记通过。真实 PostgreSQL 测试须明确绑定隔离库，禁止操作现有业务库；迁移所有权仍属 Prisma 7。
+
+#### MVP · Prisma 8 阶段二验证（候选）
+
+PR #200 获明确授权后合并至 MVP 集成分支 e75a763821d6215c6b66a1e01a43051d7c7275b3。前一批 Windows 实际结果仅适用于合并前工具链与业务基线，不自动覆盖本批。协作容器 Node.js 22.16.0 对新 URL 校验源码进行独立断言验证，源码 Blob 42ecba9ee018495c466457e739e1717f351c7b34 与远端一致；接受 4 种合法地址、拒绝 17 种异常地址，21/21 断言通过，退出码 0。该运行未使用正式 Vite+/Vitest、未安装 Prisma 8 依赖、未连接数据库。Windows 待执行冻结安装、两版生成、Core 构建、定向 URL 单测、独立类型检查与完整 ready 并打印最终退出码。真实 PostgreSQL 独立专项需显式提供已存在且已迁移的本机隔离库，遵守 HARNESS；本阶段不运行任何迁移。EMPTY 仅证明不存在工程查询，不证明已有样本及单项错配过滤。
+
+### 2026-11-24 · Prisma 8 只读运行时及历史查询候选
+
+PR #201 的维护者 Windows 日志记录 HEAD `3fe7985a0f5553ee73fb91efff21f7a9330c8a3e`，冻结安装、Prisma 7/8 生成、独立类型检查、974/974 单测、63/63 HTTP E2E、全部构建与 `ready` 退出码 0；真实隔离库专项未提供执行记录。Skills `synced none` 提示仍存在；React 主分包 591.62 kB 提示非构建失败。
+
+下一批新增历史查询候选的五项单测及两项真实数据库专项定义，尚未执行正式 Vitest、Vite+ 或数据库验收。协作环境仅对从远端取得且 Git blob SHA 核对一致的历史读取器、历史对照探针、客户端工厂和数据库专项文件执行 TypeScript 5.8.3 语法解析，四文件零语法诊断；不等价于 TypeScript 6 类型检查或实际运行。真实对照仅针对选中样本所在的 1 ms 时间窗口；空库只验证缺失作用域，不证明已有数据读取一致性。需在本机已准备好的 `adui_scada_test` 隔离库验证，不为制造样本而写入或迁移数据库。
+
+### 2026-11-25 · PR #202 Skills 目录及客户端类型修复候选
+
+维护者 Windows 日志确认 HEAD `81ac5185e6d8f990a65b0a5d0a2b365ed93ff688` 的冻结安装、三项 Skills 同步至服务端四目录、Prisma 7 校验/生成、Prisma 8 契约生成和 Core 构建完成。随后的 Vite+ 报 317 个错误、68 个警告（498 个受检文件），命令链退出码 1；979 项预期单测、63 项 E2E、完整 ready 与真实 PostgreSQL 专项均未获得本批执行结果。
+
+修复候选统一根目录 Skills 同步与列表及契约生成，保留版本检查、现有质量规则和原契约输出路径；共享配置检查拒绝旧的重复副本。另使用固定 ORM PostgreSQL 8.0.0-rc.25 官方公开客户端类型消除 TS2883 候选根因。协作容器 Node.js 22.16.0 执行模拟 CLI 三项测试（3/3，退出码 0），覆盖三个命令的根 cwd、固定配置、子进程退出码、禁止数据库写入与不可信入口；两个脚本的 Git Blob 分别为 e026a2cbedd397eb8c59a415b258d36cc2832cd2 和 eed6146573cd73aeb0360b6c3a7c9c98b345fec6。未执行真实 Prisma CLI、Vite+、正式类型检查或真实数据库。需先迁出本地重复副本（若仍存在），再运行根脚本、核对 Skills 列表和契约哈希、执行完整 ready 及已授权隔离库只读专项。
+
+### 2026-11-25 · PR #202 Prisma 8 CLI 参数顺序复验
+
+维护者 Windows 在 HEAD `5be430a6dec9d071fc1827ee8b47a4f7f6671977` 实际通过 pnpm 冻结安装和原入口测试 3/3；真实 Skills 同步报 `CLI.UNKNOWN_COMMAND`（`--config`），退出码 2。后续列表、配置检查、完整 ready 及数据库专项未执行。E-134/E-135 尚未关闭。
+
+本次按固定 CLI 上游测试修正参数顺序为命令在前、配置选项在后。协作环境 Node.js 22.16.0 加强模拟后复现原入口测试 2/3（退出码 1），修复后 3/3（退出码 0），两脚本语法检查通过；远端候选文件 Blob 与局部实测一致。npm Registry DNS EAI_AGAIN，真实 CLI 未能在协作环境运行。Windows 应先运行 `pnpm run db:prisma8:skills:list` 验证配置解析及根目录，再运行同步、列表、配置检查和原有完整验收。
+
+### 2026-11-25 · Prisma 8 根目录 Skills 真实同步通过及本地残留
+
+维护者 Windows HEAD `a141b5a58eba622fb89a6f09f1a23fc2640b79a0` 的 Node.js 24.18.0 环境实际通过 CLI 入口测试 3/3、真实 Skills 列表、同步和再次列表。项目目录为仓库根，check enabled；prisma-8（8.0.0-rc.25）和 prisma-platform-core-concepts（8.0.0-rc.35）均指向 .agents/skills 且 synced。原 CLI.UNKNOWN_COMMAND 阻塞解除。同步自动移除孤立 Composer Skill；Git 显示其单一跟踪文件被删除。config:check 正确拒绝 apps/server/.agents/skills/prisma-8 本机残留，整条命令链退出 1。
+
+远端完整 Git 树核对：四个服务端 Agent 目录均没有跟踪文件；Composer Skill 不在 skills-lock.json 中，当前实际同步列表未包含该技能。候选分支仅删除根目录这一孤立跟踪文件并更新文档，保留全部脚本、依赖和质量保护。需维护者备份迁出本机旧副本，再验证列表、重复同步、配置检查、契约生成及完整 ready；未执行数据库迁移或真实只读专项。
+
+### 2026-11-25 · PR #202 根目录治理及类型检查通过，文案门禁修复
+
+维护者 Windows HEAD `e281d595efec99724798b837a1dc646435e8bdff` 实际备份迁出 12 个旧 Prisma 技能目录；CLI 3/3、真实根目录同步和列表、config:check 退出码 0，Git 当时干净。两项包内技能均 synced，check enabled。Prisma 7 校验及 Client 7.10.1 生成、Prisma 8 Contract 生成和 Core Node 构建通过；Contract 输出仍在 apps/server/src/generated/prisma8，storageHash 为 054113c40b1e6f3b7609641e09868e45c0e969d8035e6e1376d10ac3e5148424，未见 Skills 过期提示。vp check --fix 与 vp check 均通过，482 个格式文件、324 个受检文件零警告、Lint 或类型错误。原 TS2883 不再出现。
+
+ready 在依赖目录检查（13 清单、57 Catalog）、共享配置检查（10 TSConfig）、环境与 LF 检查通过后，因模拟 CLI JSON 日志触发 messages:check 退出码 1。正式 979 项预期单测、63 项 HTTP E2E、独立类型检查、文档检查、最终构建及真实数据库专项未执行。维护者后续提交 ff92a98167ce01507d43ec45ca80e876d8a4887c，纳入 132 个根 Skills 文件及已格式化的四份自有源码，保留该提交。
+
+本次仅修改模拟 CLI 的 JSON 输出方式及文档。协作端 Node.js 22.16.0 以真实检查器和两个远端一致的入口脚本构造最小目录，复现文案检查退出 1，修改后局部检查 8 文件、入口测试 3/3、语法检查均通过（退出码 0）；不是完整仓库检查。修复后脚本 Blob 为 10aed9bfe70cf8905d82cb23c98daf55d9704bcb。仍须 Windows 全仓 messages:check、两版生成、独立类型检查、完整 ready 及隔离库只读专项复验。
+
+### 2026-11-25 · PR #202 完整 ready 与真实隔离库迁移/只读验收
+
+维护者 Windows HEAD `06a38de6680308a1ed49644450b43e5256f69922` 全仓中文文案 351 文件、CLI 独立测试 3/3、共享配置 10 TSConfig、依赖 13 清单及 57 Catalog、统一环境与 LF、Prisma 7 Schema/Client 7.10.1、Prisma 8 Contract、Core 构建均通过；vp check 为 482 个格式文件、324 个受检文件零警告及错误；React/Vue/服务端独立类型检查、81 文件 979/979 单测（历史候选 5/5、URL 安全 18/18）、6 文件 63/63 HTTP E2E、95 份 Markdown 和 React/Vue/NestJS 构建通过，完整 ready 退出码 0，工作区干净。React 主分包 591.62 kB 超过 500 kB 警告是独立非阻塞优化项，不扩大本批范围。E-134 至 E-138 已完成相应 Windows 工程质量复验。
+
+真实只读专项首次因 URL 门禁拒绝未进入数据库，改为屏蔽输入原始密码、URL 编码并构造隔离地址后，已有工程查询真实 MATCHED；历史阶段仍失败。只读预检确认本机 15432/adui_scada_test、readonly on、迁移表存在，但历史两表及索引不存在，20261124100000_tag_history_archive 未应用。维护者显式确认 DEPLOY adui_scada_test，Prisma 7 migrate status 仅有第八项待应用，deploy 成功，复查 8 项迁移且 schema up to date。随后 Prisma 8 真实只读专项 1 文件 2/2，退出码 0；已有工程 MATCHED，历史为 EMPTY，仅证明缺失作用域查询，不是非空数据验收。未执行 Prisma 8 签名或数据库接管。
+
+### 2026-11-25 · Prisma 7 / 8 / PostgreSQL 历史非空对照候选
+
+维护者明确授权在同一隔离库使用随机专用工程和合成历史数据、结束后清理且暂不合并。新增独立测试覆盖五批十点、四种质量、负零、数值、文本、布尔和 null；十一组严格查询对照（主窗口、首/次毫秒、左右边界、两个真实隔离工程、不同 Tag 及三个缺失作用域），另核对 maxPoints 恰好五条、原生超量哨兵、两版超量与 1001 上限拒绝。原只读专项、业务仓储、Schema、依赖及锁文件不变。写入客户端只接受显式隔离连接、实际数据库与 Schema 预检；只读池独立。夹具清理严格限定三个联合主键，外键顺序及事务内零残留；创建/清理结果未知时不得自动扩大清理或重试，失败诊断脱敏。
+
+协作容器 Node.js 22.16.0、TypeScript 5.8.3 对新增测试语法解析及转换零诊断，LF 通过；与仓库原检查器 Blob 00127f6ba4d622de026246be6fc0eca011099d5d 一致的局部中文文案检查 7 文件通过。独立内存模拟执行候选测试的正常路径、错误数据库、非法 URL、创建结果不明、写入失败、排序错误、隔离错误及清理失败八条路径均通过；模拟不是 Prisma 或 PostgreSQL 实测。候选测试 Blob 为 f1e180cacb5467b3f65da48efac684f49b1d38f1。当前容器无固定依赖、pnpm、PostgreSQL 实例且 npm Registry 无法解析，未执行正式 Vite+、TypeScript 6、Vitest、完整 ready 或真实新专项；必须由 Windows 复验后方可认定非空 MATCHED。
+
+### 2026-11-25 · PR #202 非空历史对照真实验收及合并
+
+维护者 Windows 在 b12727f7f457afa473f320139c4f683dae09ef44 拉取后执行两版生成、Core Node 构建、vp check --fix/vp check（483 格式文件、325 受检零警告错误）、352 自有文案文件、服务端独立类型、95 Markdown，退出码 0。真实只读专项 2/2（工程 MATCHED，历史 EMPTY）；独立非空三方对照 1/1，测试执行 665 ms，整个专项 1.92 秒，专用夹具清理通过，退出码 0。完整 ready：81 文件 979/979 单测、6 文件 63/63 HTTP E2E、CLI 3/3、双框架/服务端类型和构建通过，退出码 0。React 591.62 kB 主分包警告仍为非阻塞优化项。维护者提交 b87eb651bb2a1665c3628bb504bfc838640efa14 的格式差异已逐行核对，仅 7 行新增、9 行删除，最后本地执行 SHA 未单独打印，不能绑定该远端 SHA 为直接实测证据。维护者明确授权后 PR #202 Squash 合并至 feat/mvp-first-integration@f649105aafb635a8519f1fb6eed47809e756435c，主 MVP PR #198 继续 Draft。
+
+### 2026-11-25 · Prisma 8 历史写入事务候选
+
+新增独立候选仓储、五项 Vitest 单测源文件和真实隔离库写入专项一项；正式 Prisma 7 仓储、只读探针及三方对照、依赖与锁文件、Schema 和迁移保持不变。写入使用 Prisma 8 固定版本 rc.25 官方公开事务类型，已核对该版本的 raw.sql/affectedCount、SQL builder insert、事务 ReadCommitted/timeout、原生 SQLSTATE 归一化及默认标记警告源码与测试。真实专项覆盖首次与重复提交、两版互相重放、跨版本同内容竞争、新版不同内容竞争、负零与内容/顺序冲突、只读拒绝、复合外键、真实唯一约束回滚、回滚后同键正常提交、真实租户/工程隔离、清理与释放；尚未运行。
+
+协作容器 Node.js 22.16.0 / TypeScript 5.8.3 对三个新增 TS 文件语法解析和转换零诊断、LF 通过；复用原中文文案检查器（Blob 00127f6ba4d622de026246be6fc0eca011099d5d）局部检查 9 文件通过。使用模拟 Core 编码器及测试接口执行五项候选校验源用例 5/5；用模拟 Prisma 事务接口执行首次/重放、错误库、只读、异常计数、部分写入、明细异常、缺失批次、缺失记录、未知提交结果及无效输入的 11 条控制路径 11/11。以上为局部和模拟验证，未运行正式 Vitest、TypeScript 6、Vite+、完整 ready 或 PostgreSQL。npm Registry DNS EAI_AGAIN，容器无固定依赖、pnpm 或 PostgreSQL。新增文件远端 Blob 须与局部验证版本一致；Windows 需先生成两版客户端、构建 Core 并通过格式/类型/文案/文档，正式定向五项单测、真实写入专项及原只读/历史三方对照、完整 ready，才能进入合并验收。
+
+### 2026-11-25 · Prisma 8 工程版本持久化候选验收
+
+PR #203 的维护者 Windows 实际验收记录：984/984 单测、63/63 HTTP E2E、四项真实数据库专项、完整 ready 退出码 0，最终工作区干净；最终测试对应 SHA 未单独打印。已按授权合并为 2b0030232a32745f944373cdeb68cc559e208ffd。
+
+新批次新增五项请求边界单测定义及一项真实 PostgreSQL 综合专项定义，覆盖双版本创建/追加、三项 ACL、初始未发布状态、CAS、SHA-256、成功审计、唯一约束故障回滚、跨租户与只读拒绝、精确清理。已通过 GitHub 接口回读源码并核对写入一致；协作容器 Node.js 22.16.0、TypeScript 5.8.3，无 pnpm，GitHub 域名解析失败，未执行固定版本 TypeScript 6、Vite+、Vitest、ready 或 PostgreSQL。必须由维护者 Windows 实测后才能认定新候选通过；不得自动重试或执行迁移、签名。
+
+### 2026-11-25 · Prisma 8 工程版本写入结案及查询候选验证范围
+
+PR #204 维护者 Windows 实测最终 HEAD `07983561cf1bc87a84e9ba3f5519423ee01750c0`：989/989 单测（83 文件）、63/63 HTTP E2E、5/5 真实 Prisma 8 数据库测试、489 个格式化文件、331 个受检文件零错误警告、358 个中文文案检查文件、95 份 Markdown、完整 ready 退出码 0，最终工作区干净。按明确授权 Squash 合并至 `e7718de45e77f40bb46acfe44989d5924c4f75b9`。
+
+本批定义六项工程查询单测、一项真实 PostgreSQL 综合专项。综合专项使用两个随机租户、三个随机身份及四个复合工程键，生成十二个连续修订并验证两位数数值排序、稳定游标、五项双版本查询、权限隔离、摘要篡改拒绝、旧 head 预检拒绝、撤权与零残留；正常查询前后对照专用记录。查询候选不执行 DML，夹具准备、故障注入及清理由专用测试执行。
+
+已通过 GitHub 接口写入与回读，检查根脚本 JSON 可解析，并修正文本化修订号排序风险。协作容器实查 Node.js 22.16.0、TypeScript 5.8.3，pnpm 不在 PATH，GitHub 域名解析无结果；无法直接拉取并执行项目固定工具链。本批没有实际运行 TypeScript 6、Vite+、Vitest、ready 或 PostgreSQL。Windows 必须实际执行新增六项单测、五个数据库专项入口和完整 ready；预期 995 项单测、63 项 HTTP E2E、6 项 Prisma 8 数据库测试，不得作为已通过记录。
+
+### 2026-11-25 · Prisma 8 查询结案及发布候选验证范围
+
+维护者在 PR #205 最终 HEAD `37f5d89761bf51c8fa5b48e153e0f3e7b91f6ebe` 实测 492 格式文件、334 受检文件零警告错误、361 中文文案、95 Markdown、6/6 定向查询、995/995 全量单测、63/63 HTTP E2E、6/6 Prisma 8 真实数据库用例、完整 ready 退出码 0，工作区干净；按授权合并至 `d7d768100771a615708de11602a8a1ba40b851fe`。React 仍有既有大于 500 kB 分块提示，不影响此次构建成功，不属于本后端迁移修复范围。
+
+新批定义五项发布请求及默认门禁单测和一项真实数据库综合专项；覆盖未发布与已发布指针对照、默认门禁零写入、隔离测试门禁下双版本幂等、跨版本并发 CAS、编辑与发布水位分离、真实指针 CAS 失败后的事务回滚、撤权与会话失效以及夹具零残留。未运行项目固定工具链或真实数据库；实际通过须以 Windows 日志为准。此处事务回滚表示 PostgreSQL 原子性，不是历史发布回滚执行能力。
+
+按维护者本轮明确要求，常规批次不重复执行完整 ready；本批需 Vite+、服务端类型检查、中文文案与文档检查、关联发布/安全门禁定向单测及新增真实发布数据库专项。阶段集成与 MVP 验收继续保留完整 ready；涉及共享契约、依赖、Schema 或跨模块变化时增加对应回归。
+
+### 2026-11-25 · Prisma 8 发布候选结案与身份会话专项
+
+维护者 Windows 在 PR #206 最终 HEAD `ecdb4abec813b2f93fec48970214f5d9c97edaf1` 实测 38/38 定向单测（新版发布 5、旧版发布 19、安全门禁 14）、1/1 真实 PostgreSQL 发布专项（1229 ms）、495 格式文件、337 受检文件零错误警告、服务端类型检查、364 中文文案、95 Markdown，工作区干净。按明确授权 Squash 合并至 `be332e87977b60ee6fae13de33d8d0c9f0fd0f39`。按增量验收约定未重复执行完整 ready。
+
+本批定义四项输入单测及一项真实 PostgreSQL 综合专项：两个随机租户、同名主体、随机 Issuer 下精确外部身份绑定，双版本会话互认、摘要与时效、旧 Bearer 不升级、跨会话 CSRF 拒绝、跨租户及并发撤销、过期、未来签发、主体停用、专用夹具精确清理。固定阶段脱敏失败，不自动重试。GitHub 源码写入回读一致性和脚本 JSON 检查属于静态协作检查；本批未实际执行 Vite+、项目 TypeScript、Vitest 或 PostgreSQL，待维护者执行增量验收后方能认定通过。OIDC 登录事务、生产认证 Provider 和真实 IdP 端到端不在本批范围。
+
+### 2026-11-25 · Prisma 8 身份会话结案与 OIDC 登录事务验证范围
+
+维护者 Windows PR #207 最终 HEAD `7ac87c77a2e8a6ae3577bc631f1ecd7c885f79f4` 实测 498 格式文件、340 受检文件零错误警告、服务端类型检查、367 中文文案、95 Markdown、39/39 定向单测（候选 4、身份 13、Guard 10、回调 12）、真实 PostgreSQL 专项 1/1（738 ms），工作区干净。按明确授权 Squash 合入 `46d3142ae6afa156baf4de0771127ad553a51b6f`。本批未重复完整 ready。
+
+新批定义五项输入及脱敏测试、一项真实 PostgreSQL 综合专项；真实专项先核对现有 OIDC 迁移登记与表、索引，使用两个随机专用 Issuer 和合成 Discovery 元数据。验证 Prisma 7/8 互相创建及消费、独立 PKCE challenge 复核、摘要与五分钟时效、跨浏览器及 Issuer 拒绝、跨版本并发恰好一次成功、过期与未来创建、跨 State 密文/Nonce/路径篡改的拒绝及不可恢复消费、138 条本 Issuer 过期记录按 128+10 回收、其他 Issuer 及未过期记录保护、已确认主键精确清理。测试不启动后台清理定时器，不连接真实 IdP，不读取任何真实凭据。
+
+协作端已通过 GitHub 源码写入回读与根脚本 JSON 检查；本地 Node 22.16.0 环境无 pnpm 且 GitHub 域名解析失败，未执行仓库固定 TypeScript/Vite+/Vitest 或 PostgreSQL。新候选的增量质量、相关单测及真实数据库专项仍待维护者 Windows 执行，不以旧 PR 成功代替本批实测。
+
+### 2026-11-25 · Prisma 8 OIDC 登录事务结案与工程 ACL 专项
+
+PR #208 维护者 Windows 实测 501 格式文件、343 受检文件零错误警告、服务端类型检查、370 中文文案、95 Markdown、30/30 单测（候选 5、现有登录事务 13、回调 12）、真实 PostgreSQL OIDC 专项 1/1（1178 ms），日志末尾 HEAD 为 `30a58668771a8c687ba2fad9435e093efecec34e` 且 Git 工作区无输出；远端最终 HEAD `f032c8ec0eb7778e420f666562b020b594baede5` 多一次三文件排版提交，已核对未发现业务逻辑变化。按明确授权 Squash 合入 `920c95d1669bc4a0e8e9f5cb8617caae60d67318`。本批不重复完整 ready。
+
+新批定义七项 ACL Guard 单测和一项真实 PostgreSQL 综合专项。测试核对实际隔离库及 release:read 迁移登记、授权索引、工程/身份/会话/发布结构，构造两个随机租户、四个身份和三个工程；比较两版 Guard 六项独立权限、同名工程、同名主体、跨租户/跨工程拒绝、缺失权限及未知动作、固定审计码，正常查询前后对照全部专用工程记录。在专用工程排他行锁内仅撤销指定版本追加和发布读取权限，验证两版 Guard 再次拒绝、两版仓储拒绝已通过 Guard 的过时请求、编辑及发布状态和其他权限不变，最后按确认创建的复合键精确清理。测试不执行发布、回滚、真实 IdP 或设备操作。
+
+协作容器实查 Node.js 22.16.0、TypeScript 5.8.3，pnpm、vp 不在 PATH，GitHub 域名解析无结果；通过 GitHub 接口写入回读、LF、根脚本 JSON 和差异范围核对，不等于运行项目类型检查、Vite+、Vitest 或真实 PostgreSQL。新候选须经维护者 Windows 增量验收，未替换正式 Prisma 7 Guard 或迁移管理。
+
+### 2026-11-25 · Prisma 8 ACL 结案与迁移接管预检
+
+维护者 Windows PR #209 日志 HEAD `1289802eca1d442cc13b8a63cd88dcb90cd922c7`：504 格式文件、346 受检文件零错误警告、服务端类型检查、373 中文文案、95 Markdown、43/43 定向单测（候选 7、身份 13、会话 Guard 10、纯权限策略 13）、真实数据库 ACL 专项 1/1（1013 ms），工作区无输出。远端后续三文件排版 HEAD `7b9d0e0cbedf392259d18ffddefefa39248abf57` 已复核，明确授权后 Squash 合入 `8bc5458deb13541c90f7b8b2e298ca2b94a296c5`。未重复完整 ready。
+
+本批静态读取固定八项历史 SQL 和生成 Contract，确认十二业务表、八十五列、十二主键、十三外键、三十六 CHECK、二十非主键索引，存在末次发布事件复合外键和 CHECK 表达差异。定义九项离线测试和人工只读隔离库预检；验证历史校验和、实际只读边界/标记、字段、已验证约束、主外键完整形状、六项 ACL 实际定义、索引和中文注释。目录指纹含实际定义与注释，其他 CHECK 及默认表达式完整语义、索引细节待独立参考库比对。预检通过仍为 REVIEW_REQUIRED，禁止签名。
+
+协作端实查 Node 22.16.0、TypeScript 5.8.3，缺少 pnpm/vp，GitHub 域名解析失败。GitHub 文件回读、JSON、仓库静态盘点不等同于 Windows Node 离线测试、Vite+ 或 PostgreSQL 实测；本批待执行增量质量、CLI 限制回归、九项离线测试及真实只读预检。
+
+### 2026-11-25 · PR #210 迁移预检参数化测试告警修复
+
+维护者 Windows 日志显示 507 个格式文件、348 个受检文件零错误及一条 typescript(no-misused-spread) 警告，375 个中文文案文件和 96 份 Markdown 通过；未提供九项离线测试、真实 PostgreSQL 预检和本地 HEAD 的完整记录。E-140 仅将五组异常参数改为具名对象，原有九项测试定义及全部断言不变；修复提交 `5cee243361a1ebfac7560b019b5e59a05db0fe0e` 回读一致。Node.js 22.16.0 独立参数等价性 5/5 及独立示例语法检查通过，TypeScript 5.8.3 声明生成确认类型分离；不等于运行仓库实际九项测试或 Vite+。待维护者 Windows 执行 CLI 3/3、预检 9/9、Vite+ 零警告错误、中文文案、文档与真实只读预检并记录目录指纹。PR 保持 Draft，接管状态仍需审查，禁止签名。
+
+### 2026-11-25 · PR #210 结案及独立参考库目录对照候选
+
+维护者 Windows HEAD `06990a536c931884f4d593e51a336cb7f9843329`：CLI 3/3、离线预检 9/9、507 个格式文件、348 个受检文件零警告错误、中文文案 375 文件、96 份 Markdown、增量退出码 0。实际只读预检退出码 0：八迁移、十二业务表、八十五列、三十六 CHECK、十三外键、二十非主键索引；UTC、Prisma 8 标记不存在，契约存储哈希 `054113c40b1e6f3b7609641e09868e45c0e969d8035e6e1376d10ac3e5148424`，目录指纹 `73079d85974ddc9cbabf59741f2a4a94dd7bfff3d70a23bab27a7283456e8c52`，REVIEW_REQUIRED，签名许可否。日志末尾两份脚本有格式化变更；最终远端 `adc3d55f1b4adb59d55a15213c9315641a4e1bc9` 差异核对为排版，按授权 Squash 合入 `24391af99df003f19dbcec5a46d891874df03be7`。E-140 关闭，未运行完整 ready。
+
+新批在原九项定义上增加六项离线测试：互相隔离的 URL 白名单、逐项一致、默认表达式/CHECK/注释/索引定义偏差、实际参考库名及标记/登记、查询上下文差异、失败即停止。真实对照使用独立已重放历史的本机 `adui_scada_fresh_prisma8_ref` 与原验收库；两个快照各自通过同一基线预检后逐项比较现有受检目录行并检查指纹。双方必须具有相同 PostgreSQL 完整版本号、编码、collation/ctype、UTC、DateStyle、search_path 及 standard_conforming_strings。禁止在对照期间并发 DDL；目录查询覆盖范围不包含所有 PostgreSQL 对象、主键索引底层属性、所有权限/RLS/触发器及部署行为，不以匹配结果授予签名。
+
+协作容器 Node.js 22.16.0、TypeScript 5.8.3：与远端 Blob 一致的目标保护文件通过独立严格 tsc，新增 CLI 源码及重建的快照/对照函数摘录通过 Node 语法检查；用模拟查询、历史和目录验证器执行独立九项检查 9/9，CLI 缺少连接和额外参数均退出 1。目标保护及 CLI 本地 Git Blob 分别为 `3a84f36578e21973f9f1c4fe6a60e391e80fd32b`、`de06652b80bb12c6596144c50adb3e492562d852`，与远端一致。此处不等于正式十五项离线测试、固定版本 Vite+、完整 ready 或真实 PostgreSQL 已通过；协作端缺少 pnpm/vp，GitHub 域名无法解析。参考库尚未确认建立或重放，待维护者明确授权和提供独立重放证据。不得自动建库、部署、签名或重置。
+
+### 2026-11-25 · PR #211 结案与独立参考库历史重放候选
+
+维护者 Windows 初始 HEAD `32afc5e33bc6832179ee7708b5288469a8c6786d`：Prisma 8 Contract emit 成功，CLI 3/3、迁移预检与对照离线 15/15、Vite+ 508 个格式文件与 349 个受检文件零警告错误、服务端独立类型检查、376 个中文文案文件、96 份 Markdown，增量退出码 0。原隔离验收库真实只读预检回归退出码 0，标记不存在、UTC、目录指纹 `73079d85974ddc9cbabf59741f2a4a94dd7bfff3d70a23bab27a7283456e8c52`，与 PR #210 一致。最终 HEAD `a50077a417959520ab6dd5790116b17f1cbc75a9`，工作区干净；远端两份脚本格式化差异已按归一化空白、尾逗号及字符串常量、SQL 模板核对。维护者明确授权后 Squash 合入 `ce8c1fefe1a3a8bcd56fb42f30274cdd6109d97d`。真实独立参考库对照尚未执行；本次合并不代表迁移管理接管通过，未重复完整 ready。
+
+新批定义独立参考库重放门禁：仅已由维护者手工建立的本机 127.0.0.1:15432/adui_scada_fresh_prisma8_ref，显式确认参数、独立 Prisma 7 配置、锁定 7.10.1、已验收指纹和契约、实际只读空库/其他会话检查、固定 deploy/status 子进程。两次部署均需双库目录与已验收指纹一致，并比较八项迁移登记的 ID、名称、校验和、开始/完成/回滚时间及步数；失败即停止，无自动重试、恢复、清理或签名。空库元数据检查不是所有 PostgreSQL 对象的完整枚举，也不是跨 Prisma CLI 的原子排他锁，必须由维护者确认全新建立且无并发 DDL/连接。
+
+协作容器 Node.js 22.16.0 已使用与远端 Git Blob 一致的重放脚本 `8121c6edc1d38fa1db82bc66d84571461dbc498f`、九项测试 `1c44c68bd14033fde4b96686b9e3994ab60d3a6c`、专用配置 `9fa6eaf7cde1d10ec829a98c61f50e92f8a5cca7`，及实际原 URL 门禁和 Prisma 7 CLI 解析器。Node 语法检查通过，新增九项测试 9/9；该局部重建目录中的未调用原预检集成导出使用拒绝执行替身（异常类原样保留），不等同完整仓库回归。专用配置使用 defineConfig 恒等替身完成八个输入保护路径 8/8，缺少 CLI 显式连接退出 1；用原中文文案检查逻辑限定三份新增文件检查通过。未执行真实 Prisma CLI 配置加载、pnpm、Vite+、固定 TypeScript 6、真实 PostgreSQL 或完整 ready，待 Windows 验收。未创建、迁移或重置任何数据库。
+
+### 2026-11-25 · PR #212 结案与原生 Contract 候选评审
+
+维护者 Windows 初始 HEAD `ec5a5b3056fae4e0fbb262b5eebdd615f61a88d3` 实际通过 CLI 3/3、预检/对照 15/15、重放门禁 9/9、Vite+ 511 个格式文件及 352 个受检文件零警告错误、服务端类型检查、379 个中文文案文件、96 份 Markdown，增量退出码 0。真实独立参考库八项迁移首次/二次 deploy/status、双库目录对照及迁移登记稳定性验证通过，双方指纹 `73079d85974ddc9cbabf59741f2a4a94dd7bfff3d70a23bab27a7283456e8c52`，MATCHED_REVIEW_REQUIRED、签名许可否，专项退出码 0。远端最终 HEAD `25bc208392f296e7bfc343008b8b6e4259f4f3ad` 额外两份脚本的完整 diff 为格式、尾逗号及 await 括号调整；用户日志未提供最后本地 HEAD 与状态。维护者明确授权后 Squash 合入 `e4afdd4040dca4ebcdfb3a1abfcdb6ff2b86a473`。保留参考库，不再次重放。
+
+新批以物理结构优先建立原生 PSL 模板，静态核对十二模型、八十五物理字段、十三外键、十二主键、二十非主键索引，明确恢复历史六字段外键，不增设冗余唯一约束。运行时采集使用已有双库只读事务与已审查目录指纹，提取普通 pg_get_constraintdef 的 CHECK 外包装内精确谓词并以 map 原名插入 36 项；独立离线生成并审查物理 IR、根、领域字段/映射、关系及生成器。故意不在本候选定义事件反向 currentReleaseState 单值导航，正式过渡 Contract 仍保留原关系；是否支持固定版本替代写法和实际运行时类型兼容待验证。输出位于根忽略目录 .artifacts/prisma8-native，拒绝覆盖旧结果，禁止签名、迁移、Provider 切换或改写正式生成物。
+
+协作容器 Node.js 22.16.0：新增评审模块与测试文件的本地 Git Blob 与远端一致，首次 7/8（E-141），修复后语法检查和实际离线测试 8/8；真实 CLI 包装器及 Mock CLI 测试 Blob `5589af7aa288f1939d75f026008bb176f89987ef`、`76c6b7d80c3f0e896ba824f48bf13553314fcea4` 与远端一致，语法检查、四项进程回归 4/4；新增编排脚本 Blob `4f27db066967d26f80bfe94b41fe217502ce4586` 与远端一致，Node 语法检查通过。以上为真实 Node 运行的离线模拟，不是 Prisma 8 原生 PSL 编译、生成类型应用编译、真实双库采集或完整仓库验收。协作容器缺 pnpm/vp 且 GitHub/npm 域名解析不可用；预检新增第十六项与其余原测试、Windows 固定工具链及真实候选生成待维护者运行。未进行数据库写入。
+
+### 2026-11-25 · PR #213 原生候选真实生成验收与排序警告修复
+
+维护者 Windows HEAD `6fbc054ad0627520c44cc7765a696f68723735d7` 实测正式 Contract emit、CLI 4/4、迁移预检及对照 16/16、重放门禁 9/9、原生评审 8/8，合计 37/37；515 个格式文件、356 个受检文件零错误但 E-142 排序告警一条，服务端类型检查通过，383 中文文案文件与 96 Markdown 通过，增量退出码 0。最终日志 HEAD 同上且 status 未输出修改。随后远端 HEAD `2bedb38ab479a9b650f0f1bbccb4afb673fb7f93` 相对实测 HEAD 的五份脚本差异已核对为格式、尾逗号和引号风格调整，未发现语义变化。
+
+真实原生候选生成成功、受检物理 IR 核验通过，CHECK 36/36，存储哈希 `6eec3e7459bdfa2646dc156bd6eaf22ffe60b0a0eac309622262b9742a0c68cc`，executionHash `a4d7e4794290fb3681a486309f2b191b6a804c75c010f175cdf453bcfc66df79`、profileHash `3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2` 与正式一致，正式生成物不变，评审退出码 0。结果 STORAGE_REVIEW_REQUIRED_RUNTIME_BLOCKED，差异仅报告 ScadaProjectReleaseEvent.currentReleaseState 和 ScadaProjectReleaseState.lastReleaseEvent，签名许可否。Prisma 输出 PN_EXACT_NAME_BODY_COMPARISON 的 36 个已采用 CHECK 提示（预期，仍需后续官方验证），另提示候选 d.ts 无法找到 @prisma/orm-postgres、独立配置的 Skills synced none。该包实际在服务端清单而非根清单，候选位于根忽略目录，类型依赖可见性及独立配置 Skills 作用域需要后续核验；本次不新增根依赖、不关闭 Skills 检查、不迁移产物路径，服务端现有类型检查通过不等于候选 d.ts 应用类型检查通过。
+
+E-142 最小修复提交 `06f427fc44f8e9ff8abb6a8d8a2aacf34c41adce` 及新增回归 `17cf375756e5cc6c05c6a437296d860362e52d38`，局部 Node.js 22.16.0 提取函数四项测试 4/4、语法检查通过，提取片段本地/远端字节数及校验值一致（1624 字节、FNV-1a f02ba9ae）。正式 Windows 新九项测试及 Vite+ 零警告仍待复验。只改变表名排序的显式类型及等价比较器和新增测试，无 PSL、历史 SQL 或数据库变更；保留此前真实候选产物，无须重复重放或重建候选。PR #213 保持 Draft，未获得本次合并授权。
+
+### 2026-11-25 · PR #213 E-142 复验及 E-143 中文注释修复
+
+维护者 Windows HEAD `8252e1fc058b8f517f46efa5d93b7c71a4393633`：原生候选 9/9，Vite+ 515 个格式文件、356 个受检文件零警告/Lint/类型错误，E-142 关闭。中文检查在脚本第 62 行报告一处 JSDoc 缺少中文，增量退出码 1；后续 docs:check 未执行，日志最后工作区干净。E-143 仅补充同一行中文说明，修复提交 `a19457229be7c590850f329f8c0af36f3ef64a9e`，远端 Blob `f187b89caa8e952bbaa08bdd8db7d0b6ef6cc9a0` 回读确认仅一行注释变化。
+
+协作容器 Node.js 22.16.0：原中文检查器 Blob `00127f6ba4d622de026246be6fc0eca011099d5d` 与远端一致，在独立七文件最小夹具实测修复前退出码 1（单处 JSDoc 失败），修复后退出码 0、Node 语法检查通过；按原扫描器单行判定逻辑核对完整远端目标源码，前一处后零处。未执行修复后全仓 Vite+、九项测试、messages:check 或 docs:check，需 Windows 增量复验。仅注释修复，不改变物理 IR 或运行时关系阻塞，不重复真实生成、数据库重放或完整 ready，保持 Draft 和签名禁止。
+
+### 2026-11-25 · PR #213 关闭与原生候选离线运行时兼容评审
+
+维护者 Windows 原生候选 9/9、Vite+ 515/356 零警告错误、messages:check 383 文件、docs:check 96 份、增量退出码 0；E-143 关闭，PR #213 按授权 Squash 合入 `4bada62a85fd099eb7a24857f66e2b411eb6a2bf`，本机 HEAD 已确认。
+
+新批复用已保留的 .artifacts/prisma8-native 真实候选，不运行 emit 或数据库命令。远端静态检查十二个名称含 prisma8 的非测试服务端生产模块未发现两个关系名的直接引用；发布仓储显式读取 lastReleaseEventId 对应事件并验证完整性。新增六项离线测试，协作容器 Node.js 22.16.0 / TypeScript 5.8.3 使用最小独立编译夹具实测 6/6，验证两种关系差异白名单、哈希标识拒绝、虚拟声明和 JSON 实际装载、类型不匹配拒绝、磁盘原件不变及禁止写入。新脚本 Blob `f0c8dcb15b1012513b6fe70a9d72818bb200d46e` 和测试 Blob `2b828b98e8a97c225b9d518df05e9a94c2334a75` 与本地实测一致。CLI 新增原生配置 Skills 只读列表及模拟回归；真实固定版本 Skills 列表、真实候选与正式契约双轮服务端类型检查、全仓 vp check、messages:check、docs:check 尚待维护者 Windows 实测。局部编译器测试不代表实际仓库或固定 RC 类型兼容。仍保持 STORAGE_REVIEW_REQUIRED_RUNTIME_BLOCKED，禁止签名、迁移、重放、DDL 和正式 Provider 切换。
+
+### 2026-11-25 · PR #214 关闭与原生候选实际查询评审
+
+维护者 Windows 在 `c3a03056f7375d9dd4d42969720cb8e6ae6de625` 实测 CLI 5/5、物理评审 9/9、运行时评审 6/6；正式与原生候选服务端离线类型检查均通过；Prisma 两项根 Skills 已同步（ORM Postgres 8.0.0-rc.25、CLI 8.0.0-rc.35）。Vite+ 517 个格式文件、358 个受检文件零警告错误，中文文案 385、Markdown 96，增量退出码 0。最终 HEAD `8310c986a1619a47b9b121d6e3db172b8d8f30cb` 仅两份脚本排版变化，按授权 Squash 合入 `63cdc5d9ff5fca03267a3a52d15cdb9189f3447f`。
+
+本批新增发布关系查询只读探针与七项离线回归。协作容器 Node.js 22.16.0 实测 `node --test scripts/prisma8-native-query.cases.mjs` 7/7、`node --check` 新探针及核心脚本通过；三个远端 Git blob 与本地测试文件一致。离线回归覆盖 bigint、六字段逐项漂移、空关联、事件类型、显式读取差异及错误租户/工程拒绝。真实候选及隔离 PostgreSQL 仅位于维护者本机，真实查询、项目 Node 24、Vite+、中文文案和文档检查待验收。没有执行数据库写入、签名、迁移、重放、生成物覆盖或 Provider 切换。
+
+### 2026-11-25 · 原生候选官方 Schema-only 验证入口
+
+固定 Prisma 8 Skill 的 db verify 为独立诊断；--schema-only 跳过当前尚不存在的 Prisma 8 marker，只检查候选 Contract 对应的数据库结构。新增根目录白名单入口 pnpm run db:prisma8:native:schema:verify，仅使用独立原生配置和受限的本机 adui_scada_test，不接受通用 CLI 参数或 --db URL 命令行参数。包装器先复用现有只读目标 URL 守卫，再通过连接参数强制 default_transaction_read_only=on、5 秒 statement timeout、2 秒 lock timeout 和 search_path=public；密码不进入子进程参数。非验证命令删除测试库环境变量，保持离线 emit 与 Skills 列表离线。未使用 --strict，允许数据库保留不属于 Prisma 8 Contract 的 Prisma 7 历史元数据。CLI 模拟回归扩展为 8 项，覆盖命令顺序、目标白名单、只读会话参数、离线命令隔离及写入命令拒绝。当前仅新增入口与模拟测试，真实 Prisma 8 固定 RC 官方 verifier、Windows Vite+、文案和文档检查尚待维护者执行；未运行 verifier、签名、迁移、基线规划或任何数据库写入。
+
+### 2026-11-25 · PR #216 结案与基线静态覆盖审查
+
+维护者 Windows 实测 CLI 8/8、520 个格式文件及 361 个受检文件零警告/Lint/类型错误、中文文案 388 文件、Markdown 96 份、增量退出码 0。官方 verifier 实测读取 .artifacts/prisma8-native/contract.json，schema only (tolerant)，隔离库 URL 脱敏且显示只读会话参数，Database schema satisfies contract，退出码 0。远端最终 HEAD `adec9fa04873263ac35eef06b22974c24c460667` 与先前提交的差异为三份文件格式化，维护者日志未给出本机 HEAD；按授权合入 `647fd455d901d4786b2fb2c7b4d179290804d3f7`。这不等同严格目录等价或实际基线重放。
+
+协作端直接读取合并提交中八份 migration.sql，按当前历史字面量 COMMENT ON 形状静态提取（非通用 SQL 解析器），确认 121 条注释语句覆盖 119 个不同对象：表 12/12、列 87 条对应 85 字段、索引 22 个，均含中文。permission 字段注释出现三次，最后一次来自 release_read_permission 迁移。两个带注释主键索引分别为 scada_tag_history_batches_pkey 和 scada_tag_history_records_pkey。现有目录查询明确排除 indisprimary，因此已有 20 个非主键索引目录及指纹不覆盖这两项；主键列检查不是底层索引检查。未来独立补充只读核验及负向回归定义见 ADR-0072；真实目录补充查询、离线基线生成、迁移包检查、新空库重放、全量 Windows 质量门禁均尚未执行。协作容器 Node 22.16.0，缺 pnpm/vp，GitHub 域名解析失败，无法在本地完整检出并执行 docs:check。本批仅文档审查，不新增运行时或脚本。
+
+### 2026-11-25 · PR #217 合入与主键索引、精确中文注释补充核验
+
+维护者 Windows `pnpm run docs:check && vp check` 实测 96 份 Markdown、520 个格式文件和 361 个受检文件零警告错误；增量退出码 0、git status --short 无输出，日志未单列本机 HEAD。PR #217 已按授权 Squash 合入 `c228eff92d12f9b643128d6020ef0af239efc43f`。
+
+协作容器 Node.js 22.16.0：新独立补充判定核心和七项合成目录测试实际 7/7 通过，入口语法检查通过；核心 Blob `d36ab0e8e00217ae6a2ef973e528af359d2a88f1`、测试 Blob `d8b83185554eda152f715aa79e0c393042dd4dd4`、真实入口 Blob `28576419e50327d4c983f352613c6d0319d70fed` 均与本地验证文件一致。再次从合并提交真实八项 SQL 静态核对得到 121 条注释、119 个最终对象、permission 三次覆盖及两个主键索引准确文案。原预检增加三项测试定义，共十九项；七项补充测试及十九项预检测试纳入 ready，真实双库补充核验保持独立执行。未运行 Windows 全仓 Vite+、messages:check、docs:check、十九项预检回归或真实 PostgreSQL 双库专项；容器无 pnpm/vp 且 GitHub 域名解析失败。无真实补充指纹，不能宣布实际目录补充通过。保留旧指纹、原候选及两库，禁止签名、迁移、重放、DDL、生产接管。
+
+### 2026-11-25 · PR #218 真实双库验收与独立离线基线候选门禁
+
+维护者 Windows 验收前 HEAD `7e9362ef4bf6b62b2b1314946d62d21c4c80ed75`，预检 19/19、补充核验 7/7，Vite+ 523 个格式文件及 364 个受检文件零警告错误，中文文案 391、Markdown 96，增量退出码 0。真实两库补充核验原目录指纹 `73079d85974ddc9cbabf59741f2a4a94dd7bfff3d70a23bab27a7283456e8c52` 保持，主键索引 12、最终中文注释 119、补充指纹 `b7ce46a8e3a203dce7a63fc94bbf1a11d0244521b6efc697e64b1b1a34fd02ad`，MATCHED_REVIEW_REQUIRED、签名许可否、退出码 0。远端最终 HEAD `48b71dfd6b4ead3df51b5ea28bffbfca6bdc0e85` 相对此验收起点仅六份文件格式化；经明确授权 Squash 合入 `e98168711a1a52c0bba76adc6fe1ffcda3cd8076`。
+
+协作容器 Node.js 22.16.0 对新增独立门禁执行 `node --test scripts/prisma8-native-baseline.cases.mjs` 的本地等内容文件，九项全部通过，退出码 0；核心及真实入口的 `node --check` 通过。测试使用临时隔离目录及模拟 CLI，实际启动 Node 子进程，不安装或执行真实 Prisma CLI，不连接数据库。核心 Blob `2ef2f72852c54f468d662b029845e8875d966dd2`、测试 Blob `2adadabfe8de7895bfc4d2bb0f3616f346370c77`、配置 Blob `e32064442ff4d63969f9c730cf1f7b95ef87297b`、入口 Blob `cabb8bfc75925533988ed8a303520ce20a9746f7` 已核对与本地文件一致。覆盖固定确认、环境变量白名单、拒绝已有目录和链接、版本/入口路径、真实模拟进程输出、保留原件及失败诊断、非新增操作、占位符、额外对象、空起点/目标/路径/快照异常。协作容器无 pnpm/vp，GitHub 域名解析失败，未执行完整仓库 Windows Vite+、中文文案、文档门禁、真实固定 RC 规划及独立配置类型检查；模拟结果不能替代固定 RC 的实际 JSON/路径/操作类形状。未取得实际迁移包、计划预览或迁移哈希，不能声称基线 DDL 或 119 项注释已经生成或验证。历史与两库保留，禁止签名、部署或 Provider 切换。
+
+### 2026-11-25 · PR #219 实际 RC 离线规划与 E-144 修复候选
+
+维护者真实 Windows：原离线 9/9、原生 9/9、运行时 6/6、Vite+ 527 格式/368 受检零警告错误、中文 395、Markdown 96、增量退出码 0，工作区干净。原真实规划包装器退出 1；按源码控制流官方子进程退出 0，原件复核和 plan.json 解析已完成。远端 612c63be1b7b0e149e98e15281aa1ae4cad0cc0a 相对初始 HEAD 711fb449 仅三份文件格式调整。
+
+维护者上传原始 ZIP（SHA-256 55c1cc0c899095cdcdee3be8bd4e197592706e08b593dda302fa382bbd5b2af2）。实际为 kind=result、commandId=migration.plan、envelope.ok=true、exitCode=0、diagnostics=[]，envelope.result.ok=true/noOp=false、from=null、to=既有原生存储哈希；无 pendingPlaceholders 字段，源码无 placeholder 调用。46 项 additive，包含 1 schema、12 建表、20 非主键索引和 13 外键操作；预览文本统计 12 主键及 36 CHECK，六字段末次事件外键存在，未见 COMMENT ON。完整 JSON 深度相等，三项声明哈希一致。原始迁移标识 f2878cca953d47c94a4eca5b500165a1e623d49ef5a8a6c3e730ddf818bd24bd，原生 JSON 文件 SHA-256 850ef15fcfc0455491ba73f66419f42a394f963b1a99a02870bad5cae964cffa，计划文件 SHA-256 048606f3358a11647bc5abdac19bc516a2145a9e44ad33acf9cc9b54836ee360。上述标识仅记录实物，不代表迁移哈希独立重算、全部 DDL 语义或部署验收。
+
+协作容器 Node.js 22.16.0 在原本地源码施加同逻辑修复（远端保留维护者格式）执行核心、入口语法检查及十二项回归，12/12 通过；独立解包原 ZIP，直接运行修正核心 inspectBaselinePackage，返回 BASELINE_ARTIFACT_REVIEW_REQUIRED、46、签名/部署许可否；计划与 ops 摘要及预览与执行语句逐项一致，声明三个哈希匹配，十个文件复验前后 SHA-256 均一致。未运行完整项目入口或真实 Prisma 子进程、Windows pnpm/vp/全仓中文及文档检查；必须在最新 HEAD 复验 12+9+6 项及 db:prisma8:native:baseline:review。未上传生成物到 Git，不执行 SQL、签名、重放、数据库变更或 Provider 切换。119 个注释仍缺失，非空发布样本及完整 DDL/依赖评审仍阻塞。
+
+### 2026-11-25 · PR #219 结案与固定原生基线 DDL/注释文本审查
+
+维护者 Windows 实测 12/12 基线、9/9 原生、6/6 运行时、Vite+ 527 格式/368 受检零警告错误、中文文案 395、文档 96、真实已有候选复验 46 项，目标、原文及迁移标识与原包一致，退出码 0。日志未单独打印本机 HEAD；远端最终 `fbe2fc2e370ab3cca807311fbb134a40022f5e0e` 相对 `21fcc5472fc0a91a283d924186ba8161fb50fbc8` 仅两份文件排版。经维护者授权 PR #219 Squash 合入 `55688fe7e261bdade6f7f72cb80329d31b1d478b`，E-144 关闭。
+
+协作容器 Node.js 22.16.0 新增 DDL/注释文本回归 8/8，核心语法检查通过。新模块 Git Blob 9e7198de6a190431398e0cdc07e1ad2fb1872d03、测试 Blob fd59ce2feb90cdbd01ff83e42d6676cc6143c904 与实际本地执行源码一致；复用本地此前已验证的注释提取模块等逻辑源码。直接读取维护者上传原 ZIP（SHA-256 55c1cc0c899095cdcdee3be8bd4e197592706e08b593dda302fa382bbd5b2af2）解包的独立副本，十文件 SHA-256 全部匹配，46 项 execute SQL 与根据原生 IR 独立构造的全文逐项匹配，统计 12 表、85 列、12 主键、36 CHECK、20 非主键索引、13 外键；仅篡改临时副本 stderr 一文件后拒绝、恢复后十文件再次匹配，原 ZIP SHA-256 不变。原包无 COMMENT ON。
+
+协作端另从当前合并提交实际读取八份历史 SQL，按顺序提取 121 条 COMMENT ON，permission 三次覆盖，最终 119 项（12 表、85 列、22 索引）。使用 UTF-8 SHA-256（已用空串和 abc 标准向量校验的独立实现）计算八份原文及按对象键字典序、public 限定、LF 结尾的 119 条最终注释审查文本；文本 14907 字节，SHA-256 为 06a47418f3477c263cb19c7a3550a6be3810a4ffd9c22afada7ecd28f6322fb7。用实际原生 IR 的合成注释字典在 Node 核对 119 项对象覆盖；尚未在完整仓库用真实历史 SQL 运行新集成入口，不将独立提取和局部实测冒充完整 Windows 专项。新测试纳入 ready，真实固定包专项不纳入 ready。协作环境无 pnpm/vp 且无法完整检出，Windows 最新 HEAD 的 8/8、12/12、Vite+、中文、文档、DDL/注释集成入口仍待实测。
+
+固定原包字节指纹检查不是官方 migrationHash 算法重算；全文对照不是 PostgreSQL 解析、数据库目录证明、预/后置检查语义或依赖解析证明。未执行迁移源码、自发射、SQL、写库、签名、部署或 Provider 切换。
+
+### 2026-11-26 · PR #220 合入与中文注释独立自发射候选
+
+维护者已提交格式调整 d82078733318d722a1fe5607784966e3c7854fde 并明确授权，PR #220 Squash 合入 66dd3bb6aff59ed158f9373d5e63041bda65d40c。此前 Windows DDL 8/8、基线 12/12、Vite+ 370 个受检文件零警告错误、Markdown 96 份通过，真实原包及 119 项文本审查退出码 0；未将历史验收记录冒充合并 SHA 的重新执行。
+
+协作容器 Node.js 22.16.0 执行新增纯逻辑测试 8/8、核心与测试及自发射包装器 node --check 通过。核心 Blob 7a1ced4c5d6d0515dd20bb7632ea5d02222dbbe5、测试 Blob a4c5290e19b08715cd02d43d3d233e3917a97bae、包装器 Blob 772782980788f43fff02c71e381532e02c8a701f 均与本地测试或语法检查文件一致。另从维护者上次 Windows 注释审查日志提取 119 条真实 COMMENT ON 文本，SHA-256 06a47418f3477c263cb19c7a3550a6be3810a4ffd9c22afada7ecd28f6322fb7，实际转换得到 85 字段、22 索引、12 表操作。测试覆盖 SQL 字面量、对象限定、拒绝非法输入、脚手架锚点、干跑输出、原 DDL 全字段与注释操作、元数据及重复标识。测试夹具不是官方实际迁移源码或实库结果。固定依赖未安装，协作容器无法直接检出仓库，未运行真实 self-emit、migration check、集成入口、Windows Vite+、全仓文案及文档门禁；真实候选产物与新 migrationHash 均未获得。保留原包及历史，不连接数据库、签名、部署或切换 Provider。
+
+### 2026-11-26 · PR #221 Windows 首次增量验收通过，真实脚手架门禁失败（E-146）
+
+维护者 Windows HEAD 87cade6f47db3bcd13a53f05f183ce108b89289a，8+8+12=28 项测试通过，Vite+ 533 格式/374 受检零警告错误，中文 401 文件、Markdown 96，增量退出码 0。真实入口十文件、46 项 DDL、119 项注释及原有指纹匹配；脚手架固定文本匹配拒绝，退出码 1，未启动 self-emit。远端维护者已提交格式调整 2ed5199726d95b8a8cc21e57a0186930b9f324dc。原包与历史保留。
+
+本次在该格式化版本上修复 E-146，改用已存在的 TypeScript 语法树，只在原导入与数组最后节点插入文本，原操作表达式逐字对照，保持固定文件指纹、原操作、目标及官方自发射门禁。协作容器 Node 22.16.0、TypeScript 5.8.3 对同逻辑本地代码实际执行 10/10 及语法检查；新增排版变体与错误结构回归。未取回原 ZIP migration.ts，具体失败断言未知；未运行固定 RC、仓库 TypeScript 6、Vite+ 全仓及真实集成入口。需 Windows 复验，不得根据合成测试宣称 165 项实际生成。
+
+### 2026-11-26 · PR #221 Windows 真实自发射验收关闭，独立候选部署前离线复验
+
+维护者在 f4f134dd0a7772f57963d9ba8f8e85d01ac1874e 实测注释 10/10、DDL 8/8、基线 12/12，Vite+ 533 格式/374 受检零警告错误、中文 401、Markdown 96，增量退出码 0。真实候选成功完成干跑、自发射、165 项完整比较及官方 migration check，原包十文件、历史迁移和正式契约不变；新迁移标识 e6b95ed88834dce3f6448445a5ba12a00ba34c8e5c68f4335751659b15a77f17，COMMENTS_EMITTED_REVIEW_REQUIRED，退出码 0。远端最终格式提交 47d2d5fe137e1cc58076f0b9243584edf49bb454 核对仅两个脚本排版；维护者授权后 PR #221 Squash 合入 6dd53088aac7b48a7a76f37c594e6d176c65c1b0，E-145/E-146 关闭。
+
+本批增加既有独立候选只读复验：固定真实新迁移标识与已验收配置 SHA-256，严格十四文件和目录清单，拒绝链接、硬链接、越界及额外对象；从原包重新构造源码和 119 项操作、检查原 46 项及整个 manifest，复验已保存干跑与完整性成功封装。实际入口再运行官方 dry-run 和 migration check、逐阶段核对原包和候选字节不变；输出路径、长度、逐文件 SHA-256 与独立证据指纹，原始诊断不输出正文。Node 22.16.0 / TypeScript 5.8.3 协作容器七项合成文件系统与逻辑测试实际 7/7、两份新增模块语法检查通过；核心 Blob b73744f3e3a67a79d7ab188e3f633d47af710f27、测试 Blob 60ca8c3811abf142d125118cf343c18f9639d448 与实测源码一致，复用本地同逻辑的已验收注释模块。配置 Blob 825eba5dba88608ae8cbb1b787d4e03086077eb4 与远端一致。未取得真实新候选十四文件、未在固定 RC 下执行新增只读入口、未运行 Windows Vite+ / 全仓中文及文档检查；新的证据指纹不能预填。此次不连接数据库、未创建第三座隔离空库或编写部署执行入口，签名和部署许可均否。
+
+### 2026-11-26 · PR #222 真实候选复验结案与第三座专用空库只读门禁
+
+维护者 Windows HEAD 9f4ec0e1787c9e1c4af7afa690468395cabcad71 实测候选 7/7、注释 10/10、DDL 8/8、基线 12/12，共 37/37；Vite+ 535 格式/376 受检零警告错误，中文 403 个文件、Markdown 96，增量退出码 0。真实原件十文件及十四文件候选、165 项完整操作、官方再次 dry-run 与 migration check、字节不变检查通过，证据指纹 02c5020befa825293d7e7dae68fd274f32c089aecb7e0d7929cdf06d2a79321e，CANDIDATE_PREFLIGHT_REVIEW_REQUIRED，退出码 0，工作区干净。远端最终 bda0dd823417af24bf99280c6d747757099b9df8 核对仅三脚本排版变化，维护者授权后 Squash 合入 4212160faabec482963b071bff5b34e1e06d3f50。
+
+本批从维护者真实 JSON 输出逐项录入十四份文件的路径、长度、SHA-256、配置哈希及迁移标识；协作容器 Node.js 22.16.0 独立重算清单的规范 JSON SHA-256 与上述实际指纹一致，新增八项 Node 测试实际 8/8，核心及测试语法检查通过。核心 Blob c21254f7418f916dcb4010734b172a14eba5378a、测试 Blob e7c4baee8facd967df8e3bc6babb0cec23e9c78b、证据清单 Blob 2e3a973c51d98899023338d008947eec5dbc28c9 与本地实测文件一致。测试使用明确标记的合成凭据和模拟 pg 客户端，覆盖证据漂移、连接目标、参数、事务与所有者/必要权限、23 类目录与其他会话检查、连接/查询/回滚/关闭失败。不是实际 SQL 或实库验证。未在协作环境执行真实固定 RC、完整 Windows Vite+、中文文案、文档检查及新预检入口，未创建或连接第三座数据库。第三座名称暂定 adui_scada_fresh_prisma8_native，真实存在性、数据库所有者及目录检查结果待维护者单独确认。部署执行、签名及正式接管仍禁止。
+
+### 2026-11-26 · PR #223 首次 Windows 验收与 E-147/E-148 修复
+
+维护者实际 8+7+10+8+12=45 项测试通过，Vite+ 538 格式/378 受检，0 错误、2 条 eslint(no-control-regex) 警告，中文 405、Markdown 96，增量退出码 0。真实独立候选复验 14 文件、165 操作，固定证据指纹 02c5020befa825293d7e7dae68fd274f32c089aecb7e0d7929cdf06d2a79321e 一致，官方再次干跑和完整性检查退出 0；真实第三座空库入口随后仅显示通用只读查询失败、退出 1，未取得实际失败阶段或 SQLSTATE。远端维护者格式提交为 0fb52919af843e2511f84caf542f27a56a5d1c2c。
+
+本补丁保留固定原包、独立候选、SQL、连接保护及只读边界，仅以 charCodeAt 等价替代两处控制字符正则，增加连接/事务/边界/目录/回滚/关闭固定阶段和已知 SQLSTATE/网络错误码脱敏分类。Node.js 22.16.0 真实完整专项 10/10，两个模块 node --check 通过；本地三份文件 Git Blob 分别 8393fec0fc3dedd504a3b7f5eeef51e2c1382bf1、9c60881b6aad355bba3c3525ce1b837c64071cda、6de926fef297190822192df32cf7aa5e8f9d6fc6，与待提交树完全一致。未运行本机 PostgreSQL、固定 RC 新集成入口或 Windows Vite+ / 中文 / 文档复验，真实故障根因尚未确认。此次无数据库创建、写入、重置、签名或部署。
+
+### 2026-11-26 · PR #223 第二次 Windows 验收与 E-149
+
+维护者 Windows 五组专项 47/47，Vite+ 538 格式/378 受检，0 错误、1 条 typescript(no-useless-default-assignment) 警告，中文 405、Markdown 96，增量退出码 0。E-147 原两条控制字符正则警告已消失；不能据退出码 0 认定零警告。修复仅调整预检测试模拟的可选错误码参数及元组类型，原十项测试、固定十四文件证据及数据库 SQL 不变。协作容器 Node.js 22.16.0 模拟函数独立回归 2/2（覆盖未提供错误码及九组显式错误码）、语法及 TypeScript 5.8.3 局部 JavaScript 类型检查通过，不是完整仓库专项或 Windows Vite+ 复验。
+
+维护者已明确授权创建本机第三座专用空库 adui_scada_fresh_prisma8_native；尚无实际创建或新预检结果。仅允许在确认目标实例、角色、同名数据库不存在后新建独立 UTF8 空库；已存在则不重建、不清理、不修改所有者。创建后仍需用明确专用连接执行既有只读门禁，确认 23 类目录、固定证据及回滚关闭，签名和部署许可均否。E-148 实际失败原因待真实脱敏诊断，PR #223 保持 Draft。
+
+### 2026-11-26 · PR #223 真实预检结案及原生独立迁移候选
+
+维护者在精确 HEAD f1c6b7cbaeb27a232413560c42b8811cba096cdc 实测 47/47、538/378 零警告错误、中文 405、Markdown 96、增量退出 0；真实 PostgreSQL 170011 第三座专用库 23 类空目录检查通过，官方再次干跑及完整性检查、固定十四文件指纹不变，回滚关闭，退出 0，工作区干净。按明确授权 Squash 合入 2f8b692a8284f2eab182b5a44155bebaeff1c696。维护者同意第三座专用库迁移。
+
+新增固定 RC 专用迁移配置及独立包装入口，保留原离线配置和候选字节；仅接受唯一预览或迁移确认参数，复用预检 URL 白名单和固定 CLI 解析，凭据仅在白名单子进程环境传递。先复验原件、官方干跑、空库及唯一在线迁移边，再在应用前重新预检；仅执行 db migrate --to 固定目标 --no-advance-ref，禁止签名、策略覆盖及自动重试。应用后要求官方成功结果、目标标记、官方 db verify、剩余路径为空及原件不变。上游当前实现的机器结果字段用于严格候选门禁；固定 RC.35 真实在线机器响应尚未取得，形状不符立即停止，写入调用后若失败视为状态待查。五项离线测试定义，协作环境无 pnpm/vp、仓库检出及维护者 PostgreSQL，完整测试及真实预览/迁移均待执行。业务库、两座旧库及正式 Provider 不变；不代表实际数据库物理结构、注释和约束负向验证已经完成。
+
+### 2026-11-26 · PR #224 真实在线预览通过，实际原生迁移失败（E-150）
+
+维护者 Windows 六组 52/52，Vite+ 542 格式/382 受检零警告错误、中文 409、Markdown 96，增量退出 0、工作区干净。远端 87b8e4d43144fda3e1118e43856bed395b63c4f1 相对 7b5256870c78d73d8367feb6638af23cbd3b6d24 仅两脚本格式化；日志未单独打印本机 HEAD。实际在线预览唯一固定空起点边及十四文件指纹一致，退出 0；真实写入前再次空库预检通过，官方独立迁移子进程未确认成功，包装退出 1，未进入应用结果/官方 verify/剩余路径校验。无官方原始错误码或实际数据库回滚证据。
+
+本补丁冻结再次迁移入口，新增只读恢复检查、固定进程退出码和白名单诊断，拒绝原始敏感异常输出。恢复报告只读统计业务目录、注释数和 marker/ledger 固定匹配计数；无表及标记时另外执行原 23 类空库检查；不将数字一致视为全结构或语义等价。Node.js 22.16.0 对与远端 Blob 一致的核心 bfd14ffc327b058eec860b74bcfa776bd35d3046 及测试 b9a779585572c8b6213b4ad6366def6098b021fd 实际语法及 6/6 模拟测试通过，复用既有本地源码摘录；新入口、实际 SQL/固定 RC 元数据形状、Windows Vite+ / 中文 / 文档待复验。未再次连接或写入维护者数据库，禁止自动重试、清理、签名和正式接管。PR #224 保持 Draft。
+
+### 2026-11-26 · PR #224 恢复验收结案与一次性诊断候选
+
+维护者 Windows 七组 58/58、Vite+ 544 格式/384 受检零警告错误、中文 411、Markdown 96，增量退出 0、工作区干净。第三座 PostgreSQL 170011 真实恢复检查退出 0，九类业务目录及注释计数均零，无 marker schema、marker、ledger 或旧迁移表，严格空库 23 类通过，固定十四文件指纹 02c5020befa825293d7e7dae68fd274f32c089aecb7e0d7929cdf06d2a79321e 不变。按明确授权 PR #224 Squash 合入 0ffb6672134c4676da31970d74b9bf7f7462bf89。Docker 实测 postgres:17-alpine 健康；现有四小时错误日志未提供可关联首次官方写入失败的错误码，最后目标库不存在错误早于成功预检，不据此推断实际迁移失败原因。
+
+新候选保持旧确认冻结，新增单独显式一次性确认；依然执行原件、固定 RC/Provider、空库、唯一在线边及再次空库预检，在官方迁移调用前以独占创建方式登记独立尝试记录；记录已存在、路径异常、指纹变化或无法写入即拒绝。记录不含凭据且位于候选目录之外，不自动删除。扩展固定官方直接错误封装识别，保留原命令匹配、白名单及成功条件，不输出摘要、原始异常、连接串或任意元数据。Node.js 22.16.0 新核心 Blob d026bd03d3e8ae4833b3641080bc912413461d99 与测试 Blob 610e0bd261a5e01d029ddd73c034732bd24e9ba2 本地一致，语法检查及独立五项测试 5/5；另对现有诊断函数同逻辑摘录做三项直接/包装/错命令及脱敏断言通过，不等同完整恢复专项。Windows 合并后完整专项、Vite+、中文及文档未运行；实际 RC 诊断与迁移仍待维护者单独确认执行。禁止自动重试、删除记录、重置、签名、改动旧库、正式 Provider 切换。
+
+### 2026-11-26 · PR #225 真实诊断与严格结构只读对照候选
+
+维护者在 HEAD `240d70a3a2fbb3efeb43257ac1bb874d594bd75c` 开始 Windows 验收，恢复 12/12、迁移 5/5、空库预检 10/10（合计 27/27），Vite+ 546 格式/386 受检零警告错误、中文 413、Markdown 96，增量退出 0，工作区干净。最终 HEAD `ef8782371e3aaa0f56d557d3772ccc88e6db6ac3` 相对验收起点仅一份测试排版；经维护者授权 PR #225 Squash 合入 `9a8bfe5bb630c0c2dbb8b2df1c505f33d0948664`。真实一次性执行两次空库预检、唯一在线路径及固定证据核对通过，独占尝试记录已登记；官方迁移退出 2、诊断 `MIGRATION.SCHEMA_VERIFY_FAILED`，包装退出 1。随后真实第三座库 PostgreSQL 170011 只读恢复退出 0，九类目录及注释计数均零，无 marker schema、marker、ledger 或旧迁移记录，严格空库 23 类通过，十四文件指纹 `02c5020befa825293d7e7dae68fd274f32c089aecb7e0d7929cdf06d2a79321e` 不变。该证据不证明实际迁移成功或全部回滚过程。
+
+已核对固定 PostgreSQL Provider v8.0.0-rc.25 上游源码 `packages/3-targets/postgres/1-target/src/core/migrations/runner.ts`（https://github.com/prisma/orm/blob/v8.0.0-rc.25/packages/3-targets/postgres/1-target/src/core/migrations/runner.ts）：app 空间在执行计划后、提交事务和更新 marker/ledger 之前，以同一 driver introspect 并调用 verifySchema，默认 strictVerification 为 true；失败携带 meta.schemaIssues。既有 #216 是宽容 schema-only 对照，不能代替迁移严格验证。尚未确认固定 CLI rc.35 是否覆盖默认选项，也未保留此次 schemaIssues 具体内容，严格模式只是待验证的差异假设，不得认定历史登记、中文注释或某一约束为根因。
+
+本批冻结原确认和已消耗的单次恢复确认（无论本地记录是否存在），保留一次性记录和原件。只在既有 CLI 白名单新增 `db native-schema-verify-strict`，映射固定 `db verify --schema-only --strict --json`，复用原生配置、原 adui_scada_test URL 守卫与 PostgreSQL default_transaction_read_only、超时和 search_path 参数；不扩大允许库名，不运行任何写入，不改第三座库、候选、历史、正式 Provider 或依赖。严格 JSON 是官方机器输出，仅供维护者在本机提取诊断码、结构路径和差异类别，不分享原始输出、凭据、任意元数据或业务值。严格对照可能返回历史 Prisma 7 登记等未声明对象，不能据此推断第三座库实际失败点，也不应删除对象、放宽验证或签名。
+
+协作容器 Node.js 22.16.0 核对 CLI Blob `16308a36bfddaf90380afc42000c155b853f7aff` 及现有 URL 守卫 Blob `3a84f36578e21973f9f1c4fe6a60e391e80fd32b` 与本地一致，CLI 语法检查通过；独立模拟子进程 5/5（严格参数与根 cwd、只读选项、退出码，宽容行为保持，非法目标/选项、附加参数/写命令拒绝，离线环境隔离）。首次局部测试受 Node 22.16 默认未启用 TS 类型擦除影响为 3/5，使用 NODE_OPTIONS=--experimental-strip-types 后 5/5；不是 Windows Node 24 仓库九项回归，不是固定 RC 实际结构验收。Windows CLI 9 项、恢复 12 项、迁移 5 项、空库 10 项及 Vite+、中文、文档与真实严格对照尚待维护者执行。
+
+### 2026-11-26 · 严格控制库验收及执行检查条件离线评审候选
+
+维护者 Windows 实测 CLI 9/9、恢复 12/12、迁移 5/5、空库 10/10，共 36/36；Vite+ 546 格式/386 受检零警告错误、中文 413、Markdown 96、增量退出 0、工作区干净。固定 RC 与两份 Contract SHA-256 通过；历史验收库真实宽容及严格 schema-only 均退出 0，严格官方机器结果 True。日志未单独输出本机 HEAD，远端 PR #226 HEAD ac0b7abad8094b0ce38036f1fe5a2a234709cbd7，经明确授权 Squash 合入 5797d5388eac7b531ae13e51e0b336ef770bf460。仅确认控制库结构符合契约，不证明第三座库迁移后的实际目录或失败原因。
+
+固定 Provider rc.25 Runner 源码 https://github.com/prisma/orm/blob/v8.0.0-rc.25/packages/3-targets/postgres/1-target/src/core/migrations/runner.ts 的 applyPlan 在 postcheck 和幂等检查均启用时先执行 postcheck；非空且全部满足则跳过该操作，否则继续执行 precheck、execute、postcheck，随后 app 空间整体 schema 验证。已有 DDL 对照只验证 execute 文本，并未分析真实 precheck/postcheck 参数及是否可能提前满足。此为调查方向，不能断言实际发生过跳过，也不能把空检查或相同检查判定为故障。控制库严格验证已通过，不再把宽容/严格差异单独作为根因。CLI rc.35 实际参数、真实失败 schemaIssues 和失败瞬时结构仍缺证据。
+
+新增固定离线执行检查评审入口，仅校验已安装 CLI/Provider 版本及入口路径，不启动 CLI，不创建连接或子进程。复用固定原包十文件、独立候选十四文件、离线配置指纹门禁，读取候选 ops.json 后按已验收清单再次核对长度及 SHA-256；检查 46 项结构与 119 项注释顺序边界、唯一标识、additive/postgres/单 execute、precheck/postcheck 形状；导出结构操作的检查 SQL 和参数及缺失/相同检查标识，注释仅统计覆盖，不导出注释 SQL/参数、执行 SQL、任意元数据或连接凭据。输出前再核对原包和候选。不执行 SQL，不写任何候选或数据库，不授权签名、部署或再次迁移。报告是静态证据，不代表真实执行或 PostgreSQL 结构验证。
+
+协作容器 Node.js 22.16.0 三份新增源码 node --check 通过，四项独立模拟测试 4/4；实际远端源码 Blob 与本地一致。未获得维护者本机固定候选原文，未执行真实离线入口、完整 Windows Vite+、中文和文档检查；不能宣称真实 165 项提取成功。
+
+后续须在 Windows 检查四项定向测试及 Vite+、中文、文档，并使用原候选运行只读入口；仍禁止重复迁移、签名或切换正式 Provider。
+
+### 2026-11-26 · PR #227 验收及固定迁移快照直接结构评审候选
+
+维护者 Windows 实测 PR #227：执行检查 4/4、DDL 8/8、候选完整性 7/7，共 19/19；Vite+ 549 格式/389 受检零警告错误，中文 416，Markdown 96，增量退出 0，工作区干净。真实固定离线报告退出 0，十四文件指纹 02c5020befa825293d7e7dae68fd274f32c089aecb7e0d7929cdf06d2a79321e 不变，46 项结构、119 项注释，缺前置 1、缺后置 1、相同前后 0，状态 EXECUTION_CHECK_REVIEW_REQUIRED。日志未打印具体操作标识或报告全文，不能断言两项为同一操作或判定实际发生错误跳过。日志未单独打印 HEAD；远端唯一 HEAD 8328529cd078bfb6ff37df206c426ca864c0dcd5，经明确授权 Squash 合入 46d9e0e757d1ad46c3b88f302f012612da4356f0。
+
+新增上游证据：v8.0.0-rc.25 标签的 CLI 共享源码 https://github.com/prisma/orm/blob/v8.0.0-rc.25/packages/1-framework/3-tooling/cli/src/control-api/operations/run-migration.ts 在 perSpaceOptions 显式传入 strictVerification: false，不能继续将 Runner 默认 true 当作实际迁移参数；此标签 CLI 源码不等同维护者已安装的 CLI rc.35，后者实际选项仍未核实。相同标签的 https://github.com/prisma/orm/blob/v8.0.0-rc.25/packages/1-framework/3-tooling/cli/src/control-api/operations/db-verify.ts 使用 collectAggregateNamespaces(aggregate) introspect，再按空间 verify；而 Runner 使用 destinationContract 直接 introspect/verifySchema。Provider 公开控制入口 https://github.com/prisma/orm/blob/v8.0.0-rc.25/packages/3-targets/postgres/9-facade/src/exports/control.ts 与 https://github.com/prisma/orm/blob/v8.0.0-rc.25/packages/1-framework/3-tooling/cli/src/control-api/client.ts 的 schemaVerify 使用完整反序列化契约直接 introspect/verifySchema。该差异值得对照，但不证明第三座库失败由聚合或非严格模式导致。
+
+新增固定直接只读入口，锁定 CLI rc.35/Provider rc.25 及原包、十四文件，核对唯一迁移目标快照与候选根契约的文件哈希和 JSON 深度相等。仅复用 adui_scada_test URL 守卫并进一步限定 127.0.0.1:15432、非空凭据及固定只读启动参数，不接受额外命令行参数；以公开 createPostgresControlClient、connect、schemaVerify、close 顺序执行宽容及严格两种直接验证。结果仅返回严格标志、真假、问题与警告计数及契约声明范围内脱敏路径；目标存储哈希、strict 及结果形状不一致即失败。连接、验证或关闭异常不回显原文；关闭后再核对证据。该公开 API 不暴露连接内独立 SQL 查询，因此只读启动设置由 URL 和 sessionSettings 固定，不声称已在同一事务查询 read_only 或复现失败瞬间；禁止并发 Schema 变更。未连接第三座库，不调用迁移、签名、自定义 SQL 或写入，不修改原包、候选、历史、依赖或正式 Provider。
+
+协作容器 Node.js 22.16.0（显式 --experimental-strip-types）三份新增源码语法检查通过，四项模拟测试 4/4；核心 Blob 27975369355abf757ea8df78a72988a9b7716fc3、测试 045165935ef3c738f4e2ec1238018b6852a850f7、入口 2b00d373fe1a5b39e80a95ecbc516f585ecf5d9a 与本地一致，既有 URL 守卫 Blob 3a84f36578e21973f9f1c4fe6a60e391e80fd32b 一致。协作容器无固定 RC、真实候选、数据库、Vite+ 或 pnpm；未执行实际直接入口、完整 Windows 格式/Lint/类型、中文及文档检查。首次实现的 finally 直接抛出关闭异常可能覆盖原失败，提交前改为保留两个固定阶段原因并再次通过同四项模拟；不得以模拟代替真实 RC。
+
+后续真实验收仍仅在历史库进行，原迁移冻结不变。
+
+### 2026-11-26 · PR #228 真实直接结构验收及 E-152 修复候选
+
+维护者 Windows 实测 PR #228：直接结构 4/4、执行检查 4/4、候选完整性 7/7，共 15/15；Vite+ 552 格式/392 受检，0 错误、1 条 eslint(no-unsafe-finally) 警告，中文文案 419、Markdown 96、增量退出码 0，工作区干净。日志未单独打印本机 HEAD；远端 b7d5bcd0e607485e75d11fd880447ea0bc8b0105 相对交付 HEAD ea5cb8760751cf60078e46e291500dd9710f0303 为三份源码排版提交。真实历史验收库 adui_scada_test 的直接宽容与严格验证均 ok=true，issueCount=0、warningCount=0、issuePaths=[]，退出 0，十四文件证据指纹 02c5020befa825293d7e7dae68fd274f32c089aecb7e0d7929cdf06d2a79321e 不变，状态 DIRECT_SCHEMA_REVIEW_REQUIRED，签名与部署均 false。这里的数据库结构警告为零不等于 Vite+ 零警告。
+
+维护者从已存在的离线报告提取出 missingPrecheck 与 missingPostcheck 均仅为 schema.public，identicalChecks=[]。该项为已验收的 CREATE SCHEMA IF NOT EXISTS public（实际 SQL 使用双引号）；Runner 的空 postcheck 不会触发预满足跳过，其余 164 项均具备前后检查。不能据此确认实际执行情况，也没有证据将该项视为失败根因。历史库聚合、直接两种路径各自宽容与严格均通过；未复现失败事务内目录，仍无第三座库原始 schemaIssues，CLI rc.35 实际选项仍未核实。
+
+最小修复：E-107 同类复发。入口原 finally 中直接 throw 违反 no-unsafe-finally，且证据复核失败会覆盖先前验证或关闭失败。将成功与异常路径统一交给 runLockedDirectSchemaReview：先等待原只读验证及关闭，捕获既有脱敏诊断，再独立复核固定指纹；指纹不同或复核异常都记录固定中文原因，最后在普通控制流汇总抛出，不在 finally 内改变控制流。成功或失败均执行证据复核，双重失败不输出成功 JSON、不掩盖原始脱敏阶段，不回显第三方异常。保持原 CLI 参数、连接白名单、超时、只读设置、快照、候选、输出格式、退出码 0/4/1、签名及部署冻结。
+
+协作容器 Node.js 22.16.0 使用与远端当前三个源码及 URL 守卫 Blob 字节一致的文件进行修改；真实执行三份新增修改后源码 node --check 与 node --experimental-strip-types --test scripts/prisma8-native-direct-schema-review.cases.mjs，7/7 通过（保留原 4 项并新增 3 项：关闭后复核及保留不匹配报告、成功验证后指纹变化/读取异常阻断、验证与关闭失败同时证据异常的汇总脱敏）。修复后核心 Blob 5f46984ef13c58344eff20f018434d6301c2e96b、测试 13fd48c16052cddb7fb13ce01f5a11b185b42023、入口 9da69724fd8834e1d4a76008426ef49da93cc8b4 与本地相同。容器没有完整仓库、固定 RC、真实数据库、pnpm 或 Vite+，修复后的 Windows 格式、零警告、文案、文档及真实入口尚待复验；不冒称已经消除全仓警告或迁移成功。
+
+### 2026-11-26 · PR #228 合并及原生迁移结构失败离线诊断候选
+
+维护者在明确打印的 HEAD c10e154cb38170b4c58fa4ab9917a089e5bdadb6 实测 PR #228 E-152 修复：直接结构 7/7、执行检查 4/4、候选完整性 7/7，共 18/18，Vite+ 552 格式/392 受检零警告错误、中文 419、Markdown 96、增量退出 0，工作区干净。按明确授权 Squash 合入 3bfb92229980f5f46a1f7c9244d4e3c59ff83d4c。E-152 静态质量与模拟保护复验关闭；修复前真实历史库直接验证两种模式均通过，但此次日志未包含修复后的真实数据库复验，不重复登记为新的数据库实测。
+
+固定 Provider rc.25 上游 Runner 源码 https://github.com/prisma/orm/blob/v8.0.0-rc.25/packages/3-targets/postgres/1-target/src/core/migrations/runner.ts 在事务内结构验证失败时返回 MIGRATION.SCHEMA_VERIFY_FAILED 并携带 meta.schemaIssues；CLI 共享源码 https://github.com/prisma/orm/blob/v8.0.0-rc.25/packages/1-framework/3-tooling/cli/src/utils/runner-failure-error.ts 将 failure.meta 保留在 CLI 错误对象。上游 https://github.com/prisma/orm/blob/v8.0.0-rc.25/packages/1-framework/1-core/framework-components/src/control/schema-diff.ts 的 issueOutcome 明确从 expected/actual 是否存在派生 not-found、not-expected、not-equal；解释类别仅为 differs、possibly-equivalent。固定 CLI rc.35 的最终 JSON 序列化仍须实测，不能将 rc.25 标签共享源码认定为安装包完整实测。现有迁移包装器在内存捕获 stdout/stderr 后仅输出白名单错误码；一次性尝试记录只含范围和指纹。仓库代码未持久化原始 schemaIssues；不能确认维护者是否另有原始机器输出，也不能从恢复后空库反推失败时具体差异。
+
+新增只读离线诊断解析器：只接受已有机器诊断的标准输入，16 MiB 上限，匹配唯一 db.migrate 结构失败封装，兼容直接错误、逐行事件最终错误及最终诊断数组；命令、严重度和结果状态矛盾、重复或畸形结果拒绝。仅输出契约白名单结构路径、由 expected/actual 存在性派生的类别、两种已知解释类别和数量，未知路径脱敏，不输出节点原值、摘要、解释正文、凭据、连接串或任意元数据；缺失列表与空列表分别用 null 与 0 表达，均不代表零差异通过。入口复用原包/固定十四文件门禁，另核对候选 contract.json 长度及 SHA-256，复用已有路径白名单，输出前复核固定证据。离线入口不认证日志来源，不调用 Prisma CLI、数据库驱动、迁移、签名或任何写入；不能通过旧错误码重构丢失的具体结构差异。退出 0 仅表示取得非空合法脱敏差异，4 表示唯一失败但缺少具体差异，1 表示输入或证据拒绝。所有报告 signingAllowed 和 deploymentAllowed 均为 false；旧迁移入口及写入冻结门禁不变。
+
+协作容器 Node.js 22.16.0 实际执行三份新增文件 node --check 及 node --test scripts/prisma8-native-schema-failure-review.cases.mjs，7/7 通过；覆盖三类差异、逐行及最终错误/诊断数组、缺失或空列表、命令/严重度/结果状态冲突、重复封装、畸形数据及输入数量/大小限制。核心 Blob a90b88abba2f3a63554512206a756be402b20ea2、测试 Blob 515b710723eb2cc6318d6239eccd35582872c4e6、入口 Blob 00045f5532d1dd1741facd7b0d1a08975a69c335 与实际本地检查文件一致。现有直接结构路径白名单仅增加导出，未改变其逻辑。容器无完整仓库、固定 RC、真实候选、原始失败机器输出、pnpm 或 Vite+；未实际运行固定候选离线入口、完整 Windows 质量链或数据库。不得宣称真实失败诊断已恢复、具体根因已确认或原生迁移成功。
+
+下一阶段隔离复现方案（仅提议，尚未获得单独数据库操作授权）：保留第三座库、一次性尝试记录、历史验收库、参考库和固定原件。使用完全独立的本机临时 PostgreSQL 实例，选择未占用的专用回环端口、独立数据卷、专用库及一次性凭据，不继承现有容器卷、数据库连接串、根 .env 或其他服务网络。优先核对与既有 PostgreSQL 17.11 相同的实际镜像摘要及环境，不擅自升级。使用候选的独立只读来源副本，核对 CLI rc.35/Provider rc.25、十四文件证据和唯一空起点迁移边；任何执行入口须另行评审连接白名单、实际库/角色/版本、严格空库门禁及一次性授权。仅在明确批准的独立实例执行一次官方原生迁移，捕获官方机器输出，失败时在丢弃原文前提取脱敏 schemaIssues；成功也仅作隔离复现结果，保留现场并停止。若无法取得具体结构差异，再单独评审同一事务内逐项 DDL、目录读取与回滚的实验，而不是继续重复历史库验证。禁止自动创建、重置或清理数据库，禁止重试第三座库、改动正式 Provider、签名、发布或推进引用。本批未实现或执行任何新的在线复现入口。
+
+## 2026-11-26 · 第四座独立实例真实创建与取证入口待验收
+
+维护者日志：PR #229 四组 33/33、Vite+ 555/395 零警告错误、中文 422、Markdown 96、增量退出 0；未打印本机 HEAD 或工作区状态，PR 已合并 68e9cf856d6f8d95b0cea84f69c8cd073c7fb29c。之后真实离线候选复验 0，10 原件、14 候选、165 操作及固定 SHA-256 匹配，官方干跑与完整性检查通过。维护者明确授权并创建第四座独立实例，实测 127.0.0.1:15433、adui_scada_fresh_prisma8_repro、adui_scada_native_repro、PostgreSQL 170011；独立容器、卷、网络与实际镜像 ID 已提供。尚未运行迁移。
+
+新代码定义八项隔离门禁/记录/两路解析/加密回归及两项第四座身份预检回归，Windows 零警告、文案、文档、真实固定 RC、Docker 和 TCP 联合检查均待执行。真实实验必须在这些离线质量门禁通过后人工运行一次；不可删除候选副本或尝试记录以获得重试。成功或失败均保留现场，报告未确认成功不等于回滚证明。捕获文本有进程超时和缓冲上限；进程中断时可能不完整，不允许分享原始内容或凭据。签名、正式接管及前三库迁移继续冻结。
+
+协作容器 Node.js 22.16.0 实际执行新增隔离门禁核心、测试及既有诊断解析器的 node --check，随后 node --test 新增八项全部通过，退出 0；最终核心 Blob b4f0f67c1b6e902fe5c2a1c6f019f88de0d78ff3、测试 Blob bd3fd7dbdf6ff3acaaa78545e953dc7745cfbd13、既有解析器 Blob a90b88abba2f3a63554512206a756be402b20ea2 与本地实测文件一致。此次容器没有完整仓库、固定 RC、Docker、PostgreSQL、pnpm 或 Vite+；两项新增第四座空库回归及完整原空库专项、入口配置、真实命令、中文和文档门禁尚待 Windows 验收。单次真实迁移不得与离线回归混为一谈。
+
+## 2026-11-26 · PR #230 增量验收及 E-153 暂存检查修复候选
+
+维护者 Windows 六组专项 8+12+7+5+7+12=51/51，Vite+ 559 格式/399 受检零警告错误，中文 426、Markdown 96，增量退出 0。五份文件经格式化后处于暂存状态，真实执行指令在工作区干净保护处停止，未启动复现入口、未执行迁移或消耗单次授权。JetBrains 提交时共享 staged 检查五份文件，独立迁移配置 process.env 报 TS2591，提交 Hook 退出 1，故 PR 尚未完成提交质量验收。
+
+仅在 apps/server/prisma8-native-repro.config.ts 顶部增加文件级 Node 类型引用。协作容器 Node.js 22.16.0 / TypeScript 5.8.3 在 types=[] 与模拟 Prisma 模块声明夹具中，原配置 Blob d2c867d9c56e7e91a3323309359ec9ba6c07cdf7 复现 TS2591 退出 2，修复配置 Blob 4f81c22c14a30e60f88def57f7671352dce096c2 检查退出 0；模拟配置工厂验证专用 URL 与七种非法/缺失输入 8/8。不是固定 Prisma RC、真实 Vite+ 或 Windows Git Hook 实测。须保留本地格式化改动、同步修复、复验定向及全仓检查并通过真实提交 Hook，核对最新远端 HEAD 后再执行已授权的第四座单次实验；前三库、候选原件、签名与正式接管继续冻结。
+
+## 2026-11-26 · 第四座真实迁移取证结案及离线 CHECK 修复候选
+
+维护者在实际执行中打印本机与远端 HEAD a25962d7f4eee6db5a7b5cd35080486ec205c0bd；六组专项 51/51、559 格式/399 受检零警告错误、中文 426、Markdown 96、增量退出 0、工作区干净。E-153 修复后的格式提交已推送，未单独提供 Hook 原始成功日志；PR #230 获授权后 Squash 合并 265c02a7fd679abf3771140c4196135b1cbdb40f。
+
+第四座真实实验：身份和 23 类空库、在线唯一空起点迁移边、一次性记录通过；官方退出 2、包装退出 1、MIGRATION.SCHEMA_VERIFY_FAILED，operationsExecuted=null、captureInterrupted=false、encryptedOutputSaved/evidencePreserved/identityPreserved/attemptConsumed=true。真实密文认证解密后的诊断及表达式专项均退出 0，两个 exact-named CHECK 节点差异仅 expression：scada_identities_status_check 长度 100→106，scada_project_release_event_action_check 长度 101→107，均 ARRAY_CAST→ELEMENT_CAST 且 exactHypothesisMatch=true、omittedChangedFieldCount=0。固定十四文件指纹不变，签名及部署均 false。未取得第四座回滚后目录，不据此证明事务已回滚或第三座失败相同。
+
+本次新增修复源和契约严格差异门禁，协作容器 Node.js 22.16.0 对两组实际运行 16/16（新专项 7/7、原独立复现及冻结 9/9），对应核心和测试 Blob 087b847253f7019549a48006ee8d0fc90d6d4ea2、70c02d06228be9858122f34bc8cc3267eb3f730b、cf9b42cf05c684e9679e34553a359ac0b707bc3b、4ad3d92d2015218c9fd03374ae35d7bb82592a02。新发射入口 node --check 通过，Blob c6e35c9283f1787657990d8a7c620212c61bd901；配置 1c4e07db9899fd4cb734879c3a0e496ef658f1f7，其原文 SHA-256 为 1ccda04b90a5f26e95a84c67ef8c1726689430955bd0ccecd6dc0baa7e2b250f。首次传输两份 PSL 模板代码字节不一致已修正，最终与实测 Blob 一致。没有固定 RC、Docker、PostgreSQL、pnpm、Vite+ 或完整 Windows 仓库，未执行真实契约发射、全仓质量链、冻结入口真实运行、任何数据库连接或迁移。模拟新契约不等于官方生成结果。
+
+验收须先运行新专项、原复现与候选门禁、Vite+ 全仓及暂存路径零警告、中文和文档检查。只在干净已审查提交执行独立 contract emit，报告 roundTripVerified、migrationPackageGenerated、signingAllowed、deploymentAllowed 均 false；原件与固定候选复核不变。若官方发射产生额外字段、目录或失败，保留诊断和独立目录，不修改门禁来通过。新迁移包及注释重发射、SQL 实际往返与历史接管策略另行评审。
+
+## 2026-11-26 · PR #231 中文文案生成物误报与 E-154 修复
+
+维护者 Windows 五组专项 43/43（CHECK 修复 7、独立复现及冻结 9、候选 7、DDL 8、恢复 12），Vite+ 563 格式/403 受检零警告错误；中文文案扫描第四座独立副本的根 contract.d.ts 及嵌套快照声明误报四处官方英文注释，增量退出 1，docs:check 因命令链停止未执行。未打印本机 HEAD、工作区状态，也没有真实离线修复契约发射结果。
+
+仅在中文扫描与共享 Format/Lint 增加第四座独立副本的精确目录排除，保留所有自有源码检查和原有排除范围；未修改任何实际证据、迁移候选或数据库。新增两个临时目录子进程测试，注册 test:messages 并纳入 ready。协作容器 Node.js 22.16.0 实际用原扫描器 Blob 3fa8fc77f683c931510d39855f6dee775252e42f 复现回归 0/2（退出 1），修复后 2/2（退出 0），根和快照声明未被写入，自有英文及相邻目录仍拒绝；局部自有文案 7 文件通过，语法检查通过。扫描器 Blob af4904e7fcb233d712da2b16bf3c5cafa9d914bb、测试 Blob 8b05d9dcb232ffb4a48536da9da581e9c51150ba 已核对一致。无真实 Windows Vite+ 或完整仓库执行环境，须复验 test:messages、messages:check、config:check、vp check、docs:check，并以既有十四文件指纹门禁核对实际第四座副本。若证据异常保留现场，禁止覆盖或重试；未获得新发射结果前不宣布 CHECK 修复成功。四座数据库继续冻结。
+
+## 2026-11-26 · PR #231 结案与 CHECK 修复完整离线迁移包专项
+
+维护者 Windows 在 HEAD 15b533cf43cb37b4d378a41248381cc46f3f5b66 完成 PR #231 验收：累计专项 45/45，Vite+ 564 格式/404 受检零警告错误、中文 431、Markdown 96，增量退出 0；固定 RC 官方修复契约发射退出 0，第四座十四文件指纹 02c5020befa825293d7e7dae68fd274f32c089aecb7e0d7929cdf06d2a79321e 单独复核退出 0。维护者授权后 Squash 合入 3537b9b878a2e33da442c9a7ce16d4c41eb9df26。新 storageHash 为 9ab29293ba3d8ce61b05d057a1bfe85acd0b730793971d16dfaa199d4a514436；仅两项已定位的 CHECK expression 与新存储标识改变，正式 Prisma 7 和四座数据库均不变。尚未验证 PostgreSQL 往返。
+
+本批新增完整离线修复包入口：固定已验收三份修复契约 SHA-256、原包、正式生成物、八项历史迁移、119 项历史注释、原十四文件与第四座副本，使用固定 CLI rc.35/Provider rc.25 和两份固定无连接配置。仅在 apps/server/.artifacts/prisma8-native-check-repair-package 下新建 plan（十份证据）及 complete（十四份证据）；从 @empty 官方规划，核对完整快照及 46 项独立 DDL，并按原顺序深比较所有结构操作，只允许目标两张表的已知谓词原文替换，前后置检查及参数不可任意漂移。复用既有中文注释构造和 TS 语法节点插入、官方干跑、自发射及 migration check，要求完整 165 项操作与干跑一致，检查覆盖保持原有 schema.public 无前后置检查、其他无相同检查的事实。最终输出官方新迁移标识及本地独立证据指纹，后者不是官方迁移哈希；roundTripVerified、signingAllowed、deploymentAllowed 均 false。新输出目录禁止覆盖、失败保留诊断，精确排除生成目录而非全部 .artifacts；不读连接变量、不执行数据库命令、不改变旧迁移/正式 Provider/冻结策略、不推进引用。
+
+协作容器实际 Node.js 22.16.0 执行新增纯离线专项 8/8、中文扫描实际子进程回归 2/2，均退出 0。核对本机与远端 Blob：共享规划检查 bd6d87702881de12be81b66227965dc3b4b32784、修复包核心 ae67598198fef821af8d6d7f88a116249126cc3f、测试 0a63a04c27802b91cc7618b69537a2a6a35e99e5、既有修复契约核心 f1c0ce1e1b8c3df6cc4e7f4892b73387d16e4047、中文扫描 48564f4a5fda754f6ab2f9df9b24f4755be29019、中文回归 a1d93726f0d1d0ac2dc4d69e1323f78fe150215b。协作容器缺少完整仓库、固定 Prisma RC、pnpm、Vite+，未执行真实规划、自发射、完整性检查、全仓质量链或任何数据库命令。必须由 Windows 验收实际官方产物；若 RC 输出或检查条件与已固定证据不同，拒绝并保留，不能放宽门禁以通过。
+
+Windows 增量验收：新专项、原规划/DDL/注释/候选回归、test:messages、config:check、vp check、messages:check、docs:check；干净已审查提交执行 pnpm run db:prisma8:native:baseline:check-repair-package --confirm-offline-check-repair-package，提供报告、两个官方迁移标识、24 文件证据指纹及退出码。既有候选验收结果不得代替新包真实生成结果；不再次发射已验收契约，不删除已有证据。
+
+## 2026-11-26 · PR #232 结案与修复迁移包固定证据复验
+
+维护者 Windows 在 HEAD `31851343f513681db6eb063bcd4aee286f9fad96` 实测 PR #232：累计专项 54/54、Vite+ 569 格式/409 受检零警告错误、中文文案 436、Markdown 96；固定 RC 真实完整离线迁移包生成及生成后质量复验均退出 0，工作区干净。GitHub 确认合并提交 `f39176464e1805a4443cd4360b70891fa0093cb2`。固定结构迁移标识 `fce9c3dfdc0b5300cc1d128b07a6be03f618f89df7dd8d43ed2712881aee93c8`，完整迁移标识 `5cc4b025c41e1b5479cf29a86d6252806ff5bd517ef5c24b80fa6b89cf3c182e`，真实目录 `20261126T0620_scada_native_check_repair`，24 文件及两份配置的证据清单指纹 `13360ad35e8a1742f7d6a8eea99162fc11f33aea4d45d2075390ce4d2bef9a86`。
+
+新增固定证据清单与已有修复迁移包离线复验模式：先验证固定清单指纹，再逐个读取精确目录、拒绝链接或额外对象并核对实际文件长度及 SHA-256；复用历史原包、第四座保留副本、修复契约、固定 CLI rc.35/Provider rc.25、无连接配置门禁。逐项复核 46 项结构、两处允许谓词变化、119 项历史注释、完整 165 项操作、快照与保存的官方干跑，重新运行固定官方 --dry-run 与 migration check，动作前后及失败后重新核对原件，拒绝非零退出、信号、标准错误和证据漂移；失败短路，不覆盖文件、不写新日志、不重新规划或实际自发射、不读取数据库连接信息、不连接或改写数据库。只允许原验收工作区，因为已保存规划包含实际绝对路径。报告只证明离线复验，roundTripVerified、signingAllowed、deploymentAllowed 均 false，四座数据库继续冻结，正式 Prisma 7 不变。
+
+协作容器 Node.js 22.16.0 实际新增纯离线回归 10/10，核心、测试及新服务端模块 node --check 通过；本地与远端 Git Blob 一致：核心 `698f377a503d1f82800fdfac5571fbfef8ec6928`、测试 `45533fc2727e37828bbaf125f8b2c2f77aa5b481`、清单 `f1349416d5d365c3553720d58491d40f320c86c3`、服务端复验模块 `4704f7ff307d1429e6124acf01d6bff7d4173ffe`。清单从维护者上传的真实生成报告独立提取并重算指纹匹配；协作容器没有真实候选的 24 文件、完整仓库、固定 RC 或 Vite+，没有执行新入口真实官方复验及全仓检查，不能把清单一致或模拟命令测试视为真实复验通过。
+
+Windows 验收：新专项 10 项、旧修复包专项 8 项、旧候选专项 7 项、共享配置、Vite+、中文文案及文档；在最终已提交的干净原工作区连续两次执行 `pnpm run db:prisma8:native:baseline:check-repair-package:review`，均应退出 0，报告证据指纹一致、offlineReviewPassed 和 evidencePreserved 为 true，regenerated、roundTripVerified、signingAllowed、deploymentAllowed 为 false。任一步失败停止，不重新生成、不删除现场。
+
+## 2026-11-26 · PR #233 验收结案及最小 CHECK 往返计划
+
+维护者 Windows 在 HEAD `687f17766b02f2d1e7a1b4747bd0545985e1bd64` 实测 PR #233 专项 25/25（10+8+7），Vite+ 573 格式/412 受检零警告错误，中文文案 439 文件、Markdown 96，增量及连续两次官方离线复验退出码均为 0，工作区干净。两份报告均为 NATIVE_CHECK_REPAIR_PACKAGE_LOCKED_REVIEW_REQUIRED、46 项结构、119 项注释、165 项完整操作、24 文件及两配置，证据指纹 `13360ad35e8a1742f7d6a8eea99162fc11f33aea4d45d2075390ce4d2bef9a86` 不变；offlineReviewPassed/evidencePreserved=true，regenerated/roundTripVerified/signingAllowed/deploymentAllowed=false。远端相对交付 HEAD 仅四份源码排版；按明确授权 Squash 合入 `713c638ecb3bb77b0fae85ce474e5b1298d0e407`。GitHub 未返回额外 CI 记录。该验收关闭固定离线复验阻塞，不等于 PostgreSQL 迁移成功。
+
+下一批仅准备两个 CHECK 谓词最小往返验证的离线计划与观察判定器。固定 PostgreSQL Provider rc.25 上游 `packages/3-targets/postgres/2-adapter/src/core/control-adapter.ts`（https://github.com/prisma/orm/blob/v8.0.0-rc.25/packages/3-targets/postgres/2-adapter/src/core/control-adapter.ts）确实以 pg_get_expr(c.conbin, c.conrelid) 取得裸谓词并保留原文，筛选本地表 CHECK；不能以 pg_get_constraintdef 或自行格式归一化替代。计划绑定原始及修复契约、已验收 24 文件两配置证据，复用完整官方离线复验。仅目标 public.scada_identities.status 和 public.scada_project_release_events.action，保留实际 varchar(16)、NOT NULL、exact-named 约束名。每项包含 legacy（已确认第四座的旧形式到修复形式差异）、repair（直接提交修复形式）、replay（未来将已核验相同的 repair 反向提取原文再次提交）三阶段；后两阶段预期 pg_get_expr 原文与修复形式逐字一致。共六个阶段，每阶段两个允许值、五个非法值及一个 NULL，预期分别为 accepted、23514、23502，共 48 项计划输入。NULL 拒绝来自 NOT NULL 而非 CHECK。本计划省略其他业务列及默认值，仅测试单列显式输入，不能证明完整表及迁移行为。
+
+协作容器 Node.js 22.16.0 实际运行新增纯离线回归 8/8，通过源文件及测试 node --check（既有契约修复模块 Git Blob f1c0ce1e1b8c3df6cc4e7f4892b73387d16e4047 与远端一致）；本地新增核心 Blob 3b1eb946c0315b6e9e1184190072a7dbbbb386cd、测试 Blob 9cc21795c6c356becb38c935e9f18c98c5ef3b8a 与远端一致。未取得固定 RC 完整运行环境、真实候选和 Vite+，未执行服务端入口真实离线计划、全仓检查或任何 PostgreSQL 操作，48 项是待执行的真实实验输入而非已通过数据库用例。
+
+本批不包含数据库客户端、SQL 执行器、创建容器或新数据库命令。未来如另获授权，须在独立 PostgreSQL 17.11（170011）、同镜像及经核实的排序规则环境，以相同 public 表名分别创建最小关系并在阶段间回滚恢复空目录；通过 pg_catalog 核对约束元数据及精确表达式，用受控合成输入和独立保存点检查结果及错误码，核实回滚和退出，不访问业务数据。实际报告采集及来源认证、隔离目标身份、一次性执行门禁另批实现并评审。观察判定器严格要求固定计划指纹、版本、六个有序阶段、元数据、提交与提取原文、48 个结果，只输出匹配分类和计数，不回显任意输入；匹配仍不证明来源真实，始终 observationSourceAuthenticated/roundTripVerified/historicalAdoptionVerified/databaseExecutionAllowed/signingAllowed/deploymentAllowed=false。四座现存数据库及证据持续冻结，不创建第五座，不启用旧入口，不签名、部署、切换正式 Provider 或修改历史迁移。ADR 保持 Proposed。
+
+Windows 在原工作区先执行 `pnpm run test:prisma8:native:baseline:check-roundtrip`、既有固定复验专项与共享配置、Vite+、中文文案、文档门禁，再在干净提交执行 `pnpm run db:prisma8:native:baseline:check-roundtrip:plan`；预期 NATIVE_CHECK_ROUNDTRIP_PLAN_REVIEW_REQUIRED、六阶段及固定证据指纹，所有数据库执行及签名/部署许可为 false。失败保留现场。不得把计划输出当作真实观察。
+
+### 2026-11-26 · 固定 CHECK 往返事务模拟与隔离边界
+
+PR #234 已按维护者明确授权合入集成分支，Squash 提交 `1641e2277706c00903d6350b7aa803d3adb20d36`。维护者 Windows 实际 HEAD `92d32648ff23e7d1dd501fc5635a0691630d66d7` 的四组专项 33/33（8+10+8+7）、共享配置、Vite+ 575 格式文件/414 受检文件零警告错误、中文 441 文件、Markdown 96 份均通过；增量退出码 0，真实固定包离线计划退出码 0，工作区干净。远端相对交付 HEAD 仅三份源码排版调整，未返回额外 CI 记录。真实计划指纹 `17c106877fe8e3177d405ac31fb335ce76c714511ce1eef537d3cf139e723d3a`，六阶段 48 个计划输入，所有执行、真实往返、接管、签名和部署许可均 false。
+
+协作容器 Node.js 22.16.0 实际运行新增纯模拟测试 12/12、两文件 node --check 通过，远端 Git Blob 与本地一致：核心 `3cbd314dddc3099db0d65783ca81639d25b96683`、测试 `07f4f8b43df0a7fcfc4f802bd4d17a4a056a0da9`。模拟覆盖固定指纹与篡改、身份及排序规则、六阶段 48 次参数化保存点、真实目录输出的模拟漂移、错误约束与列、错误 SQLSTATE、事务开始失败、保存点回滚异常、外层回滚失败、后置边界漂移及失败停止。没有完整仓库工具链、固定 RC 产物或 PostgreSQL 服务；Windows Vite+、文案、文档、原固定包真实离线计划复验尚待验收。48 项为模拟输入结果，不是数据库实际验证。
+
+新增 `pnpm run test:prisma8:native:baseline:check-roundtrip-execution`（12 项纯模拟，纳入 ready）。原工作区同时复验 `pnpm run test:prisma8:native:baseline:check-roundtrip`、`pnpm run test:prisma8:native:baseline:check-repair-package-review`、共享配置、Vite+、中文文案、Markdown；格式化正常提交后工作区干净，再执行 `pnpm run db:prisma8:native:baseline:check-roundtrip:plan`。计划必须仍为已验收指纹，全部许可 false，退出 0。不要连接任何数据库，不提供新实例创建或执行命令；若不符停止保留现场。实际隔离实例准备和真实运行须分别明确授权。
+
+## 2026-11-26 · PR #235 验收结案与第五座宿主机只读预检
+
+PR #235 已按维护者明确授权 Squash 合入集成分支 `449a81b406de2a895639126e68327072f22c60e9`。Windows 验收 HEAD `091af5eaef1ae80ed19479d9b5b5edbc03e3b945`：三组专项 30/30（12+8+10），Vite+ 577 格式文件、416 受检文件零警告错误，443 个中文文案文件、96 份 Markdown，增量和真实离线计划退出码 0，工作区干净。固定计划指纹 `17c106877fe8e3177d405ac31fb335ce76c714511ce1eef537d3cf139e723d3a`，全部数据库执行及签名部署许可仍为 false。
+
+本批只增加第五座创建前宿主机只读预检。拒绝非 Windows、附加参数和 Docker 环境覆盖；先从本机上下文取得端点，仅允许两种固定 Windows 命名管道，后续 Docker 查询显式固定 --host，并要求 Linux 引擎、第四座保留容器镜像 ID 与本机固定镜像完全相同、第五座容器/卷/网络均不存在（含停止容器），再用无 Profile 的固定 Windows PowerShell Get-NetTCPConnection 检查所有本地 TCP 记录中的 15434。任何子进程异常、非零、信号、标准错误、资源重名或端口异常均短路并仅返回固定中文诊断；子进程不继承数据库连接串或凭据。不执行 Docker exec、run、pull、create、删除或 PostgreSQL 操作。报告 NATIVE_CHECK_ROUNDTRIP_HOST_REVIEW_REQUIRED，仅表示当前宿主机观察通过，不认证真实数据库来源；portReserved、resourceCreationAllowed、observationSourceAuthenticated、databaseExecutionAllowed、roundTripVerified、historicalAdoptionVerified、signingAllowed、deploymentAllowed 均为 false。端口检查不是端口预留，不能证明排除端口范围、未来竞争或 Docker 发布成功。第五座仍未创建，后续身份、排序规则、23 类空库与实际执行许可需分别核实；四座数据库及正式 Prisma 7 保持冻结边界。
+
+协作容器 Node.js 22.16.0 运行新增核心与测试的 node --check 和 node --test 8/8，通过源码 Git Blob 比对（核心 `8dbd9191313017b067023106587902326684bef3`、测试 `1264935cfc29631d2f964fc6920a843d9b0384f1`）。局部夹具仅复用了原模块两个固定导出的原文，未安装完整仓库依赖；8 项为注入子进程模拟，不是 Windows Docker 或 PostgreSQL 实测。完整 Vite+、中文文案、Markdown、真实宿主机预检待维护者执行。
+
+## 2026-11-26 · PR #236 结案及第五座创建前冻结库目录只读采集
+
+维护者 Windows 在 HEAD `ea010893095dcaf434f06dba844f819822b4e45a` 实测 PR #236：三组定向专项 28/28（8+12+8），共享配置通过，Vite+ 579 个格式文件/418 个受检文件零警告错误，445 个自有代码或配置文件通过中文文案，96 份 Markdown 通过；增量及真实离线计划、宿主机只读预检退出码 0，工作区干净。固定计划指纹 `17c106877fe8e3177d405ac31fb335ce76c714511ce1eef537d3cf139e723d3a` 不变。真实宿主机报告 NATIVE_CHECK_ROUNDTRIP_HOST_REVIEW_REQUIRED，hostPreflightPassed/portObservedUnused=true，portReserved、resourceCreationAllowed、observationSourceAuthenticated、databaseExecutionAllowed、roundTripVerified、historicalAdoptionVerified、signingAllowed、deploymentAllowed 均 false。GitHub 核实最终 HEAD 与 Windows 日志一致、无冲突和未解决审查意见，维护者明确授权后 Squash 合入 `41a13e7679668c60307e85a8db583b88eba6d209`。端口观察不是预留，未创建第五座实例。
+
+本批仅开发第五座创建前的冻结库系统目录只读采集入口，不提供创建或写入命令。单独确认参数 `--confirm-frozen-catalog-readonly` 之外的任何参数均拒绝；先复用既有宿主机预检，在同一个已核验 Windows 本机 Docker 端点内，以固定 Compose 项目/服务标签定位唯一历史 PostgreSQL 容器并核对运行状态和完整容器 ID；核对第四座容器运行状态、独立实验标签、固定镜像与不同容器 ID。仅两次固定 `docker exec`：通过容器内 `postgres` 系统用户、清空进程继承环境、固定 Unix socket、非交互 psql、不加载 psqlrc、不提示口令，分别访问 adui_scada_test 和第四座专用库。每次使用 `BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY`、固定超时及 default_transaction_read_only、只读 SELECT `pg_catalog.pg_database`/`pg_control_system()` 并 ROLLBACK；前三库通过同一共享系统目录精确核对三条目标元数据，不分别连接其业务数据库。真实连接身份、角色、170011 版本、当前和默认只读、重复读、目标数据库集合、两个集群标识不重复均须通过。仅比较四个冻结库的 UTF8、locale provider、LC_COLLATE、LC_CTYPE、locale、记录版本及实际排序规则版本；缺失、未知、自定义 ICU 规则或版本漂移一律停止另行评审。不读取业务表、配置凭据、根 .env 或完整容器环境，不修改数据库、容器、卷、网络、访问权限或既有证据，不自动降级认证或重试。此阶段保守地要求四个库的排序规则完全相同；实际存在不同合法设置也必须人工评审，不能为通过而刷新排序规则版本。报告只输出经白名单校验的参考排序规则及计数，不输出容器/集群原始标识。报告状态 NATIVE_CHECK_ROUNDTRIP_REFERENCE_REVIEW_REQUIRED，observedDatabaseCount=4、observedClusterCount=2、referenceCatalogObserved/allFrozenCollationsMatch/recordedCollationVersionMatches=true，沿用宿主机八个 false 许可字段；不认证后续目标 TCP 集群或保证下一次状态不变。第五座创建、独立凭据、目标同一连接内核验及真实 48 项实验仍须单独授权和实现。
+
+协作容器 Node.js 22.16.0 实际执行新增 7 项注入子进程回归与原宿主机 8 项回归，15/15 通过；四份相关脚本语法检查通过，缺少确认参数、非 Windows 环境的真实入口均拒绝。新目录核心 Blob `35dbbbec74705491daaae49b845500caafd2597a`、测试 `2b5f67a20fefff915dd48890cc4902a3633cace5`、入口 `430e349669d27fe9721ce389af5c4fae1d192fe4` 与本地实际运行文件一致；原宿主机复用相同逻辑的本地夹具，原模块两个固定导出取自既有源码。协作环境没有真实 Windows Docker、PostgreSQL、完整仓库工具链；没有执行真实冻结库目录读取、全仓 Vite+、中文文案、Markdown 或数据库写入。真实入口依赖两座容器当前均运行、允许本地 socket 的固定角色非交互连接以及 PostgreSQL 17 系统函数；若认证、版本、目录或输出不匹配则保留固定诊断停止，不改变认证规则或数据库以通过。
+
+## 2026-11-27 · PR #237 结案及排序规则证据语义修正
+
+PR #237 已经维护者明确授权 Squash 合入 `fc459570f39708cc3746bc140d8d9e3fe96d6425`。Windows 增量验收四组专项 35/35（7+8+12+8），共享配置通过，Vite+ 582 格式文件/421 受检零警告错误，中文文案 448 文件、Markdown 96，退出码 0、工作区干净；增量日志未独立打印本机 HEAD。维护者另行明确授权四个冻结库系统目录只读核验，并在已打印的合并 HEAD 上实际执行固定离线计划与目录采集，退出码 0；计划指纹 `17c106877fe8e3177d405ac31fb335ce76c714511ce1eef537d3cf139e723d3a` 不变，四库两集群、UTF8、libc（c）、LC_COLLATE/LC_CTYPE 均为 en_US.utf8、locale=null、记录版本=null，旧报告 recordedCollationVersionMatches=true。旧源码将实际版本与记录版本作严格相等比较，由此可知实际版本亦为 null；这只能证明目录字段相同，不能视为排序规则版本或运行库身份已获认证。八项宿主机许可均为 false。
+
+本批修正 PR #237 的目录报告语义，保留已记录的历史原始结果，不改 SQL 查询、只读事务、角色、库名、端口、固定证据及正式 Prisma 7。新增 actualVersion 字段；仅两版本均存在且相等才报告 recordedCollationVersionAvailable=true、recordedCollationVersionMatches=true、recordedCollationVersionStatus=MATCHED；libc 两版本均为 null 时报告 false/null/UNAVAILABLE，缺失字段、单侧 null、版本不一致、非 libc 双 null、自定义规则均拒绝。保留 allFrozenCollationsMatch 兼容字段，其含义仅为目录元数据一致，并以 allFrozenCollationCatalogMetadataMatch 明确说明。两座容器必须与已固定镜像 ID 相同；仅通过 Docker inspect 的固定模板读取挂载目标 JSON（不读取源路径或环境），并以两次 docker diff 检查指定 libc/locale 路径及其祖先和子树的可见变更。路径不规范、挂载覆盖、可见文件变更、异常输出均先于数据库连接拒绝，保留固定中文诊断。本次保守规则也可能因 Docker 报告的祖先目录变更而拒绝正常容器，须评审实际观察，不删除、重建、清理或修改冻结容器以通过。成功仅报告 containerImageIdentityMatched=true、localeRuntimePathsObservedUnchanged=true，collationRuntimeIdentityVerified 始终为 false；Docker inspect/diff 不是实际进程加载库的内容哈希或 locale 行为认证，亦不排除未列路径、环境覆盖、并发变化。第五座尚未创建，后续创建与真实执行仍须分别授权；所有许可及来源认证继续为 false。
+
+协作容器 Node.js 22.16.0 实际运行目录专项 12/12（原 7 项扩展为 12 项）及宿主机专项 8/8，共 20/20，零失败、零跳过；核心、测试、宿主机、入口及宿主机测试的 node --check 均通过。缺少确认参数及非 Windows 环境的真实入口均实测退出 1，未调用 Docker。两个变更文件 Git Blob `ed27fd1d673de3e651313bc819419e1c0a7e8af7`、`66eef27a877a9f5ac61944bd2e337ceebdeefcad`，原宿主机 `a7a56e5e7bbd0ef499c22e6b8712e5d296a36cf9`、宿主机测试 `cc58bd01b67b6e37c7cf92fe797a360f3d09443f`、入口 `e526e21c3362ce05d65ef8b2843f3be4a3a9bc1b` 与本地实测文件字节一致；执行模块仅取原始两个固定导出，未运行完整依赖环境。真实 Windows Docker inspect/diff、更新后的四库目录采集、完整 Vite+、中文文案及 Markdown 待维护者复验；本批未执行任何 PostgreSQL SQL、未创建或修改任何数据库资源。
+
+## 2026-11-27 · PR #238 原端口验收及 15444 调整
+
+维护者在原端口候选 HEAD `9addf51f408c1a326183c4bf0593bdc38bfbfc0c` 的 Windows 验收：四组专项 40/40，共享配置通过，Vite+ 582 格式/421 受检零警告错误，中文 448、Markdown 96，增量退出 0；真实离线计划成功并返回固定指纹，随后真实只读入口因宿主机端口存在 TCP 记录或检查结果异常而退出 1，工作区干净。未定位到具体占用或输出异常原因，未取得更新后的四库目录报告。
+
+维护者明确要求将尚未创建的第五座 CHECK 往返实验宿主机端口由 15434 改为 15444。当前唯一固定目标为 `127.0.0.1:15444`，容器内 PostgreSQL 端口仍为 5432；其他目标身份、镜像、库名、角色、卷、网络和四个冻结库均保持原状。此决定取代前文的第五座 15434 拟议配置，不修改前文历史验收证据。`roundTripTarget.port` 是运行时单一配置源；宿主机预检继续要求所有目标端口 TCP 记录为空数组，旧 15434 及其他目标端口的模拟身份拒绝。不接受环境或参数覆盖，不自动选择端口，不清理进程，不改变创建或执行许可。固定离线往返计划不包含宿主机端口，计划指纹 `17c106877fe8e3177d405ac31fb335ce76c714511ce1eef537d3cf139e723d3a` 不变。15444 实际可用性、排除端口范围及未来发布绑定尚未核实。
+
+更换端口后协作容器 Node.js 22.16.0 实际运行独立局部夹具五项测试，5/5 通过：新目标接受并拒绝 15434/15433/5432、真实日志计划指纹完整复算、新端口 PowerShell 命令及八项许可保持 false、非空及异常 TCP 结果拒绝、目录入口在新端口占用时停止。宿主机模块与远端 Blob `a7a56e5e7bbd0ef499c22e6b8712e5d296a36cf9` 一致；执行核心仅复刻其固定目标、计划和隔离校验相关片段，目录采集使用不会被正常调用的拒绝桩。两份局部模块语法检查通过。不是完整仓库四组测试或真实 Docker/PostgreSQL 验收；Windows 新端口及全仓增量链仍需复验。
+
+## 2026-11-27 · PR #238 结案及第五座待审批创建契约
+
+维护者 Windows 在 HEAD `1321aab1a1a1f52289e1d43d5b6f9b50aef4201b` 完成四组专项 40/40、共享配置、Vite+ 582 格式/421 受检文件零警告错误、中文 448 文件、Markdown 96，增量退出码 0。15434 实际由其他项目容器占用，按维护者决定改用 15444；历史及第四座容器退出后已由维护者恢复原有容器运行。固定离线计划及四库目录真实复验退出码 0，15444 观察无占用，四库两集群及固定镜像、指定路径检查均通过。UTF8、libc、LC_COLLATE/LC_CTYPE 均为 en_US.utf8，locale/version/actualVersion 均 null；recordedCollationVersionAvailable=false、recordedCollationVersionMatches=null、状态 UNAVAILABLE，collationRuntimeIdentityVerified=false，八项许可均 false。工作区干净，维护者明确授权后，PR #238 Squash 合入 `fb0cbd681b19ddd8997401b8f5b9d95ab86fd4ea`，无额外远端 CI 记录。端口未预留，尚未创建第五座。
+
+本批仅增加第五座待审批创建契约及请求匹配器。只读入口复用同一固定本机 Docker 端点的四库目录采集，要求整份参考报告与 PR #238 真实观察完全一致；拒绝缺失、额外、伪造许可、旧端口、资源或镜像变化、排序规则漂移。计划固定 127.0.0.1:15444 -> 5432、原镜像 ID、新独立容器/本地命名卷/专用 bridge 网络、禁止复用现存资源、禁止拉取镜像、禁止自动重启，部分创建失败应保留现场。卷目标拟定为 /var/lib/postgresql/data；实际固定镜像卷声明及入口行为尚待验证。初始化拟定 UTF8、libc、--locale=en_US.utf8（统一 locale 类别，不将其他类别视为已核验）、本地和 TCP 均 SCRAM-SHA-256；专用角色作为隔离实例 bootstrap superuser，禁止用于生产。凭据策略为专用环境变量 SCADA_PRISMA8_NATIVE_ROUNDTRIP_PASSWORD、32 字节随机数十六进制编码；本批不读取、生成、保存或输出任何真实凭据，不修改根 .env。实际初始化阶段不得提前开启阻止 bootstrap 的全局只读；初始化后未来受控连接必须验证默认只读设置。参数根据 PostgreSQL 17 initdb 文档 https://www.postgresql.org/docs/17/app-initdb.html 拟定，Docker 固定镜像实际初始化、SCRAM 本地认证及 locale 可用性仍需后续验证，失败不得降级、改变既有库或自动重试。创建计划 SHA-256 独立于原 CHECK 往返计划指纹。请求匹配器仅核对专用确认字符串与重新计算的创建计划指纹，不能认证操作者、消费一次性授权或发出 Docker 写命令；当前只读 CLI 不接受创建参数，没有实例创建入口。即使请求匹配，所有许可、creationAttemptClaimed 及完整运行时身份认证仍为 false。未来须在单独明确授权后实现并复验创建执行器、一次性记录、目标资源所有权与竞争检查、凭据传递、实际集群身份排除、排序规则、23 类空库及其他会话检查；不得将已匹配指纹当作真实写入授权。
+
+协作容器 Node.js 22.16.0：新建核心、入口、测试通过 node --check；8 项离线测试全部通过。局部测试仅从已合并执行模块原文提取固定目标与计划指纹导出，无 Docker、PostgreSQL 或完整 Vite+ 工具链。另从维护者上传的 PR #238 真实只读成功报告提取 JSON，实际调用新核心复算创建计划并核对请求：`69cd50940b9e3ff9752aa45eea3ff60bc34214ca7127908259a54897c6013dd7`，resourceCreationAllowed=false；原计划指纹 `17c106877fe8e3177d405ac31fb335ce76c714511ce1eef537d3cf139e723d3a` 不变。三个新增源码远端 Git Blob 与本地实测源码一致：核心 `47bf970c49b88bb608bd600572ae8fb1a92d7908`、入口 `83ea8fa70c7f580cfad847ddf6b67ac14b146b57`、测试 `2bb406e41a536e5d7855e1f2a5866af957a7e547`。完整 Windows 增量 48 项、Vite+、中文、Markdown 与新 CLI 的现场只读复验仍待执行；未执行任何真实数据库创建、DDL、迁移、签名或部署。
+
+## 2026-11-27 · PR #239 结案及第五座停止态创建执行器
+
+维护者 Windows 在 HEAD `9fb7261f692b7d1b2756a18719a660c13f36b5d0` 完成 PR #239 验收：五组专项 48/48、共享配置、Vite+ 585 格式/424 受检文件零警告错误、中文 451 文件、Markdown 96、增量退出码 0；正常提交并推送两份源码格式化，远端核对无业务语义变化，真实离线往返计划及创建计划复验退出码 0，工作区干净。原往返计划指纹 `17c106877fe8e3177d405ac31fb335ce76c714511ce1eef537d3cf139e723d3a`、创建计划指纹 `69cd50940b9e3ff9752aa45eea3ff60bc34214ca7127908259a54897c6013dd7` 均一致，所有许可及 creationAttemptClaimed=false。维护者明确授权后 Squash 合入 `8b8f5b569b375e11a0fb0c4d2bcd1caec302caa1`，无额外远端 CI 记录。
+
+本批新增受控停止态资源创建执行器：固定 Windows 本机、已验收的专用确认字符串及创建计划指纹，专用凭据只接受 64 位小写十六进制格式，不将格式检查视为随机性证明。重新执行已授权的四库系统目录只读采集，并保留同一预检取得的本机 Docker 端点（不改变原公开报告）；严格复算创建计划并检查固定镜像 ID、唯一卷声明 /var/lib/postgresql/data、入口 docker-entrypoint.sh 和命令 postgres。首次 Docker 写命令前，在同一工作区根目录 `.artifacts/prisma8-native-check-roundtrip-creation` 原子独占创建目录并以 wx 及 flush 写入 attempt.json，记录固定指纹与 128 位随机尝试标识，不含凭据；路径链接、任何已有目录或登记失败均拒绝。依次创建专用 local 数据卷、bridge 网络、停止态容器，仅回环 127.0.0.1:15444 映射 5432，镜像 pull=never、restart=no、volume-nocopy，所有资源带固定 scope 与本次尝试标签；检查卷驱动、标签、无额外选项、容器占用，网络完整 ID、唯一名称、标签及端点占用，随后检查容器完整 ID、created 状态、固定镜像、卷挂载、HostConfig 端口配置、网络模式、禁止特权/自动移除/全部端口发布、入口及命令，最后复验卷与网络归属并独占保存 result.json。Docker volume create 同名可能复用，不能仅凭返回名称判成功；任何异常均停止、保留记录和部分资源，不清理、不重试、不启动。专用环境变量 SCADA_PRISMA8_NATIVE_ROUNDTRIP_PASSWORD 仅通过创建容器子进程 POSTGRES_PASSWORD 传递，不进入命令参数、报告、记录或源码；其他子进程仅继承既有系统白名单。不读取完整容器环境，Docker 管理员仍可访问容器保存的环境值，后续必须保护该本机凭据。停止态成功报告只描述观察到的资源及已消费的尝试记录；containerStarted、databaseInitialized、portReserved、resourceCreationAllowed、databaseExecutionAllowed、roundTripVerified 等均 false。停止态端口映射配置不等于实际端口绑定，卷标签及本地登记不能防御具备 Docker/文件系统管理权限的并发操作者或跨工作区故意重置；实际启动前须重新核验归属、容器配置、端口及证据。本批未创建真实资源、未运行 Docker start/SQL/迁移，不改变四个冻结库、历史证据或正式 Prisma 7。真实停止态创建必须在验收、合并后取得维护者单独明确授权；启动与初始化仍为后续独立阶段。
+
+协作容器 Node.js 22.16.0 实际通过新增八项及宿主机八项、参考目录十二项、创建计划八项局部回归，共 36/36，零失败、零跳过；新增核心、测试及修改后的宿主机模块语法检查通过，无参数实际入口退出 1。测试使用注入子进程和真实独立临时文件系统，不接触 Docker。新增核心 Git Blob `2fbd04b1dc32f135aa2f3a50b88b57953d639767`、测试 `e38e3162b114c1258582ba5ac1ca81330196a447`、修改后宿主机 `2a1f00b806026d8a16eedc00753bfa1e82e2d101` 与远端一致；固定参考与创建核心、宿主机专项副本亦与合并基线一致，执行模块仅取固定导出，参考与创建专项使用等价局部源码副本（未同步全部排版）。未运行完整仓库、真实 Windows Docker、Vite+、中文、Markdown 或 PostgreSQL，Windows 六组 56 项和静态质量链待验收。
+
+## 2026-11-27 · 全新安装候选验证
+
+维护者清理旧项目八容器、六命名卷、三网络；新基础设施实际 PostgreSQL 19.0、Redis 8.12.0、Keycloak 26.8.2，PostgreSQL 与 Redis 健康检查通过，Keycloak 启动，业务库 public 表数为零。未证明 OIDC 联调或业务应用运行通过。
+
+协作环境 Node.js 22.16.0 对远端 Git Blob 0e215f3d6cfdbf56cb7c07d09f7db00c98a6121b 核心进行语法检查；测试 Blob 75243c1f50266dc08e0921e62a9333cabd5243f8 与远端一致，筛选执行十项纯逻辑测试，10/10 通过。首次运行额外源文件测试因容器没有完整检出、缺少 PSL 文件而失败；随后筛选十项通过，不登记全十一项通过。远端原生 PSL 源重建前指纹与此前验收一致，仅调整文件头说明，新源 SHA-256 e35bc6e946220df310ce39bdc61e3072ac00630c76efdbb449770e6606e8d61b，十二模型、三十六 CHECK；最终注释 SQL 指纹 06a47418f3477c263cb19c7a3550a6be3810a4ffd9c22afada7ecd28f6322fb7 与历史最终评审一致，共一百一十九条。完整 Windows 新增测试、原预检与 Docker 回归、Vite+ 质量链及真实官方 CLI 发射、PostgreSQL 19 只读规划待验证；未执行真实初始化、迁移、数据写入或启动业务应用。
+
+## 2026-11-27 · PR #241 排序告警修复复验
+
+维护者 Windows 修复前四组专项 52/52，配置通过，Vite+ 592 格式文件/430 受检文件零错误、三条排序告警，中文 457 文件及 Markdown 97 份通过。该结果不代表零告警或真实数据库通过。
+
+本批核心四处显式字符串码元比较，新增两处中文集合类型说明，测试固定预期顺序并增加两项回归；未修改原生 PSL、中文注释 SQL、固定依赖或数据库安全门禁。协作容器 Node.js 22.16.0 对提取片段执行 node --check 及三项局部测试（两项新增回归与比较器等价性）均通过；片段 4874 个 UTF-16 码元，FNV-1a 1d9d1de5，核心及测试 Git Blob 7295a31fd1e4da7509a51a43a81a107a2f450668、764c8c968e7aba985fb4d89e1bd1acb05184e096 已回读一致。完整仓库未检出，协作容器无 pnpm/vp，修复后完整四组专项预期 54 项、Vite+、中文文案、Markdown 和真实官方发射及 PostgreSQL 19 只读预览仍待 Windows 实测。未执行数据库初始化、历史迁移或业务启动。复盘见 E-156。
+
+## 2026-11-27 · 全新数据库正式初始化与原生运行时评审候选
+
+维护者在 Windows 已验收 PR #241 四组专项 54/54、Vite+ 592 格式/430 受检零警告错误、中文 457、Markdown 97、增量退出码 0；格式化提交 09385336fa9a7880965c89597b85dea7b1742a99 正常 Hook 通过并推送，实际原生发射及 PostgreSQL 19 空库只读预览退出 0（23 类、45 项新增）。明确授权后 Squash 合入 4a06766da5d9ec99bed96104dc26c17d21112d43。合并后再次空库预览成功；维护者另行授权并在检查分支、提交和干净工作区后真实首次初始化，返回 FRESH_DATABASE_INITIALIZED；独立 docker:db:status 返回 FRESH_DATABASE_VERIFIED，退出码 0、工作区干净。两次报告均为 serverVersion=190000、databaseInitialized=true、存储指纹 9ab29293ba3d8ce61b05d057a1bfe85acd0b730793971d16dfaa199d4a514436、12 表、85 字段、36 CHECK、20 非主键索引、13 外键、119 注释。此后禁止重复首次初始化或运行旧迁移。
+
+下一批先核对现有 Prisma 8 候选与真实原生生成物的类型兼容性，再切换正式注入。新增固定只读运行时评审入口：重新官方发射并核对存储、声明和中文注释，复用已评审的关系差异（末次发布事件六字段关联、无反向导航），保持历史标识门禁；用已安装 TypeScript 分别对旧生成物及内存替换的全新 JSON/声明进行完整服务端类型检查，不改写旧 Git 生成物。通过后复用现有本机 Docker 身份、严格 db verify 与注释核验，Prisma 8 使用全新原生契约及同一调用方 pg.Client；在查询前后核对真实集群、业务库角色、public Schema 与事务默认只读设置，只查询随机不存在的租户/工程联合键，要求 null，按顺序关闭客户端与连接，失败脱敏且不返回成功。无 DML、DDL、签名、迁移或业务值输出，不注册正式 NestJS Provider，不扩大既有隔离写入候选范围。只有评审通过才进入正式 Provider 与仓储装配阶段；真实应用启动、写入、事务、双框架及生产部署仍须分别验收。
+
+协作容器 Node.js 22.16.0 实际执行新探针及测试的 node --check 和四项注入连接/运行时测试，4/4 通过；对应 Git Blob db61af31268ba26e3505e83eb89ce0d603746b5d、e481204204aac4b05a94ed1f8f2193e9c868af61。协作环境无完整仓库、pnpm、Vite+、固定 Prisma 8 依赖或本机 PostgreSQL；旧/新完整类型检查、运行时真实连接、其余专项与代码质量链尚未执行。Windows 预期 test:prisma8:fresh 17 项及 test:prisma8:native:runtime 7 项；新增评审不进入自动 ready 的真实连接阶段。未执行任何真实数据库操作。
+
+## 2026-11-27 · 原生运行时评审通过与 NestJS Provider 候选
+
+PR #242 维护者 Windows 实测 Core 构建与旧客户端离线生成成功，专项 24/24（17+7），Vite+ 594 格式/432 受检文件零警告错误，中文 459 文件、Markdown 97、增量退出 0；两份源码格式化正常提交 Hook 通过并推送 HEAD f1324c126bf7e7954cce30c207776f14d1d2412b，远端差异仅排版。实际 FRESH_RUNTIME_REVIEW_READY，PostgreSQL 190000、存储指纹 9ab29293ba3d8ce61b05d057a1bfe85acd0b730793971d16dfaa199d4a514436、12 表、85 字段、36 CHECK、20 非主键索引、13 外键、119 注释；databaseInitialized、nativeRuntimeTypesVerified、missingScopeVerified、readOnlyBoundaryVerified 均 true，providerSwitched=false，退出码 0、工作区干净。已按维护者明确授权 Squash 合入 87c8382b41418bee1e65d354705ec12ccdeb2d69，未取得额外远端 CI 记录。
+
+实现独立 Prisma8Service 与 Prisma8DatabaseModule，原生 PSL 离线发射到 src/generated/prisma8-runtime，固定版本、存储指纹、声明和注释门禁沿用全新安装入口；旧 Prisma 7 客户端及旧 Prisma 8 候选生成物暂保留，禁止互相覆盖。原生生成纳入服务端 db:generate 及构建/启动依赖，Git、Docker 上下文及共享 Format/Lint、中文扫描仅排除新增的精确生成路径。Provider 由 Nest 管理一个进程内连接池，初始仅支持本机 adui_scada:15432 固定开发边界，拒绝生产环境默认配置、远程/Keycloak/历史库、额外连接参数；启动查询核验实际数据库、角色、Schema、PostgreSQL 19、只读设置、集群标识及 app 原生标记 core_hash，不能把官方运行时的 marker 告警当作硬门禁。随后以实际原生 ORM 查询随机不存在工程联合键，再复核连接；启动失败或关闭期间拒绝暴露客户端，按顺序释放运行时和调用方连接池，保留脱敏失败阶段。单独只读烟测复用既有严格结构、注释和本机 Docker 集群身份核验，使用编译后的 Nest TestingModule 实际装配 Provider，配置只读且传入真实集群标识，确认启动、同一提供方客户端、关闭后拒绝访问。当前不导入正式身份或工程 HTTP 模块、不改变旧业务仓储隔离门禁；providerSwitched=false。正式生产角色及容器内连接策略、业务写事务、实际 Docker 构建和完整应用切换另行验收。
+
+协作容器 Node.js 22.16.0 实际运行新增边界与生命周期测试 8/8，TypeScript 5.8.3 对纯边界源码执行 strict noEmit 检查通过；对应源码 Blob 14712538534a11746fa32507f4579581ab292f7a、测试 Blob 82a5aa7df6d2b92fb9f41474f42a4e53160bba1f。测试覆盖 URL、角色和标记等边界漂移、启动前不可用、单次释放、启动失败、启动期间关闭、关闭失败及双重失败脱敏。该环境没有实际固定 Prisma RC、完整 NestJS 依赖、pnpm/vp 或维护者 PostgreSQL，未执行实际原生发射、新 Provider 编译/真实烟测、完整 Windows 质量链与 Docker 构建；不得把模拟测试描述为正式业务运行。
+
+## 2026-11-27 · 原生 Provider 验收与身份 ACL 查询端口接入
+
+PR #243 维护者 Windows 实测 Core 构建、Prisma 7 客户端及 Prisma 8 原生运行时契约离线生成成功（FRESH_RUNTIME_CONTRACT_EMITTED、databaseAccessed=false）；三组专项 34/34（25+7+2），Vite+ 600 格式文件/438 受检文件零警告错误，中文 465 文件、Markdown 97、NestJS 构建及增量退出码 0。三文件正常格式提交 34dc2a20f39770f33085a8babefb094d54a85931 已推送，远端核对仅排版。真实 FRESH_PROVIDER_SMOKE_READY，PostgreSQL 190000、providerReady/providerClosed/readOnlyBoundaryVerified/databaseInitialized=true、providerSwitched=false，原存储指纹及 12 表、85 字段、36 CHECK、20 非主键索引、13 外键、119 注释一致，退出码 0，工作区干净。按维护者明确授权 Squash 合入 b9248081590337c50f4151eb5cc2b5c09b1f9fce；未取得额外远端 CI 记录。
+
+将正式 OIDC 回调的已验签外部身份预绑定查询与工程 Guard 的前置 ACL 查询从具体 Prisma 客户端抽离为 AuthorizationReadStore，保留旧模块显式 Prisma 7 过渡绑定及已有联合键、权限投影、会话签发、HTTP 与锁内授权语义。新增 Prisma8AuthorizationModule，仅导入已验收 Prisma8DatabaseModule，使用新原生生成 Contract 实现相同端口，不复制连接池，不使用旧隔离候选或将隔离库写入门禁改为业务库。身份只查询既有活跃映射，不自动注册；完整权限集合仍由 hasProjectPermission 按可信租户、主体、工程及操作判定，非法标识查询前拒绝，固定主体副本，数据库异常固定 503，不记录授权成功。原生仓储使用 Prisma8Service.readTransaction 及新 readPrisma8Transaction，在同一 ReadCommitted 事务前后核验实际数据库、角色、Schema、PG19、集群标识、原生 marker core_hash、配置与实际只读状态及非恢复模式；只有查询及边界复核均成功才返回结果。读仓储只包含 SELECT/ORM 查询；真实烟测强制 PostgreSQL 默认及事务只读，正常可写配置只核验模式一致，不宣称所有未来业务事务都强制只读。扩展原有真实 Provider 烟测：实际 Nest 装配原生端口及正式 ScadaProjectGuard，以随机不存在的身份及租户/工程联合键核验空映射、空授权、固定 404 与 permission_denied 审计，不打印凭据或业务行，不写业务数据、不挂载 HTTP 根模块。当前正式 HTTP 根模块仍明确使用旧过渡绑定，providerSwitched=false；会话及 OIDC 事务、工程版本和发布写事务统一切换后再启动原生正式应用，禁止混合两代数据库运行。
+
+协作容器 Node.js 22.16.0 实测新增纯端口查询键和不可变主体测试 3/3；源码 Git Blob d911e761803f1f267000e62298bb9e2ba1468b2b、测试 Blob 272d9afe2f0969e996999e3da703c88ab6704823 与远端一致。对原生事务包装器 Blob e9518cc0c923508bd059bd67e869c9f399ee63a1 使用 TypeScript 5.8.3 noCheck 转译并在模拟事务上验证正常前后核验、错误库/只读状态/隔离级别及查询后标记漂移，5/5 通过；这不是 SDK 类型检查或真实 PostgreSQL 验收。新增六项原生仓储 Vitest、Guard 脱敏错误及模块装配断言尚待维护者 Windows 执行；协作容器无完整仓库、固定 Prisma RC、pnpm/vp 或本机 PostgreSQL。未执行实际业务写入、完整工程测试或真实烟测。
+
+### 2026-11-27 · PR #244 E-157 历史 ACL 构造调用修复
+
+维护者 Windows 修复前全新原生专项 28/28、原生运行时 7/7、四份身份及装配专项 39/39、HTTP E2E 63/63，共 137/137；Core 构建、双版本客户端/契约生成及共享配置通过。vp check --fix 在 445 个受检文件中报告 TS2739 一项错误、零警告，格式化完成但增量退出码 1；后续独立 vp check、中文、文档、服务端构建和真实原生授权只读烟测未执行。日志未给本机 HEAD。
+
+仅为 apps/server/test/prisma8-project-acl.db-spec.ts 中的历史 Prisma 7 Guard 构造调用补充 Prisma7AuthorizationReadStore 导入并包装原 database；复用现有适配器，不新建客户端、不改变 Prisma 8 对照 Guard、隔离库 URL、授权断言、撤权及清理逻辑。不改生产代码、数据库或配置。
+
+已逐一读取当前 PR HEAD 的 59 份服务端 spec、db-spec、e2e-spec，核对两个改造构造函数的直接调用及显式 provider 匹配，并复核正式身份模块及原生烟测；仅发现上述直接构造调用仍传原数据库对象。协作容器 Node.js 22.16.0 / TypeScript 5.8.3 用最小依赖类型声明及对应真实端口签名复现旧调用 TS2345（缺少同样两个方法，退出 2），包装后 strict noEmit 退出 0。此为最小类型复现，不是仓库 TypeScript 6 或真实 SDK 编译；完整 Windows Vite+、中文、文档、服务端构建、原生只读烟测仍待复验，未执行历史数据库专项或数据库写入。
+
+保持 Draft；验收通过并经维护者授权后才可合并。
+
+### 2026-11-27 · PR #244 复验结案与原生身份事务候选
+
+PR #244 Windows 修复后 Core 构建、双契约离线生成、Vite+ 607 格式文件/445 受检文件零警告错误、中文 472、Markdown 97、NestJS 构建、git diff --check 均通过，增量退出 0；此前修复前专项与 HTTP E2E 137/137。正常 Hook 格式化提交 c0990870e13e8cf143af144344c3f96d49b563ae 已推送，五文件远端差异仅排版。真实 FRESH_PROVIDER_SMOKE_READY，PostgreSQL 190000、databaseInitialized/providerReady/providerClosed/readOnlyBoundaryVerified/authorizationReadVerified/missingProjectDenied=true、providerSwitched=false，存储指纹 9ab29293ba3d8ce61b05d057a1bfe85acd0b730793971d16dfaa199d4a514436、12 表、85 字段、36 CHECK、20 非主键索引、13 外键、119 注释，退出 0、工作区干净。维护者明确授权 Squash 合入 02087974c7cba37857cae1984c0a5fc2a09fb16d；无额外远端 CI 记录。E-157 的 Windows 类型修复已复验，历史隔离库写入测试未执行。
+
+新增共享 Prisma8AuthTransactionPort、Prisma8SessionOperations 与 Prisma8OidcLoginOperations；共享层仅使用参数化 raw/query/execute，历史候选保持原构造签名、隔离库名、只读模式、隔离级别、专用随机测试 Issuer 及旧清理定时器门禁，独立原生实现通过 Prisma8Service.readTransaction/writeTransaction 接入新生成 Contract。原生写事务明确拒绝只读配置，在同一 ReadCommitted 事务业务执行前后复核真实业务库、角色、Schema、PG19、集群标识（配置时严格比对）、原生 marker core_hash、可写模式及非恢复状态，后置校验抛错依 SDK 事务约定回滚。保留会话十秒/OIDC 五秒事务超时、主体共享锁与独立摘要、租户主体会话精确撤销、State/浏览器绑定摘要、PKCE S256、AES-GCM、Nonce、一次性 FOR UPDATE 加条件更新和按 Issuer 的 128 条有界清理。原生身份模块仅绑定现有会话及 OIDC 服务令牌、共享授权模块与原生数据库，不挂 HTTP 路由，不导入旧数据库模块；旧正式根模块不变。只读烟测覆盖随机不存在会话、Bearer/Cookie 拒绝、会话签发撤销与 OIDC 创建消费清理的拒绝，使用内存合成 OIDC 配置和禁止网络访问的发现替身；原生模块暂不启动清理定时器，正式根模块切换后另行验收。
+
+协作容器无固定 Prisma SDK、NestJS 依赖、pnpm/vp 和维护者数据库，不能执行完整工程类型检查或真实烟测；TypeScript 5.8.3 --noCheck 转译与远端 Blob d9dfed983c91273f13cc6da2698ef8ed29e50327 一致的事务包装器及 Blob 14712538534a11746fa32507f4579581ab292f7a 一致的原有身份边界，Node.js 22.16.0 实际模拟回归 6/6（正常提交顺序、只读早拒绝、错误/缺失身份、后置漂移模拟回滚、业务异常、原只读查询）；不代表实际 PostgreSQL 提交回滚或 SDK 类型已验证。静态逐字比较原候选移入共享层的八条业务 SQL 完全一致，新增 9 项身份 Vitest 和 1 项模块装配断言待 Windows 实测；历史 4 项会话及 5 项 OIDC 单元测试亦须回归。未执行数据库写入、重复初始化、历史迁移或真实 IdP 调用。
+
+### 2026-11-27 · PR #245 E-158 双 Contract 身份端口类型修复
+
+维护者 Windows 首轮 Core 构建、Prisma 7 客户端与新原生运行时契约离线生成（databaseAccessed=false）、共享配置通过；全新专项 28/28、运行时 7/7、身份与装配 58/58、HTTP E2E 63/63，合计 156/156。vp check --fix 报历史会话与 OIDC 候选 operation(tx) 两项 TS2345，原生身份测试 timeout 默认值一项 typescript(no-useless-default-assignment) 警告（451 受检文件）；格式化完成但增量退出 1。日志未提供本机 HEAD，后续独立检查、文案、文档、构建、真实烟测未运行。
+
+根因为共享端口 Pick<Prisma8Transaction, raw/query/execute> 仍携带新原生 Contract，历史 Contract 的主键声明缺少新生成物要求的 name，raw.sql 类型不可赋值。改为仅暴露参数化文本查询与影响行数的共享端口，两套适配器分别以自身强类型事务构造和执行 SDK 计划；保留相同的八条业务 SQL（模板逐字核对）、参数、事务超时、历史隔离库/Issuer 门禁、原生前后边界及只读拒绝、业务锁和影响行数判断。不跨契约断言、不拼接 SQL、不新增连接或修改生成产物。返回列缺失或非文本时失败关闭；移除测试模拟函数冗余默认值。新增两项 Vitest 候选覆盖两代适配器参数转发及异常行、原生签发遇异常行模拟回滚。
+
+协作容器 Node.js 22.16.0、TypeScript 5.8.3，以最小 SDK 类型模型（两代 Contract 主键 name 差异、参数化 raw/query/execute 签名）复现旧端口类型不兼容并通过新端口 strict/noUncheckedIndexedAccess/exactOptionalPropertyTypes 检查；四项独立模拟测试通过，覆盖两代适配器参数转发、影响行数及缺失/继承/非文本列拒绝。该模型不等于已安装 Prisma 8 RC 或仓库 TypeScript 6；协作容器无固定 SDK、完整依赖、pnpm/vp 或本机 PostgreSQL。Windows 完整增量质量门禁及真实只读烟测仍待复验。保持 Draft，不切换正式根模块、不启用定时清理、不执行数据库写入或迁移。
+
+### 2026-11-27 · PR #245 E-158 结案及原生工程查询接管候选
+
+维护者 Windows 复验全新专项 28/28、原生运行时 7/7、身份与装配 60/60（原生身份 11/11）、HTTP E2E 63/63，共 158/158；Vite+ 613 格式文件/451 受检零警告错误、中文 478、Markdown 97、NestJS 构建和 git diff --check 均通过，增量退出码 0。正常 Hook 格式化提交 da0c6a5eb348e5c4238b032bf30eed26f0ee937b 已推送，核对 13 文件差异仅排版。真实 FRESH_PROVIDER_SMOKE_READY，PostgreSQL 190000、12 表、85 字段、36 CHECK、20 非主键索引、13 外键、119 注释及存储指纹 9ab29293ba3d8ce61b05d057a1bfe85acd0b730793971d16dfaa199d4a514436 一致，databaseInitialized/providerReady/providerClosed/readOnlyBoundaryVerified/authorizationReadVerified/sessionReadVerified/identityWriteDenied/oidcDiscoverySkipped/missingProjectDenied=true，providerSwitched=false，退出 0、工作区干净。维护者明确授权 Squash 合入 feat/mvp-first-integration 的 961c4b0278d3de5fbd4fdc3515b3783fb58f43e8；E-158 类型与 Lint 复验关闭，真实身份写入、并发消费及回滚仍未验收。
+
+将已实现的历史 Prisma 8 工程查询候选五项业务逻辑抽出 Prisma8ProjectQueryOperations，历史构造签名、隔离库名、读已提交且非只读事务门禁不变。原生 Prisma8RuntimeProjectQueryStore 和独立 Prisma8ProjectQueryModule 仅使用已验收 Prisma8Service/Prisma8DatabaseModule，不增加连接池、控制器或正式根模块。将 E-158 已验收的参数化文本适配器移至数据库公共层 Prisma8TextTransaction，分别使用历史与原生强类型 SDK 事务构造计划，增加 BigInt 参数支持并保留身份适配器原错误文案；工程端口仅暴露 queryText 与完整 ACL 投影，不暴露 executeCount。
+
+五条业务 SQL 模板逐字比较一致，保留租户/主体/工程联合条件、工程 ID 升序及稳定游标、历史修订号 BigInt 倒序分页、最多 100 条、轻量摘要与原 SHA-256/元数据完整性、发布预检 head 一致性。详情、历史列表、指定快照及发布预检必须先取得同一工程共享锁，再查询完整权限集合并使用既有纯策略复核，拒绝未知权限；不得把前置 Guard 当成锁内授权。原生列表允许严格只读，四项锁内查询要求非只读事务配置（PostgreSQL 不允许 READ ONLY 执行 FOR SHARE），在取得事务前调用现有 assertWritable 拒绝，不通过无锁替代、自动改变连接模式或 DML 绕过；正常非只读模式仅执行 SELECT/ORM 查询，统一由 readTransaction 在同一 ReadCommitted 事务前后核验真实身份与标记，超时十秒。
+
+协作容器 Node.js 22.16.0 使用与远端 Git Blob 18e7d905a9d1b3c70b5e0301bc728c01d43cb4a1 一致的 Prisma8TextTransaction 源码，执行 node --experimental-strip-types --test 的六项独立模拟测试，6/6 通过，覆盖两代参数化 BigInt 转发、影响行数、缺失/继承/非文本列及调用方错误消息。源码迁移的五条业务 SQL 模板已静态逐字比较一致。容器 DNS 无法访问 GitHub、未安装固定 Prisma SDK、NestJS、pnpm/vp 或维护者 PostgreSQL；新增十项仓库 Vitest、一个模块装配断言、历史/身份回归、完整 Windows 质量链与真实只读烟测均待执行，不声称真实锁并发、正向授权工程读取或写事务通过。真实烟测扩展为随机不存在主体的空工程列表与四项锁查询提前拒绝，新增 projectListReadVerified、projectLockedReadDenied；原全部字段保留，providerSwitched=false。未执行数据库写入、历史迁移、重复初始化或正式 HTTP 启动。后续工程创建/追加版本的 CAS、审计与发布初始状态事务单独迁移并验收。
+
+### 2026-11-27 · PR #246 验收关闭与全新原生工程写入
+
+PR #246 维护者 Windows 专项 175/175（全新 28、运行时 7、工程查询 16、身份与装配 61、HTTP E2E 63），Vite+ 617/455 零警告错误，中文 482、Markdown 97、构建及增量退出 0；实际 PostgreSQL 19 只读烟测 FRESH_PROVIDER_SMOKE_READY，projectListReadVerified/projectLockedReadDenied/missingProjectDenied=true、providerSwitched=false、指纹及 12 表/85 字段/36 CHECK/20 索引/13 外键/119 注释一致。验收 HEAD 2a9e4c2b47611dde4764a7097a7c6af16a06a83d，合并 c4ebce33dc210e5e4b38492f37f726aede28ed22。
+
+本批只开发全新原生写事务：原有九条业务 SQL 模板静态逐字核对，新增十一项原生 Vitest 模拟回归，独立模块装配及真实只读烟测新增 projectWriteDenied 标志。协作环境无法安装固定 SDK、执行完整 Windows 工具链或连接维护者数据库，新增测试、完整编译与真实烟测待验收；模拟拒绝不等于真实 PostgreSQL 回滚。不得为本批运行历史数据库或迁移专项。
+
+### 2026-11-27 · PR #247 原生工程写入验收及 E-159 修复
+
+维护者 Windows 在 2cdbbd7441c7bb7bc7b74d5cfbba9b7ff3f1c781 完成全新专项 28/28、原生工程写入 11/11、查询 10/10、模块装配 9/9，共 58/58；Vite+ 619 格式文件/457 受检文件零错误但一条 vitest(require-to-throw-message) 警告，中文 484 文件、Markdown 97 份、NestJS 构建、git diff --check 及增量退出码 0。正常 Hook 格式化提交 bc8c9ecd03988c97c1349427be59f9aca7c374c4 已推送，三文件差异仅排版。真实 FRESH_PROVIDER_SMOKE_READY，PostgreSQL 190000、存储指纹 9ab29293ba3d8ce61b05d057a1bfe85acd0b730793971d16dfaa199d4a514436、12 表/85 字段/36 CHECK/20 索引/13 外键/119 注释一致，全部既有只读核验及 projectWriteDenied=true，providerSwitched=false，退出 0、工作区干净。
+
+后置身份漂移夹具将 role 改为 wrong，实际由 requirePrisma8RuntimeIdentity 抛出“Prisma 8 运行时数据库身份、标记或连接边界不一致”。仅将无参数 toThrow 改为该确定文案，保留边界执行顺序、模拟拒绝及未提交断言，不改变业务 SQL、提供方或数据库。静态复核唯一替换及该文件无无参数 toThrow；Windows 原生写事务定向测试、Vite+ 零警告及中文/文档检查待复验。 保持 Draft，维护者已同意继续，但零警告复验完成前不合并。无旧库迁移、初始化或真实业务写入。
+
+### 2026-11-27 · E-159 复验关闭与全新原生发布仓储验收边界
+
+维护者 Windows E-159 复验 HEAD 8d18844f189afb726a27e95f66b84ffeda41e7b2：原生工程写入 11/11、619 格式文件、457 受检文件零警告/Lint/类型错误、中文文案 484、Markdown 97、git diff --check 均通过，退出码 0、工作区干净。此前 58/58 增量及 PostgreSQL 19 真实 FRESH_PROVIDER_SMOKE_READY（projectWriteDenied=true、providerSwitched=false、指纹和结构数量一致）通过，修复只修改测试及文档，未改变业务或烟测代码。维护者明确授权，PR #247 已 Squash 合入 feat/mvp-first-integration 的 6ef45e964c2b2bb87b4a01eed1e66cd3321fda9d。E-159 已关闭。
+
+协作容器 Node.js 22.16.0 对从远端源码摘取的请求解析、语义哈希和十进制安全整数校验逻辑（Unicode 等价转义、最小领域错误类）运行 node --experimental-strip-types --test，6/6 通过；验证发布/回滚白名单、代次、UUID、摘要字段顺序与作用域、非规范整数和溢出。远端静态核对 13 条参数化 SQL、2 条 DML 仅位于固定门禁之后、15 项新增 Vitest 无无参数 toThrow。协作容器 GitHub Git 网络 DNS 不可达，未安装固定 Prisma SDK、pnpm/vp 和完整 NestJS 依赖，新增仓库 Vitest、类型检查、构建、真实 PostgreSQL 烟测待 Windows 实测；未执行真实业务写入、发布、回滚、旧迁移、重新初始化或正式根模块切换。模拟拒绝或幂等重放不等于真实成功发布事务通过。
+
+新增原生只读烟测标志 releaseLockedReadDenied、releaseWriteDenied、rollbackWriteDenied；此前全部标志及存储指纹/结构保持不变。通过只读拒绝并不证明具有真实授权的当前发布正向读取或写入回滚已经验收。
+
+### 2026-11-27 · PR #248 已验收与正式原生根模块待验收
+
+维护者 Windows 完成 PR #248 全新专项 28/28、原生运行时 7/7、发布/回滚 15/15、工程写入 11/11、工程查询 10/10、装配 9/9，共 80/80；Vite+ 621 文件格式正确、459 受检文件零警告/Lint/类型错误、中文 486、Markdown 97、NestJS 构建及 git diff --check 均通过，增量退出码 0。格式化提交 ef817ad58bb2eae05322d674c8b3353cc5494ad8 已推送，三文件差异为排版与尾逗号。真实 PostgreSQL 190000 FRESH_PROVIDER_SMOKE_READY，原存储指纹 9ab29293ba3d8ce61b05d057a1bfe85acd0b730793971d16dfaa199d4a514436、12 表/85 字段/36 CHECK/20 索引/13 外键/119 注释一致，releaseLockedReadDenied/releaseWriteDenied/rollbackWriteDenied 及既有只读标志均 true，providerSwitched=false，退出码 0，工作区干净。维护者明确授权，PR #248 已 Squash 合入 feat/mvp-first-integration 的 a6b388334addb25b39e3a06a9f4b2da77339b09c。
+
+新增两项原生 OIDC 清理生命周期测试及两项正式根模块 HTTP E2E，现有九项模块装配断言更新为实际原生路径；HTTP 工程 Mock 改为直接授权读取端口，不再借用旧 Prisma 7 Mock ORM。真实 Provider 烟测编译实际 OidcEnabledAppModule，覆盖两个正式 Controller、唯一原生服务、旧 DatabaseModule/PrismaService 未注册、两个工程令牌与原生实例相同及原生授权/会话绑定。烟测仅对进程模块导入临时设置同步静默日志并恢复原环境值，强制真实业务库严格只读且禁止 IdP 网络发现，不监听 HTTP 端口，不启动过期清理。成功后由探针本身返回 nativeRootAssemblyVerified、singleNativeProviderVerified、legacyProviderAbsent、providerSwitched=true；独立 runtime-review 不验证根模块，不能代替本烟测。
+
+协作容器 Node.js 22.16.0、TypeScript 5.8.3，实际执行正式身份及工程持久化模块两个精确 Git Blob（dc6c9db63cb1b79f14a0d0ba1b475bd50410040e、d945547c8c30b3fb4f79388a26bd31b531891cd6）的 SHA-1 核对、语法解析及转译，均通过；未执行完整仓库类型检查、Vitest、NestJS 装配、真实 PostgreSQL 烟测。协作容器 GitHub Git 网络 DNS 不可达且无固定仓库依赖、pnpm/vp；本次没有真实数据库写入、重新初始化、历史库迁移/验收、正式应用监听或生产发布。 预计全新专项 28 项、原生业务与装配 Vitest 64 项、HTTP E2E 65 项，共 157 项。完整质量门禁和新根模块真实烟测均须维护者 Windows 实测，不得沿用旧候选烟测成功状态宣称正式根模块已验收。
+
+## 2026-11-27 · PR #250 原生清理首次 Windows 验收及 E-160
+
+维护者在 PR #250 完成锁文件刷新及冻结安装（pnpm 12.23.0，退出码 0，移除 98 个包及三项 Prisma 7 直接依赖），离线原生契约生成指纹及结构数量不变；依赖目录 13 清单/54 Catalog、共享配置、环境、中文文案 365 文件、全新专项 28/28、CLI 4/4、双框架及服务端类型检查、82 文件 966/966 单测均通过。Vite+ 498 格式文件/339 受检零错误、两条条件断言警告；OIDC 身份预绑定 13/14，旧错误正则导致 ready 退出码 1，之后的阶段未运行。维护者已推送锁文件及排版提交 `fb46b1d6710deea055fa90a92b4df97c3a2c73db`。
+
+E-160 修复仅调整中文注释测试和身份标记拒绝测试：统一主流程断言、精确异常文案、预览与写入均拒绝且回滚，无插入或提交。原生模型与属性注释收集逻辑及两项缺注释反例已静态复核，未执行 Windows Vitest/Vite+ 或完整 ready，不视为已验收。后续须复验两个定向测试、零警告 vp check、完整 ready 和已初始化数据库的只读 Provider 烟测；不重新初始化数据库，不执行真实身份写入。
+
+### 2026-11-27 · PR #250 最终通过与原生 Docker 七服务候选
+
+维护者 Windows 已完成 PR #250 最终复验：中文注释 2/2、OIDC 身份 14/14、全新安装 28/28、CLI 4/4、82 个文件 966/966 单测、6 个文件 65/65 HTTP E2E；498 格式文件、339 受检零警告/Lint/类型错误，中文 365 个自有文件、文档 97 份，React/Vue/NestJS 构建通过。React 单个 chunk 591.62 kB 的构建体积警告暂保留。锁文件刷新与冻结安装已通过，移除 Prisma 7 三项直接依赖及 98 个包。真实 PostgreSQL 19 只读 FRESH_PROVIDER_SMOKE_READY，存储指纹 9ab29293ba3d8ce61b05d057a1bfe85acd0b730793971d16dfaa199d4a514436、12 表/85 字段/36 CHECK/20 索引/13 外键/119 注释一致，所有原生根模块及只读标志为 true，最终退出码 0、工作区干净。远端验收提交 dbab7c2a7ca3737e23fd451811aef92981378801，维护者明确授权，PR #250 已 Squash 合并至 feat/mvp-first-integration 的 94106b29b328833d944f35361004411b5a3ddab2。E-160 已关闭。
+
+协作环境 Node.js 22.16.0 对从当前远端原生 URL 解析函数提取的类型擦除片段及同等参数断言运行 node --test，2/2 通过（宿主两模式不变；容器允许路径及九种非法配置拒绝）。从远端启动编排和测试文件提取新增/调整的四个模拟编排用例，在 V8 隔离环境以基础等价断言执行，4/4 通过（启动顺序及秘密仅标准输入、数据库失败不启动本次应用、烟测失败不报告成功、基础设施入口独立）。这不是完整仓库 Node/Vitest 测试或真实 Docker 验收。Docker、pnpm、Vite+ 及固定依赖在协作容器不可用，Git 网络 DNS 不可达；Windows 增量测试、完整构建和实际七容器启动待验收。
+
+本批完整 Docker 专项预计 18/18、全新安装专项 29/29、数据库配置保护 8/8；真实 Linux 容器隔离构建、PID 1 SIGTERM 与已初始化库七服务启动待 Windows 实测。真实 OIDC 登录、授权业务写入、生产部署仍未验收。
+
+### 2026-11-27 · PR #251 真实验收及 Docker HTTPS 候选验证
+
+PR #251 维护者 Windows：Docker 18/18、数据库配置 8/8、全新原生 29/29，合计 55/55；Vite+ 499 格式/340 受检零警告错误、中文文案 366 文件、文档 97 份、NestJS 构建、真实 Linux 镜像隔离、PID 1 SIGTERM、七服务启动及 PostgreSQL 19 原生只读烟测均通过，两次验收退出码 0。远端最终格式提交 46de15eb15210e97f4195c80c61a211184807c08 经核对与明确授权 Squash 合并 71585ee998f6f6e72bf8042e231165128d7a9a76；维护者随后同步该 SHA，七服务运行、Vite+ 340 受检零警告错误、工作区干净。
+
+本批实际局部验证：Node.js 22.16.0 使用临时自签根及回环 IP SAN 叶证书，执行候选探针的真实 TLS 六项检查（固定六 GET 路径及流关闭、错误 CA、重定向、冲突缓存指令、受保护路由意外开放、非法端口），六项通过。真实 Nginx 隔离夹具从 Git Blob 4589ca30a08346a9217183cb35bd2cad0397a967 模板仅替换容器地址/端口、证书及静态目录路径，语法检查、HTTPS 六路由和原 HTTP 保持三项通过。真实上游与代理重复 no-store 的初次失败已复现并修复（E-161）；修复后 Node 与 Nginx 复验均通过，探针 Blob 471574addbead49c7c467b1616ce34e3b0548d3b 与实测源码一致。从远端启动编排及测试提取 8 项实际断言在 V8 隔离环境模拟文件读取、Docker/数据库/TLS 子进程，8/8 通过，未运行完整 node:test 22 项。协作环境没有 Docker Desktop、固定 pnpm/Vite+ 和实际项目依赖，真实 Windows Docker 镜像、Compose 端口绑定、现有 mkcert CA、双端浏览器渲染及完整质量链均待维护者验证。未启动真实 Keycloak 登录、不进行数据库写入。
+
+### 2026-11-27 · PR #252 真实验收与 Keycloak Discovery/JWKS 候选
+
+维护者 Windows 在候选 HEAD 3e677cd2dca74b0d621cb8bed029018f8b5e62a0 实测 Docker 22/22、环境和 LF、中文文案 367 文件、Markdown 97 份、Vite+ 500 格式/341 受检零警告错误、git diff --check、四镜像构建、七服务运行、容器原生只读、双端 HTTP 及宿主 HTTPS 探针均通过，增量与真实验收退出码均 0。正常 Hook 格式化提交 56f48c2f81e9df95f9d97253098abef300ea665d 已推送，远端三文件差异仅 Markdown 围栏及 JavaScript 排版，无业务变化；无审查阻塞或额外远端 CI 记录。经维护者明确授权 PR #252 Squash 合入 feat/mvp-first-integration 的 b1218c0fd290344cf152500b4105e24ee9b29745。E-161 已关闭。日志未包含双端真实浏览器渲染证据，不将其视为浏览器或登录验收。
+
+本批协作环境 Node.js 22.16.0 实际运行与远端 Blob 字节一致的独立探针、宿主报告对照模块和离线测试（核心 bcd4a4637a775ffcb213324d6b2a75220198d939、宿主 5010374d7bbfd2aa509e920ddafe7ae32a94ab39、测试 58d5c3856605983f42086a9b36f18b33226c50db）：10/10 Node 内置测试通过，实际 RSA 2048/1024 密钥只在内存临时生成，验证元数据与签名公钥一致性、错误 Host/IP、输入、脱敏机器退出码；既有 mkcert CA 读取函数在局部测试使用注入替身。独立 OpenSSL 临时 CA 及 IP SAN 叶证书的实际 Node HTTPS 夹具七项通过（正确 CA、错误 CA、正确 CA 错误 IP SAN、302、超大响应、非法 JSON、元数据外部 JWKS 地址），未使用真实 IdP；无密钥进入 Git。三份代码 Node 语法检查与 TypeScript 5.8.3 allowJs/checkJs/noEmit 局部检查通过，不等于项目 TypeScript 6/Vite+。真实中文检查器 Blob 3b0b0a862ca3b15018d8fbd04cbb8f1eceb99cd9 局部复现 19 处机器码误识别，修复后 10 文件通过并再次运行 17/17 Node/TLS 测试。新增 E-162。远端实际编排与配置测试提取三项在 V8 隔离环境以固定模拟文件/子进程验证 3/3；并核对既有 ready 只包含离线 test:docker，未注册真实探针。协作环境无 Docker Desktop、pnpm/Vite+ 或完整仓库依赖，尚未执行 Windows test:docker 35 项、全仓检查、新镜像启动、真实 Keycloak 双视角或登录；未访问用户数据库或写入资源。
+
+### 2026-11-27 · PR #253 真实验收与正式 OIDC Docker 传输候选
+
+维护者 Windows 在候选 HEAD f75b7e6fd06f7031b475b62be7b30b0b8f0e8a05 实测 Docker 35/35（编排 25、Keycloak 探针 10），环境/LF、中文文案 370 文件、Markdown 97 份、Vite+ 503 格式/344 受检零警告错误、git diff --check、四镜像构建、七服务运行、容器原生只读、双端 HTTP/HTTPS 及真实宿主与容器 Keycloak Discovery/JWKS 一致性均通过，增量与真实验收退出码均 0。正常 Hook 格式化提交 b74a3fe6b8ac5e2d1b2d4da9dfb2524d4375799d 已核对五文件仅排版；经维护者授权 PR #253 Squash 合入 feat/mvp-first-integration 的 b5378e263962d25883894e3416038472f845f1cb。E-162 已关闭。尚无正式授权码兑换、ID Token 验签或登录会话实测证据。
+
+协作环境 Node.js 22.16.0：适配器与六项离线测试 Git Blob f504d387e3bf924d4fd8676901758cad2cfc4a61 / d54227b47f5d5c11af164d08af4d82c8de92fd44，远端回读与本地相同。node --experimental-strip-types --test 六项通过。使用临时自签根、独立错误根与 IP SAN/DNS SAN 叶证书，在真实回环 HTTPS 服务上复用实际 exchangeDockerOidc（测试仅替换物理连接地址、保留公开 Host 和证书身份规则），正确 TLS、错误 CA、错误 SAN、重定向、超限响应、响应期间取消、POST 表单及 401 错误状态七项通过。合计 13/13。TypeScript 5.8.3 strict/noEmit 局部检查使用上游固定 6.9.1 CustomFetch/CustomFetchOptions/FetchBody 的最小声明及本地 Node 类型，通过；九份变更 TS/MJS 按仓库中文扫描规则静态复核无命中。不是完整项目 TypeScript 6、Vite+ 或实际 openid-client 运行。Git 网络 DNS 不可用、协作环境无 pnpm/vp、未取得完整项目依赖，故完整 test:docker（预计 41 项）、Discovery/回调 SDK 回归、正式构建、新容器真实 Discovery/JWKS、真实登录与写事务仍待维护者 Windows 验收。仅向临时测试 HTTPS 服务发送合成授权码与 Basic 夹具，未对用户 Keycloak 发送 POST、未读取真实凭据或访问数据库。E-163 为源码核实缺口，待真实 SDK 回归。
+
+### 2026-11-27 · PR #254 验收与 Docker 常驻原生只读数据库连接候选
+
+维护者 Windows 实测 PR #254：Docker 编排/只读探针/传输 41/41，Discovery 9/9（含真实 SDK 合法及错误 RSA 签名），Callback 12/12，共 62/62；Vite+ 505 格式文件/346 受检零警告错误、中文文案 372、Markdown 97、NestJS 构建及 git diff --check 通过，增量退出码 0。四镜像构建、七服务、容器原生只读、双端 HTTP/HTTPS、宿主与容器正式 OIDC Discovery/JWKS 通过，真实验收退出码 0。验收起点 d4494ef95e7b8c2aa0af799cfe0b9f68cfdbb20c，Hook 格式化提交 8f517321f2f4d2b10f85e960438f9b6db18f0821 经远端逐文件核对仅排版，无语义变更；维护者明确授权 Squash 合入 feat/mvp-first-integration 的 88024689f43419a01f9008b047643181498b853c。E-163 SDK 验签回归关闭，不代表真实 Keycloak 授权码、登录或写事务已验收。
+
+协作环境 Node 22.16.0 使用真实临时目录、原 Prisma8 运行时 URL 边界执行新增绑定专项 7/7：默认模式、冲突拒绝、固定容器 URL、错误凭据/标记/集群/额外字段、首次创建与原文件不覆盖、漂移拒绝及目录冒充文件。新增配置/宿主绑定/专项 Git Blob 分别为 241afd5f65d5a949f0b36a21c770d33bb59dd027、eac4d4a342626ff185a041fbaae3afae7be27d8e、c5450868c06c3a869a4ab9b902d811e979853207，远端与局部实测一致；原运行时边界只修改注释。TypeScript 5.8.3 strict/noEmit 局部检查通过，非完整仓库类型检查。V8 隔离执行远端编排和测试的实际同步逻辑，以模拟 Docker/本地文件接口执行 25/25，原有 Prisma URL 解析一项因无 WHATWG URL 跳过；其中首次绑定准备顺序、绑定失败停止、常驻报告缺失拒绝均通过。使用远端中文扫描器实际逐行规则检查 17 个变更自有代码或配置文件，零失败且 LF。新增 5 项常驻根模块 HTTP E2E、默认根模块 1 项隔离回归均尚未在真实 Nest/Vite+ 执行。完整 test:docker 预计 49 项（26+10+6+7），全量服务端 E2E、实际 TypeScript 6、Vite+、Windows Docker Desktop 单文件绑定的非 root 可读性、真实数据库常驻连接及现有 OIDC 双视角回归尚待实机验收。本批未访问或写入实际数据库，不修改卷或根 .env，不启动认证或工程 API。
+
+### 2026-11-27 · PR #255 常驻数据库真实验收与 E-164 候选修复
+
+维护者 Windows 在 de8dc9e07e2fe265658984b7cf6c662830b89db9 实测 NestJS 构建与类型检查、Docker 49/49（四套件）、HTTP E2E 7 文件/71 项（常驻模块 5/5、默认根模块 13/13）、环境与 LF、中文文案 377 文件、Markdown 97 份、git diff --check 均通过。Vite+ 510 文件格式正确、351 受检文件 1 条 vitest(expect-expect) 警告、0 错误，增量退出码 0，但零警告门禁未通过。四镜像构建、七服务启动、常驻 NestJS Prisma8Service 原生严格只读连接、独立容器原生只读、双端 HTTP/HTTPS 以及宿主与容器正式 OIDC Discovery/JWKS 全部通过，真实验收退出码 0。维护者格式化提交 bf7b408883d6a427dac4e3e7d986edef827b6c79 的十文件差异核实仅排版及 Markdown 围栏修复。
+
+E-164 为 E-012 同类问题。仅修正 app.e2e-spec.ts 默认根模块数据库接口隔离回归，保留原 Supertest 404 校验并增加 Vitest 显式状态断言；修复提交 a2829cad1b38b611fcbe1439b1f4fc736744c467，Blob 71eee900f3771ae3cea1d333c0f6a97973f0abbd。远端回读仅预期修改，隔离模拟实际测试体的 404/200/503 状态行为 3/3，通过不等于真实 E2E 或 Lint。完整 Vite+ 与 HTTP E2E 未在协作环境运行，待维护者增量复验零警告并通过后按授权合并。此次只修改测试与文档，无业务代码、容器配置、数据库、认证或依赖变化，已通过的真实 Docker 验收证据保留，无需重新构建镜像。
+
+### 2026-11-27 · PR #255 结案与容器原生临时事务候选
+
+维护者 Windows 在 HEAD e7be1b522cf66e507ab7e2af5d83e61d51cb98b6 复验 HTTP E2E 7 文件/71 项、Vite+ 510 格式文件/351 受检零警告、Lint、类型错误、Markdown 97、git diff --check，退出码 0、工作区干净；前一轮 Docker 49/49 与真实七服务、常驻原生严格只读连接、双端 HTTP/HTTPS、正式 OIDC Discovery/JWKS 验收有效。维护者明确同意后 PR #255 Squash 合入 feat/mvp-first-integration 的 1870937aa0c2d77103c06a55f219491a1c87dd34，E-164 关闭。未取得额外远端 CI 运行记录。
+
+本批 Node.js 22.16.0 使用实际 node --experimental-strip-types --test 执行新增脚本 8/8，通过。四份本地文件与远端 Git Blob 一致：探针核心 63f238364b3be7cf4cfc55de720b6556e6207d03、测试 2d1c5e994582ec58ac20f9bd8e81e143ad6e5477、绑定配置 365e5a13c2d034e1fdbfbc9c870f7acf800829ea、运行时边界 7f25a15bbaad4ac7599a94119e221a72d2aa0b77。覆盖精确确认、固定地址和集群、模式隔离、提交与回滚模拟回读、不同后端会话、影响行数和清理失败。使用远端宿主编排 a86b1dfc5686c154cd841342d6b656c604d59085、测试 5e5175e5197c64829098d842faf5e5d93e7353ce 的实际相关函数和三个新增测试在隔离 V8 执行，注入断言、空进程环境、模拟 Docker 和数据库验证，3/3 通过；初次摘取未移除 export、随后缺少 process，修正夹具后通过，非项目源码故障。未运行完整 60 项 Docker 专项、真实 SDK、NestJS 构建、Vite+ 或 Docker Desktop，协作环境没有完整依赖或 Docker，GitHub DNS 不可达。真实临时表执行单独授权，尚未执行任何数据库 DDL/DML。常驻只读服务及 OIDC 开关不变。
+
+### 2026-11-27 · PR #256 E-165 最小修复候选
+
+维护者 Windows 类型检查与原生契约离线生成成功，存储指纹保持 9ab29293ba3d8ce61b05d057a1bfe85acd0b730793971d16dfaa199d4a514436、12 表、85 字段、36 CHECK、20 索引、13 外键、119 注释。Docker 实测 59/60，临时事务 8/8；宿主编排第三项错误断言失败，增量退出码 1，后续未执行。E-165 仅修正 Node 原生异常匹配方式，同一测试三个预期改为精确 name/message 对象。协作容器 Node.js 22.16.0 原生断言局部复现旧版失败退出 1，修复后三组诊断及额外负例两项测试全部通过退出 0。测试提交 ea109ccdead21c08bbd7b504873c388637a44113，远端 Blob a9136d9c7df17d9fec5ac3c9454aae2e221cf158，修复测试循环 FNV-1a bebd0a69 与实际本地片段一致。上轮自定义 V8 断言没有模拟 Error 字符串表示，是此次漏检原因。未执行全量 60 项、HTTP E2E、Vite+ 或真实 Docker；无生产源码、依赖及数据库变更。PR 保持 Draft，待维护者完整复验；临时表 DDL/DML 仍需独立确认。
+
+### 2026-11-27 · PR #256 增量复验与真实 Docker 常驻只读回归
+
+维护者 Windows 于 2026-11-27 在 HEAD 47b84f8e2ece8cffebe931013b1cca865dc3cc41 完成两轮增量验收，均退出 0；Core 编译、Prisma 8 原生契约离线生成（databaseAccessed=false）、NestJS 类型检查、Docker 五套件 60/60（独立临时事务模拟 8/8）、HTTP E2E 七文件 71/71、环境及 LF、中文文案 380 文件、Markdown 97 份、Vite+ 513 格式文件/354 受检文件零警告、Lint、类型错误及 git diff --check 均通过。首次增量后工作区干净。存储指纹 9ab29293ba3d8ce61b05d057a1bfe85acd0b730793971d16dfaa199d4a514436，12 表、85 字段、36 CHECK、20 索引、13 外键、119 注释保持一致。
+
+同一候选的四个 Docker 应用镜像构建、七服务启动、容器独立原生只读及常驻连接、React/Vue HTTP 和宿主 HTTPS、宿主与容器正式 OIDC Discovery/JWKS 严格只读验证均通过，常驻只读回归退出 0。OIDC 登录尚未启用。没有真实临时表 DDL/DML、SDK 实际提交/回滚/清理、正式业务写入或浏览器登录证据。 维护者格式化提交 47b84f8e2ece8cffebe931013b1cca865dc3cc41 与此前候选 83ba2f3ba6585691f0f08696e230f2d1de637c73 的五文件差异已逐项核对，仅为排版，E-165 关闭。
+
+下一项仅为本机已运行的固定 server 容器独立临时事务验收。已有入口为 `pnpm run docker:db:transaction:probe --confirm-temp-transaction-probe`，须由维护者明确确认后在本机执行，严格复核当前数据库、集群、契约和常驻绑定后，仅操作 `pg_temp.adui_scada_native_tx_probe`。宿主成功必须同时校验内部状态 DOCKER_NATIVE_TRANSACTION_READY、提交、回滚、同一后端、临时表移除及 Provider 关闭均为 true，businessDataWritten 为 false。失败返回非零并保留现场，不自动重试、初始化、迁移、清理容器或卷。成功后再核对常驻只读回归、OIDC 未启用及服务状态。当前仅记录维护者提供的实测日志，协作环境未执行新的 Docker 或数据库操作；PR #256 保持 Draft，真实事务和合并仍待验收。
+
+### 2026-11-28 · PR #256 容器原生临时事务真实验收
+
+维护者于 2026-11-28 提供 Windows 本机真实执行记录：`pnpm run docker:db:transaction:probe --confirm-temp-transaction-probe` 成功，宿主按现有七字段严格机器报告核验实际提交、跨事务回读、主动回滚恢复原值、同一 PostgreSQL 后端会话、临时表移除和 Provider 关闭，且 businessDataWritten=false。随后 `docker:oidc:probe`、`docker:ps` 与 `git diff --check` 全部成功，七服务均运行，OIDC 登录尚未启用，最终退出码 0，`git status --short` 无输出。日志未独立打印本次 HEAD；上轮已验收生产源码 HEAD 为 47b84f8e2ece8cffebe931013b1cca865dc3cc41，当前远端 02f3e2c438a0de1cdda17da33fd0778f817cf34b 相对此仅三份验收文档追加，无生产代码或配置变更。此次真实事务仅涉及会话临时表，不证明正式业务表写入、角色最小权限、正式 OIDC 登录或发布安全门禁已验收。
+
+结合前一轮 60/60 Docker 专项、71/71 HTTP E2E、Vite+ 零警告及真实镜像构建和常驻只读回归，独立原生临时事务专项已通过。维护者明确同意继续合并；新增记录仅为文档，未在协作环境重新执行全仓文档检查。真实正式业务连接及登录、工程读写仍须单独评审和验收。
+
+### 2026-11-28 · PR #257 双库角色只读核查候选
+
+协作环境 Node.js 22.16.0 实际执行新增角色核查核心及测试的 node --check 和 node --test，8/8 通过。远端 Git Blob 分别为 ef9dc9d5810457d0d9e745fdf8ca5872bee34ffb、7115a369da54aacf7bb3324badc25c0d0a9215f5，与本地实际执行文件一致。已逐项核对入口、参数白名单、严格契约验证分支及 package.json 质量链；未运行完整 Docker 68 项、Prisma 8 全新专项、全仓 Vite+、env/messages/docs 或真实 PostgreSQL 19 目录查询。
+
+局部 8 项使用原生 node:test 与 node:assert/strict，验证共享超级用户及模拟权限收窄均不能获得正式准入、固定双库前后只读身份、缺失表/权限/标记、身份漂移、两库角色摘要不一致、独立连接及关闭失败、异常脱敏和 Keycloak 对象名不输出。PostgreSQL 19 的访问权限查询函数（has_*_privilege、pg_has_role 的 USAGE/SET、acldefault/aclexplode）已核对[官方文档](https://www.postgresql.org/docs/19/functions-info.html)，但未在真实数据库执行新增 SQL，不声称 SQL 或角色权限实机验收通过。
+
+Windows 增量：`pnpm run test:docker`（预计 68 项）、`pnpm run test:prisma8:fresh`、`pnpm run env:check`、`pnpm run messages:check`、`pnpm run docs:check`、`vp check --fix`、`vp check` 和 `git diff --check`；然后单独执行 `pnpm run docker:db:role:review`。预期固定状态 DOCKER_DB_ROLE_REVIEW_READY、directoryReviewPassed=true、admissionPassed=false、databaseWritten=false，退出 0；真实角色属性、权限数值和 Keycloak 对象数以输出为准。失败保留现场，不自动更改权限或重试。真实核查无需重建镜像，不改变常驻只读模式；B 阶段尚未授权，不执行任何角色创建、GRANT、REVOKE 或数据库写入。
+
+### 2026-11-28 · PR #257 Windows 增量验收通过，真实双库目录待验收
+
+维护者 Windows 实测 Docker 六套件 68/68（新增角色核查 8/8）、Prisma 8 全新专项 29/29，合计 97/97；环境及 LF、中文文案 382 文件、Markdown 98 份、Vite+ 516 格式文件与 356 受检文件零警告、Lint 错误及类型错误、git diff --check 均通过，增量验收退出码 0。格式化提交 8777837592c5bc0e81dae102608616f8d9922e17 已推送；相较候选 e821d861754106c378b000e4715a3d761762ea7c 的四文件差异已逐项核对，只有排版及测试对象展开中等价的冗余空对象回退清理，不改变数据库核查语义。
+
+日志尚未包含 `pnpm run docker:db:role:review` 的实际 JSON 报告或退出码，因此不得将模拟测试成功认定为 PostgreSQL 19 目录、共享角色权限或正式运行身份验收。新增记录仅为文档，未重新运行本次文档检查。下一步单独执行现有只读核查命令并提供完整脱敏报告及退出码；无需重建镜像或重复已经通过的 97 项测试。真实核查通过前保留 PR #257 Draft，不合并、不推进角色或权限变更。
+
+### 2026-11-28 · PR #257 真实双库角色目录核查通过
+
+维护者 2026-11-28 Windows 日志显示从 8777837592c5bc0e81dae102608616f8d9922e17 快进至 21f574036cf02178ae48d3e6664ad983b0b32b6b；docs:check 98 份 Markdown 通过；docker:db:role:review 返回 DOCKER_DB_ROLE_REVIEW_READY、directoryReviewPassed=true、admissionPassed=false、databaseWritten=false，退出码 0，git status --short 无输出。真实 PostgreSQL 19.0（190000），存储指纹 9ab29293ba3d8ce61b05d057a1bfe85acd0b730793971d16dfaa199d4a514436，12 表、85 字段、36 CHECK、20 索引、13 外键、119 注释均一致。共享 adui_scada 角色为登录超级用户，CREATEDB、CREATEROLE、REPLICATION、BYPASSRLS、INHERIT 均 true，四类成员计数均 0，两个拟议独立运行角色不存在。两库当前角色直接拥有数据库且 CONNECT/CREATE/TEMP、PUBLIC CONNECT 均 true。两库 public Schema 的 owner=false、ownerPrivileges/USAGE/CREATE=true、PUBLIC CREATE=false；业务库 prisma_contract 直接拥有且可 USAGE/CREATE。两库额外非系统 Schema 均为 0、public 序列均为 0；SCADA 12/12、Keycloak 101/101 public 表均直接拥有且报告所列有效表与列权限全部存在；业务 marker SELECT 与 pg_control_system EXECUTE 均 true。
+
+结合此前 Windows 97/97 自动化测试、环境/LF/中文文案/Markdown、Vite+ 零警告零错误和差异检查通过，A 阶段验收完成。维护者已同意继续合并。目录摘要不证明实际运行角色的精确授权、逐列 ACL、全部对象所有权或跨库拒绝；B 阶段按当前原生仓储真实需求和 Keycloak 对象管理需要另行评审，不直接修改角色、密码、所有权或 PUBLIC 权限。此次追加文档未重新执行全仓检查。
+
+### 2026-11-28 · B1 固定角色准备预览候选
+
+维护者已在 Windows 完成 PR #257 真实双库角色目录核查，退出 0，PR #257 已合并至 8d94a418021376d6803b16bb793eefcf4a79b280。B1 新增独立 docker:db:role:plan，复用真实双库只读核查与固定原生契约、集群和当前权限基线，仅生成两条 NOLOGIN 角色创建和六条精确授权 SQL 文本，不执行 SQL，不改实际角色、ACL、所有权、数据库、容器或 OIDC。当前方案仅准备 SCADA Provider 启动查询所需列、Schema 与集群函数权限及两库显式 CONNECT；PUBLIC 权限、行锁、正式业务 ACL、Keycloak 对象所有权及实际 LOGIN 均尚待单独评审。 协作环境 Node.js 22.16.0 实际 `node --check` 两文件及 `node --test` 5/5 通过，远端 Git Blob 与实测文件一致（核心 937c3594940f0d18513bb39453f4ba4a724bffef、测试 96bf64fc0ebb58387b7329af3fecdac4ffa2943b）。使用维护者真实 A 阶段完整 JSON 离线调用纯函数通过，8 条 SQL、planOnly=true、admissionPassed=false、databaseWritten=false；未连接数据库或执行 SQL。全仓 Docker 预计 73 项、原生专项预计 29 项、env/messages/docs、Vite+ 零警告错误、git diff --check 及实际 `pnpm run docker:db:role:plan` 待 Windows 复验，不声称真实预览已运行。详见 [角色准备预览](plans/docker-native-role-bootstrap-plan.md)。
+
+### 2026-11-28 · PR #258 Windows 增量及真实角色准备预览通过
+
+维护者 2026-11-28 Windows 增量：Docker 七套件 73/73、Prisma 8 全新专项 29/29，合计 102/102；环境及 LF、中文文案 384 文件、Markdown 99 份、Vite+ 519 格式文件/358 受检文件零警告、Lint/类型错误、git diff --check 全部通过，退出码 0。维护者格式化提交 76bfcb156d82d151ab56e667dbd9f13628c753ba 已推送；相较 b15e400d68d4a9428f2a1fc12f512f42b41cd856 的两文件差异已核对仅为排版。随后实际 docker:db:role:plan 返回 DOCKER_DB_ROLE_BOOTSTRAP_PLAN_READY、directoryReviewPassed=true、planOnly=true、admissionPassed=false、databaseWritten=false、serviceSwitched=false，PG19.0、目标 adui_scada、固定指纹 9ab29293ba3d8ce61b05d057a1bfe85acd0b730793971d16dfaa199d4a514436、八条 SQL 及五个待审批门禁完全符合预期，退出 0。未执行 SQL 预览；真实预览日志未再次打印 HEAD 或工作区状态。
+
+B1 验收通过，维护者同意继续合并与 B2 受控执行器开发；本次授权不自动执行实际角色变更。新增验收文档尚未重新执行全仓检查。下一批仅候选创建两个不可登录、无密码、无管理权限的角色及固定启动读权；必须独立显式确认、事务内重验基线、有效权限和精确 ACL，禁止变更 PUBLIC、服务身份、业务数据或发布安全门禁。
+
+### 2026-11-28 · B2 独立运行角色事务候选
+
+PR #258 已合并至 `569bc45c2162eda28d8161011455d5810e6804fc`。B2 候选实现复用 B1 八条固定 SQL，在独立 SERIALIZABLE READ WRITE 事务中获取固定事务级 advisory lock，前后重验同一业务库目录、集群、会话身份及读写模式。仅允许两个既定 NOLOGIN/NOSUPERUSER/无密码角色及原预览启动读权；验证角色属性、成员和配置不存在、无非预期所有权/跨库依赖、十项直接 ACL（包含五个列权限）、有效表/列/序列/Schema/数据库 CREATE 边界，并以 SET LOCAL ROLE 执行固定启动读取探针，再恢复管理身份。明确保留 PUBLIC CONNECT，两个候选角色仍可获得跨库有效 CONNECT，尚未完成隔离或正式 LOGIN 准入；Keycloak 对象所有权、完整权限及业务写入授权仍待专项。事务演练执行真实目录 DDL 和 GRANT 但 ROLLBACK，随后重新严格结构、注释与双库只读核查确认两角色不存在；独立创建模式只有精确确认参数才可 COMMIT，提交后重验相同基线和实际角色属性/ACL。提交结果未知、关闭失败、后置失败均拒绝成功，不自动重试、删除角色、清理容器或卷。没有业务 DML、现有角色密码或服务绑定修改；不启用 OIDC、发布或正式运行身份。事务级锁仅协调同一执行器，不替代对外部并发管理员变更的控制；实际操作前禁止并发权限维护。
+
+本次协作环境 Node.js 22.16.0 对新增执行核心及测试文件执行 node --check 和 node --test，8/8 通过；实际执行文件 Git Blob 核心 6435e52a8a998070921ca3ce16f8f35eee45276e、测试 b91cf3685dd6085e469b3f96e49b24a9a9520aad 与远端回读一致。新增两项事务内目录核查测试及扩展 CLI 参数断言、完整 Docker 专项预计 83 项、Prisma 8 全新专项预计 29 项、env/messages/docs、Vite+、真实 PG19 SQL 与演练均待维护者 Windows 复验；未连接数据库或执行 SQL。
+
+Windows 先完成增量质量链；再单独执行 `pnpm run docker:db:role:bootstrap --confirm-rehearse-docker-roles` 和 `pnpm run docker:db:role:bootstrap:status`。演练预期事务回滚、目录未提交、两角色不存在、后置严格核查通过；状态报告应确认两角色均不存在。以上是验收预期而非实测结果。禁止在本轮执行正式角色创建确认参数。
+
+### 2026-11-28 · PR #259 Windows 增量通过，真实演练失败及 E-166 诊断修复
+
+维护者 Windows 实测 PR #259：Docker 83/83（角色事务 8/8、事务内目录 2/2），Prisma 8 全新专项 29/29，共 112/112；环境/LF、中文 386 文件、Markdown 99 份、Vite+ 521 格式文件及 360 受检文件零警告/Lint/类型错误、git diff --check 均通过，增量退出码 0。维护者已推送格式化提交 6426a35570f6fd71d5b3baedc5eef44004da2b67，相较 1f009bd683dc28263a6501837e9a02b1e2a5d4f3 的四文件差异已核对为排版。真实 `docker:db:role:bootstrap --confirm-rehearse-docker-roles` 进入角色属性、精确授权及有效权限核验阶段后失败，退出码 1；&& 短路导致独立状态核查未执行。未获得具体 SQLSTATE、断言差异及独立角色状态；不据此宣称数据库层根因已定位或真实演练通过。
+
+最小诊断修复：仅修改 `scripts/docker-db-role-bootstrap.mjs` 及对应 Node 测试。对角色属性、直接 ACL、有效对象权限、有效列权限、切换运行角色、运行角色身份及标记、启动工程读取、恢复管理身份八个固定步骤分别脱敏；仅允许 PostgreSQL 官方白名单 SQLSTATE（未知为 UNKNOWN），精确匹配失败仅报告预期/实际行数、未匹配的固定预期项序号和预期字段名，不回显实际目录名、值、连接串、凭据、SQL 原文或第三方错误正文。失败路径只有收到 ROLLBACK 命令标签才补充回滚确认，回滚未知及提交未知仍拒绝成功、禁止自动重试。原八条 SQL、所有权限白名单、精确匹配条件、确认参数、Compose、业务数据和正式准入均不变；真实根因尚待新诊断证据。
+
+协作环境 Node.js 22.16.0 从格式化前已有 Git Blob 精确本地副本应用同一诊断修复，真实 `node --check` 两文件及 `node --test` 10/10 通过（原八项加两项参数化诊断回归，涵盖 12 类故障）。远端使用相同修改保留维护者的既有格式化，新增诊断核心块 3107 个字符/FNV-1a 202e8a23、两个新增测试块 1927 个字符/FNV-1a c8a5594f 与本地实测逐字校验一致；远端两个文件全文回读一致，但本地测试文件整体 Blob 仍与远端存在既有排版差别，不冒称完整最新远端字节实测。核心修复提交 adb3d4d70fe0164e26bb76a2f46be6fde358f4f8、测试提交 edbc67493bef64b7438d6bb3838d7a2ed87b72af。完整 Windows Vite+、中文/文档、Docker 预计 85 项与真实 PostgreSQL 演练未执行。
+
+先单独执行 `pnpm run docker:db:role:bootstrap:status` 并检查退出码 0、`rolesPrepared=false`；若已存在角色、状态不一致或失败，停止并保留现场，不删除、不回收权限、不执行创建。再完成定向测试与全仓增量质量复验，只有只读状态明确确认两个角色不存在且质量门禁通过后，才单独重新执行已明确确认的回滚演练；如仍失败，只提供新脱敏诊断，不执行正式创建或反复重试。PR #259 保持 Draft。
+
+### 2026-11-28 · PR #259 E-166 诊断复验通过，E-167 对象类型修复待实机验收
+
+维护者 2026-11-28 Windows 于 096f5962c8126646773062ad8f0faf33c746bf7e 实测：演练前角色只读状态退出 0、rolesPrepared=false；Docker 85/85（角色事务 10/10）、Prisma 8 全新专项 29/29，合计 114/114；环境及 LF、中文 386 文件、Markdown 99 份、Vite+ 521 格式文件/360 受检文件零警告、Lint/类型错误及 git diff --check 全通过，增量退出 0。真实演练进入有效对象权限查询后返回 SQLSTATE=42809，并明确报告事务已确认回滚，退出 1；演练后独立只读状态退出 0，rolesPrepared=false、admissionPassed=false、databaseWritten=false、publicConnectRetained=true，存储指纹 9ab29293ba3d8ce61b05d057a1bfe85acd0b730793971d16dfaa199d4a514436 不变。维护者随后推送 195194ec103c846b995f3e0a1e8692ec31b3d870，两文件差异核对仅为格式化。E-166 的脱敏分阶段诊断及失败回滚确认已获真实证据，诊断缺陷关闭，但 B2 演练仍未通过。
+
+SQLSTATE 42809 是 wrong_object_type。当前有效对象权限 SQL 从含表、索引等多种 relkind 的 pg_class 查询混合关系目录，却依赖 AND/OR 中 relkind 过滤保护类型专用权限函数。依据 PostgreSQL 19 [表达式求值规则](https://www.postgresql.org/docs/19/sql-expressions.html) 与 [访问权限查询函数](https://www.postgresql.org/docs/19/functions-info.html)，优化器可调整布尔表达式求值顺序；官方源码 acl.c 的 has_sequence_privilege_id_id 对非序列 OID 抛出 ERRCODE_WRONG_OBJECT_TYPE。已确认存在该查询缺陷，与实测阶段及错误码一致，但尚无数据库原始错误正文或执行计划来确认具体先执行了哪个函数。最小修复在 effectiveSql 与 effectiveColumnsSql 的表/列、序列及列 SELECT 三处使用 CASE WHEN relkind ... THEN 对应权限函数 ELSE false END，确保仅对适用对象调用函数。保持原关系类型、Schema、权限集合、八条角色准备 SQL、十项直接 ACL、五项列权限及所有精确证据断言不变；不吞掉 42809，不增加授权，不改角色属性、业务数据、Compose、PUBLIC 或服务绑定。
+
+协作环境 Node.js 22.16.0 对包含相同修复的已有本地副本执行两文件 node --check 及真实 node:test，11/11 通过；新增用例检查实际传入查询函数的三个 CASE 保护结构，既有参数化负例新增 noSequencePrivileges=false，仍拒绝并确认回滚。将新增测试与未修复查询组合执行，定向旧 SQL 回归按预期 ERR_ASSERTION、退出 1；修复后退出 0。两处 SQL 替换及新增测试块 FNV-1a 分别为 a562a4a6、4a8f5f71、2b7bcccf，与远端新增块逐字节校验摘要一致；本地副本未包含此前全部排版调整，不声称最新远端整体 Blob 已在 Node 实测。远端修复核心提交 324881c3cb36eefdb35345551fb169dc224a872f、测试提交 e28f9fcdaeeac7e7dd053e8a3ef22db6b0cdf8fd，两个文件回读一致。协作环境没有 PostgreSQL/Docker，网络也无法安装依赖，未执行实际 PG 查询；新增离线测试只验证 SQL 结构和模拟负例，不代替真实执行计划或权限语义。
+
+先同步代码并单独运行 docker:db:role:bootstrap:status，确认退出 0、rolesPrepared=false；再运行 test:docker（预计 86 项）、test:prisma8:fresh（29 项）、env/messages/docs、Vite+ 零警告、git diff --check。仅在质量检查及只读状态通过后，独立执行 docker:db:role:bootstrap --confirm-rehearse-docker-roles，确认真实混合目录查询和完整角色演练通过；无论结果如何，再独立运行 docker:db:role:bootstrap:status，确认角色仍不存在。失败保留现场，提供固定脱敏诊断；不执行正式创建，不自动重试、清理或调整权限。PR #259 保持 Draft。
+
+### 2026-11-28 · PR #259 E-167 真实回滚演练通过
+
+维护者 2026-11-28 Windows 于 HEAD b67c230a140d79664620962805fecffd2e18c1be 实测：演练前独立角色状态核查退出 0、rolesPrepared=false；Docker 九套件 86/86（角色事务 11/11）、Prisma 8 全新专项 29/29，合计 115/115；环境及 LF、中文文案 386 文件、Markdown 99 份、Vite+ 521 格式文件及 360 受检文件零警告、Lint 和类型错误、git diff --check 均通过，退出 0，工作区干净。随后真实 PostgreSQL 19.0 回滚演练返回 DOCKER_DB_ROLE_BOOTSTRAP_REHEARSED、catalogStatementsExecuted=true、rolledBack=true、committed=false、rolesPrepared=false、directoryReviewPassed=true、postVerificationPassed=true、admissionPassed=false、databaseWritten=false、businessDataWritten=false、serviceSwitched=false、publicConnectRetained=true，退出 0；演练后独立状态核查返回 DOCKER_DB_ROLE_BOOTSTRAP_STATUS_READY、rolesPrepared=false，退出 0。存储指纹始终为 9ab29293ba3d8ce61b05d057a1bfe85acd0b730793971d16dfaa199d4a514436。E-167 对象类型保护修复通过真实完整演练，关闭；无需再次改动已验收 SQL。
+
+下一步为维护者独立执行正式创建验收，先同步仅追加文档的候选、检查工作区干净、文档检查及只读状态，确认 rolesPrepared=false、退出 0；确认本机固定 Docker 集群及无并发数据库权限维护后，使用已存在的精确确认命令 `pnpm run docker:db:role:bootstrap --confirm-create-docker-roles`。该命令会持久化两个 NOLOGIN、无密码、无管理权限角色及原八条固定语句对应的十项直接 ACL，不修改现有角色、业务行、PUBLIC CONNECT、Compose、服务凭据、OIDC 或发布门禁。只有返回 DOCKER_DB_ROLE_BOOTSTRAP_CREATED、rolesPrepared=true、committed=true、rolledBack=false、catalogStatementsExecuted=true、directoryReviewPassed=true、postVerificationPassed=true、databaseWritten=true、businessDataWritten=false、admissionPassed=false、serviceSwitched=false、publicConnectRetained=true、退出 0，并独立状态核查 rolesPrepared=true、原生指纹不变及既有 OIDC 只读和七服务状态回归通过，才完成 B2 持久化验收。无论创建结果如何都独立核查状态；失败或提交结果未知时禁止重试、手动删除或调整授权，保留现场。当前协作环境仅同步文档，不操作维护者数据库；未重新执行新增文档后的全仓检查。PR #259 保持 Draft 至真实持久化验收及维护者明确合并授权。B3 全集群 PUBLIC/跨库隔离及 B4 正式业务 ACL、Keycloak 所有权均不提前实施。
+
+### 2026-11-28 · B2 正式角色持久化验收完成
+
+维护者 Windows 于 `cb45fdaede179f82ec4c7f93e67f0ae9295abc87` 实测：99 份 Markdown 通过；前置状态 rolesPrepared=false，正式创建 committed=true、rolesPrepared=true、postVerificationPassed=true、databaseWritten=true、businessDataWritten=false，退出 0；独立状态 rolesPrepared=true、退出 0；存储指纹保持一致，OIDC Discovery/JWKS 只读探针、七容器状态及 git diff --check 通过，工作区干净。PR #259 经维护者授权 Squash 合入集成分支 `2278e69b6cce9b163d3d9f0046e1de41bb5a77b8`。PUBLIC CONNECT 保留，正式准入、登录及服务切换未启用。
+
+B3 当前仅进入只读核查与预览设计，实际查询、测试和权限变更尚未实施；见角色准备设计文档。
+
+### 2026-11-28 · B3.1 全集群目录只读候选验证
+
+协作环境 Node.js 22.16.0 对 `scripts/docker-db-role-isolation.mjs` 和 `scripts/docker-db-role-isolation.cases.mjs` 运行 node --check，均退出 0；实际 node --test 专项 4/4，退出 0，覆盖六条固定 SELECT、未知及模板数据库、默认与显式空 ACL、遗漏 ACL 行、完整权限矩阵、角色引用、敏感名称/额外字段拒绝、未解析连接数量。最终本地 Git Blob 模块 d9ed5183ce8fcb51427b2eaaeb1c87c38f678b3d、测试 3fddcb2fad9fae0aa8bdd38ca6400a89f25fea69。协作环境无 pnpm、Vite+、PostgreSQL，GitHub 域名解析失败，无法克隆全仓；B2 三项新增集成测试与 CLI/环境门禁、全仓质量链和真实 PG19 未执行，不将模拟当成实际数据库结果。Windows 待验收 Docker 预计 93 项、Prisma 8 全新专项 29 项、env/messages/docs、Vite+ 零警告零错误、git diff --check；再独立运行 B2 状态及 B3.1 只读核查，要求角色准备完成、目录/事务回滚确认及所有变更许可为 false，消费者仍待人工评审。无数据库写入、服务切换、权限回收或 LOGIN 变更。
+
+### 2026-11-28 · B3.1 真实验收完成
+
+维护者 Windows 在 `4ba641356db84b4286fa58350efd98138b88af66` 实测 Docker 93/93、Prisma 8 全新专项 29/29、Vite+ 523 个格式文件/362 个受检文件零警告错误、中文 388、Markdown 99、环境及 LF 和 git diff --check，增量退出 0。正常 Hook 格式化提交 `b3c6e5c433d63025456765aa0c310796cd604f09` 已推送，五文件仅排版。真实 B2 状态及 B3.1 目录核查均退出 0，5 库、19 角色、25 ACL、95 有效权限、3 显式成员关系、两组共享管理身份连接各 2，未知数据库/登录角色/未解析会话均 0；确认回滚、存储指纹不变、七服务及 OIDC Discovery/JWKS 只读回归退出 0。PR #260 经明确授权 Squash 合入 `0c25d7477693e15abeea6bb094b880c3f0943ec6`；无额外远端 CI 状态记录。未执行 PUBLIC 权限回收或登录切换。
+
+### 2026-11-28 · B3.2 只读预览候选验证
+
+Node.js 22.16.0 实测新增隔离预览核心、测试文件 node --check 均退出 0，node --test 5/5、零跳过；覆盖精确权限基线、三组五条语句、8 条 PUBLIC 授权与 17 条直接 ACL、两个 NOLOGIN 运行角色预测、模板/默认 ACL、稳定指纹、十八种漂移/敏感字段拒绝及版本/存储/集群异常。维护者真实 B3.1 JSON 使用合成集群标识独立离线调用实际核心退出 0，输出 25/8/17、95 项和连接预测，非数据库执行或实际集群指纹。模块 Git Blob c3ea305c6472b91a740747c00c13d5818ea6aeea，测试 614258ff458215bd1680be1e56cb28050d759382。协作环境无 pnpm/vp/真实 PostgreSQL；Windows 完整 Docker 98、全新专项 29、环境、中文、文档、Vite+、真实 B3.2 预览及服务回归均待执行。预览成功不是权限撤销、登录、消费者识别或正式准入。
+
+### 2026-11-28 · B3.2 实机验收及剩余 MVP 累计开发
+
+维护者于 d3a7429779c5735e64c645e764017ffa7fc047b2 验收：Docker 98/98、Prisma 8 全新专项 29/29（合计 127/127），Vite+ 525 格式/364 受检零警告错误，中文 390、Markdown 99、环境及 LF 和 git diff --check 通过；格式化提交 e04775bcfa559b7d51001c9bb19c6ce319aa4690 已推送。真实 PG19.0 隔离预览 5 库/19 角色/25 ACL/95 有效权限，拟移除 8 项 PUBLIC ACL 并保留 17 项直接 ACL，指纹 0d0ead9db7e280d0d6e66464f36d392212206d71f3bdf5f57f05dbea55b45e37，rolesPrepared=true、rolledBack=true、databaseWritten=false、changeAllowed=false、isolationPassed=false；OIDC 只读和七服务回归退出 0。PR #261 经明确授权 Squash 合入 d8363fb476ee08521e1c9fb107ecd1088914ae2b。
+
+维护者要求剩余 B3.3/B4/C/D/E/F 在累计分支开发并集中验收，不取消真实目录、授权、登录及服务切换的独立安全门禁。当前累计分支先实现 B3.3 候选：复用同一固定事务锁与原计划指纹，完整前后状态分别严格验证，五条固定 REVOKE，回滚演练及独立提交参数，提交后官方严格结构、注释、双库目录与独立只读状态复核。不改变角色 LOGIN、业务行、服务身份或发布门禁；未连接数据库，未实测 Windows 全链。B4 正式业务最小权限/行锁及 Keycloak 全对象所有权、C 正式运行连接、D 真登录、E 双端业务互通、F 完整验收仍待实现或实际验证。新增 mvp:verify:baseline 仅集中既有质量链与真实只读基线，不得作为 MVP 完成证据。
+
+### B4 双库对象清单只读候选
+
+新增 `pnpm run docker:db:role:object-review`。首先通过原生严格契约、注释、双库与 B3 完整状态核查，再分别以固定管理角色及 REPEATABLE READ READ ONLY 事务读取两库对象目录。核对 Schema、关系、显式列 ACL、例程、类型、默认 ACL、扩展、策略、事件触发器、外部服务/包装器、发布定义以及当前数据库共享角色依赖。对象名称与 ACL 仅在本地用于稳定 SHA-256 证据；报告输出分类数量、所有者类别、未知所有者及角色依赖数量，不返回原始对象名、函数正文、订阅连接信息、外部服务选项、业务行或凭据。该目录不等于所有可执行权限、完整所有权转移方案或行锁最小权限评审；仍需要核对实际 Keycloak 版本全部对象类型及 Schema 管理需求。缺失、重复或未知目录形状失败，角色或集群漂移拒绝结果。前后 B3 计划指纹和隔离状态必须一致。B4 正式授权、所有权转移、C 正式模式和 D/E 真联调仍未实现，不自动授予 UPDATE、GRANT ALL 或切换服务。
+
+集中基线命令 `pnpm run mvp:verify:baseline` 串联现有完整 ready、严格数据库状态、上述双库对象评审、现有 OIDC 只读探针及七服务状态；只用于集中质量链和真实只读基线，不执行隔离、所有权变更、LOGIN 或业务写入。新增隔离前后投影/事务/故障测试、参数确认测试及对象目录离线回归尚未运行完整项目工具链；不登记为通过。
+
+### 2026-11-28 · 累计分支局部验证补充
+
+协作容器 Node.js 22.16.0 对隔离事务编排模块（Git Blob `f7fe0a2e9eabe14e796b19cbcb8c13ea5e0e3719`，与远端一致）实际执行语法检查退出 0，并在替代目录、角色、计划依赖及模拟客户端的独立夹具中运行 `node --test`：12/12，零失败。覆盖隔离前后只读状态、回滚演练、提交、锁拒绝、指纹不匹配、撤权失败、投影不符、提交/回滚结果不确定、关闭异常及缺失指纹。不是仓库完整测试、真实 PostgreSQL 或实际授权操作。对象清单接受合法的零条共享依赖记录，增加离线用例；零记录不等于完整 ACL 或允许所有权转移。对象专项、Vite+、完整 ready 与真实运行仍待验证。未完成 MVP，尚无完整集成验收入口。
+
+### B4 共享依赖范围修正
+
+依据 PostgreSQL 19 官方 `pg_shdepend` 定义，该目录是全集群共享目录，`dbid=0` 表示共享对象，非零 `dbid` 指向对象所属数据库；依赖类型至少区分 OWNER、ACL、INITACL 和 POLICY。此前候选只筛选当前数据库 `dbid`，会漏掉同一集群其他数据库及共享对象的依赖。现改为按固定四个角色 OID 汇总全集群所有依赖，记录数据库范围分类、对象目录 OID、子对象号和依赖类型，原始 OID 仅用于指纹，不回显。新增当前库、其他库、集群共享及 INITACL 回归，并拒绝数据库 OID 与范围标签矛盾。该修正仍是只读审计，不执行任何角色变更或 ACL 授权。
+
+### B4 全集群共享依赖复核补充
+
+已将 `pg_shdepend` 读取从当前数据库改为全集群共享目录：按固定四个角色过滤，包含 `dbid=0` 的共享对象及其他数据库中的依赖，并按 OWNER、ACL、INITACL、POLICY 等依赖类别与共享/当前库/其他库范围汇总。原始对象 OID 仅进入指纹，不在报告中输出。该目录在 PostgreSQL 19 官方文档中明确为全集群共享目录，且 `dbid` 为零表示共享对象；依赖类型区分所有权、ACL、初始 ACL 和策略引用。参考：[PostgreSQL 19 pg_shdepend](https://www.postgresql.org/docs/19/catalog-pg-shdepend.html)。
+
+### B4 业务列权限候选（累计开发）
+
+新增业务列权限清单、固定目录 SELECT、B2 三项启动读权矩阵、待评审 GRANT 文本及五项行锁/三项受限写入阻塞。修正例程配置数组及锁专用角色报告，新增契约对照、权限漂移、保护表写入拒绝与例程设置测试。完整项目 Vite+、PostgreSQL、Docker、实际授权及 MVP 端到端均尚未验收；本批无真实数据库变更。局部测试结果将在实际执行后独立登记。
+
+### 2026-11-28 · B4 业务列权限及对象评审局部复验
+
+协作容器 Node.js 22.16.0 实际执行四个变更模块/测试文件的 node --check（退出 0）。`node --test scripts/docker-db-role-business-acl.cases.mjs` 5/5，通过真实 Git 原生契约文件的 12 表/85 列对照；`node --test scripts/docker-db-role-object-review.cases.mjs` 7/7，使用模拟目录及未被用例调用、调用即抛错的两个外围连接依赖替身。两组共 12/12、零失败、零跳过；不是完整 test:docker。模块/测试 Git Blob 分别为 8fc36c801048255151ac624bbebd8a1bf82c01f0、bd3b2b93bcff3e7e7f5918784e9e39494b23ef5e、71e1e6d2c7ce3edbb73d605057752fe3f8e4016b、87502ea5630446595be0a7e34db7f87c91b43973，原生契约 b325d67b3e212c94bbbe51da9dada79cdf343294，逐个复算与远端一致。纯函数固定夹具输出 22 条待评审列级 GRANT、72 个新增 SELECT 列权限、47 个 INSERT 列权限、4 个 UPDATE 列权限、8 项阻塞；候选指纹 21c5df043b16f96e848aafe73435776969532fbd05f7acc0f13ffe5ce05b732c，admissionPassed=false。实际 Git 网络访问失败（无法解析 github.com），无 pnpm、Vite+、Docker、psql；未克隆完整仓库，未执行全仓质量链、实际 PostgreSQL 权限查询、真实双库事务、任何授权语句或服务切换。真实目录及权限语义仍待累计验收。
+
+### 2026-11-28 · B4 固定锁例程预览局部验证（PR #262）
+
+协作容器 Node.js 22.16.0 对锁例程模块和测试执行 `node --check`（退出 0），`node --test scripts/docker-db-role-lock-routines.cases.mjs` 5/5、零失败、零跳过。实际测试文件 Git Blob 8cb34e74c2ad3b8b7dd970a70cd7dfbaaef92be2，模块 8da25f8e87df69061c12a0d9e697908d857997b2；测试覆盖独立指纹、九例程、六表最小候选、锁强度、联合会话、幂等、历史 PUBLISH、权限否定和隔离输出。预览指纹 0d9fd86514c68df8a642f8ffc25e9065cef0603a3f6db34188865eabf79f25c3，13 条所有者授权候选，admissionPassed=false。`test:docker` 新增入口及业务 ACL 集成断言尚未在全仓执行；当前无 pnpm/vp/psql/Docker，未连接实际数据库，未部署例程、创建角色、修改 ACL 或进行并发锁测试。B4 及 MVP 未验收。
+
+### 2026-11-28 · B4 受限写入及列权限集成真实局部回归
+
+协作容器 Node.js 22.16.0 初次组合运行锁例程与业务 ACL 为 9/10：原生 PSL 对照因未克隆全仓、局部目录缺少 `apps/server/prisma/contract.prisma` 而 ENOENT；其余九项通过。未修改测试或以自制契约代替。通过 GitHub 取回当前真实原生 PSL 并逐字节复算 Blob b325d67b3e212c94bbbe51da9dada79cdf343294 后，未改原断言组合复验 10/10。新增受限写入候选与缩减直接 INSERT 后，六份最终代码及测试文件 `node --check` 均退出 0；实际 `node --test scripts/docker-db-role-business-acl.cases.mjs scripts/docker-db-role-lock-routines.cases.mjs scripts/docker-db-role-restricted-writes.cases.mjs` 15/15，零失败、零跳过，退出 0。最终业务 ACL 模块/测试 Blob 0df30ae475f83039c43b0130fa31ff87d7a11425 / 2f5b96343153ee23b9a9b60044facaa962c5ca56；锁模块/测试 8da25f8e87df69061c12a0d9e697908d857997b2 / 8cb34e74c2ad3b8b7dd970a70cd7dfbaaef92be2；受限写入模块/测试 bb0ff9cc12e3ebcb730c9eb7927385f96500cd23 / ebc79069f2a0a6088a606351c8caa8209034d340。候选 21 条直接 GRANT、72/42/4 列权限及八项阻塞，列指纹 c4e69c175afe9533da6867cb05dc9cf8884e06197984efe7bb7128df783b847f，受限写入指纹 dd43dd0ba404b1a5365a03a00f081ec8c9322b53c834890be70831cfd5149f42，admissionPassed=false。以上为真实 Node 局部运行、静态 SQL 结构断言和模拟目录，未运行完整 `test:docker`、Vite+、ready、真实 PostgreSQL 或 Docker；未创建角色、安装例程、授权、写入业务数据或切换服务。初始工程及清理例程未经过真实数据库解析、权限和并发验证；保留真实安全门禁。
+
+### 2026-11-28 · B4 安装前置与新角色证据局部验证（PR #262）
+
+协作环境 Node.js 22.16.0；Git 网络读取实际失败（无法解析 github.com），通过 GitHub 接口固定远端候选文件。初次在局部目录准备新测试中文占位符时误对所有历史 `.mjs` 执行宽泛检查，已有 PSL 对照测试包含 `@@map`，导致转换提前中止；首次 Node 新专项 4/6（两项精确错误文案仍为占位符）。仅在本次目标测试文件完成中文替换后 6/6，未更改业务逻辑或负向断言。补齐实际安装身份/可写模式、RLS 策略和布尔类型拒绝后，四组局部专项 21/21；最后增加真实业务候选名称与调用顺序两项，`node --check` 对最终新增模块和测试退出 0；实际 `node --test scripts/docker-db-role-b4-preflight.cases.mjs scripts/docker-db-role-business-acl.cases.mjs scripts/docker-db-role-lock-routines.cases.mjs scripts/docker-db-role-restricted-writes.cases.mjs` 23/23、零失败、零跳过，退出 0。最终测试对应模块/测试 Git Blob 7f17038c8c7107cd6b5a7a2b9805345afbb9ed99 / 3fb963c721c2bc3b752d4a25d4008ed99d07e597；原 3 组代码与测试 Blob 保持 0df30ae475f83039c43b0130fa31ff87d7a11425 / 2f5b96343153ee23b9a9b60044facaa962c5ca56、8da25f8e87df69061c12a0d9e697908d857997b2 / 8cb34e74c2ad3b8b7dd970a70cd7dfbaaef92be2、bb0ff9cc12e3ebcb730c9eb7927385f96500cd23 / ebc79069f2a0a6088a606351c8caa8209034d340，原生 PSL b325d67b3e212c94bbbe51da9dada79cdf343294；逐个通过 git hash-object 核对。实际对象评审入口集成与 package.json 测试入口已静态核对，未执行完整双库入口、真实目录 SQL 或完整 `test:docker`。当前无 pnpm、Vite+、psql、Docker，未执行全仓 Vite+、中文文案检查、文档检查或 ready；未连接、创建角色、安装例程、授权、写入业务数据或切换服务。前置通过仅针对模拟目录；真实安装及正式业务 ACL 仍未验收。
+
+### 2026-11-28 · B4 安装后例程目录局部验证（PR #262）
+
+协作容器 Node.js 22.16.0 实际执行新增两文件 `node --check`（退出 0）及 `node --test scripts/docker-db-role-b4-routine-review.cases.mjs`，7/7、零失败、零跳过，退出 0。模块/测试最终 Git Blob 40a01d6be56bbb45b5bfd96301a5c451d79df115 / 0e7568d94e27f3af05512acfd0798ef94756c45c；本地依赖锁例程及受限写入模块分别与远端真实 Blob 8da25f8e87df69061c12a0d9e697908d857997b2 / bb0ff9cc12e3ebcb730c9eb7927385f96500cd23 一致。局部文件传输首次恢复受限写入依赖失败，未进入测试；重新取回精确源码并核对哈希后执行，未替换真实依赖或放宽断言。固定候选 11 例程、23 项直接执行 ACL，模拟目录专项验证签名、正文、安全配置、ACL/有效权限集合、角色与例程重复/缺失/多余、Issuer 漂移、输入顺序和异常脱敏。未执行真实 PostgreSQL SQL、例程安装、授权或业务 DML；本机 Git 网络解析失败，无 pnpm/Vite+/psql/Docker，未执行完整 `test:docker`、ready 或 Windows 全仓质量链。安装后目录核验模块尚未接入实际受控安装事务，真实 PostgreSQL 目录表示和权限语义仍待验收；不可宣称 B4 已完成。
+
+### 2026-11-28 · B4 角色权限及组合目录局部回归（PR #262）
+
+协作容器 Node.js 22.16.0 实际对三份改动文件运行 node --check（退出 0）；`node --test scripts/docker-db-role-business-acl.cases.mjs scripts/docker-db-role-lock-routines.cases.mjs scripts/docker-db-role-restricted-writes.cases.mjs scripts/docker-db-role-b4-preflight.cases.mjs scripts/docker-db-role-b4-routine-review.cases.mjs scripts/docker-db-role-b4-permission-review.cases.mjs` 六组 39/39、零失败、零跳过。真实原生 PSL Blob b325d67b3e212c94bbbe51da9dada79cdf343294 对照仍通过；业务列候选 21 条，原指纹 c4e69c175afe9533da6867cb05dc9cf8884e06197984efe7bb7128df783b847f 不变。最终业务 ACL 模块/权限核验模块/权限核验测试 Blob b383e86143eb9a89b72b93e0c00baedfce4576f5 / 14da1d9109d088da4f19d85be3cbecd7b755da85 / 926dae1b6e4b290b2ba606bcca7f95103c905ada，与远端创建结果精确一致。模拟固定目录：5 角色、25 数据库权限项、205 非 public 例程范围直接 ACL、60 业务关系、427 有效列项（含两项 marker）、11 public 例程和 23 执行 ACL；权限目录指纹 a26ab2716ad713ac2203f33912980ce9449d33f18b3068b381c9fe6d70249356；以测试端口 18443 构造的组合目录指纹 621fb142dc1a165305e9038a2152e1a2d35e4137090effe3ffb624349b9fe74b。六条固定目录 SQL 仅经 Node 结构断言和模拟行回归，未在 PostgreSQL 上解析/执行。真实 Git HTTPS 网络访问失败（无法解析 github.com），使用 GitHub 接口精确读取并更新 Draft；当前无 pnpm、Vite+、psql 或 Docker，未执行全仓格式/Lint/中文/文档检查或真实数据库验收。未创建角色、安装例程、修改授权、写入业务数据或切换运行服务。组合门禁尚未接入实际受控安装事务，结果不构成真实权限、锁、业务或生产准入证据。
+
+### 2026-11-28 · B4 回滚演练核心局部回归（PR #262）
+
+协作容器实际 Node.js 22.16.0：新增核心、测试及修改后的前置模块三份 `node --check` 通过；七组 `node --test`（business-acl、lock-routines、restricted-writes、b4-preflight、b4-routine-review、b4-permission-review、b4-rehearsal 的 `.cases.mjs`）48/48，失败、跳过、取消均为零。新增九项覆盖固定计划、92 条目录语句的模拟驱动顺序、独立确认拒绝、前置/后置异常、未授权所有者核验、宿主漂移、回滚和独立只读复核，以及原只读前置不变。命令标签按 node-postgres `Result.command` 的首词约定核验（https://node-postgres.com/apis/result），不把 CREATE/ALTER 误判为服务器完整命令标签。实测文件 Git Blob：rehearsal `dcf0f9770ac4a9f1c012dd61ea96788116888141`、cases `1a885a31670c27d47fc90f0b5d6282628e287ad1`、preflight `4f54463123991b7b8e712c041c955663148d4abe`；远端代码提交 `23672a6d8523d43ca475c9d3424de10754810e07` 的三个 Blob 一致。测试文件首次压缩传输解码失败，未生成错误 Blob；改为源码直传并精确核对 Git Blob，未修改已通过测试的源码。真实 Git 网络受 DNS 限制，使用 GitHub 接口提交。当前仍缺 pnpm/Vite+/psql/Docker；未执行全仓质量链、真实 PostgreSQL、真实宿主验证、实际角色安装或业务写入。宿主及 B3.3 回调是待接入的受控接口，模拟成功不是真实演练、权限或生产准入证据。
+
+### 2026-11-28 · B4 宿主及 CLI 接入局部验证（PR #262）
+
+协作容器 Node.js 22.16.0 对新增宿主模块及测试文件运行 `node --check`，均退出 0；执行八组 B4 Node 测试（business-acl、lock-routines、restricted-writes、b4-preflight、b4-routine-review、b4-permission-review、b4-rehearsal、b4-host 的 `.cases.mjs`）55/55，零失败、零跳过、零取消。新增七项测试覆盖原 B2/B3 核验适配器的同连接调用顺序及漂移拒绝、宿主五步证据链、端口规范化与错误脱敏、真实候选的只读计划及回滚关闭、前后宿主证据匹配；外部宿主与数据库使用模拟依赖，实际候选构造使用仓库真实 B4 模块。最终宿主模块及测试 Blob `7866e3fb749aa0e82674ede0c5a86a873ea8d202` / `f6273c100ba01da2449422c09a804c28002a6b2c`，八组涉及的 16 个文件及原生 PSL 共 17 个本地 Git Blob 与代码提交 `65ce88c63a1b23114bb193a34c5ae788b910affd` 的远端树一致。另从该提交提取完整 `freshAction` 函数（1982 字符，2158 UTF-8 字节，FNV-1a 3233b4bd）和新增参数用例（762 字符，826 UTF-8 字节，FNV-1a 6a8d4270），使用 Node 原生断言和 node:test 运行 1/1，拒绝缺少确认、错误指纹、额外参数及 apply/commit；这不是完整 fresh-install 模块或 `test:prisma8:fresh` 运行。真实宿主接入脚本、OIDC 探针及两个 CLI 已提交并回读，但未执行实际命令、Windows 全仓 Vite+、pnpm、真实 Docker/PostgreSQL、OIDC、数据库角色安装或业务写入。协作环境 Git HTTPS 仍受 DNS 限制，采用 GitHub API 非强制更新；第一次 package.json 精确替换锚点不符（原最后一项无逗号）时停止生成提交，重新读取实际文件后按精确锚点追加，未覆盖原脚本。当前 B4 没有正式安装入口，所有真实业务、安全及服务切换准入仍未确认。
+
+### 2026-11-28 · B4 Keycloak 所有权预览局部回归（PR #262）
+
+协作环境 Node.js 22.16.0 实际对新增 Keycloak 模块及测试执行 `node --check` 退出 0；首轮 `node --test scripts/docker-db-role-keycloak-plan.cases.mjs` 为 6/7，SQL 只读断言将合法查询参数 `CONNECT WITH GRANT OPTION` 错判为 GRANT 语句。按语句边界匹配修复测试并增加 `objectIdentityReviewed=false` 断言，复跑两文件语法检查及新增专项 7/7、零失败、零跳过，退出 0。使用 101 张模拟表（五个待实际核对的标志性名称与 96 个合成名称）、101 索引、101 行类型、101 数组类型、1 TOAST 和 1 TOAST 索引共 406 项目录证据，验证候选形状、固定指纹、七项前置漂移、未知对象/注入/ACL/所有者拒绝、依赖图完整性和投影比较；这不是实际 Keycloak 库对象计数或 PostgreSQL 执行结果。实际测试源码 Blob `9cd850423014786a6a4a39b63c6fce50c9e57299` / `83a8086204cddf44a9e61862b2b16488f44acabf` 与远端提交 `addd2f7bb34d401e6bf2013b2a61d62ca5bbfc0a` 完全一致。另提取该提交的完整 freshAction 函数和新增白名单用例，UTF-8 FNV-1a 分别为 be6575c5 / 79dcdee7，本地实际语法检查及新增用例 1/1 退出 0；不等同于完整 fresh-install 或宿主入口运行。远端回读确认新根脚本、test:docker 注册及 B3.3 已实际隔离的入口约束；未运行完整 `test:docker`、此前八组 B4、pnpm/Vite+、中文文案、文档校验或真实 SQL。Git HTTPS 无法解析 github.com，当前无 pnpm/psql/Docker；以 GitHub API 非强制更新原 Draft。未执行目录变更、所有权转移、角色登录、Schema CREATE、业务写入、容器停启或服务切换。后续需完整对象身份、真实目录 SQL、权限投影与回滚演练及 Keycloak 迁移窗口专项验收。
+
+### 2026-11-28 · B4 Keycloak 原始及所有权投影目录局部验证（PR #262）
+
+协作容器 Node.js 22.16.0 使用与上一轮远端源码完全一致的原始模块/测试 Blob `9cd850423014786a6a4a39b63c6fce50c9e57299` / `83a8086204cddf44a9e61862b2b16488f44acabf`，复跑原七项 7/7；扩展后两文件 `node --check` 均通过，执行 `node --test scripts/docker-db-role-keycloak-plan.cases.mjs` 15/15，失败、跳过、取消均为零。新增八项覆盖事务模式、完整候选与指纹、六类对象所有者联动、投影 102 个精确共享依赖（101 普通表加 1 CONNECT）、原始 1 依赖、202 个有效权限组合、直接数据库 ACL、Schema 权限、脱敏及回滚后残留权限拒绝。最终模块/测试 Git Blob `8e0221d626405082166dc86429ed478cb8e146d6` / `0bbf192db9b22213e81bd48992c01ab233d8d78a`，本地实测与远端 Blob 一致。原先 55 项 SCADA B4 专项未在本轮重新运行，不将其与当前实际 15 项合并为本轮测试结果。模拟目录与 SQL 结构断言不构成真实 PostgreSQL 解析、ACL、所有权传播、并发或回滚验证。当前无 pnpm/Vite+/psql/Docker，未执行完整质量链、真实数据库、Keycloak Schema 更新或角色/服务切换；尚未接入实际所有权演练事务和 CLI，所有正式准入继续关闭。
+
+### 2026-11-28 · B4 双库回滚与合成业务探针局部验证（PR #262）
+
+协作容器 Node.js 22.16.0 实际运行 `node --test` 的 Keycloak 所有权计划/回滚演练和 SCADA 运行角色探针两套件共 24/24（20+4），失败、取消、跳过均为零；六份源码及测试 `node --check` 通过。六个 Git Blob 与远端代码提交精确一致：Keycloak plan `8e0221d626405082166dc86429ed478cb8e146d6`、cases `8e352e320e55166bf176c0beb8c584e9df812779`、rehearsal `a0c8b582cd170341272277de6449d7df088046bb`；SCADA probe `b4fe176319ceb824062177d9fb2c131f6ac22114`、fixture `2e2946881207a525598f4493b03fcca4f02afbaf`、cases `a81510ed4484eab8da3bfa71383f2e7245f269a0`。另提取实际 freshAction 函数（2399 字符，UTF-8 FNV-1a 8bb1d50e 与远端相同）及 Keycloak 维护容器断言进行 CLI 白名单局部测试，实际 3/3。Keycloak 新代码提交 `755c1cec3ecff52955e8fce79ba469bc753584fc`，SCADA 探针接入提交 `c6b9c8a47449458eb69db8deecbf4b21372d0ff7`。新增模拟用例覆盖逐表所有权锁与变更、失败停止、独立原始目录复核，以及 SCADA 36 正向/15 精确拒绝、保存点、CAS/历史、固定 Issuer 清理隔离与残留拒绝。上述次数仅为模拟执行路径，不是数据库实测。原 55 项 SCADA 专项及修改后的组合编排套件未在本轮重新运行，完整 `test:docker`、`test:prisma8:fresh`、Vite+、中文与文档校验、真实 PostgreSQL/Docker/OIDC 未执行；协作环境缺完整工具链与真实数据库。未执行实际角色变更、授权、所有权转移、业务 DML 或服务停启。B4 尚未完成，不要求维护者中间验收；须完成正式持久化与跨阶段核验、仓储及并发/行级授权适配和 Keycloak Schema 演进评审后集中验收。
+
+### 2026-11-28 · PR #262 B4 跨阶段目录局部验证
+
+- 代码提交 cd4bbc47c5ab452d48fe20b3fc0bb9cda5805174。Node.js 22.16.0 实际 `node --check` 两个跨阶段文件通过；`node --test scripts/docker-db-role-b4-phase.cases.mjs` 3/3，零失败、零跳过。首次三项通过后将测试稀疏数组字面量替换为设置数组长度构造相同稀疏输入，再次三项通过。最终模块/测试 Git Blob 71ab57b847329554245659126910c5ccf860962c / 67f1511221caf858701f584a3cd69b710fcc59a7 与本地实测完全一致。
+- 另外对六个候选源码/测试进行 V8 去除导入/导出声明后的语法解析（不是 node --check）；利用实际远端模块与夹具运行双库目录编排成功链、旧门禁及错误指纹、Keycloak 所有权、Keycloak ACL、SCADA 依赖和角色五类负例。V8 环境首次缺 URL 全局而失败，补充仅供探索的固定 URL 替身后通过；摘要、深比较和克隆均为外围替身，不能当作原生 Node、真实 SHA-256 指纹或完整集成测试证据。新增加的三项 Keycloak、一项 SCADA 回滚 Node 用例尚未实际运行。
+- 协作环境 git 远程 DNS 失败，无 pnpm/vp/Docker/psql；未运行完整 test:docker、messages/docs、ready、真实 PostgreSQL、真实 SQL、Docker 或服务切换。真实 B4 集中验收未到条件。
+
+### 2026-11-28 · PR #262 B4 原生例程适配局部验证
+
+- 源码提交 f8930a8c597ea2b117b23fadc2c05c2c81825eac。协作容器 Node.js 22.16.0 实际运行 `node --experimental-strip-types --test scripts/docker-db-role-b4-native-routines.cases.mjs`，五项全部通过、零失败零跳过、退出 0；该版本 Node 输出类型剥离实验性提示。测试通过既有 `nativeTextTransaction` 使用模拟 Prisma 原生事务驱动，验证九例程固定签名、列映射、参数顺序、原子首版三种状态、无效结果、无回退和绑定参数；不是实际 PostgreSQL 例程或事务执行。
+- 本地测试源文件与远端 Git Blob 逐字节核验一致：例程适配 f0530f54d044060e8d6347585048fffc18d6733e，既有文本事务适配 a85164e465f0a1fed66ea2494c42034b4744c638，测试 7e498e9521b442c952dcb3ba444c79dcf3c59c1c。重新运行上批跨阶段独立 Node 专项 3/3，未重跑其余组合测试。
+- 三组原生仓储 Vitest 测试已按新调用计划更新，尚无运行证据；完整 test:docker、Vite+、中文文案/文档、ready 及真实 PostgreSQL、Docker 未执行。当前协作容器 GitHub DNS 无法解析、没有完整克隆和 pnpm/vp/Docker/psql，不将局部验证扩展为全仓通过。固定例程未安装时上述业务操作按设计失败，B4 真实集中验收尚未具备条件。
+
+### 2026-11-28 · PR #262 B4 集中候选局部实测
+
+本轮实际在协作容器 Node.js 22.16.0 使用 --experimental-strip-types 运行六组独立测试：原跨阶段投影 3/3、原生例程适配 5/5、固定 Issuer 清理 4/4、持久化/状态/锁探针 CLI 参数 5/5、双连接模拟驱动 3/3、Keycloak Schema 策略 2/2，合计 22/22、0 失败、0 跳过。模块/测试的本地 Git Blob 与远端相应源码一致；测试为固定 SQL 形状、参数、策略及模拟驱动证据，不是真实 SQL、真实两库提交或真实并发。协作容器缺少完整依赖、pnpm/vp/Docker/psql，无法完整克隆 GitHub。新增组合隔离、持久化提交/故障和原生仓储 Vitest 已编写但尚未真实执行；完整 ready、类型、中文、文档及真实宿主均待验证。未获实际授权，不执行真实持久化、LOGIN 或服务切换。完整关闭条件见 [B4 集中验收清单](plans/b4-concentrated-acceptance.md)。
+
+### 2026-11-28 · PR #262 B4 首轮 Windows 集中验收阻塞
+
+维护者同步 HEAD fc658f8336de1def3169746e151c8139a1c7d7e8，Node 24.18.0、pnpm 12.23.0，冻结安装 13 workspace 成功；依赖 13 清单/54 Catalog、共享配置 10 TSConfig、根 .env 和 LF 检查通过。完整 ready 在中文异常检查两处失败，退出码 1；后续质量链未运行。Docker 七服务运行；真实严格数据库契约 FRESH_DATABASE_VERIFIED、PG 190000、12 表、85 列、36 检查、20 索引、13 外键、119 注释；正式 Discovery/JWKS 只读通过，OIDC 登录未启用。B3.3 状态 rolesPrepared=true、catalogIsolationPersisted=false、publicConnectRetained=true、databaseWritten=false；两库 B4 计划被正常拒绝，空指纹的回滚演练请求被解析器拒绝，无实际 B4 演练证据。交互式粘贴的成功文字不计为验收结果。
+
+E-174 最小修复只调整两条 Keycloak 异常文案为等价模板字符串。协作容器原检查器七文件夹具实测前 2 处失败退出 1、后 0 处退出 0，完整目标文件原异常匹配规则前两处后零处。全仓中文、完整 ready 及真实 B3.3 演练、持久化仍待验证；实际授权须独立批准，不执行 B4 或 C 阶段。
+
+### 2026-11-28 · PR #262 中文复验通过及 CLI 回归失败
+
+维护者 HEAD 8e00b77d61b2a9cbe3e10b4f343e92398ae2f0fa 实测中文文案 428 个文件、中文专项 2/2、依赖 13 清单/54 Catalog、共享配置 10 TSConfig、环境/LF、原生契约发射（12 表/85 列/36 检查/20 索引/13 外键/119 注释，databaseAccessed=false）通过；test:prisma8:fresh 实际 31/33，两项失败为 B4/Keycloak 非法 apply 的错误文本断言。完整 ready 退出 1，未运行后续 Docker、隔离计划和 B4 阶段。E-175 只修测试：保留所有拒绝用例，新增顶层 CLI 确认参数与状态分派用例。协作环境 Node 22.16.0 使用远端 freshAction 真实片段及完整专用参数模块实际复现原两项失败（0/2，退出 1），修复后片段三项及专用五项合计 8/8（退出 0）。完整专用模块/测试 Blob 已核对，完整 CLI 文件/其余原生契约测试未本地运行；正式 test:prisma8:fresh 目标 34 项，Windows 完整 ready 待复验。B3.3 仍待真实隔离，不执行任何持久化或合并。
+
+### 2026-11-28 · PR #262 第三轮 Windows 质量验收
+
+维护者在 b67101a482df729ceb68f479178135bc3fb4dd75 实测 Prisma 8 34/34、B4 参数 5/5、Prisma CLI 4/4、中文 428 文件、Core Node 构建通过；ready 于 56 文件格式检查失败。维护者 vp check --fix 完成格式化，402 文件零错误、7 警告，正常提交并推送 5b8ca25c7d76090f4f3e5d3080f4882eaf81d519；旧 SHA 验收入口按设计拒绝。E-175 已复验关闭。E-176 最小修复三个文件，保留 SQL 和全部权限断言；协作环境 Node 22.16.0 对远端一致的完整原生例程测试实际 5/5，另外两组专项及 Vite+ 零警告、完整 ready 仍待 Windows 复验。未运行 B3.3 或 B4 数据库事务，不将格式化或定向测试视为完整验收。
+
+### 2026-11-28 · PR #262 第四轮 Windows 质量验收
+
+维护者 HEAD c1b48b6ee80d109ab18945e0edb66db9736aa110 实测 B4 定向 26/26、Vite+ 564 格式/402 受检零警告错误（两次）、中文 428、Prisma 8 34/34、CLI 4/4、Core 构建、React/Vue/共享包与 NestJS 类型检查通过，E-176 关闭。全量单测 81/82 文件、962/969 用例，七项失败全部在 scada-identity.spec.ts，ready 退出 1，未执行后续 Docker/HTTP E2E 或实际数据库阶段。E-177 修复仅同步原模拟查询到固定身份行锁例程并加强拒绝不写入断言。协作容器 Node 22.16.0 实际以真实生产/夹具片段及完整例程适配、最小异常替身测试，修复前 1/5、后 5/5（退出 0），片段与远端校验一致；非完整 Vitest。身份文件目标 14/14、全量 969/969 及完整 ready 待复验，不实际隔离、授权或合并。
+
+### 2026-11-28 · PR #262 第五轮 Windows 质量验收
+
+维护者 HEAD ac056982cf5a3d4221a25fdea8997bcd00086aa9 实测身份专项 49/49、Vite+ 564 格式/402 受检零警告错误、中文 428、Prisma 8 34/34、CLI 4/4、Core 构建、双端/共享包/NestJS 类型检查及全量单测 82/82 文件、969/969 用例通过，E-177 关闭。报警 5/5、SSE 客户端 8/8、故障代理 5/5、OIDC 代理 10/10、Lab 准备 6/6、身份预绑定 14/14 通过；Docker 专项 221/222，唯一失败为双库投影脱敏断言误匹配 objectIdentityReviewed（E-178），ready 退出 1，未进入后续阶段。仅修测试断言完整标识边界并核对审阅标志 false。协作环境 Node 22.16.0 真实日志 JSON 原断言 0/1、修复后样本及六反例 7/7，非完整专项；Docker 222/222、完整 ready 和实际数据库验收仍待 Windows 复验。未实际授权或切换服务。
+
+### 2026-11-28 · PR #262 第六轮 Windows 完整质量验收及 B3.3 真实只读计划
+
+维护者在 HEAD df3737688f49c6ad9102b6d6c13df29dc7eb6c61 实测 Docker 专项 222/222（独立及 ready 内各一次）、Vite+ 564 格式文件/402 受检零警告错误、中文 428、Prisma 8 34/34、CLI 4/4、全量单测 82/82 文件及 969/969 用例、Docker DB 配置专项 8/8、后续 OIDC 与浏览器配置专项、NestJS HTTP E2E 7/7 文件及 71/71 用例、Markdown 100 份、React/Vue/NestJS 构建全部通过。完整 ready 成功（整块脚本继续执行 git diff --check、B3.3 状态/计划并输出最终成功文字，最终打印上述 HEAD 且工作区无变更）；E-178 关闭。React 构建 591.62 kB 分块体积提示保留为后续性能观察项，不是 Vite+ Lint/类型错误，不修改阈值或额外重构。
+
+真实 PG19.0 状态 DOCKER_DB_ROLE_ISOLATION_STATUS_READY、计划 DOCKER_DB_ROLE_ISOLATION_PLAN_READY 同一指纹 0d0ead9db7e280d0d6e66464f36d392212206d71f3bdf5f57f05dbea55b45e37；5 库、19 角色、25 原始 ACL、8 项 PUBLIC 权限待撤销、17 项预计保留 ACL、95 项有效权限及 5 条固定语句。rolesPrepared=true、directoryReviewPassed=true、catalogIsolationPersisted=false、publicConnectRetained=true、databaseWritten=false、admissionPassed=false，两业务库各观察到 2 个共享身份会话，其他三个库观察为 0；瞬时统计不能认证消费者。三组消费者须实际审阅，禁止并发权限维护，先独立授权回滚演练；只有真实后置独立核验通过后另行批准持久化。当前未执行实际目录变更、B4 双库回滚、LOGIN 或服务切换。此更新仅为文档记录，不改验收过的生产/测试源码；更新后的文档检查尚未执行，不把旧 HEAD 的质量结果绑定到新提交。
+
+### 2026-11-28 · PR #262 B3.3 真实回滚演练与独立复验通过
+
+维护者 Windows 实测：从 df3737688f49c6ad9102b6d6c13df29dc7eb6c61 快进至仅追加四份文档的 5eac0a25bdf15443a1f058a955b3bc2174ee5e0d，Markdown 100 份静态检查及 git diff --check 通过，Docker 七服务运行，宿主与容器正式 OIDC Discovery/JWKS 严格只读检查通过（登录未启用）。同一 PG 19.0 本机集群隔离计划仍为 0d0ead9db7e280d0d6e66464f36d392212206d71f3bdf5f57f05dbea55b45e37，五库、19 角色、25 原 ACL、8 项待撤销 PUBLIC ACL、17 项投影 ACL、95 项有效权限及五条固定语句与此前一致。维护者实际输入 REHEARSE 并传入三组消费者审阅确认；该确认属于操作者声明，不是程序自动认证消费者。
+
+实测 DOCKER_DB_ROLE_ISOLATION_REHEARSED：catalogStatementsExecuted=true、catalogIsolationVerified=true、catalogIsolationPersisted=false、publicConnectRetained=true、committed=false、rolledBack=true、databaseWritten=false、businessDataWritten=false、serviceSwitched=false、admissionPassed=false、isolationPassed=false、postVerificationPassed=true。另起独立 status 返回 DOCKER_DB_ROLE_ISOLATION_STATUS_READY，同指纹、存储指纹及 PG 版本，catalogStatementsExecuted=false、catalogIsolationVerified=false、catalogIsolationPersisted=false、publicConnectRetained=true、committed=false、rolledBack=true、databaseWritten=false。回滚后数据库状态 FRESH_DATABASE_VERIFIED，12 表、85 列、36 检查、20 索引、13 外键、119 注释；OIDC 只读及 Docker 七服务复验通过，最终 HEAD 不变且工作区无修改。B3.3 回滚演练与独立复验完成，实际持久化未执行；此前完整 ready 证据仍绑定 df3737688f49c6ad9102b6d6c13df29dc7eb6c61。
+
+已核对远端现有 CLI 参数顺序、SERIALIZABLE READ WRITE 事务及独立后置验证实现，不修改已验收代码。持久化前须重新确认同一环境、三组消费者、禁止并发权限维护及原始计划指纹，并由维护者独立明确授权；结果未知、提交后独立核验失败或关闭异常禁止重试或手工恢复。B4 双库计划及演练仅可在 B3.3 真实持久化和独立状态核验完成后开展。不自动写入数据库、启用 LOGIN、切换服务或合并。此次仅更新文档，协作端未执行新 HEAD 的文档检查或完整 ready。
+
+### 2026-11-28 · PR #262 B3.3 正式权限隔离持久化及独立验收通过
+
+维护者 Windows 快进至 00c1e65315edb41451f15221a4d94320d5227c9c，Markdown 100 份及 git diff --check 通过。既有 Docker 七服务运行，OIDC Discovery/JWKS 严格只读探针通过。正式变更前独立状态及五库只读计划再次确认 PG 190000、原指纹 0d0ead9db7e280d0d6e66464f36d392212206d71f3bdf5f57f05dbea55b45e37、存储指纹 9ab29293ba3d8ce61b05d057a1bfe85acd0b730793971d16dfaa199d4a514436；19 角色、25 原始 ACL、8 项 PUBLIC 权限撤销、17 项投影 ACL、95 项有效权限组合、5 条固定语句。维护者实际输入 APPLY，三组消费者复核及禁止并发维护为维护者声明。
+
+实际返回 DOCKER_DB_ROLE_ISOLATION_APPLIED，catalogStatementsExecuted=true、catalogIsolationVerified=true、catalogIsolationPersisted=true、publicConnectRetained=false、committed=true、rolledBack=false、databaseWritten=true、businessDataWritten=false、serviceSwitched=false、admissionPassed=false、isolationPassed=false、postVerificationPassed=true。独立只读状态 DOCKER_DB_ROLE_ISOLATION_STATUS_READY 确认相同计划/存储指纹、PG 版本及已持久化隔离，catalogStatementsExecuted=false、catalogIsolationVerified=true、catalogIsolationPersisted=true、publicConnectRetained=false、databaseWritten=false、committed=false、rolledBack=true；此回滚仅属于独立只读核验事务。后置 FRESH_DATABASE_VERIFIED 为 12 表、85 列、36 检查、20 索引、13 外键、119 注释，同存储指纹，OIDC 只读及七服务回归通过，最终 HEAD 一致、工作区无变更。B3.3 实际数据库级隔离验收完成，不再重复执行 apply。
+
+下一步仅进入 B4 双库原始只读计划：SCADA 固定 3 专用角色、92 条目录语句、36 正向及 15 拒绝探针候选；Keycloak 双库对象评审及 101 张表所有权候选。以上是代码预期，不是 B4 实测值。须保留实际计划指纹、独立核对对象身份及维护窗口后另行批准各自回滚演练；本轮不授权安装、所有权转移、LOGIN、服务切换或合并。B4 两库真实演练与持久化、行级授权与并发及 Schema 兼容性仍待验收，C/D/E/F 未放行。完整 ready 仍绑定 df3737688f49c6ad9102b6d6c13df29dc7eb6c61；本次仅追加验收文档，未执行新提交后的本机文档检查。
+
+### 2026-11-28 · PR #262 B4 真实双库只读计划部分通过及 Keycloak 目录阻塞
+
+维护者 Windows 同步 29225762d5b2da872a6d354d1a8ecb58d184aa2e，Markdown 100 份与 Git 差异检查通过；Docker 七服务、严格结构契约（12 表、85 列、36 检查、20 索引、13 外键、119 注释）、OIDC 严格只读和 B3.3 已持久化基线通过，原隔离指纹不变。SCADA 真实 SCADA_B4_REHEARSAL_PLAN_ONLY 指纹 aac93ff83a3baaa8b97781bd32e35afb049209e38a40c63c8487d3511b65ade0，3 专用角色、92 条固定目录语句、36 正向/15 拒绝探针预期、planOnly=true、rolledBack=true、hostBoundaryVerified=true、databaseWritten=false、installationAllowed=false、issuerBindingVerified=false、admissionPassed=false。
+
+Keycloak 逐对象所有权候选在真实目录失败，错误为 Keycloak 对象类型、名称、所有者或 ACL 不一致；脚本按设计停止，未生成 K 指纹，未执行本轮后置独立状态及 OIDC/Docker 复验，未进入两库回滚演练或权限安装。源码定位 scripts/docker-db-role-keycloak-plan.mjs 的 normalizeInventory 单条复合断言：对象结构、允许种类、OID、名称、父标识、所有者和 clean 标志均可能触发。真实失败维度尚未确定，不将大写名称、额外对象、ACL 或 PostgreSQL 目录差异的推测记作已确认根因，不移除权限校验或更改白名单。
+
+下一步在相同固定集群及只读事务中复用原 inventorySql，仅按固定种类聚合每项断言失败数量并核验原始目录，必要时继续细分 clean 失败来源；不输出未知对象名、业务行或凭据。确证根因后才决定最小代码修复或独立审阅环境差异，并按影响范围验证。当前只追加验收阻塞文档，不修改生产/测试代码，不执行 B4 演练、权限持久化、服务停启或合并。新提交文档检查待复验。
+
+### 2026-11-28 · PR #262 E-179 真实 Keycloak 索引名称误拒绝定位及局部修复
+
+维护者 Windows 在 d02c834fc37426942a59773497da19af662fd5d8 实际通过 Markdown 100 份及 B3.3 独立持久化状态复验，固定 PG 190000、原隔离及存储指纹不变。复用同版本 inventorySql 在固定 Keycloak 库和管理身份的 REPEATABLE READ READ ONLY 事务内核对真实集群并聚合六类对象：101 表、252 普通索引、101 行类型、101 数组类型、66 TOAST、66 TOAST 索引，共 687 项。仅普通索引 bad_name=4，ascii_case_only=3；所有 bad_kind、bad_oid、bad_parent、bad_owner、bad_clean 为 0。第四个索引名称具体字符未披露，不能推定。诊断 ROLLBACK 成功，工作区干净，无数据库写入。
+
+最小修复 scripts/docker-db-role-keycloak-plan.mjs：仅普通索引名称改按非空、无 NUL、UTF-8 无损往返及最多 63 字节校验；原始名称仍参与完整指纹和投影，普通表及其余五类中的非索引对象保持原严格命名规则（普通表、TOAST、TOAST 索引、行类型、数组类型）。现有表锁和 ALTER TABLE 仅从严格白名单普通表构造，索引名不进入 SQL 或公开报告。保持对象范围、OID/依赖、所有者、clean/ACL、基线、指纹算法及正式审批门禁不变。新增三项回归，覆盖特殊索引名、编码/长度及注入隔离、非索引严格规则、名称与权限漂移拒绝。
+
+实际协作容器 Node.js 22.16.0：与远端候选源码和测试片段逐字校验一致的纯计划/投影局部套件，原逻辑 2/4 退出 1，修复后 4/4、零失败零跳过退出 0；局部 node --check 两文件通过。候选前缀、纯函数和测试片段 UTF-16 FNV-1a 为 0c3027a5、aba47955、a1ce9aa3；逆向还原旧前缀与纯函数为 ef1705cb、fca363e7，均与远端对应片段一致。候选完整模块/测试 Blob 为 9ec1af5eef6c1bbcc42f1b56987bccf35bb4212e / 68d1bafa1f3e3894684f3f61cf8d849af7f56ecd。真实四个索引名称不在合成夹具中。没有完整仓库依赖及 Vite+/pnpm，GitHub DNS 不可达，未执行完整文件套件、中文、Vite+、docs、真实 PostgreSQL 或完整 ready。E-179 待维护者 Windows 执行 Keycloak 完整专项及全 Docker 专项（相较此前 222 项增加三项）、代码/中文/文档检查，并重新运行 B4 双库只读计划与后置 B3.3、OIDC、Docker 复验。没有 K 指纹，不批准 B4 演练、持久化、服务切换或合并。
+
+### 2026-11-28 · PR #262 E-179/E-180 关闭，B4 双库真实只读计划验收通过
+
+维护者 Windows 首次在 1fd5231ca40ca28c8a1c7323eeea79a0a830c4ad 通过定向 28/28、Docker 225/225 后因一处测试格式失败停止。维护者运行 vp check --fix 并提交 d9f05cb411377eec639e24f467333b88035128f2；远端比较确认仅 Object.assign 参数换行、缩进和尾逗号（+4/-1）。固定新 HEAD 完整重跑：Keycloak 28/28、Docker 225/225 均零失败零跳过，Vite+ 564 格式/402 受检零警告错误、中文 428 文件、Markdown 100 份、Git 差异检查通过，最终工作区无修改。
+
+PG19.0 原生结构契约 12 表、85 列、36 检查、20 索引、13 外键、119 注释，前后 B3.3 已持久化基线、OIDC Discovery/JWKS 只读、Docker 七服务均通过。I=0d0ead9db7e280d0d6e66464f36d392212206d71f3bdf5f57f05dbea55b45e37；SCADA S=aac93ff83a3baaa8b97781bd32e35afb049209e38a40c63c8487d3511b65ade0（3 专用角色、92 语句、36/15 探针候选、hostBoundaryVerified=true、rolledBack=true）；Keycloak K=60ae2f485107105ee98172cd69fc79cface21a40878b3f1f5e50bccc8011bbeb，KEYCLOAK_OWNERSHIP_PLAN_READY、101 表及 101 候选语句，完整六类 687 对象（101 表、252 索引、66 TOAST、66 TOAST 索引、101 行类型、101 数组类型）。外层双库对象报告目录审查通过，未知所有者及未知依赖角色计数均为零；计划和后置核验无数据库写入、无所有权转移、无服务切换。E-179、E-180 关闭。第四个特殊索引名及 Keycloak 完整目标对象身份尚待本机人工审阅，不能把目录聚合核验视为人工审阅。
+
+下一步仅在同一固定隔离集群、既有 OIDC 可用、禁止并发管理员权限维护、维护者独立批准合成业务夹具回滚时执行 SCADA B4 真实回滚演练；重新确认 I/S/K，取得实际 SCADA catalogFingerprint（SC），核验 92 目录语句、36 正向、15 精确拒绝、夹具及目录事务回滚、原始独立基线和宿主复验。若真实过期 OIDC 记录或锁阻塞，停止、不清除既有记录、不自动重试。未授权 Keycloak 停止/演练、两库持久化、LOGIN、服务切换或合并。此前完整 ready 证据仍绑定 df3737688f49c6ad9102b6d6c13df29dc7eb6c61；此轮仅追加验收文档，新 HEAD 文档检查待复验。
+
+### 2026-11-28 · PR #262 B4.2 真实演练阻塞与 E-181 字段级诊断修复
+
+维护者 Windows 同步 af5d57732284df753a9e62d6fd81cd67fc51c03b，Markdown 100 份、Git 差异、Docker 七服务、PG19.0 严格原生契约及 OIDC Discovery/JWKS 只读通过；前置 B3.3 I=0d0ead9db7e280d0d6e66464f36d392212206d71f3bdf5f57f05dbea55b45e37、SCADA S=aac93ff83a3baaa8b97781bd32e35afb049209e38a40c63c8487d3511b65ade0、Keycloak K=60ae2f485107105ee98172cd69fc79cface21a40878b3f1f5e50bccc8011bbeb 与已验收计划一致。维护者输入 REHEARSE；真实事务在安装后组合目录核验的首组“专用角色属性及依赖”拒绝，明确收到目录事务回滚标签，退出非零。无 SC 指纹、无 36/15 真实探针结果、无外部独立后置复验；不认定实际 B4 安装或演练通过，不将可能字段作为已确认根因。
+
+最小修复只增加首组错误的固定角色及固定字段诊断，保留所有 exactRows、SQL、权限矩阵、后续检查、指纹、回滚、持久化、审批门禁；未知值及名称不输出。新增一项参数化回归，原角色属性用例同步诊断期望。协作环境 Node.js 22.16.0 局部两文件语法检查及五项回归 5/5；三个与候选一致的源码片段 FNV-1a 为 766b1975/ca3f5ad8/dc68c0a7。没有执行完整模块专项、全仓 Vite+、中文/文档或真实 PostgreSQL。下一步先只读独立核对原 I/S/K 及服务状态，确认原始角色准备及隔离状态；任何漂移停止。Windows 通过权限目录专项（预期 10 项）、全 Docker（预期 226 项）、Vite+、中文、文档和 Git 差异后，另行明确批准一次相同固定计划的回滚诊断演练；若失败，保留现场并单独只读复验，不自动重试或修复权限。实际字段差异确认前不改变安全规则。未授权 B4 持久化、Keycloak 停止/演练或服务切换。
+
+### 2026-11-28 · PR #262 E-181 诊断关闭，E-182 控制函数权限差异待溯源
+
+维护者 Windows 在 1dcb9234e33234983eb4ccc55b9977c4921beee8 实际通过前置独立原始状态、Keycloak 与 SCADA 计划、原生严格契约、OIDC 只读、Docker 七服务、权限目录 10/10、Docker 226/226、Vite+ 564 格式/402 受检零警告错误、中文 428 文件、Markdown 100 份及 Git 差异。维护者再次明确输入 REHEARSE，真实事务在安装后组合目录首组精确定位四个角色 adui_scada_keycloak_runtime、adui_scada_lock_owner、adui_scada_project_create_owner、adui_scada_oidc_cleanup_owner 的 clusterFunctionExecute 差异；未报告其他角色或字段，收到目录事务回滚标签，非零退出。未执行真实 36/15 探针，未生成 SC。finally 独立复核 I=0d0ead9db7e280d0d6e66464f36d392212206d71f3bdf5f57f05dbea55b45e37、S=aac93ff83a3baaa8b97781bd32e35afb049209e38a40c63c8487d3511b65ade0、K=60ae2f485107105ee98172cd69fc79cface21a40878b3f1f5e50bccc8011bbeb 及原存储指纹不变，catalogIsolationPersisted=true，原始 SCADA 计划仍满足三个专用角色不存在的前置，严格契约、OIDC 只读及七服务复验通过，最终 HEAD 不变、工作区无修改。E-181 真实诊断已复验关闭，B4.2 仍失败。
+
+现有 B2 直接 EXECUTE 授权与 B4 有效权限矩阵已核实，92 条候选没有该内置函数公共授权撤销。PUBLIC 来源是待本机只读 ACL 证实的解释；先核对固定 SCADA 库实际函数 ACL 及有效权限，并审阅本库相关维护消费者。若确证该来源并明确收紧范围，才修改固定计划（新增一条局部撤销候选将改变 S 与语句数），补充负向测试和新审批；不改为允许其他四角色执行，不手工调整数据库，不重试旧演练。此提交仅文档，未运行新 HEAD 文档检查或新的数据库查询；没有授权 Keycloak 停止/演练、实际持久化、LOGIN、服务切换或合并。E-182 待确认实际 ACL 及修复。
+
+### 2026-11-28 · PR #262 E-182 实际 ACL 根因确认与最小修复
+
+维护者 Windows 同步 daa1eb9bc0b237663fc4523fd7480e481d1f7517，Markdown 100 份及 Git 差异通过。真实固定集群 SCADA 库 REPEATABLE READ READ ONLY 核对 pg_control_system()：管理者所有权 true、显式 ACL 非默认、PUBLIC/SCADA/Keycloak 有效 EXECUTE 均 true、SCADA grant option=false；OWNER、PUBLIC、SCADA_RUNTIME 各一条所有者授权的非 grantable EXECUTE，其他授权零，残留三个专用角色数量零；ROLLBACK 成功，工作区干净。E-182 根因为实际公共函数授权未纳入 B4 固定安装语句，非角色创建错误。
+
+新增唯一固定本库 REVOKE EXECUTE ON FUNCTION pg_catalog.pg_control_system() FROM PUBLIC RESTRICT，保留 SCADA 直接 EXECUTE。安装前核验三条精确原 ACL，安装后核验两条精确 ACL 和原有效权限矩阵；回滚后独立前置核对原 ACL，安装态沿用后置校验。计划版本 3，93 条固定目录语句，36 正向/15 拒绝探针不变；旧 S=aac93ff83a3baaa8b97781bd32e35afb049209e38a40c63c8487d3511b65ade0 作废。I/K 仍需保持一致，不预填新 S 或 SC。原事务、所有角色、业务授权、审批、禁止重试及失败关闭边界保留。
+
+实际 Node.js 22.16.0 局部源码片段语法检查和 4/4 模拟回归通过，SQL helper/固定计划片段长度和 FNV-1a 与远端候选分别为 771/322f0589、3109/83c59dfa，未执行真实 SQL、完整定向文件、全 Docker、Vite+、中文或文档检查。更新七代码/测试文件，现有测试注册数不变（Docker 预期 226）。下一步维护者审阅 SCADA 库监控/备份/维护及其他控制函数消费者，完成完整定向及 Docker、Vite+、中文、文档与差异检查，再生成新真实 S，单独批准一次 93 条回滚演练。任何失败独立只读复验并保留现场，不自动重试或手改 ACL。E-182 待真实复验，不执行 Keycloak 演练、双库持久化、LOGIN、服务切换或合并。
+
+### 2026-11-28 · PR #262 E-182 真实复验关闭，SCADA B4.2 通过
+
+维护者 Windows 于 273d34b4715a4272b9c842e4917ca2d2966e9683 实测四组完整定向 37/37（前置 8、权限目录 10、演练 12、宿主 7）、Docker 226/226（零失败零跳过）、Vite+ 564 格式/402 受检零警告错误、中文 428 文件、Markdown 100 份、Git 差异通过。真实 B3.3 I=0d0ead9db7e280d0d6e66464f36d392212206d71f3bdf5f57f05dbea55b45e37、新 SCADA S=cbfc3852bc860a6e576c933b5247e028d5b8056d408b42bc426cc038324f3314（版本 3、3 角色、93 语句）、Keycloak K=60ae2f485107105ee98172cd69fc79cface21a40878b3f1f5e50bccc8011bbeb（101 表、687 对象）通过；实际输入 REHEARSE。真实 SCADA_B4_ROLLBACK_REHEARSED，SC=2d6b202e637bc16685557603b2aab496546bc1db6ac16b6c15530340abfcb360，statementsExecuted=93，transactionCatalogMatched=true，runtimeProbe.status=SCADA_B4_RUNTIME_STATEMENTS_MATCHED、positiveCount=36、deniedCount=15、fixturesRolledBack=true、runtimeStatementsVerified=true；独立原始基线匹配、rolledBack=true、committed=false、databaseWritten=false、businessDataWritten=false、ownerRolesPersisted=false。外部 finally 复核 I/S/K、原始三项函数 ACL、零残留所有者、严格契约、OIDC Discovery/JWKS 只读及 Docker 七服务通过，工作区干净，E-182 关闭。rowLockConcurrencyVerified、rowAuthorizationVerified、definerSafetyVerified、admissionPassed、serviceSwitched 仍为 false。
+
+B4.3 下一步：保持原镜像与容器，维护者在运行状态核对实际镜像 ID/版本及本机固定对象目录（101 表及其六类 687 对象、所有权、父依赖和 ACL），聚合计数不代替实际对象审阅；另行明确确认维护窗口，手动只停止唯一 Keycloak 容器，核对 exited、restart=no、无其他目标库会话及原 I/K，执行现有固定回滚入口并核对 101 条及真实 KC。成功或失败后均独立只读复核原 I/K 和原目录、严格契约，未知/异常不自动重试或恢复；仅在回滚及独立核验明确成功后另行确认恢复同一既有容器，再验证原 I/S/K、OIDC 及七服务。新提交只更新文档，文档检查尚待执行；不实际停启、不执行任何 apply、不启用 LOGIN、不合并。
+
+### 2026-11-28 · PR #262 B4.3 Keycloak 实机回滚与恢复验收通过
+
+维护者于 77b32f67a163525dc18b2f826691e7f8b2a4ee29 实测 Markdown 100 份、Git 差异、原生严格契约（12 表、85 列、36 检查、20 索引、13 外键、119 注释）、OIDC Discovery/JWKS 只读均通过。实际 Keycloak 26.8.2（JVM 21.0.13.1），image ID sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3，重启策略 no。固定只读对象查询身份通过，101 表、252 索引、66 TOAST、66 TOAST 索引、101 行类型、101 数组类型共 687 项；上传日志逐行复核原所有者、clean=true、类型内 OID 不重复及父对象存在，未查询业务数据。维护者手动停止既有容器，明确输入 REHEARSE，真实 KEYCLOAK_OWNERSHIP_ROLLBACK_REHEARSED，K=60ae2f485107105ee98172cd69fc79cface21a40878b3f1f5e50bccc8011bbeb，baselineFingerprint=ad6a85a866cffc738b0b1e1c8d7b467382685a786b5150c2ba43386ff40d8879，projectionFingerprint（KC）=877ba8254960856e364edd816281f74ab24c4f6fa3a815d9a52fea4fe8192ab9，statementsExecuted=101、transactionCatalogMatched=true、independentBaselineMatched=true、operatorObjectReviewConfirmed=true、operatorMaintenanceConfirmed=true、rolledBack=true、committed=false、databaseWritten=false，ownershipTransferAllowed、ownerProjectionVerified、schemaEvolutionVerified、runtimeLoginAllowed、businessAclApproved、admissionPassed、serviceSwitched 均 false。停机窗口内外部独立原 I/K、SCADA 原 ACL/零专用角色和严格契约通过，工作区干净。手动启动原 Keycloak 后前两次 Discovery 连接失败、退出 1，第三次完整严格只读 OIDC、契约、原 I/S/K、双库目录和七服务通过；与启动就绪延迟现象一致，具体原因未采集启动日志，未修改探针、未重复目录演练。B4.3 关闭。
+
+B4.4a 仅推进 SCADA 固定持久化：先确认本机隔离目标、备份/恢复安排、无并发管理或业务夹具冲突、实际 I/S/K 不变且 Keycloak OIDC 正常；维护者单独明确批准后使用现有 --role-b4-apply 入口，以 S=cbfc3852bc860a6e576c933b5247e028d5b8056d408b42bc426cc038324f3314、SC=2d6b202e637bc16685557603b2aab496546bc1db6ac16b6c15530340abfcb360、K=60ae2f485107105ee98172cd69fc79cface21a40878b3f1f5e50bccc8011bbeb 绑定本次提交候选。期望 SCADA_B4_PERSISTED_STATE_VERIFIED、93 条、36/15 探针及夹具回滚、committed=true、databaseWritten=true（仅目录）、businessDataWritten=false、ownerRolesPersisted=true、independentInstalledStateMatched=true。再以 I=0d0ead9db7e280d0d6e66464f36d392212206d71f3bdf5f57f05dbea55b45e37、SC、K 独立运行 --role-b4-status --phase=scada-installed，要求 B4_SCADA_INSTALLED_STATE_VERIFIED、三专用所有者无数据库权限、原 Keycloak 基线仍为 ad6a85a866cffc738b0b1e1c8d7b467382685a786b5150c2ba43386ff40d8879、无运行登录、正式准入或服务切换。成功后只读严格契约、OIDC 和七服务复验；禁止使用原始阶段计划入口作为安装后成功判据。提交未知或独立核验失败禁止重试/逆向修改，保留现场并单独只读核查。Keycloak apply 留待独立批准的 B4.4b。本提交仅更新文档，文档检查待实测；尚未执行任何 B4 持久化。
+
+### 2026-11-28 · PR #262 B4.4a SCADA 实际持久化及独立安装态通过
+
+维护者 Windows 在 1fb8b8e042fa927014b75cc8270968f177c6149c 实测 Markdown 100 份、Git 差异、原生严格契约（PG 19.0、systemIdentifier=7712647207520530475、storageHash=9ab29293ba3d8ce61b05d057a1bfe85acd0b730793971d16dfaa199d4a514436、12 表、85 列、36 检查、20 索引、13 外键、119 注释）、原 I/S/K、OIDC 只读和 Docker 七服务通过。明确输入 APPLY-SCADA（确认备份恢复安排、演练审阅、无并发权限维护，日志不证明实际恢复测试），真实 SCADA_B4_PERSISTED_STATE_VERIFIED、S=cbfc3852bc860a6e576c933b5247e028d5b8056d408b42bc426cc038324f3314、SC=2d6b202e637bc16685557603b2aab496546bc1db6ac16b6c15530340abfcb360、statementsExecuted=93、runtimeProbe.status=SCADA_B4_RUNTIME_STATEMENTS_MATCHED、positiveCount=36、deniedCount=15、fixturesRolledBack=true、runtimeStatementsVerified=true、transactionCatalogMatched=true、independentInstalledStateMatched=true、rolledBack=false、committed=true、databaseWritten=true、businessDataWritten=false、ownerRolesPersisted=true。内嵌与独立外部 B4_SCADA_INSTALLED_STATE_VERIFIED 均确认 phase=scada-installed、I=0d0ead9db7e280d0d6e66464f36d392212206d71f3bdf5f57f05dbea55b45e37、SC 不变、K=60ae2f485107105ee98172cd69fc79cface21a40878b3f1f5e50bccc8011bbeb、Keycloak 原始目录 ad6a85a866cffc738b0b1e1c8d7b467382685a786b5150c2ba43386ff40d8879 不变、b4OwnerRoleCount=3、b4OwnerDatabasePermissionsDenied=true、catalogIsolationPersisted=true、scadaCatalogMatched=true、keycloakBaselineMatched=true、keycloakOwnerProjectionMatched=false、keycloakMaintenanceVerified=false、crossDatabaseAtomicSnapshotVerified=false、independentConnectionsClosed=true、只读报告 databaseWritten=false。runtimeLoginAllowed、schemaEvolutionVerified、rowLockConcurrencyVerified、rowAuthorizationVerified、admissionPassed、serviceSwitched 仍 false。外部严格契约、OIDC 只读和七服务复验通过，HEAD 匹配、工作区干净。B4.4a 关闭，禁止重复 SCADA apply、原始 B3.3 或 SCADA/Keycloak 原计划验收入口。
+
+B4.4b 下一步：只读复核 scada-installed、原 Keycloak 目录和此前实际 26.8.2/image ID sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3，维护者重新审阅对象、备份恢复及独立维护窗口，手动停原唯一容器（exited/restart=no），禁止其他目标库会话和并发管理员。另行明确批准 101 条所有权目录持久化，使用现有 --role-keycloak-apply，以 I/SC/K 和已回滚核验 KC=877ba8254960856e364edd816281f74ab24c4f6fa3a815d9a52fea4fe8192ab9 绑定，事务内再次核对固定计划、全部目标表 NOWAIT 排他锁、无其他会话、目录投影及 KC 后才 COMMIT。成功期望 KEYCLOAK_OWNERSHIP_PERSISTED_STATE_VERIFIED、101 条、原始目录与 KC 精确匹配、committed=true、databaseWritten=true、businessDataWritten=false、ownershipPersisted=true、independentInstalledStateMatched=true。提交后独立 --role-b4-status --phase=dual-installed 确认 I/SC/K/KC、三专用所有者数据库权限拒绝、双库目录及实际共享依赖核验通过、独立连接关闭，取得真实 dualCatalogFingerprint 及 KEYCLOAK_SCHEMA_POLICY_REVIEW_ONLY 指纹，后者仅为候选而非 Schema 验收。保持 Keycloak 停止，禁止恢复旧共享管理身份、实际迁移、LOGIN、服务切换或合并；任何提交未知、关闭或复验异常保留现场，不自动重试或逆向转移。此提交仅三份文档，最新 docs:check 和 B4.4b 实测待完成。
+
+### 2026-11-28 · PR #262 B4.4b Keycloak 实际持久化、双库独立安装态通过
+
+维护者 Windows 在 16aa8d548064100ae1fce6e771305406f6ab01c6 实测 Markdown 100 份、Git 差异、PG19.0 固定集群及严格原生契约（12 表、85 列、36 检查、20 索引、13 外键、119 注释）、停机前 OIDC 只读、scada-installed 及原 Keycloak 目录通过。原容器和 image ID sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3 一致，实测 Keycloak 26.8.2、restart=no；手动停止原容器，停机态原目录复核通过，明确输入 APPLY-KEYCLOAK（维护窗口及备份恢复安排确认，不代表实际备份恢复测试）。返回 KEYCLOAK_OWNERSHIP_PERSISTED_STATE_VERIFIED，K=60ae2f485107105ee98172cd69fc79cface21a40878b3f1f5e50bccc8011bbeb、原始目录 ad6a85a866cffc738b0b1e1c8d7b467382685a786b5150c2ba43386ff40d8879、KC=877ba8254960856e364edd816281f74ab24c4f6fa3a815d9a52fea4fe8192ab9、statementsExecuted=101、transactionCatalogMatched=true、independentInstalledStateMatched=true、operatorObjectReviewConfirmed=true、operatorMaintenanceConfirmed=true、rolledBack=false、committed=true、databaseWritten=true（所有权目录）、businessDataWritten=false、ownershipPersisted=true。内嵌与外部 B4_DUAL_INSTALLED_STATE_VERIFIED 均确认 phase=dual-installed、I=0d0ead9db7e280d0d6e66464f36d392212206d71f3bdf5f57f05dbea55b45e37、SC=2d6b202e637bc16685557603b2aab496546bc1db6ac16b6c15530340abfcb360、K/KC 不变、DC=5327e4a3e6c1abefad8824048c6b5e20af29a866dde348d50085091500524862、b4OwnerRoleCount=3、b4OwnerDatabasePermissionsDenied=true、catalogIsolationPersisted=true、scadaCatalogMatched=true、keycloakOwnerProjectionMatched=true、keycloakBaselineMatched=false、keycloakMaintenanceVerified=true、independentConnectionsClosed=true、crossDatabaseAtomicSnapshotVerified=false；两份只读状态均 databaseWritten=false。内嵌及独立 KEYCLOAK_SCHEMA_POLICY_REVIEW_ONLY 均 KP=f4b7ac5a5aac70c21ca38107a1fad8124d11d95992d7a55a5d4309e3aee4097b，绑定原 image ID、validate/manual 候选及 initialize-empty=false、auto-create-missing-indexes=false，禁止自动迁移、保留表所有者 ALTER/DROP 能力。runtimeLoginAllowed、schemaEvolutionVerified、rowLockConcurrencyVerified、rowAuthorizationVerified、admissionPassed、serviceSwitched 仍 false。持久化后严格契约和原容器停止状态通过，工作区干净。B4.4b 关闭，两库目录分别提交，并非跨库原子快照。
+
+B4.5 下一步使用既有 --role-b4-lock-probe，先只读确认 dual-installed 及 DC/KP、固定隔离环境和本机夹具 .local/docker/b4-lock-fixture.json。夹具只含 tenantId、projectId、subjectId、otherSubjectId，两个不同活动主体、第一主体恰有 project:read/version:read/version:append，第二主体对该工程无授权，维护者确认属于隔离测试工程；文件必须未跟踪、忽略、无链接、不含凭据。当前日志不证明夹具存在或数据库非空，允许仅聚合候选计数，不输出真实标识或自动选择业务行；没有已审阅夹具则停止，另行批准准备合成测试数据。独立确认后运行固定探针，期待 B4_IDENTITY_GRANT_LOCK_CONCURRENCY_VERIFIED、sharedLockConflictCount=2（SQLSTATE 55P03）、lockReleaseVerified=true、authorizedGrantRowsMatched=true、otherSubjectGrantRowsEmpty=true、identityGrantLockConcurrencyVerified=true、rowLockConcurrencyVerified=false、rowAuthorizationVerified=false、businessDataWritten=false、databaseWritten=false、admissionPassed=false、serviceSwitched=false；保持两个会话回滚关闭和双库目录前后匹配，外部独立复验 DC/KP、严格契约、原容器停止。异常保留现场，不自动重试、删除或变更权限。真实完整行级授权、Schema 启动兼容性、实际备份恢复、LOGIN 及准入仍待独立验收。此提交仅文档，最新 docs:check 和 B4.5 实测尚未执行。
+
+### 2026-11-28 · PR #262 B4.5a 真实双连接锁前置核查
+
+维护者 Windows 于 7a0c1454b0aa6a30fc8893aebfa32e43cf505fc7 实测 Markdown 100 份、Git 差异检查、两次 B4_DUAL_INSTALLED_STATE_VERIFIED、I/SC/K/KC/DC/KP 精确匹配、原 Keycloak 停止及重启策略 no、PG19.0 严格契约（12 表、85 列、36 检查、20 索引、13 外键、119 注释）通过。既有 docker-db-role-b4-concurrency.cases.mjs 原生 Node 专项 3/3，零失败、零跳过；该结果为模拟会话专项而非真实锁。固定 SCADA 库 REPEATABLE READ READ ONLY 身份验证返回 1；project_count、identity_count、active_identity_count、grant_count、eligible_grant_groups 全部为 0，ROLLBACK 成功。不存在 .local/docker/b4-lock-fixture.json；按门禁停止，未执行双连接探针，未创建夹具或业务写入。外部再次核对 dual-installed、DC/KP、原容器停机成功。当前不得将 rowLockConcurrencyVerified、rowAuthorizationVerified、schemaEvolutionVerified、admissionPassed 或 serviceSwitched 置为 true。
+
+后续需要独立合成夹具候选及完整创建/清理门禁。准备前应只读核对全部原生业务表为空及无其他目标库会话，事务内复核并阻止并发业务写入；使用共享 Core 生成并回读校验真实首版快照，复用已安装 scada_create_project 固定例程，不补授运行角色权限。允许持久化的测试范围仅为 2 身份、1 工程、1 首版、3 授权、1 审计、1 未发布状态，共 9 行；另需本机忽略的四字段夹具与独立清理证据，不提交实际标识或快照。先经离线回归审阅并另行明确批准创建，随后独立只读确认真实数据和目录、单独批准短时锁探针，再核对夹具完整未漂移并单独批准精确清理，清理后独立复核空基线与双库目录。测试写入及清理必须如实报告，不能沿用锁探针的 databaseWritten=false 概括整个生命周期；任何未知提交/回滚/关闭结果、并发或漂移都应保留现场，不自动重试、不清库、不级联删除。此提交仅记录前置证据和候选设计；没有新增可执行数据库写入入口、未复跑文档检查、未验证完整生命周期或真实 B4.5a/B4.5b。保持 NOLOGIN、Keycloak 停止、正式发布安全门禁和 Draft。
+
+### 2026-11-28 · B4.5 专用夹具生命周期候选与局部回归
+
+维护者在 3407ad34e39cc72f03ead7168e975fec5431ffcd 实测 Git 快进与差异、Markdown 100 份、既有并发专项 3/3、原 Keycloak exited/no 维护状态和干净工作区，未进行真实 DML。新增固定 preflight/create/cleanup 入口、六项指纹、真实 Core 依赖接入、12 张业务表名与原生 PSL 的 @@map 静态精确对照、九行创建/清理候选及文件证据门禁；本轮没有实际操作维护者数据库或容器。
+
+协作容器 Node.js 22.16.0 实际执行 scripts/docker-db-role-b4-lock-fixture.cases.mjs 和 scripts/docker-db-role-b4-arguments.cases.mjs：18/18，零失败、零跳过。生命周期模块和测试本地 SHA cf57814a62920f1c47818cb720fbae3e9ee6bb2c / 915f34eceda3a9177cdec2bb632bc03b534b79c9；参数模块和测试 SHA 8360f9309d313c47c50f9b3f5dd27af9a2160a0c / 059e61c3f74ada409a0b4df7542fbb251ea2804b，与远端候选 Blob 精确一致。覆盖文件实际临时目录和模拟事务、六指纹漂移、全部十二表非空拒绝、竞争会话、清单/夹具修改、授权漂移、影响行数、未知 COMMIT、关闭/独立复验与快照失败。真实 SQL、实际共享 Core、宿主 CLI 完整链、Vite+、全仓中文/文档检查、test:docker 全量、ready 和实机均未执行；新增 CLI 分派覆盖已加入既有 test:prisma8:fresh，新增生命周期与参数覆盖加入 test:docker。协作容器没有 pnpm/vp/Docker，GitHub DNS 不可达，不能替代维护者 Windows 验收。实际初次验收只允许 preflight；真实 create/cleanup 必须另行批准，不把预检或模拟报告当成真实写入/行级锁通过。
+
+### 2026-11-28 · B4.5a Windows 真实夹具、并发锁与清理验收关闭
+
+维护者 Windows 在 86d9ed21b781bdc1e05fb8e700d00b5cec473168 实测 B4.5a 完整生命周期：Docker 专项 239/239、Prisma 8 专项 34/34（均零失败、零跳过），Vite+ 566 个格式文件、404 个受检文件零警告错误，中文文案 430 个文件、Markdown 100 份通过。首次真实只读预检由常驻 NestJS 连接拦截，五次只读采样均为维护锁可得、其他业务库会话 1、quiet=false；维护者独立确认停止原 NestJS 后会话为零，预检成功（12 表零行、真实 Core 快照、六指纹一致、无 DML）。原 Keycloak 继续 exited/no。三份逻辑备份 SHA-256 经复验，使用原 PostgreSQL 实际镜像的独立无网络实例与新卷恢复全局角色、SCADA 12 表、Keycloak 101 表及 2 个 NOLOGIN 运行角色，恢复实例已停止并保留；仅为逻辑恢复烟测，不证明完整灾难恢复、角色密码、物理备份或恢复目录指纹等价。维护者分别批准创建、锁探针、清理。创建 B4_LOCK_FIXTURE_CREATED_VERIFIED 确认九行合成记录与真实快照、恢复清单及独立回读；真实 B4_IDENTITY_GRANT_LOCK_CONCURRENCY_VERIFIED 确认身份和工程授权两次 SQLSTATE 55P03、回滚释放、授权主体三项授权及其他主体无授权，无 DML/COMMIT；清理 B4_LOCK_FIXTURE_CLEANUP_VERIFIED 精确删除九行并提交，独立只读连接确认全部十二表零行、维护锁可得、其他会话为零。创建与清理各自 databaseWritten=true，锁探针与状态复验 databaseWritten=false，不能混用。I/SC/K/KC/DC/KP 前后保持一致，独立连接关闭，两个本机夹具证据及备份完整性保持，原 NestJS/Keycloak 停止，工作区干净。
+
+验证边界：identityGrantLockConcurrencyVerified=true 只针对身份和授权两类行锁；rowLockConcurrencyVerified、rowAuthorizationVerified、schemaEvolutionVerified、crossDatabaseAtomicSnapshotVerified、admissionPassed、serviceSwitched 仍为 false。备份与恢复未比较全部原生对象定义、ACL、行内容及密码凭据，不声称完整灾难恢复；不提交本机夹具标识、快照、备份文件、备份路径或实际连接凭据。旧九行清理契约只接受未漂移的原始夹具，不用于 B4.5b 新写入用例。当前提交仅记录真实验收与下一批设计，未新增或执行 B4.5b 测试代码，未复跑本次文档质量链。
+
+## 2026-11-28 · B4.5b-1 工程查询授权复核候选
+
+- 上一文档提交 f64422c0af4c92c1e708486157d4246d1ae4004a 的维护者实测：文档 100、Vite+ 566/404 零警告错误、Git 差异、本机清单摘要及原服务停机检查通过，工作区干净。不重复 B4.5a。
+- 当前候选仅修改查询仓储端口、原生适配、既有仓储测试及文档。列表同一参数化 SELECT 增加活动身份联合过滤；四项锁内读按工程、身份、授权顺序取得共享锁，身份缺失、非 active 或重复立即拒绝；权限集合仍完整交由原纯策略判断。复用 lockB4Identity 与 lockB4ProjectGrants，不新增 ACL 或数据库例程。已有列权限候选明确允许读取 scada_identities 的 tenant_id、subject_id、status。新增两个 Vitest 用例后目标 11 项，原九项同步核对新查询顺序与参数，不弱化其他断言。
+- 协作容器 Node.js 22.16.0、TypeScript 5.8.3 实际对候选 lockAndAuthorize 与 list 两个提取片段校验 UTF-16 FNV-1a 分别为 5d3972ae、e3090ac7，转译无语法诊断；Node 原生测试 7/7、零失败零跳过，验证锁顺序、身份缺失/禁用/重复/未知拒绝、去除新身份复核的对照片段、跨租户与主体联合参数、工程缺失、未知权限及列表 SQL 形状。测试使用最小模拟事务、权限策略和辅助函数替身，不是完整 Vitest 或真实 SQL；不能据此声称旧系统实际泄漏或新仓储实机安全通过。
+- 候选完整代码/测试 Blob 为 b02450c57b9be1313cd4987e899e36cbc55bf0d7、07061a4653bff6d2626acfbef0713c20e45dbd26、9dcdeb42852af29db57ff3fd0767309bdecfb89f。协作容器无 pnpm/vp，GitHub 域名解析失败，不能获取完整工作树和依赖，未执行全仓格式、类型、Vitest、真实 PostgreSQL 或原库复验。Windows 先生成离线契约与 Core、运行定向仓储测试、中文/文档/Vite+ 与全量单测。独立恢复实例的逻辑契约/ACL、测试事务适配及多租户夹具尚待实现与独立批准。保持 rowAuthorizationVerified=false、admissionPassed=false；不执行数据库 DML/DDL、权限变更或服务切换。
+
+### 2026-11-28 · B4.5b-1 原生仓储回归与恢复宿主只读预检
+
+维护者 Windows 在 HEAD 7577793bf9e9242887e6e6afea0c3042fd4633a6 实测三组原生仓储 29/29（查询 11、版本 12、授权 6），全量 82 文件 971/971，中文 430、Markdown 100、Vite+ 566 格式文件/404 受检零警告错误、Core 构建及离线原生契约通过（12 表/85 列/36 CHECK/20 索引/13 外键/119 注释，databaseAccessed=false），原 NestJS 和 Keycloak 停止，工作区干净。该证据只关闭 E-183 的代码质量回归，不代表实际 PostgreSQL 授权验收。
+
+当前新增 `scripts/docker-db-role-b4-restore-host.mjs` 和对应 Node 测试，实际协作容器 Node 22.16.0 对最终两个文件执行 node --check 及 node --test，7/7 通过、零失败零跳过；模块 Blob 865e48506534e80f9ba8d0faf395b28beba0303b，测试 Blob 8dbe3e2c3bdb667329d7f6feede4a47b9ef8dc87。最初两次语法检查分别因生成文件残留字面换行转义、Unicode 正则未转义模板大括号而停止，已修复后执行全部七项。模拟 Docker 返回目录，验证确认参数、目标 ID、镜像、停机、网络/端口、挂载、两次目录一致性及本机端点拒绝边界；不是真实 Docker 输出或数据库验收。当前无 Docker/pnpm/vp，未执行全仓格式、Lint、中文、文档及实机预检。
+
+Windows 先运行 `node --test scripts/docker-db-role-b4-restore-host.cases.mjs`、`pnpm run test:docker`、Vite+、中文与文档检查；再通过 `docker:db:role:b4:restore:host` 传入固定确认参数 `--confirm-readonly-restore-host` 和维护者从实际 `docker ps -a --no-trunc` 输出核实的完整容器 ID `--restore-id=<实际64位ID>`。不得使用此前助手给出的示例 Token/ID，也不得重新创建容器或改为可变名称。成功状态 `B4_RESTORE_HOST_METADATA_VERIFIED` 只代表两次宿主元数据符合限制，不是原子快照或卷内容真实性证明；`restoreCatalogVerified`、`rowAuthorizationVerified`、`databaseAccessed`、`databaseWritten`、`admissionPassed`、`serviceSwitched` 仍为 false。真实恢复目录、角色/ACL 等价性、原生低权限事务适配及多租户夹具待后续开发，任何写入另行审批。
+
+### 2026-11-30 · B4.5b-1 恢复宿主预检诊断修正（待 Windows 复验）
+
+维护者 Windows 在 HEAD 0d6a3ff0b9e30985359787c8a821d3cba7344b32 实测恢复宿主定向 7/7、Docker 全量 246/246，零失败零跳过。普通 `vp check` 首次因新增两个脚本格式不符而停止；执行 `vp check --fix` 后格式化完成，但新测试文件出现 7 条 `typescript(no-floating-promises)` 警告。随后维护者提交 e9e2093a97fe07500e4200db3a669c087b6306d6；日志未提供该提交后的普通 Vite+、中文文案或文档复验，真实宿主预检也未执行。
+
+复核发现上一版预检依赖未经用户 Docker 输出核实的恢复 Token、完整 Container ID、派生容器名/卷名及 `adui.purpose` 标签。此前命令链在 Vite+ 阶段停止，未触发真实 Docker inspect。新候选删除这些计划值，只接收维护者提供的真实完整容器 ID；从原 PostgreSQL 和目标恢复容器的真实挂载中分别读取数据卷名称，核对本地卷、独立挂载点及恢复卷独占引用，并保留原服务状态、镜像、网络、端口和两次目录门禁。此处仍只核验 Docker 宿主元数据，不连接 PostgreSQL，不证明恢复库内容或权限。
+
+修复后的 Node/Vite+、中文、文档和实际 Docker 元数据核验待 Windows 执行。缺少真实恢复容器完整 ID 时不得运行宿主检查；不创建或启动恢复容器、不操作数据库、不更改角色或权限。
+
+### 2026-11-30 · 恢复宿主检查诊断粒度补强
+
+源码复核发现 Docker inspect 的非零退出与 JSON 解析错误被同一 catch 合并。最新候选拆分两个阶段，并新增空输出与畸形 JSON 两种诊断回归。协作容器 Node 22.16.0 实际执行完整恢复宿主测试 **8/8**，零失败零跳过；两文件语法检查通过。此为本地 Node 测试，不是 Windows Vite+ 或 Docker 实机验收。
+
+### 2026-11-30 · B4.5b-1 逻辑目录首次实测及诊断工具候选
+
+维护者在 HEAD bc179adcf3a95ae88e976f71c48f09bbd1253d3f 的 PowerShell 真实日志显示：启动前恢复宿主指纹与原双库六项指纹、两侧十二表空基线和维护锁、独立 PostgreSQL 集群身份（190000）、存储标记、五个专用角色 NOLOGIN 等属性及控制函数权限矩阵 t|f|f|f|f 均通过。逻辑导出 Keycloak 摘要匹配，SCADA 与 Globals 不匹配；恢复容器已停止且后置宿主指纹通过。原库后置复核因隔离指纹变量被 PowerShell 大小写不敏感的循环变量覆盖而失败，最终无成功报告；不声称原库后置指纹已通过，不推断两类摘要差异的 SQL 根因。详见 E-188。
+
+新增 scripts/docker-db-role-b4-restore-compare.mjs、对应 cases.mjs、根 docker:db:role:b4:restore:compare 入口及 test:docker 注册。只允许经既有恢复宿主核验的本机 Windows Linux 引擎和完整容器 ID、固定两库、明确六指纹与干净固定 Git 提交；仅在维护窗口临时启停独立恢复实例，SQL 为只读事务，pg_dump 仅 schema-only、pg_dumpall 仅 globals-only 且 no-role-passwords；导出文本仅在进程内计算 SHA-256 与诊断，不执行 SQL，不落盘。比较原始摘要，额外报告行多重集合、首个差异行号及固定类别计数，原始不匹配始终退出非零。停机、宿主后置与原库后置失败分别记录，不用最后一次错误覆盖此前摘要结果。不代表 PostgreSQL 目录完整契约、角色密码、Keycloak 全部数据或真实业务授权已验证。
+
+协作容器 Node.js 22.16.0 实际对最终完整两文件执行 node --check 和 node --test，8/8 通过，零失败、零跳过；模块 Git Blob a9a200652ed04dab67a98d058a84786ba2e16b6d、测试 Blob 322dabdafb5cd1accbd876cd0fe82a307d613429 与远端候选相同。覆盖参数、摘要和顺序变化、差异计数及脱敏、正常启停和指纹复验、不匹配、导出失败、多个后置失败及错误原容器身份。使用模拟 Docker 和 SQL 响应，不是实机。协作容器无 pnpm/vp/Docker/PowerShell；完整 test:docker、Windows 格式及类型检查、中文、文档与实际 PostgreSQL 尚待执行。此前 247 项历史离线验收不计入本批新测试结果。原库 NOLOGIN、原 NestJS/Keycloak 停止、业务准入及服务切换均保持原边界，未执行真实启停或数据库写入。
+
+### 2026-11-30 · B4.5b-1 逻辑目录差异实机收敛及定向诊断
+
+维护者在 HEAD 183de7810222cb770423aff43d480b59af53eb13 的实际命令报告 B4_RESTORE_LOGICAL_COMPARISON_DIFFERENT，退出码 1，failures=[]；independentClusterVerified、emptyBusinessTablesVerified、storageMarkerMatched、dedicatedRoleAttributesMatched、clusterFunctionPermissionsMatched、originalCatalogUnchanged、restoreStopped、hostReverified 均 true。原库独立后置复核通过，E-188 控制流故障已关闭。本轮日志未给出普通 Vite+、中文、文档或全量 Docker 测试通过证据。
+
+| 逻辑导出 | 原库行数 | 恢复库行数 | 原库独有 / 恢复库独有 | 首差行 | 分类              |
+| -------- | -------: | ---------: | --------------------- | -----: | ----------------- |
+| SCADA    |     2594 |       2594 | 1 / 1                 |   1863 | comment           |
+| Keycloak |     4221 |       4221 | 0 / 0                 |     无 | 原始 SHA-256 相同 |
+| Globals  |       46 |         48 | 0 / 2                 |     28 | role              |
+
+SCADA 及 Globals 两侧摘要与此前失败日志一致，所有其他行差异类别为零；不能由多重集合推导语义等价。原脚本将 -- 导出注释与 COMMENT ON 归为一类，角色行也不代表角色个数；恢复实例 bootstrap 身份和控制函数所有者是否不同仍属待验证假设。原库、恢复实例及旧备份不得自动修改或替换。
+
+新增独立定向模块，复用原三类摘要和维护窗口，仅在 SCADA 或 Globals 不匹配时追加两侧固定 SCADA 库只读目录查询。differenceEvidence 区分对象头、SQL 注释语句、其他注释及角色动作，白名单输出已知名称，其余脱敏，最多每侧 12 项；同一对象头配对仅描述字段相等，不改变摘要结果。catalogDifferenceEvidence 对比非 pg_ 角色名称（内部精确比较）、OID 10 初始化身份、七项角色属性、连接上限、成员/设置/共享依赖/数据库所有者计数和控制函数所有者、显式 ACL、授权来源与授权选项。共享依赖计数不能证明 bootstrap 固定对象没有依赖，成员/设置计数不证明内容等价；不读取角色密码或配置值，不回显未知目录正文，不执行 DDL/DML。任何新增查询失败保留三类摘要、失败阶段、独立停机和原库后置复核证据；不因诊断结果自动调整通过条件。
+
+协作容器 Node 22.16.0 实际执行四份完整代码与测试文件的 node --check、两组 node --test 共 16/16（既有对照 9/9，新增差异 7/7），零失败零跳过；本地 Git Blob 对照：对照模块 fa734134513f3879bf86791b7a351eeda81b7db4、测试 d96730abefe1cb533de9d75346205841d0d7228e、差异模块 793b69c34d1a9a9d76090ad2345c624de2ce459b、测试 8dd6b36446a2e296961f7b2bf225d1d4b22844d2。真实 PostgreSQL SQL 语法、目录语义、Windows Vite+、全量测试、文档及中文门禁仍待维护者复验。不得标记 restoreCatalogVerified、rowAuthorizationVerified、admissionPassed 或 serviceSwitched 为 true。
+
+### 2026-11-30 · B4.5b-1 定向诊断 Windows 实测与初始化角色根因
+
+维护者在 e3b9cfbc86e471e97c85b12f0de37718a2b73064 实测定向回归 16/16、零失败零跳过；Vite+ 572 个格式文件、410 个受检文件零警告/Lint/类型错误，中文 436、Markdown 100、Git 差异及工作区检查通过。该提交是维护者在上一候选之上的工具链格式提交，当前远端 HEAD 已核实。本轮未执行全量 ready。
+
+真实逻辑目录对照 B4_RESTORE_LOGICAL_COMPARISON_DIFFERENT、退出码 1、failures=[]。SCADA 2594/2594 行仅 1/1，原摘要 2057442d54d680bf6838e4e9ed6e5687d46accf9c5e41a924b5c2aab045384a8、恢复摘要 ebea132ee6e5d1213445b5dba4e22f83817093d475a7dd142782386892c874d8；该差异是 pg_catalog ACL 对象头，sameObjectName/sameObjectType/sameSchema=true，sameOwner=false；实际对象名仍为脱敏 OTHER，不能断言具体对象即控制函数。Keycloak 4221 行摘要相同 6bd09497ceb41f5fbbe7c15e49b7a45b685a2d60258816b27e478d7e5a297bc2。Globals 46/48 行、原摘要 38b49fc8ae00188d8a057e829e5bbfc3b38adcc7e96fdb4ec640e30e443b09ca、恢复摘要 a309f3cb745977b96727762dbcbab5d884a77489d945578cb1999c9d9e02948b，恢复侧额外 CREATE/ALTER ROLE 两条。真实目录非 pg_ 角色 6/7，原初始化角色 adui_scada，恢复侧唯一额外角色为不同初始化超级用户（脱敏）。adui_scada 的 bootstrap true/false、相关成员记录数 3/0、共享依赖数 0/19、数据库所有者数 5/2。独立控制函数查询确认所有者 adui_scada/OTHER、显式 ACL 均 true，原两条授权来源 adui_scada，恢复两条来源 OTHER；授权对象均为所有者及 adui_scada_runtime，各 EXECUTE、无显式授权选项，ownerMatched=false、aclEntriesMatched=false。独立集群、空基线、存储标记、五专用角色属性、有效控制函数权限、原库六指纹后置复核、恢复停止及宿主复核全部 true；所有写入、目录准入、行授权、Schema 演进及服务切换标志仍 false。E-189 根因确定，B4.5b-1 不通过。
+
+新增纯准备模块 docker-db-role-b4-restore-bootstrap.mjs，要求可信原库以随机 64 位十六进制限制键及 quote-all-identifiers 生成全局无密码导出；仅在摘要投影中将唯一两条 restrict/unrestrict 的随机键替换为历史比较键，核验完整已确认 canonical SHA-256；拒绝额外行首元命令、异常边界、异常编码及缺失/重复/未知角色创建。仅从已验摘要的固定六角色集合中省略同名 adui_scada 的一条 CREATE ROLE，其他内容和实际随机键逐字保留。此函数不是通用 SQL 解析器或消毒器，调用方须绑定可信源、目标新初始化角色、隔离宿主及指纹；不准用任意用户 SQL 或自行算出的未确认摘要作为真实恢复许可。返回的内部 SQL 禁止日志、落盘到仓库或回显，当前没有可执行恢复 CLI 或 Docker 写入入口。禁止改变已验摘要比较规则或忽略所有恢复错误。
+
+协作容器 Node 22.16.0 实际执行两个新增文件 node --check 及 node --test，6/6、零失败零跳过；模块 Blob bb16e40bae6f666fcdbfc798e5a4b618e418ed56、测试 Blob e5037993bd2f6beacd320f7b6805d75af151ffba 与候选远端一致。测试是合成全局导出，不是实际 PostgreSQL 19 导出或恢复。Windows Vite+、中文、文档及全量 Docker 专项待复验。新的隔离实例、原库 fresh 逻辑导出及恢复执行编排未实施；须另行批准新资源与目标库写入，不能以旧烟测或该纯函数测试宣称实机恢复完成。
+
+### 2026-11-30 · B4.5b-1 同名初始化恢复准备 Windows 质量验收
+
+维护者在 67045e07399df152de9ba5e6c1c2f0aa811d953a 实测 Node 6/6；普通 vp check 因两个新增脚本格式问题停止。vp check --fix 完成且 412 个受检文件零警告错误；推送格式修复 d4321834ccfbd2395331c27e03b8320d517fc3d3 后完整增量复验：6/6、零失败零跳过，Vite+ 574 格式文件及 412 受检文件零警告、Lint 或类型错误，中文 438、Markdown 100、Git 差异及工作区干净。远端提交与维护者 HEAD 一致，比较接口确认相对上一候选仅两个脚本修改。准备模块 Windows 代码质量验收完成；未执行新源库导出、真实恢复、容器或卷创建、全量 ready。E-189 与 B4.5b-1 实机仍未关闭。本次后续提交只同步文档，不新增未验证的执行代码；协作环境无法克隆完整仓库且无 Docker、pnpm/vp，未执行新的文档检查。
+
+### 2026-11-30 · B4.5b-1 同名初始化新实例恢复编排候选
+
+维护者已明确授权新独立容器及本地卷创建、原库只读新逻辑导出、仅新实例恢复写入；原数据库、旧恢复实例和已有备份不得修改或清理。新增 scripts/docker-db-role-b4-restore-rebuild.mjs 及对应 cases.mjs、根 docker:db:role:b4:restore:rebuild 命令；宿主模块增加内部 created/running 阶段，默认及原公开 CLI 仍只接受 exited，旧宿主指纹字段与算法不变。
+
+入口严格核对 Git HEAD、干净工作区、本机 Windows Linux Docker 端点、原完整容器 ID、旧完整 ID 和旧宿主指纹、原双库六指纹、三个历史原始逻辑目录 SHA-256、实际源库 PG 19.0、五个数据库及初始超级用户身份、模板库 locale 属性、十二表空基线、存储标记和维护会话边界。仅支持 UTF8、简单可安全传入 initdb 的 locale、固定数据库集合及默认表空间；定制规则或其他不匹配拒绝。每个导出最大 64 MiB；新全局无密码 SQL 使用随机限制键、已确认历史摘要投影及纯准备模块，仅省略一条初始化角色 CREATE ROLE；两库自定义档案仅在内存，记录摘要及长度并在执行前重新核对，禁止输出正文或落盘至仓库。这是新导出证据，不是旧备份复验或跨库原子快照。维护窗口必须独占，禁止并发人工或其他工具操作。
+
+在源导出和再次核验成功后才随机创建新本地卷、新容器，固定原镜像 ID、无网络或发布端口、独占数据卷及独立测试凭据。初始化身份和初始三库属性核验成功后，仅向新完整 ID 执行 psql -X、ON_ERROR_STOP=1 和两次 pg_restore --create --exit-on-error，禁止 --clean、自动重试或删除。恢复后比较三个原始摘要、角色目录属性及 pg_control_system() ACL、数据库目录属性、原生标记和十二表空基线。失败保留新资源及阶段，不继续执行后续写入；正常/异常均尝试停止新实例、独立核验旧宿主和原库六指纹及三类摘要。原应用保持停机。新逻辑摘要及定向目录通过仍不代表完整恢复权限契约、Keycloak 每行数据、真实低权限仓储或正式准入通过。
+
+协作容器 Node.js 22.16.0 已执行新编排两完整文件语法检查及八项 Node 回归，8/8；模块 ae15dafdee19b1ce6c5c60c120ad35be512bcc23、测试 b5e288f676151ad4052942569a6c7d3772bbe966 与上传 Blob 一致。采用此前本地恢复准备和目录诊断辅助模块副本及模拟 Docker/SQL 响应。宿主修改模块 cdc35f235e4a1436d6a83921ee8e0d821b87d9c0 与远端 Blob 一致，针对该完整模块实际执行两项独立补充测试，2/2；合并运行 10/10，零失败零跳过。完整宿主仓库测试候选 9cd310533f553e1cf24d443eee97442ce7a145b9 的传输校验失败，未在协作容器执行其完整套件；不可将两项独立测试计作完整九项宿主回归。协作环境无 Docker、pnpm、Vite+，未真实创建资源、连接数据库、执行恢复 SQL、普通 Vite+、中文和文档检查。Windows 需要先完成新四组定向及完整质量检查，再执行一次真实新恢复；失败保留报告和现场，禁止自动重试。E-189 未关闭。
+
+### 2026-11-30 · B4.5b-1 新恢复初始化失败及字段级诊断
+
+维护者 45ddcd3a66a25f5aff6059495011f900aec62bf8 实际组合回归 39/39，零失败零跳过，Vite+ 576/414 零警告错误，中文 440、Markdown 100、Git 差异及干净工作区全部通过。此前 1bb756a8853809c7b717f2f0a5b566aaa0ea6679 两个新文件格式问题已在该格式提交复验关闭。新真实恢复报告 B4_SAME_BOOTSTRAP_RESTORE_FAILED、退出码 1，唯一错误 initialize 阶段三库初始目录不一致。源新全局及双库档案准备通过（sourceArchivesVerified=true），新容器和卷已创建、初始化尝试发生，但 restoreStepsCompleted=[]；新实例已停止，旧恢复及原库独立后置复核通过，sourceDatabaseWritten=false。三个恢复摘要、目标角色/库契约均未验收。实际差异字段未知，E-189 未关闭；新增 E-190 记录缺少字段诊断。
+
+新增 scripts/docker-db-role-b4-restore-initial-diagnose.mjs 和对应 cases.mjs、根 docker:db:role:b4:restore:diagnose，测试纳入 test:docker。固定 Windows 本机 Docker Linux 引擎，绑定原、旧、新三容器完整 ID 和旧/新停止宿主指纹、原双库六指纹、当前 Git HEAD。仅临时启停已创建的独立新目标，源与目标固定只读目录查询，核验 PG19.0、管理身份、不同集群、独占会话、OID 10、源六角色/五库、目标一角色/三库和两表空间。按原 14 字段保留严格比较结果，额外输出默认展开 ACL 条目及原始 ACL 是否一致；不输出 ACL 或 ICU 规则原文、未知角色名称或凭据。不执行新档案导出、DDL/DML、恢复、容器/卷创建删除；启动和停止仍可能产生 PostgreSQL 内部运行状态写入。停机、旧宿主、原库六指纹及初始三库和展开 ACL 后置独立复核。诊断成功只意味着证据采集完成，不意味着目录一致、有效权限等价或正式恢复验收。
+
+协作环境 Node 22.16.0 实际对新增两文件执行 node --check 及 node --test，7/7 通过，零失败零跳过。模块 8414a493c33250219ce6f6963ed0b69f58641a0b、测试 a64f76c4d0b221fef4cc5f4c5c9cf5d0481c16ce，实际使用宿主模块 cdc35f235e4a1436d6a83921ee8e0d821b87d9c0；本地与远端 Blob 一致。未执行完整 Windows Vite+、中文、文档、真实 Docker/SQL；协作环境无 Vite+，获取格式工具 DNS 失败。新入口必须完成普通质量检查后执行一次诊断；不要重复新建恢复实例。
+
+### 2026-11-30 · B4.5b-1 初始 ACL 根因实测及现有目标续作候选
+
+维护者 3640c1291b2792589f31a9f4f33980f33ac27f58 实测新增定向 7/7、Vite+ 578/416 零警告错误、中文 442、Markdown 100、Git 差异与干净工作区。实际 B4_INITIAL_CATALOG_DIAGNOSED / 0、failures=[]、initialCatalogMatched=false、independentClusterVerified、targetBootstrapIdentityVerified、newRestoreStopped、oldRestoreUnchanged、originalCatalogUnchanged=true，databaseWritten、restoreExecuted、restoreCatalogVerified、admissionPassed、serviceSwitched=false。差异仅 postgres/template0/template1 的 datacl。源三库 owner-only 原始 ACL JSON 摘要 9806a0bb986be8a8442e7058eae6500dfc2ec14186e3dcfe37c86b36be2c967c；目标 postgres NULL，目标两个模板 ACL 摘要 db080ad25195b80ce888c57d492a521c3cfbf087ee7888ba6c160ed10a6c6ee0。目标额外 PUBLIC 分别为 CONNECT/TEMPORARY、CONNECT、CONNECT，所有者权限及授权来源与源相同。E-190 字段诊断问题关闭；E-191 记录初始 ACL 收紧缺失，E-189 完整恢复未通过。
+
+新增 docker:db:role:b4:restore:resume 独立入口，复用 docker-db-role-b4-restore-rebuild.mjs，新增纯模块 docker-db-role-b4-restore-initial-acl.mjs。仅在目标停止指纹、三身份、原六指纹、历史三摘要、随机创建标签与名称、独占卷等既有门禁通过后启停现有新实例。源与目标完整 14 字段重新查询，必须为实测唯一 ACL 差异；单事务 psql -X/ON_ERROR_STOP/--single-transaction 内固定前后身份、初始角色/库/表空间数量、ACL 及独占连接检查，只撤销目标三初始库已有的 PUBLIC 权限（postgres CONNECT/TEMPORARY，两模板 CONNECT）；不直接更新系统目录。事务内校验最终原始 ACL，事务后再次读取 14 字段、严格比较，再恢复全局和双库。原库完整数据库目录额外在撤权前及后置核验。拒绝已经修复或部分恢复的目标，未取得新的审批证据不得再次运行；失败停止后保留报告，不删除资源。仍按原逻辑摘要、角色和函数 ACL、五库目录、空业务基线、存储标记及原/旧目标后置门禁验收，不能等同完整业务权限契约。
+
+协作 Node 22.16.0 实际执行本地上一候选完整副本同样逻辑修改后三文件语法检查与 14/14 模拟回归（原 8 + 新 6，零失败零跳过）。新增 ACL 模块本地和远端 Blob 96bbc24b8bbf28c9ce89bfab0bab80f7c4b3a53e 一致。远端编排与用例基于维护者格式化版本应用同样改动；因 DNS 无法直取完整仓库，尚未实际执行最终两个远端文件的完整组合，不能混作最终 Blob 验收。Windows Vite+、中文、文档、真实 PostgreSQL SQL 与恢复仍待验收。
+
+### B4.5b-1 第八小步实机通过及第九小步候选（2026-11-30）
+
+维护者 0e5f053d54f3aa256eecdad52b0befde49d5dfb2：定向 14/14，Vite+ 579/417 零警告错误，中文 443，Markdown 100，Git 差异及工作区通过；真实续作退出 0，B4_SAME_BOOTSTRAP_RESTORE_LOGICAL_MATCHED，failures=[]。reusedExistingTarget=true、newVolumeCreated=false、initialAclRepairAttempted/Completed=true、restoreStepsCompleted=[Globals,SCADA,Keycloak]，三个历史 SHA-256 全匹配，targetBootstrapVerified、targetRoleCatalogMatched、targetDatabaseCatalogMatched、emptyBusinessTablesVerified、storageMarkerMatched、newRestoreStopped、oldRestoreUnchanged、originalCatalogUnchanged 均为 true，sourceDatabaseWritten=false。目标曾真实写入；restoreCatalogVerified、rowAuthorizationVerified、admissionPassed、serviceSwitched 仍为 false。E-189/E-191 逻辑恢复修复实机闭环。
+
+第九小步只读权限目录核验：根入口 docker:db:role:b4:restore:contract，复用原逻辑比较及原六指纹、三历史摘要，额外绑定已恢复新目标身份与停止宿主指纹、旧恢复独立复核。仅启停现有新目标。原 Keycloak 审批指纹由真实原库目录重新构造并严格校验；目标按自身集群及对象 OID 生成新指纹，比较经既有所有权模块核验的逻辑对象图（TOAST 物理名称/OID 不作为逻辑名，保留父对象、所有者等）。目标复用现有业务目录、全集群隔离、SCADA ACL/例程、Keycloak 角色与所有权/依赖及双库投影门禁。四组只读目录先收集查询计划，再各自在独立 REPEATABLE READ READ ONLY 事务内整批复验，固定身份、独占会话、共享维护锁与证据一致；不声称跨库原子快照。仅在三历史摘要、权限目录、停机及原/旧后置复核均通过时输出 B4_RESTORE_PERMISSION_CATALOG_MATCHED 与 restoreCatalogVerified=true。目标原生严格 CLI 未执行，低权限登录、行授权、Schema 演进、准入及服务切换均未验证；本轮无真实写入或创建资源。
+
+协作 Node 22.16.0 执行新增纯契约模块 6/6 模拟测试、两个文件 Git Blob 与远端候选一致（d765c24c56fc55ce414b86d9cb0af64089712145、0c7edd81843e5bb58b0e65cea2032d15983df334）。比较编排、Keycloak 新增候选读取及其集成测试尚未在协作环境执行；Windows 完整定向、Vite+、中文/文档检查及真实 PostgreSQL 权限目录均待复验。严禁重新运行恢复写入入口或删除现场。
+
+### 2026-11-30 · B4.5b-1 第九小步真实权限目录失败及脱敏差异诊断候选
+
+维护者在 6ca16022e4068034a5e5b6d39de2b66b1ef6115e 完成定向 47/47、Vite+ 581 个格式文件/419 个受检文件零警告错误、中文 445、Markdown 100、Git 差异及工作区检查；上一提交五文件格式问题经该格式提交复验通过。实机权限契约退出 1，B4_RESTORE_LOGICAL_COMPARISON_FAILED，仅 permissionCatalog 阶段目标 Keycloak 逻辑对象图不一致。SCADA 2594、Keycloak 4221、Globals 46 行三历史原始 SHA-256 仍完全一致，独立集群、空基线、存储标记、专用角色、控制函数权限、原库后置、目标停机及宿主复核均通过。databaseWritten=false、restoreCatalogVerified=false、admissionPassed=false，不能宣称完整权限验收。实际差异类别尚未知。
+
+E-192 最小诊断候选保留既有严格对象图、SQL、指纹、ACL 及成功路径。图不匹配时原与目标 Keycloak 两组已采集查询分别在既有只读事务门禁整批复验，均通过才在 failures 的原 permissionCatalog 消息追加 JSON 固定六类对象差异计数。sourceCount/targetCount 为对象数量；graph、names、parents 各为 sourceOnly/targetOnly 多重集合差异计数，后两项仅独立投影，完整父子关系仍由 graph 比较，TOAST 两类 names 及 table 的 parents 为 null。仅输出固定类别与数量，不输出任何目录原值或 OID；任一侧复验失败不输出计数，仍独立尝试另一侧。图差异仍阻断后续权限核验；原/旧后置与目标停机逻辑保持。
+
+协作 Node.js 22.16.0 实际执行最终两个完整文件语法检查和契约专项 9/9（原 6 + 新 3，零失败零跳过），Git Blob 分别为 e3ea10d5fd0173e8a841a0d9749058a81bc7bab4、ee77e617330cc803d536d5745fdcbf5e9121db61，均与 GitHub Blob 一致。模拟夹具覆盖 TOAST 缺失、等数量但对象名称及父依赖差异、任一侧独立复验漂移；未执行真实 PostgreSQL。协作环境无 Vite+/pnpm/Docker 且 DNS 无法直取仓库，Windows 三组定向（预期 50 项）、普通 Vite+、中文、文档和实机待验收。固定同一已有目标及上一实测全部身份、指纹、摘要，只运行原 restore:contract 入口一次以取得实际差异报告；不得重新运行 rebuild/resume，不自动重试，不开放 LOGIN 或业务准入。
+
+### 2026-11-30 · E-192 实际差异与本机低权限业务开发
+
+维护者在 ea68df7916b7fb766ad5feca4d60ac4e8a8facfe 实际运行 50/50、Vite+ 581 格式文件/419 受检文件零警告错误、中文 445、Markdown 100；上一提交一文件格式问题由维护者格式修复并复验。三类逻辑摘要完全一致。Keycloak 两侧表 101、索引 252、行类型及数组类型各 101，名称及父对象一致；TOAST 表与其索引原 66、目标 65，均仅源侧多一项完整关系及父对象。恢复契约退出 1，restoreCatalogVerified=false，独立集群、标记、空基线、角色/控制函数、原库后置、目标停机及宿主复核通过。差异分类已取得，生成原因未证实。停止扩展此专项，保留实际失败证据与原入口，不重新恢复或降低严格标准。
+
+本次代码开发接入默认关闭的本机低权限业务模式。协作环境 Node.js 22.16.0 执行两个完整现有测试文件（启用 Type Stripping）20/20，零失败零跳过：原有 16 项和新增 4 项；模块 Blob 4a347c0445becd17a4e9ad1d1150628a76da9110、f97bdd1eef4740e0d7592c06f2b2650585aed2ff，测试 Blob a602443b3b3e9d2f9538efb28458823c1d220ffc、637a17b6185b577c1a2f3514edce3791f9b60dec，既有辅助模块 f8e52891ffc57646974eecbdb9558caec7fa7bd0，均与实际测试文件一致。覆盖独立角色 URL、集群、身份/属性漂移、开关冲突及绑定拒绝。未执行真实数据库 SQL、NestJS 启动、Prisma SDK 事务、全仓 Vite+、完整类型检查或 ready；协作环境无固定依赖和 Docker，GitHub DNS 不可用。按维护者要求不安排本轮重复人工回归，在业务集成里程碑集中执行适用质量链。尚未生成真实运行角色绑定或授权 LOGIN，不能宣称业务准入完成。
+
+### 2026-11-30 · 独立运行角色登录准备代码
+
+协作环境 Node.js 22.16.0 实际执行新增 `scripts/docker-db-runtime-login.mjs` 的语法检查和完整 `scripts/docker-db-runtime-login.cases.mjs`，3/3 通过，零失败零跳过。两文件 Blob 分别为 3bdfd50a5cd3e5fea2b7f7106bc5242e8f595005、1ca28d43ecff24b1ec5a3545f776b50aa9008f0d，与实测本地一致。覆盖两个随机凭据分别写入、只在提交后连接、不回显密码、重复文件拒绝、未确认/安装证据失败不写文件，以及第二个角色变更失败时模拟整体回滚。既有两组运行边界与凭据绑定 20/20 亦通过。模拟不证明实际 SCRAM 验证器兼容、SQL 命令标签、真实事务或数据库登录成功；新入口与参数测试、固定 Prisma/NestJS 依赖、Vite+ 及真实 PostgreSQL/Docker 尚未运行。当前不安排无关人工回归，不执行真实 LOGIN、DML/DDL、重建恢复或服务切换。正式角色准备须另行明确授权。
+
+### 2026-11-30 · MVP 业务仓储回滚与 Keycloak 独立启动候选
+
+协作环境实际 Node.js 22.16.0 对新 `apps/server/prisma8-business-smoke.mjs` 执行 node --check，退出 0，Git Blob 8d92888a97b8f4f5d5b06a5e23c3dd15de1b20cc 与 GitHub Blob 一致；真实执行缺少确认、非法主体标识和生产环境三组参数反例，均返回 LOCAL_RUNTIME_BUSINESS_SMOKE_FAILED/PARAMETERS、退出 1，未加载数据库依赖。未执行成功路径、固定 SDK、实际业务事务、完整 Vite+ 或 Docker。新增 Keycloak 仅启动既有低权限服务的定向模拟用例，尚未执行；Compose 解析和实际 PostgreSQL/Keycloak 启动未验证。仓储烟测仅在真实原生事务内共享连接执行实际仓储，不是每项业务独立提交、HTTP 或并发测试；只有实际执行后才可能取得回滚/越权证据。保留真实权限启用及服务切换授权边界。
+
+### 2026-11-30 · Docker 本机低权限业务装配
+
+协作环境 Node.js 22.16.0 使用 Type Stripping，完整复制并以 git hash-object 确认两个模块与远端 Git Blob 64b8eeb9848168dc72312ce9a2da4acb50e7b002、7e4a166654f071ec5ea9e1e1f80112495ad801db 一致。另行编写并实际执行 4/4 定向 Node 测试，零失败零跳过，覆盖业务模式冲突、容器固定低权限 URL、身份/角色属性/标记及集群漂移、既有只读与宿主模式保持。此为两个完整模块的局部独立测试，并非完整仓库 test:docker 或 Prisma/NestJS 编译。已新增仓库绑定及业务启动模拟用例，尚未执行。环境无 pnpm、Vite+、Docker，GitHub DNS 不可用；真实 Compose 合并、Nginx、Keycloak 及 NestJS 尚未启动。未执行实际角色准备、业务写入、身份映射、既有 Realm 回调配置或服务切换。
+
+### 2026-11-30 · Docker 业务联调地址与身份目标
+
+协作环境 Node.js 22.16.0 对新增完整 `scripts/docker-business-host.mjs` 与 `scripts/docker-business-host.cases.mjs` 实际运行 node --test：3/3、零失败零跳过。Git Blob 分别为 cf039e82f7ac88c8e995bdd56dc51064bf052d25 与 3bc22b3443de19ca99dc0da32448226fd2a019ec，均与本地实测文件一致。覆盖 Docker 自定义/默认端口、拒绝冲突与非法端口、独立运行绑定与管理凭据/集群/存储标记漂移拒绝。新增身份事务集群断言、现有脚本接线和根命令静态校验尚未在完整仓库执行；当前容器无法解析 GitHub 域名、无固定 pnpm/Vite+/Docker，未运行真实数据库、业务容器、Keycloak 或浏览器。专用工程往返仅在明确确认时产生一份测试工程和第二版，使用现有已审阅的 API 夹具；不视为编辑器 UI 保存或发布验收。真实角色、身份与业务数据尚未变更，保持 PR Draft，后续一次本机集中执行。
+
+### 2026-12-01 · MVP 完整质量验收与运行角色启动阻塞
+
+维护者已完成 bff1b0ac9e8017ac1493faadbfbc5810fbf2e3e7 的完整 ready：Vite+ 589/425 零警告错误、971/971 单测、317/317 Docker 模拟、71/71 HTTP E2E、中文 453、Markdown 100、React/Vue/NestJS 构建成功；React 构建大分包警告不阻断。第二次独立数据库状态返回 FRESH_DATABASE_VERIFIED、PG190000、原集群 7712647207520530475、原存储哈希。角色准备连续失败，现场保留且 Keycloak 已退出、NestJS 仍运行；未取得成功的 LOGIN/业务启动证据。E-193 修复最终模块和测试在 Node.js 22.16.0 实测 6/6，包含原三项与空闲/角色拒绝、原凭据续作、残缺及跨集群拒绝三项。未执行真实 PostgreSQL、Windows Vite+ 或全仓 ready；后续仅验证此次启动修复，不重复无关全量质量链。
+
+### 2026-12-01 · E-193 实际续作成功，E-194 原生标记读取阻塞
+
+维护者在 e98bf41206baef35abe03d28fb4517057fe92f2d 实际返回 LOCAL_RUNTIME_LOGINS_READY，runtimeLoginAllowed=true，businessDataWritten=false、rowAuthorizationVerified=false、admissionPassed=false、serviceSwitched=false。Keycloak 启动后 NestJS 已注册全部业务和身份路由，但退出 1，双端 Created；PostgreSQL 连续报告 marker 表权限拒绝。修复仅低权限业务模式 SDK 重复首次 marker 校验，启动及事务强制身份和存储哈希检查不变。官方运行时参考支持 verifyMarker: false；仓库锁定版本实际编译和真实运行仍待验证。协作环境 Node.js 22.16.0 对与实现相同的核心函数独立执行三组定向检查 3/3（旧模式默认、宿主业务、容器业务），不等同执行仓库完整用例或真实 SDK。新增仓库定向用例未运行。只需重新构建并启动业务模式，不重复登录准备或 ready。
+
+### 2026-12-01 · E-194 本机业务启动实际复验
+
+维护者同步 bf42376c45d4b3fc0df26efac0a55a4ccb4e27d4 后执行 `pnpm run docker:business:up --confirm-start-local-business`，实机终端明确报告“ADui SCADA 本机业务服务启动、OIDC 发现与双端未登录接口验证通过；真实用户登录与工程互通待验收”。据此记录该入口的启动、Discovery 和双端未登录验证通过，E-194 启动阻塞解除；未提供独立退出码、具体 SDK 拒绝 SQL 或完整质量链新日志，不补造证据。不据此确认实际用户登录、工程持久化写入、跨端 UI 保存、越权拒绝、完整权限矩阵、生产准入或恢复库严格物理目录。当前本轮仅文档修订，未重新执行 pnpm/Vite+/Docker/PostgreSQL 或浏览器测试。下一阶段使用现有业务身份与浏览器入口，保留本机凭据、容器、数据及发布安全门禁。
+
+### 2026-12-01 · 真实登录与工程往返通过，Studio 首页待复验
+
+维护者本机 `pnpm run docker:business:browser --confirm-lab adui_scada` 实际完成真实 OIDC 登录、React Origin 创建首版、Vue Origin 追加第二版、React Origin 回读两版及摘要核对。一份专用测试工程已持久化。React 工程管理菜单与首页摘要阶段返回通用脱敏断言失败，退出码 1；后续草稿、CAS 保护、Vue Studio 未获通过证据。未提供该轮本地 HEAD，不补造证据。
+
+E-195 候选仅修改共享浏览器测试及定向用例：直接状态节点页码、五类原有严格首页断言与固定诊断。协作环境从候选实际 Git Blob 提取函数和新增用例，以 V8 模拟断言实际执行两项均通过；未执行完整 Node 套件、Vite+、中文/文档检查或真实 Chrome。下一轮复用原已授权测试工程，不带 `--confirm-lab adui_scada` 执行业务浏览器；不得将 HTTP 夹具往返当作 Studio 编辑保存或完整 MVP 验收。
+
+### 2026-12-01 · E-195 首页实机通过与 E-196 载入保护候选
+
+维护者再次运行 `pnpm run docker:business:browser`，拉取显示 Already up to date，真实 OIDC 会话、React 授权列表与首页摘要通过，分页和临时 IndexedDB 草稿保存/自动保存阶段后进入取消载入与画布保护，通用断言失败，退出码 1。未提供本地完整 HEAD 或实际失败断言。尚未确认有效第二页已覆盖，Vue 未取得完整 Studio 结果。
+
+E-196 只调整共享浏览器测试与模拟用例：视口网格四个几何属性规范化（其他 SVG 内容不变）、隔离本轮 Dialog、取消关闭等待、工程弹层超时拒绝、外部点击关闭文件菜单及四个载入阶段脱敏诊断。候选两份实际 Blob 的相关函数及八项测试（四项既有测试适配、四项新增）在 V8 模拟执行 8/8，完整文件去除 ESM 声明并替换 import.meta 后 V8 解析通过，不等同 Node 仓库测试、vp check 或真实浏览器；协作环境 GitHub DNS 不可用，缺 pnpm/vp。继续保留全部原业务断言、原草稿和专用工程，下一轮不带创建确认参数。
+
+### 2026-12-01 · E-196 双端真实 OIDC 工程管理通过
+
+维护者日志明确 fast-forward e85486dc..8d467be3，随后 `pnpm run docker:business:browser` 实际完成 React、Vue 首页及组态入口、真实 BFF 会话及授权列表、首页摘要、临时 IndexedDB 草稿保存和自动保存、取消载入保护、模拟远端修订水位冲突、模拟确认后远端版本变化阻断、确认载入和 CAS 基线。两端分别输出通过总结，最终输出“双框架 OIDC 工程管理专项通过；服务端工程未新增、未覆盖、未发布”。此前 E-195/E-196 实机阻塞均已解除。两端均未覆盖有效第二页，未独立记录退出码、上轮唯一失败断言或 DOM 差异，不能补造。此轮结果为维护者实机证据，当前协作环境仅补录文档，未重跑 Node、Vite+、完整 ready、真实浏览器或数据库。
+
+既有同一主体 HTTP 夹具真实创建与追加、跨端回读已验证；本次模拟水位变化不是实际并发写入，也不验证不同主体/租户行授权。下一步按专用工程两次真实 UI 内容修改与跨端回读步骤验收；未执行前不标记 Studio 保存、真实行权限、正式发布或完整 MVP 通过。
+
+### 2026-12-01 · 双端 Docker Studio 真实编辑保存候选
+
+新增 `scripts/docker-business-studio-save.mjs` 和 `scripts/docker-business-studio-save.cases.mjs`，实际将最终 Git Blob a9cfe47f27241d7845f924b7919c819b87d94b92、2b6f673b45e36f71cd46275bab18dfebc20582e4 解码至本地并独立验证 Git Blob SHA 完全一致。在 Node.js 22.16.0 下两份完整文件 node --check 退出 0，node --test **7/7 通过**（零失败、零跳过）；覆盖互斥确认、唯一两版夹具、包含元数据的 SHA-256、未武装及重复武装拒绝、React/Vue 预期追加、重复/其他工程/创建/发布/错误 Origin/CAS/CSRF/设备绑定/旧内容变化拒绝，以及真实响应与独立快照不一致拒绝。HTTP 响应为测试 Mock，并非真实数据库写入。主脚本 Blob 0bee03979df43274c6827a74620966b8ed894e0c 去除 ESM 声明与替换 import.meta 后 V8 解析通过，并对其实际固定诊断函数执行四组合法及附加敏感文本反例，均符合预期；未实际运行完整主脚本 Node 入口。根 `test:projects:oidc:config` 已接入新用例，既有 ready 调用路径保持。
+
+协作环境无法解析 GitHub DNS、无 pnpm/Vite+ 或本机业务 Docker，尚未运行全仓格式/Lint、完整离线套件、中文/文档、真实 Chrome/Keycloak/NestJS/PostgreSQL 或最终 ready。仅维护者明确使用新确认参数后才可在现有授权专用工程追加两版；执行失败或部分成功不自动重试、不新建、不覆盖历史、不发布。以真实 HTTP 201、双端界面 CAS、实际持久化内容及四版回读结果为验收依据。
+
+### 2026-12-02 · E-197 原生 Node 断言诊断复验候选
+
+维护者 d5da2f98 的 `pnpm run test:projects:oidc:config` 50 项：48 通过、2 失败、零跳过，新增模块七项全部通过。两个旧用例在真正的 node:assert/strict AssertionError 中收到自动追加的 actual/expected 差异文案，未命中固定诊断。由于 && 的失败停止行为，后续真实 Studio 编辑保存入口未执行。本轮无新增版本 3/4 的执行证据；不声称整个数据库绝无外部变更。维护者随后 vp check --fix 报 427 受检文件零警告/Lint/类型错误，提交并推送 dca812b3。
+
+本次基于 dca812b3 仅将相关 Node 严格断言的固定字符串消息改为 Error 对象，保持相同操作数、业务条件、诊断分类器及精确白名单，强化已有回归。协作环境 Node.js 22.16.0 实际从最终候选 f39e6d5a23ffa38b2c15cdc2e38219583bc7aeee 和 7105a6e0e1b2ef7799976f76a5a19e331faa88af 提取首页、载入保护、快照、初始夹具及已保存结果校验五函数和依赖，原文 UTF-16 FNV-1a 指纹 e2006b7a 一致；独立 node --check 及 node --test 5/5、零失败零跳过。覆盖原生字符串断言差异、首页五类双框架、取消/冲突/确认载入的严格保护、真实快照/夹具比较、保存文档与额外写入拒绝，验证固定 Error 不含 actual/expected。四份候选完整源码经剥离 ESM 声明后 V8 解析通过。未运行仓库完整 50 项、最新 vp check、中文文档检查、真实浏览器和 Docker/数据库。复验顺序为原离线专项全部通过后再进入既有专用工程明确确认的保存模式；中途写入失败仍先核对版本，不自动重试。
+
+### 2026-12-02 · E-197 关闭与双端真实 Studio 保存实机验收
+
+维护者日志明确 fast-forward dca812b3..a3134903，`pnpm run test:projects:oidc:config` 全部 50 项通过、零失败零跳过（新增模块 7/7，原浏览器专项 43/43，耗时 1328.2373ms）。E-197 两项原生脱敏回归均通过。随后 `pnpm run docker:business:browser --verify-studio-save --confirm-lab adui_scada` 在既有 Docker 业务服务及预绑定普通 Keycloak 用户下完成唯一既有原两版夹具预检、React 正式图元库编辑与 UI 保存 HTTP 201（第 3 版）、Vue 正式编辑与保存 HTTP 201（第 4 版），两端内容、界面 CAS、真实持久化快照 SHA-256 核验通过；React 重新载入版本 4 并回读四版历史，最终报告“双端真实 Studio 编辑保存通过；仅原专用工程追加版本 3 和 4，四版快照均已核对，未创建或发布工程。”以上为维护者实机证据，未独立提供最后命令的数字退出码，不补造；本轮协作仅补录文档，未重新执行 Node、Vite+、Docker 或 ready。
+
+下一步独立运行现有本机低权限仓储主动回滚烟测，须由维护者确认实际活动测试主体及目标并构建当前宿主服务端，真实回滚与越权检查尚无通过证据。既有真实保存不验证不同活动 OIDC 用户间的真实并发、全部授权矩阵或正式发布/Runtime；不足十一项的有效第二页仍未覆盖。保留原四版工程，不再次运行只能从版本 2 起步的保存模式，不初始化、重建或切换现有容器及数据库。
+
+### 2026-12-02 · 真实低权限业务仓储主动回滚实机通过
+
+维护者提供的同步日志显示 Already up to date；未单独打印本地完整 HEAD。随后执行 `pnpm run build:server` 与显式确认的 `docker:db:runtime:smoke`，使用既有预绑定活动测试主体。Core tsc、Prisma 8 runtime-emit、NestJS build 后成功进入真实业务烟测。FRESH_RUNTIME_CONTRACT_EMITTED 报 storageHash 9ab29293ba3d8ce61b05d057a1bfe85acd0b730793971d16dfaa199d4a514436、tables=12、columns=85、checks=36、indexes=20、foreignKeys=13、comments=119、databaseAccessed=false。最终报告 LOCAL_RUNTIME_BUSINESS_ROLLBACK_VERIFIED，projectVersionsVerified、revisionConflictVerified、projectAuthorizationVerified、cookieSessionVerified、rollbackVerified、providerClosed 均为 true；businessDataCommitted、oidcLoginVerified、admissionPassed 均为 false。依据现有烟测源码，独立回读确认本次随机夹具的工程、版本、授权、审计、发布初态和会话六类记录均不存在。未单独记录数字退出码，不补造。此为维护者真实低权限仓储证据，本轮仅补录文档，未重跑数据库、Vite+ 或 ready。
+
+此专项验证随机其他主体/租户读取拒绝及过期修订拒绝，不等同两个已登录活动主体的实际 HTTP 权限拒绝、真实并发竞争或全部权限矩阵。此前四版工程保存证据保留，不重复运行原写入专项；发布/Runtime 和生产准入尚待独立验收。
+
+### 2026-12-02 · Docker 双主体授权与真实 CAS 验收候选
+
+维护者确认两个普通测试用户已完成预绑定，未提供本轮实际双登录输出，不视为真实双主体通过。新增 Docker 业务入口，复用现有正式同源 API、隔离浏览器和专用工程 ACL/审计逻辑。原四版工程仅只读核验四版 SHA-256、两版空白夹具与水箱/水泵内容，第二主体必须收到三条真实 404；显式确认后另建随机空白夹具，在授权前检查读取/追加 404，随后仅给第二主体该新工程三项固定 ACL，授权事务前后核验真实数据库、角色、PG19、存储哈希及集群。竞争成功必须取得 HTTP 201+409、最终水位 2、成功版本与审计一致、首版及原四版保持不变。只读预检不连接管理授权客户端，不创建工程或授予 ACL。
+
+协作环境 Node.js 22.16.0 实际运行从候选 Blob df2f9133a748ef8490a63cc540b1aa8c3d203a1c、d980d036616f75e13beea2950e7c709211ee68b4 提取的六个相关函数、常量和六项原样测试，复核组合文本 UTF-8 长度 14370、FNV-1a ff88d244 后 `node --check`、`node --test` **6/6 通过**（五新增、一既有，零失败零跳过）。覆盖互斥参数/TLS、唯一四版夹具、404 严格拒绝、集群标记校验、授权事务前后失败回滚和既有固定 ACL 条件。数据库与浏览器响应为 Mock，不等同真实 PostgreSQL/HTTP 验收。GitHub DNS 不可用，无法克隆完整仓库；本轮未运行完整 21 项、Vite+、中文/文档检查、真实 Docker 或完整 ready。按新命令显式确认才会创建测试夹具与授权；失败保留现场，不自动重试或授予原工程权限。
+
+### 2026-12-02 · Docker 双主体离线通过与租户诊断候选
+
+维护者实机 364c0cc3 的 `test:oidc:dual:config` 21/21、真实专项退出 1（同租户前置拒绝）；尚无真实三条 404 或 201+409 证据，未到工程/ACL 写入。E-198 候选先核对第二主体跨端会话，增加独立跨租户只读验收及意外跨租户的零写入分流。现有绑定和四版原工程保持；CAS 同租户硬门禁不变。完整 24 项、Vite+、真实跨租户及同租户 CAS 尚待实机，不登记为通过。
+
+### 2026-12-02 · 真实跨租户读取隔离实机通过
+
+维护者在 6f9aa29e 实际执行完整双主体离线测试，24/24、零失败、零跳过，随后 `docker:business:dual --verify-cross-tenant` 明确报告跨租户真实 BFF 会话、原四版工程三条 GET 均返回 404、原历史保持不变、未创建工程或修改 ACL。按该版本控制流，第二主体 React/Vue 一致性、两会话前后检查、原四版摘要和工程水位均已通过；未单独打印最终数值退出码。确认真实跨租户读取拒绝，不等于跨租户追加拒绝、同租户授权/CAS、发布、最新 Vite+ 或完整 ready。E-198 诊断实机复验闭环。后续使用同第一主体租户的另一普通活动用户，复用现有身份预览与显式绑定，不覆盖现有两位跨租户用户映射。
+
+### 2026-12-02 · Docker 同租户真实双主体授权与 HTTP CAS 通过
+
+维护者 fast-forward 至 22ccacd3（相对 6f9aa29e 仅验收文档变更），通过既有身份工具对新普通测试主体执行只读预览及显式绑定，输出未发现冲突、绑定提交且未授予工程权限；不记录实际 Keycloak UUID 或凭据。随后真实执行 `docker:business:dual --run-cas --confirm-lab adui_scada`，两个独立 Keycloak 会话不同主体同租户，原四版工程三条 GET 404；实际管理连接目标通过核验，新建独立随机 CAS 工程，在授予第二主体固定三项 ACL 前详情/历史/首版读取及追加均返回 404。授权后两主体读取首版一致、并发竞争取得一个 HTTP 201 与一个 409，最终修订号 2，成功版本与审计主体及双端回读摘要一致；原首版、原四版工程水位和历史及第二主体读取拒绝复验通过。脚本最终明确输出真实专项通过并保留测试工程，未单独打印数值退出码。此为真实 Docker/OIDC/HTTP/PostgreSQL 证据，区别于先前 24 项离线测试，不宣称跨租户 POST、正式发布、已发布 Runtime 成功读取、最新 Vite+ 或完整 ready 已通过。不得重复执行已完成的创建与 CAS 命令。
+
+### 2026-12-02 · Docker 发布与 Runtime 只读验收候选
+
+新增三个业务入口，共用严格 Docker 宿主 Origin 与可信 TLS 解析，拒绝生产、不安全 TLS 和附加写入/目标参数；复用已经实机验证的唯一四版专用工程选择与全部 SHA-256 复核，明确避开新增两版 CAS 夹具。发布预检仍严格检查真实 GET、报告结构、无缓存、400/409、摘要及水位；Studio 复用现有真实按钮和本地未保存编辑/模拟 401/404/409 保护，保持工程写入守卫；已发布 Runtime 使用实际存在的原四版工程而非随机不存在工程来验证独立读取拒绝、HTTP 404、无 SVG 与 UNAVAILABLE，并核验历史不变。既有开发 Lab 无参数模式保留。未修改正式服务端、Web 产品代码、权限或发布门禁。
+
+协作环境 Node.js 22.16.0 从最终候选 Blob d8b7239a67ca8af579250f44dc8a0aa3f8accc28 提取被测预检模块的真实函数（补齐 Node assert 导入），完整候选测试 Blob 904853a3a1c8a0f5fa8a57c47c8db90fa2291476 原样运行；局部文件字节数及 FNV-1a 为 9844/d844e889、11872/e8f83b76。实际 node --check 两文件通过，Node 专项 15/15、零失败零跳过，包括四项新增回归。另对七个完整 JS 候选去除 ESM 声明、替换 import.meta 后进行 V8 语法解析成功；package.json 已解析。此证据仅覆盖提取的真实函数及完整预检用例，不代表完整仓库导入、Docker 宿主编排或实际浏览器。Studio 14 项和已发布 Runtime 15 项、完整 44 项、Vite+、中文/文档门禁、真实 HTTP/UI、完整 ready 仍待 Windows；协作容器 GitHub DNS 不通且无 pnpm/Vite+。
+
+### 2026-12-02 · Docker 三项真实发布只读专项通过
+
+维护者在 c5b07ed5 上执行三组完整 Node 配置专项：服务端发布预检 15/15、Studio 发布预检 14/14、已发布 Runtime 15/15，合计 44/44，零失败零跳过。首次真实 HTTP 预检双端通过后，Studio 在原四版夹具识别处退出 1；随后同一提交（git pull 显示已最新）重新运行完整命令链，三组离线及三项真实专项均输出通过。未取得首次失败具体身份、列表或 HTTP 分类，不能确认唯一根因，未因此放宽选择或租户、ACL、TLS 门禁。
+
+React/Vue 真实 HTTP 预检核验版本、摘要、400/409、no-store 及四版历史；真实 Studio 通过工程载入、手工按钮、未保存画布不继承通过状态、模拟 409/迟到 401/404 的本地保护及仅 GET；已发布 Runtime 使用真实存在的原四版工程，两端真实 BFF、默认零工程请求、单次发布指针 GET 404、无未授权 SVG、UNAVAILABLE、零工程写入及四版完整性通过。未单独打印最后数值退出码，不扩大为正式发布、已授权发布读取成功、真实跨租户 POST 或生产资格通过。最新完整 ready、模拟运行页面与浏览器集中验收仍待执行。
+
+### 2026-12-02 · MVP 集中质量链与 Docker 双框架浏览器通过
+
+维护者首次在 1b9a6c56 执行 ready，七个 Node 脚本存在 Vite+ 格式问题，退出 1；随后本机 vp check --fix，零警告、零 Lint/类型错误，将七文件格式整理提交并推送 b687fe46。回读该提交的七份差异仅为调用换行、缩进及格式调整。该提交第二次完整 ready 日志执行至 NestJS 构建末尾，无失败；所有已输出的测试统计均通过，未单独打印最终数值退出码。
+
+- 依赖目录 13 个清单、54 项 Catalog 依赖；10 个 TSConfig 消费端；根环境与 LF 检查通过；455 个自有代码或配置文件中文文案通过。
+- Vite+ 格式 591 文件、427 文件无警告/Lint/类型错误；React、Vue、草稿存储、API Client 和 NestJS 类型检查通过。
+- Vitest 单元 82 文件、971/971（含本地导入模拟源与趋势 CSV 3/3）；30 组 Node 专项合计 720/720（含 Docker 门禁 320/320）；NestJS HTTP E2E 7 文件、71/71。完整 ready 测试合计 1762/1762。E2E 中预期负向 401/403/404/503 与健康检查错误日志不构成实际失败。
+- Markdown 100 份检查通过；React/Vue 构建成功，NestJS 构建执行至结束无报错。React 入口 index-9dR4MOUE.js 为 591.62 kB、gzip 172.10 kB，触发 500 kB 分包提示，非阻断；保留为后续实际性能测量与按需分包优化项，不调高阈值掩盖。
+- 在实际 Docker 可信 HTTPS 18480/18481 上，Studio 两框架两分辨率每项 78/78，共 312/312；UI 两框架、两分辨率、两主题、四工作区共 32 个场景通过；Tag 管理、跨框架 JSON 往返与非法导入保护、SSE 心跳、Tag 过期、静默重连及退出资源释放均输出双端通过。最终浏览器链未独立打印数值退出码。
+
+本地模拟工程导入 UI、各类型实时合成样本、趋势切换、CSV 实际下载和非法导入保留会话尚须双端人工复核。已有 unit/SSE 成功不能替代该专项。保持正式发布安全门禁，未验收真实跨租户 POST、正式发布及已授权发布成功路径、业务 HTTPS TCP 故障专项、生产灾备和真实工业现场。
+
+### 2026-12-02 · 本地模拟 MVP 最终人工验收 20/20
+
+维护者在同步 ee2bc59a 后按既有验收步骤生成临时 simulation.json 和 invalid.json。演示工程经本机 HTTPS GET 获取，Schema 0.3.0，独立工程 ID，1 页、5 个图元、5 个 Tag（2 数值、1 布尔、1 文本、1 未知类型），图元引用均指向现有 Tag；非法文件为截断 JSON。维护者在对话中明确确认 React/Vue 本地模拟运行人工验收全部通过，20/20（每端十项）。确认范围如下：
+
+| 人工检查 | React | Vue |
+| --- | --- | --- |
+| 工程导入与 SVG 显示 | 通过 | 通过 |
+| 本地模拟及未正式发布提示 | 通过 | 通过 |
+| 数值、布尔、文本 Tag 变化 | 通过 | 通过 |
+| 未知类型 BAD、值为 -- | 通过 | 通过 |
+| 数值 Tag 趋势 | 通过 | 通过 |
+| 切换 Tag 后采样隔离 | 通过 | 通过 |
+| 未知类型不绘制正常数值曲线 | 通过 | 通过 |
+| CSV 下载及内容 | 通过 | 通过 |
+| 非法 JSON 保留运行会话 | 通过 | 通过 |
+| 返回内置示例及页面切换 | 通过 | 通过 |
+
+该结果为维护者人工验收确认，不是 Agent 代跑浏览器、独立 CSV 字节复核、网络写入监测或定时器计数证据。定时器释放及 SSE 恢复另有既有单测和浏览器专项。未向正式工程、ACL、发布记录或工业设备写入是本轮验收约束，不扩大为数据库审计实测结论。
+
+汇总：b687fe46 完整 ready 的 1762 项测试及双端 Studio 312/312、UI 32 场景、Tag、Interop、SSE 通过；此前真实 Keycloak、低权限数据库、四版工程保存、跨租户读取 404、同租户 ACL 与 CAS 201+409、三项真实发布只读专项通过；本次人工 20/20 补齐既定本地模拟第一闭环。最终数值退出码未独立打印。最新文档提交尚未执行 docs:check，不重复计算已通过测试，不宣称生产或正式发布准入。
+
+PR #262 最终阶段审阅基于 ee2bc59a：目标 feat/mvp-first-integration（非 main），相对目标 113 个提交、128 个变更文件、behind 0，GitHub 报告可合并；未见远端提交状态/Check Runs 或已有审阅线程。重点复核原生工程追加同事务身份/ACL/CAS、事务前后数据库边界、正式发布切换固定拒绝、Docker 回环和 HTTPS 业务入口、独立运行角色及配置占位符；本次不是对所有变更逐行独立审计。按本地模拟范围未发现新的明确阻断性问题；最终文档检查、维护者合并授权及合并时基线再核验仍待完成。
+
+### 2026-12-02 · 最终文档检查通过与 #262 合并证据
+
+维护者 fast-forward ee2bc59a..bf9ea933，执行 pnpm run docs:check，实际 100 份 Markdown 检查通过，明确打印“最终文档检查退出码：0”，随后明确同意合并。GitHub 先核对 PR #262 指派 adui-dev、head bf9ea933、目标 feat/mvp-first-integration 及 base d8363fb4（behind 0），解除 Draft 后以 expected head 约束执行 Merge commit；返回 merged=true，合并提交 4eac6f4afd57eea935639977433b4de5274094ba，目标分支回读一致。其 tree 与 bf9ea933 一致；对比实测 b687fe46 仅六份文档变化。既有自动化与人工证据不重复执行。
+
+已定位现有 #198，目标 main（4aabaa8a49e944daa3fe3c4232edc3f22cc7dd0c），审阅时 212 个提交、391 个文件、ahead 212/behind 0；GitHub 回读可合并，暂无远端状态/Check Runs 或审阅线程。此为关键阶段及配置审阅，不是对全部差异逐行独立安全审计。相较已验收代码未发现新代码漂移。本轮更新当前阶段、端口及 Docker 操作说明等文档，不修改代码、权限和运行环境。新的文档变更须按实际 docs:check 验证；不写为已通过。预发布 Prisma、可变 latest 镜像、未选定项目许可证、远端 CI 缺失及既有生产安全事项均须保留，不宣称正式发布或生产资格。

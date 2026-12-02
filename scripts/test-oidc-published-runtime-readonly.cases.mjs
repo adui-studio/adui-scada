@@ -42,6 +42,15 @@ void describe("正式发布运行真实 OIDC 双框架只读门禁", () => {
     }
   });
 
+  void it("Docker 原四版历史失败保持精确脱敏诊断", () => {
+    const message = "Docker 发布专项原四版工程历史发生变化";
+    assert.equal(describePublishedReadonlyFailure(new Error(message)), message);
+    assert.equal(
+      describePublishedReadonlyFailure(new Error(message + " Cookie=secret")),
+      "正式发布运行只读专项未通过，内部诊断已脱敏",
+    );
+  });
+
   void it("工程 GET 只能位于当前同源，且不携带认证头或正文", async () => {
     const { runtime, calls } = fixture();
     assert.equal(installPublishedReadGuardInPage(origin, runtime), true);
@@ -182,6 +191,16 @@ void describe("正式发布运行真实 OIDC 双框架只读门禁", () => {
     assert.equal(isolated(projectId, browserRuntime), true);
     assert.equal(input.nativeValue, projectId);
     assert.deepEqual(events, [{ type: "input", bubbles: true }]);
+    const dockerProject = "b34-oidc-cas-00000000-0000-4000-8000-000000000001";
+    assert.throws(() => isolated(dockerProject, browserRuntime), /工程标识不安全/);
+    assert.throws(() => isolated(projectId, browserRuntime, true), /工程标识不安全/);
+    assert.throws(() => isolated("../other", browserRuntime, true), /工程标识不安全/);
+    assert.equal(isolated(dockerProject, browserRuntime, true), true);
+    assert.equal(input.nativeValue, dockerProject);
+    assert.deepEqual(events, [
+      { type: "input", bubbles: true },
+      { type: "input", bubbles: true },
+    ]);
 
     browserRuntime.HTMLInputElement.prototype = {};
     assert.throws(() => isolated(projectId, browserRuntime), /输入接口不可用/);

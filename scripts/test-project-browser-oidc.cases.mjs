@@ -18,6 +18,11 @@ import {
   triggerStudioResumeInPage,
   openProjectInPage,
   requireAuthorizedProjectPage,
+  pageStateInPage,
+  requireProjectBrowserFirstPage,
+  stateInPage,
+  requireStudioLoadProtection,
+  enableAutoSaveInPage,
   requireRealMultiPageCoverage,
   prepareAuthorizedMultiPageInPage,
   resolveProjectBrowserMode,
@@ -194,6 +199,90 @@ void describe("OIDC 工程浏览器专项环境保护", () => {
     );
   });
 
+  void it("分页页码只读取独立状态节点而不读取按钮内部的 span", () => {
+    const originalDocument = globalThis.document;
+    const previous = { disabled: true, textContent: "上一页" };
+    const next = { disabled: true, textContent: "下一页" };
+    const refresh = { disabled: false, textContent: "刷新" };
+    const panel = {
+      querySelector(selector) {
+        if (selector === ".studio-project-browser-pagination span") return previous;
+        if (selector === '.studio-project-browser-pagination > span[role="status"]') {
+          return { textContent: "第 1 页 · 每页 10 条" };
+        }
+        return null;
+      },
+      querySelectorAll(selector) {
+        if (selector === ".studio-project-browser-pagination button") return [previous, next];
+        if (selector === "button") return [refresh, previous, next];
+        if (selector === ".studio-project-browser-item") {
+          return [
+            {
+              querySelector: (kind) =>
+                kind === "code" ? { textContent: "test-project" } : { textContent: "修订 #2" },
+            },
+          ];
+        }
+        return [];
+      },
+    };
+    globalThis.document = {
+      querySelector: (selector) => (selector === ".studio-project-browser-panel" ? panel : null),
+    };
+    try {
+      assert.deepEqual(pageStateInPage(), {
+        ids: ["test-project"],
+        revisions: [2],
+        empty: false,
+        error: false,
+        busy: false,
+        prevEnabled: false,
+        nextEnabled: false,
+        pageNumber: 1,
+      });
+    } finally {
+      if (originalDocument === undefined) delete globalThis.document;
+      else globalThis.document = originalDocument;
+    }
+  });
+
+  void it("首页五项原始断言保持严格且只返回固定脱敏诊断", () => {
+    const initial = [{ projectId: "private-project", headRevision: 2 }];
+    const page = {
+      error: false,
+      ids: ["private-project"],
+      revisions: [2],
+      pageNumber: 1,
+      prevEnabled: false,
+    };
+    const failures = [
+      { override: { error: true }, reason: "列表返回错误" },
+      { override: { ids: ["other-project"] }, reason: "工程标识或顺序不一致" },
+      { override: { revisions: [3] }, reason: "修订号不一致" },
+      { override: { pageNumber: 0 }, reason: "页码不正确" },
+      { override: { prevEnabled: true }, reason: "上一页未禁用" },
+    ];
+    for (const name of ["React", "Vue"]) {
+      assert.doesNotThrow(() => requireProjectBrowserFirstPage(page, initial, name));
+      for (const { override, reason } of failures) {
+        const message = name + " 工程管理首页：" + reason;
+        assert.throws(
+          () => requireProjectBrowserFirstPage({ ...page, ...override }, initial, name),
+          (error) =>
+            error instanceof Error &&
+            error.message === message &&
+            !Object.hasOwn(error, "actual") &&
+            !Object.hasOwn(error, "expected") &&
+            describeProjectBrowserFailure(error) === message,
+        );
+        assert.equal(
+          describeProjectBrowserFailure(new Error(message + "；Bearer secret")),
+          "浏览器安全回归断言失败，检查终端测试条件及真实页面状态",
+        );
+      }
+    }
+  });
+
   void it("页面安全诊断不得输出任意未知错误内容", () => {
     const error = new Error("浏览器页面操作失败，请检查当前 Studio 状态");
     error.pageDiagnostic = "包含 Token 的异常详情";
@@ -263,18 +352,24 @@ void describe("OIDC 工程浏览器专项环境保护", () => {
         return selector === "code" ? { textContent: "test-project" } : button;
       },
     };
+    const dialog = {
+      getClientRects: () => (state.dialogReady ? [{}] : []),
+      querySelector: (selector) =>
+        selector === ".t-dialog__confirm"
+          ? {
+              tagName: "BUTTON",
+              getClientRects: () => (state.dialogReady ? [{}] : []),
+              click: () => {
+                state.dialogReady = false;
+                state.notice = "已打开最新服务端版本，CAS 基线已建立";
+              },
+            }
+          : null,
+    };
     globalThis.document = {
+      querySelectorAll: (selector) =>
+        selector === ".t-dialog" && state.dialogReady ? [dialog] : [],
       querySelector(selector) {
-        if (selector === ".t-dialog .t-dialog__confirm" && state.dialogReady) {
-          return {
-            tagName: "BUTTON",
-            getClientRects: () => [{}],
-            click: () => {
-              state.dialogReady = false;
-              state.notice = "已打开最新服务端版本，CAS 基线已建立";
-            },
-          };
-        }
         if (selector === ".studio-project-browser-panel") {
           return { querySelectorAll: () => [item] };
         }
@@ -332,6 +427,7 @@ void describe("OIDC 工程浏览器专项环境保护", () => {
       },
     };
     globalThis.document = {
+      querySelectorAll: () => [],
       querySelector(selector) {
         if (selector === ".studio-project-browser-panel") {
           return { querySelectorAll: () => [item] };
@@ -388,17 +484,23 @@ void describe("OIDC 工程浏览器专项环境保护", () => {
         return selector === "code" ? { textContent: "test-project" } : button;
       },
     };
+    const dialog = {
+      getClientRects: () => (state.dialogReady ? [{}] : []),
+      querySelector: (selector) =>
+        selector === ".t-dialog__cancel"
+          ? {
+              tagName: "BUTTON",
+              getClientRects: () => (state.dialogReady ? [{}] : []),
+              click: () => {
+                state.dialogReady = false;
+              },
+            }
+          : null,
+    };
     globalThis.document = {
+      querySelectorAll: (selector) =>
+        selector === ".t-dialog" && state.dialogReady ? [dialog] : [],
       querySelector(selector) {
-        if (selector === ".t-dialog .t-dialog__cancel" && state.dialogReady) {
-          return {
-            tagName: "BUTTON",
-            getClientRects: () => [{}],
-            click: () => {
-              state.dialogReady = false;
-            },
-          };
-        }
         if (selector === ".studio-project-browser-panel") {
           return { querySelectorAll: () => [item] };
         }
@@ -458,6 +560,7 @@ void describe("OIDC 工程浏览器专项环境保护", () => {
       },
     };
     globalThis.document = {
+      querySelectorAll: () => [],
       querySelector(selector) {
         if (selector === ".studio-project-browser-panel") {
           return { querySelectorAll: () => [item] };
@@ -478,6 +581,287 @@ void describe("OIDC 工程浏览器专项环境保护", () => {
       else globalThis.document = originalDocument;
       if (originalWindow === undefined) delete globalThis.window;
       else globalThis.window = originalWindow;
+    }
+  });
+
+  void it("只规范化辅助网格的视口几何且保留实际画布内容", () => {
+    const originalDocument = globalThis.document;
+    const createCanvas = (x, content, gridCount = 1) => ({
+      cloneNode() {
+        const grids = Array.from({ length: gridCount }, () => {
+          const attrs = new Map([
+            ["fill", "url(#scada-studio-grid)"],
+            ["x", String(x)],
+            ["y", "0"],
+            ["width", "1920"],
+            ["height", "1080"],
+          ]);
+          return {
+            localName: "rect",
+            getAttribute: (name) => attrs.get(name),
+            removeAttribute: (name) => attrs.delete(name),
+            attrs,
+          };
+        });
+        return {
+          children: grids,
+          get innerHTML() {
+            return content + JSON.stringify(grids.map((grid) => [...grid.attrs]));
+          },
+        };
+      },
+    });
+    let canvas = createCanvas(10, "原图元");
+    globalThis.document = {
+      querySelector: (selector) => (selector === ".studio-svg" ? canvas : null),
+    };
+    try {
+      const first = stateInPage();
+      canvas = createCanvas(50, "原图元");
+      assert.equal(stateInPage().canvas, first.canvas);
+      canvas = createCanvas(50, "已修改图元");
+      assert.notEqual(stateInPage().canvas, first.canvas);
+      canvas = createCanvas(50, "原图元", 0);
+      assert.notEqual(stateInPage().canvas, first.canvas);
+      canvas = createCanvas(50, "原图元", 2);
+      assert.throws(() => stateInPage(), /工程画布快照缺失或辅助网格重复/);
+      globalThis.document = { querySelector: () => null };
+      assert.throws(() => stateInPage(), /工程画布快照缺失或辅助网格重复/);
+    } finally {
+      if (originalDocument === undefined) delete globalThis.document;
+      else globalThis.document = originalDocument;
+    }
+  });
+
+  void it("取消和冲突继续保护画布草稿与自动保存且拒绝敏感诊断", () => {
+    const before = { canvas: "私密画布", drafts: { count: 1, hash: "私密摘要" }, autoSave: true };
+    const failures = [
+      { patch: { canvas: "已改变画布" }, reason: "画布发生变化" },
+      { patch: { drafts: { count: 1, hash: "已改变摘要" } }, reason: "草稿记录发生变化" },
+      { patch: { drafts: { count: 2, hash: "私密摘要" } }, reason: "草稿记录发生变化" },
+      { patch: { autoSave: false }, reason: "自动保存状态异常" },
+    ];
+    for (const name of ["React", "Vue"]) {
+      for (const phase of ["取消载入", "模拟远端水位冲突", "确认后版本变化"]) {
+        assert.doesNotThrow(() => requireStudioLoadProtection(before, before, name, phase));
+        for (const { patch, reason } of failures) {
+          const message = name + " " + phase + "：" + reason;
+          assert.throws(
+            () => requireStudioLoadProtection(before, { ...before, ...patch }, name, phase),
+            (error) =>
+              error instanceof Error &&
+              error.message === message &&
+              !Object.hasOwn(error, "actual") &&
+              !Object.hasOwn(error, "expected") &&
+              describeProjectBrowserFailure(error) === message,
+          );
+          assert.equal(
+            describeProjectBrowserFailure(new Error(message + "；Bearer secret")),
+            "浏览器安全回归断言失败，检查终端测试条件及真实页面状态",
+          );
+        }
+      }
+      assert.doesNotThrow(() =>
+        requireStudioLoadProtection(
+          before,
+          { ...before, canvas: "已确认载入画布", autoSave: false },
+          name,
+          "确认载入",
+        ),
+      );
+      assert.throws(
+        () => requireStudioLoadProtection(before, before, name, "确认载入"),
+        (error) =>
+          error instanceof Error &&
+          error.message === name + " 确认载入：自动保存状态异常" &&
+          !Object.hasOwn(error, "actual") &&
+          !Object.hasOwn(error, "expected") &&
+          describeProjectBrowserFailure(error) === error.message,
+      );
+      assert.throws(
+        () =>
+          requireStudioLoadProtection(
+            before,
+            { ...before, autoSave: false, drafts: { count: 0, hash: "已删除" } },
+            name,
+            "确认载入",
+          ),
+        (error) =>
+          error instanceof Error &&
+          error.message === name + " 确认载入：草稿记录发生变化" &&
+          !Object.hasOwn(error, "actual") &&
+          !Object.hasOwn(error, "expected") &&
+          describeProjectBrowserFailure(error) === error.message,
+      );
+    }
+  });
+
+  void it("取消载入只点击本轮弹窗并等待关闭而不误点旧弹窗", async () => {
+    const originalDocument = globalThis.document;
+    let currentVisible = false;
+    let busy = false;
+    let oldClicks = 0;
+    let newClicks = 0;
+    const oldDialog = {
+      getClientRects: () => [{}],
+      querySelector: () => ({
+        tagName: "BUTTON",
+        getClientRects: () => [{}],
+        click: () => {
+          oldClicks += 1;
+        },
+      }),
+    };
+    const currentDialog = {
+      getClientRects: () => (currentVisible ? [{}] : []),
+      querySelector: (selector) =>
+        selector === ".t-dialog__cancel"
+          ? {
+              tagName: "BUTTON",
+              getClientRects: () => (currentVisible ? [{}] : []),
+              click: () => {
+                newClicks += 1;
+                setTimeout(() => {
+                  currentVisible = false;
+                  busy = false;
+                }, 150);
+              },
+            }
+          : null,
+    };
+    const button = {
+      disabled: false,
+      click() {
+        busy = true;
+        currentVisible = true;
+      },
+    };
+    const item = {
+      querySelector: (selector) => (selector === "code" ? { textContent: "test-project" } : button),
+    };
+    globalThis.document = {
+      querySelectorAll: (selector) =>
+        selector === ".t-dialog" ? (currentVisible ? [oldDialog, currentDialog] : [oldDialog]) : [],
+      querySelector(selector) {
+        if (selector === ".studio-project-browser-panel") return { querySelectorAll: () => [item] };
+        if (selector === '[aria-label="服务端工程版本"]') {
+          return {
+            querySelector: () => null,
+            querySelectorAll: () => (busy ? [{ textContent: "正在处理工程版本" }] : []),
+          };
+        }
+        return null;
+      },
+    };
+    try {
+      assert.deepEqual(await openProjectInPage("test-project", 2, "cancel"), {
+        confirmCount: 1,
+        intercepted: 0,
+        outcome: "cancel",
+      });
+      assert.equal(oldClicks, 0);
+      assert.equal(newClicks, 1);
+      assert.equal(currentVisible, false);
+      assert.equal(busy, false);
+    } finally {
+      if (originalDocument === undefined) delete globalThis.document;
+      else globalThis.document = originalDocument;
+    }
+  });
+
+  void it("开启自动保存仅确认本轮弹窗并通过外部点击关闭文件菜单", async () => {
+    const originalDocument = globalThis.document;
+    const originalButton = globalThis.HTMLButtonElement;
+    const originalMouseEvent = globalThis.MouseEvent;
+    let enabled = false;
+    let dialogVisible = false;
+    let oldClicks = 0;
+    let confirmClicks = 0;
+    let toggleClicks = 0;
+    let closeRequests = 0;
+    class TestButton {
+      textContent = "";
+      click() {
+        toggleClicks += 1;
+      }
+    }
+    class TestMouseEvent {
+      constructor(type, options) {
+        this.type = type;
+        this.bubbles = options.bubbles;
+      }
+    }
+    const trigger = new TestButton();
+    const toggle = {
+      textContent: "开启自动保存",
+      click() {
+        dialogVisible = true;
+      },
+    };
+    const oldDialog = {
+      getClientRects: () => [{}],
+      querySelector: () => ({
+        tagName: "BUTTON",
+        getClientRects: () => [{}],
+        click: () => {
+          oldClicks += 1;
+        },
+      }),
+    };
+    const currentDialog = {
+      getClientRects: () => (dialogVisible ? [{}] : []),
+      querySelector: (selector) =>
+        selector === ".t-dialog__confirm"
+          ? {
+              tagName: "BUTTON",
+              getClientRects: () => (dialogVisible ? [{}] : []),
+              click: () => {
+                confirmClicks += 1;
+                enabled = true;
+                setTimeout(() => {
+                  dialogVisible = false;
+                }, 150);
+              },
+            }
+          : null,
+    };
+    const menu = {
+      querySelector(selector) {
+        if (selector === "button.t-button") return trigger;
+        if (selector === ".studio-file-popover") return { getClientRects: () => [{}] };
+        if (selector === 'button[aria-pressed="true"]') return enabled ? toggle : null;
+        return null;
+      },
+      querySelectorAll: () => [toggle],
+    };
+    globalThis.HTMLButtonElement = TestButton;
+    globalThis.MouseEvent = TestMouseEvent;
+    globalThis.document = {
+      querySelector: (selector) => (selector === ".studio-file-menu" ? menu : null),
+      querySelectorAll: (selector) =>
+        selector === ".t-dialog" ? (dialogVisible ? [oldDialog, currentDialog] : [oldDialog]) : [],
+      body: {
+        dispatchEvent(event) {
+          if (event.type === "mousedown" && event.bubbles) closeRequests += 1;
+          return true;
+        },
+      },
+    };
+    try {
+      assert.equal(await enableAutoSaveInPage(), true);
+      assert.equal(enabled, true);
+      assert.equal(dialogVisible, false);
+      assert.equal(oldClicks, 0);
+      assert.equal(confirmClicks, 1);
+      assert.equal(toggleClicks, 0);
+      assert.equal(closeRequests, 1);
+    } finally {
+      if (originalDocument === undefined) delete globalThis.document;
+      else globalThis.document = originalDocument;
+      if (originalButton === undefined) delete globalThis.HTMLButtonElement;
+      else globalThis.HTMLButtonElement = originalButton;
+      if (originalMouseEvent === undefined) delete globalThis.MouseEvent;
+      else globalThis.MouseEvent = originalMouseEvent;
     }
   });
 

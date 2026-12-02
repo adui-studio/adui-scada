@@ -1,4 +1,6 @@
 import { Buffer } from "node:buffer";
+import { readFileSync } from "node:fs";
+import { resolveDockerBusinessMode } from "../database/docker-readonly-config.js";
 import { z } from "zod";
 
 const booleanFlag = z.enum(["true", "false"]);
@@ -12,6 +14,8 @@ export interface DisabledOidcConfig {
 
 export interface EnabledOidcConfig {
   readonly enabled: true;
+  /** 仅由受信容器业务装配或显式只读验收提供，不接受客户端指定。 */
+  readonly dockerKeycloakCa?: string;
   readonly issuer: URL;
   readonly clientId: string;
   readonly clientSecret: string;
@@ -73,6 +77,7 @@ export function resolveOidcStartupConfig(
     return Object.freeze({ enabled: false });
   }
 
+  const dockerBusiness = resolveDockerBusinessMode(env);
   const allowInsecureLoopback = parseFlag(
     env.SCADA_OIDC_ALLOW_INSECURE_LOOPBACK,
     "SCADA_OIDC_ALLOW_INSECURE_LOOPBACK",
@@ -135,8 +140,32 @@ export function resolveOidcStartupConfig(
     throw new Error("SCADA_OIDC_TRANSACTION_ENCRYPTION_KEY 必须是 32 字节 Base64URL 密钥");
   }
 
+  let dockerKeycloakCa: string | undefined;
+  if (dockerBusiness) {
+    if (
+      issuer.hostname !== "127.0.0.1" ||
+      issuer.href !== issuer.origin + "/realms/adui-scada" ||
+      clientId !== "adui-scada-bff" ||
+      webOrigins.length !== 2 ||
+      !webOrigins.includes(redirectUri.origin) ||
+      webOrigins.some((origin) => new URL(origin).hostname !== "127.0.0.1") ||
+      webOrigins.includes(issuer.origin)
+    ) {
+      throw new Error("Docker OIDC 仅允许固定本机 Realm、客户端及双端 HTTPS Origin");
+    }
+    try {
+      dockerKeycloakCa = readFileSync("/run/secrets/adui-scada-keycloak-ca.pem", "utf8");
+      if (!dockerKeycloakCa || Buffer.byteLength(dockerKeycloakCa) > 32 * 1024) {
+        throw new Error("Docker OIDC 公开根证书无效");
+      }
+    } catch {
+      throw new Error("Docker OIDC 公开根证书无法读取或无效");
+    }
+  }
+
   return {
     enabled: true,
+    ...(dockerKeycloakCa === undefined ? {} : { dockerKeycloakCa }),
     issuer,
     clientId,
     clientSecret,

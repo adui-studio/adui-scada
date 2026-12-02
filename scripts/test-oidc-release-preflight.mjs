@@ -1,16 +1,18 @@
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { loadEnvFile } from "node:process";
 import { setTimeout as pause } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import {
   executablePath,
+  findDockerStudioProject,
   identityInPage,
+  readDockerStudioHistory,
   startBrowser,
   waitForLogin,
 } from "./test-oidc-dual-cas.mjs";
-import { resolveProjectBrowserLab } from "./test-project-browser-oidc.mjs";
+import { requireBrowserTrust, resolveProjectBrowserLab } from "./test-project-browser-oidc.mjs";
 
 const ROOT_ENV = fileURLToPath(new URL("../.env", import.meta.url));
 const SAFE_FAILURES = new Set([
@@ -23,6 +25,58 @@ const SAFE_FAILURES = new Set([
   "真实发布预检专项双框架摘要不一致",
 ]);
 
+const DOCKER_READONLY_ERRORS = new Set([
+  "Docker 发布专项仅允许无附加参数的只读验收",
+  "Docker 发布专项必须保持可信 TLS 和非生产宿主环境",
+  "配置的 Node.js 本机根证书无法读取",
+  "请预先设置 NODE_EXTRA_CA_CERTS 或 NODE_USE_SYSTEM_CA=1，保持 TLS 校验",
+  "本机 Docker 业务端口与固定数据库边界不一致",
+  "Docker 双主体专项无法确认原四版专用工程",
+  "Docker 双主体专项原工程快照不一致",
+  "Docker 发布专项原四版工程历史发生变化",
+]);
+
+/** Docker 专项没有写入模式，不允许覆盖根配置或关闭 TLS 校验。 */
+export function requireDockerReleaseReadonlyMode(args, env) {
+  if (!Array.isArray(args) || args.length !== 1 || args[0] !== "--docker-business") {
+    throw new Error("Docker 发布专项仅允许无附加参数的只读验收");
+  }
+  if (env.NODE_ENV === "production" || env.NODE_TLS_REJECT_UNAUTHORIZED === "0") {
+    throw new Error("Docker 发布专项必须保持可信 TLS 和非生产宿主环境");
+  }
+  return true;
+}
+
+export function describeDockerReleaseReadonlyFailure(error) {
+  return error instanceof Error && DOCKER_READONLY_ERRORS.has(error.message) ? error.message : null;
+}
+
+/** 复用已验证的 Docker 宿主解析，只取公开 HTTPS Origin，不读取管理连接。 */
+export async function resolveReleaseReadonlyBrowser(args, envPath, requireLabMode) {
+  if (args[0] === "--docker-business") {
+    requireDockerReleaseReadonlyMode(args, process.env);
+    requireBrowserTrust(process.env);
+    const { readDockerBusinessHost } = await import("./docker-stack.mjs");
+    return {
+      dockerBusiness: true,
+      origins: readDockerBusinessHost(readFileSync(envPath, "utf8")).origins,
+    };
+  }
+  requireLabMode(args);
+  loadEnvFile(envPath);
+  return { dockerBusiness: false, origins: resolveProjectBrowserLab(process.env) };
+}
+
+/** 复用已通过真实双主体验收的唯一四版夹具识别及四份 SHA-256 验证。 */
+export async function captureDockerReleaseFixture(browser, origin) {
+  const projectId = await findDockerStudioProject(browser, origin);
+  return { projectId, hashes: await readDockerStudioHistory(browser, origin, projectId) };
+}
+
+export function requireDockerReleaseFixtureUnchanged(before, after) {
+  assert.deepEqual(after, before, new Error("Docker 发布专项原四版工程历史发生变化"));
+}
+
 /** 本专项没有任何写入模式，不允许后续参数扩大访问边界。 */
 export function requireReadonlyReleasePreflightMode(args) {
   if (!Array.isArray(args) || args.length !== 0) {
@@ -32,6 +86,8 @@ export function requireReadonlyReleasePreflightMode(args) {
 }
 
 export function describeReleasePreflightFailure(error) {
+  const dockerFailure = describeDockerReleaseReadonlyFailure(error);
+  if (dockerFailure) return dockerFailure;
   if (error instanceof Error && SAFE_FAILURES.has(error.message)) return error.message;
   if (error?.pageDiagnostic === "页面脚本断言异常") {
     return "真实发布预检专项浏览器只读契约不符合预期";
@@ -44,15 +100,20 @@ export function describeReleasePreflightFailure(error) {
  * 只以浏览器现有 BFF Cookie 发 GET，绝不读取 Cookie、CSRF 或工程文档正文。
  * 不依赖 Node 模块作用域变量，返回给 Node 的仅是脱敏版本摘要。
  */
-export async function readReleasePreflightInPage(expectedOrigin, runtime = globalThis) {
-  if (runtime.location.origin !== expectedOrigin) {
+export async function readReleasePreflightInPage(
+  expectedOrigin,
+  runtime = globalThis,
+  targetProjectId = null,
+) {
+  const page = runtime ?? globalThis;
+  if (page.location.origin !== expectedOrigin) {
     throw new Error("发布预检请求不是当前可信 Origin");
   }
 
   const request = async (path) => {
     let response;
     try {
-      response = await runtime.fetch(path, {
+      response = await page.fetch(path, {
         method: "GET",
         mode: "same-origin",
         credentials: "same-origin",
@@ -88,7 +149,23 @@ export async function readReleasePreflightInPage(expectedOrigin, runtime = globa
     throw new Error("发布预检没有可检查的授权工程");
   }
 
-  for (const project of projects) {
+  let candidates = projects;
+  if (targetProjectId !== null) {
+    if (
+      typeof targetProjectId !== "string" ||
+      !/^b34-oidc-cas-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(
+        targetProjectId,
+      )
+    ) {
+      throw new Error("发布预检专用工程标识不合法");
+    }
+    candidates = projects.filter((project) => project?.projectId === targetProjectId);
+    if (candidates.length !== 1 || candidates[0].headRevision !== 4) {
+      throw new Error("发布预检无法确认原四版专用工程");
+    }
+  }
+
+  for (const project of candidates) {
     const projectId = project?.projectId;
     const revision = project?.headRevision;
     if (
@@ -196,12 +273,14 @@ async function waitForIdentity(session, origin) {
 }
 
 async function run() {
-  requireReadonlyReleasePreflightMode(process.argv.slice(2));
   if (!existsSync(ROOT_ENV)) {
     throw new Error("真实发布预检专项只允许本机可信 OIDC Lab");
   }
-  loadEnvFile(ROOT_ENV);
-  const origins = resolveProjectBrowserLab(process.env);
+  const { dockerBusiness, origins } = await resolveReleaseReadonlyBrowser(
+    process.argv.slice(2),
+    ROOT_ENV,
+    requireReadonlyReleasePreflightMode,
+  );
   const executable = executablePath();
   if (!executable) throw new Error("真实发布预检专项缺少本机 Chrome/Edge");
   for (const origin of origins) {
@@ -214,6 +293,7 @@ async function run() {
   const browser = await startBrowser(executable);
   try {
     const principal = await waitForLogin(browser, origins[0], "发布预检");
+    const fixture = dockerBusiness ? await captureDockerReleaseFixture(browser, origins[0]) : null;
     let baseline;
     for (const [index, origin] of origins.entries()) {
       const name = index === 0 ? "React" : "Vue";
@@ -226,9 +306,27 @@ async function run() {
             : "真实发布预检专项 Vue 会话未通过验证",
         );
       }
-      assert.deepEqual(current, principal, "两个 HTTPS Origin 必须是同一可信主体");
+      assert.deepEqual(current, principal, new Error("真实发布预检专项双框架摘要不一致"));
       process.stdout.write(name + "：正在只读验证工程版本与服务端发布预检报告。\n");
-      const result = await browser.evaluate(readReleasePreflightInPage, origin);
+      const result = fixture
+        ? await browser.evaluate(readReleasePreflightInPage, origin, null, fixture.projectId)
+        : await browser.evaluate(readReleasePreflightInPage, origin);
+      if (fixture) {
+        assert.equal(
+          result.contentHash,
+          fixture.hashes[3],
+          new Error("Docker 发布专项原四版工程历史发生变化"),
+        );
+        requireDockerReleaseFixtureUnchanged(
+          fixture,
+          await captureDockerReleaseFixture(browser, origin),
+        );
+        assert.deepEqual(
+          await browser.evaluate(identityInPage, origin),
+          principal,
+          new Error("真实发布预检专项双框架摘要不一致"),
+        );
+      }
       if (baseline) {
         if (
           result.projectId !== baseline.projectId ||
@@ -244,6 +342,7 @@ async function run() {
       }
       process.stdout.write(name + "：版本、内容摘要、400/409 拒绝与无缓存报告通过。\n");
     }
+    if (fixture) process.stdout.write("Docker 原四版专用工程历史及最新修订保持不变。\n");
     process.stdout.write(
       "真实 Keycloak 双 HTTPS Origin 服务端发布只读预检通过；未创建或修改工程、ACL、发布记录及工业设备。\n",
     );

@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
-import { loadEnvFile } from "node:process";
 import { setTimeout as pause } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import {
@@ -16,7 +15,6 @@ import {
   inspectStudioState,
   openProjectInPage,
   pageStateInPage,
-  resolveProjectBrowserLab,
   waitForStudioActionIdleInPage,
 } from "./test-project-browser-oidc.mjs";
 import {
@@ -29,8 +27,11 @@ import {
   readStudioDocumentHashInPage,
 } from "./test-oidc-studio-multitab.mjs";
 import {
+  captureDockerReleaseFixture,
+  describeDockerReleaseReadonlyFailure,
   readReleasePreflightInPage,
-  requireReadonlyReleasePreflightMode,
+  requireDockerReleaseFixtureUnchanged,
+  resolveReleaseReadonlyBrowser,
 } from "./test-oidc-release-preflight.mjs";
 
 const ROOT_ENV = fileURLToPath(new URL("../.env", import.meta.url));
@@ -57,6 +58,8 @@ export function requireReadonlyStudioPreflightMode(args) {
 
 /** 只公开固定中文诊断，不输出浏览器异常堆栈、Token 或工程正文。 */
 export function describeStudioPreflightFailure(error) {
+  const dockerFailure = describeDockerReleaseReadonlyFailure(error);
+  if (dockerFailure) return dockerFailure;
   if (error instanceof Error && SAFE_FAILURES.has(error.message)) return error.message;
   if (error?.pageDiagnostic) return "真实 Studio 发布预检浏览器页面操作失败，内部诊断已脱敏";
   return "真实 Studio 发布预检专项未通过，内部信息已脱敏";
@@ -221,7 +224,8 @@ export async function clickStudioPreflightInPage(runtime = globalThis) {
     if (panel?.getClientRects().length) break;
     await new Promise((resolve) => setTimeout(resolve, 50));
   }
-  const button = [...(panel?.querySelectorAll("button") ?? [])].find(
+  if (!panel?.getClientRects().length) throw new Error("真实 Studio 发布预检按钮不可用");
+  const button = [...panel.querySelectorAll("button")].find(
     (item) => item.textContent.trim() === "检查服务端已保存版本",
   );
   if (!button || button.disabled) throw new Error("真实 Studio 发布预检按钮不可用");
@@ -395,7 +399,7 @@ async function clickAndRead(session, origin, selected, status = null) {
   return result.ui;
 }
 
-async function verifyOrigin(session, origin, name, principal, selected) {
+async function verifyOrigin(session, origin, name, principal, selected, fixture) {
   await session.send("Page.navigate", { url: origin + "/" });
   const identity = await waitFor(
     () => session.evaluate(identityInPage, origin),
@@ -408,7 +412,7 @@ async function verifyOrigin(session, origin, name, principal, selected) {
   await openAuthorizedProject(session, selected);
   const initial = await getProtectedState(session);
   const defaultUi = await session.evaluate(studioPreflightUiStateInPage);
-  assert.equal(defaultUi?.revision, null, "未点击时不能显示旧服务端预检结果");
+  assert.equal(defaultUi?.revision ?? null, null, "未点击时不能显示旧服务端预检结果");
   process.stdout.write(name + "：正在点击服务端已保存版本只读预检按钮。\n");
   const checked = await clickAndRead(session, origin, selected);
   if (!checked.sameContent || !checked.notPublished) {
@@ -515,13 +519,28 @@ async function verifyOrigin(session, origin, name, principal, selected) {
     ),
     true,
   );
-  const current = await session.evaluate(readReleasePreflightInPage, origin);
+  const current = fixture
+    ? await session.evaluate(readReleasePreflightInPage, origin, null, fixture.projectId)
+    : await session.evaluate(readReleasePreflightInPage, origin);
   if (
     current.projectId !== selected.projectId ||
     current.revision !== selected.revision ||
-    current.contentHash !== selected.contentHash
+    current.contentHash !== selected.contentHash ||
+    current.passed !== selected.passed ||
+    current.issueCount !== selected.issueCount
   ) {
     throw new Error("真实 Studio 发布预检报告与服务端当前版本不一致");
+  }
+  if (fixture) {
+    requireDockerReleaseFixtureUnchanged(
+      fixture,
+      await captureDockerReleaseFixture(session, origin),
+    );
+    assert.deepEqual(
+      await session.evaluate(identityInPage, origin),
+      principal,
+      new Error("真实 Studio 发布预检 React/Vue 可信身份不一致"),
+    );
   }
   const guard = await session.evaluate(studioPreflightGuardStateInPage);
   assert.equal(guard.blockedWrites, 0);
@@ -529,11 +548,12 @@ async function verifyOrigin(session, origin, name, principal, selected) {
 }
 
 async function run() {
-  requireReadonlyStudioPreflightMode(process.argv.slice(2));
-  requireReadonlyReleasePreflightMode([]);
   if (!existsSync(ROOT_ENV)) throw new Error("真实 Studio 发布预检要求本机可信 OIDC Lab");
-  loadEnvFile(ROOT_ENV);
-  const origins = resolveProjectBrowserLab(process.env);
+  const { dockerBusiness, origins } = await resolveReleaseReadonlyBrowser(
+    process.argv.slice(2),
+    ROOT_ENV,
+    requireReadonlyStudioPreflightMode,
+  );
   const executable = executablePath();
   if (!executable) throw new Error("真实 Studio 发布预检缺少本机 Chrome/Edge");
   for (const origin of origins) {
@@ -545,7 +565,17 @@ async function run() {
   const browser = await startBrowser(executable);
   try {
     const principal = await waitForLogin(browser, origins[0], "Studio 发布预检");
-    const selected = await browser.evaluate(readReleasePreflightInPage, origins[0]);
+    const fixture = dockerBusiness ? await captureDockerReleaseFixture(browser, origins[0]) : null;
+    const selected = fixture
+      ? await browser.evaluate(readReleasePreflightInPage, origins[0], null, fixture.projectId)
+      : await browser.evaluate(readReleasePreflightInPage, origins[0]);
+    if (fixture) {
+      assert.equal(
+        selected.contentHash,
+        fixture.hashes[3],
+        new Error("Docker 发布专项原四版工程历史发生变化"),
+      );
+    }
     await browser.send("Page.addScriptToEvaluateOnNewDocument", {
       source:
         "(" +
@@ -555,8 +585,16 @@ async function run() {
         ");",
     });
     for (const [index, origin] of origins.entries()) {
-      await verifyOrigin(browser, origin, index === 0 ? "React" : "Vue", principal, selected);
+      await verifyOrigin(
+        browser,
+        origin,
+        index === 0 ? "React" : "Vue",
+        principal,
+        selected,
+        fixture,
+      );
     }
+    if (fixture) process.stdout.write("Docker 原四版专用工程历史及最新修订保持不变。\n");
     process.stdout.write(
       "真实 Keycloak 双框架 Studio 服务端预检按钮专项通过；请求仅 GET，未写入工程、ACL、发布记录或工业设备。\n",
     );

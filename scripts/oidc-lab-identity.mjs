@@ -1,5 +1,5 @@
 import { createRequire } from "node:module";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { loadEnvFile } from "node:process";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -9,7 +9,7 @@ const ROOT_ENV = fileURLToPath(new URL("../.env", import.meta.url));
 const SERVER_PACKAGE = fileURLToPath(new URL("../apps/server/package.json", import.meta.url));
 const LAB_DATABASE = "adui_scada";
 const LAB_DATABASE_USER = "adui_scada";
-const REQUIRED_MIGRATION = "20261114000000_oidc_identity_transactions";
+import { freshStorageHash } from "./prisma8-fresh-install.mjs";
 const ID_PATTERN = /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/;
 const KEYCLOAK_UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SAFE_ERRORS = new Set([
@@ -22,11 +22,13 @@ const SAFE_ERRORS = new Set([
   "身份绑定工具仅允许可信非生产回环 OIDC Lab",
   "本机 SCADA 数据库连接配置与实际隔离目标不一致",
   "Keycloak Issuer 与本机受控 Realm 不一致",
-  "隔离数据库缺少已完成的 OIDC 身份迁移",
+  "本机业务库未通过 Prisma 8 原生存储标记验证",
   "外部 Keycloak 主体已绑定其他本地身份，拒绝覆盖",
   "本地主体已停用，拒绝重新激活",
   "本地主体已有其他外部身份，拒绝追加绑定",
   "本地主体已有工程 ACL，拒绝隐式关联授权",
+  "本机 Docker 身份绑定与已准备的独立业务库不一致",
+  "本机 Docker 业务端口与固定数据库边界不一致",
 ]);
 
 /** 默认仅读取现有绑定，只有双重显式确认才能新增本机测试身份。 */
@@ -137,12 +139,20 @@ export function resolveLabIdentityTarget(env) {
 export async function reconcileLabIdentity(client, target, binding) {
   await client.query("BEGIN ISOLATION LEVEL SERIALIZABLE");
   try {
-    const migration = await client.query(
-      'SELECT 1 FROM public."_prisma_migrations" WHERE migration_name = $1 AND finished_at IS NOT NULL AND rolled_back_at IS NULL LIMIT 1',
-      [REQUIRED_MIGRATION],
+    const marker = await client.query(
+      "SELECT 1 FROM prisma_contract.marker WHERE space = 'app' AND core_hash::text = $1 " +
+        "AND current_database() = 'adui_scada' AND current_user = 'adui_scada' " +
+        "AND session_user = 'adui_scada' AND current_setting('server_version_num')::integer BETWEEN 190000 AND 199999 " +
+        "AND NOT pg_is_in_recovery()" +
+        (target.expectedSystemIdentifier === undefined
+          ? ""
+          : " AND (SELECT system_identifier::text FROM pg_catalog.pg_control_system()) = $2"),
+      target.expectedSystemIdentifier === undefined
+        ? [freshStorageHash]
+        : [freshStorageHash, target.expectedSystemIdentifier],
     );
-    if (migration.rows.length !== 1) {
-      throw new Error("隔离数据库缺少已完成的 OIDC 身份迁移");
+    if (marker.rows.length !== 1) {
+      throw new Error("本机业务库未通过 Prisma 8 原生存储标记验证");
     }
 
     const external = await client.query(
@@ -213,6 +223,10 @@ export async function reconcileLabIdentity(client, target, binding) {
 export async function runLabIdentityBinding(env, args, Client) {
   const binding = parseLabIdentityArgs(args);
   const target = resolveLabIdentityTarget(env);
+  return runIdentityBinding(target, binding, Client);
+}
+
+async function runIdentityBinding(target, binding, Client) {
   const client = new Client({
     connectionString: target.connectionString,
     connectionTimeoutMillis: 5000,
@@ -235,10 +249,18 @@ export function describeLabIdentityFailure(error) {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
     if (!existsSync(ROOT_ENV)) throw new Error("身份绑定工具仅允许可信非生产回环 OIDC Lab");
-    loadEnvFile(ROOT_ENV);
+    const args = process.argv.slice(2);
     const serverRequire = createRequire(SERVER_PACKAGE);
     const { Client } = serverRequire("pg");
-    console.log(await runLabIdentityBinding(process.env, process.argv.slice(2), Client));
+    if (args[0] === "--docker-business") {
+      const binding = parseLabIdentityArgs(args.slice(1));
+      const { readDockerBusinessIdentityTarget } = await import("./docker-stack.mjs");
+      const target = readDockerBusinessIdentityTarget(readFileSync(ROOT_ENV, "utf8"));
+      console.log(await runIdentityBinding(target, binding, Client));
+    } else {
+      loadEnvFile(ROOT_ENV);
+      console.log(await runLabIdentityBinding(process.env, args, Client));
+    }
   } catch (error) {
     console.error("OIDC Lab 身份绑定失败：" + describeLabIdentityFailure(error));
     process.exitCode = 1;

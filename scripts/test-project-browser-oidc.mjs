@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -8,12 +9,35 @@ import { setTimeout as pause } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { resolveReadonlyProbeOrigins } from "./verify-oidc-https-readonly.mjs";
 import { resolveLabIdentityTarget } from "./oidc-lab-identity.mjs";
+import {
+  resolveDockerBusinessBrowserMode,
+  requireBusinessStudioFixture,
+  requireBusinessStudioSnapshot,
+  requireBusinessStudioStart,
+  readBusinessStudioSnapshotInPage,
+  installBusinessStudioSaveGuardInPage,
+  armBusinessStudioSaveInPage,
+  businessStudioSaveStateInPage,
+  businessStudioUiStateInPage,
+  addBusinessStudioSymbolInPage,
+  clickBusinessStudioSaveInPage,
+  requireBusinessStudioSaved,
+} from "./docker-business-studio-save.mjs";
 
 const ROOT_ENV = fileURLToPath(new URL("../.env", import.meta.url));
 const LOOPBACK = "127.0.0.1";
 
 const SAFE_PAGE_ERRORS = new Set([
   "未找到工程管理入口",
+  "真实 Studio 保存：快照读取目标不合法",
+  "真实 Studio 保存：快照读取失败",
+  "真实 Studio 保存：写入守卫未就绪",
+  "真实 Studio 保存：图元操作不合法",
+  "真实 Studio 保存：图元库入口不可用",
+  "真实 Studio 保存：新增图元未完成",
+  "真实 Studio 保存：服务端菜单不可用",
+  "真实 Studio 保存：保存按钮不可用",
+  "未找到工程管理 TDesign 按钮",
   "未找到本地草稿保存按钮",
   "没有找到草稿操作菜单",
   "自动保存不是关闭状态",
@@ -31,6 +55,10 @@ const SAFE_PAGE_ERRORS = new Set([
   "服务器工程载入阶段返回受控错误（确认前）",
   "服务器工程载入阶段返回受控错误（确认后）",
   "工程安全载入流程超时",
+  "工程画布快照缺失或辅助网格重复",
+  "工程打开弹层未就绪",
+  "文件草稿触发器不可用",
+  "文件草稿弹层展开超时",
   "权限拒绝模拟参数不合法",
   "权限拒绝模拟操作按钮不可用",
   "标签页恢复测试要求浏览器页面处于可见状态",
@@ -55,7 +83,30 @@ const PAGE_ERROR_TYPES = new Map([
   ["Error", "页面脚本断言异常"],
 ]);
 
+const SAFE_PROJECT_BROWSER_FIRST_PAGE =
+  /^(?:React|Vue) 工程管理首页：(?:列表返回错误|工程标识或顺序不一致|修订号不一致|页码不正确|上一页未禁用)$/;
+
+const SAFE_STUDIO_LOAD_FAILURE =
+  /^(?:React|Vue) (?:取消载入|模拟远端水位冲突|确认后版本变化|确认载入)：(?:确认结果不一致|操作未结束|画布发生变化|草稿记录发生变化|自动保存状态异常|CAS 基线异常|当前工程关联异常)$/;
+
+const SAFE_BUSINESS_STUDIO_FAILURE =
+  /^(?:React|Vue) 真实 Studio 保存：(?:页面未就绪|会话未就绪|组态入口不可用|工程载入结果异常|CAS 或画布状态未就绪|新增图元失败|写入守卫未就绪|保存按钮不可用|写入结果未就绪|工程写入被守卫拒绝|真实响应未通过|保存后 CAS 未就绪|出现额外工程写入)$/;
+const SAFE_BUSINESS_STUDIO_GUARD =
+  /^(?:React|Vue) 真实 Studio 保存：工程写入被守卫拒绝（(?:请求边界不匹配|身份或 CAS 不匹配|图元数量不匹配|新增图元不匹配|原工程内容发生变化|请求结构无法解析)）$/;
+const SAFE_BUSINESS_STUDIO_HTTP = /^(?:React|Vue) 真实 Studio 保存：服务端 HTTP [1-5][0-9]{2}$/;
 const SAFE_FAILURES = new Set([
+  "真实 Studio 保存：无法确认唯一专用工程",
+  "真实 Studio 保存：无法确认唯一两版专用工程",
+  "真实 Studio 保存：原两版不是预期空白夹具",
+  "真实 Studio 保存：快照或摘要不一致",
+  "真实 Studio 保存：真实响应与持久化快照不一致",
+  "真实 Studio 保存：既有历史快照发生变化",
+  "Docker 业务浏览器仅支持只读或明确确认的一份专用工程往返",
+  "本机 Docker 业务端口与固定数据库边界不一致",
+  "Vue 专用工程追加失败",
+  "Vue 专用工程修订号异常",
+  "React 首版回读发生变化",
+  "React 与 Vue 第二版摘要不一致",
   "工程浏览器测试仅允许本机 Keycloak 隔离 Realm",
   "工程浏览器测试必须明确使用本机隔离数据库",
   "工程浏览器测试拒绝非本机隔离数据库目标",
@@ -117,6 +168,11 @@ export function describeProjectBrowserFailure(error) {
   }
   if (
     SAFE_FAILURES.has(message) ||
+    SAFE_PROJECT_BROWSER_FIRST_PAGE.test(message) ||
+    SAFE_BUSINESS_STUDIO_FAILURE.test(message) ||
+    SAFE_BUSINESS_STUDIO_GUARD.test(message) ||
+    SAFE_BUSINESS_STUDIO_HTTP.test(message) ||
+    SAFE_STUDIO_LOAD_FAILURE.test(message) ||
     SAFE_SAVE_TIMING_TIMEOUT.test(message) ||
     SAFE_SAVE_BASELINE_MISMATCH.test(message)
   ) {
@@ -175,13 +231,17 @@ export function resolveProjectBrowserLab(env) {
   ) {
     throw new Error("工程浏览器测试拒绝非本机隔离数据库目标");
   }
+  requireBrowserTrust(env);
+  return origins;
+}
+
+export function requireBrowserTrust(env) {
   if (env.NODE_EXTRA_CA_CERTS !== undefined && !existsSync(env.NODE_EXTRA_CA_CERTS)) {
     throw new Error("配置的 Node.js 本机根证书无法读取");
   }
   if (!env.NODE_EXTRA_CA_CERTS && env.NODE_USE_SYSTEM_CA !== "1") {
     throw new Error("请预先设置 NODE_EXTRA_CA_CERTS 或 NODE_USE_SYSTEM_CA=1，保持 TLS 校验");
   }
-  return origins;
 }
 
 function browserExecutable() {
@@ -364,7 +424,7 @@ export function pageStateInPage() {
     nextEnabled: buttons[1] ? !buttons[1].disabled : false,
     pageNumber: Number(
       panel
-        .querySelector(".studio-project-browser-pagination span")
+        .querySelector('.studio-project-browser-pagination > span[role="status"]')
         ?.textContent?.match(/第\s*(\d+)\s*页/)?.[1],
     ),
   };
@@ -410,9 +470,20 @@ async function readBrowserDraftsInPage() {
 }
 
 /** 此函数在浏览器的独立执行上下文中运行，不得引用 Node 模块作用域的 helper。 */
-function stateInPage() {
+export function stateInPage() {
+  const source = document.querySelector(".studio-svg");
+  if (!source) throw new Error("工程画布快照缺失或辅助网格重复");
+  const canvas = source.cloneNode(true);
+  const viewportGrids = [...canvas.children].filter(
+    (node) => node.localName === "rect" && node.getAttribute("fill") === "url(#scada-studio-grid)",
+  );
+  if (viewportGrids.length > 1) throw new Error("工程画布快照缺失或辅助网格重复");
+  // 仅规范化随视口变化的辅助网格几何，网格存在性和其他 SVG 内容仍严格比较。
+  for (const attribute of ["x", "y", "width", "height"]) {
+    viewportGrids[0]?.removeAttribute(attribute);
+  }
   return {
-    canvas: document.querySelector(".studio-svg")?.innerHTML ?? "",
+    canvas: canvas.innerHTML,
     server: document.querySelector('[aria-label="服务端工程版本"]')?.textContent ?? "",
     autoSave: document.querySelector('.studio-file-menu button[aria-pressed="true"]') !== null,
   };
@@ -458,19 +529,33 @@ export async function enableAutoSaveInPage() {
     (item) => item.textContent.trim() === "开启自动保存",
   );
   if (!button) throw new Error("自动保存不是关闭状态");
+  const previousDialogs = new Set(document.querySelectorAll(".t-dialog"));
+  let confirmed = false;
   try {
     button.click();
     for (let retry = 0; retry < 120; retry += 1) {
-      const confirm = document.querySelector(".t-dialog .t-dialog__confirm");
-      if (confirm instanceof HTMLButtonElement && confirm.getClientRects().length) {
+      const dialogs = [...document.querySelectorAll(".t-dialog")].filter(
+        (dialog) => !previousDialogs.has(dialog),
+      );
+      const confirm = dialogs
+        .map((dialog) => dialog.querySelector(".t-dialog__confirm"))
+        .find((choice) => choice?.tagName === "BUTTON" && choice.getClientRects().length);
+      if (!confirmed && confirm) {
+        confirmed = true;
         confirm.click();
       }
-      if (menu.querySelector('button[aria-pressed="true"]')) return true;
+      if (
+        menu.querySelector('button[aria-pressed="true"]') &&
+        !dialogs.some((dialog) => dialog.getClientRects().length)
+      ) {
+        return true;
+      }
       await new Promise((done) => setTimeout(done, 100));
     }
     return false;
   } finally {
-    if (menu.querySelector(".studio-file-popover")?.getClientRects().length) trigger.click();
+    // 外部点击只请求关闭，避免退出动画期间再次切换触发器而重开弹层。
+    document.body.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
   }
 }
 
@@ -1100,16 +1185,19 @@ export async function openProjectInPage(projectId, headRevision, mode) {
       trigger.click();
     }
     const opened = Date.now();
+    let ready = false;
     while (Date.now() - opened < 12000) {
       const panel = browserMenu.querySelector(".studio-project-browser-panel");
       const row = [...(panel?.querySelectorAll(".studio-project-browser-item") ?? [])].find(
         (node) => node.querySelector("code")?.textContent?.trim() === projectId,
       );
       if (panel?.getClientRects().length && row?.querySelector("button")?.disabled === false) {
+        ready = true;
         break;
       }
       await new Promise((done) => setTimeout(done, 100));
     }
+    if (!ready) throw new Error("工程打开弹层未就绪");
   }
   const panel = document.querySelector(".studio-project-browser-panel");
   const item = [...(panel?.querySelectorAll(".studio-project-browser-item") || [])].find(
@@ -1126,19 +1214,21 @@ export async function openProjectInPage(projectId, headRevision, mode) {
   if (!["cancel", "conflict", "confirm", "confirm-drift"].includes(mode)) {
     throw new Error("工程安全载入流程模式不合法");
   }
+  // 当前脚本可能刚操作过自动保存或上一轮载入弹窗，拒绝点击其退出动画节点。
+  const previousDialogs = new Set(document.querySelectorAll(".t-dialog"));
   if (mode === "conflict") globalThis.__aduiTestProjectRevisionFault = fault;
   try {
     button.click();
     const until = Date.now() + 20000;
     while (Date.now() < until) {
-      const dialogChoice = document.querySelector(
-        mode === "cancel" ? ".t-dialog .t-dialog__cancel" : ".t-dialog .t-dialog__confirm",
+      const dialogs = [...document.querySelectorAll(".t-dialog")].filter(
+        (dialog) => !previousDialogs.has(dialog),
       );
-      if (
-        !confirmCount &&
-        dialogChoice?.tagName === "BUTTON" &&
-        dialogChoice.getClientRects().length
-      ) {
+      const selector = mode === "cancel" ? ".t-dialog__cancel" : ".t-dialog__confirm";
+      const dialogChoice = dialogs
+        .map((dialog) => dialog.querySelector(selector))
+        .find((choice) => choice?.tagName === "BUTTON" && choice.getClientRects().length);
+      if (!confirmCount && dialogChoice) {
         confirmCount += 1;
         if (mode === "confirm-drift") globalThis.__aduiTestProjectRevisionFault = fault;
         dialogChoice.click();
@@ -1162,7 +1252,12 @@ export async function openProjectInPage(projectId, headRevision, mode) {
       ) {
         return { confirmCount, intercepted: fault.calls, outcome: "confirm-drift" };
       }
-      if (mode === "cancel" && confirmCount > 0) {
+      if (
+        mode === "cancel" &&
+        confirmCount > 0 &&
+        !busy &&
+        !dialogs.some((dialog) => dialog.getClientRects().length)
+      ) {
         return { confirmCount, intercepted: fault.calls, outcome: "cancel" };
       }
       if (mode === "confirm" && confirmCount > 0 && notice.includes("CAS 基线已建立")) {
@@ -1204,6 +1299,23 @@ export async function openProjectInPage(projectId, headRevision, mode) {
   } finally {
     delete globalThis.__aduiTestProjectRevisionFault;
   }
+}
+
+/** 传入固定 Error 对象，避免 Node 断言自动附加实际值和预期值。 */
+export function requireProjectBrowserFirstPage(first, initial, name) {
+  assert.equal(first.error, false, new Error(name + " 工程管理首页：列表返回错误"));
+  assert.deepEqual(
+    first.ids,
+    initial.map((project) => project.projectId),
+    new Error(name + " 工程管理首页：工程标识或顺序不一致"),
+  );
+  assert.deepEqual(
+    first.revisions,
+    initial.map((project) => project.headRevision),
+    new Error(name + " 工程管理首页：修订号不一致"),
+  );
+  assert.equal(first.pageNumber, 1, new Error(name + " 工程管理首页：页码不正确"));
+  assert.equal(first.prevEnabled, false, new Error(name + " 工程管理首页：上一页未禁用"));
 }
 
 export function clickBrowserControlInPage(kind) {
@@ -1363,6 +1475,23 @@ export async function prepareAuthorizedMultiPageInPage(expectedOrigin, runtime =
   return { before: original.length, created: needed, after: original.length + needed };
 }
 
+/** 取消和冲突须保留画布，确认载入须暂停自动保存；所有场景均保护草稿整记录。 */
+export function requireStudioLoadProtection(before, after, name, phase) {
+  if (phase !== "确认载入") {
+    assert.equal(after.canvas, before.canvas, new Error(name + " " + phase + "：画布发生变化"));
+  }
+  assert.deepEqual(
+    after.drafts,
+    before.drafts,
+    new Error(name + " " + phase + "：草稿记录发生变化"),
+  );
+  assert.equal(
+    after.autoSave,
+    phase !== "确认载入",
+    new Error(name + " " + phase + "：自动保存状态异常"),
+  );
+}
+
 async function verifyStudio(session, origin, name, requireMultiPage) {
   const report = (phase) => process.stdout.write(name + "：正在验证" + phase + "\n");
   report("首页加载与组态入口");
@@ -1398,17 +1527,7 @@ async function verifyStudio(session, origin, name, requireMultiPage) {
       ? state
       : null;
   }, name + " 工程管理列表");
-  assert.equal(first.error, false, name + " 工程管理返回错误");
-  assert.deepEqual(
-    first.ids,
-    initial.map((p) => p.projectId),
-  );
-  assert.deepEqual(
-    first.revisions,
-    initial.map((p) => p.headRevision),
-  );
-  assert.equal(first.pageNumber, 1);
-  assert.equal(first.prevEnabled, false);
+  requireProjectBrowserFirstPage(first, initial, name);
   report("授权工程分页");
   let paginated = false;
   if (first.nextEnabled) {
@@ -1449,12 +1568,18 @@ async function verifyStudio(session, origin, name, requireMultiPage) {
     selected.headRevision,
     "cancel",
   );
-  assert.deepEqual(canceled, { confirmCount: 1, intercepted: 0, outcome: "cancel" });
-  assert.equal(await session.evaluate(waitForStudioActionIdleInPage), true);
+  assert.deepEqual(
+    canceled,
+    { confirmCount: 1, intercepted: 0, outcome: "cancel" },
+    new Error(name + " 取消载入：确认结果不一致"),
+  );
+  assert.equal(
+    await session.evaluate(waitForStudioActionIdleInPage),
+    true,
+    new Error(name + " 取消载入：操作未结束"),
+  );
   const afterCancel = await inspectStudioState(session);
-  assert.equal(afterCancel.canvas, baseline.canvas, name + " 取消载入改变了画布");
-  assert.deepEqual(afterCancel.drafts, baseline.drafts, name + " 取消载入修改了 IndexedDB 草稿");
-  assert.equal(afterCancel.autoSave, true, name + " 取消载入停止了自动保存");
+  requireStudioLoadProtection(baseline, afterCancel, name, "取消载入");
 
   report("模拟远端修订水位冲突");
   const conflict = await session.evaluate(
@@ -1463,12 +1588,18 @@ async function verifyStudio(session, origin, name, requireMultiPage) {
     selected.headRevision,
     "conflict",
   );
-  assert.deepEqual(conflict, { confirmCount: 0, intercepted: 1, outcome: "conflict" });
-  assert.equal(await session.evaluate(waitForStudioActionIdleInPage), true);
+  assert.deepEqual(
+    conflict,
+    { confirmCount: 0, intercepted: 1, outcome: "conflict" },
+    new Error(name + " 模拟远端水位冲突：确认结果不一致"),
+  );
+  assert.equal(
+    await session.evaluate(waitForStudioActionIdleInPage),
+    true,
+    new Error(name + " 模拟远端水位冲突：操作未结束"),
+  );
   const afterConflict = await inspectStudioState(session);
-  assert.equal(afterConflict.canvas, baseline.canvas, name + " 模拟远端水位冲突改变了画布");
-  assert.deepEqual(afterConflict.drafts, baseline.drafts, name + " 模拟远端水位冲突修改了草稿");
-  assert.equal(afterConflict.autoSave, true, name + " 模拟远端水位冲突停止了自动保存");
+  requireStudioLoadProtection(baseline, afterConflict, name, "模拟远端水位冲突");
 
   report("模拟确认框之后远端追加版本并阻断载入");
   const confirmedDrift = await session.evaluate(
@@ -1477,17 +1608,22 @@ async function verifyStudio(session, origin, name, requireMultiPage) {
     selected.headRevision,
     "confirm-drift",
   );
-  assert.deepEqual(confirmedDrift, {
-    confirmCount: 1,
-    intercepted: 1,
-    outcome: "confirm-drift",
-  });
-  assert.equal(await session.evaluate(waitForStudioActionIdleInPage), true);
+  assert.deepEqual(
+    confirmedDrift,
+    { confirmCount: 1, intercepted: 1, outcome: "confirm-drift" },
+    new Error(name + " 确认后版本变化：确认结果不一致"),
+  );
+  assert.equal(
+    await session.evaluate(waitForStudioActionIdleInPage),
+    true,
+    new Error(name + " 确认后版本变化：操作未结束"),
+  );
   const afterConfirmedDrift = await inspectStudioState(session);
-  assert.equal(afterConfirmedDrift.canvas, baseline.canvas, name + " 确认后版本变化修改了画布");
-  assert.deepEqual(afterConfirmedDrift.drafts, baseline.drafts, name + " 确认后版本变化修改了草稿");
-  assert.equal(afterConfirmedDrift.autoSave, true, name + " 确认后版本变化暂停了自动保存");
-  assert.ok(afterConfirmedDrift.server.includes("CAS 基线：未建立"));
+  requireStudioLoadProtection(baseline, afterConfirmedDrift, name, "确认后版本变化");
+  assert.ok(
+    afterConfirmedDrift.server.includes("CAS 基线：未建立"),
+    new Error(name + " 确认后版本变化：CAS 基线异常"),
+  );
 
   report("确认载入与 CAS 基线");
   const opened = await session.evaluate(
@@ -1496,13 +1632,26 @@ async function verifyStudio(session, origin, name, requireMultiPage) {
     selected.headRevision,
     "confirm",
   );
-  assert.deepEqual(opened, { confirmCount: 1, intercepted: 0, outcome: "confirm" });
-  assert.equal(await session.evaluate(waitForStudioActionIdleInPage), true);
+  assert.deepEqual(
+    opened,
+    { confirmCount: 1, intercepted: 0, outcome: "confirm" },
+    new Error(name + " 确认载入：确认结果不一致"),
+  );
+  assert.equal(
+    await session.evaluate(waitForStudioActionIdleInPage),
+    true,
+    new Error(name + " 确认载入：操作未结束"),
+  );
   const afterOpen = await inspectStudioState(session);
-  assert.equal(afterOpen.autoSave, false, name + " 载入后未暂停自动保存");
-  assert.deepEqual(afterOpen.drafts, baseline.drafts, name + " 服务端载入覆盖了 IndexedDB 草稿");
-  assert.ok(afterOpen.server.includes("CAS 基线：" + selected.headRevision));
-  assert.ok(afterOpen.server.includes("当前工程：" + selected.projectId));
+  requireStudioLoadProtection(baseline, afterOpen, name, "确认载入");
+  assert.ok(
+    afterOpen.server.includes("CAS 基线：" + selected.headRevision),
+    new Error(name + " 确认载入：CAS 基线异常"),
+  );
+  assert.ok(
+    afterOpen.server.includes("当前工程：" + selected.projectId),
+    new Error(name + " 确认载入：当前工程关联异常"),
+  );
   process.stdout.write(
     name +
       " 已验证可信身份、工程列表、取消保护、模拟水位冲突与确认载入；" +
@@ -1511,10 +1660,218 @@ async function verifyStudio(session, origin, name, requireMultiPage) {
   );
 }
 
+/** 一份随机专用工程，经 React 创建、Vue 追加，再回 React 核对持久化版本。 */
+async function verifyDockerBusinessRoundTrip(session, origins) {
+  const { createCasProjectInPage, readCasProjectInPage, appendCasVersionInPage } =
+    await import("./test-oidc-dual-cas.mjs");
+  const projectId = "b34-oidc-cas-" + randomUUID();
+  assert.equal(await session.evaluate(createCasProjectInPage, origins[0], projectId), true);
+  const first = await session.evaluate(readCasProjectInPage, origins[0], projectId, 1);
+  await session.send("Page.navigate", { url: origins[1] + "/" });
+  await waitFor(() => session.evaluate(authenticatedInPage, origins[1]), "Vue 共享会话");
+  const saved = await session.evaluate(appendCasVersionInPage, origins[1], projectId, 1);
+  assert.equal(saved.status, 201, "Vue 专用工程追加失败");
+  assert.equal(saved.revision, 2, "Vue 专用工程修订号异常");
+  await session.send("Page.navigate", { url: origins[0] + "/" });
+  await waitFor(() => session.evaluate(authenticatedInPage, origins[0]), "React 共享会话");
+  const firstRead = await session.evaluate(readCasProjectInPage, origins[0], projectId, 1);
+  const secondRead = await session.evaluate(readCasProjectInPage, origins[0], projectId, 2);
+  assert.deepEqual(firstRead, first, "React 首版回读发生变化");
+  assert.equal(secondRead.contentHash, saved.contentHash, "React 与 Vue 第二版摘要不一致");
+  process.stdout.write(
+    "真实双端工程往返通过：React 创建、Vue 追加、React 回读两版；保留一份专用测试工程。\n",
+  );
+}
+
+/** 独立保存专项复用已通过的真实 Studio 打开流程，不运行创建夹具或模拟冲突入口。 */
+async function openBusinessStudioVersion(session, origin, name, snapshot) {
+  const failure = (reason) => name + " 真实 Studio 保存：" + reason;
+  await session.send("Page.navigate", { url: origin + "/" });
+  try {
+    await waitFor(
+      () =>
+        session.evaluate(function (expected) {
+          return location.origin === expected && document.readyState === "complete";
+        }, origin),
+      failure("页面未就绪"),
+    );
+  } catch {
+    throw new Error(failure("页面未就绪"));
+  }
+  try {
+    await waitFor(() => session.evaluate(authenticatedInPage, origin), failure("会话未就绪"));
+  } catch {
+    throw new Error(failure("会话未就绪"));
+  }
+  assert.equal(
+    await session.evaluate(enterStudioInPage),
+    true,
+    new Error(failure("组态入口不可用")),
+  );
+  const opened = await session.evaluate(
+    openProjectInPage,
+    snapshot.projectId,
+    snapshot.revision,
+    "confirm",
+  );
+  assert.deepEqual(
+    opened,
+    { confirmCount: 1, intercepted: 0, outcome: "confirm" },
+    new Error(failure("工程载入结果异常")),
+  );
+  assert.equal(
+    await session.evaluate(waitForStudioActionIdleInPage),
+    true,
+    new Error(failure("CAS 或画布状态未就绪")),
+  );
+  const state = await session.evaluate(businessStudioUiStateInPage);
+  assert.equal(state.projectId, snapshot.projectId, new Error(failure("CAS 或画布状态未就绪")));
+  assert.equal(state.baseline, snapshot.revision, new Error(failure("CAS 或画布状态未就绪")));
+  assert.equal(state.head, snapshot.revision, new Error(failure("CAS 或画布状态未就绪")));
+  assert.equal(state.count, snapshot.revision - 2, new Error(failure("CAS 或画布状态未就绪")));
+  assert.equal(state.busy, false, new Error(failure("CAS 或画布状态未就绪")));
+  assert.equal(state.error, false, new Error(failure("CAS 或画布状态未就绪")));
+  const guard = await session.evaluate(businessStudioSaveStateInPage);
+  assert.equal(guard.attempts, 0, new Error(failure("出现额外工程写入")));
+  assert.equal(guard.blocked, 0, new Error(failure("出现额外工程写入")));
+}
+
+async function readBusinessStudioSnapshot(session, origin, projectId, revision) {
+  const snapshot = await session.evaluate(
+    readBusinessStudioSnapshotInPage,
+    origin,
+    projectId,
+    revision,
+  );
+  return requireBusinessStudioSnapshot(snapshot, projectId, revision);
+}
+
+async function appendBusinessStudioVersion(session, origin, name, before, type) {
+  const failure = (reason) => name + " 真实 Studio 保存：" + reason;
+  process.stdout.write(name + "：正在确认专用工程及原 CAS 基线\n");
+  await openBusinessStudioVersion(session, origin, name, before);
+  process.stdout.write(name + "：正在通过图元库修改真实画布\n");
+  assert.equal(
+    await session.evaluate(addBusinessStudioSymbolInPage, type, before.revision - 1),
+    true,
+    new Error(failure("新增图元失败")),
+  );
+  assert.equal(
+    await session.evaluate(armBusinessStudioSaveInPage, origin, before, type),
+    true,
+    new Error(failure("写入守卫未就绪")),
+  );
+  process.stdout.write(name + "：正在通过正式 UI 保存一次服务端版本\n");
+  assert.equal(
+    await session.evaluate(clickBusinessStudioSaveInPage),
+    true,
+    new Error(failure("保存按钮不可用")),
+  );
+  let result;
+  try {
+    result = await waitFor(async () => {
+      const state = await session.evaluate(businessStudioSaveStateInPage);
+      return state.finished || state.blocked > 0 ? state : null;
+    }, failure("写入结果未就绪"));
+  } catch {
+    throw new Error(failure("写入结果未就绪"));
+  }
+  if (result.blocked > 0) {
+    const message = failure("工程写入被守卫拒绝（" + result.reason + "）");
+    throw new Error(
+      SAFE_BUSINESS_STUDIO_GUARD.test(message) ? message : failure("工程写入被守卫拒绝"),
+    );
+  }
+  assert.equal(result.attempts, 1, new Error(failure("工程写入被守卫拒绝")));
+  if (
+    result.status !== 201 &&
+    Number.isInteger(result.status) &&
+    result.status >= 100 &&
+    result.status <= 599
+  ) {
+    throw new Error(failure("服务端 HTTP " + result.status));
+  }
+  assert.equal(result.status, 201, new Error(failure("真实响应未通过")));
+  assert.ok(result.saved, new Error(failure("真实响应未通过")));
+  const revision = before.revision + 1;
+  try {
+    await waitFor(async () => {
+      const state = await session.evaluate(businessStudioUiStateInPage);
+      return (
+        state.projectId === before.projectId &&
+        state.count === before.revision - 1 &&
+        state.head === revision &&
+        state.baseline === revision &&
+        state.savedRevision === revision &&
+        !state.busy &&
+        !state.error
+      );
+    }, failure("保存后 CAS 未就绪"));
+  } catch {
+    throw new Error(failure("保存后 CAS 未就绪"));
+  }
+  const snapshot = await readBusinessStudioSnapshot(session, origin, before.projectId, revision);
+  const finalGuard = await session.evaluate(businessStudioSaveStateInPage);
+  requireBusinessStudioSaved(finalGuard, snapshot, before, type);
+  process.stdout.write(
+    name + "：真实 HTTP 201、界面 CAS、内容和快照摘要核对通过，修订号 " + revision + "\n",
+  );
+  return snapshot;
+}
+
+async function verifyDockerBusinessStudioSave(session, origins) {
+  process.stdout.write("正在只读核对唯一既有专用工程及两个原始快照。\n");
+  const projectId = requireBusinessStudioFixture(
+    requireAuthorizedProjectPage(await session.evaluate(projectsInPage)),
+  );
+  const first = await readBusinessStudioSnapshot(session, origins[0], projectId, 1);
+  const second = await readBusinessStudioSnapshot(session, origins[0], projectId, 2);
+  requireBusinessStudioStart(first, second, projectId);
+  // 必须早于双端应用构造 API Client；导航后未显式武装的页面拒绝全部工程写入。
+  await session.send("Page.addScriptToEvaluateOnNewDocument", {
+    source: "(" + installBusinessStudioSaveGuardInPage.toString() + ")();",
+  });
+  const third = await appendBusinessStudioVersion(session, origins[0], "React", second, "tank");
+  const fourth = await appendBusinessStudioVersion(session, origins[1], "Vue", third, "pump");
+  process.stdout.write("React：正在重新打开版本 4 并核对四份真实历史快照。\n");
+  await openBusinessStudioVersion(session, origins[0], "React", fourth);
+  for (const snapshot of [first, second, third, fourth]) {
+    const read = await readBusinessStudioSnapshot(
+      session,
+      origins[0],
+      projectId,
+      snapshot.revision,
+    );
+    assert.deepEqual(read, snapshot, new Error("真实 Studio 保存：既有历史快照发生变化"));
+  }
+  const guard = await session.evaluate(businessStudioSaveStateInPage);
+  assert.equal(guard.attempts, 0, new Error("React 真实 Studio 保存：出现额外工程写入"));
+  assert.equal(guard.blocked, 0, new Error("React 真实 Studio 保存：出现额外工程写入"));
+  process.stdout.write(
+    "双端真实 Studio 编辑保存通过；仅原专用工程追加版本 3 和 4，四版快照均已核对，未创建或发布工程。\n",
+  );
+}
+
 async function run() {
-  if (existsSync(ROOT_ENV)) loadEnvFile(ROOT_ENV);
-  const mode = resolveProjectBrowserMode(process.argv.slice(2), process.env);
-  const origins = resolveProjectBrowserLab(process.env);
+  const parameters = process.argv.slice(2);
+  const dockerBusiness = parameters[0] === "--docker-business";
+  let origins;
+  let mode;
+  let prepareProject = false;
+  let saveStudio = false;
+  if (dockerBusiness) {
+    const dockerMode = resolveDockerBusinessBrowserMode(parameters.slice(1));
+    prepareProject = dockerMode.prepareProject;
+    saveStudio = dockerMode.saveStudio;
+    requireBrowserTrust(process.env);
+    const { readDockerBusinessHost } = await import("./docker-stack.mjs");
+    origins = readDockerBusinessHost(readFileSync(ROOT_ENV, "utf8")).origins;
+    mode = resolveProjectBrowserMode([], process.env);
+  } else {
+    if (existsSync(ROOT_ENV)) loadEnvFile(ROOT_ENV);
+    mode = resolveProjectBrowserMode(parameters, process.env);
+    origins = resolveProjectBrowserLab(process.env);
+  }
   const executable = browserExecutable();
   if (!executable) throw new Error("未找到本机 Chrome/Edge 浏览器");
   for (const origin of origins) {
@@ -1558,6 +1915,11 @@ async function run() {
       "真实 OIDC 登录",
       180000,
     );
+    if (saveStudio) {
+      await verifyDockerBusinessStudioSave(session, origins);
+      return;
+    }
+    if (prepareProject) await verifyDockerBusinessRoundTrip(session, origins);
     if (mode.prepareMultiPage) {
       const result = await session.evaluate(prepareAuthorizedMultiPageInPage, origins[0]);
       process.stdout.write(
@@ -1611,7 +1973,9 @@ async function run() {
           ? "双框架标签页重新可见只读复核专项通过；工程写入已在浏览器阻断，Lab ACL 未修改。\n"
           : mode.simulateSaveTiming
             ? "双框架延迟保存拒绝与重复提交专项通过；版本 POST 已在浏览器阻断，Lab 工程与 ACL 未修改。\n"
-            : "双框架 OIDC 工程管理专项通过；服务端工程未新增、未覆盖、未发布。\n",
+            : prepareProject
+              ? "双框架 OIDC 工程管理与专用工程往返通过；仅保留一份新测试工程，未修改其他工程或发布。\n"
+              : "双框架 OIDC 工程管理专项通过；服务端工程未新增、未覆盖、未发布。\n",
     );
   } finally {
     session?.socket.close();
