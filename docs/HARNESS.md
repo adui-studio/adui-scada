@@ -5820,3 +5820,7 @@ Write-Host "原生临时事务实机验收退出码：$LASTEXITCODE"
 ### MVP · Docker 业务真实双主体授权与 CAS
 
 两位普通用户已预绑定且原四版 Studio 专用工程存在时，设置已信任的 Node 根证书，执行 `pnpm run test:oidc:dual:config`，预期 21/21。默认 `pnpm run docker:business:dual` 只读核对两独立真实会话及原工程的三条授权拒绝；明确批准保留另一随机专用工程与三项 ACL 后，可直接执行 `pnpm run docker:business:dual --run-cas --confirm-lab adui_scada`，无需重复登录预检模式。真实验收须取得授权前 GET/POST 404、同修订竞争 201+409、最终修订号 2、审计主体匹配、双端摘要及原四版历史保持，并取得成功退出。候选仅定向 Node 模拟 6/6，完整离线及真实浏览器待维护者执行；若部分持久化后失败，保留现场，不重试或更改原四版工程。详见 [Docker 业务联调](plans/docker-native-business-connection-review.md)。
+
+### 2026-12-02 · Docker 双主体租户不一致后的专项分流
+
+364c0cc3 实机离线 21/21，通过两次真实登录但同租户前置退出 1，未进入工程创建或 ACL 事务。候选新增 `docker:business:dual --verify-cross-tenant`（无写入确认、禁止与 CAS 混用）；先验证第二主体 React/Vue 一致性，再核验真正跨租户时原四版工程的三个 404 和前后摘要、修订水位、两会话一致。意外跨租户即使持有 CAS 确认也只执行该只读核验，并非零退出明确 CAS 未执行。若需同租户并发，使用现有同租户另一主体，或按既有身份预览与确认流程绑定新的普通测试用户，禁止覆盖已有绑定。完整专项、真实跨租户与同租户竞争分别记录，详见 [业务联调](plans/docker-native-business-connection-review.md)。

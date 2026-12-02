@@ -2256,3 +2256,5 @@ D5b8a 的静态代码检视不等于生产门禁安全评审完成；Issue #126 
 - `scripts/test-oidc-dual-cas.mjs`：增加 Docker 宿主模式、原四版专用工程只读 SHA-256 与第二主体 404 检查、真实管理目标校验、独立专用工程授权前拒绝、事务前后集群与标记核验及原历史后置检查；复用原双浏览器 CAS、审计和连接回收。旧开发 Lab 模式保持原入口。
 - `scripts/test-oidc-dual-cas.cases.mjs`：新增五项 Docker 定向回归，保留既有十六项；根 `test:oidc:dual:config` 与 ready 路径不变。
 - 根 `docker:business:dual`：默认只读；仅显式 `--run-cas --confirm-lab adui_scada` 允许独立新测试工程及固定 ACL，详见 [业务联调](plans/docker-native-business-connection-review.md)。
+
+- `docker:business:dual --verify-cross-tenant`：独立只读跨租户验收；`resolveDockerDualIdentity` 先核对第二主体跨端会话，再对不同租户强制禁写，原工程历史及两会话前后核对，禁止以跨租户通过替代同租户 CAS。

@@ -18,6 +18,7 @@ import {
   readCasProjectInPage,
   requireCasResult,
   requireDifferentSubjects,
+  resolveDockerDualIdentity,
   verifyCasAudit,
 } from "./test-oidc-dual-cas.mjs";
 
@@ -55,8 +56,14 @@ void describe("真实双 Keycloak 主体 CAS 浏览器安全预检", () => {
       parseDockerDualOidcMode(["--run-cas", "--confirm-lab", "adui_scada"], {}),
       { write: true },
     );
+    assert.deepEqual(parseDockerDualOidcMode(["--verify-cross-tenant"], {}), {
+      write: false,
+      crossTenant: true,
+    });
     for (const args of [
       ["--run-cas"],
+      ["--verify-cross-tenant", "--confirm-lab", "adui_scada"],
+      ["--verify-cross-tenant", "--run-cas"],
       ["--run-late-response", "--confirm-lab", "adui_scada"],
       ["--run-cas", "--confirm-lab", "other"],
       ["--run-cas", "--confirm-lab", "adui_scada", "--force"],
@@ -153,6 +160,61 @@ void describe("真实双 Keycloak 主体 CAS 浏览器安全预检", () => {
     );
     assert.throws(
       () => requireDifferentSubjects(first, { ...second, subjectId: "不可信" }),
+      /真实身份响应格式不正确/,
+    );
+  });
+
+  void it("Docker 同租户不同主体保留原写入确认且不能冒充跨租户通过", () => {
+    assert.deepEqual(resolveDockerDualIdentity(first, second, second, { write: true }), {
+      write: true,
+      crossTenant: false,
+    });
+    assert.deepEqual(resolveDockerDualIdentity(first, second, second, { write: false }), {
+      write: false,
+      crossTenant: false,
+    });
+    assert.throws(
+      () => resolveDockerDualIdentity(first, second, second, { write: false, crossTenant: true }),
+      /必须使用两个不同租户/,
+    );
+    assert.throws(
+      () => resolveDockerDualIdentity(first, first, first, { write: true }),
+      /映射到同一本地主体/,
+    );
+  });
+
+  void it("真实不同租户即使已确认 CAS 也只能进入只读隔离验收", () => {
+    const other = { ...second, tenantId: "other" };
+    for (const mode of [{ write: true }, { write: false }, { write: false, crossTenant: true }]) {
+      assert.deepEqual(resolveDockerDualIdentity(first, other, other, mode), {
+        write: false,
+        crossTenant: true,
+      });
+    }
+    const sameSubjectName = { ...first, tenantId: "other" };
+    assert.deepEqual(resolveDockerDualIdentity(first, sameSubjectName, sameSubjectName, { write: true }), {
+      write: false,
+      crossTenant: true,
+    });
+  });
+
+  void it("Docker 优先区分第二主体跨端会话漂移和真实租户差异且不回显身份", () => {
+    const other = { ...second, tenantId: "private-other" };
+    assert.throws(
+      () => resolveDockerDualIdentity(first, second, other, { write: true }),
+      (error) =>
+        error instanceof Error &&
+        error.message === "Docker 双主体专项另一主体的跨端会话不一致" &&
+        describeDualOidcFailure(error) === error.message &&
+        !("actual" in error) &&
+        !("expected" in error),
+    );
+    assert.throws(
+      () => resolveDockerDualIdentity(first, second, { ...second, subjectId: "test-c" }, { write: true }),
+      /另一主体的跨端会话不一致/,
+    );
+    assert.throws(
+      () => resolveDockerDualIdentity(first, null, other, { write: true }),
       /真实身份响应格式不正确/,
     );
   });
@@ -402,6 +464,17 @@ void describe("真实双 Keycloak 主体 CAS 浏览器安全预检", () => {
       "两次登录所属租户不一致，请核对第二位测试用户的本机身份预绑定",
     );
     assert.equal(describeDualOidcFailure(differentTenant), differentTenant.message);
+    for (const message of [
+      "Docker 双主体专项第一主体的会话发生变化",
+      "Docker 跨租户专项必须使用两个不同租户的已预绑定主体",
+      "Docker 同租户 CAS 未执行：请使用与第一主体同租户的另一已预绑定用户，禁止覆盖已有绑定",
+    ]) {
+      assert.equal(describeDualOidcFailure(new Error(message)), message);
+      assert.equal(
+        describeDualOidcFailure(new Error(message + " secret_cookie=不允许进入终端")),
+        "双身份 OIDC Lab 专项未通过，内部错误详情已脱敏",
+      );
+    }
   });
 
   void it("迟到响应模式只向本次随机专用工程发一次正式同源 POST", async () => {
