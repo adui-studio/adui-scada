@@ -5832,3 +5832,7 @@ Write-Host "原生临时事务实机验收退出码：$LASTEXITCODE"
 ### MVP · 同租户 CAS 通过后的联调边界
 
 维护者在 22ccacd3 实机完成新普通主体预览与显式绑定、真实同租户 CAS，取得原工程三条 GET 404、新工程授权前 GET/POST 404、授权后 201+409、最终修订 2、审计及历史/摘要复核通过。保留原四版与新两版工程，不重跑创建命令。后续复用现有本机 Docker、已绑定普通用户和可信 HTTPS，先覆盖服务端已保存版本只读预检及 React/Vue 已发布只读页面的真实拒绝；旧 `test:release:preflight:oidc:browser`、`test:release:preflight:oidc:studio:browser`、`test:published:oidc:browser` 当前解析开发 Lab Origin，尚未适配 Docker，不直接在业务模式调用。不授予发布 ACL、不修改发布指针、不构造已发布夹具、不关闭正式安全门禁。模拟 Runtime 与完整质量链另按最终验收安排，保留生产安全评审与跨租户 POST 的未验证状态。
+
+### MVP · Docker 发布预检与已发布 Runtime 只读拒绝
+
+在现有可信本机 Docker 服务、原四版专用工程和原持有者 Keycloak 普通用户保持不变时，执行 `pnpm run test:release:preflight:oidc:config`、`pnpm run test:release:preflight:oidc:studio:config`、`pnpm run test:published:oidc:config`，预期分别 15、14、15 项。真实专项依次为 `docker:business:release:preflight`、`docker:business:release:studio`、`docker:business:published`，不接受附加参数或写入确认。只取严格校验的 Docker HTTPS Origin，复用完整首页唯一四版夹具、四版真实快照校验和前后摘要；不误选新两版 CAS 工程。三项分别核对真实服务端预检、双框架按钮及模拟拒绝本地保护、原已存在但无 release:read 的工程真实发布读取 404。登录均使用原工程持有者；无需再绑定用户、创建工程、重启或重建业务服务。预检静态通过不等于正式发布许可；三个命令不修改工程、ACL、发布指针或工业设备，保持固定发布安全门禁。实机验收与完整质量链仍待执行。

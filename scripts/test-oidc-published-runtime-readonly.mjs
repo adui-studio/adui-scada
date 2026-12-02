@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
-import { loadEnvFile } from "node:process";
 import { setTimeout as pause } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import {
@@ -10,7 +9,12 @@ import {
   startBrowser,
   waitForLogin,
 } from "./test-oidc-dual-cas.mjs";
-import { resolveProjectBrowserLab } from "./test-project-browser-oidc.mjs";
+import {
+  captureDockerReleaseFixture,
+  describeDockerReleaseReadonlyFailure,
+  requireDockerReleaseFixtureUnchanged,
+  resolveReleaseReadonlyBrowser,
+} from "./test-oidc-release-preflight.mjs";
 
 const ROOT_ENV = fileURLToPath(new URL("../.env", import.meta.url));
 const FAILURES = new Set([
@@ -60,6 +64,8 @@ export function requirePublishedReadonlyMode(args) {
 }
 
 export function describePublishedReadonlyFailure(error) {
+  const dockerFailure = describeDockerReleaseReadonlyFailure(error);
+  if (dockerFailure) return dockerFailure;
   if (error instanceof Error && FAILURES.has(error.message)) return error.message;
   if (
     error instanceof Error &&
@@ -144,20 +150,24 @@ export function openPublishedRuntimeInPage(runtime = globalThis) {
   return true;
 }
 
-export function enterPublishedProjectInPage(projectId, runtime = globalThis) {
-  if (!/^d5a-missing-[0-9a-f-]{36}$/.test(projectId)) {
+export function enterPublishedProjectInPage(projectId, runtime = globalThis, dockerFixture = false) {
+  const page = runtime ?? globalThis;
+  const pattern = dockerFixture
+    ? /^b34-oidc-cas-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
+    : /^d5a-missing-[0-9a-f-]{36}$/;
+  if (typeof projectId !== "string" || !pattern.test(projectId)) {
     throw new Error("正式发布运行专项工程标识不安全");
   }
-  const panel = runtime.document.querySelector('[data-testid="published-runtime-page"]');
+  const panel = page.document.querySelector('[data-testid="published-runtime-page"]');
   if (!panel) throw new Error("正式发布运行页面不可用");
   const input = panel.querySelector('input[placeholder="输入已授权工程 ID"]');
   if (!input) throw new Error("正式发布运行页面缺少工程选择器");
-  const inputPrototype = runtime.HTMLInputElement.prototype;
+  const inputPrototype = page.HTMLInputElement.prototype;
   if (typeof Object.getOwnPropertyDescriptor(inputPrototype, "value")?.set !== "function") {
     throw new Error("正式发布运行页面输入接口不可用");
   }
   Reflect.set(inputPrototype, "value", projectId, input);
-  input.dispatchEvent(new runtime.Event("input", { bubbles: true }));
+  input.dispatchEvent(new page.Event("input", { bubbles: true }));
   return true;
 }
 
@@ -201,12 +211,14 @@ export async function waitForState(fn, failure, attempts = 80) {
 }
 
 async function run() {
-  requirePublishedReadonlyMode(process.argv.slice(2));
   if (!existsSync(ROOT_ENV)) {
     throw new Error("正式发布运行只读专项缺少可信本机环境");
   }
-  loadEnvFile(ROOT_ENV);
-  const origins = resolveProjectBrowserLab(process.env);
+  const { dockerBusiness, origins } = await resolveReleaseReadonlyBrowser(
+    process.argv.slice(2),
+    ROOT_ENV,
+    requirePublishedReadonlyMode,
+  );
   const executable = executablePath();
   if (!executable) throw new Error("正式发布运行只读专项缺少本机 Chrome/Edge");
   for (const origin of origins) {
@@ -226,7 +238,8 @@ async function run() {
     reportStage(stage);
     const identity = await waitForLogin(browser, origins[0], "正式发布运行只读专项");
     if (!identity) throw new Error("正式发布运行只读专项真实登录失败");
-    const missingProject = "d5a-missing-" + crypto.randomUUID();
+    const fixture = dockerBusiness ? await captureDockerReleaseFixture(browser, origins[0]) : null;
+    const targetProject = fixture?.projectId ?? "d5a-missing-" + crypto.randomUUID();
     for (const [index, origin] of origins.entries()) {
       const name = index === 0 ? "React" : "Vue";
       reportStage(name + "：BFF 会话");
@@ -257,7 +270,11 @@ async function run() {
       const before = await browser.evaluate(publishedReadGuardStateInPage);
       assert.deepEqual(before.paths, [], "未选择工程时不得预读取工程 API");
       reportStage(name + "：输入工程 ID");
-      await browser.evaluate(enterPublishedProjectInPage, missingProject);
+      if (fixture) {
+        await browser.evaluate(enterPublishedProjectInPage, targetProject, null, true);
+      } else {
+        await browser.evaluate(enterPublishedProjectInPage, targetProject);
+      }
       reportStage(name + "：提交发布读取");
       await browser.evaluate(submitPublishedProjectInPage);
       reportStage(name + "：等待受控拒绝");
@@ -275,18 +292,33 @@ async function run() {
       assert.equal(guard.blocked, 0, "正式发布运行只读专项检测到非只读工程请求");
       assert.deepEqual(
         guard.paths,
-        ["/api/v1/projects/" + missingProject + "/releases/current"],
+        ["/api/v1/projects/" + targetProject + "/releases/current"],
         "真实页面只能向目标发布指针发起一个 GET",
       );
       assert.deepEqual(guard.statuses, [404], "真实服务端必须返回不可区分的 404 拒绝");
+      assert.deepEqual(
+        await browser.evaluate(identityInPage, origin),
+        identity,
+        new Error("正式发布运行只读专项两端登录主体不一致"),
+      );
+      if (fixture) {
+        requireDockerReleaseFixtureUnchanged(
+          fixture,
+          await captureDockerReleaseFixture(browser, origin),
+        );
+        const after = await browser.evaluate(publishedReadGuardStateInPage);
+        assert.equal(after.blocked, 0, "正式发布运行只读专项检测到非只读工程请求");
+      }
       process.stdout.write(
         name + "：真实会话、发布入口、默认零请求、无授权拒绝与零工程写入通过。\n",
       );
     }
+    if (fixture) process.stdout.write("真实已存在原四版工程独立发布读取拒绝，历史保持不变。\n");
     process.stdout.write(
       "真实双 HTTPS Origin 已发布运行 D5a 只读拒绝专项通过；未创建发布指针、工程、ACL 或工业设备操作。\n",
     );
   } catch (error) {
+    if (describeDockerReleaseReadonlyFailure(error)) throw error;
     const failure = new Error("正式发布运行只读专项阶段失败");
     failure.stage = stage;
     failure.pageDiagnostic = error?.pageDiagnostic;

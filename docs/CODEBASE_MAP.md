@@ -2258,3 +2258,10 @@ D5b8a 的静态代码检视不等于生产门禁安全评审完成；Issue #126 
 - 根 `docker:business:dual`：默认只读；仅显式 `--run-cas --confirm-lab adui_scada` 允许独立新测试工程及固定 ACL，详见 [业务联调](plans/docker-native-business-connection-review.md)。
 
 - `docker:business:dual --verify-cross-tenant`：独立只读跨租户验收；`resolveDockerDualIdentity` 先核对第二主体跨端会话，再对不同租户强制禁写，原工程历史及两会话前后核对，禁止以跨租户通过替代同租户 CAS。
+
+### MVP Docker 发布只读联调
+
+- `scripts/test-oidc-release-preflight.mjs`：共享只读模式解析、Docker 原四版专用工程识别及历史复核；固定目标服务端预检，不允许额外写入参数。复用 `test-oidc-dual-cas.mjs` 既有四版历史函数，仅新增导出。
+- `scripts/test-oidc-studio-release-preflight.mjs`：真实 Studio 发布预检按钮、模拟拒绝和本地保护复用 Docker 解析及原四版夹具；不改应用。
+- `scripts/test-oidc-published-runtime-readonly.mjs`：Docker 只读模式使用实际存在的原四版工程验证独立发布读取 404，原开发 Lab 随机缺失工程模式保持。
+- 根脚本：`docker:business:release:preflight`、`docker:business:release:studio`、`docker:business:published`，均禁止写入参数；三组既有配置专项仍进入 ready。

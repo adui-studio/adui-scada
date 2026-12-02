@@ -243,3 +243,19 @@ pnpm run docker:business:dual --verify-cross-tenant
 ### 13.14 下一阶段只读发布与模拟 Runtime 验收边界
 
 核对现有 `scripts/test-oidc-release-preflight.mjs`、`scripts/test-oidc-studio-release-preflight.mjs` 和 `scripts/test-oidc-published-runtime-readonly.mjs`：三者仍调用 `resolveProjectBrowserLab`，不得直接作为当前 Docker 业务验收命令。后续适配仅复用现有 Docker 可信 Origin 与 BFF 会话，不连接管理库或授予 ACL；对原四版夹具的已保存版本执行只读发布预检，核对摘要、水位、非法版本 400、过期水位 409 和禁止缓存；对未授予 release:read 的普通主体验证正式发布读取真实 404、无 SVG 和无实时数据冒充。双框架预检明确不是正式发布许可。原生 `project-release-safety-gate.ts` 保持固定 fail-closed，未完成 Runtime 准入和工业只读策略时不允许任何工程正式发布；不创建伪造已发布记录、不绕过门禁、不打开工业设备写入。非生产 MVP 的模拟 Runtime、Tag 与质量、趋势和完整质量链按既有需求集中核验，不将正式发布成功或生产资格混同。此为下一阶段计划，未新增执行入口，未声明通过。
+
+### 13.15 Docker 发布预检与已发布 Runtime 拒绝候选
+
+同租户 CAS 已真实通过后，不再创建工程或身份。上述三份旧开发 Lab 浏览器专项已适配 Docker 公开 HTTPS 业务 Origin；统一拒绝生产、不安全 TLS、额外参数和写入模式，不读取管理连接。保留原开发 Lab 行为。
+
+```powershell
+$env:NODE_USE_SYSTEM_CA = "1"
+pnpm run test:release:preflight:oidc:config
+pnpm run test:release:preflight:oidc:studio:config
+pnpm run test:published:oidc:config
+pnpm run docker:business:release:preflight
+pnpm run docker:business:release:studio
+pnpm run docker:business:published
+```
+
+每个真实专项在独立浏览器中手工登录原四版工程持有者，不用新增同租户主体或跨租户主体。复用完整首页唯一四版候选与四份快照的真实摘要、原空白/水箱/水泵内容校验，避免误选已有两版 CAS 工程。预检应核对真实当前修订报告、400/409 和 no-store；Studio 保留真实按钮、未保存本地编辑及模拟拒绝断言；已发布 Runtime 选择真实存在的原四版工程，未具备独立 release:read 时必须实际返回 404、无 SVG 并标记 UNAVAILABLE。三项前后复核原四版历史，工程 API 仅 GET，不新增发布记录、权限或设备操作；OIDC 登录可正常建立测试会话。当前 Node 真实预检函数及完整用例局部 15/15，另外两组离线和真实业务验收仍待执行；不等于正式发布通过。

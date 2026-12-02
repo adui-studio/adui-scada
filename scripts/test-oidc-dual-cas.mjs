@@ -176,7 +176,7 @@ export async function requireDockerCasDatabase(client, systemIdentifier) {
   if (result.rows.length !== 1) throw new Error(reason);
 }
 
-async function findDockerStudioProject(browser, origin) {
+export async function findDockerStudioProject(browser, origin) {
   try {
     return await browser.evaluate(findDockerStudioProjectInPage, origin);
   } catch {
@@ -200,7 +200,7 @@ async function requireDockerProjectReadDenied(browser, origin, projectId, revisi
 }
 
 /** 核对旧专用工程的四版快照；本轮始终不修改其 ACL 或内容。 */
-async function readDockerStudioHistory(browser, origin, projectId) {
+export async function readDockerStudioHistory(browser, origin, projectId) {
   try {
     const snapshots = [];
     for (const revision of [1, 2, 3, 4]) {

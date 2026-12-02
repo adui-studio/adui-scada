@@ -3,6 +3,8 @@ import { describe, it } from "node:test";
 import { runInNewContext } from "node:vm";
 import {
   describeReleasePreflightFailure,
+  requireDockerReleaseReadonlyMode,
+  requireDockerReleaseFixtureUnchanged,
   readReleasePreflightInPage,
   requireReadonlyReleasePreflightMode,
 } from "./test-oidc-release-preflight.mjs";
@@ -102,6 +104,96 @@ void describe("真实 Keycloak 双 Origin 发布预检只读安全门禁", () =>
         /真实发布预检专项只允许无参数只读模式/,
       );
     }
+  });
+
+  void it("Docker 仅允许单一只读标记，拒绝生产、不可信 TLS 和任何额外参数", () => {
+    assert.equal(requireDockerReleaseReadonlyMode(["--docker-business"], {}), true);
+    for (const args of [
+      [],
+      ["--docker-business", "--write"],
+      ["--docker-business", "--confirm-lab", "adui_scada"],
+      ["--docker-business", "--project", projectId],
+    ]) {
+      assert.throws(() => requireDockerReleaseReadonlyMode(args, {}), /仅允许无附加参数/);
+    }
+    for (const env of [{ NODE_ENV: "production" }, { NODE_TLS_REJECT_UNAUTHORIZED: "0" }]) {
+      assert.throws(
+        () => requireDockerReleaseReadonlyMode(["--docker-business"], env),
+        /必须保持可信 TLS/,
+      );
+    }
+  });
+
+  void it("Docker 原四版专用工程选择不被新两版工程或列表顺序影响", async () => {
+    const target = "b34-oidc-cas-00000000-0000-4000-8000-000000000001";
+    const other = "b34-oidc-cas-00000000-0000-4000-8000-000000000002";
+    const { runtime, map, calls } = fixture();
+    const base = "/api/v1/projects/" + target;
+    map.set("/api/v1/projects?limit=100", {
+      status: 200,
+      body: [
+        { projectId: other, headRevision: 2 },
+        { projectId: target, headRevision: 4 },
+      ],
+    });
+    map.set(base + "/versions?limit=1", {
+      status: 200,
+      body: [{ projectId: target, revision: 4, contentHash: hash }],
+    });
+    map.set(base + "/versions/4/release-preflight", {
+      status: 200,
+      body: {
+        projectId: target,
+        revision: 4,
+        headRevision: 4,
+        contentHash: hash,
+        passed: true,
+        issues: [],
+      },
+      cache: "no-store",
+    });
+    map.set(base + "/versions/0/release-preflight", { status: 400 });
+    map.set(base + "/versions/5/release-preflight", { status: 409 });
+    map.set(base, { status: 200, body: { projectId: target, headRevision: 4 } });
+    const result = await readReleasePreflightInPage(origin, runtime, target);
+    assert.equal(result.projectId, target);
+    assert.equal(result.revision, 4);
+    assert.equal(calls.length, 6);
+    assert.ok(calls.slice(1).every(({ path }) => path === base || path.startsWith(base + "/")));
+  });
+
+  void it("Docker 目标缺失、重复或水位漂移时拒绝且不读取其他工程", async () => {
+    const target = "b34-oidc-cas-00000000-0000-4000-8000-000000000001";
+    for (const projects of [
+      [{ projectId, headRevision: 3 }],
+      [{ projectId: target, headRevision: 2 }],
+      [
+        { projectId: target, headRevision: 4 },
+        { projectId: target, headRevision: 4 },
+      ],
+    ]) {
+      const { runtime, map, calls } = fixture();
+      map.set("/api/v1/projects?limit=100", { status: 200, body: projects });
+      await assert.rejects(
+        readReleasePreflightInPage(origin, runtime, target),
+        /无法确认原四版专用工程/,
+      );
+      assert.equal(calls.length, 1);
+    }
+  });
+
+  void it("Docker 四版历史复核拒绝任何摘要漂移且不输出实际摘要", () => {
+    const before = { projectId, hashes: ["a", "b", "c", "d"] };
+    requireDockerReleaseFixtureUnchanged(before, { projectId, hashes: ["a", "b", "c", "d"] });
+    assert.throws(
+      () =>
+        requireDockerReleaseFixtureUnchanged(before, { projectId, hashes: ["a", "b", "c", "secret"] }),
+      (error) =>
+        error instanceof Error &&
+        describeReleasePreflightFailure(error) === "Docker 发布专项原四版工程历史发生变化" &&
+        !("actual" in error) &&
+        !("expected" in error),
+    );
   });
 
   void it("成功核对真实版本摘要、当前预检、非法版本和过期水位且只发 GET", async () => {
