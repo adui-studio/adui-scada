@@ -23,6 +23,7 @@
     "test:gateway:browser": "node scripts/test-runtime-sse-browser.mjs --gateway-lab",
     "test:gateway": "pnpm run build:core && node --test apps/gateway/test/synthetic-gateway.cases.mjs apps/gateway/test/scheduled-gateway.cases.mjs apps/server/test/gateway-lab-receiver.cases.mjs apps/server/test/gateway-lab-supervisor.cases.mjs packages/runtime/test/gateway-lab-runtime.cases.mjs",
     "test:opcua:fixture": "node --test apps/opcua-simulator/test/fixture.cases.mjs",
+    "test:opcua:protocol": "node --test apps/opcua-simulator/test/protocol.cases.mjs",
     "typecheck:gateway": "tsc -p apps/gateway/tsconfig.json",
     "test:browser": "node scripts/test-studio-browser.mjs",
     "test:ui:browser": "node scripts/test-studio-browser.mjs --ui",

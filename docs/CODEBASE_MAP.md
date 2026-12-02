@@ -35,7 +35,7 @@
 
 当前桌面 MSI 使用 `--mode desktop` 静态切换离线模拟；Web 开发仍使用 `/demo` 代理。两种模式共用一份演示工程，均不得被解释为现场生产数据。
 
-目标但**尚未完整实现**：完整 Studio 图元管理和编辑能力、生产 NestJS API、Tauri 生产离线数据能力与 3D 引擎。`apps/gateway` 已存在 V0.4 本机合成驱动、调度及隔离实验接收链路；尚无真实 OPC UA/Modbus TCP/MQTT 驱动、生产机器身份、生产上行或设备授权映射。A9 已选择 OPC UA 为首个协议；[ADR-0076](adr/0076-docker-protocol-simulator-lab.md) 定义项目自有只读模拟 Server 候选，[ADR-0077](adr/0077-multiprotocol-gateway-adapter-architecture.md) 定义多协议驱动边界；两者均为 Proposed；A9-02 候选已新增 `apps/opcua-simulator/src/fixture.mjs`（固定命名空间、节点及六步数据夹具）和 `apps/opcua-simulator/test/fixture.cases.mjs`（原生专项），SDK 仅有 Catalog/Manifest 候选声明、尚未锁定或安装；尚无 Compose、模拟器容器或协议驱动代码。V0.2 首批 `src/studio` 已建立，Studio 与 Runtime 共用一个 Web 应用，但 Runtime 不依赖编辑器代码。
+目标但**尚未完整实现**：完整 Studio 图元管理和编辑能力、生产 NestJS API、Tauri 生产离线数据能力与 3D 引擎。`apps/gateway` 已存在 V0.4 本机合成驱动、调度及隔离实验接收链路；尚无真实 OPC UA/Modbus TCP/MQTT 驱动、生产机器身份、生产上行或设备授权映射。A9 已选择 OPC UA 为首个协议；[ADR-0076](adr/0076-docker-protocol-simulator-lab.md) 定义项目自有只读模拟 Server 候选，[ADR-0077](adr/0077-multiprotocol-gateway-adapter-architecture.md) 定义多协议驱动边界；两者均为 Proposed；A9-02 候选已新增 `apps/opcua-simulator/src/fixture.mjs`（固定命名空间、节点及六步数据夹具）和 `apps/opcua-simulator/test/fixture.cases.mjs`（原生专项），SDK 2.189.0 已锁定并由维护者安装。新增 `apps/opcua-simulator/src/server.mjs`（本机回环只读节点 Server 候选）、`test/server-process.mjs`（私有 IPC 子进程入口）、`test/protocol.cases.mjs`（真实 TCP Read/Write 负向专项）；尚未通过协议验收，无 Compose、模拟器容器或 Gateway 协议驱动代码。V0.2 首批 `src/studio` 已建立，Studio 与 Runtime 共用一个 Web 应用，但 Runtime 不依赖编辑器代码。
 
 [架构](ARCHITECTURE.md) · [开发进度](PROJECT_CONTEXT.md) · [Harness](HARNESS.md)
 

@@ -3702,3 +3702,9 @@ ADR-0075 继续保持 Proposed。A9-01/A9-02 仍需确认第一批设备品牌/�
 维护者在 PR #266 最新提交 `c20cc764` 完成 Windows Vite+ 622 个格式文件、452 个受检文件零警告/Lint/类型错误，105 份 Markdown 检查通过。经明确同意，PR #266 已 Squash 合入上游 `docs/gateway-trust-design`，提交 `c4febc90`；#263/#264 尚未合入 main，#265 的无网络合成模拟方案仍不进入 OPC UA 路线。ADR-0076/0077 保持 Proposed。
 
 A9-02 已新增独立模拟器固定节点、质量与时间夹具及 7 项原生回归；通过根 Catalog 和模拟器 Manifest 声明两个 2.189.0 SDK 候选依赖。协作环境 npm Registry DNS 失败，尚未完成锁文件解析、传递依赖审查、冻结安装或正式 Vite+，本 Draft 不得合并；源代码夹具局部实测 7/7。下一步完成锁文件和供应链门禁后，在同一开发分支实现独立 Server、真实只读协议探针及 Docker internal 网络。未创建容器/证书/设备连接，不改变正式应用或业务栈。
+
+### 2026-12-02 · A9-02 依赖锁定与本机真实协议候选
+
+维护者使用固定 pnpm 12.23.0 完成 14 工作区真实锁定和安装，供应链策略 755/755，生产依赖审计未发现已知漏洞，夹具 7/7、Vite+ 格式修复及 454 个受检文件零警告错误。已推送真实锁文件 `6d4833f8`，Server/Client 均为 2.189.0。两项弃用依赖为 yuku-core@0.19.0 和 yuku-parser@0.19.0，记录但不擅自升级。依赖扫描不等于许可证全量或生产供应链安全审计。维护者再次明确不再执行手工分支/HEAD 校验，由 Agent 核对。
+
+本批继续在 PR #267 新增独立回环 OPC UA Server、私有 IPC 启停/采样子进程及真实 TCP Client 负向专项候选。协作环境 Node 22.16.0 已完成新增 MJS 语法检查，夹具复验 7/7；实际协议专项因 SDK 未安装 ERR_MODULE_NOT_FOUND 中止，npm Registry DNS 仍失败，未建立真实协议连接。待维护者执行 `pnpm run test:opcua:protocol`。保持 Draft；暂不创建 Docker 容器、生产证书、设备连接或 Gateway 上行。

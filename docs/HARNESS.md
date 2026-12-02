@@ -5924,3 +5924,7 @@ Get-NetTCPConnection -State Listen -LocalPort $ports -ErrorAction SilentlyContin
 ### 2026-12-02 · A9-02 OPC UA 模拟器夹具候选
 
 新增 `pnpm run test:opcua:fixture`，已纳入 ready。局部可直接运行 `node --test apps/opcua-simulator/test/fixture.cases.mjs`，不加载 SDK 或网络。新 Catalog/Manifest 声明尚未解析锁文件：须在 Windows 使用固定 pnpm 执行 `pnpm install --lockfile-only --ignore-scripts`，核对实际锁文件和供应链审查，再进行冻结安装及增量检查。不得为新发布包绕过 minimumReleaseAge、允许构建脚本或忽略漏洞；此 Draft 在锁文件同步前不得合并。真实 Docker、Read/Write、证书及故障专项在 Server/Client 实现后单独验收，不启动或清理业务栈。
+
+### 2026-12-02 · A9-02 实际协议回环专项候选
+
+维护者已锁定并安装 SDK，前一节锁文件待解析的阻塞解除。执行 `pnpm run test:opcua:protocol`：由 Node 启动独立模拟器子进程，等待启动 IPC 通知，实际 Client 连接固定 127.0.0.1:14840，通过 Namespace URI 定位四节点，检查 Read/AccessLevel/UserAccessLevel、四次写请求被拒绝、值质量时间不变、未知 NodeId、六步数据变化及正常退出。启动/读取/IPC/退出有界，临时 PKI 分离并清理。端口冲突停止本次实验，不修改或终止其他服务；异常硬退出可能残留本次临时目录，不能宣称资源清理通过。此专项独立于 ready，直到跨平台真实验证稳定后再评估纳入。维护者只需运行本轮专项和必要增量质量检查，Git 分支及 HEAD 由 Agent 核对。不启动业务 Docker 或数据库，不执行生产 PKI/设备操作。

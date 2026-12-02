@@ -1695,3 +1695,9 @@ umati Sample-Server（open62541）仅保留为后续 Browse/Read 跨实现互操
 独立 `apps/opcua-simulator/src/fixture.mjs` 固定命名空间 URI 为 `urn:adui:scada:lab:opcua`，字符串标识 Level、Running、Status、Unknown 对应既有四个 `lab.gateway.*` Tag；节点声明的 AccessLevel/UserAccessLevel 均为 CurrentRead。Unknown 物理候选类型 Double，但始终 BadNoData/null，不给 Core 未知类型伪造有效数值。
 
 `createOpcUaLabFrame(step, sourceTimestamp)` 仅接受非负安全整数步骤及规范 UTC 毫秒时间或 null；使用六步确定性循环，液位依次为 40、42、44（Uncertain）、null（BadNoData）、48、50，布尔和状态文本按奇偶变化。坏质量空值不补造源时间，所有元数据及结果冻结；重复读取同一步骤不推进状态。此模块仅提供模拟 Server 的内部数据来源，StatusCode 字符串和权限元数据不是 SDK 对象、协议报文或已生效的服务端 ACL。未来 Server 负责显式推进采样、绑定实际 UA 节点、执行真实权限限制；驱动和 Core 不依赖模拟器实现。当前不创建网络监听，不改 A8、Core、Runtime、工程 Schema 或生产门禁。
+
+## 2026-12-02 · A9-02 本机真实 OPC UA 协议候选
+
+独立模拟器固定监听 127.0.0.1:14840，使用 NodeOPCUA 2.189.0 的实际 Server、Namespace、DataValue、Variant 与 StatusCode API。只允许本机匿名 None 策略联通实验；不注册发现服务、不开放宿主外部监听、不提供任意目标或协议写入接口。四个自定义变量声明 CurrentRead 双权限并绑定 timestamped_get，无 setter。私有 IPC 控制推进固定六步采样或停止，不属于工业协议控制面；每次读取不会推进采样。连接数、会话、订阅及读写节点数有限，测试启动、IPC 与子进程退出均设截止时间。
+
+协议专项独立 Client 通过 TCP 按 Namespace URI 解析索引，读取四变量、八项 AccessLevel/UserAccessLevel，实际发送四个 Write 并要求 BadNotWritable/BadUserAccessDenied，复读数值、质量和液位时间不变；覆盖未知 NodeId、六步质量循环和正常停止。SDK 内部可能补齐缺失源时间，不能直接把 SDK 返回的时间视为可信设备时间。测试两端使用分离临时 PKI 用户目录；不构成证书认证或标准地址空间全面安全证明。尚未完成实际 Windows 协议专项、Docker、Gateway Driver 或可信上行。

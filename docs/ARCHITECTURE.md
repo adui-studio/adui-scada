@@ -4,7 +4,7 @@
 
 > 2026-11-27 最新决策：维护者已删除旧开发数据库环境，停止历史迁移接管及专用实例实验。后续以 [ADR-0073](adr/0073-prisma8-fresh-install.md) 为准；下文旧实验记录仅供追溯，不是当前验收前置条件。
 
-> **大部分为目标设计。** V0.1 已有共享 Core/Runtime、Vue/React Web、NestJS 服务和 Tauri 2 桌面壳；V0.4 A8 已建立 `apps/gateway` 本机合成进程、隔离接收/监督、回环 SSE 与 React/Vue 实验入口。当前仅为固定 SIMULATION 本机闭环，尚无真实 OPC UA/Modbus TCP/MQTT 驱动、机器身份、生产 mTLS 上行或真实设备授权映射。A9 已选择 OPC UA 为首个协议，长期采用多协议适配架构；[ADR-0076](adr/0076-docker-protocol-simulator-lab.md) 与 [ADR-0077](adr/0077-multiprotocol-gateway-adapter-architecture.md) 均为 Proposed 设计；A9-02 已准备独立模拟器确定性数据夹具及 SDK 候选声明，尚未生成锁文件、创建 Compose、模拟器容器或协议驱动。实际目录见 [CODEBASE_MAP](CODEBASE_MAP.md)，实现边界见 [V0.1 实施记录](V0.1_IMPLEMENTATION.md)，范围见 [REQUIREMENTS](REQUIREMENTS.md)。
+> **大部分为目标设计。** V0.1 已有共享 Core/Runtime、Vue/React Web、NestJS 服务和 Tauri 2 桌面壳；V0.4 A8 已建立 `apps/gateway` 本机合成进程、隔离接收/监督、回环 SSE 与 React/Vue 实验入口。当前仅为固定 SIMULATION 本机闭环，尚无真实 OPC UA/Modbus TCP/MQTT 驱动、机器身份、生产 mTLS 上行或真实设备授权映射。A9 已选择 OPC UA 为首个协议，长期采用多协议适配架构；[ADR-0076](adr/0076-docker-protocol-simulator-lab.md) 与 [ADR-0077](adr/0077-multiprotocol-gateway-adapter-architecture.md) 均为 Proposed 设计；A9-02 已锁定 NodeOPCUA Server/Client 2.189.0，并准备独立确定性模拟器、固定本机回环 Server 及真实协议测试候选；尚未通过实际协议验收、创建 Compose、模拟器容器或 Gateway 协议驱动。实际目录见 [CODEBASE_MAP](CODEBASE_MAP.md)，实现边界见 [V0.1 实施记录](V0.1_IMPLEMENTATION.md)，范围见 [REQUIREMENTS](REQUIREMENTS.md)。
 
 ## 1. 架构原则
 

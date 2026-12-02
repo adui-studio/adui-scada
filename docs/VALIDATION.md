@@ -6203,3 +6203,9 @@ PR #263 保持 Draft，Assignee 为 `adui-dev`。未经 ADui 明确授权，不�
 - 协作环境 Node.js 22.16.0 执行两份新 MJS 文件的 `node --check` 和 `node --test apps/opcua-simulator/test/fixture.cases.mjs`，7/7 通过、0 失败/跳过、退出码 0。源文件 Git Blob `a0465f725e1f16a9e26d0c8d061f3e10bed0a198`、测试 Blob `6cc5218bee141bb013d8c87f1ce16f824fd6a1f1` 与实测文件一致。覆盖固定节点、正常/不确定/坏质量恢复、重复读取、源时间严格校验、步骤边界及冻结元数据。不是 SDK、真实 OPC UA 读取或服务端写入拒绝实测。
 - npm 公共索引核对 Server/Client 2.189.0 均已发布且声明 MIT；上游固定清单 Node >=22.13.0。协作容器直接 npm view 因 registry.npmjs.org DNS 失败，未取得真实 dist.integrity/完整解析依赖树或安装证据，Docker、pnpm、Vite+ 不可用。新增精确 Catalog/Manifest 候选，未修改 pnpm-lock.yaml；冻结安装须等待真实锁文件生成并审查新增依赖/许可证/漏洞。不能手工编造锁条目或放宽供应链门禁。
 - 根 `test:opcua:fixture` 纳入 ready；本轮未执行全仓 ready、正式 Windows 检查或真实协议/容器专项。A8 与生产安全验收范围不变。
+
+### 2026-12-02 · A9-02 真实锁定与协议候选
+
+- 维护者 Windows：pnpm 12.23.0 的 `pnpm install --lockfile-only --ignore-scripts` 对 14 个工作区生成真实锁文件，供应链 755/755 通过；`pnpm audit --prod` 未发现已知漏洞。后续 `pnpm run test:opcua:fixture` 自动完成依赖安装、Core build 和 7/7 原生测试（0 失败/跳过），`vp check --fix` 454 个受检文件零警告/Lint/TypeScript 错误；提交 `6d4833f8` 已推送。远端锁文件具有 Server/Client 2.189.0 的真实完整性字段；两项弃用为 yuku-core@0.19.0/yuku-parser@0.19.0。未单独完成全部传递许可证审计或重新执行完整 ready。
+- 新增本机协议候选：`src/server.mjs` Blob `731cc7b322be00952ae44120debc2365328b6b29`、`test/server-process.mjs` Blob `af8dd8bcca21fd6bf594200b34f6d3088e2a178b`、`test/protocol.cases.mjs` Blob `60204bac7a17f5b9e21588c34b445c55cf86a07d`。以上三份源码实际在 Node.js 22.16.0 执行 node --check 通过，Git Blob 与本地文件一致；原有夹具局部回归 7/7。真实协议专项尝试因 ERR_MODULE_NOT_FOUND（协作环境未安装 node-opcua-client）失败；直接 npm Registry DNS 失败，未执行任何真实 OPC UA Read/Write、子进程运行或权限验收。Vite+、中文文案、文档检查和正式 Windows 协议专项仍待执行。
+- 新增 `pnpm run test:opcua:protocol` 独立入口；无 SDK 伪造、无跳过测试冒充成功。固定本机回环 14840、None/匿名、私有 IPC 及临时 PKI 目录不代表生产安全；仅断言四自定义变量只读，标准地址空间、证书信任、SDK 缺失源时间行为、Docker 隔离、真实 Gateway 驱动及生产门禁均未完成验收。
