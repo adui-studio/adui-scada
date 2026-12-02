@@ -63,17 +63,18 @@ interface TagValue {
   serverTimestamp: string;
   sequence: number;
 }
-interface DriverAdapter {
-  connect(): Promise<void>;
-  disconnect(): Promise<void>;
+interface ReadonlyGatewayDriver {
+  connect(signal: AbortSignal): Promise<void>;
+  read(signal: AbortSignal): Promise<readonly GatewayAcquisitionSample[]>;
+  close(): Promise<void>;
 }
 ```
 
-驱动接口为最小占位，协议能力需 PoC 后定义。OPC UA 优先订阅；Modbus 分组限流轮询；MQTT Topic 订阅。每种协议保留错误码和诊断数据，不将所有错误归一为单个布尔离线值。最新值、历史、告警、实时订阅分别消费标准化 Tag 事件。
+生产协议驱动能力仍需按设备 PoC 定义。V0.4 在 `apps/gateway` 实际实现 `ReadonlyGatewayDriver` 的 connect/read/close 只读端口和 `SyntheticGatewayDriver` 合成实现；该实现不建立网络或设备连接，不等同 OPC UA/Modbus TCP/MQTT 驱动。后续 OPC UA 优先评估订阅；Modbus 分组限流轮询；MQTT Topic 订阅。每种协议保留错误码和诊断数据，不将所有错误归一为单个布尔离线值。最新值、历史、告警、实时订阅分别消费标准化 Tag 事件。
 
 拟定 WebSocket 事件：`tag.subscribe`、`tag.unsubscribe`、`tag.snapshot`、`tag.delta`、`alarm.created`、`alarm.updated`、`gateway.status`。需要补齐字段、序列号策略、断线重同步、背压与鉴权。
 
-**V0.1 已实现**：本地 `TagStore` 的 `snapshot`、`subscribe`、`apply`、`markStale`；逐 Tag sequence 单调递增判断，同批次验证失败不修改状态；超时标记质量但保留旧读数。模拟器生成三项水处理 Tag。**没有** DriverAdapter 实现或生产 WebSocket，重连后的跨进程/重启序列号尚待正式设计。
+**V0.1 已实现**：本地 `TagStore` 的 `snapshot`、`subscribe`、`apply`、`markStale`；逐 Tag sequence 单调递增判断，同批次验证失败不修改状态；超时标记质量但保留旧读数。模拟器生成三项水处理 Tag。**V0.4 A8 已实现**：独立合成 Gateway、`ReadonlyGatewayDriver` 端口、私有管道接收、隔离回环 SSE、共享 Runtime 与 React/Vue 实验入口。**仍未实现**：真实协议驱动、生产机器身份、mTLS、正式设备映射和生产 WebSocket/上行。跨进程/服务端重启的可信防重放仍需持久化设计。
 
 ## 4. 工程发布
 
@@ -1674,3 +1675,17 @@ lastSampleAt 独立于质量转换时间；无新事件时每秒及页面恢复�
 ## 2026-12-02 · V0.4 A7 安全门禁控制流复核
 
 [网关发布安全准入评审](GATEWAY_RELEASE_ADMISSION_REVIEW.md) 复核原生 publish 与内部 rollback 的共同 switchRelease：事务内身份/ACL、版本/代次与完整性检查后执行静态兼容性，再执行固定 requireProjectReleaseSafety；发布事件 INSERT 和指针 UPDATE CAS 均位于固定拒绝之后。评估异常返回固定阻塞类别；HTTP 门禁错误为无内部阻塞的 503/no-store。已提交同语义幂等回执在授权及语义锁内读取后直接返回，不是新状态切换。没有新增回滚 HTTP 路由、可信准入状态、放行参数或生产数据接入。
+
+## 2026-12-02 · A9 Docker 协议模拟实验设计（Proposed）
+
+维护者确认第一批无真实设备，使用模拟器；Gateway 目标部署环境为 Docker；协议优先级尚未确定。依 [ADR-0076](adr/0076-docker-protocol-simulator-lab.md)，协议模拟器与 Gateway 客户端必须分离部署，使用专用隔离网络和统一 Core 采集批次契约。实验场景需覆盖数值/布尔/文本、质量和时间映射、完整快照与连续增量、重复/乱序/缺口、断线/超时/重连、越权 Tag 及写入拒绝。协议 profile 分别考虑 OPC UA、Modbus TCP、MQTT；不预先选择协议、镜像、库或版本。Docker Compose、模拟器、真实协议驱动及测试证书夹具目前均未创建；本阶段仅形成设计，不将 A8 本机合成链路描述为协议模拟器或生产身份。
+
+## 2026-12-02 · A9 OPC UA 首协议与多协议适配架构（Proposed）
+
+维护者已选择 OPC UA 作为首个协议，长期目标为多协议网关。依 [ADR-0077](adr/0077-multiprotocol-gateway-adapter-architecture.md)，协议驱动放在 `apps/gateway` 的独立适配层，通用运行器统一处理会话、取消、超时、重试、背压和资源回收；Core 只接收 `GatewayAcquisitionSample/Batch`，不引入 NodeId、寄存器地址、MQTT Topic 或协议 SDK。现有 `ReadonlyGatewayDriver` 是最小候选端口，`ScheduledGateway` 仍是硬编码 SIMULATION 的本机实验调度，不得直接当作生产运行器。
+
+首个 OPC UA 模拟器候选为项目自有 `node-opcua-server@2.189.0`，Gateway 客户端候选为 `node-opcua-client@2.189.0`；上游包清单声明 MIT、Node.js >=22.13.0，当前项目 Node 24.18.0 满足最低版本。模拟器固定 Namespace/NodeId，变量只允许 CurrentRead，不注册 setter，必须用真实 Write 请求验证服务端拒绝。两个依赖尚未加入 Catalog/Manifest/锁文件；安装前必须核对 registry 元数据、传递依赖、许可证和安全状态。
+
+umati Sample-Server（open62541）仅保留为后续 Browse/Read 跨实现互操作候选。源码存在 AcceptAll、SecurityPolicy None、匿名访问和证书加载失败回退默认配置；部分 NodeSet AccessLevel=3，因此不得用它证明只读权限或证书认证。初始 OPC UA 驱动先采用有界 Read 轮询；Subscription、MQTT 流式读取等需要单独设计有界/可取消读取语义，不提前改写公共接口。协议端证书与 Gateway→平台机器身份是两条独立信任链，禁止复用凭据。
+
+本阶段只更新设计文档，未安装依赖、未创建 Docker Compose/证书/容器、未实现协议驱动或连接设备。

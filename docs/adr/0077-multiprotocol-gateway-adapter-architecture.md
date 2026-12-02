@@ -1,0 +1,117 @@
+# ADR-0077：框架无关的多协议只读网关适配架构
+
+- 状态：Proposed
+- 日期：2026-12-02
+- 关联需求：FR-003、FR-004、FR-009、FR-010、FR-014、NFR-001、NFR-002、NFR-003、NFR-005、NFR-006
+- 关联：[ADR-0002](0002-industrial-io-security.md)、[ADR-0074](0074-gateway-readonly-acquisition-contract.md)、[ADR-0075](0075-gateway-machine-identity-and-trusted-uplink.md)、[ADR-0076](0076-docker-protocol-simulator-lab.md)
+
+## 1. 背景与当前代码事实
+
+维护者已确认 A9 首个协议为 OPC UA，长期目标是建立可扩展的多协议网关，后续覆盖 Modbus TCP、MQTT，而不是形成 OPC UA 专用网关。
+
+当前 `apps/gateway/src/synthetic-driver.ts` 定义了最小 `ReadonlyGatewayDriver`（`connect(signal)`、`read(signal)`、`close()`）。但现有 `ScheduledGateway` 仍硬编码 `simulation-*` 会话标识、固定合成 Tag 目录、`SIMULATION` 输出外层及本机实验限制；它是 A8 本地模拟调度实现，不能直接宣称为可复用的生产多协议运行器。
+
+共享 Core 已有版本化 `GatewayAcquisitionBatch` / `GatewayAcquisitionSample` 与严格会话门禁。该契约应继续保持协议无关，不引入 OPC UA NodeId、Modbus 地址、MQTT Topic、Node.js SDK 或网络对象。
+
+## 2. 目标
+
+1. 通过稳定的只读驱动端口隔离 OPC UA、Modbus TCP、MQTT 等协议实现。
+2. 让连接生命周期、超时、取消、重试、背压、会话序列和故障恢复由共享网关运行器统一管理。
+3. 将协议原生值、质量、时间和错误映射到统一采集批次，不让协议类型渗透 Core、Runtime、React/Vue 或工程 Schema。
+4. 让新增协议只增加一个受审查的适配器及其配置/测试，不复制整套调度、会话和上行逻辑。
+5. 协议注册采用显式静态装配，保持依赖和可执行代码可审计。
+
+## 3. 分层边界
+
+```text
+apps/gateway（独立进程）
+  ├─ Gateway Host / 生命周期 / 资源预算
+  ├─ 静态 Protocol Adapter Registry
+  │    ├─ OPC UA Driver
+  │    ├─ Modbus TCP Driver（后续）
+  │    └─ MQTT Driver（后续）
+  ├─ Server-owned Source Mapping / Tag Allow-list
+  ├─ Generic Acquisition Session Runner
+  └─ Trusted Uplink Adapter（按 ADR-0075 独立实施）
+          │
+          ▼
+@adui/scada-core
+  GatewayAcquisitionBatch / Sample / Session
+          │
+          ▼
+平台受控接收、投影和 Runtime
+```
+
+### 3.1 协议适配器
+
+协议驱动只负责本协议连接、读取、取消、关闭及协议数据转换。不得依赖 Vue、React、NestJS Controller、Prisma、业务数据库或 UI。协议驱动不得提供 Write、Call、Publish、任意函数码、动态脚本或通用透传入口。
+
+首个 OPC UA 驱动仅允许调用批准 NodeId 白名单中的 Read 操作；初期采用有界轮询读取，后续如引入 Subscription，必须单独验证取消、队列上限、断线重同步和资源释放。不得把 Browse 结果自动扩大为授权范围。
+
+Modbus TCP 驱动后续只允许经审查的读取功能码及固定寄存器范围。MQTT 驱动后续只允许订阅服务端批准的 Topic，不允许 Publish。协议能力不因统一接口而被视为具有相同认证、授权或只读保证。
+
+### 3.2 共享运行器
+
+运行器负责单个来源的连接生命周期、会话创建、完整首快照、连续增量、取消、超时、有限重试、关闭确认、背压与隔离。运行器不得知道 NodeId、寄存器地址或 Topic 等协议细节。
+
+现有 `ReadonlyGatewayDriver` 是最小候选端口。A9 首个 OPC UA PoC 先验证其对轮询读取、超时和关闭语义是否足够；不得在未取得真实驱动证据前直接扩大公共接口。若后续 MQTT 推送语义确实需要流式读取，应设计有界、可取消的统一读取能力，并以独立 ADR/契约版本评审，不在 Core 内加入 MQTT 特例。
+
+`ScheduledGateway` 保持本地合成实验用途；抽取通用运行器时必须保留现有 SIMULATION 兼容入口和 A8 已验收行为，不通过改名或包装就宣称生产能力完成。
+
+### 3.3 协议注册与配置
+
+协议注册使用显式静态映射或工厂注册表，不使用 `eval`、`new Function`、任意模块路径动态导入、用户脚本或工程 JSON 指定可执行驱动。每种协议的配置由独立严格 Schema 校验；协议标识是稳定枚举，未知协议 fail-closed。
+
+设备端点、凭据、NodeId/寄存器/Topic 映射由受控部署配置或服务端授权映射管理，不进入 ScadaDocument、普通工程导入文件或浏览器请求。客户端不得提交任意地址、端口、证书路径或协议选项来改变 Gateway 的网络目标。
+
+在只有一个协议实现前，驱动先放在 `apps/gateway/src/drivers/opcua` 等清晰边界中。等第二种协议落地且公共端口稳定后，再评估是否拆成独立工作区包；不提前创建空包或复制配置。
+
+### 3.4 统一数据与来源边界
+
+协议适配器输出共享 `GatewayAcquisitionSample`，仅包含已映射 Tag ID、规范标量值、质量和可选设备源时间。OPC UA DataValue 的 StatusCode、SourceTimestamp 和 Variant 类型必须显式映射；Modbus 原始寄存器与缩放、MQTT JSON/二进制负载也必须先经协议配置映射，不得把原始报文直接写入 TagStore。
+
+- GOOD 仅用于协议状态可解释且值通过类型/范围校验的样本。
+- UNCERTAIN 保留可解释的不确定状态；BAD 或无法解释的质量按保守规则拒绝或输出 BAD/null。
+- STALE 是平台根据最后有效采样和接收时间派生的状态，不由协议心跳或驱动自行伪造。
+- 设备源时间与平台接收时间分开；平台接收时间由可信接收边界分配，不信任客户端自报 serverTimestamp。
+- 未映射 Tag、重复样本、类型不符、非法时间、序列缺口、旧会话和越权批次必须整批拒绝，不更新值、质量 freshness、水位、历史或报警。
+
+### 3.5 机器身份与上行
+
+协议身份与 Gateway 机器身份是不同安全层。OPC UA 客户端证书只用于 Gateway 到 OPC UA Server 的协议连接；Gateway 到平台的机器身份、mTLS、登记、租户/工程/Tag 授权及持久化 fencing 仍按 ADR-0075 单独设计和验收。不得复用同一证书或把设备端信任自动转化为平台权限。
+
+## 4. 多协议一致性验收
+
+每个协议适配器必须通过同一组共享契约测试和本协议专项测试：
+
+1. 正常连接、读取、规范类型/质量/源时间转换。
+2. 完整快照、连续增量、断线重连后的新会话快照。
+3. 连接/读取超时、取消、迟到结果、关闭失败和资源回收。
+4. 重复、乱序、缺口、非法值、未映射 Tag 和超限输入整批拒绝。
+5. 只读负向测试：OPC UA Write/Call、Modbus 写功能码、MQTT Publish 均不得由生产驱动暴露；对模拟器执行明确写入尝试时，必须取得服务端拒绝证据。
+6. 双框架 Runtime 只消费平台投影后的统一 Tag，不包含协议专用分支。
+7. 依赖版本、许可证、镜像 digest、测试工具链和 Git HEAD 均有记录。
+
+模拟器或 SDK 自身的“只读”文档声明不能替代对服务端 AccessLevel/权限和实际写请求响应的验证。
+
+## 5. 分阶段实施
+
+| 阶段  | 交付                           | 退出条件                                                            |
+| ----- | ------------------------------ | ------------------------------------------------------------------- |
+| A9-01 | OPC UA 首协议与多协议边界设计  | ADR-0076/0077 评审；协议和数据/安全边界明确                         |
+| A9-02 | Docker OPC UA 确定性只读模拟器 | 固定 NodeId、类型、质量、时间和只读权限；写入返回拒绝；容器隔离验证 |
+| A9-03 | OPC UA Gateway Driver          | 只读 NodeId 白名单、类型/质量/时间映射、取消/超时/重连测试通过      |
+| A9-04 | 通用运行器与平台接入边界       | 合成入口兼容；多来源会话隔离、有限资源与失败无副作用验证            |
+| A9-05 | Modbus TCP Adapter PoC         | 独立模拟器、读取功能码白名单、统一契约与负向测试                    |
+| A9-06 | MQTT Adapter PoC               | 独立 Broker/发布端、Topic 订阅 ACL、禁止 Publish 与有界缓冲         |
+| A9-07 | 生产可信身份及准入             | 仅在 ADR-0075 现场输入、PKI 责任和维护者独立授权后推进              |
+
+## 6. 明确非目标
+
+- 本 ADR 不创建生产机器身份、证书、Prisma Schema/迁移、正式 API 或生产上行。
+- 不连接真实 PLC/DCS，不允许设备写入、远程控制、自动发现或任意目标地址。
+- 不把 A8 本机合成驱动、协议模拟器或本地证书视为生产可信来源。
+- 不因 OPC UA 首先落地而将 Gateway 设计成 OPC UA 专用服务。
+- 不提前拆分尚未稳定的工作区包，不引入未经评审的依赖或插件执行机制。
+
+本 ADR 保持 Proposed。任何生产身份、真实设备或现场网络能力都必须按 ADR-0075 和对应协议 PoC 单独评审。

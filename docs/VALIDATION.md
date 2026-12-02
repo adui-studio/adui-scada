@@ -6147,3 +6147,52 @@ A8 状态：A8-01 完整 ready 基线及最新增量检查通过；A8-02 最新�
 本机实验只使用固定 SIMULATION 数据和本机回环入口。真实机器身份、租户/工程/Tag 授权映射、跨重启防重放、真实设备协议只读、网络隔离、真实数据库与 IdP、审计及现场审批仍须分别取得证据。正式发布和内部回滚新状态切换继续固定拒绝；不连接 PLC/DCS、不开放设备写入、不执行未经授权的数据库迁移或业务写入。
 
 PR #263 保持 Draft，Assignee 为 `adui-dev`。未经 ADui 明确授权，不合并、不发布、不部署。
+
+### 2026-12-02 · c935e24d Windows 格式检查及下一阶段设计准备
+
+维护者在 Windows `c935e24d` 执行 `vp check --fix`，输出格式整理完成；452 个受检文件零警告、零 Lint 错误、零 TypeScript 错误。随后正常提交并推送 `c935e24d`，GitHub 差异仅涉及 `docs/GATEWAY_RELEASE_ADMISSION_REVIEW.md` 与 `docs/VALIDATION.md` 两份文档的 Markdown 表格排版和多余空行删除，没有代码、测试、配置、依赖或锁文件变更。
+
+`pnpm run docs:check` 的 102 份通过结果对应格式整理前的 `33012666`，**不能绑定到 `c935e24d` 或本次新文档 HEAD**；本次新增 ADR/架构文档后，须在新分支最新 HEAD 重新执行 docs:check。`vp check --fix` 是本次格式/Lint/类型实测，不代表完整 ready、测试、生产运行或工业安全验收。
+
+下一阶段文档提案见 [ADR-0075](adr/0075-gateway-machine-identity-and-trusted-uplink.md)。本批仅定义机器身份、登记、授权映射、mTLS 候选上行、持久化会话 fencing/防重放及 OPC UA/Modbus TCP/MQTT 只读准入边界；没有实现真实认证、协议驱动、数据库 Schema 或生产网络。设备型号、部署平台、PKI/证书责任、网络拓扑和第一种 PoC 协议未确认前，不建立真实设备连接。
+
+### 2026-12-02 · PR #264 ADR-0075 设计分支 Windows 验收
+
+**验收 HEAD：** `842501d52f7d2eafe67478a1547425d6cbcaa8c2`（分支 `docs/gateway-trust-design`，PR #264）。
+
+维护者 Windows 实际执行记录：
+
+1. 首次 `vp check` 发现 `docs/ARCHITECTURE.md` 与 `docs/adr/0075-gateway-machine-identity-and-trusted-uplink.md` 格式不符合仓库规范，退出码非零；该次失败未记为通过。
+2. 执行 `vp check --fix`，随后提交 `842501d5`，只修改上述两份文档，35 insertions / 35 deletions。
+3. 在最新提交上重新执行 `vp check`：620 个文件格式正确，452 个受检文件零警告、零 Lint 错误、零 TypeScript 错误。
+4. 在同一提交上执行 `pnpm run docs:check`：103 个 Markdown 文件通过，退出码 0。
+
+本次只验证格式、Lint、TypeScript 与静态文档规则；没有运行完整 `pnpm run ready`、单元测试、E2E、真实 NestJS/数据库或工业现场专项。PR #264 仍为 Draft，Assignee `adui-dev`，base 为 `feat/v0.4-trusted-acquisition`；PR #263 仍为 Draft、未合并。重复执行 `git switch --track` 因本地分支已存在而提示失败，不影响实际检查结果。
+
+**验收结论：** ADR-0075 设计文档分支的格式与静态文档检查通过；不代表 Proposed 设计已 Accepted，不代表生产机器身份、mTLS、协议只读或生产准入已实现/通过。
+
+**下一阶段阻塞：** A9-01/A9-02 需要确认设备品牌、型号、固件、可用协议、Gateway OS、PKI/CA 所有者、网络拓扑和隔离 PoC 条件。未取得这些输入前，不新增生产身份 Schema/API，不创建证书/密钥，不安装真实协议驱动，不连接 PLC/DCS，不开放设备写入。
+
+### 2026-12-02 · A9 Docker 协议模拟实验设计（未实施）
+
+本节记录最初的阶段输入：无真实设备，第一批先使用模拟器；Gateway 环境 Docker；当时协议尚未确定。后续维护者已选择 OPC UA 为首个协议，并新增 ADR-0077 多协议适配架构；当前最新决策以本文件后续“A9 OPC UA 首协议决策与模拟器源码安全审查”记录为准。
+
+本次仅新增文档设计，未创建 Docker Compose、Dockerfile、协议模拟器镜像/容器/网络、协议依赖、驱动代码、测试证书或生产密钥；未执行 Docker 构建、容器启动、网络隔离或协议读写测试。因此本记录不是 Docker 环境验收或协议 PoC 通过。
+
+当时的通用设计要求：模拟器与 Gateway 分离；专用网络默认 internal、无宿主机端口发布和公网/生产网访问；无 Docker socket、业务 .env、生产凭据或宿主敏感目录挂载；运行容器以非 root、只读根文件系统、最小 capabilities、no-new-privileges 和资源限制为目标。该阶段曾列出 OPC UA、Modbus TCP、MQTT 三个候选；当前已选择 OPC UA，具体 SDK 仍待依赖与锁文件审查。
+
+该历史阶段的下一步计划已由后续 OPC UA 选择决策更新。当前待办是核对 node-opcua Server/Client 2.189.0 的实际发布包、依赖树与许可证，完成 Windows Catalog/锁文件更新后，再实施 Compose 实验骨架和只读协议回归。真实 PLC/DCS、生产 PKI、mTLS 和设备写入均不在本阶段范围。
+
+### 2026-12-02 · A9 协议模拟器公开资料初筛（未安装）
+
+初筛了 umati Sample-Server（OPC UA）、PY Modbus Test Suite、Eclipse Mosquitto 官方 Docker Image 和 Cowpoke 多协议模拟器的公开项目说明。资料显示：umati Sample-Server 提供 Docker 镜像、MPL-2.0，客户端只读且写请求被忽略，但模拟值不保证工艺相关；PY Modbus Test Suite 提供 Docker Compose 与故障注入，许可证/镜像来源待核验；Mosquitto 官方镜像由 Eclipse Foundation 维护，支持 MQTT 5.0/3.1.1/3.1，EPL/EDL，但需另配模拟发布端；Cowpoke 提供多协议模拟但采用 AGPL-3.0，且具有写能力，需额外评估许可证与禁写边界。公开来源链接和详细限制见 [ADR-0076](adr/0076-docker-protocol-simulator-lab.md)。
+
+本轮仅浏览公开资料，未下载源码、拉取镜像、启动容器、安装依赖或连接任何设备；不构成许可证法律意见、镜像安全审计或协议只读验证。首个协议仍由维护者决定。
+
+### 2026-12-02 · A9 OPC UA 首协议决策与模拟器源码安全审查（未实施）
+
+维护者已选择 OPC UA 作为首个协议，长期目标为多协议网关。新增 ADR-0077 设计协议适配器与共享运行器分层；更新 ADR-0076 选择项目自有 NodeOPCUA 确定性只读模拟 Server 作为主测试夹具候选，SDK 候选版本 `node-opcua-server@2.189.0` 与 `node-opcua-client@2.189.0`，上游清单声明 MIT、Node.js >=22.13.0。当前仓库 Node 24.18.0 满足其最低 Node 要求；依赖尚未安装，未核验 npm registry 实际发布包、完整依赖树或锁文件。
+
+对 umati Sample-Server 上游源码的只读审查发现：README 声明客户端写请求被忽略，但源码调用 `UA_CertificateVerification_AcceptAll`、启用 SecurityPolicy None、默认匿名 AccessControl；证书加载失败后尝试生成证书，生成/存储失败则回退默认配置；已检查的部分 NodeSet Variable `AccessLevel=3`。因此不把该项目作为只读安全或证书认证测试依据，只考虑在严格隔离网络中进行独立 open62541 Browse/Read 互操作烟测，且需固定镜像 digest 并复核运行配置。
+
+本轮仅审查公开源码与文档、更新设计文档；未安装 SDK、未改 Catalog/Manifest/锁文件、未创建 Docker 资源/证书、未执行协议通信或写入负向测试。不能声称 OPC UA 驱动或 Docker 实验已实现/通过。
