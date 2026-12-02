@@ -24,7 +24,7 @@ export {
 export type { TagDataType, TagDefinition } from "./tag-definition.ts";
 export { TAG_QUALITIES, TAG_QUALITY_LABELS, TagStore, validateTagValue } from "./tag-store.ts";
 export type { TagChange, TagListener, TagQuality, TagScalar, TagValue } from "./tag-store.ts";
-export { createSyntheticGatewayCatalog } from "./gateway-lab-catalog.ts";
+export { createSyntheticGatewayCatalog, GATEWAY_LAB_SCOPE } from "./gateway-lab-catalog.ts";
 export {
   GATEWAY_ACQUISITION_VERSION,
   MAX_GATEWAY_BATCH_BYTES,

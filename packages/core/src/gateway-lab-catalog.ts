@@ -1,5 +1,12 @@
 import { TagDefinitionCatalog } from "./tag-definition.ts";
 
+/** 固定实验作用域，不是正式租户、工程授权或机器登记。 */
+export const GATEWAY_LAB_SCOPE = Object.freeze({
+  tenantId: "lab-gateway-tenant",
+  projectId: "lab-gateway-project",
+  mappingVersion: 1,
+});
+
 /** 固定隔离夹具，不引用用户工程或真实设备配置。 */
 export function createSyntheticGatewayCatalog(): TagDefinitionCatalog {
   return new TagDefinitionCatalog([

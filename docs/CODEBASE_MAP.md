@@ -2304,3 +2304,14 @@ D5b8a 的静态代码检视不等于生产门禁安全评审完成；Issue #126 
 - 根 `package.json` 和 `scripts/check-shared-config.mjs`：新增 lab:gateway:receiver，test:gateway 先构建 Core 再执行三份 Node 测试；ready 原入口不变。
 
 未新增依赖、工作区清单、锁文件、数据库操作、网络入口或现有 AppModule 导入。见 [ADR-0074](adr/0074-gateway-readonly-acquisition-contract.md)。
+
+### V0.4 A6a · 持续监督与本地只读订阅
+
+- `packages/core/src/gateway-lab-catalog.ts` / `index.ts`：共享固定实验作用域 GATEWAY_LAB_SCOPE，A5 接收器保留兼容导出。
+- `apps/server/src/gateway-lab/local-gateway-supervisor.ts`：固定持续子进程、周期 freshness、退出确认、有界重启、撤销及停止。
+- `apps/server/src/gateway-lab/local-gateway-http.ts`：固定回环 GET 快照/SSE、订阅上限、心跳、背压即断开及资源释放。
+- `apps/server/src/gateway-lab/main.ts`：显式独立非生产 NestJS 实验启动候选，不导入默认业务模块。
+- `apps/server/test/gateway-lab-supervisor.cases.mjs`：新增十项 Node 原生回归，含实际子进程及双回环 SSE。
+- 根 `package.json` 和 `scripts/check-shared-config.mjs`：新增 lab:gateway:sse，test:gateway 增第四份测试定义；ready 原入口不变。
+
+详见 [ADR-0074](adr/0074-gateway-readonly-acquisition-contract.md)。A6b 共享 Runtime、固定工程及 React/Vue 接入尚待开发。

@@ -118,3 +118,13 @@ CLI 以异步文件描述符写入等待每次实际回调，处理部分写入�
 私有 TagStore 先完成投影，再发布冻结的 snapshot/delta 事件；事件始终 machineIdentityAuthenticated=false，保留独立 lastSampleAt。当前管道断开、校验失败或关闭时，正常/不确定值标记 STALE，未知值保持 BAD/null；读取、接收及显式 freshness 检查对每 Tag 执行 5 秒本机实验过期检查，按现有 TagStore 超过阈值规则处理，时钟无效或倒退使管道失效。质量变化不更新采样时间，后续合法新采样才恢复质量。最多 16 个订阅，隔离异常订阅者，禁止同步重入；模块关闭撤销活动管道并清理订阅。当前没有独立后台 freshness 定时器，连续运行时必须由后续监督生命周期驱动显式检查，不能把读取时校验冒称为硬实时推送。
 
 隔离 LocalGatewayLabModule 仅提供 receiver，无控制器、无自动启动，也未导入默认 AppModule 或现有业务模块。实际有限子进程接收实验和原生回归已通过；NestJS 装配与关闭测试候选未在协作环境执行。A6 须补齐独立显式实验运行入口、持续子进程监督/退出确认、周期 freshness 检查、固定只读 SSE 与 React/Vue 双端联调；不放开生产网络、真实认证、正式发布或可信历史/报警入口。
+
+## 2026-12-02 · A6a 持续进程监督及本地只读 SSE
+
+A6 拆分为 A6a 服务端监督/只读传输与 A6b 共享 Runtime、React/Vue 联调；A6 尚未整体完成。A6a 将固定实验作用域提升为共享 Core 常量，保留 A5 LOCAL_GATEWAY_SCOPE 兼容导出及全部私有管道校验。新增 LocalGatewaySupervisor，固定启动 Gateway 的 --continuous 模式；不继承业务环境，只保留 Windows 所需 SystemRoot 和受控 Node 类型擦除参数。活动进程每 250ms 检查 Tag freshness，超过 10 秒未获管道输出则撤销接收并请求强制退出。异常退出必须获得 child close 事件才可重启；总计最多三次进程启动（初次加两次重启，固定退避 1500ms），新进程通过 A5 新会话快照恢复，平台 Tag 序列不重置。正常停止先撤销管道，SIGTERM 后等待 1000ms 再发 SIGKILL，2500ms 内未确认 close 则返回 UNCONFIRMED_EXIT、禁止重启并以失败处理；不把 unref 或发送信号成功当成退出确认。同步订阅请求停止通过微任务延迟至接收提交完成。上述参数为本机候选，不是工业 SLA。
+
+独立 LocalGatewayHttp 仅接受回环对端及固定 Host，拒绝非本机 Origin、显式非同源 Fetch Metadata、非 GET、请求体及未知路径；没有 CORS 授权，不读取正式租户、认证或用户工程。GET /gateway-lab/tags 返回当前冻结实验快照；GET /gateway-lab/events 首帧 snapshot，之后推送完整 GatewayLabEvent，保留 SIMULATION、machineIdentityAuthenticated=false、scope、change 与 lastSampleAt。5 秒命名心跳无采样含义；每实例最多 16 路 SSE，写入返回 false 或抛错即断开，不积压慢客户端，关闭时注销接收订阅和心跳。固定 Host 及本机来源检查仅缩小实验访问范围，不能当作机器身份、登录鉴权或生产网络防护。
+
+独立 NestJS 入口 apps/server/src/gateway-lab/main.ts 仅接受非生产环境显式 --local-gateway-lab 参数，使用既有隔离模块及共享 HTTP 安全策略，监听 127.0.0.1:4181；不加载根 .env、默认 AppModule、身份、数据库或现有业务路由。启动命令先走既有服务端构建，涉及代码生成而非数据库迁移/初始化；此入口未在正式 NestJS 环境执行。Node 原生真实回环 HTTP 测试直接装配同一 LocalGatewayHttp 和接收器，不冒称真实 NestJS 装配通过。
+
+A6a 新增 10 项原生用例，与既有 48 项合计 58/58；真实子进程异常终止、新进程快照恢复、POSIX 暂停/恢复时无读取自动过期、真实双 SSE 订阅一致和 16 路上限通过。未获 close 与首帧背压使用明确故障夹具；Windows 控制台、NestJS 正式启动、浏览器、共享 Runtime 适配和工程固定映射留待 A6b/集中验收。不得开放真实协议、生产授权或正式发布门禁。

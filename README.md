@@ -60,6 +60,7 @@ pnpm run dev:vue
 pnpm run lab:gateway
 pnpm run lab:gateway:continuous
 pnpm run lab:gateway:receiver
+pnpm run lab:gateway:sse
 pnpm run test:gateway
 pnpm run typecheck:gateway
 ```
@@ -67,6 +68,8 @@ pnpm run typecheck:gateway
 默认独立进程向标准输出写入三行带 SIMULATION 外层标记的 JSON（完整快照及两个连续增量），正常完成后自动退出。显式持续入口按每次输出确认后间隔一秒继续采样，可用 Ctrl+C 请求停止；真实 Windows 控制台信号验收仍待执行。四种固定 Tag 类型，无设备时间或平台认证声明；连接、读取、输出及关闭有超时门禁，故障重连分配新实验会话，输出不确定不重发。不监听端口、不读取设备或业务配置、不访问数据库；EOF 及截断帧不得视为完整新数据。根脚本管理此候选，暂不增加工作区清单或锁文件改动；正式 Vite+ 和 Windows 环境待集中验收。参见 [ADR-0074](docs/adr/0074-gateway-readonly-acquisition-contract.md)。
 
 A5 本机接收实验由平台主动启动固定有限合成子进程，通过私有 stdout 管道接收规范 NDJSON，独立分配平台序列及接收时间。运行 `pnpm run lab:gateway:receiver` 先构建 Core 再执行实验，三批之后 EOF 使原正常值标记 STALE，未知值保持 BAD/null。固定实验租户/工程/映射仅作本机作用域隔离，不是实际 OIDC/机器认证；隔离 NestJS 模块不挂载默认 AppModule 或新增 HTTP 路由，真实装配及双端订阅仍待后续验收。
+
+A6a 新增 `pnpm run lab:gateway:sse`，先使用既有服务端构建再启动独立本机实验候选，固定 `127.0.0.1:4181`，只提供 `GET /gateway-lab/tags` 和 `GET /gateway-lab/events`。持续子进程异常退出确认后最多重启两次，周期过期及 SSE 资源有界；不加载业务 .env 或默认业务模块。该 NestJS 入口尚待正式装配及 Windows 验收，A6b 共享 Runtime、固定工程及双端接入仍待开发。
 
 NestJS 本地探针：`pnpm run dev:server`，按模板访问 http://127.0.0.1:13001/health。
 

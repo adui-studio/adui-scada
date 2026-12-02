@@ -68,8 +68,12 @@ assert.equal(
   "pnpm run build:core && node apps/server/scripts/lab-gateway-receiver.mjs",
 );
 assert.equal(
+  scripts["lab:gateway:sse"],
+  "pnpm run build:server && node apps/server/dist/gateway-lab/main.js --local-gateway-lab",
+);
+assert.equal(
   scripts["test:gateway"],
-  "pnpm run build:core && node --test apps/gateway/test/synthetic-gateway.cases.mjs apps/gateway/test/scheduled-gateway.cases.mjs apps/server/test/gateway-lab-receiver.cases.mjs",
+  "pnpm run build:core && node --test apps/gateway/test/synthetic-gateway.cases.mjs apps/gateway/test/scheduled-gateway.cases.mjs apps/server/test/gateway-lab-receiver.cases.mjs apps/server/test/gateway-lab-supervisor.cases.mjs",
 );
 assert.equal(scripts["typecheck:gateway"], "tsc -p apps/gateway/tsconfig.json");
 assert.ok(scripts.ready?.includes("pnpm run typecheck:gateway &&"));

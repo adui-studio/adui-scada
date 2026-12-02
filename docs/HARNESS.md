@@ -5872,3 +5872,7 @@ bf9ea933 最终文档检查 100 份、退出码 0，维护者明确授权 #262 �
 ### 2026-12-02 · V0.4 A5 本地接收专项
 
 `pnpm run lab:gateway:receiver` 构建 Core 并启动固定有限子进程私有管道实验；仅三批合成数据，验证快照/增量、EOF 后 STALE 与 BAD/null。test:gateway 统一先构建 Core，再执行 A3 14、A4 17、A5 17 项 Node 原生用例；ready 仍调用该入口，根 Vitest 的 apps/server/src/**/*.spec.ts 已包含隔离模块装配候选。协作环境仅能使用 Node 22.16.0、TypeScript 5.8.3 与编译的实际 Core 相关源码子集，原生测试 48/48、局部类型与中文检查通过；正式 pnpm/Core 完整构建、NestJS/Vite+、Windows 与完整 ready 待集中验收。A6 补足持续进程监督和周期 freshness 生命周期，再验证双端只读订阅；真实工业机器身份和授权保持独立门禁。详见 [VALIDATION](VALIDATION.md)。
+
+### 2026-12-02 · V0.4 A6a 监督与 SSE 专项
+
+`pnpm run lab:gateway:sse` 使用既有 build:server 后启动独立实验入口（构建含代码生成，不执行数据库初始化/迁移）；仅 127.0.0.1:4181，GET /gateway-lab/tags 和 /gateway-lab/events。实际 NestJS 入口、Windows 控制台及正式构建待验收。test:gateway 新增十项原生用例，四份测试累计 58/58（Linux Node 22.16.0 局部实际，无跳过），其中 POSIX SIGSTOP/SIGCONT 用例 Windows 跳过，需单列实机验收。真实回环 HTTP 测试不依赖 NestJS；未确认退出和首帧背压使用故障夹具。ready 原入口不变。A6b 再接入共享 Runtime 与双端，不把两个原生 SSE 客户端当作两端浏览器通过。详见 [VALIDATION](VALIDATION.md)。

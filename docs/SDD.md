@@ -1660,3 +1660,7 @@ ScheduledGateway 为一次性本地合成调度实例。每次操作由 bounded 
 ## 2026-12-02 · V0.4 A5 接收帧与投影生命周期
 
 依 [ADR-0074](adr/0074-gateway-readonly-acquisition-contract.md)，接收器 open 仅由本机进程所有者以固定作用域调用，返回冻结的 push/end 闭包；新 open 撤销旧闭包，end 区分 CLOSED/TRUNCATED/INACTIVE。每个活动管道仅预分配一个 1 MiB 帧缓存，按 LF 切分后严格解码，拒绝非规范 JSON；每管道四会话、每实例 256 已使用会话和 16 订阅上限。批次先经共享会话门禁，再分配每 Tag 平台序列和时间并提交 TagStore；随后冻结发布，不允许订阅回调同步重入。旧会话、跨作用域、非法帧、时钟倒退与 EOF 不允许伪造采样，失效事件保留最后实际接收时间 lastSampleAt。新会话只接受完整初始快照，不重置平台序列；过期阈值 5000ms 为候选本机预设，检查发生在读取、接收或显式 freshness 调用，不承诺后台实时调度。隔离模块不连接真实身份/工程服务；有限实验、正式 NestJS 装配和后续双端/生产验证必须分别记录。
+
+## 2026-12-02 · V0.4 A6a 监督及订阅生命周期
+
+依 [ADR-0074](adr/0074-gateway-readonly-acquisition-contract.md)，LocalGatewaySupervisor 一次性启动，任一时刻只拥有一个活动子进程及管道；停止或故障先撤销管道，再确认 close，未获确认返回 UNCONFIRMED_EXIT 而非正常停止。每 250ms 检查 freshness，管道 10 秒无输出终止；最多两次重启、间隔 1500ms。正常停止发送 SIGTERM，1 秒后补 SIGKILL，2.5 秒未确认失败。LocalGatewayHttp 仅固定 GET /gateway-lab/tags 与 GET /gateway-lab/events，输出 A5 完整实验事件，SSE 首快照、后变更与 5 秒具名心跳，至多 16 路；背压立即断开，关闭清理订阅。固定本机访问限制不构成正式身份认证。A6b 的工程读取、Runtime 和双端仍未实施。

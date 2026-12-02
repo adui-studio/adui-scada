@@ -615,3 +615,7 @@ React/Vue 的 Nginx 共享单一配置，容器 8080 保留匿名 HTTP，8443 �
 ## 2026-12-02 · V0.4 A5 私有管道与服务端模拟投影候选
 
 依 [ADR-0074](adr/0074-gateway-readonly-acquisition-contract.md)，固定合成子进程经私有 stdout NDJSON 进入服务端 LocalGatewayReceiver，复用 Core 目录、A2 门禁与 TagStore，平台独立分配接收时间及序列；冻结快照/增量事件明确 SIMULATION、machineIdentityAuthenticated=false。原始帧大小、严格 UTF-8、会话撤销、固定作用域、EOF、读时过期及订阅上限构成局部隔离。独立 LocalGatewayLabModule 只注册提供方，不挂载默认业务模块、HTTP 路由或自动启动。有限进程接收实际验证通过；真实 NestJS 装配、持续监督、周期过期、只读 SSE、双端、机器登记及生产授权仍待验收。
+
+## 2026-12-02 · V0.4 A6a 持续监督和只读 SSE 候选
+
+依 [ADR-0074](adr/0074-gateway-readonly-acquisition-contract.md)，A6a 增加固定持续子进程监督、周期过期、确认退出后有界重启及固定回环 SSE/快照；共享作用域保持实验性质，完整 GatewayLabEvent 不丢弃真实采样时间和未认证机器标记。独立 NestJS 入口候选仅回环非生产显式启动，不导入业务根模块。A6b 再完成共享 Runtime 固定工程与双端联调；正式机器认证、ACL、工业协议和发布拒绝边界不变。

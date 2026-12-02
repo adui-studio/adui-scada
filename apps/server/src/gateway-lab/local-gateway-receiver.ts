@@ -1,6 +1,7 @@
 import { TextDecoder } from "node:util";
 import {
   createSyntheticGatewayCatalog,
+  GATEWAY_LAB_SCOPE,
   GatewayAcquisitionSession,
   MAX_GATEWAY_BATCH_BYTES,
   parseGatewayAcquisitionBatch,
@@ -9,11 +10,7 @@ import {
 import type { GatewayAcquisitionBatch, TagChange, TagValue } from "@adui/scada-core";
 
 /** 固定本地实验作用域，不对应正式租户、工程授权或机器登记。 */
-export const LOCAL_GATEWAY_SCOPE = Object.freeze({
-  tenantId: "lab-gateway-tenant",
-  projectId: "lab-gateway-project",
-  mappingVersion: 1,
-});
+export const LOCAL_GATEWAY_SCOPE = GATEWAY_LAB_SCOPE;
 export interface GatewayLabScope {
   readonly tenantId: string;
   readonly projectId: string;

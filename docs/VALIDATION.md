@@ -6024,3 +6024,14 @@ GitHub 直连在协作容器 DNS 失败，无 pnpm、Vite+ 与 Oxfmt 项目环�
 - 根脚本、Core 根导出及共享检查按实际仓库入口更新；ready 原命令不变。实际根工具链与完整 docs:check 尚未运行。
 
 A5 不新增公开路由、不连接设备、不继承业务凭据、不访问数据库、不启动生产服务，不改变已有 AppModule 或发布安全门禁。当前 freshness 没有独立后台定时器，持续监督、周期失效、SSE 与双端订阅属于 A6；真实身份、工程 ACL、Windows、正式工具链及完整生产证据另行验收。
+
+### 2026-12-02 · V0.4 A6a 局部验证（PR #263）
+
+基于 A5 c8026b8f67876fb3cd6899ab42519526b9054f31，重新获取 AI_MISTAKES.md 并检索过程监督、SSE、关闭、背压及质量相关经验，核对现有 NestJS HTTP 安全策略、隔离模块、Core 作用域、网关 CLI 与共享配置。A6 拆分服务端 A6a 与后续双端 A6b；本批固定实验服务仅回环，不连接正式业务环境。
+
+- 隔离协作目录实际 Node 22.16.0 执行四份原生测试共 58/58、退出码 0、无跳过（A3 14 + A4 17 + A5 17 + A6a 10）。新增十项覆盖实际 SIGKILL 后先失效再重启、平台序列递增、实际 SIGSTOP/SIGCONT 在无客户端读取时自动过期及恢复、短命进程固定重启预算、退避停止与启动前停止、同步订阅停止不重入、两条真实回环 SSE 一致、HTTP 主机/跨站/方法/请求体/路径拒绝、16 路容量及释放、同步首帧背压、未确认退出禁止重启。最后两项分别使用故障夹具，不声称真实 TCP 饱和或不可杀死进程。
+- 真实子进程正常停止的单独探针观察液位 42、GOOD、sequence=2，停止后为 STALE、sequence=3，lastSampleAt 不变；实际重启和双 SSE 另有回归。原生 HTTP 测试直接装配 LocalGatewayHttp，不是 NestJS 或双浏览器测试。
+- TypeScript 5.8.3 与容器 Node 类型，使用实际 Core 相关源码子集及局部编译产物检查接收器、监督器与 HTTP 类通过；原中文检查器隔离目录 26 个自有代码/配置文件通过；新增 MJS 语法通过。未运行正式 Core 完整构建、NestJS 入口类型检查/装配、Vite+、Windows 或完整 ready。
+- 实测文件 Git Blob：gateway-lab-catalog.ts a69f19060c64effeadf9e03b3db0324ba66cade6、local-gateway-receiver.ts d38051997e4b524e7c6393b6932aa2b21b123c49、local-gateway-supervisor.ts 9fc56ca9885154da2d32638c2bf74853c8fa30f8、local-gateway-http.ts 7bc2d26b46a45e957e40847af2bc79858d037103、gateway-lab-supervisor.cases.mjs 94be0e53f5cee13e486a5bf001b40631d9613740；未执行的 NestJS 独立入口候选 54d596e3ab2574715b1e3d1a409d767821d5d5e2。根脚本/共享配置按原入口接线，正式工具链尚待执行。
+
+A6a 阶段结束仍不宣告 A6 整体完成。Windows POSIX 暂停用例明确跳过；实际 Windows 停止确认、NestJS 启动与关闭、共享 Runtime、React/Vue 浏览器、生产认证及现场网络须独立验收。没有修改默认 AppModule、业务数据库或正式发布拒绝策略。
