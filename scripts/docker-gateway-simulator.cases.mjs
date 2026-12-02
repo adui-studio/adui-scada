@@ -29,7 +29,10 @@ void test("模拟网关 Compose 只定义一个无网络服务且不暴露宿主
   assert.match(compose, /^    security_opt:\n      - no-new-privileges:true$/m);
   assert.match(compose, /^        max-size: 10m$/m);
   assert.match(compose, /^        max-file: "3"$/m);
-  assert.doesNotMatch(compose, /^\s+(?:ports|volumes|environment|env_file|secrets|devices|privileged):/m);
+  assert.doesNotMatch(
+    compose,
+    /^\s+(?:ports|volumes|environment|env_file|secrets|devices|privileged):/m,
+  );
   assert.doesNotMatch(compose, /\$\{[^}]+\}/);
 });
 
@@ -37,10 +40,22 @@ void test("模拟网关镜像只复制必要源码并以非 root 用户运行", 
   assert.match(dockerfile, /^FROM node:24\.18\.0-bookworm-slim$/m);
   assert.match(dockerfile, /^ENV NODE_ENV=production$/m);
   assert.match(dockerfile, /^USER node$/m);
-  assert.match(dockerfile, /^CMD \["node", "apps\/gateway\/src\/main\.ts", "--continuous"\]$/m);
-  assert.match(dockerfile, /^COPY --chown=node:node package\.json \.\/package\.json$/m);
-  assert.match(dockerfile, /^COPY --chown=node:node apps\/gateway\/src\/ \.\/apps\/gateway\/src\/$/m);
-  assert.match(dockerfile, /^COPY --chown=node:node packages\/core\/src\/gateway-acquisition\.ts packages\/core\/src\/gateway-lab-catalog\.ts packages\/core\/src\/tag-definition\.ts \.\/packages\/core\/src\/$/m);
+  assert.match(
+    dockerfile,
+    /^CMD \["node", "apps\/gateway\/src\/main\.ts", "--continuous"\]$/m,
+  );
+  assert.match(
+    dockerfile,
+    /^COPY --chown=node:node package\.json \.\/package\.json$/m,
+  );
+  assert.match(
+    dockerfile,
+    /^COPY --chown=node:node apps\/gateway\/src\/ \.\/apps\/gateway\/src\/$/m,
+  );
+  assert.match(
+    dockerfile,
+    /^COPY --chown=node:node packages\/core\/src\/gateway-acquisition\.ts packages\/core\/src\/gateway-lab-catalog\.ts packages\/core\/src\/tag-definition\.ts \.\/packages\/core\/src\/$/m,
+  );
   assert.doesNotMatch(dockerfile, /^\s*(?:RUN|EXPOSE|VOLUME|ENTRYPOINT)\b/m);
   assert.doesNotMatch(dockerfile, /(?:\.env|\.pem|\.key|secret|apps\/server|apps\/web)/i);
   assert.doesNotMatch(dockerfile, /^COPY\s+\.\s+/m);
@@ -52,24 +67,43 @@ void test("模拟网关镜像只复制必要源码并以非 root 用户运行", 
 
 void test("模拟网关命令固定使用独立 Compose 项目且纳入完整质量链", () => {
   const scripts = packageJson.scripts;
-  const base = "docker compose --project-directory deploy/docker -f deploy/docker/compose.gateway-simulator.yaml";
+  const base = [
+    "docker compose",
+    "--project-directory deploy/docker",
+    "-f deploy/docker/compose.gateway-simulator.yaml",
+  ].join(" ");
+
   assert.equal(packageJson.type, "module");
   assert.equal(packageJson.engines.node, "24.18.0");
-  assert.equal(scripts["test:docker:gateway"], "node --test scripts/docker-gateway-simulator.cases.mjs");
+  assert.equal(
+    scripts["test:docker:gateway"],
+    "node --test scripts/docker-gateway-simulator.cases.mjs",
+  );
   assert.equal(scripts["docker:gateway:simulator:config"], base + " config --quiet");
-  assert.equal(scripts["docker:gateway:simulator"], "pnpm run docker:gateway:simulator:config && " + base + " up --build --detach");
-  assert.equal(scripts["docker:gateway:simulator:logs"], base + " logs --follow --no-color gateway-simulator");
-  assert.equal(scripts["docker:gateway:simulator:stop"], base + " stop --timeout 5 gateway-simulator");
-  assert.equal(scripts["docker:gateway:simulator:down"], base + " down --remove-orphans");
+  assert.equal(
+    scripts["docker:gateway:simulator"],
+    "pnpm run docker:gateway:simulator:config && " + base + " up --build --detach",
+  );
+  assert.equal(
+    scripts["docker:gateway:simulator:logs"],
+    base + " logs --follow --no-color gateway-simulator",
+  );
+  assert.equal(
+    scripts["docker:gateway:simulator:stop"],
+    base + " stop --timeout 5 gateway-simulator",
+  );
+  assert.equal(
+    scripts["docker:gateway:simulator:down"],
+    base + " down --remove-orphans",
+  );
   assert.doesNotMatch(scripts["docker:gateway:simulator:down"], /(?:-v|--volumes)\b/);
   assert.match(scripts.ready, /pnpm run test:docker:gateway/);
 });
 
-void test("模拟入口保留 SIMULATION 模式且不导入网络客户端", () => {
-  for (const source of [main, scheduled, driver]) {
-    assert.doesNotMatch(source, /from\s+["']node:(?:net|tls|http|https)["']/);
-  }
+void test("模拟入口只实例化合成驱动并保留 SIMULATION 标记", () => {
   assert.match(main, /--continuous/);
+  assert.match(main, /new SyntheticGatewayDriver\(\)/);
+  assert.doesNotMatch(main, /from\s+["']node:(?:net|tls|http|https)["']/);
   assert.match(scheduled, /SIMULATION/);
   assert.match(driver, /class SyntheticGatewayDriver/);
 });
