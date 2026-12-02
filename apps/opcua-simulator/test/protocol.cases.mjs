@@ -46,8 +46,14 @@ void test("独立 OPC UA 模拟进程真实读取节点、质量循环及拒绝�
     await mkdir(clientDir);
     // 测试文件由 Node 独立进程执行；必须在首次加载 SDK 之前隔离 PKI 路径。
     Object.assign(process.env, isolatedEnvironment(clientDir));
-    const { OPCUAClient, AttributeIds, DataType, MessageSecurityMode, SecurityPolicy, StatusCodes } =
-      await import("node-opcua-client");
+    const {
+      OPCUAClient,
+      AttributeIds,
+      DataType,
+      MessageSecurityMode,
+      SecurityPolicy,
+      StatusCodes,
+    } = await import("node-opcua-client");
     child = fork(fileURLToPath(new URL("./server-process.mjs", import.meta.url)), [], {
       env: isolatedEnvironment(serverDir),
       execArgv: [],
@@ -72,7 +78,10 @@ void test("独立 OPC UA 模拟进程真实读取节点、质量循环及拒绝�
     assert.ok(namespace > 0, "固定实验命名空间必须存在");
     const nodes = OPCUA_LAB_NODES.map((node) => `ns=${namespace};s=${node.identifier}`);
     const read = () =>
-      session.read(nodes.map((nodeId) => ({ nodeId, attributeId: AttributeIds.Value })), 0);
+      session.read(
+        nodes.map((nodeId) => ({ nodeId, attributeId: AttributeIds.Value })),
+        0,
+      );
     const initial = await read();
     assert.deepEqual(
       initial.map((item) => item.value.value),
@@ -80,7 +89,12 @@ void test("独立 OPC UA 模拟进程真实读取节点、质量循环及拒绝�
     );
     assert.deepEqual(
       initial.map((item) => item.statusCode.value),
-      [StatusCodes.Good.value, StatusCodes.Good.value, StatusCodes.Good.value, StatusCodes.BadNoData.value],
+      [
+        StatusCodes.Good.value,
+        StatusCodes.Good.value,
+        StatusCodes.Good.value,
+        StatusCodes.BadNoData.value,
+      ],
     );
     assert.ok(initial[0].sourceTimestamp instanceof Date);
     const access = await session.read(
@@ -92,7 +106,9 @@ void test("独立 OPC UA 模拟进程真实读取节点、质量循环及拒绝�
     );
     assert.equal(access.length, 8);
     assert.ok(
-      access.every((item) => item.statusCode.value === StatusCodes.Good.value && item.value.value === 1),
+      access.every(
+        (item) => item.statusCode.value === StatusCodes.Good.value && item.value.value === 1,
+      ),
       "四个实验节点的服务端权限必须为 CurrentRead",
     );
     const types = [DataType.Double, DataType.Boolean, DataType.String, DataType.Double];
@@ -107,7 +123,9 @@ void test("独立 OPC UA 模拟进程真实读取节点、质量循环及拒绝�
     assert.equal(writes.length, 4);
     assert.ok(
       writes.every(
-        (code) => code.value === StatusCodes.BadNotWritable.value || code.value === StatusCodes.BadUserAccessDenied.value,
+        (code) =>
+          code.value === StatusCodes.BadNotWritable.value ||
+          code.value === StatusCodes.BadUserAccessDenied.value,
       ),
       "真实写请求必须被服务端以权限错误拒绝",
     );
