@@ -71,6 +71,7 @@ void test("模拟网关命令固定使用独立 Compose 项目且纳入完整质
   const scripts = packageJson.scripts;
   const base = [
     "docker compose",
+    "--project-name adui-scada-gateway-simulator",
     "--project-directory deploy/docker",
     "-f deploy/docker/compose.gateway-simulator.yaml",
   ].join(" ");
