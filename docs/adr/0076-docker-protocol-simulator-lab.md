@@ -60,11 +60,11 @@ A8 现有本机合成 CLI 和 gateway-lab 不应被误认为上述协议模拟�
 
 OPC UA 已确定为 A9 首个协议；Modbus TCP、MQTT 作为后续独立 profile，不因首个协议实现而预先选定其依赖。各 profile 的边界如下：
 
-| Profile | 模拟器必须提供 | Gateway 验收重点 |
-| --- | --- | --- |
-| OPC UA | 可配置节点、数据类型、质量/时间戳、证书信任与会话故障 | Server 证书校验、NodeId 白名单、只读身份、订阅/轮询与重连 |
-| Modbus TCP | 可配置寄存器/线圈、异常响应、延迟和连接中断 | 读取功能码白名单、地址/数量边界、异常码、超时及设备负载 |
-| MQTT | 本地 Broker、受控 Topic、发布端模拟设备、ACL 夹具 | 只订阅允许 Topic、禁止 Gateway Publish、QoS/保留消息/重连语义 |
+| Profile    | 模拟器必须提供                                        | Gateway 验收重点                                              |
+| ---------- | ----------------------------------------------------- | ------------------------------------------------------------- |
+| OPC UA     | 可配置节点、数据类型、质量/时间戳、证书信任与会话故障 | Server 证书校验、NodeId 白名单、只读身份、订阅/轮询与重连     |
+| Modbus TCP | 可配置寄存器/线圈、异常响应、延迟和连接中断           | 读取功能码白名单、地址/数量边界、异常码、超时及设备负载       |
+| MQTT       | 本地 Broker、受控 Topic、发布端模拟设备、ACL 夹具     | 只订阅允许 Topic、禁止 Gateway Publish、QoS/保留消息/重连语义 |
 
 以上是各协议的模拟器能力要求。首个 OPC UA 采用项目自有的确定性只读测试 Server；候选 SDK 为 `node-opcua-server@2.189.0`（MIT，Node.js >=22.13.0），Gateway 客户端候选为 `node-opcua-client@2.189.0`（MIT，Node.js >=22.13.0）。当前仓库 Node.js 24.18.0 满足其声明的最低版本。两个包尚未加入 pnpm Catalog、workspace Manifest 或锁文件，须在实现批次核对 npm 发布元数据、依赖树和许可证后再引入。模拟 Server 只创建固定 NodeId、确定性数据和 CurrentRead 权限，不提供变量 setter；写入测试必须实际得到 BadNotWritable 等拒绝结果。
 
@@ -74,15 +74,16 @@ OPC UA 已确定为 A9 首个协议；Modbus TCP、MQTT 作为后续独立 profi
 
 以下为公开项目资料初筛，不是已安装、运行或安全审计结论：
 
-| 候选 | 已核实的公开能力 | 主要限制/待核验 | 初步定位 |
-| --- | --- | --- | --- |
-| umati Sample-Server（OPC UA） | 基于 open62541，提供 Docker 镜像；覆盖 Machine Tool、Woodworking、GMS、Additive Manufacturing 等伴随规范；README 声明写请求被忽略；仓库 LICENSE 为 MPL-2.0。 | 源码启用 AcceptAll、SecurityPolicy None 和匿名访问；证书失败有默认配置回退；部分 NodeSet AccessLevel=3。不得用于只读/证书安全验收。 | 后续独立实现 Browse/Read 互操作候选。 |
-| node-opcua Server/Client（项目自有模拟器候选） | 上游 TypeScript OPC UA SDK；Server/Client 子包清单均为 2.189.0、MIT，Node.js >=22.13.0；Server 文档展示只提供 getter 的只读变量。 | 与 Gateway 使用同一 SDK，需独立测试写入拒绝；实际 npm 发布包、传递依赖、漏洞与锁文件尚未核验。 | 首个确定性只读模拟器与 Gateway 客户端候选，依赖需经 Windows Catalog/锁文件审查后引入。 |
-| PY Modbus Test Suite（Modbus TCP 等） | 基于 pymodbus，提供 Docker Compose 测试套件、多个协议变体及故障注入配置；项目说明固定 pymodbus 版本并通过 smoke suite 管理升级。 | 当前初筛未确认仓库许可证、镜像发布来源与维护承诺；需要审查源码、许可证和具体读写功能码行为。 | Modbus 客户端协议边界、异常帧和故障恢复测试候选。 |
-| Eclipse Mosquitto + 自建模拟发布端（MQTT） | Mosquitto 官方 Docker Image 由 Eclipse Foundation 维护；支持 MQTT 5.0/3.1.1/3.1；项目采用 EPL/EDL。 | Mosquitto 本身是 Broker，不是完整设备模拟器；仍需单独确定可复现的模拟发布端、Topic 数据模型及 ACL 测试夹具。 | MQTT Broker/订阅 ACL 基础设施候选。 |
-| Cowpoke（多协议） | 项目介绍支持 Modbus TCP、OPC UA、MQTT/Sparkplug B 等多协议模拟；提供 Docker 镜像；采用 AGPL-3.0。 | 同一产品也包含协议客户端写能力、历史、报警及管理面；需评估 AGPL 对项目分发/服务使用的影响，并严格禁用写操作，不能因其宣称模拟器就默认满足本项目只读安全。 | 多协议快速探索候选，不作为默认依赖或首选方案。 |
+| 候选                                           | 已核实的公开能力                                                                                                                                             | 主要限制/待核验                                                                                                                                           | 初步定位                                                                               |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| umati Sample-Server（OPC UA）                  | 基于 open62541，提供 Docker 镜像；覆盖 Machine Tool、Woodworking、GMS、Additive Manufacturing 等伴随规范；README 声明写请求被忽略；仓库 LICENSE 为 MPL-2.0。 | 源码启用 AcceptAll、SecurityPolicy None 和匿名访问；证书失败有默认配置回退；部分 NodeSet AccessLevel=3。不得用于只读/证书安全验收。                       | 后续独立实现 Browse/Read 互操作候选。                                                  |
+| node-opcua Server/Client（项目自有模拟器候选） | 上游 TypeScript OPC UA SDK；Server/Client 子包清单均为 2.189.0、MIT，Node.js >=22.13.0；Server 文档展示只提供 getter 的只读变量。                            | 与 Gateway 使用同一 SDK，需独立测试写入拒绝；实际 npm 发布包、传递依赖、漏洞与锁文件尚未核验。                                                            | 首个确定性只读模拟器与 Gateway 客户端候选，依赖需经 Windows Catalog/锁文件审查后引入。 |
+| PY Modbus Test Suite（Modbus TCP 等）          | 基于 pymodbus，提供 Docker Compose 测试套件、多个协议变体及故障注入配置；项目说明固定 pymodbus 版本并通过 smoke suite 管理升级。                             | 当前初筛未确认仓库许可证、镜像发布来源与维护承诺；需要审查源码、许可证和具体读写功能码行为。                                                              | Modbus 客户端协议边界、异常帧和故障恢复测试候选。                                      |
+| Eclipse Mosquitto + 自建模拟发布端（MQTT）     | Mosquitto 官方 Docker Image 由 Eclipse Foundation 维护；支持 MQTT 5.0/3.1.1/3.1；项目采用 EPL/EDL。                                                          | Mosquitto 本身是 Broker，不是完整设备模拟器；仍需单独确定可复现的模拟发布端、Topic 数据模型及 ACL 测试夹具。                                              | MQTT Broker/订阅 ACL 基础设施候选。                                                    |
+| Cowpoke（多协议）                              | 项目介绍支持 Modbus TCP、OPC UA、MQTT/Sparkplug B 等多协议模拟；提供 Docker 镜像；采用 AGPL-3.0。                                                            | 同一产品也包含协议客户端写能力、历史、报警及管理面；需评估 AGPL 对项目分发/服务使用的影响，并严格禁用写操作，不能因其宣称模拟器就默认满足本项目只读安全。 | 多协议快速探索候选，不作为默认依赖或首选方案。                                         |
 
 资料来源：
+
 - [node-opcua Server README](https://github.com/node-opcua/node-opcua/blob/master/README.md)
 - [node-opcua Server package manifest](https://github.com/node-opcua/node-opcua/blob/master/packages/node-opcua-server/package.json)
 - [node-opcua Client package manifest](https://github.com/node-opcua/node-opcua/blob/master/packages/node-opcua-client/package.json)
@@ -101,6 +102,7 @@ OPC UA 已确定为 A9 首个协议；Modbus TCP、MQTT 作为后续独立 profi
 首个 PoC 使用 `node-opcua-server@2.189.0` 构建项目自有的最小模拟 Server，Gateway 侧使用 `node-opcua-client@2.189.0`。上游仓库 `node-opcua/node-opcua` 的当前 Server/Client 子包清单均声明 MIT 许可证、Node.js >=22.13.0；上游 Server 教程明确演示仅提供 getter 的只读变量。目标项目 Node.js 24.18.0 满足其最低版本。
 
 模拟器固定提供：
+
 - 固定 Namespace URI 和 NodeId 清单，不在运行中自动增加节点。
 - 数值、布尔、文本及质量/时间戳场景，数值按确定性序列变化，便于测试可复现。
 - Variable 的 AccessLevel/UserAccessLevel 明确为 CurrentRead，不注册 setter；对 Write 请求执行真实协议负向测试，断言服务端拒绝且值不变化。
@@ -141,15 +143,15 @@ OPC UA SecureChannel/Session 的服务器证书与客户端证书属于 Gateway 
 
 ## 7. A9 分阶段交付
 
-| 阶段 | 交付 | 退出条件 |
-| --- | --- | --- |
-| A9-01a | Docker 模拟实验架构与网络边界 | ADR 评审；隔离边界、数据流、清理和威胁模型明确 |
+| 阶段   | 交付                            | 退出条件                                                                                                |
+| ------ | ------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| A9-01a | Docker 模拟实验架构与网络边界   | ADR 评审；隔离边界、数据流、清理和威胁模型明确                                                          |
 | A9-01b | OPC UA SDK/模拟器选型与安全审查 | 固定 node-opcua Server/Client 版本、许可证、Node 兼容性、只读权限及测试证据；umati 仅作为受限互操作候选 |
-| A9-02a | Docker OPC UA 实验骨架 | 独立 simulator/gateway 服务、internal 网络、无宿主机端口、非 root/最小权限/资源限制验证 |
-| A9-02b | OPC UA 只读驱动 PoC | 实际容器互通；固定 NodeId Read 通过；Write 被服务端拒绝；质量/时间/取消/超时/重连与资源回收回归通过 |
-| A9-03 | 多协议通用运行器抽取 | 与 ADR-0077 对齐；保留 A8 合成入口兼容，运行器不依赖协议 SDK |
-| A9-04 | 第二协议适配器准备 | 比较 Modbus TCP 与 MQTT 的设备覆盖、只读边界、SDK/模拟器和许可证，再由维护者决定后续顺序 |
-| A9-05 | 生产身份、持久化登记和 mTLS | 仅在 ADR-0075 的现场输入、PKI 责任、设计评审及独立授权后启动；真实设备 PoC 另行审批 |
+| A9-02a | Docker OPC UA 实验骨架          | 独立 simulator/gateway 服务、internal 网络、无宿主机端口、非 root/最小权限/资源限制验证                 |
+| A9-02b | OPC UA 只读驱动 PoC             | 实际容器互通；固定 NodeId Read 通过；Write 被服务端拒绝；质量/时间/取消/超时/重连与资源回收回归通过     |
+| A9-03  | 多协议通用运行器抽取            | 与 ADR-0077 对齐；保留 A8 合成入口兼容，运行器不依赖协议 SDK                                            |
+| A9-04  | 第二协议适配器准备              | 比较 Modbus TCP 与 MQTT 的设备覆盖、只读边界、SDK/模拟器和许可证，再由维护者决定后续顺序                |
+| A9-05  | 生产身份、持久化登记和 mTLS     | 仅在 ADR-0075 的现场输入、PKI 责任、设计评审及独立授权后启动；真实设备 PoC 另行审批                     |
 
 A9-01a 只完成设计，不声称 Docker 实验环境已部署。A9-01b 的 SDK/许可证/依赖审查尚未完成；在 Windows 通过 Catalog/锁文件流程前，不安装协议依赖或创建协议驱动。
 
@@ -171,4 +173,7 @@ A9-01a 只完成设计，不声称 Docker 实验环境已部署。A9-01b 的 SDK
 仍待确认：是否允许开发机拉取并运行第三方互操作镜像、Docker Engine/Compose 目标版本范围、是否需要仅回环宿主端口、实验 OPC UA 安全策略和测试证书生命周期。首个项目自有模拟器使用 node-opcua Server/Client 2.189.0 作为待锁定候选；在 Windows 完成依赖/锁文件审查及 Docker 验证前不视为已安装或已选定最终版本。未确认前按无公网运行网络、无宿主机端口发布的最严格默认设计。
 
 本 ADR 保持 Proposed。它不授权真实设备连接、生产部署、机器证书创建、设备写入或正式发布。
+
+```
+
 ```
