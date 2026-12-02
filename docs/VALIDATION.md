@@ -6188,3 +6188,11 @@ PR #263 保持 Draft，Assignee 为 `adui-dev`。未经 ADui 明确授权，不�
 初筛了 umati Sample-Server（OPC UA）、PY Modbus Test Suite、Eclipse Mosquitto 官方 Docker Image 和 Cowpoke 多协议模拟器的公开项目说明。资料显示：umati Sample-Server 提供 Docker 镜像、MPL-2.0，客户端只读且写请求被忽略，但模拟值不保证工艺相关；PY Modbus Test Suite 提供 Docker Compose 与故障注入，许可证/镜像来源待核验；Mosquitto 官方镜像由 Eclipse Foundation 维护，支持 MQTT 5.0/3.1.1/3.1，EPL/EDL，但需另配模拟发布端；Cowpoke 提供多协议模拟但采用 AGPL-3.0，且具有写能力，需额外评估许可证与禁写边界。公开来源链接和详细限制见 [ADR-0076](adr/0076-docker-protocol-simulator-lab.md)。
 
 本轮仅浏览公开资料，未下载源码、拉取镜像、启动容器、安装依赖或连接任何设备；不构成许可证法律意见、镜像安全审计或协议只读验证。首个协议仍由维护者决定。
+
+### 2026-12-02 · A9 OPC UA 首协议决策与模拟器源码安全审查（未实施）
+
+维护者已选择 OPC UA 作为首个协议，长期目标为多协议网关。新增 ADR-0077 设计协议适配器与共享运行器分层；更新 ADR-0076 选择项目自有 NodeOPCUA 确定性只读模拟 Server 作为主测试夹具候选，SDK 候选版本 `node-opcua-server@2.189.0` 与 `node-opcua-client@2.189.0`，上游清单声明 MIT、Node.js >=22.13.0。当前仓库 Node 24.18.0 满足其最低 Node 要求；依赖尚未安装，未核验 npm registry 实际发布包、完整依赖树或锁文件。
+
+对 umati Sample-Server 上游源码的只读审查发现：README 声明客户端写请求被忽略，但源码调用 `UA_CertificateVerification_AcceptAll`、启用 SecurityPolicy None、默认匿名 AccessControl；证书加载失败后尝试生成证书，生成/存储失败则回退默认配置；已检查的部分 NodeSet Variable `AccessLevel=3`。因此不把该项目作为只读安全或证书认证测试依据，只考虑在严格隔离网络中进行独立 open62541 Browse/Read 互操作烟测，且需固定镜像 digest 并复核运行配置。
+
+本轮仅审查公开源码与文档、更新设计文档；未安装 SDK、未改 Catalog/Manifest/锁文件、未创建 Docker 资源/证书、未执行协议通信或写入负向测试。不能声称 OPC UA 驱动或 Docker 实验已实现/通过。
