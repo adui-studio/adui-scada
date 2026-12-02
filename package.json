@@ -175,11 +175,11 @@
     "docker:db:role:b4:restore:resume": "node scripts/docker-db-role-b4-restore-rebuild.mjs --resume-entry",
     "docker:db:role:b4:restore:diagnose": "node scripts/docker-db-role-b4-restore-initial-diagnose.mjs",
     "test:docker:gateway": "node --test scripts/docker-gateway-simulator.cases.mjs",
-    "docker:gateway:simulator:config": "docker compose --project-directory deploy/docker -f deploy/docker/compose.gateway-simulator.yaml config --quiet",
-    "docker:gateway:simulator": "pnpm run docker:gateway:simulator:config && docker compose --project-directory deploy/docker -f deploy/docker/compose.gateway-simulator.yaml up --build --detach",
-    "docker:gateway:simulator:logs": "docker compose --project-directory deploy/docker -f deploy/docker/compose.gateway-simulator.yaml logs --follow --no-color gateway-simulator",
-    "docker:gateway:simulator:stop": "docker compose --project-directory deploy/docker -f deploy/docker/compose.gateway-simulator.yaml stop --timeout 5 gateway-simulator",
-    "docker:gateway:simulator:down": "docker compose --project-directory deploy/docker -f deploy/docker/compose.gateway-simulator.yaml down --remove-orphans"
+    "docker:gateway:simulator:config": "docker compose --project-name adui-scada-gateway-simulator --project-directory deploy/docker -f deploy/docker/compose.gateway-simulator.yaml config --quiet",
+    "docker:gateway:simulator": "pnpm run docker:gateway:simulator:config && docker compose --project-name adui-scada-gateway-simulator --project-directory deploy/docker -f deploy/docker/compose.gateway-simulator.yaml up --build --detach",
+    "docker:gateway:simulator:logs": "docker compose --project-name adui-scada-gateway-simulator --project-directory deploy/docker -f deploy/docker/compose.gateway-simulator.yaml logs --follow --no-color gateway-simulator",
+    "docker:gateway:simulator:stop": "docker compose --project-name adui-scada-gateway-simulator --project-directory deploy/docker -f deploy/docker/compose.gateway-simulator.yaml stop --timeout 5 gateway-simulator",
+    "docker:gateway:simulator:down": "docker compose --project-name adui-scada-gateway-simulator --project-directory deploy/docker -f deploy/docker/compose.gateway-simulator.yaml down --remove-orphans"
   },
   "devDependencies": {
     "@adui/tooling": "workspace:*",
