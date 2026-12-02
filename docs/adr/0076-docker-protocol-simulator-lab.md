@@ -83,6 +83,10 @@ OPC UA 已确定为 A9 首个协议；Modbus TCP、MQTT 作为后续独立 profi
 | Cowpoke（多协议） | 项目介绍支持 Modbus TCP、OPC UA、MQTT/Sparkplug B 等多协议模拟；提供 Docker 镜像；采用 AGPL-3.0。 | 同一产品也包含协议客户端写能力、历史、报警及管理面；需评估 AGPL 对项目分发/服务使用的影响，并严格禁用写操作，不能因其宣称模拟器就默认满足本项目只读安全。 | 多协议快速探索候选，不作为默认依赖或首选方案。 |
 
 资料来源：
+- [node-opcua Server README](https://github.com/node-opcua/node-opcua/blob/master/README.md)
+- [node-opcua Server package manifest](https://github.com/node-opcua/node-opcua/blob/master/packages/node-opcua-server/package.json)
+- [node-opcua Client package manifest](https://github.com/node-opcua/node-opcua/blob/master/packages/node-opcua-client/package.json)
+- [node-opcua Server 创建教程](https://github.com/node-opcua/node-opcua/blob/master/documentation/creating_a_server.md)
 - [umati/Sample-Server README](https://github.com/umati/Sample-Server)
 - [PY Modbus Test Suite](https://github.com/php-modbus/py-modbus-test-suite)
 - [Eclipse Mosquitto 官方站点](https://mosquitto.org/) 与 [Docker Official Image](https://hub.docker.com/_/eclipse-mosquitto)
@@ -100,7 +104,7 @@ OPC UA 已确定为 A9 首个协议；Modbus TCP、MQTT 作为后续独立 profi
 - 固定 Namespace URI 和 NodeId 清单，不在运行中自动增加节点。
 - 数值、布尔、文本及质量/时间戳场景，数值按确定性序列变化，便于测试可复现。
 - Variable 的 AccessLevel/UserAccessLevel 明确为 CurrentRead，不注册 setter；对 Write 请求执行真实协议负向测试，断言服务端拒绝且值不变化。
-- 匿名访问或实验客户端身份策略只允许在 Docker internal network 内使用；本地实验身份与证书不得复用生产凭据。
+- OPC UA Server/Client 连接应显式配置实验安全策略和信任材料；测试证书只用于本地实验，绝不复用生产凭据。若为初期协议帧联通临时启用 SecurityPolicy None，必须使用独立实验 profile、仅限 internal 网络，并明确不构成安全验收。
 - 提供正常、BAD/UNCERTAIN、时间戳缺失/异常、延迟和断线故障场景；通过显式实验控制参数切换，不提供任意命令执行接口。
 
 SDK 2.189.0 是当前公开源码清单中核对到的版本，不表示已经加入项目依赖。实际安装前须检查 npm 发布元数据、传递依赖、许可证、漏洞和 Node 24 兼容性，并由 Windows pnpm 12.23.0 更新 Catalog/锁文件；禁止手工编造锁文件条目。
@@ -147,7 +151,7 @@ OPC UA SecureChannel/Session 的服务器证书与客户端证书属于 Gateway 
 | A9-04 | 第二协议适配器准备 | 比较 Modbus TCP 与 MQTT 的设备覆盖、只读边界、SDK/模拟器和许可证，再由维护者决定后续顺序 |
 | A9-05 | 生产身份、持久化登记和 mTLS | 仅在 ADR-0075 的现场输入、PKI 责任、设计评审及独立授权后启动；真实设备 PoC 另行审批 |
 
-A9-01a 只完成设计，不声称 Docker 实验环境已部署。A9-01b 未选协议前，不创建协议专用镜像、依赖或驱动代码。
+A9-01a 只完成设计，不声称 Docker 实验环境已部署。A9-01b 的 SDK/许可证/依赖审查尚未完成；在 Windows 通过 Catalog/锁文件流程前，不安装协议依赖或创建协议驱动。
 
 ## 8. 验收要求
 
