@@ -192,3 +192,11 @@ pnpm run docker:business:browser --verify-studio-save --confirm-lab adui_scada
 下一阶段使用第 10 节已存在的 `docker:db:runtime:smoke`，不是新增业务浏览器写入模式。保持已运行的本机业务容器及已有独立低权限凭据。由维护者使用先前真实预绑定的普通测试主体对应的本地 tenantId、subjectId（并非 Keycloak 用户 UUID），确认其为现有活动测试主体。宿主先执行 `pnpm run build:server` 编译当前代码；在非生产环境使用独立命令 `pnpm run docker:db:runtime:smoke --confirm-rollback-business-smoke --tenant=实际租户 --subject=实际主体`，参数中的说明必须替换为已核对真实值。命令采用固定 127.0.0.1:15432/adui_scada 和现有秘密绑定；不得打印凭据或改用管理连接。
 
 该入口显式授权一份随机临时业务夹具在真实数据库写事务内创建、追加、读取并主动回滚，验证过期修订拒绝、其他随机主体及其他租户读取拒绝、Cookie/CSRF 与撤销，另起事务核对工程、版本、授权、审计、发布初态及会话六类记录均无残留。成功标准是 LOCAL_RUNTIME_BUSINESS_ROLLBACK_VERIFIED、对应验证布尔值为 true、businessDataCommitted=false、admissionPassed=false，并记录实际退出码。不是严格只读入口，不自动执行；失败保留阶段，不重新准备角色、不清库、不自动重试。随机拒绝主体不等于第二个实际登录的活动用户；仍需单独审查真实跨用户权限、并发与发布/Runtime 边界。
+
+### 13.9 低权限仓储真实回滚通过与双主体准备
+
+维护者实机返回 LOCAL_RUNTIME_BUSINESS_ROLLBACK_VERIFIED，全部六项验证布尔值为 true，businessDataCommitted=false、oidcLoginVerified=false、admissionPassed=false。宿主服务端构建及原生运行时契约生成已完成。第 10 节和 13.8 所述真实仓储回滚专项闭环，不再重复执行。本次未提交随机工程与会话夹具，原四版 Studio 工程保持既有用途。
+
+下一步以真正两个不同的已预绑定活动用户验证授权边界和并发。保留现有第一位普通测试用户，由维护者在当前 adui-scada Realm 中核对已有第二位普通测试用户，若无则明确创建；不得用 Realm 管理员代替。第二位用户绑定至第一位相同本地租户、不同且未使用的本地主体（例如 mvp-editor-b，仅为建议），使用真实 Keycloak UUID，先运行现有 `docker:business:identity --tenant 实际租户 --subject 第二主体 --keycloak-sub 实际UUID` 预览，再在无冲突且维护者明确授权时追加 `--apply --confirm-lab adui_scada`。不得覆盖已有映射或关联已有授权。绑定只准备身份，不授予工程 ACL，不修改已有四版工程。
+
+既有 `test:oidc:dual:cas` 仍直接解析旧开发 Lab 目标，且以新专用工程为范围准备第二主体 ACL；当前 Docker 业务模式不得直接调用。后续适配须复用严格 Docker 本机目标、独立浏览器与实际集群/契约校验，先证明无授权的活动主体确实被拒绝，再经明确确认仅对独立新测试夹具授权和竞争同一 CAS（201 与 409），核对历史、审计和连接回收；不能直接为原四版工程授予第二主体权限。此处为下一阶段准备和验收计划，不声称脚本已适配或真实多主体专项已通过；发布及 Runtime 仍待独立验收。

@@ -5884,3 +5884,9 @@ E-196 只调整共享浏览器测试与模拟用例：视口网格四个几何�
 维护者日志明确 fast-forward dca812b3..a3134903，`pnpm run test:projects:oidc:config` 全部 50 项通过、零失败零跳过（新增模块 7/7，原浏览器专项 43/43，耗时 1328.2373ms）。E-197 两项原生脱敏回归均通过。随后 `pnpm run docker:business:browser --verify-studio-save --confirm-lab adui_scada` 在既有 Docker 业务服务及预绑定普通 Keycloak 用户下完成唯一既有原两版夹具预检、React 正式图元库编辑与 UI 保存 HTTP 201（第 3 版）、Vue 正式编辑与保存 HTTP 201（第 4 版），两端内容、界面 CAS、真实持久化快照 SHA-256 核验通过；React 重新载入版本 4 并回读四版历史，最终报告“双端真实 Studio 编辑保存通过；仅原专用工程追加版本 3 和 4，四版快照均已核对，未创建或发布工程。”以上为维护者实机证据，未独立提供最后命令的数字退出码，不补造；本轮协作仅补录文档，未重新执行 Node、Vite+、Docker 或 ready。
 
 下一步独立运行现有本机低权限仓储主动回滚烟测，须由维护者确认实际活动测试主体及目标并构建当前宿主服务端，真实回滚与越权检查尚无通过证据。既有真实保存不验证不同活动 OIDC 用户间的真实并发、全部授权矩阵或正式发布/Runtime；不足十一项的有效第二页仍未覆盖。保留原四版工程，不再次运行只能从版本 2 起步的保存模式，不初始化、重建或切换现有容器及数据库。
+
+### 2026-12-02 · 真实低权限业务仓储主动回滚实机通过
+
+维护者提供的同步日志显示 Already up to date；未单独打印本地完整 HEAD。随后执行 `pnpm run build:server` 与显式确认的 `docker:db:runtime:smoke`，使用既有预绑定活动测试主体。Core tsc、Prisma 8 runtime-emit、NestJS build 后成功进入真实业务烟测。FRESH_RUNTIME_CONTRACT_EMITTED 报 storageHash 9ab29293ba3d8ce61b05d057a1bfe85acd0b730793971d16dfaa199d4a514436、tables=12、columns=85、checks=36、indexes=20、foreignKeys=13、comments=119、databaseAccessed=false。最终报告 LOCAL_RUNTIME_BUSINESS_ROLLBACK_VERIFIED，projectVersionsVerified、revisionConflictVerified、projectAuthorizationVerified、cookieSessionVerified、rollbackVerified、providerClosed 均为 true；businessDataCommitted、oidcLoginVerified、admissionPassed 均为 false。依据现有烟测源码，独立回读确认本次随机夹具的工程、版本、授权、审计、发布初态和会话六类记录均不存在。未单独记录数字退出码，不补造。此为维护者真实低权限仓储证据，本轮仅补录文档，未重跑数据库、Vite+ 或 ready。
+
+此专项验证随机其他主体/租户读取拒绝及过期修订拒绝，不等同两个已登录活动主体的实际 HTTP 权限拒绝、真实并发竞争或全部权限矩阵。此前四版工程保存证据保留，不重复运行原写入专项；发布/Runtime 和生产准入尚待独立验收。
