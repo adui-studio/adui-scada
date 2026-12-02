@@ -5914,3 +5914,9 @@ Get-NetTCPConnection -State Listen -LocalPort $ports -ErrorAction SilentlyContin
 在 `b612c47b3c5b0614169c46e5ac4eb1a35e1ca46b` 执行 `vp check`（619 个格式文件、452 个受检文件零警告/Lint/TypeScript 错误）、`pnpm run test:e2e:server`（7 个文件、73/73）和 `pnpm run docs:check`（102 个 Markdown，退出码 0）。默认 AppModule 与 OIDC 根模块的三条实验路由隔离断言均通过：GET `/gateway-lab/tags`、HEAD `/gateway-lab/events`、POST `/gateway-lab/tags` 返回 404。
 
 随后检查 4181、4182、4183 的 LISTEN 记录无输出，确认三个实验端口已释放。日志未单独记录终端 Ctrl+C 或网关子进程最终退出码，不据此推断完整进程树退出。完整 ready、999/999 单测及网关 65 通过/2 个 Windows 平台跳过/0 失败仍为 `8d0d6969` 基线；本次文档提交后须再次执行 docs:check。
+
+### 2026-12-02 · V0.4 A8 最终收口结论
+
+维护者已在评审 HEAD `3860b383fa15bd0ea678f60bc0e22522b38d537b` 实际执行 `pnpm run docs:check`，102 个 Markdown 文件通过，退出码 0。此前代码 HEAD `b612c47b` 的 `vp check`（619 格式文件、452 受检文件零警告/Lint/TypeScript 错误）及服务端 E2E（7 文件、73/73）通过；完整 ready、999/999 单测、网关原生 65 通过/2 跳过仍绑定 `8d0d6969`。React/Vue 自动浏览器专项通过，4181/4182/4183 均无 LISTEN 记录。
+
+本机模拟采集功能闭环的核心验收通过，按证据完成阶段性验收；A8 全部子门禁不宣告全部通过。A8-03/A8-05 缺少 Ctrl+C/子进程最终退出码；A8-04 人工视觉验收未留档；A8-06 真实 PostgreSQL、IdP/OIDC HTTPS、跨租户追加和工业现场专项未执行。端口释放不等同于完整进程树退出。后续真实工业安全准入独立评审，禁止将模拟数据、回环入口或本机测试视为设备身份、生产授权或现场验收。
