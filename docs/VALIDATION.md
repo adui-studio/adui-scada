@@ -6053,3 +6053,15 @@ A6a 阶段结束仍不宣告 A6 整体完成。Windows POSIX 暂停用例明确�
 - 真实协作容器 Node 22.16.0：复制 project-release-safety-gate.ts，git hash-object 等于远端 Blob beae664dac4c68871fb63efcb0203cd59fd71dc3；临时预检夹具模拟通过、失败和抛错，实际 node --experimental-strip-types --test 执行 7/7、失败/跳过 0、退出码 0。覆盖静态工程、预检失败、异常脱敏、缺失上下文/工程不符、隐藏规则及未知绑定、破损目录和 getter、伪造放行字段；检查固定异常、冻结阻塞、脱敏与未修改静态工程。临时探针不提交，不计入 67 项网关或正式 Vitest 统计；不是实际 Core、NestJS、PostgreSQL 测试。
 - 源码核对新发布与内部回滚调用 switchRelease，固定 gate 先于事件 INSERT/指针 UPDATE；既有合法历史幂等回执在当前授权和请求语义核对后返回，零新写入。既有仓储与 HTTP 测试定义分别覆盖拒绝零 DML 与固定 503/no-store；未重新执行正式测试。A6a 前序 58/58 和 A6b 局部证据范围不变。
 - 新增 [网关发布安全准入评审](GATEWAY_RELEASE_ADMISSION_REVIEW.md)，记录 11 个生产证据缺口、7 组 A8 验收门禁及新增实验路由隔离的待实测项。当前 git ls-remote DNS 失败，容器无 pnpm/Vite+，未运行全仓检查、正式 Windows、NestJS、浏览器及真实业务/工业专项。正式发布和回滚新状态切换继续固定拒绝，不操作数据库、授权、设备或部署。A7 是评审交付，不是生产安全通过，A8 尚待执行。
+
+### 2026-12-02 · V0.4 A8 第一轮集中验收（部分实测，PR #263）
+
+验收基线 23747e9f2c6743d133edfc7348c01a71b248029e。协作容器无法解析 github.com（git ls-remote 退出码 128），仅有 Node 22.16.0 和 TypeScript 5.8.3，未取得仓库固定 Node 24.18.0、pnpm/Vite+ 及完整依赖；本次没有新增代码、测试、配置、依赖或数据库操作。
+
+- 从该 HEAD 取回实际 Core document.ts、gateway-lab-catalog.ts、tag-definition.ts、tag-store.ts，Runtime gateway-lab-document.ts、gateway-lab-runtime.ts、tag-source.ts，gateway-lab-runtime.cases.mjs 和 gateway-lab-dev-proxy.mjs，共九份源码/测试；逐一 git hash-object 与该 HEAD 的 Blob 比对一致。仅在临时目录用最小包入口直接重导出上述真实 Core 源码，不替换 Core 校验逻辑、不改测试文件。实际执行 `node --experimental-strip-types --test packages/runtime/test/gateway-lab-runtime.cases.mjs`，9/9 通过、失败 0、跳过 0、退出码 0。覆盖固定工程、空快照、连续序列、质量/采样时间、重连、伪造来源和非法字段、自动过期、同步失败清理及代理配置。该运行不是完整工作区 Core 构建、pnpm run test:gateway 或 Vitest。
+- 对上述真实 TypeScript Core/Runtime 子集执行 tsc 5.8.3 strict/noEmit、ES2023、Bundler、DOM、verbatimModuleSyntax、noUnusedLocals/noUnusedParameters/noFallthroughCasesInSwitch，退出码 0；另实际转译同一子集供隔离浏览器探针加载。正式 TypeScript 版本、Vite+、React/Vue 和 NestJS 编译未执行。
+- 实际启动 Chromium 144.0.7559.96 的隔离浏览器探针，使用上述 Runtime 转译产物、真实本机 HTTP/SSE 夹具及哈希一致的仓库 sse-fault-proxy.mjs（2aba7c25f89e87127cdb9e177bae275dffc8dd69）。页面首次导航被协作环境管理策略拒绝（net::ERR_BLOCKED_BY_ADMINISTRATOR，探针退出码 1），未建立浏览器 SSE，未执行 TCP 静默、恢复及卸载断言；已清理本次探针进程，不绕过管理策略。此探针不等于正式 test:gateway:browser，后者仍待维护者双端真实执行。
+- A6a 基线 6655e1e93287be418577e4f7878e299fd80883c6 至本次 HEAD，19 个相关网关/Core 源码、配置和测试路径 Git Blob 未变化；前序 58/58 是历史实际结果，不算本轮重新运行。正式 test:gateway 预期 67 个定义，须以同一 HEAD 的真实完整测试统计确认通过、失败和平台跳过；不把 58 与 9 的不同执行批次宣传为本轮 67/67。
+- Git tree 静态核对 11 个关键正式根模块、发布仓储/门禁、工程 Guard、发布 Runtime、Core 预检及锁文件与 main 1de3108c91302ee91db6b344594aa78fef17d901 一致；当前 HEAD 无 GitHub Actions PR 工作流或 combined status 记录，不能声称 CI 已通过。A7 的固定安全门禁局部证据保持原范围。
+
+A8-01、A8-02 部分实测，A8-04 浏览器环境阻塞，A8-07 部分静态核对；A8-03/05/06 待实际执行。详见 [网关发布安全准入评审](GATEWAY_RELEASE_ADMISSION_REVIEW.md) 和 [HARNESS](HARNESS.md)。A8 尚未验收完成，PR 保持 Draft，正式发布与内部回滚新状态切换继续固定拒绝，不新增真实设备、生产权限或数据库操作。

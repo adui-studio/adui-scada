@@ -5884,3 +5884,9 @@ bf9ea933 最终文档检查 100 份、退出码 0，维护者明确授权 #262 �
 ### 2026-12-02 · V0.4 A7 安全回归与 A8 集中验收矩阵
 
 [网关发布安全准入评审](GATEWAY_RELEASE_ADMISSION_REVIEW.md) 固定现有发布安全 gate、原生仓储、HTTP E2E、根模块、网关与 Runtime 回归位置及 A8-01～A8-07 门禁。现有 ready 已含原生 test:gateway 和相关 Vitest/HTTP E2E，不重复新增质量链；test:gateway:browser 独立执行。新增实验路径在非实验业务根的真实 HTTP 拒绝、无回滚路由、实际独立 NestJS 启停及非实验 Vite 模式隔离须额外核实。协作局部门禁探针 7/7 使用实际 gate 源码及预检替身，未纳入仓库回归统计；正式工具链/真实业务安全证据待 A8。禁止为取得通过而降低断言、绕过门禁或操作未经授权的数据库。
+
+### 2026-12-02 · V0.4 A8 第一轮结果与集中复验
+
+协作环境已实际通过 A6b 九项原生回归和 Core/Runtime 局部严格类型检查；未执行完整 ready 和 67 项原生链。隔离 Chromium 探针首次导航被管理策略拒绝，未建立真实 SSE，禁止绕过环境限制。维护者在 Windows 已有工作区使用固定工具链、确认无未提交修改后，切换 feat/v0.4-trusted-acquisition 并仅快进同步该 Draft PR；如依赖未就绪，使用既有锁文件 pnpm install --frozen-lockfile。集中执行 `pnpm run ready` 一次（内含 test:gateway、typecheck、Vitest、HTTP E2E、构建与文档检查），报告首个失败或完整退出码；不重复预先执行 ready 内同一测试。格式失败时按实际 vp check 诊断处理并保留 diff，未经核验不改动无关代码。仅在已有配置及授权范围执行，不运行数据库初始化、重置、迁移、真实发布或设备写入。
+
+质量链通过后，分别在三个终端启动 lab:gateway:sse、lab:gateway:react、lab:gateway:vue，再独立执行 `pnpm run test:gateway:browser`；手工打开 4182/#/runtime、4183/#/runtime 核对模拟警示、SVG、四类 Tag，随后 Ctrl+C 停止本批启动的三个进程，核对 Windows 退出及端口释放。不停止其他本机服务；已有端口占用则停止实验启动并报告。默认/OIDC 业务根的网关路径隔离、回滚路由未注册、非生产模式门禁及适用已授权真实业务专项继续按 [网关发布安全准入评审](GATEWAY_RELEASE_ADMISSION_REVIEW.md) 验收。
