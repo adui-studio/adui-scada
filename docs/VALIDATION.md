@@ -6147,3 +6147,11 @@ A8 状态：A8-01 完整 ready 基线及最新增量检查通过；A8-02 最新�
 本机实验只使用固定 SIMULATION 数据和本机回环入口。真实机器身份、租户/工程/Tag 授权映射、跨重启防重放、真实设备协议只读、网络隔离、真实数据库与 IdP、审计及现场审批仍须分别取得证据。正式发布和内部回滚新状态切换继续固定拒绝；不连接 PLC/DCS、不开放设备写入、不执行未经授权的数据库迁移或业务写入。
 
 PR #263 保持 Draft，Assignee 为 `adui-dev`。未经 ADui 明确授权，不合并、不发布、不部署。
+
+### 2026-12-02 · c935e24d Windows 格式检查及下一阶段设计准备
+
+维护者在 Windows `c935e24d` 执行 `vp check --fix`，输出格式整理完成；452 个受检文件零警告、零 Lint 错误、零 TypeScript 错误。随后正常提交并推送 `c935e24d`，GitHub 差异仅涉及 `docs/GATEWAY_RELEASE_ADMISSION_REVIEW.md` 与 `docs/VALIDATION.md` 两份文档的 Markdown 表格排版和多余空行删除，没有代码、测试、配置、依赖或锁文件变更。
+
+`pnpm run docs:check` 的 102 份通过结果对应格式整理前的 `33012666`，**不能绑定到 `c935e24d` 或本次新文档 HEAD**；本次新增 ADR/架构文档后，须在新分支最新 HEAD 重新执行 docs:check。`vp check --fix` 是本次格式/Lint/类型实测，不代表完整 ready、测试、生产运行或工业安全验收。
+
+下一阶段文档提案见 [ADR-0075](adr/0075-gateway-machine-identity-and-trusted-uplink.md)。本批仅定义机器身份、登记、授权映射、mTLS 候选上行、持久化会话 fencing/防重放及 OPC UA/Modbus TCP/MQTT 只读准入边界；没有实现真实认证、协议驱动、数据库 Schema 或生产网络。设备型号、部署平台、PKI/证书责任、网络拓扑和第一种 PoC 协议未确认前，不建立真实设备连接。

@@ -3649,3 +3649,11 @@ A8 状态：A8-01 完整 ready 基线及最新增量检查通过；A8-02 最新�
 维护者在 Windows 对 PR #263 当前评审 HEAD `3860b383fa15bd0ea678f60bc0e22522b38d537b` 实际执行 `pnpm run docs:check`，102 个 Markdown 文件通过，退出码 0。此前 `8d0d6969` 的完整 ready 退出码 0、999/999 单测、网关 65 通过/2 个 Windows 平台跳过/0 失败和 React/Vue 浏览器专项通过；`b612c47b` 的最新代码增量检查为 vp check 619/452 零警告错误、服务端 E2E 7 文件 73/73。三个实验端口 4181/4182/4183 均无 LISTEN 记录。
 
 **阶段结论：本机模拟采集功能闭环的核心验收通过，按已取得证据完成阶段性验收；A8 全部子门禁不宣告全部通过。** A8-03/A8-05 的 Ctrl+C 和子进程最终退出码未留档；A8-04 人工 SVG/Tag 视觉检查未单独留档；A8-06 真实 PostgreSQL、IdP/OIDC HTTPS、跨租户追加及工业现场机器身份/协议只读专项未执行。正式发布和内部回滚新状态切换继续固定拒绝，PR #263 保持 Draft、指派 adui-dev，不合并、不发布、不连接真实设备、不执行未经授权的数据库操作。
+
+### 2026-12-02 · V0.4 A8 阶段收口与生产可信接入设计准备
+
+维护者在 Windows 将 `33012666` 快进同步后，执行 `vp check --fix`：格式整理完成，452 个受检文件零警告、零 Lint 错误、零 TypeScript 错误；随后提交并推送 `c935e24d`，仅修改 `docs/GATEWAY_RELEASE_ADMISSION_REVIEW.md` 与 `docs/VALIDATION.md` 的表格格式/空行。该次 `docs:check` 在格式整理前的 `33012666` 执行通过；`c935e24d` 之后尚未提供新的 docs:check 记录。
+
+A8 本机模拟采集功能闭环按既有证据完成阶段性验收；A8-03/A8-05 的 Ctrl+C/子进程最终退出码未留档，A8-04 人工视觉验收未单独记录，A8-06 真实服务和工业现场专项未执行，不能宣称生产准入通过。
+
+下一阶段独立设计见 [ADR-0075](adr/0075-gateway-machine-identity-and-trusted-uplink.md)，当前仅为 Proposed 文档提案：研究机器身份、登记/证书生命周期、服务端授权映射、跨重启 fencing/防重放及协议级只读准入。新分支 `docs/gateway-trust-design` 以 `feat/v0.4-trusted-acquisition` 为基线，属于依赖 PR #263 的 stacked 文档评审；本批不修改代码、数据库 Schema、依赖、锁文件、网络配置或设备，不创建证书/密钥，不执行生产操作。设备清单、运行平台、PKI 所有者、网络拓扑和第一种 PoC 协议仍待维护者确认。

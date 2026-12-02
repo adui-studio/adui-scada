@@ -69,11 +69,11 @@ interface DriverAdapter {
 }
 ```
 
-驱动接口为最小占位，协议能力需 PoC 后定义。OPC UA 优先订阅；Modbus 分组限流轮询；MQTT Topic 订阅。每种协议保留错误码和诊断数据，不将所有错误归一为单个布尔离线值。最新值、历史、告警、实时订阅分别消费标准化 Tag 事件。
+生产协议驱动能力仍需按设备 PoC 定义。V0.4 在 `apps/gateway` 实际实现 `ReadonlyGatewayDriver` 的 connect/read/close 只读端口和 `SyntheticGatewayDriver` 合成实现；该实现不建立网络或设备连接，不等同 OPC UA/Modbus TCP/MQTT 驱动。后续 OPC UA 优先评估订阅；Modbus 分组限流轮询；MQTT Topic 订阅。每种协议保留错误码和诊断数据，不将所有错误归一为单个布尔离线值。最新值、历史、告警、实时订阅分别消费标准化 Tag 事件。
 
 拟定 WebSocket 事件：`tag.subscribe`、`tag.unsubscribe`、`tag.snapshot`、`tag.delta`、`alarm.created`、`alarm.updated`、`gateway.status`。需要补齐字段、序列号策略、断线重同步、背压与鉴权。
 
-**V0.1 已实现**：本地 `TagStore` 的 `snapshot`、`subscribe`、`apply`、`markStale`；逐 Tag sequence 单调递增判断，同批次验证失败不修改状态；超时标记质量但保留旧读数。模拟器生成三项水处理 Tag。**没有** DriverAdapter 实现或生产 WebSocket，重连后的跨进程/重启序列号尚待正式设计。
+**V0.1 已实现**：本地 `TagStore` 的 `snapshot`、`subscribe`、`apply`、`markStale`；逐 Tag sequence 单调递增判断，同批次验证失败不修改状态；超时标记质量但保留旧读数。模拟器生成三项水处理 Tag。**V0.4 A8 已实现**：独立合成 Gateway、`ReadonlyGatewayDriver` 端口、私有管道接收、隔离回环 SSE、共享 Runtime 与 React/Vue 实验入口。**仍未实现**：真实协议驱动、生产机器身份、mTLS、正式设备映射和生产 WebSocket/上行。跨进程/服务端重启的可信防重放仍需持久化设计。
 
 ## 4. 工程发布
 
