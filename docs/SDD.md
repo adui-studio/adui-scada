@@ -1640,3 +1640,7 @@ React/Vue 运行页可显式导入当前或可迁移 Schema 的最大 2 MiB JSON
 正式 OidcEnabledAppModule 仍经 ProjectApiModule 导入 ScadaIdentityModule 与 ProjectPersistenceModule，二者直接复用已验收的 Prisma8IdentityModule、Prisma8AuthorizationModule、Prisma8ProjectPersistenceModule，共用唯一 Prisma8DatabaseModule/Prisma8Service。身份模块通过重新导出原生模块提供会话、授权及可信 OIDC 配置，保留现有 Controller、Guard、CSRF、审计和授权码兑换；工程控制器既有两个类令牌暂以 useExisting 指向同一原生版本/发布仓储实例，不实例化旧 Prisma 7 仓储，不增加旧库兼容适配。默认 AppModule 仍无数据库、身份或工程 API；OIDC 启用的正式应用代码已切换，保持本机非生产连接白名单，实际新根模块验收待完成。正式可写模式恢复当前 Issuer 每 30 秒、最多 128 条过期 OIDC 登录事务清理，启动幂等、关闭清理定时器并等待正在执行的任务；严格只读模式禁用调度。发布/回滚生产安全门禁不变，回滚仍无公开 HTTP 路由，不增加工业设备操作。
 
 不改变现有 HTTP 输入输出、权限动作、工程快照、CAS 或数据库结构；当前已验收的原生仓储直接承担业务调用。过渡类令牌只是同实例依赖注入引用，待删除旧代码时统一改为无旧依赖的原生业务端口。
+
+## 2026-12-02 · V0.4 A1 采集会话候选契约
+
+[ADR-0074](adr/0074-gateway-readonly-acquisition-contract.md) 细化第 3 节的 DriverAdapter 占位及 TagValue：候选独立采集批次 v1 包含会话、批序列、snapshot/delta 与有界样本；仅平台分配 serverTimestamp、投影 sequence 和来源证据。新会话完整快照先行，拒绝越权、缺口、重复、旧代次、非法类型及超限；连接心跳不恢复 Tag 质量，STALE 为平台派生状态。TagStore 已有派生质量序列推进，不能直接复用网关批序列；历史仅接受后续经过可信来源验证的实际采样，不归档运行时派生质量。本轮仅设计，不增加导出、公开 API 或 Schema 版本。

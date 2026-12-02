@@ -3582,3 +3582,7 @@ PR #262 仍为 Draft，指派 adui-dev，目标 feat/mvp-first-integration 而�
 维护者同步 bf9ea933 后实际 docs:check 100 份 Markdown、退出码 0，并明确授权合并 #262。GitHub 返回 Merge commit 4eac6f4afd57eea935639977433b4de5274094ba，目标 feat/mvp-first-integration；文件树与已验收 bf9ea933 完全一致。相对完整质量链代码基线 b687fe46 仅六份文档变更。现有 #198 已覆盖该集成分支进入 main，不再新建重复 PR。审阅时 main 为 4aabaa8a，集成分支 ahead 212、behind 0，#198 涉及 391 文件；GitHub 报告可合并，未见远端 CI 或已有审阅线程。保持 Draft、adui-dev 指派，不自动合并 main。
 
 本轮收口 README、Docker 使用说明及 Agent 当前阶段说明，解决旧端口、旧管理身份启动和过时候选描述；不修改运行代码、依赖、数据库或部署。Prisma 8 仍为固定 RC（CLI rc.35、ORM rc.25），Docker 三个基础设施镜像仍使用 latest，仓库暂无 LICENSE 与 GitHub Actions 工作流，列为正式对外发布/可复现生产部署前的独立事项；不擅自选许可证、升级依赖或替换镜像。当前最终审阅仅针对已验收本地模拟范围，主分支合并仍需维护者明确授权及本次文档变更校验。
+
+### 2026-12-02 · 首个本地模拟 MVP 合并 main，启动 V0.4 A1
+
+维护者在 9e9917dd 的最终 docs:check 验收 100 份 Markdown、退出码 0 后授权 #198 合并 main。GitHub 返回 Merge commit 19671051cad40e33588d88f6d6eff0e5c6f9668b，回读已合并且与 9e9917dd 文件差异为零。随后维护者提交 1de3108c91302ee91db6b344594aa78fef17d901，仅整理 VALIDATION.md 人工验收表格；保留此提交为新阶段基线，不改变已验收业务。下一阶段暂称 V0.4，按维护者确认的集中开发方式推进 A1 至 A8。A1 仅提交 [ADR-0074](adr/0074-gateway-readonly-acquisition-contract.md) 及同步文档，当前尚无独立网关源码、真实工业协议或机器身份接收。正式发布固定拒绝；真实跨租户追加、Docker HTTPS TCP 故障、生产灾备及许可证/CI/镜像固定仍待独立处理。保留现有数据和部署，不重新初始化数据库，不更改依赖。

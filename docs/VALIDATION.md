@@ -5961,3 +5961,9 @@ PR #262 最终阶段审阅基于 ee2bc59a：目标 feat/mvp-first-integration（
 维护者 fast-forward ee2bc59a..bf9ea933，执行 pnpm run docs:check，实际 100 份 Markdown 检查通过，明确打印“最终文档检查退出码：0”，随后明确同意合并。GitHub 先核对 PR #262 指派 adui-dev、head bf9ea933、目标 feat/mvp-first-integration 及 base d8363fb4（behind 0），解除 Draft 后以 expected head 约束执行 Merge commit；返回 merged=true，合并提交 4eac6f4afd57eea935639977433b4de5274094ba，目标分支回读一致。其 tree 与 bf9ea933 一致；对比实测 b687fe46 仅六份文档变化。既有自动化与人工证据不重复执行。
 
 已定位现有 #198，目标 main（4aabaa8a49e944daa3fe3c4232edc3f22cc7dd0c），审阅时 212 个提交、391 个文件、ahead 212/behind 0；GitHub 回读可合并，暂无远端状态/Check Runs 或审阅线程。此为关键阶段及配置审阅，不是对全部差异逐行独立安全审计。相较已验收代码未发现新代码漂移。本轮更新当前阶段、端口及 Docker 操作说明等文档，不修改代码、权限和运行环境。新的文档变更须按实际 docs:check 验证；不写为已通过。预发布 Prisma、可变 latest 镜像、未选定项目许可证、远端 CI 缺失及既有生产安全事项均须保留，不宣称正式发布或生产资格。
+
+### 2026-12-02 · #198 合并 main 与 V0.4 A1 设计候选
+
+维护者提交最终主分支集成文档检查日志：同步至 9e9917dd 后 100 份 Markdown 通过，明确退出码 0，并授权 #198 合并 main。GitHub 核对 head、base、可合并状态和 adui-dev 指派后完成 Merge commit 19671051cad40e33588d88f6d6eff0e5c6f9668b；回读 merged=true，比较 9e9917dd 至该合并提交无文件差异。后续维护者提交 1de3108c 仅调整本文件人工验收表格格式，作为 V0.4 A1 基线。此前 1762 项测试和双端人工 20/20 仅为已验收 MVP 的证据，不重复计数为 V0.4 结果。
+
+A1 提交 [ADR-0074](adr/0074-gateway-readonly-acquisition-contract.md) 及相关阶段文档，复核实际 TagStore 质量序列、Core 类型/历史、Runtime 数据源与现有发布安全门禁。没有业务代码、配置、依赖或数据库改动。协作容器无法解析 GitHub 主机且无项目 pnpm 工具链；本批通过 GitHub 文件树进行变更文档链接、ADR 状态和需求编号的局部静态核对，不代表完整 docs:check 或 Vite+ 检查。真实网关、A2 至 A8 自动化及运行验收均待后续实施；不放宽发布门禁，不执行设备操作。
