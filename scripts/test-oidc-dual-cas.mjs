@@ -263,11 +263,7 @@ export function resolveDockerDualIdentity(first, secondLogin, second, mode) {
   if (!validPrincipal(first) || !validPrincipal(secondLogin) || !validPrincipal(second)) {
     throw new Error("真实身份响应格式不正确");
   }
-  assert.deepEqual(
-    second,
-    secondLogin,
-    new Error("Docker 双主体专项另一主体的跨端会话不一致"),
-  );
+  assert.deepEqual(second, secondLogin, new Error("Docker 双主体专项另一主体的跨端会话不一致"));
   if (first.tenantId !== second.tenantId) {
     return { write: false, crossTenant: true };
   }
@@ -1000,11 +996,7 @@ async function run() {
         second,
         new Error("Docker 双主体专项另一主体的跨端会话不一致"),
       );
-      assert.equal(
-        denied.status,
-        404,
-        new Error("Docker 双主体专项未获得真实工程追加拒绝"),
-      );
+      assert.equal(denied.status, 404, new Error("Docker 双主体专项未获得真实工程追加拒绝"));
       process.stdout.write("新专用工程未授权时真实读取和追加均返回 404。\n");
     }
     await grantSecondSubject(
@@ -1127,11 +1119,7 @@ async function run() {
         projectId,
         1,
       );
-      assert.deepEqual(
-        latestFirst,
-        firstRead,
-        new Error("Docker 双主体专项首版历史发生变化"),
-      );
+      assert.deepEqual(latestFirst, firstRead, new Error("Docker 双主体专项首版历史发生变化"));
       assert.deepEqual(
         await readDockerStudioHistory(firstBrowser, origins[0], originalProject),
         originalHashes,

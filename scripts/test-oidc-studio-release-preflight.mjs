@@ -585,7 +585,14 @@ async function run() {
         ");",
     });
     for (const [index, origin] of origins.entries()) {
-      await verifyOrigin(browser, origin, index === 0 ? "React" : "Vue", principal, selected, fixture);
+      await verifyOrigin(
+        browser,
+        origin,
+        index === 0 ? "React" : "Vue",
+        principal,
+        selected,
+        fixture,
+      );
     }
     if (fixture) process.stdout.write("Docker 原四版专用工程历史及最新修订保持不变。\n");
     process.stdout.write(

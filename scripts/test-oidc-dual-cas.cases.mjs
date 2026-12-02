@@ -52,10 +52,9 @@ void describe("真实双 Keycloak 主体 CAS 浏览器安全预检", () => {
 
   void it("Docker 双主体仅接受只读或明确确认 CAS，拒绝不可信宿主环境", () => {
     assert.deepEqual(parseDockerDualOidcMode([], {}), { write: false });
-    assert.deepEqual(
-      parseDockerDualOidcMode(["--run-cas", "--confirm-lab", "adui_scada"], {}),
-      { write: true },
-    );
+    assert.deepEqual(parseDockerDualOidcMode(["--run-cas", "--confirm-lab", "adui_scada"], {}), {
+      write: true,
+    });
     assert.deepEqual(parseDockerDualOidcMode(["--verify-cross-tenant"], {}), {
       write: false,
       crossTenant: true,
@@ -114,10 +113,10 @@ void describe("真实双 Keycloak 主体 CAS 浏览器安全预检", () => {
     assert.deepEqual(paths, [base, base + "/versions?limit=10", base + "/versions/4"]);
     for (const status of [200, 401, 403, 409, 500]) {
       const invalid = { ...runtime, fetch: async () => new Response("敏感正文", { status }) };
-      await assert.rejects(
-        requireDockerProjectReadDeniedInPage(origin, projectId, 4, invalid),
-        { name: "Error", message: "Docker 双主体专项未获得真实工程读取拒绝" },
-      );
+      await assert.rejects(requireDockerProjectReadDeniedInPage(origin, projectId, 4, invalid), {
+        name: "Error",
+        message: "Docker 双主体专项未获得真实工程读取拒绝",
+      });
     }
     await assert.rejects(
       requireDockerProjectReadDeniedInPage(origin, "other-project", 4, runtime),
@@ -192,10 +191,13 @@ void describe("真实双 Keycloak 主体 CAS 浏览器安全预检", () => {
       });
     }
     const sameSubjectName = { ...first, tenantId: "other" };
-    assert.deepEqual(resolveDockerDualIdentity(first, sameSubjectName, sameSubjectName, { write: true }), {
-      write: false,
-      crossTenant: true,
-    });
+    assert.deepEqual(
+      resolveDockerDualIdentity(first, sameSubjectName, sameSubjectName, { write: true }),
+      {
+        write: false,
+        crossTenant: true,
+      },
+    );
   });
 
   void it("Docker 优先区分第二主体跨端会话漂移和真实租户差异且不回显身份", () => {
@@ -210,7 +212,13 @@ void describe("真实双 Keycloak 主体 CAS 浏览器安全预检", () => {
         !("expected" in error),
     );
     assert.throws(
-      () => resolveDockerDualIdentity(first, second, { ...second, subjectId: "test-c" }, { write: true }),
+      () =>
+        resolveDockerDualIdentity(
+          first,
+          second,
+          { ...second, subjectId: "test-c" },
+          { write: true },
+        ),
       /另一主体的跨端会话不一致/,
     );
     assert.throws(

@@ -306,11 +306,7 @@ async function run() {
             : "真实发布预检专项 Vue 会话未通过验证",
         );
       }
-      assert.deepEqual(
-        current,
-        principal,
-        new Error("真实发布预检专项双框架摘要不一致"),
-      );
+      assert.deepEqual(current, principal, new Error("真实发布预检专项双框架摘要不一致"));
       process.stdout.write(name + "：正在只读验证工程版本与服务端发布预检报告。\n");
       const result = fixture
         ? await browser.evaluate(readReleasePreflightInPage, origin, null, fixture.projectId)

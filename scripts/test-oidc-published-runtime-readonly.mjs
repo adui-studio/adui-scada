@@ -150,7 +150,11 @@ export function openPublishedRuntimeInPage(runtime = globalThis) {
   return true;
 }
 
-export function enterPublishedProjectInPage(projectId, runtime = globalThis, dockerFixture = false) {
+export function enterPublishedProjectInPage(
+  projectId,
+  runtime = globalThis,
+  dockerFixture = false,
+) {
   const page = runtime ?? globalThis;
   const pattern = dockerFixture
     ? /^b34-oidc-cas-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/

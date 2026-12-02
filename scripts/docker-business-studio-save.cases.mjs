@@ -149,20 +149,20 @@ void it("历史快照按包含元数据的 SHA-256 独立验证并拒绝伪造�
   assert.deepEqual(requireBusinessStudioSnapshot(first, projectId, 1), first);
   assert.deepEqual(requireBusinessStudioSnapshot(second, projectId, 2), second);
   assert.doesNotThrow(() => requireBusinessStudioStart(first, second, projectId));
-  assert.throws(
-    () => requireBusinessStudioSnapshot({ ...second, revision: 3 }, projectId, 3),
-    { name: "Error", message: "真实 Studio 保存：快照或摘要不一致" },
-  );
+  assert.throws(() => requireBusinessStudioSnapshot({ ...second, revision: 3 }, projectId, 3), {
+    name: "Error",
+    message: "真实 Studio 保存：快照或摘要不一致",
+  });
   const altered = fixture();
   altered.pages[0].name = "其他工程";
   assert.throws(
     () => requireBusinessStudioSnapshot({ ...second, document: altered }, projectId, 2),
     { name: "Error", message: "真实 Studio 保存：快照或摘要不一致" },
   );
-  assert.throws(
-    () => requireBusinessStudioStart(first, snapshot(altered, 2), projectId),
-    { name: "Error", message: "真实 Studio 保存：原两版不是预期空白夹具" },
-  );
+  assert.throws(() => requireBusinessStudioStart(first, snapshot(altered, 2), projectId), {
+    name: "Error",
+    message: "真实 Studio 保存：原两版不是预期空白夹具",
+  });
 });
 
 void it("未武装、错误 Origin 或重复武装均不能开放工程写入", async () => {

@@ -187,7 +187,10 @@ void describe("真实 Keycloak 双 Origin 发布预检只读安全门禁", () =>
     requireDockerReleaseFixtureUnchanged(before, { projectId, hashes: ["a", "b", "c", "d"] });
     assert.throws(
       () =>
-        requireDockerReleaseFixtureUnchanged(before, { projectId, hashes: ["a", "b", "c", "secret"] }),
+        requireDockerReleaseFixtureUnchanged(before, {
+          projectId,
+          hashes: ["a", "b", "c", "secret"],
+        }),
       (error) =>
         error instanceof Error &&
         describeReleasePreflightFailure(error) === "Docker 发布专项原四版工程历史发生变化" &&
