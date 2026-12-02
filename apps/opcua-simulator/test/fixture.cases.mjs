@@ -1,10 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import {
-  createOpcUaLabFrame,
-  OPCUA_LAB_NAMESPACE_URI,
-  OPCUA_LAB_NODES,
-} from "../src/fixture.mjs";
+import { createOpcUaLabFrame, OPCUA_LAB_NAMESPACE_URI, OPCUA_LAB_NODES } from "../src/fixture.mjs";
 
 const at = "2026-12-02T00:00:00.000Z";
 
@@ -27,22 +23,30 @@ void test("模拟命名空间与四个节点标识及映射固定且唯一", () 
 
 void test("首帧提供正常数值布尔文本及固定坏质量空值", () => {
   const frame = createOpcUaLabFrame(0, at);
-  assert.deepEqual(frame.map((node) => node.value), [40, true, "模拟运行", null]);
-  assert.deepEqual(frame.map((node) => node.statusCode), ["Good", "Good", "Good", "BadNoData"]);
-  assert.deepEqual(frame.map((node) => node.sourceTimestamp), [at, at, at, null]);
+  assert.deepEqual(
+    frame.map((node) => node.value),
+    [40, true, "模拟运行", null],
+  );
+  assert.deepEqual(
+    frame.map((node) => node.statusCode),
+    ["Good", "Good", "Good", "BadNoData"],
+  );
+  assert.deepEqual(
+    frame.map((node) => node.sourceTimestamp),
+    [at, at, at, null],
+  );
 });
 
 void test("六步液位覆盖正常不确定坏质量及恢复并确定性循环", () => {
   const frames = Array.from({ length: 6 }, (_, step) => createOpcUaLabFrame(step, at));
-  assert.deepEqual(frames.map((frame) => frame[0].value), [40, 42, 44, null, 48, 50]);
-  assert.deepEqual(frames.map((frame) => frame[0].statusCode), [
-    "Good",
-    "Good",
-    "Uncertain",
-    "BadNoData",
-    "Good",
-    "Good",
-  ]);
+  assert.deepEqual(
+    frames.map((frame) => frame[0].value),
+    [40, 42, 44, null, 48, 50],
+  );
+  assert.deepEqual(
+    frames.map((frame) => frame[0].statusCode),
+    ["Good", "Good", "Uncertain", "BadNoData", "Good", "Good"],
+  );
   assert.equal(frames[3][0].sourceTimestamp, null);
   assert.equal(frames[4][0].sourceTimestamp, at);
   assert.deepEqual(createOpcUaLabFrame(6, at), frames[0]);
@@ -55,13 +59,14 @@ void test("重复读取同一步骤不消耗采样或修改其他节点", () => 
   assert.deepEqual(first, second);
   assert.notEqual(first, second);
   assert.notEqual(first[0], second[0]);
-  assert.deepEqual(first.map((node) => node.value), [42, false, "模拟停止", null]);
-  assert.deepEqual(createOpcUaLabFrame(0, at).map((node) => node.value), [
-    40,
-    true,
-    "模拟运行",
-    null,
-  ]);
+  assert.deepEqual(
+    first.map((node) => node.value),
+    [42, false, "模拟停止", null],
+  );
+  assert.deepEqual(
+    createOpcUaLabFrame(0, at).map((node) => node.value),
+    [40, true, "模拟运行", null],
+  );
 });
 
 void test("缺失源时间保留空值且非法时间拒绝而非自动修正", () => {
