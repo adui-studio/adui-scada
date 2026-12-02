@@ -75,10 +75,14 @@ export function requireBusinessStudioSnapshot(snapshot, projectId, revision) {
     throw new Error(reason);
   }
   const { contentHash, ...payload } = snapshot;
-  assert.equal(Object.keys(payload).length, 6, reason);
+  assert.equal(Object.keys(payload).length, 6, new Error(reason));
   const serialized = canonical(payload);
   if (Buffer.byteLength(serialized, "utf8") > 2 * 1024 * 1024) throw new Error(reason);
-  assert.equal(createHash("sha256").update(serialized, "utf8").digest("hex"), contentHash, reason);
+  assert.equal(
+    createHash("sha256").update(serialized, "utf8").digest("hex"),
+    contentHash,
+    new Error(reason),
+  );
   return snapshot;
 }
 
@@ -98,8 +102,8 @@ export function requireBusinessStudioStart(first, second, projectId) {
     ],
   };
   const reason = "真实 Studio 保存：原两版不是预期空白夹具";
-  assert.equal(canonical(first.document), canonical(expected), reason);
-  assert.equal(canonical(second.document), canonical(expected), reason);
+  assert.equal(canonical(first.document), canonical(expected), new Error(reason));
+  assert.equal(canonical(second.document), canonical(expected), new Error(reason));
 }
 
 /** 在可信页面发出只读真实 HTTP 回读；仅专用工程快照进入隔离测试进程，不打印正文。 */
@@ -373,23 +377,23 @@ export async function clickBusinessStudioSaveInPage() {
 
 export function requireBusinessStudioSaved(result, snapshot, before, type) {
   const reason = "真实 Studio 保存：真实响应与持久化快照不一致";
-  assert.equal(result.attempts, 1, reason);
-  assert.equal(result.blocked, 0, reason);
-  assert.equal(result.finished, true, reason);
-  assert.equal(result.status, 201, reason);
-  assert.equal(result.saved?.revision, before.revision + 1, reason);
-  assert.equal(snapshot.revision, before.revision + 1, reason);
-  assert.equal(snapshot.contentHash, result.saved?.contentHash, reason);
-  assert.equal(canonical(snapshot.document), canonical(result.saved?.document), reason);
+  assert.equal(result.attempts, 1, new Error(reason));
+  assert.equal(result.blocked, 0, new Error(reason));
+  assert.equal(result.finished, true, new Error(reason));
+  assert.equal(result.status, 201, new Error(reason));
+  assert.equal(result.saved?.revision, before.revision + 1, new Error(reason));
+  assert.equal(snapshot.revision, before.revision + 1, new Error(reason));
+  assert.equal(snapshot.contentHash, result.saved?.contentHash, new Error(reason));
+  assert.equal(canonical(snapshot.document), canonical(result.saved?.document), new Error(reason));
   const nodes = snapshot.document.pages[0].nodes;
-  assert.equal(nodes.length, before.revision - 1, reason);
-  assert.equal(nodes.at(-1)?.type, type, reason);
+  assert.equal(nodes.length, before.revision - 1, new Error(reason));
+  assert.equal(nodes.at(-1)?.type, type, new Error(reason));
   assert.equal(
     canonical({
       ...snapshot.document,
       pages: [{ ...snapshot.document.pages[0], nodes: nodes.slice(0, -1) }],
     }),
     canonical(before.document),
-    reason,
+    new Error(reason),
   );
 }

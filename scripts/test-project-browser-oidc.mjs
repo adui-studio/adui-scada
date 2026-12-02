@@ -1301,21 +1301,21 @@ export async function openProjectInPage(projectId, headRevision, mode) {
   }
 }
 
-/** 严格核对首页内容及分页；只输出固定失败类别，不回显工程摘要。 */
+/** 传入固定 Error 对象，避免 Node 断言自动附加实际值和预期值。 */
 export function requireProjectBrowserFirstPage(first, initial, name) {
-  assert.equal(first.error, false, name + " 工程管理首页：列表返回错误");
+  assert.equal(first.error, false, new Error(name + " 工程管理首页：列表返回错误"));
   assert.deepEqual(
     first.ids,
     initial.map((project) => project.projectId),
-    name + " 工程管理首页：工程标识或顺序不一致",
+    new Error(name + " 工程管理首页：工程标识或顺序不一致"),
   );
   assert.deepEqual(
     first.revisions,
     initial.map((project) => project.headRevision),
-    name + " 工程管理首页：修订号不一致",
+    new Error(name + " 工程管理首页：修订号不一致"),
   );
-  assert.equal(first.pageNumber, 1, name + " 工程管理首页：页码不正确");
-  assert.equal(first.prevEnabled, false, name + " 工程管理首页：上一页未禁用");
+  assert.equal(first.pageNumber, 1, new Error(name + " 工程管理首页：页码不正确"));
+  assert.equal(first.prevEnabled, false, new Error(name + " 工程管理首页：上一页未禁用"));
 }
 
 export function clickBrowserControlInPage(kind) {
@@ -1478,10 +1478,18 @@ export async function prepareAuthorizedMultiPageInPage(expectedOrigin, runtime =
 /** 取消和冲突须保留画布，确认载入须暂停自动保存；所有场景均保护草稿整记录。 */
 export function requireStudioLoadProtection(before, after, name, phase) {
   if (phase !== "确认载入") {
-    assert.equal(after.canvas, before.canvas, name + " " + phase + "：画布发生变化");
+    assert.equal(after.canvas, before.canvas, new Error(name + " " + phase + "：画布发生变化"));
   }
-  assert.deepEqual(after.drafts, before.drafts, name + " " + phase + "：草稿记录发生变化");
-  assert.equal(after.autoSave, phase !== "确认载入", name + " " + phase + "：自动保存状态异常");
+  assert.deepEqual(
+    after.drafts,
+    before.drafts,
+    new Error(name + " " + phase + "：草稿记录发生变化"),
+  );
+  assert.equal(
+    after.autoSave,
+    phase !== "确认载入",
+    new Error(name + " " + phase + "：自动保存状态异常"),
+  );
 }
 
 async function verifyStudio(session, origin, name, requireMultiPage) {
@@ -1563,12 +1571,12 @@ async function verifyStudio(session, origin, name, requireMultiPage) {
   assert.deepEqual(
     canceled,
     { confirmCount: 1, intercepted: 0, outcome: "cancel" },
-    name + " 取消载入：确认结果不一致",
+    new Error(name + " 取消载入：确认结果不一致"),
   );
   assert.equal(
     await session.evaluate(waitForStudioActionIdleInPage),
     true,
-    name + " 取消载入：操作未结束",
+    new Error(name + " 取消载入：操作未结束"),
   );
   const afterCancel = await inspectStudioState(session);
   requireStudioLoadProtection(baseline, afterCancel, name, "取消载入");
@@ -1583,12 +1591,12 @@ async function verifyStudio(session, origin, name, requireMultiPage) {
   assert.deepEqual(
     conflict,
     { confirmCount: 0, intercepted: 1, outcome: "conflict" },
-    name + " 模拟远端水位冲突：确认结果不一致",
+    new Error(name + " 模拟远端水位冲突：确认结果不一致"),
   );
   assert.equal(
     await session.evaluate(waitForStudioActionIdleInPage),
     true,
-    name + " 模拟远端水位冲突：操作未结束",
+    new Error(name + " 模拟远端水位冲突：操作未结束"),
   );
   const afterConflict = await inspectStudioState(session);
   requireStudioLoadProtection(baseline, afterConflict, name, "模拟远端水位冲突");
@@ -1603,18 +1611,18 @@ async function verifyStudio(session, origin, name, requireMultiPage) {
   assert.deepEqual(
     confirmedDrift,
     { confirmCount: 1, intercepted: 1, outcome: "confirm-drift" },
-    name + " 确认后版本变化：确认结果不一致",
+    new Error(name + " 确认后版本变化：确认结果不一致"),
   );
   assert.equal(
     await session.evaluate(waitForStudioActionIdleInPage),
     true,
-    name + " 确认后版本变化：操作未结束",
+    new Error(name + " 确认后版本变化：操作未结束"),
   );
   const afterConfirmedDrift = await inspectStudioState(session);
   requireStudioLoadProtection(baseline, afterConfirmedDrift, name, "确认后版本变化");
   assert.ok(
     afterConfirmedDrift.server.includes("CAS 基线：未建立"),
-    name + " 确认后版本变化：CAS 基线异常",
+    new Error(name + " 确认后版本变化：CAS 基线异常"),
   );
 
   report("确认载入与 CAS 基线");
@@ -1627,22 +1635,22 @@ async function verifyStudio(session, origin, name, requireMultiPage) {
   assert.deepEqual(
     opened,
     { confirmCount: 1, intercepted: 0, outcome: "confirm" },
-    name + " 确认载入：确认结果不一致",
+    new Error(name + " 确认载入：确认结果不一致"),
   );
   assert.equal(
     await session.evaluate(waitForStudioActionIdleInPage),
     true,
-    name + " 确认载入：操作未结束",
+    new Error(name + " 确认载入：操作未结束"),
   );
   const afterOpen = await inspectStudioState(session);
   requireStudioLoadProtection(baseline, afterOpen, name, "确认载入");
   assert.ok(
     afterOpen.server.includes("CAS 基线：" + selected.headRevision),
-    name + " 确认载入：CAS 基线异常",
+    new Error(name + " 确认载入：CAS 基线异常"),
   );
   assert.ok(
     afterOpen.server.includes("当前工程：" + selected.projectId),
-    name + " 确认载入：当前工程关联异常",
+    new Error(name + " 确认载入：当前工程关联异常"),
   );
   process.stdout.write(
     name +
@@ -1695,7 +1703,11 @@ async function openBusinessStudioVersion(session, origin, name, snapshot) {
   } catch {
     throw new Error(failure("会话未就绪"));
   }
-  assert.equal(await session.evaluate(enterStudioInPage), true, failure("组态入口不可用"));
+  assert.equal(
+    await session.evaluate(enterStudioInPage),
+    true,
+    new Error(failure("组态入口不可用")),
+  );
   const opened = await session.evaluate(
     openProjectInPage,
     snapshot.projectId,
@@ -1705,23 +1717,23 @@ async function openBusinessStudioVersion(session, origin, name, snapshot) {
   assert.deepEqual(
     opened,
     { confirmCount: 1, intercepted: 0, outcome: "confirm" },
-    failure("工程载入结果异常"),
+    new Error(failure("工程载入结果异常")),
   );
   assert.equal(
     await session.evaluate(waitForStudioActionIdleInPage),
     true,
-    failure("CAS 或画布状态未就绪"),
+    new Error(failure("CAS 或画布状态未就绪")),
   );
   const state = await session.evaluate(businessStudioUiStateInPage);
-  assert.equal(state.projectId, snapshot.projectId, failure("CAS 或画布状态未就绪"));
-  assert.equal(state.baseline, snapshot.revision, failure("CAS 或画布状态未就绪"));
-  assert.equal(state.head, snapshot.revision, failure("CAS 或画布状态未就绪"));
-  assert.equal(state.count, snapshot.revision - 2, failure("CAS 或画布状态未就绪"));
-  assert.equal(state.busy, false, failure("CAS 或画布状态未就绪"));
-  assert.equal(state.error, false, failure("CAS 或画布状态未就绪"));
+  assert.equal(state.projectId, snapshot.projectId, new Error(failure("CAS 或画布状态未就绪")));
+  assert.equal(state.baseline, snapshot.revision, new Error(failure("CAS 或画布状态未就绪")));
+  assert.equal(state.head, snapshot.revision, new Error(failure("CAS 或画布状态未就绪")));
+  assert.equal(state.count, snapshot.revision - 2, new Error(failure("CAS 或画布状态未就绪")));
+  assert.equal(state.busy, false, new Error(failure("CAS 或画布状态未就绪")));
+  assert.equal(state.error, false, new Error(failure("CAS 或画布状态未就绪")));
   const guard = await session.evaluate(businessStudioSaveStateInPage);
-  assert.equal(guard.attempts, 0, failure("出现额外工程写入"));
-  assert.equal(guard.blocked, 0, failure("出现额外工程写入"));
+  assert.equal(guard.attempts, 0, new Error(failure("出现额外工程写入")));
+  assert.equal(guard.blocked, 0, new Error(failure("出现额外工程写入")));
 }
 
 async function readBusinessStudioSnapshot(session, origin, projectId, revision) {
@@ -1742,18 +1754,18 @@ async function appendBusinessStudioVersion(session, origin, name, before, type) 
   assert.equal(
     await session.evaluate(addBusinessStudioSymbolInPage, type, before.revision - 1),
     true,
-    failure("新增图元失败"),
+    new Error(failure("新增图元失败")),
   );
   assert.equal(
     await session.evaluate(armBusinessStudioSaveInPage, origin, before, type),
     true,
-    failure("写入守卫未就绪"),
+    new Error(failure("写入守卫未就绪")),
   );
   process.stdout.write(name + "：正在通过正式 UI 保存一次服务端版本\n");
   assert.equal(
     await session.evaluate(clickBusinessStudioSaveInPage),
     true,
-    failure("保存按钮不可用"),
+    new Error(failure("保存按钮不可用")),
   );
   let result;
   try {
@@ -1770,7 +1782,7 @@ async function appendBusinessStudioVersion(session, origin, name, before, type) 
       SAFE_BUSINESS_STUDIO_GUARD.test(message) ? message : failure("工程写入被守卫拒绝"),
     );
   }
-  assert.equal(result.attempts, 1, failure("工程写入被守卫拒绝"));
+  assert.equal(result.attempts, 1, new Error(failure("工程写入被守卫拒绝")));
   if (
     result.status !== 201 &&
     Number.isInteger(result.status) &&
@@ -1779,8 +1791,8 @@ async function appendBusinessStudioVersion(session, origin, name, before, type) 
   ) {
     throw new Error(failure("服务端 HTTP " + result.status));
   }
-  assert.equal(result.status, 201, failure("真实响应未通过"));
-  assert.ok(result.saved, failure("真实响应未通过"));
+  assert.equal(result.status, 201, new Error(failure("真实响应未通过")));
+  assert.ok(result.saved, new Error(failure("真实响应未通过")));
   const revision = before.revision + 1;
   try {
     await waitFor(async () => {
@@ -1830,11 +1842,11 @@ async function verifyDockerBusinessStudioSave(session, origins) {
       projectId,
       snapshot.revision,
     );
-    assert.deepEqual(read, snapshot, "真实 Studio 保存：既有历史快照发生变化");
+    assert.deepEqual(read, snapshot, new Error("真实 Studio 保存：既有历史快照发生变化"));
   }
   const guard = await session.evaluate(businessStudioSaveStateInPage);
-  assert.equal(guard.attempts, 0, "React 真实 Studio 保存：出现额外工程写入");
-  assert.equal(guard.blocked, 0, "React 真实 Studio 保存：出现额外工程写入");
+  assert.equal(guard.attempts, 0, new Error("React 真实 Studio 保存：出现额外工程写入"));
+  assert.equal(guard.blocked, 0, new Error("React 真实 Studio 保存：出现额外工程写入"));
   process.stdout.write(
     "双端真实 Studio 编辑保存通过；仅原专用工程追加版本 3 和 4，四版快照均已核对，未创建或发布工程。\n",
   );

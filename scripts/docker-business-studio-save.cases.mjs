@@ -151,17 +151,17 @@ void it("历史快照按包含元数据的 SHA-256 独立验证并拒绝伪造�
   assert.doesNotThrow(() => requireBusinessStudioStart(first, second, projectId));
   assert.throws(
     () => requireBusinessStudioSnapshot({ ...second, revision: 3 }, projectId, 3),
-    /快照或摘要不一致/,
+    { name: "Error", message: "真实 Studio 保存：快照或摘要不一致" },
   );
   const altered = fixture();
   altered.pages[0].name = "其他工程";
   assert.throws(
     () => requireBusinessStudioSnapshot({ ...second, document: altered }, projectId, 2),
-    /快照或摘要不一致/,
+    { name: "Error", message: "真实 Studio 保存：快照或摘要不一致" },
   );
   assert.throws(
     () => requireBusinessStudioStart(first, snapshot(altered, 2), projectId),
-    /原两版不是预期空白夹具/,
+    { name: "Error", message: "真实 Studio 保存：原两版不是预期空白夹具" },
   );
 });
 
@@ -212,7 +212,7 @@ void it("真实 UI 请求守卫只放行预期图元的单次 CAS 追加并拒�
     assert.equal(writes.length, 1);
     assert.throws(
       () => requireBusinessStudioSaved(runtime.__aduiBusinessStudioSave, saved, before, type),
-      /真实响应与持久化快照不一致/,
+      { name: "Error", message: "真实 Studio 保存：真实响应与持久化快照不一致" },
     );
   }
 });
@@ -264,6 +264,6 @@ void it("HTTP 201 后仍必须独立核对历史摘要和实际写入文档", as
         before,
         "tank",
       ),
-    /真实响应与持久化快照不一致/,
+    { name: "Error", message: "真实 Studio 保存：真实响应与持久化快照不一致" },
   );
 });

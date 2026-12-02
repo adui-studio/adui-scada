@@ -268,7 +268,12 @@ void describe("OIDC 工程浏览器专项环境保护", () => {
         const message = name + " 工程管理首页：" + reason;
         assert.throws(
           () => requireProjectBrowserFirstPage({ ...page, ...override }, initial, name),
-          (error) => describeProjectBrowserFailure(error) === message,
+          (error) =>
+            error instanceof Error &&
+            error.message === message &&
+            !Object.hasOwn(error, "actual") &&
+            !Object.hasOwn(error, "expected") &&
+            describeProjectBrowserFailure(error) === message,
         );
         assert.equal(
           describeProjectBrowserFailure(new Error(message + "；Bearer secret")),
@@ -643,7 +648,12 @@ void describe("OIDC 工程浏览器专项环境保护", () => {
           const message = name + " " + phase + "：" + reason;
           assert.throws(
             () => requireStudioLoadProtection(before, { ...before, ...patch }, name, phase),
-            (error) => describeProjectBrowserFailure(error) === message,
+            (error) =>
+              error instanceof Error &&
+              error.message === message &&
+              !Object.hasOwn(error, "actual") &&
+              !Object.hasOwn(error, "expected") &&
+              describeProjectBrowserFailure(error) === message,
           );
           assert.equal(
             describeProjectBrowserFailure(new Error(message + "；Bearer secret")),
@@ -661,7 +671,12 @@ void describe("OIDC 工程浏览器专项环境保护", () => {
       );
       assert.throws(
         () => requireStudioLoadProtection(before, before, name, "确认载入"),
-        (error) => describeProjectBrowserFailure(error) === name + " 确认载入：自动保存状态异常",
+        (error) =>
+          error instanceof Error &&
+          error.message === name + " 确认载入：自动保存状态异常" &&
+          !Object.hasOwn(error, "actual") &&
+          !Object.hasOwn(error, "expected") &&
+          describeProjectBrowserFailure(error) === error.message,
       );
       assert.throws(
         () =>
@@ -671,7 +686,12 @@ void describe("OIDC 工程浏览器专项环境保护", () => {
             name,
             "确认载入",
           ),
-        (error) => describeProjectBrowserFailure(error) === name + " 确认载入：草稿记录发生变化",
+        (error) =>
+          error instanceof Error &&
+          error.message === name + " 确认载入：草稿记录发生变化" &&
+          !Object.hasOwn(error, "actual") &&
+          !Object.hasOwn(error, "expected") &&
+          describeProjectBrowserFailure(error) === error.message,
       );
     }
   });

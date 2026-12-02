@@ -5872,3 +5872,9 @@ E-196 只调整共享浏览器测试与模拟用例：视口网格四个几何�
 新增 `scripts/docker-business-studio-save.mjs` 和 `scripts/docker-business-studio-save.cases.mjs`，实际将最终 Git Blob a9cfe47f27241d7845f924b7919c819b87d94b92、2b6f673b45e36f71cd46275bab18dfebc20582e4 解码至本地并独立验证 Git Blob SHA 完全一致。在 Node.js 22.16.0 下两份完整文件 node --check 退出 0，node --test **7/7 通过**（零失败、零跳过）；覆盖互斥确认、唯一两版夹具、包含元数据的 SHA-256、未武装及重复武装拒绝、React/Vue 预期追加、重复/其他工程/创建/发布/错误 Origin/CAS/CSRF/设备绑定/旧内容变化拒绝，以及真实响应与独立快照不一致拒绝。HTTP 响应为测试 Mock，并非真实数据库写入。主脚本 Blob 0bee03979df43274c6827a74620966b8ed894e0c 去除 ESM 声明与替换 import.meta 后 V8 解析通过，并对其实际固定诊断函数执行四组合法及附加敏感文本反例，均符合预期；未实际运行完整主脚本 Node 入口。根 `test:projects:oidc:config` 已接入新用例，既有 ready 调用路径保持。
 
 协作环境无法解析 GitHub DNS、无 pnpm/Vite+ 或本机业务 Docker，尚未运行全仓格式/Lint、完整离线套件、中文/文档、真实 Chrome/Keycloak/NestJS/PostgreSQL 或最终 ready。仅维护者明确使用新确认参数后才可在现有授权专用工程追加两版；执行失败或部分成功不自动重试、不新建、不覆盖历史、不发布。以真实 HTTP 201、双端界面 CAS、实际持久化内容及四版回读结果为验收依据。
+
+### 2026-12-02 · E-197 原生 Node 断言诊断复验候选
+
+维护者 d5da2f98 的 `pnpm run test:projects:oidc:config` 50 项：48 通过、2 失败、零跳过，新增模块七项全部通过。两个旧用例在真正的 node:assert/strict AssertionError 中收到自动追加的 actual/expected 差异文案，未命中固定诊断。由于 && 的失败停止行为，后续真实 Studio 编辑保存入口未执行。本轮无新增版本 3/4 的执行证据；不声称整个数据库绝无外部变更。维护者随后 vp check --fix 报 427 受检文件零警告/Lint/类型错误，提交并推送 dca812b3。
+
+本次基于 dca812b3 仅将相关 Node 严格断言的固定字符串消息改为 Error 对象，保持相同操作数、业务条件、诊断分类器及精确白名单，强化已有回归。协作环境 Node.js 22.16.0 实际从最终候选 f39e6d5a23ffa38b2c15cdc2e38219583bc7aeee 和 7105a6e0e1b2ef7799976f76a5a19e331faa88af 提取首页、载入保护、快照、初始夹具及已保存结果校验五函数和依赖，原文 UTF-16 FNV-1a 指纹 e2006b7a 一致；独立 node --check 及 node --test 5/5、零失败零跳过。覆盖原生字符串断言差异、首页五类双框架、取消/冲突/确认载入的严格保护、真实快照/夹具比较、保存文档与额外写入拒绝，验证固定 Error 不含 actual/expected。四份候选完整源码经剥离 ESM 声明后 V8 解析通过。未运行仓库完整 50 项、最新 vp check、中文文档检查、真实浏览器和 Docker/数据库。复验顺序为原离线专项全部通过后再进入既有专用工程明确确认的保存模式；中途写入失败仍先核对版本，不自动重试。
