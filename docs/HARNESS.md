@@ -5836,3 +5836,7 @@ Write-Host "原生临时事务实机验收退出码：$LASTEXITCODE"
 ### MVP · Docker 发布预检与已发布 Runtime 只读拒绝
 
 在现有可信本机 Docker 服务、原四版专用工程和原持有者 Keycloak 普通用户保持不变时，执行 `pnpm run test:release:preflight:oidc:config`、`pnpm run test:release:preflight:oidc:studio:config`、`pnpm run test:published:oidc:config`，预期分别 15、14、15 项。真实专项依次为 `docker:business:release:preflight`、`docker:business:release:studio`、`docker:business:published`，不接受附加参数或写入确认。只取严格校验的 Docker HTTPS Origin，复用完整首页唯一四版夹具、四版真实快照校验和前后摘要；不误选新两版 CAS 工程。三项分别核对真实服务端预检、双框架按钮及模拟拒绝本地保护、原已存在但无 release:read 的工程真实发布读取 404。登录均使用原工程持有者；无需再绑定用户、创建工程、重启或重建业务服务。预检静态通过不等于正式发布许可；三个命令不修改工程、ACL、发布指针或工业设备，保持固定发布安全门禁。实机验收与完整质量链仍待执行。
+
+### MVP · 三项发布只读通过后的集中质量与模拟运行验收
+
+维护者在 c5b07ed5 完整三组 Node 44/44、三项真实双框架发布只读专项通过；首次 Studio 夹具识别失败在同一提交重跑未复现，原因未定。无需重复真实 OIDC 发布或 CAS 写入。根 `pnpm run ready` 是集中质量入口（不包含真实浏览器）；通过后以 `readDockerBusinessHost(readFileSync(".env", "utf8")).origins` 获取实际两端 Docker HTTPS Origin，仅在当前 PowerShell 会话覆盖 `SCADA_REACT_URL` 和 `SCADA_VUE_URL`（均为首页 URL，保留系统 CA）。依次执行 `test:browser`、`test:ui:browser`、`test:tags:browser`、`test:interop`、`test:sse:browser`，复用现有隔离浏览器与模拟服务，不以开发端口或旧 Docker 演示故障代理入口替代实际业务地址。SSE 现有专项覆盖心跳、Tag 静默过期、连接静默重建和退出资源清理；真实 TCP 故障代理的 Docker 业务 HTTPS 适配不在本轮。另从同源 `/demo/project` 获取临时 JSON（可补充声明 string/unknown 的测试 Tag），两端在“运行监控”通过“导入工程模拟运行”检查本地独立合成数据、数值趋势、切换 Tag、真实采样 CSV、无正常数值时空态、非法导入保留会话、返回内置示例及离开运行页。禁止将模拟 CSV 当作数据库历史，不创建正式发布快照或重启现有 Docker。真实本地模拟页面检查与全部自动门禁尚待维护者验收。
