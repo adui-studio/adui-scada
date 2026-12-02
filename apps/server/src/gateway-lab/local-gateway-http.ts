@@ -48,7 +48,10 @@ export class LocalGatewayHttp {
       this.json(response, 405, { message: "网关实验仅允许只读请求" });
       return;
     }
-    if (request.headers["transfer-encoding"] || (request.headers["content-length"] ?? "0") !== "0") {
+    if (
+      request.headers["transfer-encoding"] ||
+      (request.headers["content-length"] ?? "0") !== "0"
+    ) {
       response.setHeader("Connection", "close");
       this.json(response, 400, { message: "网关实验不接收请求体" });
       return;

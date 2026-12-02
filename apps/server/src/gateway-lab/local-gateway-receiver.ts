@@ -110,7 +110,10 @@ export class LocalGatewayReceiver {
       mode: "SIMULATION",
       scope: LOCAL_GATEWAY_SCOPE,
       machineIdentityAuthenticated: false,
-      change: Object.freeze({ kind, values: Object.freeze(values.map((value) => Object.freeze({ ...value }))) }),
+      change: Object.freeze({
+        kind,
+        values: Object.freeze(values.map((value) => Object.freeze({ ...value }))),
+      }),
       lastSampleAt: Object.freeze(Object.fromEntries(this.sampleTimes)),
     });
   }
@@ -214,13 +217,14 @@ export class LocalGatewayReceiver {
       this.active = channel;
       return Object.freeze({
         push: (chunk: Uint8Array) => this.mutate(() => this.push(channel, chunk)),
-        end: () => this.mutate(() => {
-          if (this.active !== channel) return "INACTIVE";
-          const truncated = channel.length !== 0;
-          this.clock();
-          this.closeChannel(channel);
-          return truncated ? "TRUNCATED" : "CLOSED";
-        }),
+        end: () =>
+          this.mutate(() => {
+            if (this.active !== channel) return "INACTIVE";
+            const truncated = channel.length !== 0;
+            this.clock();
+            this.closeChannel(channel);
+            return truncated ? "TRUNCATED" : "CLOSED";
+          }),
       });
     });
   }
@@ -234,10 +238,13 @@ export class LocalGatewayReceiver {
     const newSession = session?.snapshot().sessionId !== batch.sessionId;
     if (newSession) {
       if (
-        batch.kind !== "snapshot" || batch.batchSequence !== 1 ||
+        batch.kind !== "snapshot" ||
+        batch.batchSequence !== 1 ||
         this.usedSessions.has(batch.sessionId) ||
-        this.usedSessions.size >= MAX_SESSIONS || channel.sessions >= MAX_CHANNEL_SESSIONS
-      ) return false;
+        this.usedSessions.size >= MAX_SESSIONS ||
+        channel.sessions >= MAX_CHANNEL_SESSIONS
+      )
+        return false;
       session = new GatewayAcquisitionSession(batch.sessionId, this.catalog, this.mapped);
     }
     if (!session || session.accept(JSON.stringify(batch), at).status !== "ACCEPTED") return false;
@@ -248,7 +255,8 @@ export class LocalGatewayReceiver {
       return { ...sample, serverTimestamp: at, sequence };
     });
     // 私有 TagStore 不挂外部订阅；先整体提交，再发布已确认事件。
-    const values = batch.kind === "snapshot" ? this.store.replaceSnapshot(updates) : this.store.apply(updates);
+    const values =
+      batch.kind === "snapshot" ? this.store.replaceSnapshot(updates) : this.store.apply(updates);
     if (values.length !== updates.length) return false;
     if (newSession) {
       channel.session?.close();

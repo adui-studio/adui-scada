@@ -19,7 +19,12 @@ export default function GatewayLabPage() {
     return () => runtime.stop();
   }, []);
   return (
-    <main id="scada-main-content" tabIndex={-1} className="scada-shell scada-shell--overview" data-gateway-lab="true">
+    <main
+      id="scada-main-content"
+      tabIndex={-1}
+      className="scada-shell scada-shell--overview"
+      data-gateway-lab="true"
+    >
       <header className="scada-header">
         <div>
           <p className="scada-eyebrow">ADui SCADA · 独立网关实验</p>
@@ -36,12 +41,18 @@ export default function GatewayLabPage() {
         <section className="scada-panel scada-process-panel" aria-label="独立网关模拟画面">
           <h2>模拟工艺流程</h2>
           <p className="scada-panel-subtitle">固定只读工程 · 不与用户工程绑定</p>
-          <img className="scada-svg" src={svgDataUrl(project, state.values)} alt="独立合成网关只读工艺画面" />
+          <img
+            className="scada-svg"
+            src={svgDataUrl(project, state.values)}
+            alt="独立合成网关只读工艺画面"
+          />
         </section>
         <div className="scada-monitor-side">
           <section className="scada-panel scada-values-panel" aria-label="网关 Tag 质量与采样时间">
             <h2>Tag 质量与采样时间</h2>
-            <p className="scada-panel-subtitle">采样时间为平台接收 UTC，质量变化与心跳不计入采样。</p>
+            <p className="scada-panel-subtitle">
+              采样时间为平台接收 UTC，质量变化与心跳不计入采样。
+            </p>
             {state.values.length === 0 && <p>等待固定实验 Tag 快照</p>}
             <div className="scada-tags">
               {state.values.map((tag) => (

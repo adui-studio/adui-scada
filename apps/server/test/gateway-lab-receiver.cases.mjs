@@ -1,12 +1,21 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { LOCAL_GATEWAY_SCOPE as scope, LocalGatewayReceiver, LOCAL_GATEWAY_MAX_AGE_MS } from "../src/gateway-lab/local-gateway-receiver.ts";
+import {
+  LOCAL_GATEWAY_SCOPE as scope,
+  LocalGatewayReceiver,
+  LOCAL_GATEWAY_MAX_AGE_MS,
+} from "../src/gateway-lab/local-gateway-receiver.ts";
 import { runGatewayReceiverLab } from "../scripts/lab-gateway-receiver.mjs";
 import { MAX_GATEWAY_BATCH_BYTES } from "@adui/scada-core";
 
 const at = Date.parse("2026-12-02T00:00:00.000Z");
 const id = (n) => `simulation-00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
-const level = (value = 42) => ({ tagId: "lab.gateway.level", value, quality: "GOOD", sourceTimestamp: null });
+const level = (value = 42) => ({
+  tagId: "lab.gateway.level",
+  value,
+  quality: "GOOD",
+  sourceTimestamp: null,
+});
 const samples = (value = 42) => [
   level(value),
   { tagId: "lab.gateway.running", value: true, quality: "GOOD", sourceTimestamp: null },
@@ -14,7 +23,16 @@ const samples = (value = 42) => [
   { tagId: "lab.gateway.unknown", value: null, quality: "BAD", sourceTimestamp: null },
 ];
 function frame(session = 1, sequence = 1, kind = "snapshot", values = samples()) {
-  return { mode: "SIMULATION", batch: { contractVersion: 1, sessionId: id(session), batchSequence: sequence, kind, samples: values } };
+  return {
+    mode: "SIMULATION",
+    batch: {
+      contractVersion: 1,
+      sessionId: id(session),
+      batchSequence: sequence,
+      kind,
+      samples: values,
+    },
+  };
 }
 function line(record) {
   return Buffer.from(JSON.stringify(record) + "\n", "utf8");
@@ -23,7 +41,14 @@ function setup() {
   let now = at;
   const receiver = new LocalGatewayReceiver(() => now);
   const channel = receiver.open(scope);
-  return { receiver, channel, time: (value) => { now = value; }, snapshot: () => receiver.snapshot(scope) };
+  return {
+    receiver,
+    channel,
+    time: (value) => {
+      now = value;
+    },
+    snapshot: () => receiver.snapshot(scope),
+  };
 }
 function byTag(event, tagId = "lab.gateway.level") {
   return event.change.values.find((value) => value.tagId === tagId);
@@ -40,8 +65,19 @@ void test("完整快照和连续增量通过真实字节分帧，平台独立生
   assert.deepEqual(snapshot().change.values, []);
   assert.equal(channel.push(first.subarray(chinese + 1)), true);
   time(at + 1000);
-  assert.equal(channel.push(Buffer.concat([line(frame(1, 2, "delta", [level(43)])), line(frame(1, 3, "delta", [level(44)]))])), true);
-  assert.deepEqual(events.map((event) => event.change.kind), ["snapshot", "snapshot", "delta", "delta"]);
+  assert.equal(
+    channel.push(
+      Buffer.concat([
+        line(frame(1, 2, "delta", [level(43)])),
+        line(frame(1, 3, "delta", [level(44)])),
+      ]),
+    ),
+    true,
+  );
+  assert.deepEqual(
+    events.map((event) => event.change.kind),
+    ["snapshot", "snapshot", "delta", "delta"],
+  );
   const current = snapshot();
   assert.equal(current.mode, "SIMULATION");
   assert.equal(current.machineIdentityAuthenticated, false);
@@ -57,7 +93,11 @@ void test("完整快照和连续增量通过真实字节分帧，平台独立生
 
 void test("错误租户、工程或映射版本均拒绝且不影响现有管道", () => {
   const { receiver, channel, snapshot } = setup();
-  for (const bad of [{ ...scope, tenantId: "other" }, { ...scope, projectId: "other" }, { ...scope, mappingVersion: 2 }]) {
+  for (const bad of [
+    { ...scope, tenantId: "other" },
+    { ...scope, projectId: "other" },
+    { ...scope, mappingVersion: 2 },
+  ]) {
     assert.throws(() => receiver.open(bad), /网关实验作用域不匹配/);
     assert.throws(() => receiver.snapshot(bad), /网关实验作用域不匹配/);
     assert.throws(() => receiver.subscribe(bad, () => {}), /网关实验作用域不匹配/);
@@ -105,7 +145,12 @@ void test("已使用的会话不能通过新管道重放", () => {
 });
 
 void test("重复、缺口、首批增量及重复快照均不能继续会话", () => {
-  const cases = [frame(1), frame(1, 3, "delta", [level(99)]), frame(1, 2, "snapshot", samples(99)), frame(2, 2, "delta", [level(99)])];
+  const cases = [
+    frame(1),
+    frame(1, 3, "delta", [level(99)]),
+    frame(1, 2, "snapshot", samples(99)),
+    frame(2, 2, "delta", [level(99)]),
+  ];
   for (const invalid of cases) {
     const { receiver, channel, snapshot } = setup();
     assert.equal(channel.push(line(frame())), true);
@@ -123,7 +168,11 @@ void test("重复、缺口、首批增量及重复快照均不能继续会话", 
 
 void test("非法映射、类型及不完整快照不产生部分采样", () => {
   const wrong = [level(99), { ...samples()[1], tagId: "outside.project.tag" }];
-  const bad = [frame(2, 1, "snapshot", [level(99)]), frame(1, 2, "delta", wrong), frame(1, 2, "delta", [{ ...level(), value: "错误类型" }])];
+  const bad = [
+    frame(2, 1, "snapshot", [level(99)]),
+    frame(1, 2, "delta", wrong),
+    frame(1, 2, "delta", [{ ...level(), value: "错误类型" }]),
+  ];
   for (const invalid of bad) {
     const { receiver, channel, time, snapshot } = setup();
     assert.equal(channel.push(line(frame())), true);
@@ -151,11 +200,18 @@ void test("非法 UTF-8、BOM、重复键、空行及额外字段严格拒绝", 
   const invalid = [
     Buffer.from([0xc3, 0x28, 10]),
     Buffer.from("\ufeff" + canonical + "\n"),
-    Buffer.from(canonical.replace('"mode":"SIMULATION"', '"mode":"SIMULATION","mode":"SIMULATION"') + "\n"),
+    Buffer.from(
+      canonical.replace('"mode":"SIMULATION"', '"mode":"SIMULATION","mode":"SIMULATION"') + "\n",
+    ),
     Buffer.from("\n"),
     line({ ...frame(), provenance: "trusted" }),
     line({ ...frame(), mode: "TRUSTED" }),
-    line(frame(1, 1, "snapshot", [{ ...level(), sourceTimestamp: new Date(at).toISOString() }, ...samples().slice(1)])),
+    line(
+      frame(1, 1, "snapshot", [
+        { ...level(), sourceTimestamp: new Date(at).toISOString() },
+        ...samples().slice(1),
+      ]),
+    ),
   ];
   for (const raw of invalid) {
     const { receiver, channel, snapshot } = setup();
@@ -210,7 +266,8 @@ void test("时钟倒退或无效使活跃管道失效且不能刷新采样时间
 
 void test("固定管道最多四个会话，超过上限不替换旧采样", () => {
   const { receiver, channel, snapshot } = setup();
-  for (let n = 1; n <= 4; n += 1) assert.equal(channel.push(line(frame(n, 1, "snapshot", samples(n)))), true);
+  for (let n = 1; n <= 4; n += 1)
+    assert.equal(channel.push(line(frame(n, 1, "snapshot", samples(n)))), true);
   assert.equal(channel.push(line(frame(5))), false);
   assert.equal(byTag(snapshot()).value, 4);
   assert.equal(byTag(snapshot()).quality, "STALE");
@@ -270,13 +327,17 @@ void test("订阅数量上限、重复注册、销毁幂等及关闭后永久拒
   assert.equal(byTag(snapshot()).quality, "STALE");
 });
 
-void test("真实独立网关经私有管道输出三批，EOF 后仅保留失效模拟值", { timeout: 10000 }, async () => {
-  const report = await runGatewayReceiverLab();
-  assert.equal(report.mode, "SIMULATION");
-  assert.equal(report.machineIdentityAuthenticated, false);
-  assert.deepEqual(report.sampleEvents, ["snapshot", "delta", "delta"]);
-  assert.equal(byTag(report.final).value, 44);
-  assert.equal(byTag(report.final).sequence, 4);
-  assert.equal(byTag(report.final).quality, "STALE");
-  assert.equal(byTag(report.final, "lab.gateway.unknown").quality, "BAD");
-});
+void test(
+  "真实独立网关经私有管道输出三批，EOF 后仅保留失效模拟值",
+  { timeout: 10000 },
+  async () => {
+    const report = await runGatewayReceiverLab();
+    assert.equal(report.mode, "SIMULATION");
+    assert.equal(report.machineIdentityAuthenticated, false);
+    assert.deepEqual(report.sampleEvents, ["snapshot", "delta", "delta"]);
+    assert.equal(byTag(report.final).value, 44);
+    assert.equal(byTag(report.final).sequence, 4);
+    assert.equal(byTag(report.final).quality, "STALE");
+    assert.equal(byTag(report.final, "lab.gateway.unknown").quality, "BAD");
+  },
+);

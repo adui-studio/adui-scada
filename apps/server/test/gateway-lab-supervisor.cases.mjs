@@ -6,8 +6,14 @@ import process from "node:process";
 import { PassThrough } from "node:stream";
 import { test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
-import { LOCAL_GATEWAY_SCOPE, LocalGatewayReceiver } from "../src/gateway-lab/local-gateway-receiver.ts";
-import { LocalGatewaySupervisor, spawnLocalGateway } from "../src/gateway-lab/local-gateway-supervisor.ts";
+import {
+  LOCAL_GATEWAY_SCOPE,
+  LocalGatewayReceiver,
+} from "../src/gateway-lab/local-gateway-receiver.ts";
+import {
+  LocalGatewaySupervisor,
+  spawnLocalGateway,
+} from "../src/gateway-lab/local-gateway-supervisor.ts";
 import { LocalGatewayHttp } from "../src/gateway-lab/local-gateway-http.ts";
 
 const level = (event) => event.change.values.find((value) => value.tagId === "lab.gateway.level");
@@ -86,70 +92,93 @@ async function stream(port) {
   return { events, close: () => response.destroy() };
 }
 
-void test("实际持续子进程异常退出后先失效再重启，平台序列继续递增", { timeout: 10000 }, async () => {
-  const receiver = new LocalGatewayReceiver();
-  const children = [];
-  const closed = new Set();
-  const events = [];
-  const unsubscribe = receiver.subscribe(scope, (event) => events.push(event));
-  const supervisor = new LocalGatewaySupervisor(receiver, () => {
-    assert.equal(children.every((child) => closed.has(child)), true);
-    const child = spawnLocalGateway();
-    children.push(child);
-    child.once("close", () => closed.add(child));
-    return child;
-  });
-  const running = supervisor.start();
-  try {
-    await waitFor(() => events.some((event) => level(event)?.quality === "GOOD"));
-    children[0].kill("SIGKILL");
-    await waitFor(() => events.some((event) => level(event)?.quality === "STALE"));
-    const staleIndex = events.findIndex((event) => level(event)?.quality === "STALE");
-    const stale = events[staleIndex];
-    const before = events[staleIndex - 1];
-    assert.equal(stale.lastSampleAt["lab.gateway.level"], before.lastSampleAt["lab.gateway.level"]);
-    await waitFor(() => events.slice(staleIndex + 1).some((event) => level(event)?.quality === "GOOD"));
-    const recovered = events.slice(staleIndex + 1).find((event) => level(event)?.quality === "GOOD");
-    assert.equal(recovered.change.kind, "snapshot");
-    assert.ok(level(recovered).sequence > level(stale).sequence);
-    assert.equal(recovered.mode, "SIMULATION");
-    assert.equal(recovered.machineIdentityAuthenticated, false);
-    assert.equal(children.length, 2);
-  } finally {
-    assert.equal(await supervisor.stop(), "STOPPED");
-    assert.equal(await running, "STOPPED");
-    unsubscribe();
-    receiver.onModuleDestroy();
-  }
-  assert.equal(closed.size, children.length);
-});
+void test(
+  "实际持续子进程异常退出后先失效再重启，平台序列继续递增",
+  { timeout: 10000 },
+  async () => {
+    const receiver = new LocalGatewayReceiver();
+    const children = [];
+    const closed = new Set();
+    const events = [];
+    const unsubscribe = receiver.subscribe(scope, (event) => events.push(event));
+    const supervisor = new LocalGatewaySupervisor(receiver, () => {
+      assert.equal(
+        children.every((child) => closed.has(child)),
+        true,
+      );
+      const child = spawnLocalGateway();
+      children.push(child);
+      child.once("close", () => closed.add(child));
+      return child;
+    });
+    const running = supervisor.start();
+    try {
+      await waitFor(() => events.some((event) => level(event)?.quality === "GOOD"));
+      children[0].kill("SIGKILL");
+      await waitFor(() => events.some((event) => level(event)?.quality === "STALE"));
+      const staleIndex = events.findIndex((event) => level(event)?.quality === "STALE");
+      const stale = events[staleIndex];
+      const before = events[staleIndex - 1];
+      assert.equal(
+        stale.lastSampleAt["lab.gateway.level"],
+        before.lastSampleAt["lab.gateway.level"],
+      );
+      await waitFor(() =>
+        events.slice(staleIndex + 1).some((event) => level(event)?.quality === "GOOD"),
+      );
+      const recovered = events
+        .slice(staleIndex + 1)
+        .find((event) => level(event)?.quality === "GOOD");
+      assert.equal(recovered.change.kind, "snapshot");
+      assert.ok(level(recovered).sequence > level(stale).sequence);
+      assert.equal(recovered.mode, "SIMULATION");
+      assert.equal(recovered.machineIdentityAuthenticated, false);
+      assert.equal(children.length, 2);
+    } finally {
+      assert.equal(await supervisor.stop(), "STOPPED");
+      assert.equal(await running, "STOPPED");
+      unsubscribe();
+      receiver.onModuleDestroy();
+    }
+    assert.equal(closed.size, children.length);
+  },
+);
 
-void test("周期检查在无客户端读取时使实际暂停的采集过期", { skip: process.platform === "win32", timeout: 10000 }, async () => {
-  const receiver = new LocalGatewayReceiver();
-  const events = [];
-  let child;
-  const unsubscribe = receiver.subscribe(scope, (event) => events.push(event));
-  const supervisor = new LocalGatewaySupervisor(receiver, () => {
-    child = spawnLocalGateway();
-    return child;
-  });
-  const running = supervisor.start();
-  try {
-    await waitFor(() => events.some((event) => level(event)?.quality === "GOOD"));
-    assert.equal(child.kill("SIGSTOP"), true);
-    await waitFor(() => events.some((event) => level(event)?.quality === "STALE"), 7000);
-    const staleIndex = events.findIndex((event) => level(event)?.quality === "STALE");
-    assert.equal(events[staleIndex].lastSampleAt["lab.gateway.level"], events[staleIndex - 1].lastSampleAt["lab.gateway.level"]);
-    assert.equal(child.kill("SIGCONT"), true);
-    await waitFor(() => events.slice(staleIndex + 1).some((event) => level(event)?.quality === "GOOD"));
-  } finally {
-    child?.kill("SIGCONT");
-    assert.equal(await supervisor.stop(), "STOPPED");
-    await running;
-    unsubscribe();
-    receiver.onModuleDestroy();
-  }
-});
+void test(
+  "周期检查在无客户端读取时使实际暂停的采集过期",
+  { skip: process.platform === "win32", timeout: 10000 },
+  async () => {
+    const receiver = new LocalGatewayReceiver();
+    const events = [];
+    let child;
+    const unsubscribe = receiver.subscribe(scope, (event) => events.push(event));
+    const supervisor = new LocalGatewaySupervisor(receiver, () => {
+      child = spawnLocalGateway();
+      return child;
+    });
+    const running = supervisor.start();
+    try {
+      await waitFor(() => events.some((event) => level(event)?.quality === "GOOD"));
+      assert.equal(child.kill("SIGSTOP"), true);
+      await waitFor(() => events.some((event) => level(event)?.quality === "STALE"), 7000);
+      const staleIndex = events.findIndex((event) => level(event)?.quality === "STALE");
+      assert.equal(
+        events[staleIndex].lastSampleAt["lab.gateway.level"],
+        events[staleIndex - 1].lastSampleAt["lab.gateway.level"],
+      );
+      assert.equal(child.kill("SIGCONT"), true);
+      await waitFor(() =>
+        events.slice(staleIndex + 1).some((event) => level(event)?.quality === "GOOD"),
+      );
+    } finally {
+      child?.kill("SIGCONT");
+      assert.equal(await supervisor.stop(), "STOPPED");
+      await running;
+      unsubscribe();
+      receiver.onModuleDestroy();
+    }
+  },
+);
 
 void test("真实短命子进程只能消耗固定重启预算", { timeout: 8000 }, async () => {
   const receiver = new LocalGatewayReceiver();
@@ -176,7 +205,9 @@ void test("退避期间停止和启动前停止均不再启动子进程", { time
   const supervisor = new LocalGatewaySupervisor(receiver, () => {
     launches += 1;
     const child = failingChild();
-    child.once("close", () => { closed = true; });
+    child.once("close", () => {
+      closed = true;
+    });
     return child;
   });
   const running = supervisor.start();
@@ -185,7 +216,9 @@ void test("退避期间停止和启动前停止均不再启动子进程", { time
     assert.equal(await supervisor.stop(), "STOPPED");
     assert.equal(await running, "STOPPED");
     assert.equal(launches, 1);
-    const unopened = new LocalGatewaySupervisor(receiver, () => { throw new Error("不应启动子进程"); });
+    const unopened = new LocalGatewaySupervisor(receiver, () => {
+      throw new Error("不应启动子进程");
+    });
     assert.equal(await unopened.stop(), "STOPPED");
     assert.throws(() => unopened.start(), /网关实验监督器不可重复启动/);
   } finally {
@@ -221,14 +254,22 @@ void test("两条真实回环 SSE 接收同一采样与断线失效，快照只�
     assert.deepEqual(a.events[0], b.events[0]);
     assert.deepEqual(a.events[0].change.values, []);
     void supervisor.start();
-    await waitFor(() => a.events.some((event) => level(event)?.quality === "GOOD") && b.events.some((event) => level(event)?.quality === "GOOD"));
+    await waitFor(
+      () =>
+        a.events.some((event) => level(event)?.quality === "GOOD") &&
+        b.events.some((event) => level(event)?.quality === "GOOD"),
+    );
     assert.deepEqual(a.events[1], b.events[1]);
     const response = await jsonResponse(http.port, "/gateway-lab/tags");
     assert.equal(response.status, 200);
     assert.equal(response.body.mode, "SIMULATION");
     assert.equal(level(response.body).quality, "GOOD");
     assert.equal(await supervisor.stop(), "STOPPED");
-    await waitFor(() => a.events.some((event) => level(event)?.quality === "STALE") && b.events.some((event) => level(event)?.quality === "STALE"));
+    await waitFor(
+      () =>
+        a.events.some((event) => level(event)?.quality === "STALE") &&
+        b.events.some((event) => level(event)?.quality === "STALE"),
+    );
     const staleA = a.events.find((event) => level(event)?.quality === "STALE");
     const staleB = b.events.find((event) => level(event)?.quality === "STALE");
     assert.deepEqual(staleA, staleB);
@@ -248,7 +289,11 @@ void test("真实回环 HTTP 拒绝跨站、错误主机、写方法、请求体
   try {
     const cases = [
       ["/gateway-lab/tags", { headers: { Host: "example.invalid" } }, 403],
-      ["/gateway-lab/events", { headers: { Origin: "https://example.invalid", "Sec-Fetch-Site": "cross-site" } }, 403],
+      [
+        "/gateway-lab/events",
+        { headers: { Origin: "https://example.invalid", "Sec-Fetch-Site": "cross-site" } },
+        403,
+      ],
       ["/gateway-lab/tags", { method: "POST" }, 405],
       ["/gateway-lab/tags", { headers: { "Transfer-Encoding": "chunked" } }, 400],
       ["/gateway-lab/tags?projectId=other", {}, 404],
@@ -304,13 +349,26 @@ void test("同步首帧背压关闭订阅且不遗留接收器监听", () => {
   class BackpressuredResponse extends EventEmitter {
     destroyed = false;
     setHeader() {}
-    write() { return false; }
-    destroy() { this.destroyed = true; this.emit("close"); }
+    write() {
+      return false;
+    }
+    destroy() {
+      this.destroyed = true;
+      this.emit("close");
+    }
   }
   try {
     for (let i = 0; i < 20; i += 1) {
       const response = new BackpressuredResponse();
-      handler.handle({ method: "GET", url: "/gateway-lab/events", socket: { remoteAddress: "127.0.0.1" }, headers: { host: "127.0.0.1:4181" } }, response);
+      handler.handle(
+        {
+          method: "GET",
+          url: "/gateway-lab/events",
+          socket: { remoteAddress: "127.0.0.1" },
+          headers: { host: "127.0.0.1:4181" },
+        },
+        response,
+      );
       assert.equal(response.destroyed, true);
     }
     const unsubscribe = Array.from({ length: 16 }, () => receiver.subscribe(scope, () => {}));
@@ -327,8 +385,13 @@ void test("退出未获确认时不重启也不宣告正常停止", { timeout: 5
   child.stdout = new PassThrough();
   const signals = [];
   let detached = false;
-  child.kill = (signal) => { signals.push(signal); return false; };
-  child.unref = () => { detached = true; };
+  child.kill = (signal) => {
+    signals.push(signal);
+    return false;
+  };
+  child.unref = () => {
+    detached = true;
+  };
   let launches = 0;
   const supervisor = new LocalGatewaySupervisor(receiver, () => {
     launches += 1;

@@ -15,18 +15,24 @@ const STOP_GRACE_MS = 1000;
 const EXIT_CONFIRM_LIMIT_MS = 2500;
 
 type GatewayChild = ChildProcessByStdio<null, Readable, null>;
-export type GatewaySupervisorResult = "STOPPED" | "RETRY_EXHAUSTED" | "UNCONFIRMED_EXIT" | "RECEIVER_REJECTED";
+export type GatewaySupervisorResult =
+  | "STOPPED"
+  | "RETRY_EXHAUSTED"
+  | "UNCONFIRMED_EXIT"
+  | "RECEIVER_REJECTED";
 type AttemptResult = "CLOSED" | "UNCONFIRMED_EXIT" | "RECEIVER_REJECTED";
 
 /** 只启动固定合成入口，不接受外部命令、地址或业务环境。 */
 export function spawnLocalGateway(): GatewayChild {
   const entry = fileURLToPath(new URL("../../../gateway/src/main.ts", import.meta.url));
   const flags = process.execArgv.filter(
-    (flag) => flag === "--experimental-strip-types" || flag === "--disable-warning=ExperimentalWarning",
+    (flag) =>
+      flag === "--experimental-strip-types" || flag === "--disable-warning=ExperimentalWarning",
   );
-  const env = process.platform === "win32" && process.env.SystemRoot
-    ? { SystemRoot: process.env.SystemRoot }
-    : {};
+  const env =
+    process.platform === "win32" && process.env.SystemRoot
+      ? { SystemRoot: process.env.SystemRoot }
+      : {};
   return spawn(process.execPath, [...flags, entry, "--continuous"], {
     env,
     stdio: ["ignore", "pipe", "ignore"],

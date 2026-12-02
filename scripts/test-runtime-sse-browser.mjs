@@ -20,35 +20,45 @@ const options = process.argv.slice(2);
 const transportFaultMode = options.includes("--transport-fault");
 const dockerMode = options.includes("--docker");
 assert.ok(
-  options.every((option) => option === "--transport-fault" || option === "--docker" || option === "--gateway-lab"),
+  options.every(
+    (option) =>
+      option === "--transport-fault" || option === "--docker" || option === "--gateway-lab",
+  ),
   "不支持的浏览器 SSE 验收参数",
 );
 assert.ok(!dockerMode || transportFaultMode, "Docker 浏览器故障模式必须同时启用 --transport-fault");
 
-assert.ok(!gatewayLabMode || (!dockerMode && !transportFaultMode), "独立网关实验不混用其他故障验收模式");
+assert.ok(
+  !gatewayLabMode || (!dockerMode && !transportFaultMode),
+  "独立网关实验不混用其他故障验收模式",
+);
 
 const targets = gatewayLabMode
   ? [
-      { name: "React 网关实验", url: "http://127.0.0.1:4182/", command: "pnpm run lab:gateway:react" },
+      {
+        name: "React 网关实验",
+        url: "http://127.0.0.1:4182/",
+        command: "pnpm run lab:gateway:react",
+      },
       { name: "Vue 网关实验", url: "http://127.0.0.1:4183/", command: "pnpm run lab:gateway:vue" },
     ]
   : dockerMode
-  ? [
-      {
-        name: "React Docker Nginx",
-        url: `http://127.0.0.1:${process.env.SCADA_REACT_PORT || "18080"}/`,
-        command: "pnpm run docker:demo:up",
-      },
-      {
-        name: "Vue Docker Nginx",
-        url: `http://127.0.0.1:${process.env.SCADA_VUE_PORT || "18081"}/`,
-        command: "pnpm run docker:demo:up",
-      },
-    ]
-  : resolveStudioBrowserTargets(process.env).map((target) => ({
-      ...target,
-      command: target.name === "React" ? "pnpm run dev:react" : "pnpm run dev:vue",
-    }));
+    ? [
+        {
+          name: "React Docker Nginx",
+          url: `http://127.0.0.1:${process.env.SCADA_REACT_PORT || "18080"}/`,
+          command: "pnpm run docker:demo:up",
+        },
+        {
+          name: "Vue Docker Nginx",
+          url: `http://127.0.0.1:${process.env.SCADA_VUE_PORT || "18081"}/`,
+          command: "pnpm run docker:demo:up",
+        },
+      ]
+    : resolveStudioBrowserTargets(process.env).map((target) => ({
+        ...target,
+        command: target.name === "React" ? "pnpm run dev:react" : "pnpm run dev:vue",
+      }));
 
 function validateLocalUrl(value) {
   const url = new URL(value);
@@ -505,44 +515,74 @@ async function checkGatewayTarget(session, target, proxy) {
     state.rows.length === 4 &&
     expectedIds.every((id) => state.rows.some((row) => row.id === id)) &&
     state.rows.filter((row) => row.quality === "GOOD").length === 3 &&
-    state.rows.some((row) => row.id === expectedIds[3] && row.quality === "BAD" && row.value === "--") &&
-    state.rows.every((row) => typeof row.sample === "string" && Number.isFinite(Date.parse(row.sample))) &&
+    state.rows.some(
+      (row) => row.id === expectedIds[3] && row.quality === "BAD" && row.value === "--",
+    ) &&
+    state.rows.every(
+      (row) => typeof row.sample === "string" && Number.isFinite(Date.parse(row.sample)),
+    ) &&
     state.streams.filter((stream) => !stream.closed).length === 1 &&
     proxy.activeSseCount() === 1;
   let stableSince = 0;
-  const ready = await waitForGateway(session, target.name + "初始快照", (state) => {
-    if (!healthy(state)) {
-      stableSince = 0;
-      return false;
-    }
-    if (!stableSince) stableSince = Date.now();
-    return Date.now() - stableSince >= 400;
-  }, 25000);
-  assert.ok(ready.streams.every((stream) => stream.url === "/gateway-lab/events"), "实验只能订阅固定同源路径");
+  const ready = await waitForGateway(
+    session,
+    target.name + "初始快照",
+    (state) => {
+      if (!healthy(state)) {
+        stableSince = 0;
+        return false;
+      }
+      if (!stableSince) stableSince = Date.now();
+      return Date.now() - stableSince >= 400;
+    },
+    25000,
+  );
+  assert.ok(
+    ready.streams.every((stream) => stream.url === "/gateway-lab/events"),
+    "实验只能订阅固定同源路径",
+  );
   const previousCount = ready.streams.length;
   const frozen = proxy.freezeActiveSse();
   await pause(500);
   const before = await gatewaySnapshot(session);
-  const stale = await waitForGateway(session, target.name + "真实 TCP 静默过期", (state) =>
-    state.status === "stale" &&
-    state.rows.filter((row) => row.quality === "STALE" && row.value === "--").length === 3,
-  10000);
+  const stale = await waitForGateway(
+    session,
+    target.name + "真实 TCP 静默过期",
+    (state) =>
+      state.status === "stale" &&
+      state.rows.filter((row) => row.quality === "STALE" && row.value === "--").length === 3,
+    10000,
+  );
   assert.equal(stale.streams.length, previousCount, "数据过期不能提前重建 SSE");
   assert.equal(proxy.stats(frozen).closed, false, "半开连接不能由代理主动关闭");
-  assert.deepEqual(stale.rows.map((row) => row.sample), before.rows.map((row) => row.sample), "质量降级不能推进采样时间");
-  const recovered = await waitForGateway(session, target.name + "新连接完整快照恢复", (state) =>
-    healthy(state) &&
-    state.streams.length > previousCount &&
-    state.streams.slice(0, previousCount).every((stream) => stream.closed) &&
-    state.rows.every((row) => row.sample > before.rows.find((old) => old.id === row.id)?.sample),
-  25000);
+  assert.deepEqual(
+    stale.rows.map((row) => row.sample),
+    before.rows.map((row) => row.sample),
+    "质量降级不能推进采样时间",
+  );
+  const recovered = await waitForGateway(
+    session,
+    target.name + "新连接完整快照恢复",
+    (state) =>
+      healthy(state) &&
+      state.streams.length > previousCount &&
+      state.streams.slice(0, previousCount).every((stream) => stream.closed) &&
+      state.rows.every((row) => row.sample > before.rows.find((old) => old.id === row.id)?.sample),
+    25000,
+  );
   assert.equal(recovered.rows.length, 4);
   assert.ok(proxy.stats(frozen).suppressedBytes > 0, "必须实际阻断 TCP 下行字节");
   assert.equal(proxy.stats(frozen).closed, true, "旧 TCP 连接必须释放");
   await session.evaluate("location.hash = '/'");
-  const stopped = await waitForGateway(session, target.name + "页面卸载释放", (state) =>
-    !state.present && state.streams.every((stream) => stream.closed) && proxy.activeSseCount() === 0,
-  10000);
+  const stopped = await waitForGateway(
+    session,
+    target.name + "页面卸载释放",
+    (state) =>
+      !state.present &&
+      state.streams.every((stream) => stream.closed) &&
+      proxy.activeSseCount() === 0,
+    10000,
+  );
   await pause(1600);
   const idle = await gatewaySnapshot(session);
   assert.equal(idle.streams.length, stopped.streams.length, "离开实验后不得后台重连");
@@ -638,7 +678,11 @@ async function checkService(target, path, command, expectedContentType) {
     const event = JSON.parse(response.body);
     assert.equal(event.mode, "SIMULATION", "网关实验快照必须标识模拟来源");
     assert.equal(event.machineIdentityAuthenticated, false, "网关实验不得声明机器认证");
-    assert.deepEqual(event.scope, { tenantId: "lab-gateway-tenant", projectId: "lab-gateway-project", mappingVersion: 1 });
+    assert.deepEqual(event.scope, {
+      tenantId: "lab-gateway-tenant",
+      projectId: "lab-gateway-project",
+      mappingVersion: 1,
+    });
     assert.equal(event.change.kind, "snapshot");
   }
   if (path === "/demo/project") {
@@ -668,7 +712,12 @@ async function main() {
     process.stdout.write(`正在检查 ${target.name}：${validateLocalUrl(target.url).origin}\n`);
     await checkService(target, "/", target.command, "text/html");
     if (gatewayLabMode) {
-      await checkService(target, "/gateway-lab/tags", "pnpm run lab:gateway:sse", "application/json");
+      await checkService(
+        target,
+        "/gateway-lab/tags",
+        "pnpm run lab:gateway:sse",
+        "application/json",
+      );
     } else {
       await checkService(target, "/demo/project", "pnpm run dev:demo", "application/json");
     }

@@ -119,10 +119,7 @@ void test("已取消的连接与读取不消耗固定采样步骤", async () => 
 void test("关闭未连接驱动同样永久结束生命周期", async () => {
   const driver = new SyntheticGatewayDriver();
   await driver.close();
-  await assert.rejects(
-    driver.connect(new AbortController().signal),
-    /模拟驱动不能重复连接/,
-  );
+  await assert.rejects(driver.connect(new AbortController().signal), /模拟驱动不能重复连接/);
 });
 
 void test("三个合成批次顺序输出并通过共享会话门禁", async () => {

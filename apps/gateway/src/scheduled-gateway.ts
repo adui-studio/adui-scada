@@ -278,13 +278,19 @@ export class ScheduledGateway {
         return this.result(attempt.code, closed.kind === "error" ? "FAILED" : "TIMEOUT", true);
       }
       if (attempt.pending === "output") return this.result(attempt.code, "CLOSED", true);
-      const retryable = ["CONNECT_FAILED", "CONNECT_TIMEOUT", "READ_FAILED", "READ_TIMEOUT"].includes(
-        attempt.code,
-      );
+      const retryable = [
+        "CONNECT_FAILED",
+        "CONNECT_TIMEOUT",
+        "READ_FAILED",
+        "READ_TIMEOUT",
+      ].includes(attempt.code);
       if (!retryable || this.retries >= this.options.maxRetries || this.controller.signal.aborted) {
         return this.result(attempt.code, "CLOSED");
       }
-      const waitMs = Math.min(this.options.retryMaxMs, this.options.retryBaseMs * 2 ** this.retries);
+      const waitMs = Math.min(
+        this.options.retryMaxMs,
+        this.options.retryBaseMs * 2 ** this.retries,
+      );
       await this.pause(waitMs);
       if (this.controller.signal.aborted) return this.result("STOPPED", "CLOSED");
       this.retries += 1;

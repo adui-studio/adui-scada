@@ -2,7 +2,10 @@ import { spawn } from "node:child_process";
 import process from "node:process";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { LOCAL_GATEWAY_SCOPE, LocalGatewayReceiver } from "../src/gateway-lab/local-gateway-receiver.ts";
+import {
+  LOCAL_GATEWAY_SCOPE,
+  LocalGatewayReceiver,
+} from "../src/gateway-lab/local-gateway-receiver.ts";
 
 /** 只启动固定合成入口，私有管道不接受外部设备配置或任意命令。 */
 export async function runGatewayReceiverLab() {
@@ -18,11 +21,13 @@ export async function runGatewayReceiverLab() {
   });
   const entry = fileURLToPath(new URL("../../gateway/src/main.ts", import.meta.url));
   const flags = process.execArgv.filter(
-    (flag) => flag === "--experimental-strip-types" || flag === "--disable-warning=ExperimentalWarning",
+    (flag) =>
+      flag === "--experimental-strip-types" || flag === "--disable-warning=ExperimentalWarning",
   );
-  const env = process.platform === "win32" && process.env.SystemRoot
-    ? { SystemRoot: process.env.SystemRoot }
-    : {};
+  const env =
+    process.platform === "win32" && process.env.SystemRoot
+      ? { SystemRoot: process.env.SystemRoot }
+      : {};
   let failed = false;
   let closed = false;
   let ended = false;
@@ -62,14 +67,22 @@ export async function runGatewayReceiverLab() {
     });
     const final = receiver.snapshot(LOCAL_GATEWAY_SCOPE);
     if (
-      failed || !ended || exit.code !== 0 || exit.signal !== null ||
+      failed ||
+      !ended ||
+      exit.code !== 0 ||
+      exit.signal !== null ||
       sampleEvents.join(",") !== "snapshot,delta,delta" ||
       final.change.values.length !== 4 ||
       final.change.values.some((value) => value.quality === "GOOD" || value.quality === "UNCERTAIN")
     ) {
       throw new Error("本地网关接收实验失败");
     }
-    return Object.freeze({ mode: "SIMULATION", machineIdentityAuthenticated: false, sampleEvents, final });
+    return Object.freeze({
+      mode: "SIMULATION",
+      machineIdentityAuthenticated: false,
+      sampleEvents,
+      final,
+    });
   } finally {
     clearTimeout(timer);
     clearTimeout(cleanupTimer);

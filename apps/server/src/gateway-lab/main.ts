@@ -12,7 +12,11 @@ import { LocalGatewaySupervisor } from "./local-gateway-supervisor.js";
 
 /** 独立显式实验入口；不加载根 .env、默认 AppModule、身份或数据库模块。 */
 async function bootstrap(): Promise<void> {
-  if (process.env.NODE_ENV === "production" || process.argv.length !== 3 || process.argv[2] !== "--local-gateway-lab") {
+  if (
+    process.env.NODE_ENV === "production" ||
+    process.argv.length !== 3 ||
+    process.argv[2] !== "--local-gateway-lab"
+  ) {
     throw new Error("网关实验必须在非生产环境显式启动");
   }
   const app = await NestFactory.create<NestExpressApplication>(LocalGatewayLabModule, {

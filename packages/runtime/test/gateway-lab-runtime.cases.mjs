@@ -41,7 +41,11 @@ function controlled() {
     (state) => states.push(state),
     (next) => {
       handlers = next;
-      return { close: () => { closed += 1; } };
+      return {
+        close: () => {
+          closed += 1;
+        },
+      };
     },
     () => now,
   );
@@ -51,7 +55,9 @@ function controlled() {
     latest: () => states.at(-1),
     count: () => states.length,
     closed: () => closed,
-    now: (offset) => { now = start + offset; },
+    now: (offset) => {
+      now = start + offset;
+    },
     emit: (event) => handlers.onMessage(JSON.stringify(event)),
     disconnect: () => handlers.onDisconnected(),
   };
@@ -60,7 +66,10 @@ function controlled() {
 void test("固定工程与网关实验作用域一致，四类 Tag 目录独立返回", () => {
   const project = createGatewayLabDocument();
   assert.equal(project.projectId, GATEWAY_LAB_SCOPE.projectId);
-  assert.deepEqual(project.tags.map((tag) => tag.tagId), ids);
+  assert.deepEqual(
+    project.tags.map((tag) => tag.tagId),
+    ids,
+  );
   assert.notEqual(createGatewayLabDocument(), project);
   assert.equal(project.pages.length, 1);
 });
@@ -143,17 +152,39 @@ void test("传输断开后同一采样快照不能恢复正常质量，新的采
 
 void test("越权、伪造认证、重复 Tag、非法时间及未知类型正常质量整帧拒绝", () => {
   const invalid = [
-    (event) => { event.scope.projectId = "foreign"; },
-    (event) => { event.machineIdentityAuthenticated = true; },
-    (event) => { event.mode = "PRODUCTION"; },
-    (event) => { event.change.values[1] = event.change.values[0]; },
-    (event) => { event.change.values[0].serverTimestamp = "2026-02-30T00:00:00.000Z"; },
-    (event) => { event.change.values[0].sourceTimestamp = at(); },
-    (event) => { event.change.values[3].quality = "GOOD"; },
-    (event) => { event.change.values[0].sequence = Number.MAX_SAFE_INTEGER; },
-    (event) => { event.change.values[0].value = "错误类型"; },
-    (event) => { event.change.values.pop(); },
-    (event) => { event.lastSampleAt.extra = at(); },
+    (event) => {
+      event.scope.projectId = "foreign";
+    },
+    (event) => {
+      event.machineIdentityAuthenticated = true;
+    },
+    (event) => {
+      event.mode = "PRODUCTION";
+    },
+    (event) => {
+      event.change.values[1] = event.change.values[0];
+    },
+    (event) => {
+      event.change.values[0].serverTimestamp = "2026-02-30T00:00:00.000Z";
+    },
+    (event) => {
+      event.change.values[0].sourceTimestamp = at();
+    },
+    (event) => {
+      event.change.values[3].quality = "GOOD";
+    },
+    (event) => {
+      event.change.values[0].sequence = Number.MAX_SAFE_INTEGER;
+    },
+    (event) => {
+      event.change.values[0].value = "错误类型";
+    },
+    (event) => {
+      event.change.values.pop();
+    },
+    (event) => {
+      event.lastSampleAt.extra = at();
+    },
   ];
   for (const change of invalid) {
     const event = sample();
@@ -166,8 +197,12 @@ void test("越权、伪造认证、重复 Tag、非法时间及未知类型正�
 
 void test("增量缺口、重复序列、未更新 Tag 时间变化或断线后无快照均终止订阅", () => {
   const invalid = [
-    (c) => { c.emit(sample(3)); },
-    (c) => { c.emit(sample(1)); },
+    (c) => {
+      c.emit(sample(3));
+    },
+    (c) => {
+      c.emit(sample(1));
+    },
     (c) => {
       const delta = sample(2, 1000);
       delta.change.kind = "delta";
@@ -220,10 +255,18 @@ void test("无需新事件也能自动过期，未来样本和时钟回拨不能
 void test("同步无效首帧在订阅返回后释放资源，不启动后台检查", () => {
   let closed = 0;
   const states = [];
-  const runtime = new GatewayLabRuntime((state) => states.push(state), (handlers) => {
-    handlers.onMessage("非法消息");
-    return { close: () => { closed += 1; } };
-  }, () => start);
+  const runtime = new GatewayLabRuntime(
+    (state) => states.push(state),
+    (handlers) => {
+      handlers.onMessage("非法消息");
+      return {
+        close: () => {
+          closed += 1;
+        },
+      };
+    },
+    () => start,
+  );
   runtime.start();
   runtime.stop();
   assert.equal(states.at(-1).status, "error");
@@ -232,9 +275,18 @@ void test("同步无效首帧在订阅返回后释放资源，不启动后台检
 
 void test("开发代理仅显式非生产模式启用，固定双端和上游地址并清除认证头", () => {
   assert.equal(resolveGatewayLabDev("development", "serve", false, "development", "react"), null);
-  assert.throws(() => resolveGatewayLabDev("gateway-lab", "build", false, "development", "react"), /仅允许非生产/);
-  assert.throws(() => resolveGatewayLabDev("gateway-lab", "serve", true, "development", "react"), /仅允许非生产/);
-  assert.throws(() => resolveGatewayLabDev("gateway-lab", "serve", false, "production", "vue"), /仅允许非生产/);
+  assert.throws(
+    () => resolveGatewayLabDev("gateway-lab", "build", false, "development", "react"),
+    /仅允许非生产/,
+  );
+  assert.throws(
+    () => resolveGatewayLabDev("gateway-lab", "serve", true, "development", "react"),
+    /仅允许非生产/,
+  );
+  assert.throws(
+    () => resolveGatewayLabDev("gateway-lab", "serve", false, "production", "vue"),
+    /仅允许非生产/,
+  );
   const react = resolveGatewayLabDev("gateway-lab", "serve", false, "development", "react");
   const vue = resolveGatewayLabDev("gateway-lab", "serve", false, "development", "vue");
   assert.deepEqual([react.port, vue.port], [4182, 4183]);
@@ -246,9 +298,11 @@ void test("开发代理仅显式非生产模式启用，固定双端和上游地
   assert.equal(proxy.target, "http://127.0.0.1:4181");
   assert.equal(proxy.ws, false);
   const removed = [];
-  proxy.configure({ on: (name, callback) => {
-    assert.equal(name, "proxyReq");
-    callback({ removeHeader: (header) => removed.push(header) });
-  } });
+  proxy.configure({
+    on: (name, callback) => {
+      assert.equal(name, "proxyReq");
+      callback({ removeHeader: (header) => removed.push(header) });
+    },
+  });
   assert.deepEqual(removed, ["cookie", "authorization", "proxy-authorization"]);
 });

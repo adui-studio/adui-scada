@@ -55,7 +55,13 @@ export function parseGatewayLabEvent(raw: unknown): GatewayLabEvent {
   }
   const input: unknown = JSON.parse(raw);
   if (JSON.stringify(input) !== raw) throw new TypeError("网关实验事件编码无效");
-  const event = record(input, ["mode", "scope", "machineIdentityAuthenticated", "change", "lastSampleAt"]);
+  const event = record(input, [
+    "mode",
+    "scope",
+    "machineIdentityAuthenticated",
+    "change",
+    "lastSampleAt",
+  ]);
   const scope = record(event.scope, ["tenantId", "projectId", "mappingVersion"]);
   if (
     event.mode !== "SIMULATION" ||
@@ -72,7 +78,9 @@ export function parseGatewayLabEvent(raw: unknown): GatewayLabEvent {
     !Array.isArray(change.values) ||
     change.values.length > ids.length ||
     (change.kind === "delta" && change.values.length === 0) ||
-    (change.kind === "snapshot" && change.values.length !== 0 && change.values.length !== ids.length)
+    (change.kind === "snapshot" &&
+      change.values.length !== 0 &&
+      change.values.length !== ids.length)
   ) {
     throw new TypeError("网关实验快照或增量范围无效");
   }
@@ -82,7 +90,14 @@ export function parseGatewayLabEvent(raw: unknown): GatewayLabEvent {
   );
   const seen = new Set<string>();
   const values = change.values.map((rawValue: unknown) => {
-    const value = record(rawValue, ["tagId", "value", "quality", "sourceTimestamp", "serverTimestamp", "sequence"]);
+    const value = record(rawValue, [
+      "tagId",
+      "value",
+      "quality",
+      "sourceTimestamp",
+      "serverTimestamp",
+      "sequence",
+    ]);
     if (
       typeof value.tagId !== "string" ||
       !ids.includes(value.tagId) ||

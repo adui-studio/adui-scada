@@ -115,15 +115,13 @@ test("拒绝非法会话和 Tag 标识符", () => {
 
 test("批次序列仅接受正安全整数且不接受溢出", () => {
   expect(() => parseGatewayAcquisitionBatch(batch([level()], 0))).toThrow("采集批次序列号无效");
-  expect(() => parseGatewayAcquisitionBatch(batch([level()], 1.5))).toThrow(
+  expect(() => parseGatewayAcquisitionBatch(batch([level()], 1.5))).toThrow("采集批次序列号无效");
+  expect(() => parseGatewayAcquisitionBatch(batch([level()], Number.MAX_SAFE_INTEGER + 1))).toThrow(
     "采集批次序列号无效",
   );
-  expect(() =>
-    parseGatewayAcquisitionBatch(batch([level()], Number.MAX_SAFE_INTEGER + 1)),
-  ).toThrow("采集批次序列号无效");
-  expect(parseGatewayAcquisitionBatch(batch([level()], Number.MAX_SAFE_INTEGER)).batchSequence).toBe(
-    Number.MAX_SAFE_INTEGER,
-  );
+  expect(
+    parseGatewayAcquisitionBatch(batch([level()], Number.MAX_SAFE_INTEGER)).batchSequence,
+  ).toBe(Number.MAX_SAFE_INTEGER);
 });
 
 test("拒绝非有限数、非标量和过长文本", () => {
@@ -136,9 +134,9 @@ test("拒绝非有限数、非标量和过长文本", () => {
   expect(() =>
     parseGatewayAcquisitionBatch({ ...batch(), samples: [{ ...level(), value: {} }] }),
   ).toThrow("采集数值类型无效");
-  expect(() =>
-    parseGatewayAcquisitionBatch(batch([level({ value: "中".repeat(8193) })])),
-  ).toThrow("采集文本值过长");
+  expect(() => parseGatewayAcquisitionBatch(batch([level({ value: "中".repeat(8193) })]))).toThrow(
+    "采集文本值过长",
+  );
   expect(
     parseGatewayAcquisitionBatch(batch([level({ value: "中".repeat(8192) })])).samples[0].value,
   ).toBe("中".repeat(8192));
@@ -164,24 +162,30 @@ test("拒绝自动滚动日期、二十四时、无时区和超毫秒精度", ()
     "2026-12-02T00:00:00.0001Z",
     "2026-12-02T09:00:00.000+09:00",
   ];
-  const results = invalid.map((sourceTimestamp) => () =>
-    parseGatewayAcquisitionBatch(batch([level({ sourceTimestamp })])),
+  const results = invalid.map(
+    (sourceTimestamp) => () => parseGatewayAcquisitionBatch(batch([level({ sourceTimestamp })])),
   );
-  expect(results.every((run) => {
-    try {
-      run();
-      return false;
-    } catch (error) {
-      return error instanceof TypeError && error.message === "采集源时间必须为规范 UTC 毫秒时间或空值";
-    }
-  })).toBe(true);
+  expect(
+    results.every((run) => {
+      try {
+        run();
+        return false;
+      } catch (error) {
+        return (
+          error instanceof TypeError && error.message === "采集源时间必须为规范 UTC 毫秒时间或空值"
+        );
+      }
+    }),
+  ).toBe(true);
 });
 
 test("样本数量边界精确且重复 Tag 整批拒绝", () => {
   const samples = Array.from({ length: MAX_GATEWAY_BATCH_SAMPLES }, (_, index) =>
     level({ tagId: "tag-" + index }),
   );
-  expect(parseGatewayAcquisitionBatch(batch(samples)).samples.length).toBe(MAX_GATEWAY_BATCH_SAMPLES);
+  expect(parseGatewayAcquisitionBatch(batch(samples)).samples.length).toBe(
+    MAX_GATEWAY_BATCH_SAMPLES,
+  );
   expect(() => parseGatewayAcquisitionBatch(batch([...samples, level()]))).toThrow(
     "采集样本数量无效",
   );
@@ -195,13 +199,9 @@ test("拒绝稀疏样本、额外数组属性及访问器而不执行 getter", (
   const sparse = [level()];
   sparse.length = 2;
   expect(Object.hasOwn(sparse, 1)).toBe(false);
-  expect(() => parseGatewayAcquisitionBatch(batch(sparse))).toThrow(
-    "采集样本必须为稠密普通数组",
-  );
+  expect(() => parseGatewayAcquisitionBatch(batch(sparse))).toThrow("采集样本必须为稠密普通数组");
   const extended = Object.assign([level()], { extra: true });
-  expect(() => parseGatewayAcquisitionBatch(batch(extended))).toThrow(
-    "采集样本必须为稠密普通数组",
-  );
+  expect(() => parseGatewayAcquisitionBatch(batch(extended))).toThrow("采集样本必须为稠密普通数组");
   let reads = 0;
   const accessor = Object.defineProperty([level()], "0", {
     get() {
@@ -232,9 +232,9 @@ test("原始文本恰好达到字节上限可解析，超出先于 JSON 解析�
   const limit = text + " ".repeat(MAX_GATEWAY_BATCH_BYTES - text.length);
   expect(parseGatewayAcquisitionJson(limit)).toEqual(batch());
   expect(() => parseGatewayAcquisitionJson(limit + " ")).toThrow("采集报文超过字节上限");
-  expect(() => parseGatewayAcquisitionJson("中".repeat(Math.floor(MAX_GATEWAY_BATCH_BYTES / 3) + 1))).toThrow(
-    "采集报文超过字节上限",
-  );
+  expect(() =>
+    parseGatewayAcquisitionJson("中".repeat(Math.floor(MAX_GATEWAY_BATCH_BYTES / 3) + 1)),
+  ).toThrow("采集报文超过字节上限");
   expect(() => parseGatewayAcquisitionJson("{")).toThrow("采集报文 JSON 无效");
 });
 
@@ -252,9 +252,9 @@ test("结构化输入与多字节报文均无法绕过整批字节预算", () =>
 
 test("会话映射必须是有界、唯一且来自已有工程目录", () => {
   expect(() => session([])).toThrow("采集会话映射数量无效");
-  expect(() => session(Array.from({ length: MAX_GATEWAY_BATCH_SAMPLES + 1 }, () => "tank.level"))).toThrow(
-    "采集会话映射数量无效",
-  );
+  expect(() =>
+    session(Array.from({ length: MAX_GATEWAY_BATCH_SAMPLES + 1 }, () => "tank.level")),
+  ).toThrow("采集会话映射数量无效");
   expect(() => session(["tank.level", "tank.level"])).toThrow("采集会话映射 Tag 无效或重复");
   expect(() => session(["missing"])).toThrow("采集会话映射包含未定义 Tag");
 });
@@ -267,7 +267,11 @@ test("完整快照先于增量，接收时间由独立平台参数提供", () =>
     lastBatchSequence: 0,
     lastReceivedAt: null,
   });
-  expect(current.accept(wire(), at)).toEqual({ status: "ACCEPTED", batch: batch(), receivedAt: at });
+  expect(current.accept(wire(), at)).toEqual({
+    status: "ACCEPTED",
+    batch: batch(),
+    receivedAt: at,
+  });
   const samples = [level({ value: 43, sourceTimestamp: null })];
   expect(current.accept(wire(samples, 2, "delta"), later)).toEqual({
     status: "ACCEPTED",
@@ -309,7 +313,10 @@ test("混合合法和越权 Tag 的增量不推进水位或接收时间", () => 
   expect(current.accept(wire(), at).status).toBe("ACCEPTED");
   const before = current.snapshot();
   expect(
-    current.accept(wire([level(), level({ tagId: "pump.running", value: false })], 2, "delta"), later),
+    current.accept(
+      wire([level(), level({ tagId: "pump.running", value: false })], 2, "delta"),
+      later,
+    ),
   ).toEqual({ status: "REJECTED", code: "TAG_NOT_MAPPED" });
   expect(current.snapshot()).toEqual(before);
   expect(current.accept(wire([level()], 2, "delta"), later).status).toBe("ACCEPTED");
@@ -400,7 +407,9 @@ test("错会话的大序列消息不能影响当前会话，映射不会随外�
   });
   expect(current.snapshot()).toEqual(before);
   expect(current.accept(wire(), at).status).toBe("ACCEPTED");
-  expect(current.accept(wire([level({ tagId: "pump.running", value: true })], 2, "delta"), later)).toEqual({
+  expect(
+    current.accept(wire([level({ tagId: "pump.running", value: true })], 2, "delta"), later),
+  ).toEqual({
     status: "REJECTED",
     code: "TAG_NOT_MAPPED",
   });

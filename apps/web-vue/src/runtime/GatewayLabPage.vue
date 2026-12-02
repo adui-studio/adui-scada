@@ -20,7 +20,12 @@ onUnmounted(() => runtime.stop());
 </script>
 
 <template>
-  <main id="scada-main-content" tabindex="-1" class="scada-shell scada-shell--overview" data-gateway-lab="true">
+  <main
+    id="scada-main-content"
+    tabindex="-1"
+    class="scada-shell scada-shell--overview"
+    data-gateway-lab="true"
+  >
     <header class="scada-header">
       <div>
         <p class="scada-eyebrow">ADui SCADA · 独立网关实验</p>
@@ -30,9 +35,7 @@ onUnmounted(() => runtime.stop());
         {{ GATEWAY_LAB_STATUS_LABELS[state.status] }}
       </span>
     </header>
-    <p class="scada-message" role="status">
-      本机合成数据 · 机器身份未认证 · 不代表现场设备
-    </p>
+    <p class="scada-message" role="status">本机合成数据 · 机器身份未认证 · 不代表现场设备</p>
     <div class="scada-monitor-layout">
       <section class="scada-panel scada-process-panel" aria-label="独立网关模拟画面">
         <h2>模拟工艺流程</h2>
@@ -45,7 +48,12 @@ onUnmounted(() => runtime.stop());
           <p class="scada-panel-subtitle">采样时间为平台接收 UTC，质量变化与心跳不计入采样。</p>
           <p v-if="state.values.length === 0">等待固定实验 Tag 快照</p>
           <div class="scada-tags">
-            <div v-for="tag in state.values" :key="tag.tagId" class="flex flex-col gap-1" :data-tag-id="tag.tagId">
+            <div
+              v-for="tag in state.values"
+              :key="tag.tagId"
+              class="flex flex-col gap-1"
+              :data-tag-id="tag.tagId"
+            >
               <div class="scada-tag">
                 <strong>{{ tag.tagId }}</strong>
                 <span>{{ tag.quality === "GOOD" ? String(tag.value ?? "--") : "--" }}</span>

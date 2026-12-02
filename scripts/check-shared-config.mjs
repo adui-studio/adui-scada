@@ -77,7 +77,10 @@ assert.equal(
 );
 assert.equal(scripts["lab:gateway:react"], "vp -C apps/web-react dev --mode gateway-lab");
 assert.equal(scripts["lab:gateway:vue"], "vp -C apps/web-vue dev --mode gateway-lab");
-assert.equal(scripts["test:gateway:browser"], "node scripts/test-runtime-sse-browser.mjs --gateway-lab");
+assert.equal(
+  scripts["test:gateway:browser"],
+  "node scripts/test-runtime-sse-browser.mjs --gateway-lab",
+);
 assert.equal(scripts["typecheck:gateway"], "tsc -p apps/gateway/tsconfig.json");
 assert.ok(scripts.ready?.includes("pnpm run typecheck:gateway &&"));
 assert.ok(scripts.ready?.includes("pnpm run test:gateway &&"));

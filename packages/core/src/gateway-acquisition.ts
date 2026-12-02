@@ -296,8 +296,7 @@ export class GatewayAcquisitionSession {
 
     this.lastBatchSequence = batch.batchSequence;
     this.lastReceivedAt = receivedAt;
-    this.status =
-      batch.batchSequence === Number.MAX_SAFE_INTEGER ? "RESYNC_REQUIRED" : "ACTIVE";
+    this.status = batch.batchSequence === Number.MAX_SAFE_INTEGER ? "RESYNC_REQUIRED" : "ACTIVE";
     return Object.freeze({ status: "ACCEPTED", batch, receivedAt });
   }
 }
