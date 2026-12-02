@@ -3675,3 +3675,14 @@ ADR-0075 继续保持 Proposed。A9-01/A9-02 仍需确认第一批设备品牌/�
 新增 [ADR-0076](adr/0076-docker-protocol-simulator-lab.md)（Proposed），明确模拟器与 Gateway 客户端分离部署、专用内部网络、默认不发布宿主端口、无 Docker socket/业务凭据挂载、非 root/只读文件系统/最小权限/资源限制目标，以及 OPC UA、Modbus TCP、MQTT 三种独立候选 profile 和统一 Tag/故障/只读验收场景。该 ADR 仅为设计提案，尚未创建 Compose、容器、网络、镜像、驱动或测试证书。
 
 下一步先整理三个候选协议模拟器的官方能力、维护状态、许可证、镜像来源和 Docker 可复现性对比，提交维护者选择首个协议；选定后再实现最小 Docker 实验骨架和协议客户端只读 PoC。A8 固定 SIMULATION 本机合成链路不等于协议模拟器，不构成生产机器身份、mTLS、授权映射或工业安全证明。
+
+### 2026-12-02 · A9 协议模拟器候选资料初筛
+
+完成公开资料初筛，尚未下载、安装或运行任何镜像：
+
+- OPC UA：umati Sample-Server 基于 open62541，提供 Docker 镜像和多类工业伴随规范示例；其 README 表明客户端只读、写请求被忽略，许可证为 MPL-2.0，但模拟值不保证工艺相关，公开实例含匿名/无安全模式，不作为可信身份测试环境。
+- Modbus：PY Modbus Test Suite 基于 pymodbus，提供 Docker Compose、多协议变体和故障注入；许可证与镜像来源尚待核验。
+- MQTT：Eclipse Mosquitto 官方 Docker Image 由 Eclipse Foundation 维护，支持 MQTT 5.0/3.1.1/3.1，采用 EPL/EDL；它是 Broker，不是完整设备模拟器，仍需独立确定模拟发布端。
+- 多协议：Cowpoke 项目说明支持 Modbus TCP、OPC UA、MQTT/Sparkplug B 等并提供 Docker 镜像，但采用 AGPL-3.0，且同时包含写能力，须单独评估许可证和禁写边界。
+
+详细对比及公开来源见 [ADR-0076](adr/0076-docker-protocol-simulator-lab.md)。目前不选定首个协议、不拉取镜像、不引入依赖。
