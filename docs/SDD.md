@@ -1656,3 +1656,7 @@ React/Vue 运行页可显式导入当前或可迁移 Schema 的最大 2 MiB JSON
 ## 2026-12-02 · V0.4 A4 调度生命周期与失败语义
 
 ScheduledGateway 为一次性本地合成调度实例。每次操作由 bounded 建立独立取消控制器与截止定时器，等待至多一次取消宽限；截止后即使取得成功结果也不再使用，晚到拒绝被处理而非未处理 Promise。仅连接或读取失败/超时且操作已结束、close 成功时消耗重试预算并建立新会话。退避与成功输出后的间隔均可取消；重复 run 拒绝，stop 幂等。返回 GatewayRunResult 分离原操作 code、确认输出数 deliveredBatches、重试数 retries、cleanup 及 quarantined；quarantined 为真时无论原 code 是否 COMPLETED 均不得宣告成功，实际 CLI 退出 1。输出计数不是接收方确认或持久化证明，取消竞争或截断写入不得据此推导实际接收量。具体候选参数与待验收边界见 [ADR-0074](adr/0074-gateway-readonly-acquisition-contract.md)。
+
+## 2026-12-02 · V0.4 A5 接收帧与投影生命周期
+
+依 [ADR-0074](adr/0074-gateway-readonly-acquisition-contract.md)，接收器 open 仅由本机进程所有者以固定作用域调用，返回冻结的 push/end 闭包；新 open 撤销旧闭包，end 区分 CLOSED/TRUNCATED/INACTIVE。每个活动管道仅预分配一个 1 MiB 帧缓存，按 LF 切分后严格解码，拒绝非规范 JSON；每管道四会话、每实例 256 已使用会话和 16 订阅上限。批次先经共享会话门禁，再分配每 Tag 平台序列和时间并提交 TagStore；随后冻结发布，不允许订阅回调同步重入。旧会话、跨作用域、非法帧、时钟倒退与 EOF 不允许伪造采样，失效事件保留最后实际接收时间 lastSampleAt。新会话只接受完整初始快照，不重置平台序列；过期阈值 5000ms 为候选本机预设，检查发生在读取、接收或显式 freshness 调用，不承诺后台实时调度。隔离模块不连接真实身份/工程服务；有限实验、正式 NestJS 装配和后续双端/生产验证必须分别记录。

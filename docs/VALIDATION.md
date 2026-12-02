@@ -6009,3 +6009,18 @@ GitHub 直连在协作容器 DNS 失败，无 pnpm、Vite+ 与 Oxfmt 项目环�
 - 根脚本新增 lab:gateway:continuous、test:gateway 扩展两份测试；ready 原命令不变，config:check 同步约束。静态文档链接和 ADR/LF/需求编号另行核对。
 
 当前计数为已确认输出而非服务端接收/持久化，未确认输出或进程退出可能留下截断帧；接收方须丢弃并处理 EOF，A5 尚未实现。Node 事件循环中的超时无法强制中断阻塞 JavaScript；真实协议库及外部监督进程、Windows 控制台、正式 Node 24.18.0/pnpm 12.23.0/TypeScript 6/Vite+、完整 ready 及现场安全证据仍待对应验收。不修改生产权限、业务数据或正式发布固定拒绝。
+
+### 2026-12-02 · V0.4 A5 局部验证（PR #263）
+
+基于 A4 7d5a07f47c17d22061f7bf8aa42af1dd90c7dacb，重新获取 AI_MISTAKES.md 全文并筛查相关错误条目，结合 ADR-0074、现有 NestJS 配置、Core TagStore、A2 会话门禁、A4 子进程输出契约和共享脚本实现本机接收候选。选择固定子进程私有 stdout 而非公开采集路由；实验作用域和 SIMULATION 均不作为正式认证证据。
+
+隔离协作目录实测：
+
+- Node 22.16.0 原生 Node 三份网关/接收测试合计 48/48，退出码 0、无跳过：原 A3 14 项、A4 17 项、新增 A5 17 项。包含分片及中文多字节、单批原始字节限制、非法 UTF-8/JSON/重复键、固定作用域、新旧管道及会话、重放/序列缺口、平台序列不复用、超时及倒退时钟、冻结通知、订阅异常/重入/上限与真实子进程接收。测试的是本机隔离候选，不是生产 ACL、机器认证、真实工业网络或 NestJS HTTP。
+- 实际有限子进程 CLI 输出三批；接收端观察 snapshot/delta/delta，液位最终 44，EOF 使三个正常 Tag 为 STALE，未知类型 BAD/null；三份实际采样与派生失效的序列、接收时间和 lastSampleAt 分离。实际来源明确 SIMULATION，machineIdentityAuthenticated=false。
+- TypeScript 5.8.3、@types/node 25.1.0，以实际 A2 和 TagStore 相关源码、A5 共享目录、临时 Core 局部编译产物及实际接收器/网关源码执行严格类型检查通过；首次手工编译验证命令遗漏相应 TS 扩展名配置，补齐 allowImportingTsExtensions 后通过，不修改生产配置。未执行仓库完整 Core 构建或正式 Node 24.18.0/pnpm 12.23.0/TypeScript 6/Vite+。
+- 仓库原中文文案检查器在隔离夹具中检查 22 个自有代码或配置文件通过；新增两个 MJS 文件语法检查通过。隔离 NestJS module 及 spec 已编写但依赖不可用，装配、销毁测试与正式 NestJS 编译未执行。
+- 本地实际文件与远端候选 Blob 核对：gateway-lab-catalog.ts f789941fece8bef3d719d496b4ecff2bcad66c16；synthetic-driver.ts 50374a755cd51678d4f159ba51c1de35b9db1d6a；local-gateway-receiver.ts 0191213700d756a69e2bf066447806203ecf3cdf；lab-gateway-receiver.mjs 7331c6d073b41fe88080718b88e5ca109cbf8ecf；gateway-lab-receiver.cases.mjs 0a65546d3a4dda05fc137aec1ca1e5ed9152e70d。未执行的 Nest 模块及 spec Blob 分别为 12f36cbc0b7f20312c27c72d8f1304cfc5b91345、5fcd463beae10f4a01c1fb6ba9db066ed396803c。
+- 根脚本、Core 根导出及共享检查按实际仓库入口更新；ready 原命令不变。实际根工具链与完整 docs:check 尚未运行。
+
+A5 不新增公开路由、不连接设备、不继承业务凭据、不访问数据库、不启动生产服务，不改变已有 AppModule 或发布安全门禁。当前 freshness 没有独立后台定时器，持续监督、周期失效、SSE 与双端订阅属于 A6；真实身份、工程 ACL、Windows、正式工具链及完整生产证据另行验收。

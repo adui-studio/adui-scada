@@ -5868,3 +5868,7 @@ bf9ea933 最终文档检查 100 份、退出码 0，维护者明确授权 #262 �
 ### 2026-12-02 · V0.4 A4 网关调度专项
 
 `pnpm run lab:gateway` 保留三批默认诊断；`pnpm run lab:gateway:continuous` 显式持续合成采集，Ctrl+C 请求停止（Windows 控制台待实机）。`pnpm run test:gateway` 串联两份 Node 测试定义，原 14 项及新增 17 项；既有 ready 调用该入口及 typecheck:gateway，config:check 同步核验。Linux Node 22.16.0 实际 31/31、无跳过，含真实 SIGTERM；Windows 自动用例明确跳过该 POSIX 信号路径，须另做实际 Ctrl+C 验收。Linux 另执行实际饱和及关闭管道探针，均退出 1。固定工具链、完整 ready、真实协议与后续 A5/A6 业务联调均待验收。详见 [VALIDATION](VALIDATION.md)。
+
+### 2026-12-02 · V0.4 A5 本地接收专项
+
+`pnpm run lab:gateway:receiver` 构建 Core 并启动固定有限子进程私有管道实验；仅三批合成数据，验证快照/增量、EOF 后 STALE 与 BAD/null。test:gateway 统一先构建 Core，再执行 A3 14、A4 17、A5 17 项 Node 原生用例；ready 仍调用该入口，根 Vitest 的 apps/server/src/**/*.spec.ts 已包含隔离模块装配候选。协作环境仅能使用 Node 22.16.0、TypeScript 5.8.3 与编译的实际 Core 相关源码子集，原生测试 48/48、局部类型与中文检查通过；正式 pnpm/Core 完整构建、NestJS/Vite+、Windows 与完整 ready 待集中验收。A6 补足持续进程监督和周期 freshness 生命周期，再验证双端只读订阅；真实工业机器身份和授权保持独立门禁。详见 [VALIDATION](VALIDATION.md)。

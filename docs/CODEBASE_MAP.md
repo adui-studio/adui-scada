@@ -2293,3 +2293,14 @@ D5b8a 的静态代码检视不等于生产门禁安全评审完成；Issue #126 
 - 根 `package.json` 和 `scripts/check-shared-config.mjs`：新增持续入口、统一两份网关测试，既有 ready 链无需新增重复步骤。
 
 仍由根目录管理，无工作区清单/锁文件/依赖变更。见 [ADR-0074](adr/0074-gateway-readonly-acquisition-contract.md)。
+
+### V0.4 A5 · 本地私有接收与平台投影
+
+- `packages/core/src/gateway-lab-catalog.ts`：共享四个实验 Tag 的目录；Core 根导出及原合成驱动兼容导出复用同一目录。
+- `apps/server/src/gateway-lab/local-gateway-receiver.ts`：固定实验作用域、原始 NDJSON 字节/编码门禁、管道令牌撤销、A2 会话校验、平台 TagStore 投影、采样时间分离、失效及冻结订阅。
+- `apps/server/src/gateway-lab/local-gateway-lab.module.ts`：隔离 NestJS 提供方，不自动启动、不注册控制器；同目录 module.spec.ts 为正式装配和销毁候选回归。
+- `apps/server/scripts/lab-gateway-receiver.mjs`：实际固定子进程有限三批接收实验，期限与失败隔离。
+- `apps/server/test/gateway-lab-receiver.cases.mjs`：17 项 Node 原生回归，包含实际子进程及 EOF 失效。
+- 根 `package.json` 和 `scripts/check-shared-config.mjs`：新增 lab:gateway:receiver，test:gateway 先构建 Core 再执行三份 Node 测试；ready 原入口不变。
+
+未新增依赖、工作区清单、锁文件、数据库操作、网络入口或现有 AppModule 导入。见 [ADR-0074](adr/0074-gateway-readonly-acquisition-contract.md)。

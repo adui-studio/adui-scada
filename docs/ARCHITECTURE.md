@@ -611,3 +611,7 @@ React/Vue 的 Nginx 共享单一配置，容器 8080 保留匿名 HTTP，8443 �
 ## 2026-12-02 · V0.4 A4 有界合成采集调度
 
 依 [ADR-0074](adr/0074-gateway-readonly-acquisition-contract.md)，apps/gateway 的实际 CLI 使用 ScheduledGateway，保留三批默认诊断和显式持续模式；connect/read/emit/close 串行、有界超时、取消宽限及总重试预算。故障重连先确认旧操作结束及关闭成功，再从新会话完整快照开始；输出结果不确定时不重放。异步标准输出逐批等待回调，未释放资源时退出隔离进程。持续模式仍只使用固定合成驱动，A5 服务端传输、机器身份、受信映射、EOF 失效、平台投影尚未实施。真实工业协议、硬实时、Windows 信号与完整质量链待验收；正式发布固定拒绝。
+
+## 2026-12-02 · V0.4 A5 私有管道与服务端模拟投影候选
+
+依 [ADR-0074](adr/0074-gateway-readonly-acquisition-contract.md)，固定合成子进程经私有 stdout NDJSON 进入服务端 LocalGatewayReceiver，复用 Core 目录、A2 门禁与 TagStore，平台独立分配接收时间及序列；冻结快照/增量事件明确 SIMULATION、machineIdentityAuthenticated=false。原始帧大小、严格 UTF-8、会话撤销、固定作用域、EOF、读时过期及订阅上限构成局部隔离。独立 LocalGatewayLabModule 只注册提供方，不挂载默认业务模块、HTTP 路由或自动启动。有限进程接收实际验证通过；真实 NestJS 装配、持续监督、周期过期、只读 SSE、双端、机器登记及生产授权仍待验收。

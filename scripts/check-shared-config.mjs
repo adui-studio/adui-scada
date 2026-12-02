@@ -64,8 +64,12 @@ assert.ok(scripts.ready?.includes("pnpm run build:core && vp check"), "质量检
 assert.equal(scripts["lab:gateway"], "node apps/gateway/src/main.ts");
 assert.equal(scripts["lab:gateway:continuous"], "node apps/gateway/src/main.ts --continuous");
 assert.equal(
+  scripts["lab:gateway:receiver"],
+  "pnpm run build:core && node apps/server/scripts/lab-gateway-receiver.mjs",
+);
+assert.equal(
   scripts["test:gateway"],
-  "node --test apps/gateway/test/synthetic-gateway.cases.mjs apps/gateway/test/scheduled-gateway.cases.mjs",
+  "pnpm run build:core && node --test apps/gateway/test/synthetic-gateway.cases.mjs apps/gateway/test/scheduled-gateway.cases.mjs apps/server/test/gateway-lab-receiver.cases.mjs",
 );
 assert.equal(scripts["typecheck:gateway"], "tsc -p apps/gateway/tsconfig.json");
 assert.ok(scripts.ready?.includes("pnpm run typecheck:gateway &&"));
