@@ -1,6 +1,5 @@
 FROM node:24.18.0-bookworm-slim
 
-
 WORKDIR /workspace
 
 COPY --chown=node:node package.json ./package.json
