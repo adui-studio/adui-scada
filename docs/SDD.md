@@ -1675,3 +1675,7 @@ lastSampleAt 独立于质量转换时间；无新事件时每秒及页面恢复�
 ## 2026-12-02 · V0.4 A7 安全门禁控制流复核
 
 [网关发布安全准入评审](GATEWAY_RELEASE_ADMISSION_REVIEW.md) 复核原生 publish 与内部 rollback 的共同 switchRelease：事务内身份/ACL、版本/代次与完整性检查后执行静态兼容性，再执行固定 requireProjectReleaseSafety；发布事件 INSERT 和指针 UPDATE CAS 均位于固定拒绝之后。评估异常返回固定阻塞类别；HTTP 门禁错误为无内部阻塞的 503/no-store。已提交同语义幂等回执在授权及语义锁内读取后直接返回，不是新状态切换。没有新增回滚 HTTP 路由、可信准入状态、放行参数或生产数据接入。
+
+## 2026-12-02 · A9 Docker 协议模拟实验设计（Proposed）
+
+维护者确认第一批无真实设备，使用模拟器；Gateway 目标部署环境为 Docker；协议优先级尚未确定。依 [ADR-0076](adr/0076-docker-protocol-simulator-lab.md)，协议模拟器与 Gateway 客户端必须分离部署，使用专用隔离网络和统一 Core 采集批次契约。实验场景需覆盖数值/布尔/文本、质量和时间映射、完整快照与连续增量、重复/乱序/缺口、断线/超时/重连、越权 Tag 及写入拒绝。协议 profile 分别考虑 OPC UA、Modbus TCP、MQTT；不预先选择协议、镜像、库或版本。Docker Compose、模拟器、真实协议驱动及测试证书夹具目前均未创建；本阶段仅形成设计，不将 A8 本机合成链路描述为协议模拟器或生产身份。
