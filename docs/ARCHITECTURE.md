@@ -4,7 +4,7 @@
 
 > 2026-11-27 最新决策：维护者已删除旧开发数据库环境，停止历史迁移接管及专用实例实验。后续以 [ADR-0073](adr/0073-prisma8-fresh-install.md) 为准；下文旧实验记录仅供追溯，不是当前验收前置条件。
 
-> **大部分为目标设计。** V0.1 已有共享 Core/Runtime、Vue/React Web、NestJS 服务和 Tauri 2 桌面壳；V0.4 A8 已建立 `apps/gateway` 本机合成进程、隔离接收/监督、回环 SSE 与 React/Vue 实验入口。当前仅为固定 SIMULATION 本机闭环，尚无真实 OPC UA/Modbus TCP/MQTT 驱动、机器身份、生产 mTLS 上行或真实设备授权映射。实际目录见 [CODEBASE_MAP](CODEBASE_MAP.md)，实现边界见 [V0.1 实施记录](V0.1_IMPLEMENTATION.md)，范围见 [REQUIREMENTS](REQUIREMENTS.md)。
+> **大部分为目标设计。** V0.1 已有共享 Core/Runtime、Vue/React Web、NestJS 服务和 Tauri 2 桌面壳；V0.4 A8 已建立 `apps/gateway` 本机合成进程、隔离接收/监督、回环 SSE 与 React/Vue 实验入口。当前仅为固定 SIMULATION 本机闭环，尚无真实 OPC UA/Modbus TCP/MQTT 驱动、机器身份、生产 mTLS 上行或真实设备授权映射。Docker 协议模拟实验环境仅见 [ADR-0076](adr/0076-docker-protocol-simulator-lab.md)，目前为 Proposed 设计，尚未创建 Compose 或模拟器容器。实际目录见 [CODEBASE_MAP](CODEBASE_MAP.md)，实现边界见 [V0.1 实施记录](V0.1_IMPLEMENTATION.md)，范围见 [REQUIREMENTS](REQUIREMENTS.md)。
 
 ## 1. 架构原则
 
@@ -116,6 +116,7 @@ V0.1 不建立工业网络连接；模拟服务不可暴露到公网。演示的
 - [ADR-0005：跨框架共享开发配置](adr/0005-shared-toolchain-config.md) — Accepted
 - [ADR-0074：独立只读网关与 Tag 会话契约](adr/0074-gateway-readonly-acquisition-contract.md) — Proposed
 - [ADR-0075：生产网关机器身份与可信上行](adr/0075-gateway-machine-identity-and-trusted-uplink.md) — Proposed
+- [ADR-0076：Docker 隔离工业协议模拟实验环境](adr/0076-docker-protocol-simulator-lab.md) — Proposed
 
 重大架构变更应新增 ADR，保留历史决策。
 
