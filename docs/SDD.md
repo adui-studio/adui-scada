@@ -1689,3 +1689,9 @@ lastSampleAt 独立于质量转换时间；无新事件时每秒及页面恢复�
 umati Sample-Server（open62541）仅保留为后续 Browse/Read 跨实现互操作候选。源码存在 AcceptAll、SecurityPolicy None、匿名访问和证书加载失败回退默认配置；部分 NodeSet AccessLevel=3，因此不得用它证明只读权限或证书认证。初始 OPC UA 驱动先采用有界 Read 轮询；Subscription、MQTT 流式读取等需要单独设计有界/可取消读取语义，不提前改写公共接口。协议端证书与 Gateway→平台机器身份是两条独立信任链，禁止复用凭据。
 
 本阶段只更新设计文档，未安装依赖、未创建 Docker Compose/证书/容器、未实现协议驱动或连接设备。
+
+## 2026-12-02 · A9-02 确定性 OPC UA 模拟数据夹具候选
+
+独立 `apps/opcua-simulator/src/fixture.mjs` 固定命名空间 URI 为 `urn:adui:scada:lab:opcua`，字符串标识 Level、Running、Status、Unknown 对应既有四个 `lab.gateway.*` Tag；节点声明的 AccessLevel/UserAccessLevel 均为 CurrentRead。Unknown 物理候选类型 Double，但始终 BadNoData/null，不给 Core 未知类型伪造有效数值。
+
+`createOpcUaLabFrame(step, sourceTimestamp)` 仅接受非负安全整数步骤及规范 UTC 毫秒时间或 null；使用六步确定性循环，液位依次为 40、42、44（Uncertain）、null（BadNoData）、48、50，布尔和状态文本按奇偶变化。坏质量空值不补造源时间，所有元数据及结果冻结；重复读取同一步骤不推进状态。此模块仅提供模拟 Server 的内部数据来源，StatusCode 字符串和权限元数据不是 SDK 对象、协议报文或已生效的服务端 ACL。未来 Server 负责显式推进采样、绑定实际 UA 节点、执行真实权限限制；驱动和 Core 不依赖模拟器实现。当前不创建网络监听，不改 A8、Core、Runtime、工程 Schema 或生产门禁。

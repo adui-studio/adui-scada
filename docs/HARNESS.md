@@ -5920,3 +5920,7 @@ Get-NetTCPConnection -State Listen -LocalPort $ports -ErrorAction SilentlyContin
 维护者已在评审 HEAD `3860b383fa15bd0ea678f60bc0e22522b38d537b` 实际执行 `pnpm run docs:check`，102 个 Markdown 文件通过，退出码 0。此前代码 HEAD `b612c47b` 的 `vp check`（619 格式文件、452 受检文件零警告/Lint/TypeScript 错误）及服务端 E2E（7 文件、73/73）通过；完整 ready、999/999 单测、网关原生 65 通过/2 跳过仍绑定 `8d0d6969`。React/Vue 自动浏览器专项通过，4181/4182/4183 均无 LISTEN 记录。
 
 本机模拟采集功能闭环的核心验收通过，按证据完成阶段性验收；A8 全部子门禁不宣告全部通过。A8-03/A8-05 缺少 Ctrl+C/子进程最终退出码；A8-04 人工视觉验收未留档；A8-06 真实 PostgreSQL、IdP/OIDC HTTPS、跨租户追加和工业现场专项未执行。端口释放不等同于完整进程树退出。后续真实工业安全准入独立评审，禁止将模拟数据、回环入口或本机测试视为设备身份、生产授权或现场验收。
+
+### 2026-12-02 · A9-02 OPC UA 模拟器夹具候选
+
+新增 `pnpm run test:opcua:fixture`，已纳入 ready。局部可直接运行 `node --test apps/opcua-simulator/test/fixture.cases.mjs`，不加载 SDK 或网络。新 Catalog/Manifest 声明尚未解析锁文件：须在 Windows 使用固定 pnpm 执行 `pnpm install --lockfile-only --ignore-scripts`，核对实际锁文件和供应链审查，再进行冻结安装及增量检查。不得为新发布包绕过 minimumReleaseAge、允许构建脚本或忽略漏洞；此 Draft 在锁文件同步前不得合并。真实 Docker、Read/Write、证书及故障专项在 Server/Client 实现后单独验收，不启动或清理业务栈。

@@ -6196,3 +6196,10 @@ PR #263 保持 Draft，Assignee 为 `adui-dev`。未经 ADui 明确授权，不�
 对 umati Sample-Server 上游源码的只读审查发现：README 声明客户端写请求被忽略，但源码调用 `UA_CertificateVerification_AcceptAll`、启用 SecurityPolicy None、默认匿名 AccessControl；证书加载失败后尝试生成证书，生成/存储失败则回退默认配置；已检查的部分 NodeSet Variable `AccessLevel=3`。因此不把该项目作为只读安全或证书认证测试依据，只考虑在严格隔离网络中进行独立 open62541 Browse/Read 互操作烟测，且需固定镜像 digest 并复核运行配置。
 
 本轮仅审查公开源码与文档、更新设计文档；未安装 SDK、未改 Catalog/Manifest/锁文件、未创建 Docker 资源/证书、未执行协议通信或写入负向测试。不能声称 OPC UA 驱动或 Docker 实验已实现/通过。
+
+### 2026-12-02 · A9-01 设计合并及 A9-02 节点夹具局部实测
+
+- 维护者 Windows 在 `c20cc764c32136076e179871c2c1e916058befbf` 执行 `vp check`：622 文件格式正确，452 文件零警告、Lint/类型错误；`pnpm run docs:check`：105 份 Markdown 通过。GitHub 远端 HEAD 已核对。PR #266 Squash 合入 `docs/gateway-trust-design` 的 `c4febc90df77277598ad24c0b51ee48bfdc4e375`；未直接合入 main，不宣称生产准入。
+- 协作环境 Node.js 22.16.0 执行两份新 MJS 文件的 `node --check` 和 `node --test apps/opcua-simulator/test/fixture.cases.mjs`，7/7 通过、0 失败/跳过、退出码 0。源文件 Git Blob `a0465f725e1f16a9e26d0c8d061f3e10bed0a198`、测试 Blob `6cc5218bee141bb013d8c87f1ce16f824fd6a1f1` 与实测文件一致。覆盖固定节点、正常/不确定/坏质量恢复、重复读取、源时间严格校验、步骤边界及冻结元数据。不是 SDK、真实 OPC UA 读取或服务端写入拒绝实测。
+- npm 公共索引核对 Server/Client 2.189.0 均已发布且声明 MIT；上游固定清单 Node >=22.13.0。协作容器直接 npm view 因 registry.npmjs.org DNS 失败，未取得真实 dist.integrity/完整解析依赖树或安装证据，Docker、pnpm、Vite+ 不可用。新增精确 Catalog/Manifest 候选，未修改 pnpm-lock.yaml；冻结安装须等待真实锁文件生成并审查新增依赖/许可证/漏洞。不能手工编造锁条目或放宽供应链门禁。
+- 根 `test:opcua:fixture` 纳入 ready；本轮未执行全仓 ready、正式 Windows 检查或真实协议/容器专项。A8 与生产安全验收范围不变。

@@ -3696,3 +3696,9 @@ ADR-0075 继续保持 Proposed。A9-01/A9-02 仍需确认第一批设备品牌/�
 另审查 umati Sample-Server（open62541）源码：存在 AcceptAll、SecurityPolicy None、匿名访问、证书加载失败回退默认配置，部分 NodeSet AccessLevel=3；因此不作为只读安全/证书认证验收，只保留为后续隔离 Browse/Read 互操作烟测候选。详细证据、版本和阶段边界见 [ADR-0076](adr/0076-docker-protocol-simulator-lab.md)。
 
 本轮仍为文档决策：没有新增依赖、锁文件、Docker Compose、Dockerfile、容器、证书、协议驱动或设备连接。下一步在 Windows 核对并引入固定 SDK 依赖，建立 internal 网络的独立 OPC UA simulator/Gateway Docker 实验环境。
+
+### 2026-12-02 · A9-01 设计验收与 A9-02 首批代码候选
+
+维护者在 PR #266 最新提交 `c20cc764` 完成 Windows Vite+ 622 个格式文件、452 个受检文件零警告/Lint/类型错误，105 份 Markdown 检查通过。经明确同意，PR #266 已 Squash 合入上游 `docs/gateway-trust-design`，提交 `c4febc90`；#263/#264 尚未合入 main，#265 的无网络合成模拟方案仍不进入 OPC UA 路线。ADR-0076/0077 保持 Proposed。
+
+A9-02 已新增独立模拟器固定节点、质量与时间夹具及 7 项原生回归；通过根 Catalog 和模拟器 Manifest 声明两个 2.189.0 SDK 候选依赖。协作环境 npm Registry DNS 失败，尚未完成锁文件解析、传递依赖审查、冻结安装或正式 Vite+，本 Draft 不得合并；源代码夹具局部实测 7/7。下一步完成锁文件和供应链门禁后，在同一开发分支实现独立 Server、真实只读协议探针及 Docker internal 网络。未创建容器/证书/设备连接，不改变正式应用或业务栈。

@@ -174,6 +174,6 @@ A9-01a 只完成设计，不声称 Docker 实验环境已部署。A9-01b 的 SDK
 
 本 ADR 保持 Proposed。它不授权真实设备连接、生产部署、机器证书创建、设备写入或正式发布。
 
-```
+## 2026-12-02 · A9-02 夹具候选进展
 
-```
+PR #266 设计静态验收通过并合入上游设计分支。当前新 Draft 已有独立 `apps/opcua-simulator` 的确定性数据夹具、原生 7 项回归及 Server/Client 2.189.0 Catalog/Manifest 候选声明。前文关于未添加依赖的记录为设计时点；当前尚未生成锁文件、安装 SDK 或创建真实 OPC UA Server/Client、Compose 与容器。夹具中的 CurrentRead 字符串不是协议权限实测。先完成真实锁文件解析、依赖/许可证/漏洞审查及冻结安装，再进入实际协议实现；ADR 状态仍为 Proposed。
