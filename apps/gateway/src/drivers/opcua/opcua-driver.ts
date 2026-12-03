@@ -6,7 +6,7 @@ import {
   SecurityPolicy,
 } from "node-opcua-client";
 import type { ClientSession, DataValue } from "node-opcua-client";
-import type { GatewayAcquisitionSample } from "../../../../packages/core/src/gateway-acquisition.ts";
+import type { GatewayAcquisitionSample } from "../../../../../packages/core/src/gateway-acquisition.ts";
 import type { ReadonlyGatewayDriver } from "../../readonly-driver.ts";
 
 const NAMESPACE_URI = "urn:adui:scada:lab:opcua";
