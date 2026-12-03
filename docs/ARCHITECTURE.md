@@ -654,3 +654,7 @@ ScheduledGateway 作为兼容包装保留 A8 的 simulation 会话前缀、SIMUL
 ## 2026-12-03 · A9-04 最新 Windows 质量门禁关闭
 
 维护者在 5909d499 对应工作区实测 Gateway 80/82（2 项跳过、0 失败）、Gateway TypeScript 通过、Vite+ 643 个文件格式正确且 469 个受检文件零警告/Lint/类型错误、105 份 Markdown 及 Git 差异检查通过。E-210 的 no-new-array 警告关闭。Docker 18 次读取/72 样本证据来自此前数组初始化修复前的 Windows 运行；最新提交只调整结果数组初始化和测试断言，本轮没有重跑 Docker。A9-04 核心与质量门禁通过，PR #268 保持 Draft。
+
+## 2026-12-03 · A9-05 Modbus TCP PoC 规划
+
+A9-05 采用独立 Modbus TCP 模拟器与 Gateway 固定 Adapter，不改变 Core 采集契约。协议映射、固定 Unit ID/地址、质量寄存器和只读功能码白名单见 [ADR-0078](adr/0078-modbus-tcp-readonly-adapter-poc.md)。依赖 Catalog/Manifest 已声明，锁文件及协议实现尚未验收。

@@ -157,3 +157,7 @@ Docker Engine 29.10.1 / Compose 5.8.1 实际构建双镜像并启动隔离 inter
 ## 2026-12-03 · A9-04 Windows 复验结论
 
 维护者在 5909d499 对应 Windows 工作区通过 Gateway 80/82（2 项跳过）、Gateway TypeScript、Vite+ 643 格式文件/469 受检文件零警告错误、105 份 Markdown 与 Git 差异检查。E-210 已关闭。真实 Docker 18 次读取/72 样本证据来自此前数组初始化修复前的 Windows 运行，本轮未重跑 Docker；该提交只改变 Host 结果数组初始化及测试断言。A9-04 核心和质量门禁通过，下一阶段为 A9-05 Modbus TCP Adapter PoC。ADR-0077 保持 Proposed。
+
+## 2026-12-03 · A9-05 Modbus TCP PoC 决策入口
+
+A9-05 的协议特定决策单独记录在 [ADR-0078](0078-modbus-tcp-readonly-adapter-poc.md)。当前为 Proposed：固定依赖 modbus-serial@8.0.25、Unit ID 1、local/docker 两个固定 profile、FC01-04 只读白名单和模拟器写功能码拒绝。Catalog/Manifest 已添加，pnpm-lock.yaml 及 Windows 安装仍待维护者执行；不得把依赖声明视为协议实现或验收完成。

@@ -1741,3 +1741,7 @@ Windows 首轮实际通过 Gateway 80/82（另 2 项跳过）、Gateway 类型�
 ## 2026-12-03 · A9-04 Windows 质量门禁复验
 
 最新 Windows 工作区通过 Gateway 80/82（另 2 项跳过）、Gateway TypeScript、Vite+ 643 格式/469 受检零警告错误、Markdown 105 份及 Git 差异检查；E-210 的 no-new-array 警告关闭。Docker 18 次读取/72 样本的运行证据来自此前提交，本轮未在 5909d499 重跑 Docker。
+
+## 2026-12-03 · A9-05 Modbus TCP 依赖与协议设计
+
+A9-05 依照 [ADR-0078](adr/0078-modbus-tcp-readonly-adapter-poc.md) 采用固定 modbus-serial@8.0.25，目标仅为 Modbus TCP FC01-04 读取；Unit ID、profile、地址和缩放固定，质量由独立实验寄存器映射，sourceTimestamp=null。当前只有依赖 Catalog/Manifest 和 Proposed ADR，锁文件、代码、协议与 Docker 验收待后续完成。

@@ -91,3 +91,19 @@ NestJS 官方 `@nestjs/authentication`（当前 **0.1.5**）与 `@nestjs/authori
 不额外引入 Passport、独立 jose JWT 验证流程或第二套身份会话框架；继续复用仓库已有 AuthSessionService、ScadaSessionGuard、ScadaProjectGuard 和 PrismaProjectVersionStore。维护者已在 Windows / pnpm 12.18.0 执行 `pnpm --filter @adui/scada-server add --save-catalog openid-client@6.8.9`，确认根 `pnpm-workspace.yaml` 为 `6.8.9`、Server Manifest 使用 `catalog:`、`pnpm-lock.yaml` 包含 `openid-client@6.8.9`；`pnpm install --frozen-lockfile` 成功，`pnpm run deps:check` 通过（11 清单、52 项 Catalog）。命令曾输出一次包来源替换警告，但最终安装与锁文件一致性检查通过。OIDC 协议流程本身仍未实现。
 
 参考：[openid-client 官方仓库与 API](https://github.com/panva/openid-client)、[RFC 9700](https://www.rfc-editor.org/rfc/rfc9700.html)、[OpenID Connect Core 1.0](https://openid.net/specs/openid-connect-core-1_0.html)。
+
+## A9-05：Modbus TCP 只读 PoC 依赖候选（2026-12-03）
+
+选择 modbus-serial@8.0.25 作为 A9-05 的 Modbus TCP 客户端与独立 ServerTCP 模拟器库。固定发行包为 ISC 许可证，带 TypeScript 声明，导出 ModbusRTU 客户端和 ServerTCP；常规运行依赖为 debug，serialport 为可选依赖。当前阶段只调用 TCP API，不启用串口/RTU 能力。
+
+该库也公开 FC05/06/15/16/22/23 等写 API，因此不能直接把库客户端交给上层。Gateway Driver 只封装 FC01-04 读取，客户端实例保持私有；模拟器为所有写功能码明确返回异常码 01（Illegal Function），不能仅省略写处理器，否则某些服务器实现可能不响应请求。
+
+版本已加入根 Catalog，并在 Gateway 与独立模拟器 Manifest 中使用 catalog:。pnpm-lock.yaml 尚待维护者使用仓库固定 pnpm 12.23.0 正式生成，随后必须执行 frozen install、deps:check、Gateway 类型检查及协议测试。锁文件生成前不得声称依赖安装或真实协议测试通过。
+
+上游来源：
+- [npm modbus-serial](https://www.npmjs.com/package/modbus-serial)
+- [发行包 package.json](https://github.com/yaacov/node-modbus-serial/blob/main/package.json)
+- [ServerTCP 实现](https://github.com/yaacov/node-modbus-serial/blob/main/servers/servertcp.js)
+- [ServerTCP 类型声明](https://github.com/yaacov/node-modbus-serial/blob/main/ServerTCP.d.ts)
+
+详细协议边界、固定寄存器映射与验收门禁见 [ADR-0078](adr/0078-modbus-tcp-readonly-adapter-poc.md)。

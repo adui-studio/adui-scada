@@ -3756,3 +3756,7 @@ Registry 当前只装配 synthetic 兼容驱动和 OPC UA 固定 local / docker 
 ## 2026-12-03 · A9-04 最新 Windows 复验
 
 5909d499 对应 Windows 工作区已通过 Gateway 80/82（2 项跳过）、Gateway TypeScript、Vite+ 643 格式/469 受检零警告错误、105 份 Markdown 和 Git 差异检查。E-210 关闭。此前 Docker internal 实验 18 次只读读取、72 样本、质量覆盖与资源回收通过；最新数组初始化修复后没有重新运行 Docker，故保留该证据的历史提交边界。
+
+## 2026-12-03 · A9-05 Modbus TCP 开发起点
+
+A9-04 Windows Gateway 回归与零警告质量门禁通过。A9-05 已建立 Proposed ADR-0078，并选定 modbus-serial@8.0.25；Catalog 与 Gateway/独立模拟器 Manifest 已声明，pnpm-lock.yaml 尚待维护者在 Windows 正式生成。协议实现、真实 TCP 回环、写功能码拒绝和 Docker internal 实验均未开始验收。

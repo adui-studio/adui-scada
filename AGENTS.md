@@ -10,7 +10,11 @@
 
 2026-12-03 A9-03 最终 Windows 验收：PR #267 HEAD `4f23b0ea`。Docker Runner 16/16；`pnpm run test:opcua:protocol` 1/1；`pnpm run typecheck:gateway` 通过；Vite+ 637 个文件格式正确、463 个受检文件零警告/Lint/TypeScript 错误；中文 492 个自有文件、Markdown 105 份及 `git diff --check` 通过。Docker Engine 29.10.1、Compose 5.8.1；状态预检无实验残留；双镜像构建成功，真实 Gateway→OPC UA Server 18 次只读 Read、72 个 Tag 样本，液位 GOOD/UNCERTAIN/BAD 覆盖、BAD/null 与 SourceTimestamp 递增门禁通过；Gateway 和 Simulator 均以退出码 0 退出，Runner 验证证据后移除两个容器及 internal 网络，保留两个镜像、未创建持久化卷。A9-03 本机非生产 OPC UA Docker 专项按证据关闭。PR #267 仍 Draft、Assignee `adui-dev`；不连接真实 PLC/DCS、不开放设备写入或生产上行。生产机器身份、mTLS、真实设备授权映射和现场准入仍未验收。
 
-### 2026-12-03 · A9-04 Windows 验收完成，转入 A9-05
+### 2026-12-03 · A9-04 验收完成；A9-05 Modbus TCP 依赖候选待锁文件
+
+A9-04 的 Windows Gateway 80/82、Gateway TypeScript、Vite+ 零警告、105 份文档及 Git 差异检查已通过；Docker 18 次/72 样本证据仍标记为数组初始化修复前的历史运行。PR #268 保持 Draft，Assignee adui-dev，不合并。
+
+A9-05 已新增 Proposed ADR-0078，选用 modbus-serial@8.0.25 作为固定 TCP Client/ServerTCP 库；根 Catalog 与 Gateway/独立模拟器 Manifest 已声明，pnpm-lock.yaml 尚未生成。必须由维护者在 Windows 使用 pnpm 12.23.0 正式执行 pnpm install --lockfile-only --ignore-scripts，审阅新增 importer/optional dependency 后执行 frozen install、deps:check 和 Gateway TypeScript 检查。锁文件通过前不实现或宣称协议代码已验收。Modbus 仅允许 FC01-04；FC05/06/15/16/22/23 和其他未授权功能码拒绝；不连接真实 PLC/DCS、不开放设备写入。
 
 维护者 Windows 已在 PR #268 最新提交 5909d499 对应工作区完成复验：Gateway 测试 82 项，80 通过、0 失败、2 跳过；Gateway TypeScript 通过；Vite+ 643 个文件格式正确、469 个受检文件零警告/Lint/类型错误；docs:check 105 份通过；git diff --check 通过。此前唯一 unicorn(no-new-array) 警告已关闭。git commit 无变更是因为格式化后工作区干净，无需额外提交。
 

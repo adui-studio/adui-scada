@@ -6421,3 +6421,7 @@ A9-03 候选新增固定端点/NodeId 只读 Gateway Adapter、共享采集会�
 - git diff --check origin/feat/a9-opcua-simulator...HEAD：通过。
 
 E-210 的 unicorn(no-new-array) 警告在 5909d499 最新工作区复验关闭。此轮没有重新执行 Docker OPC UA 实验；18 次读取/72 样本的真实 Docker 证据仍来自此前 A9-04 Windows 运行记录，且本次提交只调整结果数组初始化及测试断言。不得将其描述为 5909d499 上再次运行 Docker。PR #268 保持 Draft，未合并。
+
+### 2026-12-03 · A9-05 Modbus TCP 依赖选型起点（待 Windows 锁文件复验）
+
+新增 Proposed ADR-0078，选择 modbus-serial@8.0.25 作为 TCP 客户端及独立 ServerTCP 模拟器依赖。根 pnpm Catalog、Gateway Manifest 与 apps/modbus-simulator Manifest 已声明，尚未生成 pnpm-lock.yaml。维护者下一步须在最新 A9-05 分支执行 pnpm install --lockfile-only --ignore-scripts，核对 importer 与 optional serialport 依赖后执行 pnpm install --frozen-lockfile、pnpm run deps:check、pnpm run typecheck:gateway。此阶段没有 Modbus 源码、真实协议或 Docker 验收证据。

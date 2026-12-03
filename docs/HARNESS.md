@@ -5960,3 +5960,7 @@ Docker 使用 `pnpm run docker:opcua:lab`。Runner 按 Docker CLI 优先级读�
 - Git：git diff --check origin/feat/a9-opcua-simulator...HEAD 通过。
 - E-210：unicorn(no-new-array) 警告关闭。
 - Docker：18 次读取/72 样本的真实证据来自此前 Windows 运行；最新 5909d499 本轮未重跑 Docker。
+
+## 2026-12-03 · A9-05 Modbus TCP 验收计划
+
+A9-05 验收顺序：维护者先生成 pnpm-lock.yaml 并冻结安装；然后执行 Modbus fixture、真实本机 TCP 协议测试、Gateway 类型检查和 Vite+；最后执行 Docker internal 双容器 18 次/72 样本证据验证。必须覆盖 FC01-04 读取、FC05/06/15/16/22/23 写拒绝与状态不变、非法地址异常、质量映射、sourceTimestamp=null、取消/超时/关闭。详细固定地址及门禁见 ADR-0078。当前仅完成依赖选型和声明，测试尚未实现。
