@@ -115,3 +115,27 @@ Modbus TCP 驱动后续只允许经审查的读取功能码及固定寄存器范
 - 不提前拆分尚未稳定的工作区包，不引入未经评审的依赖或插件执行机制。
 
 本 ADR 保持 Proposed。任何生产身份、真实设备或现场网络能力都必须按 ADR-0075 和对应协议 PoC 单独评审。
+
+## 2026-12-03 · A9-03 OPC UA 只读 Gateway Adapter 候选实现
+
+现有协议无关端口已提取至 `apps/gateway/src/readonly-driver.ts`；`synthetic-driver.ts` 继续导出同一类型以保持既有 A8 兼容。新增 `apps/gateway/src/drivers/opcua/opcua-driver.ts`，仅允许代码固定的 local/Docker 两个实验端点和四项 NodeId→Tag 白名单；不提供 Browse/Write/Call/Publish。连接时解析唯一 Namespace URI 并验证 AccessLevel/UserAccessLevel 精确为 CurrentRead；每轮一次 Read 读取四个 Value 与八个权限属性，按 OPC UA StatusCode severity、Variant 类型和 SourceTimestamp 映射共享样本；BAD 值输出 null，GOOD 空值/类型不符拒绝，关闭时回收 Session/Client。此驱动目前仅为实验配置，不接收客户端任意 URL、主机、端口、NodeId 或工程 JSON。
+
+新增本机 Runner 使用共享 `GatewayAcquisitionSession` 验证批次序列/Tag 类型，只输出 `SIMULATION` 标记，不向 NestJS/数据库上行，不将它包装成 A9-04 通用运行器。新增 Driver 测试沿用本机独立模拟 Server，覆盖固定映射、取消、重复连接/关闭、读取及 GOOD/UNCERTAIN/BAD 映射；尚待 Windows 新提交复验。
+
+新增 `apps/gateway/package.json` 使客户端 SDK 成为 Gateway 工作区直接依赖；锁文件须由 pnpm 重新解析，不能手工修改。Docker internal 网络仅是模拟环境隔离，不证明 OPC UA 证书认证、现场网络边界或生产准入。ADR 保持 Proposed。
+
+A9-03 代码候选现已新增 `apps/gateway/src/readonly-driver.ts`、`src/drivers/opcua/opcua-driver.ts` 与 `src/opcua-lab-main.ts`。协议端口与 A8 合成驱动共享 connect/read/close 生命周期；OPC UA 实现使用两个固定 profile、固定 NodeId/Tag 白名单、命名空间 URI 校验及 CurrentRead 双权限验证，StatusCode/Variant/源时间映射到共享 Core Sample。Docker Runner 只输出 SIMULATION 标记，经 GatewayAcquisitionSession 本地验证，不进行可信上行。Gateway importer 已进入锁文件并完成冻结安装；本机协议专项和 Gateway 类型检查已通过。Docker 首轮已真实构建并连接，但只读取三次且证书 SAN 有 W27 警告；当前 18 次采样及证据门禁待 Windows 复验。此代码尚不等同 A9-04 通用运行器或生产接入。
+
+## 2026-12-03 · Docker 首轮实测与采样证据门禁补强
+
+首轮 Windows Docker 运行证明两个镜像构建、internal 网络、真实 OPC UA 连接、Gateway 退出和实验资源回收成功，但只读取三次且样本重复，未证明完整采样。Server 同时输出固定服务名 SAN 警告。提交 `98f1a8d3` 已将服务名加入 `alternateHostname` 并添加启动校验。
+
+当前候选将 Gateway 改为 18 次/1100ms 只读 Read，72 个固定 Tag 样本，液位覆盖 GOOD/UNCERTAIN/BAD；关闭 Session/Client 后输出 PASS 汇总。Docker Runner 清理前核对连续批次、会话、Tag、类型、质量、源时间递增、BAD/null 及汇总。失败保留实验容器/网络。新增代码仍待 Windows 实测；SecurityPolicy None/匿名仍仅用于 internal 隔离实验，SAN 覆盖不等于证书链信任或生产认证。ADR 保持 Proposed。
+
+## 2026-12-03 · A9-03 OPC UA Gateway Driver 与 Docker internal 验收通过
+
+维护者 Windows 在 PR #267 HEAD `4f23b0ea05eae1766be9b7a02cbf34b67b5974dd` 实测：Docker Runner 16/16、本机真实 OPC UA Server/Client 与 Gateway Adapter 1/1、Gateway TypeScript 检查通过；Vite+ 637 个文件格式正确、463 个受检文件零警告/Lint/TypeScript 错误，中文 492 文件、Markdown 105 份和 `git diff --check` 通过。
+
+Docker Engine 29.10.1 / Compose 5.8.1 实际构建双镜像并启动隔离 internal 网络。Gateway 调用固定 Docker OPC UA Driver，真实连接独立 Simulator，执行 18 次/1100ms 只读 Read，每次四个固定 Tag，共 72 个样本；液位质量覆盖 GOOD/UNCERTAIN/BAD，SourceTimestamp 严格递增，未知节点和 BAD 样本保持 null。Runner 在清理前核对批次序列、会话、Tag、质量、时间与 PASS 汇总。Gateway/Simulator 退出码均为 0；两个容器及网络已回收，镜像保留，无持久化卷。
+
+因此 A9-03 的 OPC UA 固定只读 Driver、真实协议映射与 Docker internal 容器间通信专项按证据通过。该实现仍是 OPC UA 专用实验 Adapter，不是 A9-04 通用多协议运行器或生产 Gateway。SecurityPolicy None/匿名不构成生产证书认证；无真实设备、生产身份、mTLS 上行或设备授权映射。ADR-0077 继续 Proposed；下一阶段按计划评审通用运行器及 Modbus TCP/MQTT Adapter。

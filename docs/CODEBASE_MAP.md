@@ -35,7 +35,7 @@
 
 当前桌面 MSI 使用 `--mode desktop` 静态切换离线模拟；Web 开发仍使用 `/demo` 代理。两种模式共用一份演示工程，均不得被解释为现场生产数据。
 
-目标但**尚未完整实现**：完整 Studio 图元管理和编辑能力、生产 NestJS API、Tauri 生产离线数据能力与 3D 引擎。`apps/gateway` 已存在 V0.4 本机合成驱动、调度及隔离实验接收链路；尚无真实 OPC UA/Modbus TCP/MQTT 驱动、生产机器身份、生产上行或设备授权映射。A9 已选择 OPC UA 为首个协议；[ADR-0076](adr/0076-docker-protocol-simulator-lab.md) 定义项目自有只读模拟 Server 候选，[ADR-0077](adr/0077-multiprotocol-gateway-adapter-architecture.md) 定义多协议驱动边界；两者均为 Proposed，尚无 Compose、协议 SDK、模拟器容器或协议驱动代码。V0.2 首批 `src/studio` 已建立，Studio 与 Runtime 共用一个 Web 应用，但 Runtime 不依赖编辑器代码。
+目标但**尚未完整实现**：完整 Studio 图元管理和编辑能力、生产 NestJS API、Tauri 生产离线数据能力与 3D 引擎。`apps/gateway` 已存在 V0.4 本机合成驱动、调度及隔离实验接收链路；A9-03 另新增固定只读 OPC UA Driver。A9-02/03 的项目自有 OPC UA 模拟器、Gateway Adapter 和 Docker internal 实验已由维护者 Windows 实测：本机协议专项 1/1、Gateway 类型检查通过、Docker Runner 16/16；Docker Engine 29.10.1 / Compose 5.8.1 构建双镜像并完成 18 次真实 OPC UA 只读 Read、72 个 Tag 样本、GOOD/UNCERTAIN/BAD 映射、源时间递增及容器/网络回收。`apps/gateway/src/readonly-driver.ts`、`apps/gateway/src/drivers/opcua/opcua-driver.ts`、`apps/gateway/src/opcua-lab-main.ts` 与 `apps/opcua-simulator` 为当前实现入口；使用固定端点/NodeId 白名单映射共享 `GatewayAcquisitionSample`，不连接平台或数据库。Gateway importer 已进入锁文件并通过冻结安装。A9-03 本机非生产 OPC UA Docker 专项已按证据关闭；仍无生产机器身份、mTLS 可信上行、真实设备授权映射或现场准入。Modbus TCP/MQTT 尚待后续 PoC；[ADR-0076](adr/0076-docker-protocol-simulator-lab.md) 与 [ADR-0077](adr/0077-multiprotocol-gateway-adapter-architecture.md) 保持 Proposed。V0.2 首批 `src/studio` 已建立，Studio 与 Runtime 共用一个 Web 应用，但 Runtime 不依赖编辑器代码。
 
 [架构](ARCHITECTURE.md) · [开发进度](PROJECT_CONTEXT.md) · [Harness](HARNESS.md)
 

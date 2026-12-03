@@ -6196,3 +6196,186 @@ PR #263 保持 Draft，Assignee 为 `adui-dev`。未经 ADui 明确授权，不�
 对 umati Sample-Server 上游源码的只读审查发现：README 声明客户端写请求被忽略，但源码调用 `UA_CertificateVerification_AcceptAll`、启用 SecurityPolicy None、默认匿名 AccessControl；证书加载失败后尝试生成证书，生成/存储失败则回退默认配置；已检查的部分 NodeSet Variable `AccessLevel=3`。因此不把该项目作为只读安全或证书认证测试依据，只考虑在严格隔离网络中进行独立 open62541 Browse/Read 互操作烟测，且需固定镜像 digest 并复核运行配置。
 
 本轮仅审查公开源码与文档、更新设计文档；未安装 SDK、未改 Catalog/Manifest/锁文件、未创建 Docker 资源/证书、未执行协议通信或写入负向测试。不能声称 OPC UA 驱动或 Docker 实验已实现/通过。
+
+### 2026-12-02 · A9-01 设计合并及 A9-02 节点夹具局部实测
+
+- 维护者 Windows 在 `c20cc764c32136076e179871c2c1e916058befbf` 执行 `vp check`：622 文件格式正确，452 文件零警告、Lint/类型错误；`pnpm run docs:check`：105 份 Markdown 通过。GitHub 远端 HEAD 已核对。PR #266 Squash 合入 `docs/gateway-trust-design` 的 `c4febc90df77277598ad24c0b51ee48bfdc4e375`；未直接合入 main，不宣称生产准入。
+- 协作环境 Node.js 22.16.0 执行两份新 MJS 文件的 `node --check` 和 `node --test apps/opcua-simulator/test/fixture.cases.mjs`，7/7 通过、0 失败/跳过、退出码 0。源文件 Git Blob `a0465f725e1f16a9e26d0c8d061f3e10bed0a198`、测试 Blob `6cc5218bee141bb013d8c87f1ce16f824fd6a1f1` 与实测文件一致。覆盖固定节点、正常/不确定/坏质量恢复、重复读取、源时间严格校验、步骤边界及冻结元数据。不是 SDK、真实 OPC UA 读取或服务端写入拒绝实测。
+- npm 公共索引核对 Server/Client 2.189.0 均已发布且声明 MIT；上游固定清单 Node >=22.13.0。协作容器直接 npm view 因 registry.npmjs.org DNS 失败，未取得真实 dist.integrity/完整解析依赖树或安装证据，Docker、pnpm、Vite+ 不可用。新增精确 Catalog/Manifest 候选，未修改 pnpm-lock.yaml；冻结安装须等待真实锁文件生成并审查新增依赖/许可证/漏洞。不能手工编造锁条目或放宽供应链门禁。
+- 根 `test:opcua:fixture` 纳入 ready；本轮未执行全仓 ready、正式 Windows 检查或真实协议/容器专项。A8 与生产安全验收范围不变。
+
+### 2026-12-02 · A9-02 真实锁定与协议候选
+
+- 维护者 Windows：pnpm 12.23.0 的 `pnpm install --lockfile-only --ignore-scripts` 对 14 个工作区生成真实锁文件，供应链 755/755 通过；`pnpm audit --prod` 未发现已知漏洞。后续 `pnpm run test:opcua:fixture` 自动完成依赖安装、Core build 和 7/7 原生测试（0 失败/跳过），`vp check --fix` 454 个受检文件零警告/Lint/TypeScript 错误；提交 `6d4833f8` 已推送。远端锁文件具有 Server/Client 2.189.0 的真实完整性字段；两项弃用为 yuku-core@0.19.0/yuku-parser@0.19.0。未单独完成全部传递许可证审计或重新执行完整 ready。
+- 新增本机协议候选：`src/server.mjs` Blob `731cc7b322be00952ae44120debc2365328b6b29`、`test/server-process.mjs` Blob `af8dd8bcca21fd6bf594200b34f6d3088e2a178b`、`test/protocol.cases.mjs` Blob `60204bac7a17f5b9e21588c34b445c55cf86a07d`。以上三份源码实际在 Node.js 22.16.0 执行 node --check 通过，Git Blob 与本地文件一致；原有夹具局部回归 7/7。真实协议专项尝试因 ERR_MODULE_NOT_FOUND（协作环境未安装 node-opcua-client）失败；直接 npm Registry DNS 失败，未执行任何真实 OPC UA Read/Write、子进程运行或权限验收。Vite+、中文文案、文档检查和正式 Windows 协议专项仍待执行。
+- 新增 `pnpm run test:opcua:protocol` 独立入口；无 SDK 伪造、无跳过测试冒充成功。固定本机回环 14840、None/匿名、私有 IPC 及临时 PKI 目录不代表生产安全；仅断言四自定义变量只读，标准地址空间、证书信任、SDK 缺失源时间行为、Docker 隔离、真实 Gateway 驱动及生产门禁均未完成验收。
+
+### 2026-12-03 · A9-02b OPC UA 回环专项 Windows 实测
+
+维护者在 `49b38ae3` 上执行：
+
+- `pnpm run test:opcua:protocol`：1/1 通过，0 失败、0 跳过。真实 OPC UA Server/Client TCP 会话、固定 Namespace、四节点 Read、AccessLevel/UserAccessLevel 八项只读属性、四次 Write 返回拒绝、写后数据不变、未知 NodeId、六步质量循环和模拟器子进程正常退出均通过。
+- `vp check --fix`：格式化完成；457 个受检文件零警告、Lint 错误和类型错误。
+- `pnpm run messages:check`：484 个自有代码/配置文件通过。
+- `pnpm run docs:check`：105 份 Markdown 通过。
+
+实际运行曾输出四条 NodeOPCUA W30，原因是模拟 getter 未设置 `minimumSamplingInterval`；后续 Server 候选已显式设置 1000ms，需复验警告消失。
+
+A9-03 候选新增固定端点/NodeId 只读 Gateway Adapter、共享采集会话实验 Runner；Docker 实验候选使用独立 internal Compose、无宿主端口/卷/秘密挂载、非 root/只读文件系统和固定基础镜像摘要。新增 `apps/gateway/package.json` 后须重新生成 pnpm 锁文件；当前未执行新代码 Vite+、Driver 专项或 Docker。PR #267 保持 Draft，未合并。
+
+### 2026-12-03 · A9-03 OPC UA Driver / Docker 候选（待维护者增量验收）
+
+- 已有维护者证据（49b38ae3）：本机真实 OPC UA Server/Client 1/1；四节点 Read、CurrentRead 属性、四次 Write 拒绝、写后数据不变、未知 NodeId、质量循环和进程退出通过。Vite+ 457 个受检文件零警告/Lint/类型错误；messages:check 484 文件、docs:check 105 Markdown 通过。
+- 新增 Gateway 只读端口与 OPC UA Adapter 候选：固定 local/docker 端点、固定 Namespace/NodeId/Tag 白名单、CurrentRead 权限核验、StatusCode/Variant/源时间映射、Session/Client 关闭；Docker Runner 通过共享 GatewayAcquisitionSession 校验三批 SIMULATION 快照/增量，不连接平台。此批代码尚未由维护者 Windows 编译或运行，不能记为协议驱动通过。
+- 新增 apps/gateway 工作区清单直接依赖 node-opcua-client；pnpm-lock.yaml 尚无该 importer，冻结安装会失败，必须先 lockfile-only 解析、检查仅预期 Gateway importer/链接差异，再冻结安装及 deps:check。
+- Docker Server 修复为仅当 OPCUA_LAB_TRANSPORT=docker 时绑定容器内部 0.0.0.0/4840 并通告服务名 opcua-simulator；本机仍绑定 127.0.0.1:14840。显式设置 MinimumSamplingInterval=1000ms，处理此前 W30 警告。Docker Compose/脚本使用固定镜像摘要、internal 网络、无宿主端口/卷/秘密、非 root/只读文件系统/最小权限；脚本拒绝远程 Docker Context，成功后只清理本实验项目的容器和网络，失败保留现场。当前尚未执行 Docker Engine/Compose 构建/运行、容器协议测试、镜像 ID/Engine 版本记录；也未执行新 Driver 的 Windows TypeScript/协议专项。
+
+### 2026-12-03 · PR #267 A9-03 Gateway 类型检查阻塞定位与最小修正
+
+**Windows 验收输入：** 维护者将 feat/a9-opcua-simulator 快进至 66701e5a00b85917d7aaa2a3dccb6340146a943c 后执行 vp check --fix，463 个受检文件报告 9 个 TypeScript 错误、2 条类型感知 Lint 警告。两个直接模块解析错误分别为 node-opcua-client 和 packages/core/src/gateway-acquisition.ts；其余隐式 any 与冗余类型告警不能在模块缺失时单独定性。
+
+**已核实与本次修正：**
+
+- apps/gateway/package.json 声明了 node-opcua-client: catalog:，但该远端 HEAD 的 pnpm-lock.yaml importer 列表缺少 apps/gateway。同版本客户端已由 OPC UA Simulator workspace 使用，不代表 Gateway importer 已生成。
+- opcua-driver.ts 位于 apps/gateway/src/drivers/opcua，原 Core 相对路径少回退一级。本次仅修正为 ../../../../../packages/core/src/gateway-acquisition.ts。
+- 固定上游 NodeOPCUA 2.189.0 的客户端入口导出 ClientSession、DataValue 和 OPCUAClient，当前没有证据要求改写这些类型或降低 TypeScript 严格性。
+
+**尚待 Windows 实测的顺序：**
+
+1. 在本次修正提交及新增 Gateway Manifest 均已拉取的最新工作树运行 pnpm install --lockfile-only --ignore-scripts，检查锁文件仅包含预期的 Gateway importer/依赖链接变化及必要的锁文件解析结果。
+2. 执行 pnpm install --frozen-lockfile、pnpm run deps:check、pnpm run typecheck:gateway。
+3. 类型检查通过后再运行 pnpm run test:opcua:protocol、node --test scripts/docker-opcua-lab.cases.mjs、不带 --fix 的 vp check、pnpm run messages:check 和 pnpm run docs:check。
+4. 上述代码门禁通过后，另行执行 pnpm run docker:opcua:lab；容器构建/互通结果独立记录，不从本机 OPC UA 1/1 推导。
+
+**验证边界：** 本次协作环境没有 GitHub/npm DNS，也没有仓库固定 pnpm 12.23.0/Vite+，因此只完成源码/锁文件结构核对与最小路径修正，未运行 Gateway TypeScript、Vite+、NodeOPCUA Driver 或 Docker。当前仍不宣称 A9-03 代码验收或 Docker 验收通过。PR #267 保持 Draft、Assignee adui-dev；不合并、不接入 NestJS/数据库/生产可信上行、不连接真实 PLC/DCS、不开放设备写入。
+
+### 2026-12-03 · PR #267 A9-03 Gateway 类型与 Docker 契约增量验收
+
+**维护者 Windows 已执行（修复前后提交需区分）：**
+
+- `pnpm install --lockfile-only --ignore-scripts`：pnpm 12.23.0，15 个 workspace，供应链策略 888/888 通过。
+- `pnpm install --frozen-lockfile`：通过。
+- `pnpm run deps:check`：15 个清单、56 项 Catalog 依赖通过。
+- `pnpm run typecheck:gateway`：通过。
+- `pnpm run test:opcua:protocol`：真实 OPC UA Server/Client 专项 1/1 通过，零失败/跳过。
+- `node --test scripts/docker-opcua-lab.cases.mjs`：修复前 4/6；两项失败为静态断言与当前 runner argv 数组及 Dockerfile 两阶段构建不一致。该命令以非零退出，PowerShell 脚本块立即停止，因此同一命令块中的 `vp check`、`messages:check`、`docs:check` 未执行。
+
+**本批修正：**
+
+- OPC UA Server 传输模式改为固定 `local` / `docker` 参数；本机入口显式 `local`，Docker 入口显式 `docker`，拒绝未知模式，不再读取 `OPCUA_LAB_TRANSPORT`。Dockerfile 删除该环境变量，避免环境继承改变监听地址。
+- 协议真实测试将 `OPCUA_LAB_TRANSPORT=docker` 故意放入隔离子进程环境，验证入口显式 `local` 仍通过 127.0.0.1:14840 连接，并增加未知 profile 拒绝。
+- Docker 静态测试改为核对 Runner 实际 argv 数组、固定 build/runtime 两阶段、生产依赖筛选与复制，以及两个入口的显式 profile。原 internal 网络、无端口/卷、非 root、只读根文件系统、最小权限和镜像 digest 断言保持不变。
+- ADR-0076 已同步为显式 profile 的最新实现事实；历史环境变量记录只作为旧候选的时间点，不代表当前实现。
+
+**后续 Windows 验收顺序：**
+
+1. `pnpm run test:opcua:protocol`
+2. `node --test scripts/docker-opcua-lab.cases.mjs`
+3. `vp check`（不带 `--fix`，必须零警告/错误）
+4. `pnpm run messages:check`
+5. `pnpm run docs:check`
+6. 以上通过后再运行 `pnpm run docker:opcua:lab`，记录 Docker Engine/Compose、镜像 ID、容器退出码与资源回收结果。
+
+**锁文件说明：** 本次维护者 Windows 已生成并冻结安装包含 Gateway importer 的本地锁文件，但该 `pnpm-lock.yaml` 尚未由本轮 GitHub 远端提交纳入 PR；需维护者在本地确认 `git diff -- pnpm-lock.yaml` 后与本批代码修正一并提交，不能手工重建或由助手覆盖本地锁文件。
+
+**验证边界：** 本批协作修改尚未由维护者 Windows 复验；本机真实 OPC UA 1/1 是修复前已有证据，不能代替显式 profile 改造后的复验。Docker 实际构建/容器互通、Vite+、中文与文档检查均保持待验收。PR #267 继续 Draft，Assignee `adui-dev`；不合并、不连接真实 PLC/DCS、不开放设备写入或生产上行。
+
+### 2026-12-03 · PR #267 A9-03 代码质量门禁通过与 Docker 预检阻塞
+
+**维护者 Windows 实测（提交 `31bc70a3`）：**
+
+- Gateway importer 存在；`pnpm install --frozen-lockfile` 通过；`deps:check` 为 15 个清单、56 项 Catalog 依赖；`typecheck:gateway` 通过。
+- `test:opcua:protocol`：1/1 通过；`scripts/docker-opcua-lab.cases.mjs`：6/6 通过。
+- 首次 `vp check` 仅有 16 个文件格式问题，维护者执行 `vp check --fix` 并提交推送 `31bc70a3`；随后重新运行完整增量门禁，Vite+ 637 个文件格式正确、463 个受检文件零警告/Lint/TypeScript 错误，中文文案 492 文件、Markdown 105 份、`git diff --check` 均通过。
+- `pnpm run docker:opcua:lab`、`:status`、`:logs` 均返回相同通用错误。随后 `docker ps -a` 成功列出本机现有容器，输出中未显示 `adui-scada-opcua-lab` 实验容器。没有 Docker Engine/Compose 版本、Context endpoint 或 Runner 具体失败阶段证据；不得推断容器已启动或 OPC UA 容器间通信失败。
+
+**本批修正：**
+
+- Docker Runner 不再把 `DOCKER_CONTEXT`/`DOCKER_CONFIG` 一概视为远程覆盖；按 Docker CLI 优先级解析 Context，允许配置目录参与 Context 查询，但仅接受精确的本机 Docker Desktop Linux 命名管道。显式 `DOCKER_HOST` 只接受相同的两个本机命名管道；远程 TCP/SSH 端点仍拒绝。
+- Context 查询阶段保留 Context 选择和配置目录，剥离直接 Host/TLS 覆盖；实际操作使用已核验的显式 `--host`，移除连接覆盖环境变量，避免二次覆盖端点。
+- 预检与 Compose 各阶段输出固定脱敏诊断，包含失败阶段、退出码和白名单系统错误码，不回显原始 Docker 输出、凭据或配置路径。
+- 新增 Context/Host 选择及诊断脱敏测试；不修改 Compose 网络、容器权限、镜像摘要、资源清理范围或 OPC UA 只读逻辑。
+
+**后续 Windows 验收顺序：**
+
+1. `node --test scripts/docker-opcua-lab.cases.mjs`
+2. `vp check`（不带 `--fix`，零警告/错误）
+3. `pnpm run messages:check`
+4. `pnpm run docs:check`
+5. `pnpm run docker:opcua:lab:status`：先确认 Context 预检阶段及实验项目状态；若无残留资源，再运行 `pnpm run docker:opcua:lab`。
+6. 若 `status` 仍失败，只提供新增的固定阶段诊断；不要清理 `docker ps -a` 中的业务容器，不运行 `down -v`，不删除卷或镜像。
+
+**验证边界：** 本批代码尚未由 Windows 或 Docker Engine 实测。先前的 OPC UA 1/1、Docker 静态 6/6 和 31bc70a3 质量门禁只绑定各自实际提交；本次不宣称 Docker 镜像构建或容器互通通过。PR #267 保持 Draft，Assignee `adui-dev`；不合并、不连接真实 PLC/DCS、不开放设备写入或生产上行。
+
+### 2026-12-03 · PR #267 A9-03 Docker Compose V2/V5 版本兼容修正
+
+**维护者 Windows 实测（HEAD `4ab4caa1`）：**
+
+- Docker Runner Node 专项 10/10；`vp check --fix` 后再次执行普通 `vp check`，637 个文件格式正确、463 个受检文件零警告/Lint/TypeScript 错误；中文文案 492 文件、Markdown 105 份、`git diff --check` 通过。
+- `pnpm run docker:opcua:lab:status` 的明确错误为“Docker Compose 版本检查失败：需要 Docker Compose V2”。旧 Runner 的 `docker compose version` 子进程退出检查已通过，随后硬编码的 v2 文本正则拒绝。维护者没有提供原始版本输出，实际安装版本未确认。
+
+**本批修正：**
+
+- Docker 官方 Compose V5 与 V2 使用相同 `docker compose` CLI 和 Compose Specification，功能等价；官方版本命令支持 `--short`。Runner 改为执行 `docker compose version --short`，仅接受 V2/V5 的有效 SemVer 主版本。
+- 新增版本测试，覆盖 V2/V5、带/不带 `v`、Desktop 后缀、预发布和构建元数据，并拒绝 V1/V3/V4/V6、缺失及非版本文本。
+- 协作容器 Node.js 22.16.0 对最终版本解析表达式执行独立回归 17/17 通过。首版生成正则曾重复转义，已在维护者验收前通过源码回读发现并修正，记录于 E-206。
+
+**后续 Windows 验收：**
+
+1. `node --test scripts/docker-opcua-lab.cases.mjs`（预计 11/11）。
+2. `vp check`（零警告/错误）、`pnpm run messages:check`、`pnpm run docs:check`、`git diff --check`。
+3. `pnpm run docker:opcua:lab:status`；若预检通过且本实验项目无残留资源，再执行 `pnpm run docker:opcua:lab`。
+
+**验证边界：** 本批修复尚未由维护者 Windows 或真实 Docker Engine 复验；17/17 仅是协作容器的版本解析隔离测试，不代表 Docker 版本查询、Compose 配置、镜像构建或 OPC UA 容器互通通过。不得清理业务容器、卷或网络。PR #267 继续 Draft，Assignee `adui-dev`。
+
+### 2026-12-03 · A9-03 Docker 首轮运行与 18 次采样证据门禁
+
+**维护者 Windows 实测（HEAD `782a2f34`）：** Docker Runner Node 专项 11/11；Vite+ 637 个文件格式正确、463 个受检文件零警告/Lint/TypeScript 错误；中文文案 492 文件、Markdown 105 份、`git diff --check` 通过。Docker Compose 5.8.1、Engine 29.10.1。两个镜像构建、internal 网络/容器启动、模拟器健康、Gateway 真实 OPC UA 连接、退出码 0、实验容器/网络回收成功，未创建持久化卷。
+
+**证据判断：** Gateway 日志实际只有 batchSequence 1/2/3 三批且数据相同；Server 输出 W27，提示固定主机名 `opcua-simulator` 不在证书 SAN。源码调用 `createOpcUaLabGatewayDriver("docker")`，SIMULATION 是实验来源标记，不代表合成驱动。首轮仅证明容器连接和进程回收，不证明 18 次读取、数据帧推进或三种质量覆盖，不能宣告 A9-03 Docker 验收通过。
+
+**本批候选修正：** Docker Server 将固定服务名纳入 `alternateHostname`，初始化后仅检查 Docker endpoint 服务名是否缺失；Gateway 执行 18 次只读 Read、间隔 1100ms，每次四个固定 Tag，共 72 个样本，液位必须覆盖 GOOD/UNCERTAIN/BAD。Gateway 在成功关闭 Session/Client 后输出 PASS 汇总。Docker Runner 在清理前读取 Gateway 日志，核对唯一会话、连续序列、Tag/类型/质量、GOOD/UNCERTAIN 源时间递增、BAD/null 和汇总；失败保留现场，只有证据通过才清理实验容器/网络。
+
+新增 5 项 Node 回归，预期总数 16/16，尚未执行。下一轮 Windows：先运行 `node --test scripts/docker-opcua-lab.cases.mjs`、`pnpm run test:opcua:protocol`、`pnpm run typecheck:gateway`、`vp check`、`pnpm run messages:check`、`pnpm run docs:check`、`git diff --check`；再检查 `docker:opcua:lab:status`，仅在预检通过且无实验残留时运行 `docker:opcua:lab`。核对 18 批/72 样本/三种质量/源时间递增/SAN 无 W27/正常关闭/资源回收/镜像 ID。SecurityPolicy None/匿名不变；SAN 覆盖不等于证书链信任。PR #267 保持 Draft、Assignee `adui-dev`，不连接真实设备、不开放写入或生产上行。
+
+### 2026-12-03 · A9-03 E-209 质量缺口回归与排序警告修正
+
+**维护者 Windows 实测（HEAD `bd87393b`）：** `vp check --fix` 完成格式化但仍有两条 `typescript(require-array-sort-compare)` 警告；Docker Runner Node 测试 15/16，唯一失败为质量缺口测试预期质量覆盖错误、实际得到汇总不一致错误。测试循环每六批包含一次 UNCERTAIN，18 批共有三处；旧测试只修改索引 2，索引 8、14 仍保留 UNCERTAIN。命令链在首项失败后短路，协议、类型、正式 Vite+、中文、文档和 Git 检查均未运行；未执行 Docker。
+
+**本批修正：** 负向测试遍历 18 批并断言完整替换三处 UNCERTAIN；另验证仅替换一处时仍保留质量覆盖、汇总非字符串元素被拒绝。Runner 的字段键及质量集合排序统一使用显式 UTF-16 码元比较器，先验证汇总数组元素均为字符串；Gateway PASS 汇总也使用同一排序规则。修复不放宽采样、质量、源时间或清理门禁。
+
+**待 Windows 复验：** `node --test scripts/docker-opcua-lab.cases.mjs`（仍为 16 项）、`pnpm run test:opcua:protocol`、`pnpm run typecheck:gateway`、`vp check`（零警告/错误）、`pnpm run messages:check`、`pnpm run docs:check`、`git diff --check`。以上通过且 Docker 状态预检无本实验残留后，才执行真实 Docker OPC UA 实验。PR #267 保持 Draft、Assignee `adui-dev`；本轮没有运行或清理 Docker 资源。
+
+### 2026-12-03 · A9-03 Windows Docker OPC UA 最终验收
+
+**代码质量与协议专项（维护者 Windows，PR #267 HEAD `4f23b0ea05eae1766be9b7a02cbf34b67b5974dd`）：**
+
+| 验收项                                      | 实测结果                                 |
+| ------------------------------------------- | ---------------------------------------- |
+| Docker Runner Node 测试                     | 16/16 通过                               |
+| OPC UA Server/Client + Gateway 真实协议专项 | 1/1 通过                                 |
+| Gateway TypeScript                          | `tsc -p apps/gateway/tsconfig.json` 通过 |
+| Vite+ 格式                                  | 637 个文件全部正确                       |
+| Vite+ Lint / TypeScript                     | 463 个受检文件，零警告、零错误           |
+| 中文文案                                    | 492 个自有代码/配置文件通过              |
+| Markdown                                    | 105 份通过                               |
+| `git diff --check`                          | 通过                                     |
+
+维护者先执行 `vp check --fix`，随后正式 `vp check` 无警告/错误。提交 `4f23b0ea` 仅格式化/修复三个既有代码与测试文件（Gateway 实验入口、Docker Runner 测试、Docker Runner）；没有更改依赖或锁文件。
+
+**Docker 实际运行（非生产隔离实验）：**
+
+- Docker Engine：29.10.1；Docker Compose：5.8.1。
+- `docker:opcua:lab:status` 在运行前显示无实验容器/服务残留。
+- Simulator 与 Gateway 两镜像均构建成功；独立 internal 网络和两个容器创建成功，Simulator 健康检查通过。
+- Gateway 通过固定 Docker profile 连接 `opcua-simulator:4840`，真实执行 18 次 OPC UA 只读 Read；每次读取四个固定 Tag，共 72 个样本。
+- 液位 Tag 实际覆盖 GOOD、UNCERTAIN、BAD；未知节点保持 BAD/null；BAD 液位样本值和 SourceTimestamp 均为 null；GOOD/UNCERTAIN SourceTimestamp 严格递增。最终汇总为 `status=PASS`、`readCount=18`、`sampleCount=72`、`levelQualities=["BAD","GOOD","UNCERTAIN"]`。
+- Gateway 与 Simulator 均以退出码 0 正常退出；Runner 在核验日志证据后移除两个容器和 internal 网络，保留两个镜像，不创建持久化卷。
+- Docker profile SAN 启动检查通过；采集日志未出现先前的 W27 服务名 SAN 警告。
+
+**镜像摘要：**
+
+- Simulator：`sha256:ba76d6449070686cc49ce6c040d5ab084b4c158bcbae3cf181d3e99bdff67f7f`
+- Gateway：`sha256:10eee737411ffd5f2fb2e7447eca6f6c1ad1c47609eb8eb0499eab5a40e34cc7`
+
+**结论与边界：** A9-03 本机非生产 OPC UA Docker 端到端实验按证据通过；PR #267 仍保持 Draft，未合并。SecurityPolicy None/匿名仅用于 internal 隔离模拟网络；SAN 覆盖不等于证书链信任或客户端身份认证。未连接真实 PLC/DCS，未开放设备写入、生产机器身份、mTLS 上行、NestJS/数据库接入或现场控制。ADR-0076/0077 保持 Proposed；A9-04 通用运行器与 Modbus TCP/MQTT 后续单独开发验收。

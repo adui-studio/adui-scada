@@ -1,12 +1,7 @@
 import type { GatewayAcquisitionSample } from "../../../packages/core/src/gateway-acquisition.ts";
+import type { ReadonlyGatewayDriver } from "./readonly-driver.ts";
+export type { ReadonlyGatewayDriver } from "./readonly-driver.ts";
 export { createSyntheticGatewayCatalog } from "../../../packages/core/src/gateway-lab-catalog.ts";
-
-/** 只读驱动端口；真实协议实现及超时策略留待后续评审。 */
-export interface ReadonlyGatewayDriver {
-  connect(signal: AbortSignal): Promise<void>;
-  read(signal: AbortSignal): Promise<readonly GatewayAcquisitionSample[]>;
-  close(): Promise<void>;
-}
 
 /** 单次生命周期的确定性合成驱动；不建立任何网络或设备连接。 */
 export class SyntheticGatewayDriver implements ReadonlyGatewayDriver {

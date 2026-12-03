@@ -1,0 +1,63 @@
+# 与正式业务 Compose 完全隔离；无宿主机端口、卷、秘密或 Docker Socket。
+name: adui-scada-opcua-lab
+
+services:
+  opcua-simulator:
+    image: adui-scada-opcua-lab/opcua-simulator:local
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile.opcua-lab
+      target: simulator
+    expose:
+      - "4840"
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m,mode=1777
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 128
+    mem_limit: 512m
+    cpus: "1.0"
+    init: true
+    restart: "no"
+    stop_grace_period: 10s
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - 'const net = require("node:net"); const socket = net.connect(4840, "127.0.0.1"); socket.setTimeout(1000); socket.once("connect", () => { socket.destroy(); process.exit(0); }); socket.once("error", () => process.exit(1)); socket.once("timeout", () => process.exit(1));'
+      interval: 2s
+      timeout: 2s
+      retries: 15
+      start_period: 10s
+    networks:
+      - opcua-lab
+
+  gateway:
+    image: adui-scada-opcua-lab/gateway:local
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile.opcua-lab
+      target: gateway
+    depends_on:
+      opcua-simulator:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m,mode=1777
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 128
+    mem_limit: 512m
+    cpus: "1.0"
+    init: true
+    restart: "no"
+    stop_grace_period: 10s
+    networks:
+      - opcua-lab
+
+networks:
+  opcua-lab:
+    driver: bridge
+    internal: true
