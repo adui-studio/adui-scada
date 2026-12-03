@@ -1742,6 +1742,14 @@ Windows 首轮实际通过 Gateway 80/82（另 2 项跳过）、Gateway 类型�
 
 最新 Windows 工作区通过 Gateway 80/82（另 2 项跳过）、Gateway TypeScript、Vite+ 643 格式/469 受检零警告错误、Markdown 105 份及 Git 差异检查；E-210 的 no-new-array 警告关闭。Docker 18 次读取/72 样本的运行证据来自此前提交，本轮未在 5909d499 重跑 Docker。
 
-## 2026-12-03 · A9-05 Modbus TCP 依赖与协议设计
+## 2026-12-03 · A9-05 Modbus TCP 只读适配器候选实现
 
-A9-05 依照 [ADR-0078](adr/0078-modbus-tcp-readonly-adapter-poc.md) 采用固定 modbus-serial@8.0.25，目标仅为 Modbus TCP FC01-04 读取；Unit ID、profile、地址和缩放固定，质量由独立实验寄存器映射，sourceTimestamp=null。当前只有依赖 Catalog/Manifest 和 Proposed ADR，锁文件、代码、协议与 Docker 验收待后续完成。
+新增 apps/gateway/src/drivers/modbus/，包含固定地址/Tag 映射与本地实验 TagDefinitionCatalog。静态 Registry 仅接受 { protocol: "modbus", profile: "local" | "docker" }，其余 Host、端口、Unit ID、地址、凭据和附加字段均拒绝。Driver 私有持有 modbus-serial@8.0.25 Client，连接目标固定为 127.0.0.1:1502 或 modbus-simulator:1502，Unit ID=1。
+
+Driver 顺序读取 FC01 Coil 0、FC02 Discrete Input 0、FC03 Holding Register 0–1、FC04 Input Register 0。该版本客户端把一个位响应展开为 8 个布尔值，Driver 校验首位和其余填充位；寄存器必须精确匹配数量并符合 UInt16。液位寄存器 0 按 0.1 缩放，原始范围 0–1000；质量寄存器 1 的 0/1/2 映射 GOOD/UNCERTAIN/BAD，BAD 输出 null。压力寄存器按 0.01 缩放，原始范围 0–10000。所有样本 sourceTimestamp 固定 null；四次读取全部完成后才返回完整样本，不把部分数据交给 Core。
+
+新增 apps/modbus-simulator，使用固定 Unit ID 和端口运行独立 ServerTCP。FC05/06/15/16 通过 setter callback 显式返回异常码 01；FC22/23 和其他未授权功能码使用固定版本 ServerTCP 默认非法功能码响应；未映射地址返回异常码 02。ServerTCP 对错误 Unit ID 直接忽略报文，因此客户端超时是本库实际行为，不伪造异常响应。
+
+新增本机真实协议测试覆盖 FC01–FC04、写入功能码拒绝、非法地址、状态不变、错误 Unit ID、质量码、取消与重新创建驱动。Docker 独立 Compose 只运行模拟器和一次性 Gateway，Gateway 固定执行 18 批、1100ms 间隔、72 个样本；证据检查通过后才清理容器及网络。
+
+本节描述的是候选源码与验收门禁，不是已通过的测试结果。Windows 锁文件重生、frozen install、真实 TCP、Vite+、中文/文档及 Docker internal 实验仍待维护者执行。ADR-0078 保持 Proposed；不修改 Core、Runtime、工程 Schema、NestJS、数据库或平台可信上行。

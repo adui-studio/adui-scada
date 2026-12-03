@@ -19,7 +19,7 @@ Modbus TCP 本身不定义统一的 Tag 名称、工程地址映射、采样质�
 
 本阶段只调用 TCP API，不启用 RTU/串口能力。库同时提供写操作 API，因此 Gateway 适配器必须封装为只读驱动，不向外暴露客户端实例或任何写函数；模拟器必须显式为写功能码返回 Modbus Illegal Function 异常，不能仅省略写处理器而让请求悬挂。
 
-依赖 Catalog 与两个工作区 Manifest 已添加；pnpm-lock.yaml 尚未生成，必须由维护者在最新分支使用仓库固定 pnpm 正式生成，不得手工编辑锁文件。锁文件生成、冻结安装、供应链和 Catalog 检查通过前，不能宣称依赖接入完成。
+根 Catalog、Gateway 与独立模拟器 Manifest 已声明 modbus-serial@8.0.25；当前分支的 pnpm-lock.yaml 已包含两个 importer 和该版本解析，但仍包含其 optional serialport@13 原生依赖图。A9-05 仅使用 TCP，因此在根 pnpm-workspace.yaml 增加针对 modbus-serial@8.0.25 的 serialport optional override，并移除不再需要的原生构建许可。该覆盖改变依赖图，必须由维护者使用 pnpm 12.23.0 重新生成锁文件；禁止手工编辑 pnpm-lock.yaml。
 
 ### 固定连接配置
 
@@ -39,7 +39,7 @@ Modbus TCP 本身不定义统一的 Tag 名称、工程地址映射、采样质�
 | FC03   | Holding Register |    1 | 液位质量            | 模拟器专用映射：0 GOOD、1 UNCERTAIN、2 BAD |
 | FC04   | Input Register   |    0 | lab.modbus.pressure | UInt16，按 0.01 缩放为压力值               |
 
-所有地址、数量、类型、比例和范围均为代码固定白名单，不从用户配置或网络报文扩展。未映射地址返回 Illegal Data Address。未知质量码、越界值、错误响应长度和错误数据类型必须拒绝，不允许静默转换。
+所有地址、数量、类型、比例和范围均为代码固定白名单，不从用户配置或网络报文扩展。PoC 数值边界固定为液位原始值 0–1000（0–100%）和压力原始值 0–10000（0–100 bar）；这是本项目实验映射，不是 Modbus 标准量程。未映射地址返回 Illegal Data Address。未知质量码、越界值、错误响应长度和错误数据类型必须拒绝，不允许静默转换。modbus-serial 客户端将单个 Coil/Discrete Input 响应展开为 8 个布尔值；Driver 只接受首位有效且其余 7 个填充位均为 false 的响应。
 
 ### 采集契约映射
 
@@ -49,9 +49,19 @@ Modbus TCP 本身不定义统一的 Tag 名称、工程地址映射、采样质�
 - Modbus 标准报文不提供本实验使用的统一源时间戳，所有 Modbus 样本 sourceTimestamp 固定为 null。平台接收时间和批次序列由既有 Gateway Runner/平台接收层生成。
 - 18 次只读读取、每次 1100ms、四个 Tag，共 72 个样本；液位必须实际覆盖 GOOD/UNCERTAIN/BAD。
 
+## 当前实现候选（尚未完成 Windows 验收）
+
+- apps/gateway/src/drivers/modbus/：固定 Unit ID、固定 local/docker 端点、FC01–FC04 顺序读取；只有四个区域全部通过响应长度、类型、质量和量程校验后才返回完整四项样本。
+- apps/gateway/src/adapter-registry.ts：仅新增 { protocol: "modbus", profile: "local" | "docker" }，仍拒绝额外 Host、端口、Unit ID、getter 和未知字段。
+- apps/modbus-simulator/：独立 ServerTCP 模拟器。FC05/06/15/16 通过显式回调返回异常码 01；FC22/23 由固定版本 ServerTCP 的默认非法功能码分支返回异常码 01。所有写请求不得改变模拟寄存器状态。
+- 固定版本 ServerTCP 对不匹配 Unit ID 的请求直接忽略，不发送异常响应；真实客户端表现为 ETIMEDOUT。验收按该上游实现契约检查，不误报为异常码 02。
+- scripts/docker-modbus-lab.mjs：复用 OPC UA 实验的本机 Docker Desktop 连接白名单；只在独立 internal 网络启动模拟器和一次性 Gateway，证据通过后才清理容器与网络。
+
+上述源码、Node 协议用例及 Docker 静态门禁属于候选实现；当前没有 Windows Vite+、冻结安装、真实 Docker 或现场设备验收结果。ADR 状态继续保持 Proposed。
+
 ## 安全边界
 
-Gateway 仅允许 FC01、FC02、FC03、FC04。拒绝 FC05、FC06、FC15、FC16、FC22、FC23 及其他未列入白名单的功能码。FC23 虽然同时含读字段，但包含写寄存器操作，必须拒绝。
+Gateway 仅允许 FC01、FC02、FC03、FC04。拒绝 FC05、FC06、FC15、FC16、FC22、FC23 及其他未列入白名单的功能码。FC05/06/15/16 必须为 ServerTCP 向量提供显式拒绝回调，否则该版本部分处理分支不会发送响应；FC22/23 由 ServerTCP 默认非法功能码分支拒绝。FC23 虽然同时含读字段，但包含写寄存器操作，必须拒绝。
 
 独立模拟器对 FC05/06/15/16/22/23 返回异常码 01（Illegal Function），并验证所有寄存器/线圈状态未变化。对非法地址返回异常码 02。不能只通过静态检查“没有 write 调用”来替代真实协议负向测试。
 
@@ -59,10 +69,10 @@ Gateway 仅允许 FC01、FC02、FC03、FC04。拒绝 FC05、FC06、FC15、FC16�
 
 ## 验收门禁
 
-1. pnpm-lock.yaml 由维护者使用 pnpm 12.23.0 正式生成；冻结安装、deps:check 通过。
+1. 应用 serialport optional override 后，由维护者使用 pnpm 12.23.0 重新生成 pnpm-lock.yaml；确认两个 importer 保留 modbus-serial@8.0.25、serialport 原生依赖图被移除；冻结安装、deps:check 通过。
 2. Modbus fixture、Gateway Driver 和独立 ServerTCP 本机真实回环测试通过。
 3. 逐项验证 FC01-04 读取、Unit ID、地址边界、数据类型、比例、质量映射、sourceTimestamp=null。
-4. 逐项验证 FC05/06/15/16/22/23 以异常码 01 拒绝且状态不变；非法地址异常码 02。
+4. 逐项验证 FC05/06/15/16/22/23 及其他未授权功能码以异常码 01 拒绝且状态不变；非法地址异常码 02；错误 Unit ID 按 ServerTCP 行为无响应并触发客户端超时。
 5. 验证取消、超时、重连、关闭、资源回收和完整快照/连续增量。
 6. Docker 双容器 internal 网络运行，Runner 在清理前核验 18 批/72 样本和 PASS 汇总；成功后才回收容器及网络，失败保留现场。
 7. Windows Gateway 测试、Gateway TypeScript、Vite+ 零警告、中文、文档及差异检查通过。
