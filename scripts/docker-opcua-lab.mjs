@@ -15,14 +15,28 @@ const COMPOSE_ARGS = Object.freeze([
   "deploy/docker/compose.opcua-lab.yaml",
 ]);
 const CLEANUP_CONFIRMATION = "--confirm-cleanup-opcua-lab";
-const FORBIDDEN_DOCKER_ENV = new Set([
+const LOCAL_DOCKER_ENDPOINTS = Object.freeze([
+  "npipe:////./pipe/dockerDesktopLinuxEngine",
+  "npipe:////./pipe/docker_engine",
+]);
+const DOCKER_CONTEXT_LOOKUP_BLOCKED_ENV = new Set([
   "DOCKER_HOST",
-  "DOCKER_CONTEXT",
-  "DOCKER_CONFIG",
   "DOCKER_TLS",
   "DOCKER_TLS_VERIFY",
   "DOCKER_CERT_PATH",
 ]);
+const DOCKER_CONNECTION_BLOCKED_ENV = new Set([
+  ...DOCKER_CONTEXT_LOOKUP_BLOCKED_ENV,
+  "DOCKER_CONTEXT",
+]);
+const SAFE_DOCKER_ERROR_CODE = /^[A-Z0-9_]{1,40}$/u;
+
+class DockerLabError extends Error {
+  constructor(message) {
+    super(message);
+    this.name = "DockerLabError";
+  }
+}
 
 export function parseCommand(args) {
   const [command, ...rest] = args;
@@ -39,10 +53,49 @@ export function parseCommand(args) {
   return command;
 }
 
-function docker(args, showOutput = false, timeout = 30000) {
-  const env = Object.fromEntries(
-    Object.entries(process.env).filter(([key]) => !/^(SCADA_|COMPOSE_|DOCKER_)/u.test(key)),
+/** 按 Docker CLI 优先级解析连接选择，不在此处连接 Docker Engine。 */
+export function resolveDockerConnectionSelection(env) {
+  const contextName = typeof env.DOCKER_CONTEXT === "string" ? env.DOCKER_CONTEXT.trim() : "";
+  if (contextName) {
+    if (!/^[a-zA-Z0-9_.-]+$/u.test(contextName)) {
+      throw new TypeError("Docker Context 名称无效");
+    }
+    return Object.freeze({ kind: "context", contextName });
+  }
+
+  const host = typeof env.DOCKER_HOST === "string" ? env.DOCKER_HOST.trim() : "";
+  if (host) {
+    if (!isLocalDockerEndpoint(host)) {
+      throw new TypeError("DOCKER_HOST 仅允许本机 Docker Desktop Linux 命名管道");
+    }
+    return Object.freeze({ kind: "host", endpoint: host });
+  }
+
+  return Object.freeze({ kind: "default-context" });
+}
+
+export function isLocalDockerEndpoint(endpoint) {
+  return LOCAL_DOCKER_ENDPOINTS.includes(endpoint);
+}
+
+/** 只输出固定阶段、退出码和系统错误码，不输出原始 stderr/stdout。 */
+export function dockerCommandFailureMessage(stage, result) {
+  const status = Number.isInteger(result.status) ? String(result.status) : "未取得";
+  const errorCode =
+    typeof result.error?.code === "string" && SAFE_DOCKER_ERROR_CODE.test(result.error.code)
+      ? result.error.code
+      : "";
+  return (
+    "Docker " +
+    stage +
+    "失败（退出码 " +
+    status +
+    (errorCode ? "；系统错误 " + errorCode : "") +
+    "）"
   );
+}
+
+function spawnDocker(args, env, showOutput, timeout) {
   const result = spawnSync("docker", args, {
     cwd: ROOT,
     shell: false,
@@ -60,50 +113,86 @@ function docker(args, showOutput = false, timeout = 30000) {
   };
 }
 
-function checked(run, args, showOutput = false, timeout = 30000) {
+/** 只用于读取 Docker CLI 当前 Context；保留 DOCKER_CONTEXT/DOCKER_CONFIG 选择。 */
+function dockerContext(args, showOutput = false, timeout = 30000) {
+  const env = Object.fromEntries(
+    Object.entries(process.env).filter(
+      ([key]) => !/^(SCADA_|COMPOSE_)/u.test(key) && !DOCKER_CONTEXT_LOOKUP_BLOCKED_ENV.has(key),
+    ),
+  );
+  return spawnDocker(args, env, showOutput, timeout);
+}
+
+/** 实际操作始终使用已核验的 --host，剥离所有连接覆盖变量。 */
+function docker(args, showOutput = false, timeout = 30000) {
+  const env = Object.fromEntries(
+    Object.entries(process.env).filter(
+      ([key]) => !/^(SCADA_|COMPOSE_)/u.test(key) && !DOCKER_CONNECTION_BLOCKED_ENV.has(key),
+    ),
+  );
+  return spawnDocker(args, env, showOutput, timeout);
+}
+
+function checked(run, args, stage, showOutput = false, timeout = 30000) {
   const result = run(args, showOutput, timeout);
-  if (result.status !== 0) throw new Error("Docker OPC UA 实验命令执行失败");
+  if (result.status !== 0) {
+    throw new DockerLabError(dockerCommandFailureMessage(stage, result));
+  }
   return result.stdout.trim();
 }
 
-/** 只允许 Windows 本机 Docker Desktop Linux 引擎，不接受远程上下文覆盖。 */
+/** 只允许 Windows 本机 Docker Desktop Linux 引擎，最终以命名管道端点为准。 */
 function requireLocalDocker() {
   if (process.platform !== "win32") {
-    throw new Error("OPC UA Docker 实验仅允许 Windows 本机 Docker Desktop");
+    throw new DockerLabError("平台预检失败：OPC UA Docker 实验仅允许 Windows 本机 Docker Desktop");
   }
-  for (const [key, value] of Object.entries(process.env)) {
-    if (FORBIDDEN_DOCKER_ENV.has(key) && value) {
-      throw new Error("检测到 Docker 连接覆盖变量，已拒绝执行");
+
+  let selection;
+  try {
+    selection = resolveDockerConnectionSelection(process.env);
+  } catch (error) {
+    throw new DockerLabError(error instanceof Error ? error.message : "Docker 连接选择无效");
+  }
+
+  let endpoint;
+  if (selection.kind === "host") {
+    endpoint = selection.endpoint;
+  } else {
+    const contextName =
+      selection.kind === "context"
+        ? selection.contextName
+        : checked(dockerContext, ["context", "show"], "Context 选择查询");
+    if (!/^[a-zA-Z0-9_.-]+$/u.test(contextName)) {
+      throw new DockerLabError("Docker Context 名称无效");
     }
+    endpoint = checked(
+      dockerContext,
+      ["context", "inspect", contextName, "--format", "{{.Endpoints.docker.Host}}"],
+      "Context 端点查询",
+    );
   }
-  const context = checked(docker, ["context", "show"]);
-  if (!/^[a-zA-Z0-9_.-]+$/u.test(context)) {
-    throw new Error("Docker 上下文名称无效");
+
+  if (!isLocalDockerEndpoint(endpoint)) {
+    throw new DockerLabError(
+      "Docker 连接预检失败：当前连接不是允许的 Windows 本机 Docker Desktop Linux 命名管道",
+    );
   }
-  const endpoint = checked(docker, [
-    "context",
-    "inspect",
-    context,
-    "--format",
-    "{{.Endpoints.docker.Host}}",
-  ]);
-  if (
-    !["npipe:////./pipe/dockerDesktopLinuxEngine", "npipe:////./pipe/docker_engine"].includes(
-      endpoint,
-    )
-  ) {
-    throw new Error("仅允许 Windows 本机 Docker Desktop Linux 引擎");
-  }
+
   const run = (args, showOutput, timeout) =>
     docker(["--host", endpoint, ...args], showOutput, timeout);
-  if (checked(run, ["info", "--format", "{{.OSType}}"]) !== "linux") {
-    throw new Error("Docker 必须使用 Linux 容器引擎");
+
+  if (checked(run, ["info", "--format", "{{.OSType}}"], "Docker 引擎类型查询") !== "linux") {
+    throw new DockerLabError("Docker 引擎检查失败：必须使用 Linux 容器引擎");
   }
-  const composeVersion = checked(run, ["compose", "version"]);
+  const composeVersion = checked(run, ["compose", "version"], "Docker Compose 版本查询");
   if (!/\bDocker Compose version v?2\./u.test(composeVersion)) {
-    throw new Error("需要 Docker Compose V2");
+    throw new DockerLabError("Docker Compose 版本检查失败：需要 Docker Compose V2");
   }
-  const engineVersion = checked(run, ["version", "--format", "{{.Server.Version}}"]);
+  const engineVersion = checked(
+    run,
+    ["version", "--format", "{{.Server.Version}}"],
+    "Docker Engine 版本查询",
+  );
   return Object.freeze({ run, composeVersion, engineVersion });
 }
 
@@ -114,9 +203,9 @@ function compose(args) {
 function residualResources(run) {
   const label = "label=com.docker.compose.project=" + PROJECT;
   return {
-    containers: checked(run, compose(["ps", "--all", "--quiet"])),
-    networks: checked(run, ["network", "ls", "--quiet", "--filter", label]),
-    volumes: checked(run, ["volume", "ls", "--quiet", "--filter", label]),
+    containers: checked(run, compose(["ps", "--all", "--quiet"]), "实验容器残留检查"),
+    networks: checked(run, ["network", "ls", "--quiet", "--filter", label], "实验网络残留检查"),
+    volumes: checked(run, ["volume", "ls", "--quiet", "--filter", label], "实验卷残留检查"),
   };
 }
 
@@ -125,16 +214,16 @@ function hasResources(resources) {
 }
 
 function imageId(run, image) {
-  return checked(run, ["image", "inspect", "--format", "{{.Id}}", image]);
+  return checked(run, ["image", "inspect", "--format", "{{.Id}}", image], "本地镜像 ID 查询");
 }
 
 async function runLab() {
   const { run, composeVersion, engineVersion } = requireLocalDocker();
   const existing = residualResources(run);
   if (hasResources(existing)) {
-    throw new Error("隔离 OPC UA 实验项目仍有资源，请先查看状态与日志");
+    throw new DockerLabError("隔离 OPC UA 实验项目仍有资源，请先查看状态与日志");
   }
-  checked(run, compose(["config", "--quiet"]));
+  checked(run, compose(["config", "--quiet"]), "Compose 配置校验");
   const result = run(
     compose(["up", "--build", "--abort-on-container-exit", "--exit-code-from", "gateway"]),
     true,
@@ -142,7 +231,10 @@ async function runLab() {
   );
   if (result.status !== 0) {
     process.stderr.write(
-      "OPC UA Docker 实验未通过，保留隔离容器现场；可查看 docker:opcua:lab:logs，确认后再清理。\n",
+      "OPC UA Docker 实验未通过，保留隔离容器现场；可查看 docker:opcua:lab:logs，" +
+        "确认后再清理。" +
+        dockerCommandFailureMessage("Compose 启动", result) +
+        "。\n",
     );
     process.exitCode = result.status ?? 1;
     return;
@@ -150,9 +242,9 @@ async function runLab() {
 
   const simulatorImage = imageId(run, "adui-scada-opcua-lab/opcua-simulator:local");
   const gatewayImage = imageId(run, "adui-scada-opcua-lab/gateway:local");
-  checked(run, compose(["down", "--remove-orphans"]), true, 60000);
+  checked(run, compose(["down", "--remove-orphans"]), "实验容器与网络清理", true, 60000);
   if (hasResources(residualResources(run))) {
-    throw new Error("OPC UA 实验通过但容器或网络未完全清理");
+    throw new DockerLabError("OPC UA 实验通过但容器或网络未完全清理");
   }
   process.stdout.write(
     "OPC UA Docker 实验通过；Engine " +
@@ -169,21 +261,23 @@ async function runLab() {
 
 function showStatus() {
   const { run } = requireLocalDocker();
-  const output = checked(run, compose(["ps", "--all"]));
+  const output = checked(run, compose(["ps", "--all"]), "实验容器状态读取");
   if (output) process.stdout.write(output + "\n");
   else process.stdout.write("OPC UA 隔离实验当前没有容器。\n");
 }
 
 function showLogs() {
   const { run } = requireLocalDocker();
-  checked(run, compose(["logs", "--no-color", "--timestamps"]), true);
+  checked(run, compose(["logs", "--no-color", "--timestamps"]), "实验日志读取", true);
 }
 
 function cleanupLab() {
   const { run } = requireLocalDocker();
-  checked(run, compose(["down", "--remove-orphans"]), true, 60000);
+  checked(run, compose(["down", "--remove-orphans"]), "实验容器与网络清理", true, 60000);
   const remaining = residualResources(run);
-  if (hasResources(remaining)) throw new Error("OPC UA 隔离实验资源仍未清理");
+  if (hasResources(remaining)) {
+    throw new DockerLabError("OPC UA 隔离实验资源仍未清理");
+  }
   process.stdout.write("OPC UA 隔离实验容器与网络已清理，未删除镜像或持久化卷。\n");
 }
 
@@ -198,8 +292,12 @@ async function main() {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
     await main();
-  } catch {
-    process.stderr.write("OPC UA Docker 实验未执行或未完成，请检查本机 Docker Desktop 状态。\n");
+  } catch (error) {
+    if (error instanceof DockerLabError) {
+      process.stderr.write(error.message + "\n");
+    } else {
+      process.stderr.write("OPC UA Docker 实验未执行或未完成，请检查本机 Docker Desktop 状态。\n");
+    }
     process.exitCode = 1;
   }
 }
