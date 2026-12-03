@@ -6337,3 +6337,11 @@ A9-03 候选新增固定端点/NodeId 只读 Gateway Adapter、共享采集会�
 **本批候选修正：** Docker Server 将固定服务名纳入 `alternateHostname`，初始化后仅检查 Docker endpoint 服务名是否缺失；Gateway 执行 18 次只读 Read、间隔 1100ms，每次四个固定 Tag，共 72 个样本，液位必须覆盖 GOOD/UNCERTAIN/BAD。Gateway 在成功关闭 Session/Client 后输出 PASS 汇总。Docker Runner 在清理前读取 Gateway 日志，核对唯一会话、连续序列、Tag/类型/质量、GOOD/UNCERTAIN 源时间递增、BAD/null 和汇总；失败保留现场，只有证据通过才清理实验容器/网络。
 
 新增 5 项 Node 回归，预期总数 16/16，尚未执行。下一轮 Windows：先运行 `node --test scripts/docker-opcua-lab.cases.mjs`、`pnpm run test:opcua:protocol`、`pnpm run typecheck:gateway`、`vp check`、`pnpm run messages:check`、`pnpm run docs:check`、`git diff --check`；再检查 `docker:opcua:lab:status`，仅在预检通过且无实验残留时运行 `docker:opcua:lab`。核对 18 批/72 样本/三种质量/源时间递增/SAN 无 W27/正常关闭/资源回收/镜像 ID。SecurityPolicy None/匿名不变；SAN 覆盖不等于证书链信任。PR #267 保持 Draft、Assignee `adui-dev`，不连接真实设备、不开放写入或生产上行。
+
+### 2026-12-03 · A9-03 E-209 质量缺口回归与排序警告修正
+
+**维护者 Windows 实测（HEAD `bd87393b`）：** `vp check --fix` 完成格式化但仍有两条 `typescript(require-array-sort-compare)` 警告；Docker Runner Node 测试 15/16，唯一失败为质量缺口测试预期质量覆盖错误、实际得到汇总不一致错误。测试循环每六批包含一次 UNCERTAIN，18 批共有三处；旧测试只修改索引 2，索引 8、14 仍保留 UNCERTAIN。命令链在首项失败后短路，协议、类型、正式 Vite+、中文、文档和 Git 检查均未运行；未执行 Docker。
+
+**本批修正：** 负向测试遍历 18 批并断言完整替换三处 UNCERTAIN；另验证仅替换一处时仍保留质量覆盖、汇总非字符串元素被拒绝。Runner 的字段键及质量集合排序统一使用显式 UTF-16 码元比较器，先验证汇总数组元素均为字符串；Gateway PASS 汇总也使用同一排序规则。修复不放宽采样、质量、源时间或清理门禁。
+
+**待 Windows 复验：** `node --test scripts/docker-opcua-lab.cases.mjs`（仍为 16 项）、`pnpm run test:opcua:protocol`、`pnpm run typecheck:gateway`、`vp check`（零警告/错误）、`pnpm run messages:check`、`pnpm run docs:check`、`git diff --check`。以上通过且 Docker 状态预检无本实验残留后，才执行真实 Docker OPC UA 实验。PR #267 保持 Draft、Assignee `adui-dev`；本轮没有运行或清理 Docker 资源。

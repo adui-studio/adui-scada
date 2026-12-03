@@ -285,10 +285,30 @@ void test("Docker Gateway 必须执行 18 次 OPC UA 只读读取并覆盖三种
 void test("Docker Gateway 证据核验拒绝缺失批次、质量缺口和伪造 BAD 值", () => {
   const missing = createGatewayEvidenceRecords(); missing.splice(4, 1);
   assert.throws(() => validateGatewayEvidence(serializeGatewayEvidence(missing)), /18 次 OPC UA 只读读取/u);
+
+  const partialUncertain = createGatewayEvidenceRecords();
+  partialUncertain[2].batch.samples[0].quality = "GOOD";
+  assert.deepEqual(validateGatewayEvidence(serializeGatewayEvidence(partialUncertain)), {
+    readCount: 18, sampleCount: 72, levelQualities: ["BAD", "GOOD", "UNCERTAIN"],
+  });
+
   const noUncertain = createGatewayEvidenceRecords();
-  noUncertain[2].batch.samples[0].quality = "GOOD";
+  let replacedUncertainCount = 0;
+  for (const record of noUncertain.slice(0, 18)) {
+    const levelSample = record.batch.samples[0];
+    if (levelSample.quality === "UNCERTAIN") {
+      levelSample.quality = "GOOD";
+      replacedUncertainCount += 1;
+    }
+  }
+  assert.equal(replacedUncertainCount, 3);
   noUncertain[18].verification.levelQualities = ["BAD", "GOOD"];
   assert.throws(() => validateGatewayEvidence(serializeGatewayEvidence(noUncertain)), /未覆盖 GOOD、UNCERTAIN、BAD/u);
+
+  const invalidSummaryQuality = createGatewayEvidenceRecords();
+  invalidSummaryQuality[18].verification.levelQualities = ["BAD", "GOOD", 1];
+  assert.throws(() => validateGatewayEvidence(serializeGatewayEvidence(invalidSummaryQuality)), /汇总证据与实际采样记录不一致/u);
+
   const badValue = createGatewayEvidenceRecords(); badValue[3].batch.samples[0].value = 46;
   assert.throws(() => validateGatewayEvidence(serializeGatewayEvidence(badValue)), /BAD 样本必须使用 null 值/u);
 });

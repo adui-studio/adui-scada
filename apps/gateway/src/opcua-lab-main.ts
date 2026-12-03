@@ -11,6 +11,13 @@ const SAMPLE_INTERVAL_MS = 1100;
 const REQUIRED_LEVEL_QUALITIES = Object.freeze(["GOOD", "UNCERTAIN", "BAD"]);
 const SESSION_ID = "opcua-" + randomUUID();
 
+/** 按 UTF-16 码元顺序比较字符串，保持默认字典序。 */
+function compareStringCodeUnits(left: string, right: string): number {
+  if (left < right) return -1;
+  if (left > right) return 1;
+  return 0;
+}
+
 async function writeRecord(record: unknown): Promise<void> {
   const line = Buffer.from(JSON.stringify(record) + "\n", "utf8");
   await new Promise<void>((resolve, reject) => write(1, line, (error) => error ? reject(error) : resolve()));
@@ -53,7 +60,7 @@ try {
   if (controller.signal.aborted) throw new Error("OPC UA Docker 实验已取消");
   if (sampleCount !== BATCH_COUNT * mappedTagIds.length) throw new Error("OPC UA Docker 实验采样总数不符合固定契约");
   if (REQUIRED_LEVEL_QUALITIES.some((quality) => !levelQualities.has(quality))) throw new Error("OPC UA 液位样本未覆盖 GOOD、UNCERTAIN、BAD 三种质量");
-  verification = { readCount: BATCH_COUNT, sampleCount, levelQualities: [...levelQualities].sort() };
+  verification = { readCount: BATCH_COUNT, sampleCount, levelQualities: [...levelQualities].sort(compareStringCodeUnits) };
 } catch {
   failed = true;
   process.stderr.write("OPC UA Docker 实验 Gateway 采集或证据校验失败。\n");

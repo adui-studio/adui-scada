@@ -1912,3 +1912,11 @@
 - **最小修复**：Docker profile 增加 `alternateHostname: ["opcua-simulator"]`，初始化后检查 `checkCertificateSAN()` 是否仍返回该服务名；若缺失则停止 Server 启动。local profile 不改变回环绑定与既有本机协议测试。
 - **防复发**：OPC UA endpoint URL 的主机名必须与服务端证书 SAN 对齐；容器服务名、广告端点和证书 SAN 应作为同一固定配置审查。
 - **验证边界**：SAN 覆盖检查只证明主机名条目存在，不证明客户端信任链、客户端证书认证或生产安全。修复后的 Docker 启动和日志仍待 Windows 实测。
+
+### E-209 · OPC UA 质量缺口测试只修改循环中的一个样本，且字符串排序缺少比较器（PR #267）
+
+- **维护者 Windows 实测（HEAD `bd87393b`）**：执行 `vp check --fix` 后格式化完成，但仍报告两条 `typescript(require-array-sort-compare)` 警告，分别位于 `scripts/docker-opcua-lab.mjs` 的实际质量集合与汇总质量集合排序。随后执行 `node --test scripts/docker-opcua-lab.cases.mjs`，16 项中 15 项通过、1 项失败；失败断言期望“液位样本未覆盖 GOOD、UNCERTAIN、BAD”，实际收到“Gateway 汇总证据与实际采样记录不一致”。PowerShell 在首项失败后抛出异常，后续 OPC UA 协议、Gateway 类型、正式 Vite+、中文、文档和 Git 检查均未执行。
+- **根因**：测试夹具每六批循环一次，液位质量序列为 GOOD、GOOD、UNCERTAIN、BAD、GOOD、GOOD；18 批中第 3、9、15 批（数组索引 2、8、14）均为 UNCERTAIN。失败测试只把索引 2 改为 GOOD，却把汇总质量数组改为不含 UNCERTAIN 的两项。其余两批仍真实包含 UNCERTAIN，因此生产验证器正确通过质量覆盖检查，并在后续汇总一致性检查处拒绝；错误在测试夹具未完整移除循环质量，不在已证明的生产采集逻辑。
+- **最小修复**：测试先证明只替换一个 UNCERTAIN 样本时其余样本仍能通过；负向夹具随后遍历全部 18 批，将每一个 UNCERTAIN 液位样本改为 GOOD，并断言恰好替换 3 个，再验证质量覆盖门禁拒绝。增加汇总质量包含非字符串元素的拒绝断言。Runner 和 Gateway 对字符串集合/字段统一使用显式 UTF-16 码元比较器，保持 JavaScript 默认字典序；Runner 先验证汇总质量数组元素均为字符串，再排序比较，不通过隐式类型转换接受非法值。
+- **防复发**：循环型协议夹具修改某种周期状态时，必须遍历完整采样窗口并断言实际修改数量；仅修改第一次出现不能证明状态已从完整窗口移除。测试应分别覆盖“部分替换仍保留状态”和“全部替换后状态缺失”。字符串集合、对象字段键排序使用显式比较器，且对外部/JSON 数组先验证元素类型。
+- **验证边界**：上述 15/16 和两条 Vite+ 警告是修复前 Windows 证据。当前补丁新增完整周期替换、部分替换正向回归、非法汇总元素拒绝及排序修复；尚未在 Windows 重新运行 16 项 Node 测试、OPC UA 真实协议、Gateway 类型检查、Vite+ 零警告、中文、文档或 Git 差异检查。没有运行 Docker，也没有创建或清理任何容器、网络或卷。PR #267 保持 Draft、Assignee `adui-dev`，不连接真实 PLC/DCS、不开放设备写入或生产上行。

@@ -97,3 +97,9 @@ Skills 位于仓库根目录 `.agents/skills/`，索引见 [SKILLS](docs/SKILLS.
 ## 2026-12-03 · A9-03 Docker 首轮实测后的修正状态
 
 Windows 首轮 Docker Engine 29.10.1 / Compose 5.8.1 已实际构建并启动 OPC UA Simulator/Gateway，真实 OPC UA 连接、Gateway 退出和本实验容器/网络回收成功；但首轮仅读取三次且样本重复，未证明 18 次采样及三种质量覆盖，并出现服务名证书 SAN 警告。提交 `98f1a8d3` 已增加固定服务名 SAN 与启动检查；当前 PR HEAD `5d78557a` 再增加 18 次/1100ms 只读采样、72 个样本、源时间递增及 Docker 日志证据门禁。新增代码/测试尚未由 Windows 复验，不能关闭 A9-03。PR #267 保持 Draft、Assignee `adui-dev`；不连接真实 PLC/DCS、不开放设备写入或生产上行。
+
+## 2026-12-03 · A9-03 E-209 质量缺口回归修正
+
+维护者 Windows 在 PR #267 的 HEAD `bd87393b` 实测 Docker Runner Node 专项 15/16；失败用例只修改 18 批周期样本中的一处 UNCERTAIN，另外两处仍保留，故验证器实际报告汇总不一致，而不是测试期望的质量覆盖缺失。同次 `vp check --fix` 格式化完成但仍有两条字符串排序比较器警告。
+
+当前候选已修正为遍历全部 18 批并断言替换 3 处 UNCERTAIN，增加部分替换正向回归和汇总非字符串质量拒绝；Runner/Gateway 排序使用显式 UTF-16 码元比较器，Runner 先验证汇总数组元素类型。新增修改尚待 Windows 复验，未执行 Docker。PR #267 继续 Draft、Assignee `adui-dev`；在 16 项 Node 测试、OPC UA 协议、Gateway 类型、Vite+ 零警告、中文和文档门禁通过前，不进入 Docker 实际运行。

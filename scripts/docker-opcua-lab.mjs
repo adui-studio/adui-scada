@@ -93,6 +93,13 @@ function isCanonicalUtcTimestamp(value) {
   return Number.isFinite(timestamp.getTime()) && timestamp.toISOString() === value;
 }
 
+/** 按 UTF-16 码元顺序比较字符串，保持默认字典序。 */
+function compareStringCodeUnits(left, right) {
+  if (left < right) return -1;
+  if (left > right) return 1;
+  return 0;
+}
+
 /** 严格核对 Gateway 的实际 Docker 日志，不以容器退出码代替协议采样证据。 */
 export function validateGatewayEvidence(output) {
   if (typeof output !== "string") throw new TypeError("Gateway 采样证据必须为文本");
@@ -123,14 +130,14 @@ export function validateGatewayEvidence(output) {
   let sampleCount = 0;
   for (const [index, record] of batches.entries()) {
     const batch = record.batch;
-    if (Object.keys(batch).sort().join("|") !== batchKeys.join("|") || batch.contractVersion !== 1 ||
+    if (Object.keys(batch).sort(compareStringCodeUnits).join("|") !== batchKeys.join("|") || batch.contractVersion !== 1 ||
         batch.sessionId !== sessionId || batch.batchSequence !== index + 1 ||
         batch.kind !== (index === 0 ? "snapshot" : "delta") || !Array.isArray(batch.samples) ||
         batch.samples.length !== EXPECTED_GATEWAY_TAG_IDS.length) {
       throw new DockerLabError("Gateway 采样批次契约不完整或序列异常");
     }
     for (const [sampleIndex, sample] of batch.samples.entries()) {
-      if (!sample || typeof sample !== "object" || Object.keys(sample).sort().join("|") !== sampleKeys.join("|") ||
+      if (!sample || typeof sample !== "object" || Object.keys(sample).sort(compareStringCodeUnits).join("|") !== sampleKeys.join("|") ||
           sample.tagId !== EXPECTED_GATEWAY_TAG_IDS[sampleIndex] || !["GOOD", "UNCERTAIN", "BAD"].includes(sample.quality)) {
         throw new DockerLabError("Gateway 采样 Tag 或质量状态不符合固定白名单");
       }
@@ -154,13 +161,17 @@ export function validateGatewayEvidence(output) {
     }
     sampleCount += batch.samples.length;
   }
-  const observed = [...levelQualities].sort();
+  const observed = [...levelQualities].sort(compareStringCodeUnits);
   if (observed.length !== EXPECTED_LEVEL_QUALITIES.length || observed.some((q, i) => q !== EXPECTED_LEVEL_QUALITIES[i])) {
     throw new DockerLabError("液位样本未覆盖 GOOD、UNCERTAIN、BAD 三种质量");
   }
   const summary = summaries[0].verification;
-  const reported = Array.isArray(summary.levelQualities) ? [...summary.levelQualities].sort() : [];
-  if (Object.keys(summary).sort().join("|") !== summaryKeys.join("|") || summary.status !== "PASS" ||
+  const reported =
+    Array.isArray(summary.levelQualities) &&
+    summary.levelQualities.every((quality) => typeof quality === "string")
+      ? [...summary.levelQualities].sort(compareStringCodeUnits)
+      : [];
+  if (Object.keys(summary).sort(compareStringCodeUnits).join("|") !== summaryKeys.join("|") || summary.status !== "PASS" ||
       summary.readCount !== EXPECTED_GATEWAY_BATCH_COUNT || summary.sampleCount !== sampleCount ||
       sampleCount !== EXPECTED_GATEWAY_BATCH_COUNT * EXPECTED_GATEWAY_TAG_IDS.length ||
       reported.length !== observed.length || reported.some((q, i) => q !== observed[i])) {

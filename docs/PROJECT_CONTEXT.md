@@ -3726,3 +3726,9 @@ A9-02 已新增独立模拟器固定节点、质量与时间夹具及 7 项原�
 维护者 Windows 在 HEAD `782a2f34` 完成 Docker 首轮运行：Engine 29.10.1、Compose 5.8.1；镜像构建、internal 网络及两个容器启动、模拟器健康、Gateway 固定 OPC UA 连接、退出码 0 和实验容器/网络回收均成功，未创建持久化卷。日志只有 batchSequence 1/2/3 三批且数据相同；Server 输出 W27，提示 `opcua-simulator` 不在证书 SAN。源码使用真实 OPC UA Driver，SIMULATION 是实验来源标记，不代表合成驱动。首轮不证明 18 次读取或 GOOD/UNCERTAIN/BAD 覆盖。
 
 提交 `98f1a8d3` 已增加 Docker 服务名 SAN 和启动校验。本轮候选再增加 18 次/1100ms 只读采样、72 个 Tag 样本、三种液位质量、源时间递增及清理前容器日志证据门禁；证据失败保留实验现场。新增代码尚待 Windows 复验，PR #267 保持 Draft、Assignee `adui-dev`，不连接真实 PLC/DCS、不开放写入或生产上行。
+
+### 2026-12-03 · A9-03 E-209 回归修正待复验
+
+维护者 Windows 在 HEAD `bd87393b` 运行 Docker Runner 专项为 15/16；质量缺口负向测试只修改 18 批周期数据中的第一处 UNCERTAIN，另外两处仍存在，导致验证器正确进入汇总一致性拒绝，而测试误期待质量覆盖拒绝。同次 `vp check --fix` 格式化完成但遗留两条字符串 `.sort()` 比较器警告。
+
+当前 PR 候选已将测试改为完整替换三处 UNCERTAIN 并断言修改数量，覆盖部分替换仍有效、完整移除应拒绝及汇总非字符串元素应拒绝；Runner/Gateway 的字符串排序改为显式 UTF-16 码元比较器，汇总数组先执行字符串类型校验。该候选尚未在 Windows 复验；16 项 Node 专项、OPC UA 协议、Gateway 类型、Vite+、中文、文档和 Git 检查仍待执行，Docker 实际运行未执行。
