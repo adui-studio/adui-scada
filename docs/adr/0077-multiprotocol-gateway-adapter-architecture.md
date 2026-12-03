@@ -153,3 +153,7 @@ Docker Engine 29.10.1 / Compose 5.8.1 实际构建双镜像并启动隔离 inter
 ## 2026-12-03 · A9-04 Windows 首轮实测
 
 维护者 Windows 首轮实测 Gateway 80 通过/2 跳过/0 失败、Gateway TypeScript 检查通过、OPC UA 真实协议 1/1、Docker Runner 静态 16/16。Docker Engine 29.10.1 / Compose 5.8.1 完成真实 internal 网络容器间 OPC UA 只读通信，18 次读取、72 个样本、GOOD/UNCERTAIN/BAD 液位质量覆盖、PASS 汇总及两个容器/网络回收均通过。中文 498 文件、Markdown 105 份和 Git 差异检查通过。Vite+ 尚有一条 unicorn(no-new-array) 警告，已在候选分支修复；修复后零警告复验仍待执行，因此 A9-04 尚未关闭，ADR 状态继续 Proposed。
+
+## 2026-12-03 · A9-04 Windows 复验结论
+
+维护者在 5909d499 对应 Windows 工作区通过 Gateway 80/82（2 项跳过）、Gateway TypeScript、Vite+ 643 格式文件/469 受检文件零警告错误、105 份 Markdown 与 Git 差异检查。E-210 已关闭。真实 Docker 18 次读取/72 样本证据来自此前数组初始化修复前的 Windows 运行，本轮未重跑 Docker；该提交只改变 Host 结果数组初始化及测试断言。A9-04 核心和质量门禁通过，下一阶段为 A9-05 Modbus TCP Adapter PoC。ADR-0077 保持 Proposed。

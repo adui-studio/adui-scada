@@ -1945,3 +1945,5 @@
 - **防复发**：普通结果收集优先使用数组字面量和受控索引写入；仅在确实需要稀疏数组语义时才显式构造空位，并遵守 E-129 的稀疏数组测试约束。新增 Array 构造器时必须执行实际 Vite+，不能把 vp check --fix 的格式化完成当成零警告通过。
 - **验证边界**：上述 Windows 测试与 Docker 证据均为修复前记录。修复提交后的 Gateway 回归、Gateway 类型检查、Vite+ 零警告、文档与 Git 差异门禁仍待维护者在最新 HEAD 执行；未将旧 Docker 日志冒充修复后复验。
 - **证据**：维护者 2026-12-03 上传的 Windows 日志、A9-04 分支 feat/a9-multiprotocol-runner、apps/gateway/src/acquisition-host.ts、apps/gateway/test/acquisition-host.cases.mjs、docs/VALIDATION.md。
+
+> 2026-12-03 · E-210 Windows 复验关闭：维护者在 5909d499 对应的 Windows 工作区实际运行 Gateway 82 项（80 通过、2 跳过、0 失败）、Gateway TypeScript 检查、Vite+（643 个文件格式正确、469 个受检文件零警告/Lint/类型错误）、docs:check（105 份 Markdown）及 git diff --check，全部退出码为 0。此前 unicorn(no-new-array) 警告已关闭；两个跳过项分别为 Windows 信号退出与周期 freshness，不能计入通过。格式化未产生工作区差异，工作区干净，无需额外格式提交。此前 Docker 18 次读取/72 样本证据仍来自数组初始化修复前的 Windows 运行记录，本轮未在 5909d499 重跑 Docker；E-210 仅为 Lint 警告修复，不将历史 Docker 证据冒充最新提交复验。

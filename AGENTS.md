@@ -10,7 +10,13 @@
 
 2026-12-03 A9-03 最终 Windows 验收：PR #267 HEAD `4f23b0ea`。Docker Runner 16/16；`pnpm run test:opcua:protocol` 1/1；`pnpm run typecheck:gateway` 通过；Vite+ 637 个文件格式正确、463 个受检文件零警告/Lint/TypeScript 错误；中文 492 个自有文件、Markdown 105 份及 `git diff --check` 通过。Docker Engine 29.10.1、Compose 5.8.1；状态预检无实验残留；双镜像构建成功，真实 Gateway→OPC UA Server 18 次只读 Read、72 个 Tag 样本，液位 GOOD/UNCERTAIN/BAD 覆盖、BAD/null 与 SourceTimestamp 递增门禁通过；Gateway 和 Simulator 均以退出码 0 退出，Runner 验证证据后移除两个容器及 internal 网络，保留两个镜像、未创建持久化卷。A9-03 本机非生产 OPC UA Docker 专项按证据关闭。PR #267 仍 Draft、Assignee `adui-dev`；不连接真实 PLC/DCS、不开放设备写入或生产上行。生产机器身份、mTLS、真实设备授权映射和现场准入仍未验收。
 
-### 2026-12-03 · A9-04 Windows 首轮结果与质量门禁
+### 2026-12-03 · A9-04 Windows 验收完成，转入 A9-05
+
+维护者 Windows 已在 PR #268 最新提交 5909d499 对应工作区完成复验：Gateway 测试 82 项，80 通过、0 失败、2 跳过；Gateway TypeScript 通过；Vite+ 643 个文件格式正确、469 个受检文件零警告/Lint/类型错误；docs:check 105 份通过；git diff --check 通过。此前唯一 unicorn(no-new-array) 警告已关闭。git commit 无变更是因为格式化后工作区干净，无需额外提交。
+
+A9-04 的 Docker OPC UA 端到端证据来自数组初始化修复前的 Windows 运行记录：Docker Engine 29.10.1 / Compose 5.8.1、18 次只读读取、72 个样本、GOOD/UNCERTAIN/BAD 覆盖及实验容器/网络回收通过。最新提交只改变 Host 结果数组初始化和稠密/顺序测试，不改变协议调用或 Docker 编排；本轮未在 5909d499 上重跑 Docker。此证据边界保留，不冒称最新 HEAD 的 Docker 再验收。
+
+A9-04 核心运行器、Gateway 回归和零警告质量门禁通过。两个跳过项分别是 Windows 信号退出专项与周期 freshness 专项，继续单独保留验收边界。PR #268 保持 Draft、Assignee adui-dev，未经明确授权不合并。下一阶段按 ADR-0077 推进 A9-05 Modbus TCP Adapter PoC：独立模拟器、固定只读功能码白名单、统一采集契约与写入拒绝负向测试。
 
 维护者 Windows 已实测 A9-04 Gateway 回归 80 通过/2 跳过/0 失败、Gateway 类型检查通过、OPC UA 真实协议 1/1、Docker Runner 静态测试 16/16、中文 498 文件、Markdown 105 份及 Git 差异检查通过。Docker Engine 29.10.1 / Compose 5.8.1 真实 internal 实验完成 18 次读取、72 个样本、GOOD/UNCERTAIN/BAD 质量覆盖、两个容器退出码 0 和实验容器/网络回收。Vite+ 格式 643 文件通过，但 469 个受检文件仍有一条 unicorn(no-new-array) 警告（E-210），故不能宣告零警告门禁或 A9-04 整体验收通过。已在 A9-04 分支修复结果数组构造并增加稠密/顺序断言；最新提交须重新执行 Gateway 测试、类型检查、Vite+、文档及差异门禁。ADR-0077 保持 Proposed，PR #267 保持 Draft，不合并、不开放生产上行或设备写入。
 

@@ -3752,3 +3752,7 @@ Registry 当前只装配 synthetic 兼容驱动和 OPC UA 固定 local / docker 
 ## 2026-12-03 · A9-04 Windows 首轮复验进展
 
 维护者 Windows 已实测 Gateway 82 项（80 通过、2 跳过、0 失败）、Gateway TypeScript 检查、OPC UA 真实协议 1/1、Docker Runner 静态测试 16/16、中文 498 文件、Markdown 105 份及 Git 差异检查。Docker Engine 29.10.1 / Compose 5.8.1 真实 internal 实验完成 18 次 OPC UA 只读读取、72 个样本、GOOD/UNCERTAIN/BAD 液位质量覆盖、PASS 汇总、两个容器退出码 0 和实验容器/网络清理。Vite+ 仍报告一条 unicorn(no-new-array) 警告，已在 A9-04 分支修复结果数组初始化并增加稠密/顺序断言；修复后最新 HEAD 的零警告复验待执行。历史 Docker 证据不冒充修复后提交的复验。
+
+## 2026-12-03 · A9-04 最新 Windows 复验
+
+5909d499 对应 Windows 工作区已通过 Gateway 80/82（2 项跳过）、Gateway TypeScript、Vite+ 643 格式/469 受检零警告错误、105 份 Markdown 和 Git 差异检查。E-210 关闭。此前 Docker internal 实验 18 次只读读取、72 样本、质量覆盖与资源回收通过；最新数组初始化修复后没有重新运行 Docker，故保留该证据的历史提交边界。

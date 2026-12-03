@@ -1737,3 +1737,7 @@ ScheduledGateway 改为 Runner 兼容包装，保留原有导出类型、SIMULAT
 ## 2026-12-03 · A9-04 Windows 首轮复验
 
 Windows 首轮实际通过 Gateway 80/82（另 2 项跳过）、Gateway 类型检查、OPC UA 真实协议 1/1、Docker Runner 静态 16/16、中文 498 文件、Markdown 105 份和 Git 差异检查。Docker Engine 29.10.1 / Compose 5.8.1 实际完成 18 次 OPC UA 只读读取、72 个 Tag 样本、质量覆盖、PASS 汇总及容器/网络回收。Vite+ 首轮存在一条 unicorn(no-new-array) 警告，根因及修复记录见 E-210；最新修复提交的完整质量门禁尚待 Windows 复验。
+
+## 2026-12-03 · A9-04 Windows 质量门禁复验
+
+最新 Windows 工作区通过 Gateway 80/82（另 2 项跳过）、Gateway TypeScript、Vite+ 643 格式/469 受检零警告错误、Markdown 105 份及 Git 差异检查；E-210 的 no-new-array 警告关闭。Docker 18 次读取/72 样本的运行证据来自此前提交，本轮未在 5909d499 重跑 Docker。

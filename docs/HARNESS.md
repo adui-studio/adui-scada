@@ -5950,3 +5950,13 @@ Docker 使用 `pnpm run docker:opcua:lab`。Runner 按 Docker CLI 优先级读�
 - 文案/文档：中文 498 个文件，Markdown 105 份；Git 差异检查通过。
 - Docker：Engine 29.10.1 / Compose 5.8.1，双镜像构建成功，internal 网络中 18 次读取/72 个样本，GOOD/UNCERTAIN/BAD 覆盖，两个容器退出码 0，实验容器和网络已回收。
 - 质量遗留：Vite+ 首轮仍有一条 unicorn(no-new-array) 警告，已修复候选并增加结果数组稠密/顺序断言；最新提交零警告门禁待复验。
+
+## 2026-12-03 · A9-04 最新 Windows 质量门禁
+
+- Gateway：82 项，80 通过、2 跳过、0 失败。
+- Gateway TypeScript：通过。
+- Vite+：643 个文件格式正确；469 个受检文件零警告、Lint 和类型错误。
+- 文档：105 份 Markdown 通过。
+- Git：git diff --check origin/feat/a9-opcua-simulator...HEAD 通过。
+- E-210：unicorn(no-new-array) 警告关闭。
+- Docker：18 次读取/72 样本的真实证据来自此前 Windows 运行；最新 5909d499 本轮未重跑 Docker。

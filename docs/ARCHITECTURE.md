@@ -650,3 +650,7 @@ ScheduledGateway 作为兼容包装保留 A8 的 simulation 会话前缀、SIMUL
 ## 2026-12-03 · A9-04 Windows 首轮运行证据
 
 维护者 Windows 已完成 A9-04 Gateway 82 项测试（80 通过、2 跳过）、Gateway 类型检查、OPC UA 真实协议 1/1、Docker Runner 静态测试 16/16、中文 498 文件、Markdown 105 份及 Git 差异检查。真实 Docker Engine 29.10.1 / Compose 5.8.1 internal 实验完成 18 次只读读取、72 个样本、GOOD/UNCERTAIN/BAD 覆盖、Gateway/Simulator 退出码 0 和容器/网络清理。Vite+ 仍有一条 unicorn(no-new-array) 警告，见 E-210；该警告已在后续分支提交中修复候选，但最新提交的零警告复验尚未取得。上述 Docker 证据属于修复前日志，不宣称新提交已重新运行 Docker。ADR-0077 继续 Proposed。
+
+## 2026-12-03 · A9-04 最新 Windows 质量门禁关闭
+
+维护者在 5909d499 对应工作区实测 Gateway 80/82（2 项跳过、0 失败）、Gateway TypeScript 通过、Vite+ 643 个文件格式正确且 469 个受检文件零警告/Lint/类型错误、105 份 Markdown 及 Git 差异检查通过。E-210 的 no-new-array 警告关闭。Docker 18 次读取/72 样本证据来自此前数组初始化修复前的 Windows 运行；最新提交只调整结果数组初始化和测试断言，本轮没有重跑 Docker。A9-04 核心与质量门禁通过，PR #268 保持 Draft。
