@@ -6350,16 +6350,16 @@ A9-03 候选新增固定端点/NodeId 只读 Gateway Adapter、共享采集会�
 
 **代码质量与协议专项（维护者 Windows，PR #267 HEAD `4f23b0ea05eae1766be9b7a02cbf34b67b5974dd`）：**
 
-| 验收项 | 实测结果 |
-|---|---|
-| Docker Runner Node 测试 | 16/16 通过 |
-| OPC UA Server/Client + Gateway 真实协议专项 | 1/1 通过 |
-| Gateway TypeScript | `tsc -p apps/gateway/tsconfig.json` 通过 |
-| Vite+ 格式 | 637 个文件全部正确 |
-| Vite+ Lint / TypeScript | 463 个受检文件，零警告、零错误 |
-| 中文文案 | 492 个自有代码/配置文件通过 |
-| Markdown | 105 份通过 |
-| `git diff --check` | 通过 |
+| 验收项                                      | 实测结果                                 |
+| ------------------------------------------- | ---------------------------------------- |
+| Docker Runner Node 测试                     | 16/16 通过                               |
+| OPC UA Server/Client + Gateway 真实协议专项 | 1/1 通过                                 |
+| Gateway TypeScript                          | `tsc -p apps/gateway/tsconfig.json` 通过 |
+| Vite+ 格式                                  | 637 个文件全部正确                       |
+| Vite+ Lint / TypeScript                     | 463 个受检文件，零警告、零错误           |
+| 中文文案                                    | 492 个自有代码/配置文件通过              |
+| Markdown                                    | 105 份通过                               |
+| `git diff --check`                          | 通过                                     |
 
 维护者先执行 `vp check --fix`，随后正式 `vp check` 无警告/错误。提交 `4f23b0ea` 仅格式化/修复三个既有代码与测试文件（Gateway 实验入口、Docker Runner 测试、Docker Runner）；没有更改依赖或锁文件。
 
