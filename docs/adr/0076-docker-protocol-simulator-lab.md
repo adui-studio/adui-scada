@@ -204,3 +204,10 @@ A9-03 新增 OPC UA Gateway 固定 profile 只读驱动与 Docker Runner，Drive
 修正后的连接选择遵循 Docker CLI 优先级：优先读取 `DOCKER_CONTEXT`，否则读取 `DOCKER_HOST`，否则使用默认 Context；`DOCKER_CONFIG` 允许参与 CLI 配置读取。任何选择最终都必须解析到固定的 Windows 本机 Docker Desktop Linux 命名管道端点，远程 TCP/SSH 仍拒绝。后续命令使用已核验的显式 `--host`，剥离连接覆盖变量。预检失败仅报告固定阶段、退出码和安全系统错误码，不输出原始 Docker 输出、配置路径或凭据。
 
 新增 Node 回归覆盖 Context 选择、DOCKER_CONFIG、DOCKER_HOST 本机/远程边界和诊断脱敏；本次修改尚待维护者 Windows Vite+、Node 静态测试及真实 Docker Engine 复验。未改变 internal 网络、无宿主端口/卷/秘密、非 root、只读根文件系统、资源限制、失败保留现场和成功后仅清理本实验容器/网络的边界。
+## 2026-12-03 · Docker Compose V2/V5 版本兼容
+
+旧 Runner 只匹配 `Docker Compose version v?2.`，维护者在 Windows 执行 `docker:opcua:lab:status` 时因此收到 V2 版本检查失败。子进程退出码已通过，但未保留原始版本输出，故实际安装版本未确认。
+
+Docker 官方 Compose 历史说明 V5 与 V2 使用相同 CLI/Compose Specification 且功能等价；版本查询支持 `docker compose version --short`。Runner 现改为读取短版本号，仅接受 SemVer 形式的 2.x.y 或 5.x.y（可带 `v`、预发布和构建元数据），明确拒绝其他主版本及非版本输出。此修正不改变 Docker Engine/本机端点白名单、Compose 配置、internal 网络、容器权限或资源清理边界。
+
+官方依据：[Compose 历史与版本策略](https://docs.docker.com/compose/intro/history/)；[docker compose version 命令](https://docs.docker.com/reference/cli/docker/compose/version/)。新增 11 项 Node 专项和 Windows/Docker 实机复验仍待维护者执行。
