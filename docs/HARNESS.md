@@ -6001,6 +6001,9 @@ if ($LASTEXITCODE -ne 0) { throw "文档检查失败" }
 
 git diff --check
 if ($LASTEXITCODE -ne 0) { throw "Git 差异检查失败" }
+
+pnpm run ready
+if ($LASTEXITCODE -ne 0) { throw "完整工程质量链失败" }
 ```
 
 全部静态和本机 TCP 门禁通过后，先查看隔离实验状态，再运行真实 Docker：

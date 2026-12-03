@@ -181,6 +181,7 @@ export function createModbusTcpGatewayDriver(profile: unknown): ReadonlyGatewayD
         } catch {
           throw new Error("Modbus TCP 连接失败且客户端清理未确认");
         }
+        if (signal.aborted) throw new Error("Modbus TCP 操作已取消");
         throw new Error("Modbus TCP 连接失败");
       } finally {
         signal.removeEventListener("abort", onAbort);

@@ -210,3 +210,12 @@ void test("Modbus Docker Runner 复用本机 Docker 预检并在证据通过后�
   );
   assert.match(runner, /docker:modbus:lab:logs/u);
 });
+
+
+void test("Modbus Docker 状态入口同时核对容器、网络和卷残留", () => {
+  assert.match(
+    runner,
+    /function showStatus\(\)[\s\S]*?residualResources\(run\)/u,
+  );
+  assert.match(runner, /function residualResources\(run\)/u);
+});

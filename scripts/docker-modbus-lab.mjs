@@ -292,9 +292,15 @@ async function runLab() {
 
 function showStatus() {
   const { run } = createLocalDockerRunner();
-  const output = checked(run, compose(["ps", "--all"]), "实验容器状态读取");
-  if (output) process.stdout.write(output + "\n");
-  else process.stdout.write("Modbus TCP 隔离实验当前没有容器。\n");
+  const resources = residualResources(run);
+  if (!hasResources(resources)) {
+    process.stdout.write("Modbus TCP 隔离实验当前没有容器、网络或卷。\n");
+    return;
+  }
+  process.stdout.write("Modbus TCP 隔离实验资源状态：\n");
+  for (const [kind, value] of Object.entries(resources)) {
+    process.stdout.write(kind + "：" + (value || "无") + "\n");
+  }
 }
 
 function showLogs() {
