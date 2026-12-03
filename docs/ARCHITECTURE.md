@@ -4,7 +4,7 @@
 
 > 2026-11-27 最新决策：维护者已删除旧开发数据库环境，停止历史迁移接管及专用实例实验。后续以 [ADR-0073](adr/0073-prisma8-fresh-install.md) 为准；下文旧实验记录仅供追溯，不是当前验收前置条件。
 
-> **大部分为目标设计。** V0.1 已有共享 Core/Runtime、Vue/React Web、NestJS 服务和 Tauri 2 桌面壳；V0.4 A8 已建立 `apps/gateway` 本机合成进程、隔离接收/监督、回环 SSE 与 React/Vue 实验入口。A9-02 的 NodeOPCUA Server/Client 2.189.0 本机真实协议专项已通过 1/1；A9-03 已实现固定只读 OPC UA Driver 与 Docker internal 实验。Windows 首轮 Docker 实际构建、启动、Gateway 连接、退出及实验资源回收成功（Engine 29.10.1、Compose 5.8.1），但旧 Runner 仅读取三次且样本重复，未证明 18 次采样/三种质量覆盖；Server 曾出现固定服务名缺少证书 SAN 的警告。当前 PR HEAD `5d78557a` 已补充服务名 SAN 校验、18 次/1100ms 采样、72 个样本、源时间递增及清理前日志证据核验，Windows 复验仍待完成。生产机器身份、mTLS 上行、真实设备授权映射和现场准入均未实现；[ADR-0076](adr/0076-docker-protocol-simulator-lab.md) 与 [ADR-0077](adr/0077-multiprotocol-gateway-adapter-architecture.md) 保持 Proposed。实际目录见 [CODEBASE_MAP](CODEBASE_MAP.md)，实现边界见 [V0.1 实施记录](V0.1_IMPLEMENTATION.md)，范围见 [REQUIREMENTS](REQUIREMENTS.md)。
+> **大部分为目标设计。** V0.1 已有共享 Core/Runtime、Vue/React Web、NestJS 服务和 Tauri 2 桌面壳；V0.4 A8 已建立 `apps/gateway` 本机合成进程、隔离接收/监督、回环 SSE 与 React/Vue 实验入口。A9-02 的 NodeOPCUA Server/Client 2.189.0 本机真实协议专项 1/1 已通过；A9-03 固定只读 OPC UA Driver 与 Docker internal 实验已由维护者 Windows 实际验收：Docker Runner 16/16、协议专项 1/1、Gateway 类型检查通过，Vite+ 637 个文件格式正确/463 个受检文件零警告错误、中文 492 文件、Markdown 105 份。Docker Engine 29.10.1 / Compose 5.8.1 实际构建双镜像并完成 18 次 OPC UA 只读读取、72 个 Tag 样本、GOOD/UNCERTAIN/BAD 质量覆盖、源时间递增、正常退出及实验容器/网络回收；镜像保留、无持久化卷。A9-03 本机非生产模拟专项按证据关闭。生产机器身份、mTLS 上行、真实设备授权映射和现场准入均未实现；[ADR-0076](adr/0076-docker-protocol-simulator-lab.md) 与 [ADR-0077](adr/0077-multiprotocol-gateway-adapter-architecture.md) 仍为 Proposed。实际目录见 [CODEBASE_MAP](CODEBASE_MAP.md)，实现边界见 [V0.1 实施记录](V0.1_IMPLEMENTATION.md)，范围见 [REQUIREMENTS](REQUIREMENTS.md)。
 
 ## 1. 架构原则
 
@@ -60,8 +60,8 @@ Tauri 并非同时运行两种前端；将按构建目标分别选择。Server �
 | 业务数据 | PostgreSQL + Prisma                     | 候选                                                                                                      |
 | 历史库   | TimescaleDB                             | 候选；时序迁移独立管理                                                                                    |
 | 实时     | WebSocket + Redis                       | 候选；V0.1 仅 demo 使用 localhost SSE                                                                     |
-| 网关     | 独立 `apps/gateway` + 平台隔离接收      | A8 本机合成链路；A9 OPC UA 回环协议已验收；只读驱动与 Docker internal 实验候选待验收；生产身份/上行未实现 |
-| 协议     | OPC UA / Modbus TCP / MQTT              | OPC UA Server/Client 2.189.0 回环 PoC 已通过；Gateway 适配器待新增代码验收；Modbus/MQTT 后续              |
+| 网关     | 独立 `apps/gateway` + 平台隔离接收      | A8 本机合成链路；A9-03 固定 OPC UA 只读 Driver、Docker internal 18 次采样与资源回收已通过；A9-04 通用运行器、生产身份/上行未实现 |
+| 协议     | OPC UA / Modbus TCP / MQTT              | OPC UA Server/Client 2.189.0 本机与 Docker internal 只读专项已通过；Modbus TCP/MQTT 后续独立 PoC              |
 
 ## 4. 模块与依赖约束
 
