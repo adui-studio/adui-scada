@@ -6230,3 +6230,23 @@ A9-03 候选新增固定端点/NodeId 只读 Gateway Adapter、共享采集会�
 - 新增 Gateway 只读端口与 OPC UA Adapter 候选：固定 local/docker 端点、固定 Namespace/NodeId/Tag 白名单、CurrentRead 权限核验、StatusCode/Variant/源时间映射、Session/Client 关闭；Docker Runner 通过共享 GatewayAcquisitionSession 校验三批 SIMULATION 快照/增量，不连接平台。此批代码尚未由维护者 Windows 编译或运行，不能记为协议驱动通过。
 - 新增 apps/gateway 工作区清单直接依赖 node-opcua-client；pnpm-lock.yaml 尚无该 importer，冻结安装会失败，必须先 lockfile-only 解析、检查仅预期 Gateway importer/链接差异，再冻结安装及 deps:check。
 - Docker Server 修复为仅当 OPCUA_LAB_TRANSPORT=docker 时绑定容器内部 0.0.0.0/4840 并通告服务名 opcua-simulator；本机仍绑定 127.0.0.1:14840。显式设置 MinimumSamplingInterval=1000ms，处理此前 W30 警告。Docker Compose/脚本使用固定镜像摘要、internal 网络、无宿主端口/卷/秘密、非 root/只读文件系统/最小权限；脚本拒绝远程 Docker Context，成功后只清理本实验项目的容器和网络，失败保留现场。当前尚未执行 Docker Engine/Compose 构建/运行、容器协议测试、镜像 ID/Engine 版本记录；也未执行新 Driver 的 Windows TypeScript/协议专项。
+
+### 2026-12-03 · PR #267 A9-03 Gateway 类型检查阻塞定位与最小修正
+
+**Windows 验收输入：** 维护者将 feat/a9-opcua-simulator 快进至 66701e5a00b85917d7aaa2a3dccb6340146a943c 后执行 vp check --fix，463 个受检文件报告 9 个 TypeScript 错误、2 条类型感知 Lint 警告。两个直接模块解析错误分别为 node-opcua-client 和 packages/core/src/gateway-acquisition.ts；其余隐式 any 与冗余类型告警不能在模块缺失时单独定性。
+
+**已核实与本次修正：**
+
+- apps/gateway/package.json 声明了 node-opcua-client: catalog:，但该远端 HEAD 的 pnpm-lock.yaml importer 列表缺少 apps/gateway。同版本客户端已由 OPC UA Simulator workspace 使用，不代表 Gateway importer 已生成。
+- opcua-driver.ts 位于 apps/gateway/src/drivers/opcua，原 Core 相对路径少回退一级。本次仅修正为 ../../../../../packages/core/src/gateway-acquisition.ts。
+- 固定上游 NodeOPCUA 2.189.0 的客户端入口导出 ClientSession、DataValue 和 OPCUAClient，当前没有证据要求改写这些类型或降低 TypeScript 严格性。
+
+**尚待 Windows 实测的顺序：**
+
+1. 在本次修正提交及新增 Gateway Manifest 均已拉取的最新工作树运行 pnpm install --lockfile-only --ignore-scripts，检查锁文件仅包含预期的 Gateway importer/依赖链接变化及必要的锁文件解析结果。
+2. 执行 pnpm install --frozen-lockfile、pnpm run deps:check、pnpm run typecheck:gateway。
+3. 类型检查通过后再运行 pnpm run test:opcua:protocol、node --test scripts/docker-opcua-lab.cases.mjs、不带 --fix 的 vp check、pnpm run messages:check 和 pnpm run docs:check。
+4. 上述代码门禁通过后，另行执行 pnpm run docker:opcua:lab；容器构建/互通结果独立记录，不从本机 OPC UA 1/1 推导。
+
+**验证边界：** 本次协作环境没有 GitHub/npm DNS，也没有仓库固定 pnpm 12.23.0/Vite+，因此只完成源码/锁文件结构核对与最小路径修正，未运行 Gateway TypeScript、Vite+、NodeOPCUA Driver 或 Docker。当前仍不宣称 A9-03 代码验收或 Docker 验收通过。PR #267 保持 Draft、Assignee adui-dev；不合并、不接入 NestJS/数据库/生产可信上行、不连接真实 PLC/DCS、不开放设备写入。
+
