@@ -184,7 +184,6 @@ PR #266 设计静态验收通过并合入上游设计分支。当前新 Draft �
 
 先以固定回环 Server 和独立真实 Client 测试建立协议行为证据，再切换至 Docker internal 网络。首批明确选择 None/匿名回环实验，限制端点和资源、禁用对外发现注册、无用户密码和任意设备地址；仅四自定义节点 CurrentRead 双权限及无 setter。私有进程 IPC 用于确定性采样推进/停止，非工业协议 Method。两端临时 PKI 目录分离，未创建生产证书。真实 Read/Write 测试已编写但协作环境缺失 SDK，尚未通过；SDK 对缺失源时间的补齐行为、标准节点权限、证书策略、容器网络隔离及生产准入仍待后续独立验证。ADR 保持 Proposed。
 
-
 ## 2026-12-03 · A9-02b 回环协议验收与 A9-02c Docker 候选
 
 维护者 Windows 已在前一提交通过本机 OPC UA Server/Client 真实协议专项 1/1，含四节点读取、八项 CurrentRead 属性、四次 Write 拒绝、写后值/质量不变、未知 NodeId、质量循环和正常退出。后续 Server 显式设置 `minimumSamplingInterval: 1000`，消除初次运行观察到的四条 W30 警告。

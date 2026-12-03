@@ -47,21 +47,21 @@ Tauri 并非同时运行两种前端；将按构建目标分别选择。Server �
 
 ## 3. 选型与状态
 
-| 领域     | 目标方案                                | 现状                                                                     |
-| -------- | --------------------------------------- | ------------------------------------------------------------------------ |
-| 工程     | Vite+ 1.5、pnpm workspace               | 已配置；原锁文件待目标环境复验                                           |
-| Web      | Vue 3、React 19、TypeScript             | 已创建两个最小 Web Runtime                                               |
-| UI       | TDesign React/Vue Next + @adui/theme    | 双框架已使用，主题包待 Windows 验收                                      |
-| 2D       | SVG + 自研独立编辑/渲染核心             | V0.1 只读；V0.2 首批本地 Studio 编辑命令                                 |
-| 共享数据 | Document / TagValue / 质量状态          | V0.1 已实现本地模拟核心，未持久化                                        |
-| 3D       | Three.js 自研 Core + Vue/React adapters | 后续，非 V1 前置                                                         |
-| 桌面     | Tauri 2                                 | 已创建 Windows 优先桌面壳；未验证打包                                    |
-| 业务 API | NestJS                                  | 已创建本地 /health；业务 API 尚未实现                                    |
-| 业务数据 | PostgreSQL + Prisma                     | 候选                                                                     |
-| 历史库   | TimescaleDB                             | 候选；时序迁移独立管理                                                   |
-| 实时     | WebSocket + Redis                       | 候选；V0.1 仅 demo 使用 localhost SSE                                    |
+| 领域     | 目标方案                                | 现状                                                                                                      |
+| -------- | --------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| 工程     | Vite+ 1.5、pnpm workspace               | 已配置；原锁文件待目标环境复验                                                                            |
+| Web      | Vue 3、React 19、TypeScript             | 已创建两个最小 Web Runtime                                                                                |
+| UI       | TDesign React/Vue Next + @adui/theme    | 双框架已使用，主题包待 Windows 验收                                                                       |
+| 2D       | SVG + 自研独立编辑/渲染核心             | V0.1 只读；V0.2 首批本地 Studio 编辑命令                                                                  |
+| 共享数据 | Document / TagValue / 质量状态          | V0.1 已实现本地模拟核心，未持久化                                                                         |
+| 3D       | Three.js 自研 Core + Vue/React adapters | 后续，非 V1 前置                                                                                          |
+| 桌面     | Tauri 2                                 | 已创建 Windows 优先桌面壳；未验证打包                                                                     |
+| 业务 API | NestJS                                  | 已创建本地 /health；业务 API 尚未实现                                                                     |
+| 业务数据 | PostgreSQL + Prisma                     | 候选                                                                                                      |
+| 历史库   | TimescaleDB                             | 候选；时序迁移独立管理                                                                                    |
+| 实时     | WebSocket + Redis                       | 候选；V0.1 仅 demo 使用 localhost SSE                                                                     |
 | 网关     | 独立 `apps/gateway` + 平台隔离接收      | A8 本机合成链路；A9 OPC UA 回环协议已验收；只读驱动与 Docker internal 实验候选待验收；生产身份/上行未实现 |
-| 协议     | OPC UA / Modbus TCP / MQTT              | OPC UA Server/Client 2.189.0 回环 PoC 已通过；Gateway 适配器待新增代码验收；Modbus/MQTT 后续 |
+| 协议     | OPC UA / Modbus TCP / MQTT              | OPC UA Server/Client 2.189.0 回环 PoC 已通过；Gateway 适配器待新增代码验收；Modbus/MQTT 后续              |
 
 ## 4. 模块与依赖约束
 

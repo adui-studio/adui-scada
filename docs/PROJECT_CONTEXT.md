@@ -3709,7 +3709,6 @@ A9-02 已新增独立模拟器固定节点、质量与时间夹具及 7 项原�
 
 本批继续在 PR #267 新增独立回环 OPC UA Server、私有 IPC 启停/采样子进程及真实 TCP Client 负向专项候选。协作环境 Node 22.16.0 已完成新增 MJS 语法检查，夹具复验 7/7；实际协议专项因 SDK 未安装 ERR_MODULE_NOT_FOUND 中止，npm Registry DNS 仍失败，未建立真实协议连接。待维护者执行 `pnpm run test:opcua:protocol`。保持 Draft；暂不创建 Docker 容器、生产证书、设备连接或 Gateway 上行。
 
-
 ### 2026-12-03 · A9-02b 回环协议验收通过，A9-03/02 Docker 候选提交
 
 维护者 Windows 实际执行 `pnpm run test:opcua:protocol`：1/1 通过、0 失败、0 跳过，真实独立 Server/Client 连接、Namespace、四节点 Read、八项权限、四次 Write 拒绝、写后数据不变、未知 NodeId、质量循环及子进程正常退出均通过。随后 `vp check --fix`：457 个受检文件零警告/Lint/类型错误；`messages:check` 484 个自有代码/配置文件通过；`docs:check` 105 份 Markdown 通过。NodeOPCUA 的 getter 缺少 minimumSamplingInterval 警告已定位，后续 Server 代码显式设为 1000ms。

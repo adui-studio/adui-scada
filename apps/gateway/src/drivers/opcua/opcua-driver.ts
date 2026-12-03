@@ -15,7 +15,11 @@ const BAD_SEVERITY_MIN = 0x80000000;
 
 export const OPCUA_GATEWAY_BINDINGS = Object.freeze([
   Object.freeze({ identifier: "Level", tagId: "lab.gateway.level", dataType: DataType.Double }),
-  Object.freeze({ identifier: "Running", tagId: "lab.gateway.running", dataType: DataType.Boolean }),
+  Object.freeze({
+    identifier: "Running",
+    tagId: "lab.gateway.running",
+    dataType: DataType.Boolean,
+  }),
   Object.freeze({ identifier: "Status", tagId: "lab.gateway.status", dataType: DataType.String }),
   Object.freeze({ identifier: "Unknown", tagId: "lab.gateway.unknown", dataType: DataType.Double }),
 ]);
@@ -49,12 +53,11 @@ function mapDataValue(
     });
   }
 
-  const quality =
-    status.isGoodish()
-      ? "GOOD"
-      : status.value >= UNCERTAIN_SEVERITY_MIN && status.value < BAD_SEVERITY_MIN
-        ? "UNCERTAIN"
-        : null;
+  const quality = status.isGoodish()
+    ? "GOOD"
+    : status.value >= UNCERTAIN_SEVERITY_MIN && status.value < BAD_SEVERITY_MIN
+      ? "UNCERTAIN"
+      : null;
   if (quality === null) throw new TypeError("OPC UA 状态码严重级别无法识别");
 
   if (raw !== null && raw !== undefined && variant.dataType !== binding.dataType) {

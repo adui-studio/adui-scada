@@ -116,7 +116,6 @@ Modbus TCP 驱动后续只允许经审查的读取功能码及固定寄存器范
 
 本 ADR 保持 Proposed。任何生产身份、真实设备或现场网络能力都必须按 ADR-0075 和对应协议 PoC 单独评审。
 
-
 ## 2026-12-03 · A9-03 OPC UA 只读 Gateway Adapter 候选实现
 
 现有协议无关端口已提取至 `apps/gateway/src/readonly-driver.ts`；`synthetic-driver.ts` 继续导出同一类型以保持既有 A8 兼容。新增 `apps/gateway/src/drivers/opcua/opcua-driver.ts`，仅允许代码固定的 local/Docker 两个实验端点和四项 NodeId→Tag 白名单；不提供 Browse/Write/Call/Publish。连接时解析唯一 Namespace URI 并验证 AccessLevel/UserAccessLevel 精确为 CurrentRead；每轮一次 Read 读取四个 Value 与八个权限属性，按 OPC UA StatusCode severity、Variant 类型和 SourceTimestamp 映射共享样本；BAD 值输出 null，GOOD 空值/类型不符拒绝，关闭时回收 Session/Client。此驱动目前仅为实验配置，不接收客户端任意 URL、主机、端口、NodeId 或工程 JSON。

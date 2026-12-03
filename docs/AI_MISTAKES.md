@@ -1861,6 +1861,7 @@
 - **防复发**：新增 workspace Manifest 后，锁文件生成必须发生在该 Manifest 已进入工作树的最新提交上；仅看到同版本包已被其他 workspace 使用，不代表新 workspace 已安装其依赖。深层目录的相对路径应按当前文件真实目录计算，并与同模块已有导入逐一核对。模块解析错误出现时先修复依赖/路径，再判断下游类型诊断是否独立存在。
 - **验证边界**：当前 Windows 日志属于修复前失败结果。此提交修正了已确认的 Core 相对路径；协作容器无法解析 GitHub/npm Registry，且未安装仓库固定 pnpm 12.23.0/Vite+，所以没有声称锁文件生成、冻结安装、Gateway 类型检查、协议 Driver 测试或 Docker 验收通过。上述命令必须由维护者在最新 PR HEAD 的 Windows 工作区实测；PR #267 继续 Draft，不合并、不连接真实 PLC/DCS、不开放设备写入。
 - **证据**：维护者 2026-12-03 Windows git pull --ff-only 与 vp check --fix 原始日志；PR #267；apps/gateway/package.json、apps/gateway/src/drivers/opcua/opcua-driver.ts、apps/gateway/src/readonly-driver.ts、pnpm-workspace.yaml、pnpm-lock.yaml；固定上游 node-opcua-client@2.189.0 的 packages/node-opcua-client/source/index.ts 和 client_session.ts。
+
 ### E-203 · OPC UA Docker 静态测试与实际启动契约漂移（PR #267）
 
 - **维护者 Windows 实测**：在 PR #267 拉取 Core 导入路径修正后，执行 `pnpm install --lockfile-only --ignore-scripts`，pnpm 12.23.0 对 15 个工作区解析锁文件，供应链策略 888/888 通过；`pnpm install --frozen-lockfile` 通过；`pnpm run deps:check` 显示 15 个清单、56 项 Catalog 依赖通过；`pnpm run typecheck:gateway` 通过；`pnpm run test:opcua:protocol` 真实 Server/Client 1/1 通过。随后 `node --test scripts/docker-opcua-lab.cases.mjs` 为 4/6，失败均在 Docker 静态配置断言；命令链短路，后续 Vite+、中文和文档检查未执行。

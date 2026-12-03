@@ -368,6 +368,12 @@ importers:
         specifier: 'catalog:'
         version: 2.12.6
 
+  apps/gateway:
+    dependencies:
+      node-opcua-client:
+        specifier: 'catalog:'
+        version: 2.189.0
+
   apps/opcua-simulator:
     dependencies:
       node-opcua-client:

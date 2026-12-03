@@ -109,7 +109,6 @@ pnpm run docker:business:up --confirm-start-local-business
 
 准备登录前停止现有 NestJS 和 Keycloak，保留 PostgreSQL 运行。已有两份独立凭据但准备失败时，不删除文件；仅经确认使用原命令，将首项确认参数替换为 --confirm-resume-local-runtime-logins，保持原实际集群及四项权限指纹。脚本会验证两角色尚未启用且无密码、两文件完整匹配当前集群和存储标记后复用；已有角色启用、提交结果未知、缺失或漂移均不得自动续作。仅在 LOCAL_RUNTIME_LOGINS_READY 后执行 docker:business:up。当前恢复库及其他项目的容器和卷保持不变。
 
-
 ## 独立 OPC UA 协议模拟实验
 
 A9 OPC UA 实验使用 `deploy/docker/compose.opcua-lab.yaml`，与本机业务 Compose 完全分离。只创建 `opcua-simulator` 和一次性 `gateway` 两个容器，加入 `internal: true` 的独立网络；不发布宿主机端口、不挂载目录/卷、不读取根 `.env`、不连接 Docker Socket。两个容器均使用非 root、只读根文件系统、临时 `/tmp`、删除全部 Linux capabilities、no-new-privileges、PID/内存/CPU 限制。基础 Node 镜像固定官方多架构索引摘要，构建前须完成 Gateway workspace 锁文件更新。

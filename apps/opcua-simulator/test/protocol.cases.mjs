@@ -105,10 +105,8 @@ void test("独立 OPC UA 模拟进程真实读取节点、质量循环及拒绝�
     );
     assert.ok(initial[0].sourceTimestamp instanceof Date);
 
-    const {
-      createOpcUaLabGatewayDriver,
-      OPCUA_GATEWAY_BINDINGS,
-    } = await import("../../gateway/src/drivers/opcua/opcua-driver.ts");
+    const { createOpcUaLabGatewayDriver, OPCUA_GATEWAY_BINDINGS } =
+      await import("../../gateway/src/drivers/opcua/opcua-driver.ts");
     assert.deepEqual(
       OPCUA_GATEWAY_BINDINGS.map((binding) => [
         binding.identifier,

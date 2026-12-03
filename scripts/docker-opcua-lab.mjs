@@ -41,9 +41,7 @@ export function parseCommand(args) {
 
 function docker(args, showOutput = false, timeout = 30000) {
   const env = Object.fromEntries(
-    Object.entries(process.env).filter(
-      ([key]) => !/^(SCADA_|COMPOSE_|DOCKER_)/u.test(key),
-    ),
+    Object.entries(process.env).filter(([key]) => !/^(SCADA_|COMPOSE_|DOCKER_)/u.test(key)),
   );
   const result = spawnSync("docker", args, {
     cwd: ROOT,
@@ -90,10 +88,9 @@ function requireLocalDocker() {
     "{{.Endpoints.docker.Host}}",
   ]);
   if (
-    ![
-      "npipe:////./pipe/dockerDesktopLinuxEngine",
-      "npipe:////./pipe/docker_engine",
-    ].includes(endpoint)
+    !["npipe:////./pipe/dockerDesktopLinuxEngine", "npipe:////./pipe/docker_engine"].includes(
+      endpoint,
+    )
   ) {
     throw new Error("仅允许 Windows 本机 Docker Desktop Linux 引擎");
   }
@@ -158,8 +155,14 @@ async function runLab() {
     throw new Error("OPC UA 实验通过但容器或网络未完全清理");
   }
   process.stdout.write(
-    "OPC UA Docker 实验通过；Engine " + engineVersion + "；" + composeVersion +
-      "；模拟器镜像 " + simulatorImage + "；Gateway 镜像 " + gatewayImage +
+    "OPC UA Docker 实验通过；Engine " +
+      engineVersion +
+      "；" +
+      composeVersion +
+      "；模拟器镜像 " +
+      simulatorImage +
+      "；Gateway 镜像 " +
+      gatewayImage +
       "；容器与网络已清理，未创建持久化卷。\n",
   );
 }

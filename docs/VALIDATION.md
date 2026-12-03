@@ -6210,7 +6210,6 @@ PR #263 保持 Draft，Assignee 为 `adui-dev`。未经 ADui 明确授权，不�
 - 新增本机协议候选：`src/server.mjs` Blob `731cc7b322be00952ae44120debc2365328b6b29`、`test/server-process.mjs` Blob `af8dd8bcca21fd6bf594200b34f6d3088e2a178b`、`test/protocol.cases.mjs` Blob `60204bac7a17f5b9e21588c34b445c55cf86a07d`。以上三份源码实际在 Node.js 22.16.0 执行 node --check 通过，Git Blob 与本地文件一致；原有夹具局部回归 7/7。真实协议专项尝试因 ERR_MODULE_NOT_FOUND（协作环境未安装 node-opcua-client）失败；直接 npm Registry DNS 失败，未执行任何真实 OPC UA Read/Write、子进程运行或权限验收。Vite+、中文文案、文档检查和正式 Windows 协议专项仍待执行。
 - 新增 `pnpm run test:opcua:protocol` 独立入口；无 SDK 伪造、无跳过测试冒充成功。固定本机回环 14840、None/匿名、私有 IPC 及临时 PKI 目录不代表生产安全；仅断言四自定义变量只读，标准地址空间、证书信任、SDK 缺失源时间行为、Docker 隔离、真实 Gateway 驱动及生产门禁均未完成验收。
 
-
 ### 2026-12-03 · A9-02b OPC UA 回环专项 Windows 实测
 
 维护者在 `49b38ae3` 上执行：
@@ -6249,6 +6248,7 @@ A9-03 候选新增固定端点/NodeId 只读 Gateway Adapter、共享采集会�
 4. 上述代码门禁通过后，另行执行 pnpm run docker:opcua:lab；容器构建/互通结果独立记录，不从本机 OPC UA 1/1 推导。
 
 **验证边界：** 本次协作环境没有 GitHub/npm DNS，也没有仓库固定 pnpm 12.23.0/Vite+，因此只完成源码/锁文件结构核对与最小路径修正，未运行 Gateway TypeScript、Vite+、NodeOPCUA Driver 或 Docker。当前仍不宣称 A9-03 代码验收或 Docker 验收通过。PR #267 保持 Draft、Assignee adui-dev；不合并、不接入 NestJS/数据库/生产可信上行、不连接真实 PLC/DCS、不开放设备写入。
+
 ### 2026-12-03 · PR #267 A9-03 Gateway 类型与 Docker 契约增量验收
 
 **维护者 Windows 已执行（修复前后提交需区分）：**

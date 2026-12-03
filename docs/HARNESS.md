@@ -5929,7 +5929,6 @@ Get-NetTCPConnection -State Listen -LocalPort $ports -ErrorAction SilentlyContin
 
 维护者已锁定并安装 SDK，前一节锁文件待解析的阻塞解除。执行 `pnpm run test:opcua:protocol`：由 Node 启动独立模拟器子进程，等待启动 IPC 通知，实际 Client 连接固定 127.0.0.1:14840，通过 Namespace URI 定位四节点，检查 Read/AccessLevel/UserAccessLevel、四次写请求被拒绝、值质量时间不变、未知 NodeId、六步数据变化及正常退出。启动/读取/IPC/退出有界，临时 PKI 分离并清理。端口冲突停止本次实验，不修改或终止其他服务；异常硬退出可能残留本次临时目录，不能宣称资源清理通过。此专项独立于 ready，直到跨平台真实验证稳定后再评估纳入。维护者只需运行本轮专项和必要增量质量检查，Git 分支及 HEAD 由 Agent 核对。不启动业务 Docker 或数据库，不执行生产 PKI/设备操作。
 
-
 ### 2026-12-03 · A9-03 Gateway OPC UA Driver 与 Docker internal 实验候选
 
 新增 `apps/gateway/package.json` 后，先在 Windows 使用固定 pnpm 执行 `pnpm install --lockfile-only --ignore-scripts`，审阅仅包含 Gateway importer/依赖链接的锁文件 diff，再执行 `pnpm install --frozen-lockfile`、`pnpm run deps:check`。随后运行 `pnpm run test:opcua:protocol`（现已扩展为包含 Gateway Adapter 的实际 Read/权限/质量映射/关闭回归）、`pnpm run typecheck:gateway`、`pnpm run messages:check`、`pnpm run docs:check` 与 `pnpm run test:docker`。完整 `ready` 已包含本机 OPC UA 协议专项；日常验收不重复执行全量 ready。

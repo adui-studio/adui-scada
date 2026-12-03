@@ -1702,7 +1702,6 @@ umati Sample-Server（open62541）仅保留为后续 Browse/Read 跨实现互操
 
 协议专项独立 Client 通过 TCP 按 Namespace URI 解析索引，读取四变量、八项 AccessLevel/UserAccessLevel，实际发送四个 Write 并要求 BadNotWritable/BadUserAccessDenied，复读数值、质量和液位时间不变；覆盖未知 NodeId、六步质量循环和正常停止。SDK 内部可能补齐缺失源时间，不能直接把 SDK 返回的时间视为可信设备时间。测试两端使用分离临时 PKI 用户目录；不构成证书认证或标准地址空间全面安全证明。尚未完成实际 Windows 协议专项、Docker、Gateway Driver 或可信上行。
 
-
 ## 2026-12-03 · A9-03 OPC UA 固定白名单 Gateway Adapter 与 Docker 实验候选
 
 将协议无关的 `ReadonlyGatewayDriver` 从 `synthetic-driver.ts` 提取到 `apps/gateway/src/readonly-driver.ts`，原合成模块继续 re-export 以保持既有测试/导入兼容。新增 `apps/gateway/src/drivers/opcua/opcua-driver.ts`：端点只允许固定 local/Docker 两个实验目标；Namespace URI 必须唯一匹配；NodeId 从固定四项白名单生成，不执行 Browse，不提供 Write/Call/Publish；连接时和每次读取均检查 AccessLevel/UserAccessLevel 精确为 CurrentRead；每轮以单个有界 Read 请求读取四个 Value 与八个权限属性；按 OPC UA StatusCode 严重级别、Variant 类型、SourceTimestamp 映射至共享 `GatewayAcquisitionSample`，BAD 值保守输出 null，GOOD 空值和类型不符拒绝；连接/读取响应后检查 AbortSignal，关闭时先撤销资源引用，再依次关闭 Session/Client 并保留清理异常。

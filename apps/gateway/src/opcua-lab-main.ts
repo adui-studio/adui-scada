@@ -1,7 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { write } from "node:fs";
 import process from "node:process";
-import { GatewayAcquisitionSession, parseGatewayAcquisitionBatch } from "../../../packages/core/src/gateway-acquisition.ts";
+import {
+  GatewayAcquisitionSession,
+  parseGatewayAcquisitionBatch,
+} from "../../../packages/core/src/gateway-acquisition.ts";
 import { createSyntheticGatewayCatalog } from "./synthetic-driver.ts";
 import { createOpcUaLabGatewayDriver } from "./drivers/opcua/opcua-driver.ts";
 
