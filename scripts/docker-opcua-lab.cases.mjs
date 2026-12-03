@@ -4,6 +4,7 @@ import { test } from "node:test";
 import {
   dockerCommandFailureMessage,
   isLocalDockerEndpoint,
+  isSupportedComposeVersion,
   parseCommand,
   resolveDockerConnectionSelection,
 } from "./docker-opcua-lab.mjs";
@@ -212,5 +213,36 @@ void test("Docker 预检错误只输出阶段、退出码及安全系统错误�
     error: { code: "ETIMEDOUT" },
   });
   assert.equal(timeoutMessage, "Docker Engine 版本查询失败（退出码 未取得；系统错误 ETIMEDOUT）");
+});
+
+void test("Docker Compose 版本解析兼容 V2 与功能等价的 V5", () => {
+  for (const version of [
+    "v2.39.4",
+    "2.39.4",
+    "v2.0.0",
+    "v5.0.0",
+    "5.6.0",
+    "v5.6.0-desktop.1",
+    "v5.6.0-rc.1",
+    "v5.6.0+build.7",
+  ]) {
+    assert.equal(isSupportedComposeVersion(version), true, version);
+  }
+
+  for (const version of [
+    "",
+    "v1.29.2",
+    "v3.0.0",
+    "v4.0.0",
+    "v6.0.0",
+    "v5",
+    "Docker Compose version v5.6.0",
+    "v5.x.y",
+  ]) {
+    assert.equal(isSupportedComposeVersion(version), false, version);
+  }
+
+  assert.match(runner, /"compose",\s*"version",\s*"--short"/u);
+  assert.match(runner, /仅支持 Docker Compose V2 或兼容的 V5/u);
 });
 
