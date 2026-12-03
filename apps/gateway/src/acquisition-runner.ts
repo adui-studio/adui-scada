@@ -143,15 +143,7 @@ function validateScheduleOptions(input: GatewayScheduleOptions): GatewaySchedule
 function validateRunnerOptions(
   input: GatewayAcquisitionRunnerOptions,
 ): GatewayAcquisitionRunnerOptions {
-  if (
-    input === null ||
-    typeof input !== "object" ||
-    typeof input.sourceId !== "string" ||
-    !SOURCE_ID_PATTERN.test(input.sourceId) ||
-    !Array.isArray(input.mappedTagIds) ||
-    input.schedule === null ||
-    typeof input.schedule !== "object"
-  ) {
+  if (!SOURCE_ID_PATTERN.test(input.sourceId) || !Array.isArray(input.mappedTagIds)) {
     throw new TypeError("网关运行器配置无效");
   }
   const mappedTagIds = Object.freeze([...input.mappedTagIds]);
@@ -200,9 +192,6 @@ export class GatewayAcquisitionRunner {
     createDriver: () => ReadonlyGatewayDriver,
     emit: GatewayAcquisitionSink,
   ) {
-    if (typeof createDriver !== "function" || typeof emit !== "function") {
-      throw new TypeError("网关运行器回调无效");
-    }
     this.options = validateRunnerOptions(options);
     this.createDriver = createDriver;
     this.emit = emit;

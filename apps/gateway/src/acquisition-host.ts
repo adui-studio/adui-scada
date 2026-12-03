@@ -52,9 +52,6 @@ export class GatewayAcquisitionHost {
     const sourceIds = new Set<string>();
     this.runners = Object.freeze(
       sources.map((source) => {
-        if (source === null || typeof source !== "object" || typeof source.sourceId !== "string") {
-          throw new TypeError("网关来源配置无效");
-        }
         if (sourceIds.has(source.sourceId)) throw new TypeError("网关来源标识重复");
         sourceIds.add(source.sourceId);
         const runner = new GatewayAcquisitionRunner(

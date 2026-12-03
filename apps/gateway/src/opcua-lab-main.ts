@@ -71,8 +71,7 @@ async function main(): Promise<void> {
         catalog,
         mappedTagIds,
         schedule,
-        createDriver: () =>
-          createGatewayAdapter({ protocol: "opcua", profile: "docker" }),
+        createDriver: () => createGatewayAdapter({ protocol: "opcua", profile: "docker" }),
         emit: async (batch, signal) => {
           if (signal.aborted) throw new Error("OPC UA Docker 实验已取消");
           if (

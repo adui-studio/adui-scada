@@ -8,7 +8,11 @@ import type { ReadonlyGatewayDriver } from "./readonly-driver.ts";
 import type { SyntheticGatewayRecord } from "./synthetic-gateway.ts";
 
 export { LOCAL_GATEWAY_SCHEDULE } from "./acquisition-runner.ts";
-export type { GatewayRunCode, GatewayRunResult, GatewayScheduleOptions } from "./acquisition-runner.ts";
+export type {
+  GatewayRunCode,
+  GatewayRunResult,
+  GatewayScheduleOptions,
+} from "./acquisition-runner.ts";
 
 export type ScheduledGatewaySink = (
   record: SyntheticGatewayRecord,
