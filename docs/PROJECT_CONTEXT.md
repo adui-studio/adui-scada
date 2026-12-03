@@ -3708,3 +3708,10 @@ A9-02 已新增独立模拟器固定节点、质量与时间夹具及 7 项原�
 维护者使用固定 pnpm 12.23.0 完成 14 工作区真实锁定和安装，供应链策略 755/755，生产依赖审计未发现已知漏洞，夹具 7/7、Vite+ 格式修复及 454 个受检文件零警告错误。已推送真实锁文件 `6d4833f8`，Server/Client 均为 2.189.0。两项弃用依赖为 yuku-core@0.19.0 和 yuku-parser@0.19.0，记录但不擅自升级。依赖扫描不等于许可证全量或生产供应链安全审计。维护者再次明确不再执行手工分支/HEAD 校验，由 Agent 核对。
 
 本批继续在 PR #267 新增独立回环 OPC UA Server、私有 IPC 启停/采样子进程及真实 TCP Client 负向专项候选。协作环境 Node 22.16.0 已完成新增 MJS 语法检查，夹具复验 7/7；实际协议专项因 SDK 未安装 ERR_MODULE_NOT_FOUND 中止，npm Registry DNS 仍失败，未建立真实协议连接。待维护者执行 `pnpm run test:opcua:protocol`。保持 Draft；暂不创建 Docker 容器、生产证书、设备连接或 Gateway 上行。
+
+
+### 2026-12-03 · A9-02b 回环协议验收通过，A9-03/02 Docker 候选提交
+
+维护者 Windows 实际执行 `pnpm run test:opcua:protocol`：1/1 通过、0 失败、0 跳过，真实独立 Server/Client 连接、Namespace、四节点 Read、八项权限、四次 Write 拒绝、写后数据不变、未知 NodeId、质量循环及子进程正常退出均通过。随后 `vp check --fix`：457 个受检文件零警告/Lint/类型错误；`messages:check` 484 个自有代码/配置文件通过；`docs:check` 105 份 Markdown 通过。NodeOPCUA 的 getter 缺少 minimumSamplingInterval 警告已定位，后续 Server 代码显式设为 1000ms。
+
+下一批代码在 PR #267 同一分支增加协议无关驱动端口提取、固定 OPC UA 只读适配器、本机 Core 会话实验 Runner、独立 Dockerfile/Compose/本机 Docker Desktop 安全执行脚本。新增 `apps/gateway/package.json` 使 node-opcua-client 成为 Gateway 直接依赖，**pnpm-lock.yaml 尚待新增 workspace importer**；Docker Compose 和新 Driver 尚未在 Windows 运行，不能沿用上述旧 HEAD 的 457 文件结果作为新代码通过证据。保持 PR Draft。

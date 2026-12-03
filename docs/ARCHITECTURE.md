@@ -60,8 +60,8 @@ Tauri 并非同时运行两种前端；将按构建目标分别选择。Server �
 | 业务数据 | PostgreSQL + Prisma                     | 候选                                                                     |
 | 历史库   | TimescaleDB                             | 候选；时序迁移独立管理                                                   |
 | 实时     | WebSocket + Redis                       | 候选；V0.1 仅 demo 使用 localhost SSE                                    |
-| 网关     | 独立 `apps/gateway` + 平台隔离接收      | V0.4 本机合成链路；A9 选定 OPC UA 首个 PoC；生产身份/协议驱动/上行未实现 |
-| 协议     | OPC UA / Modbus TCP / MQTT              | 目标；版本/驱动待 PoC                                                    |
+| 网关     | 独立 `apps/gateway` + 平台隔离接收      | A8 本机合成链路；A9 OPC UA 回环协议已验收；只读驱动与 Docker internal 实验候选待验收；生产身份/上行未实现 |
+| 协议     | OPC UA / Modbus TCP / MQTT              | OPC UA Server/Client 2.189.0 回环 PoC 已通过；Gateway 适配器待新增代码验收；Modbus/MQTT 后续 |
 
 ## 4. 模块与依赖约束
 

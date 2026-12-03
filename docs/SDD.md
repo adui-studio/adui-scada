@@ -1701,3 +1701,14 @@ umati Sample-Server（open62541）仅保留为后续 Browse/Read 跨实现互操
 独立模拟器固定监听 127.0.0.1:14840，使用 NodeOPCUA 2.189.0 的实际 Server、Namespace、DataValue、Variant 与 StatusCode API。只允许本机匿名 None 策略联通实验；不注册发现服务、不开放宿主外部监听、不提供任意目标或协议写入接口。四个自定义变量声明 CurrentRead 双权限并绑定 timestamped_get，无 setter。私有 IPC 控制推进固定六步采样或停止，不属于工业协议控制面；每次读取不会推进采样。连接数、会话、订阅及读写节点数有限，测试启动、IPC 与子进程退出均设截止时间。
 
 协议专项独立 Client 通过 TCP 按 Namespace URI 解析索引，读取四变量、八项 AccessLevel/UserAccessLevel，实际发送四个 Write 并要求 BadNotWritable/BadUserAccessDenied，复读数值、质量和液位时间不变；覆盖未知 NodeId、六步质量循环和正常停止。SDK 内部可能补齐缺失源时间，不能直接把 SDK 返回的时间视为可信设备时间。测试两端使用分离临时 PKI 用户目录；不构成证书认证或标准地址空间全面安全证明。尚未完成实际 Windows 协议专项、Docker、Gateway Driver 或可信上行。
+
+
+## 2026-12-03 · A9-03 OPC UA 固定白名单 Gateway Adapter 与 Docker 实验候选
+
+将协议无关的 `ReadonlyGatewayDriver` 从 `synthetic-driver.ts` 提取到 `apps/gateway/src/readonly-driver.ts`，原合成模块继续 re-export 以保持既有测试/导入兼容。新增 `apps/gateway/src/drivers/opcua/opcua-driver.ts`：端点只允许固定 local/Docker 两个实验目标；Namespace URI 必须唯一匹配；NodeId 从固定四项白名单生成，不执行 Browse，不提供 Write/Call/Publish；连接时和每次读取均检查 AccessLevel/UserAccessLevel 精确为 CurrentRead；每轮以单个有界 Read 请求读取四个 Value 与八个权限属性；按 OPC UA StatusCode 严重级别、Variant 类型、SourceTimestamp 映射至共享 `GatewayAcquisitionSample`，BAD 值保守输出 null，GOOD 空值和类型不符拒绝；连接/读取响应后检查 AbortSignal，关闭时先撤销资源引用，再依次关闭 Session/Client 并保留清理异常。
+
+新增实验 Runner 仅将真实 OPC UA 读数交给既有 `GatewayAcquisitionSession` 本地门禁，输出明确 `SIMULATION` 标记，不连接 NestJS、不写数据库、不执行可信上行。它不是 A9-04 通用运行器，也不改变 A8 `ScheduledGateway`。
+
+Docker 实验由独立 Compose 项目 `adui-scada-opcua-lab` 管理，只有 simulator 与一次性 gateway 两服务，internal 网络、无宿主机端口/卷/秘密/Docker Socket、非 root、只读根文件系统、临时 PKI、cap_drop ALL、no-new-privileges 与资源上限。Node 24.18.0 build/runtime 基础镜像使用官方多架构索引摘要固定；Docker Engine/Compose 与本地镜像 ID 由执行脚本记录。实验仍使用 None/匿名，仅限隔离测试。
+
+维护者 2026-12-03 Windows 已通过旧版本机 Server/Client 协议专项 1/1、Vite+ 457 个受检文件零警告/Lint/类型错误、中文文案 484 个文件、Markdown 105 份。该证据发生在本节新增 Gateway Adapter/Docker 代码之前；新代码、更新后的 Gateway workspace 锁文件、Docker 镜像构建和容器互通均待验收。
