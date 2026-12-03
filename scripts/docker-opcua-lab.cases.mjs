@@ -57,6 +57,6 @@ void test("实验命令参数固定且清理必须显式确认", () => {
 
 void test("Docker 构建上下文排除宿主凭据和证书", () => {
   for (const pattern of [".npmrc", "**/.npmrc", ".env", ".env.*", "**/.env", "**/.env.*", "*.pem", "**/*.pem", "*.key", "**/*.key", "*.p12", "**/*.p12", "*.pfx", "**/*.pfx", ".local", "**/.local"]) {
-    assert.ok(dockerignore.split(/\\r?\\n/u).includes(pattern), "构建上下文必须排除 " + pattern);
+    assert.ok(dockerignore.split(String.fromCharCode(10)).includes(pattern), "构建上下文必须排除 " + pattern);
   }
 });
