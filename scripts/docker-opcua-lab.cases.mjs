@@ -6,6 +6,9 @@ import { parseCommand } from "./docker-opcua-lab.mjs";
 const compose = readFileSync(new URL("../deploy/docker/compose.opcua-lab.yaml", import.meta.url), "utf8");
 const dockerfile = readFileSync(new URL("../deploy/docker/Dockerfile.opcua-lab", import.meta.url), "utf8");
 const runner = readFileSync(new URL("./docker-opcua-lab.mjs", import.meta.url), "utf8");
+const simulatorServer = readFileSync(new URL("../apps/opcua-simulator/src/server.mjs", import.meta.url), "utf8");
+const simulatorEntry = readFileSync(new URL("../apps/opcua-simulator/src/server-main.mjs", import.meta.url), "utf8");
+const localSimulatorEntry = readFileSync(new URL("../apps/opcua-simulator/test/server-process.mjs", import.meta.url), "utf8");
 const dockerignore = readFileSync(new URL("../.dockerignore", import.meta.url), "utf8");
 
 void test("隔离 Compose 只定义模拟器与 Gateway 且网络不连接外部", () => {
@@ -33,16 +36,31 @@ void test("Gateway 必须等待模拟器健康并以有限实验进程运行", (
   assert.equal((compose.match(/restart:\s*"no"/gu) ?? []).length, 2);
   assert.equal((compose.match(/stop_grace_period:\s*10s/gu) ?? []).length, 2);
   assert.match(runner, /--abort-on-container-exit/u);
-  assert.match(runner, /--exit-code-from\s+gateway/u);
+  assert.match(runner, /compose\(\[\s*"up",\s*"--build",\s*"--abort-on-container-exit",\s*"--exit-code-from",\s*"gateway"\s*\]\)/u);
 });
 
-void test("Node 构建和运行基础镜像固定官方多架构摘要", () => {
+void test("Node 构建与运行镜像固定摘要且只复制筛选后的生产依赖", () => {
   assert.match(dockerfile, /node:24\.18\.0-bookworm@sha256:5711a0d445a1af54af9589066c646df387d1831a608226f4cd694fc59e745059/u);
   assert.match(dockerfile, /node:24\.18\.0-bookworm-slim@sha256:6f7b03f7c2c8e2e784dcf9295400527b9b1270fd37b7e9a7285cf83b6951452d/u);
   assert.match(dockerfile, /pnpm@12\.23\.0/u);
-  assert.match(dockerfile, /FROM build AS production-dependencies/u);
-  assert.match(dockerfile, /pnpm install --prod --frozen-lockfile --ignore-scripts --filter @adui\/scada-gateway --filter @adui\/scada-opcua-simulator/u);
+  assert.match(dockerfile, /^FROM node:24\.18\.0-bookworm@sha256:5711a0d445a1af54af9589066c646df387d1831a608226f4cd694fc59e745059 AS build$/mu);
+  assert.match(dockerfile, /RUN npm install --global pnpm@12\.23\.0/u);
+  assert.match(
+    dockerfile,
+    /RUN pnpm install --prod --filter @adui\/scada-gateway --filter @adui\/scada-opcua-simulator --frozen-lockfile --ignore-scripts/u,
+  );
+  assert.match(dockerfile, /^FROM node:24\.18\.0-bookworm-slim@sha256:6f7b03f7c2c8e2e784dcf9295400527b9b1270fd37b7e9a7285cf83b6951452d AS runtime$/mu);
+  assert.match(dockerfile, /COPY --from=build --chown=node:node \/workspace\/node_modules\//u);
+  assert.match(dockerfile, /COPY --from=build --chown=node:node \/workspace\/apps\/gateway\/node_modules\//u);
+  assert.match(dockerfile, /COPY --from=build --chown=node:node \/workspace\/apps\/opcua-simulator\/node_modules\//u);
+  assert.match(dockerfile, /^FROM runtime AS simulator$/mu);
+  assert.match(dockerfile, /^FROM runtime AS gateway$/mu);
   assert.doesNotMatch(dockerfile, /OPCUA_LAB_TRANSPORT/u);
+  assert.match(simulatorServer, /startOpcUaLabServer\(transport = "local"\)/u);
+  assert.match(simulatorServer, /transport === "docker"/u);
+  assert.doesNotMatch(simulatorServer, /process\.env/u);
+  assert.match(simulatorEntry, /startOpcUaLabServer\("docker"\)/u);
+  assert.match(localSimulatorEntry, /startOpcUaLabServer\("local"\)/u);
 });
 
 void test("实验命令参数固定且清理必须显式确认", () => {
