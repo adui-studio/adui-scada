@@ -81,7 +81,7 @@ export function isLocalDockerEndpoint(endpoint) {
 /** Compose V5 与 V2 使用相同的 Compose Specification 和 CLI 行为。 */
 export function isSupportedComposeVersion(version) {
   if (typeof version !== "string") return false;
-  return /^v?(?:2|5)\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?$/u.test(
+  return /^v?(?:2|5)\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/u.test(
     version.trim(),
   );
 }
