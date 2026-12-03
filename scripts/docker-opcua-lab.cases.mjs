@@ -39,6 +39,9 @@ void test("Node 构建和运行基础镜像固定官方多架构摘要", () => {
   assert.match(dockerfile, /node:24\.18\.0-bookworm@sha256:5711a0d445a1af54af9589066c646df387d1831a608226f4cd694fc59e745059/u);
   assert.match(dockerfile, /node:24\.18\.0-bookworm-slim@sha256:6f7b03f7c2c8e2e784dcf9295400527b9b1270fd37b7e9a7285cf83b6951452d/u);
   assert.match(dockerfile, /pnpm@12\.23\.0/u);
+  assert.match(dockerfile, /FROM build AS production-dependencies/u);
+  assert.match(dockerfile, /pnpm install --prod --frozen-lockfile --ignore-scripts --filter @adui\/scada-gateway --filter @adui\/scada-opcua-simulator/u);
+  assert.doesNotMatch(dockerfile, /OPCUA_LAB_TRANSPORT/u);
 });
 
 void test("实验命令参数固定且清理必须显式确认", () => {
