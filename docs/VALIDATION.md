@@ -6279,6 +6279,7 @@ A9-03 候选新增固定端点/NodeId 只读 Gateway Adapter、共享采集会�
 **锁文件说明：** 本次维护者 Windows 已生成并冻结安装包含 Gateway importer 的本地锁文件，但该 `pnpm-lock.yaml` 尚未由本轮 GitHub 远端提交纳入 PR；需维护者在本地确认 `git diff -- pnpm-lock.yaml` 后与本批代码修正一并提交，不能手工重建或由助手覆盖本地锁文件。
 
 **验证边界：** 本批协作修改尚未由维护者 Windows 复验；本机真实 OPC UA 1/1 是修复前已有证据，不能代替显式 profile 改造后的复验。Docker 实际构建/容器互通、Vite+、中文与文档检查均保持待验收。PR #267 继续 Draft，Assignee `adui-dev`；不合并、不连接真实 PLC/DCS、不开放设备写入或生产上行。
+
 ### 2026-12-03 · PR #267 A9-03 代码质量门禁通过与 Docker 预检阻塞
 
 **维护者 Windows 实测（提交 `31bc70a3`）：**
@@ -6305,6 +6306,7 @@ A9-03 候选新增固定端点/NodeId 只读 Gateway Adapter、共享采集会�
 6. 若 `status` 仍失败，只提供新增的固定阶段诊断；不要清理 `docker ps -a` 中的业务容器，不运行 `down -v`，不删除卷或镜像。
 
 **验证边界：** 本批代码尚未由 Windows 或 Docker Engine 实测。先前的 OPC UA 1/1、Docker 静态 6/6 和 31bc70a3 质量门禁只绑定各自实际提交；本次不宣称 Docker 镜像构建或容器互通通过。PR #267 保持 Draft，Assignee `adui-dev`；不合并、不连接真实 PLC/DCS、不开放设备写入或生产上行。
+
 ### 2026-12-03 · PR #267 A9-03 Docker Compose V2/V5 版本兼容修正
 
 **维护者 Windows 实测（HEAD `4ab4caa1`）：**

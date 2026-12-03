@@ -245,4 +245,3 @@ void test("Docker Compose 版本解析兼容 V2 与功能等价的 V5", () => {
   assert.match(runner, /"compose",\s*"version",\s*"--short"/u);
   assert.match(runner, /仅支持 Docker Compose V2 或兼容的 V5/u);
 });
-

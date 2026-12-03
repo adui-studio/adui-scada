@@ -1873,6 +1873,7 @@
 - **防复发**：包装子进程时测试真实参数数组，不把数组元素误当成拼接命令字符串；Dockerfile 结构测试必须对应当前真实构建阶段与依赖筛选，不沿用已删除的中间阶段；监听地址等安全敏感配置应由受控代码入口传入固定枚举，不由可继承环境变量改变。若环境变量可能改变网络绑定，需用故意注入相反值的真实子进程测试证明入口配置优先。
 - **验证边界**：维护者本轮 Windows 已通过锁文件解析/冻结安装、依赖目录、Gateway TypeScript 与本机真实 OPC UA 1/1；Docker 静态 4/6 是修复前失败证据。代码修复后尚未取得 Windows 最新 `test:opcua:protocol`、Docker 静态六项、Vite+ 零警告、中文、文档及真实 Docker Engine/Compose 构建/容器互通结果。不得将本机 OPC UA 回环通过推导为 Docker internal 网络或生产安全通过。
 - **证据**：维护者 2026-12-03 Windows 日志；PR #267；`apps/opcua-simulator/src/server.mjs`、`src/server-main.mjs`、`test/server-process.mjs`、`test/protocol.cases.mjs`、`deploy/docker/Dockerfile.opcua-lab`、`scripts/docker-opcua-lab.mjs`、`scripts/docker-opcua-lab.cases.mjs`、`docs/adr/0076-docker-protocol-simulator-lab.md`。
+
 ### E-204 · Docker 本机 Context 覆盖被一概拒绝且预检异常被统一吞掉（PR #267）
 
 - **维护者 Windows 实测**：在 `31bc70a3` 上，Gateway importer、冻结安装、`deps:check`（15 个清单/56 项 Catalog）、Gateway 类型检查、OPC UA 真实协议 1/1、Docker 静态测试 6/6、Vite+ 463 个受检文件零警告/错误、中文 492 文件、Markdown 105 份和 `git diff --check` 均通过。首次 `vp check` 仅发现格式问题；维护者执行 `vp check --fix` 并提交推送 `31bc70a3`，随后在该提交重新执行完整增量门禁通过。之后 `docker:opcua:lab`、`status`、`logs` 均只输出同一条通用错误；`docker ps -a` 能正常工作，列出的现有业务容器没有显示 `adui-scada-opcua-lab` 实验容器。该日志证明三个入口在共享预检或其后共同路径失败，但没有提供 Docker Context、命名管道、Compose 插件或实际环境变量值，不能断言 DOCKER_CONTEXT 是这次失败的实际原因。
@@ -1881,6 +1882,7 @@
 - **新增回归与防复发**：增加默认 Context、`DOCKER_CONTEXT`/`DOCKER_CONFIG`、Context 优先级、本机 `DOCKER_HOST`、远程 Host 拒绝、Context 名称校验和脱敏阶段诊断用例。Docker Context 名称不是安全边界，必须检查解析后的实际 Engine endpoint；连接覆盖配置可用于选择，但不能扩大端点白名单。所有外部命令错误必须区分阶段，不能用统一 catch 吞掉唯一诊断，也不能把原始 Docker stderr 直接写入日志。
 - **验证边界**：本次只修改 Runner、静态测试和文档；尚未在协作环境或维护者 Windows 执行新增 Node 测试、Vite+、中文/文档门禁或真实 Docker。此前 6/6 静态测试及 31bc70a3 的质量门禁是本次修改前的证据，不能移作新 HEAD 验收。当前未创建或清理任何 Docker 资源；PR #267 继续 Draft，不连接真实 PLC/DCS、不开放设备写入或生产上行。
 - **证据**：维护者 2026-12-03 Windows 原始日志；PR #267；`scripts/docker-opcua-lab.mjs`、`scripts/docker-opcua-lab.cases.mjs`、`deploy/docker/compose.opcua-lab.yaml`、`deploy/docker/Dockerfile.opcua-lab`、`docs/HARNESS.md`、`docs/adr/0076-docker-protocol-simulator-lab.md`。
+
 ### E-205 · Docker Compose V5 被严格限定为 V2 文本格式拒绝（PR #267）
 
 - **维护者 Windows 实测**：在 PR #267 的 `4ab4caa1` 上，Docker Runner Node 专项 10/10、Vite+ 637 个文件格式正确、463 个受检文件零警告/Lint/TypeScript 错误、中文文案 492 文件、Markdown 105 份及 `git diff --check` 均通过。随后 `docker:opcua:lab:status` 输出“Docker Compose 版本检查失败：需要 Docker Compose V2”。按 Runner 控制流，`docker compose version` 已通过 `checked()` 的退出码检查，失败发生在版本字符串匹配；旧逻辑只匹配 `Docker Compose version v?2.`。维护者没有提供原始版本输出，故不能断言本机实际安装的是 Compose V5。
