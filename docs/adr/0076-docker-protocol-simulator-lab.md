@@ -197,3 +197,10 @@ PR #266 设计静态验收通过并合入上游设计分支。当前新 Draft �
 Server 由两个固定入口显式传入 `local` / `docker` transport profile：本机测试仅绑定 127.0.0.1:14840；Docker 长驻入口显式传入 `docker`，容器内部监听 0.0.0.0:4840 并通告固定 Compose 服务名 `opcua-simulator`。Server 不读取环境变量，Dockerfile 不注入可改变监听范围的传输变量；未知 profile fail-closed。MinimumSamplingInterval 明确设置为 1000ms。Dockerfile 使用官方 Node 24.18.0 build/runtime 镜像索引摘要，pnpm 12.23.0，生产依赖筛选为 Gateway 与模拟器两个 workspace；Compose 仅启动两容器，internal 网络、无宿主端口/卷/秘密/Docker Socket，非 root、只读根文件系统、capabilities 全部丢弃、no-new-privileges、资源限制。运行脚本只允许 Windows 本机 Docker Desktop Linux Engine，预检独立项目资源；失败保留现场，成功仅删除本实验容器和网络，保留镜像，不执行卷清理。
 
 A9-03 新增 OPC UA Gateway 固定 profile 只读驱动与 Docker Runner，Driver 不接受外部 URL/NodeId/映射、不提供写方法，Runner 只产生 SIMULATION 批次且不向平台上行。Gateway 工作区新增 node-opcua-client 直接依赖，pnpm-lock.yaml 尚待维护者更新。Windows TypeScript、扩展协议测试和 Docker 镜像构建/容器互通仍未验收；ADR 保持 Proposed。
+## 2026-12-03 · Docker Desktop Context 预检与脱敏诊断修正
+
+维护者在 PR #267 提供的 Windows 日志显示：`docker ps -a` 可正常列出既有业务容器，但 OPC UA 实验 `run/status/logs` 均被旧 Runner 的统一 catch 转成同一句错误；日志没有提供实际 Context、命名管道或 Compose 失败阶段，因此不能断言真实根因是某个环境变量。源码审查确认旧 Runner 将 `DOCKER_CONTEXT`/`DOCKER_CONFIG` 一概拒绝，并吞掉预检阶段异常。
+
+修正后的连接选择遵循 Docker CLI 优先级：优先读取 `DOCKER_CONTEXT`，否则读取 `DOCKER_HOST`，否则使用默认 Context；`DOCKER_CONFIG` 允许参与 CLI 配置读取。任何选择最终都必须解析到固定的 Windows 本机 Docker Desktop Linux 命名管道端点，远程 TCP/SSH 仍拒绝。后续命令使用已核验的显式 `--host`，剥离连接覆盖变量。预检失败仅报告固定阶段、退出码和安全系统错误码，不输出原始 Docker 输出、配置路径或凭据。
+
+新增 Node 回归覆盖 Context 选择、DOCKER_CONFIG、DOCKER_HOST 本机/远程边界和诊断脱敏；本次修改尚待维护者 Windows Vite+、Node 静态测试及真实 Docker Engine 复验。未改变 internal 网络、无宿主端口/卷/秘密、非 root、只读根文件系统、资源限制、失败保留现场和成功后仅清理本实验容器/网络的边界。
