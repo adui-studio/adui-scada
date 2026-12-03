@@ -181,17 +181,17 @@ function requireLocalDocker() {
   const run = (args, showOutput, timeout) =>
     docker(["--host", endpoint, ...args], showOutput, timeout);
 
-  if (checked(run, ["info", "--format", "{{.OSType}}"], "Docker 引擎类型查询") !== "linux") {
+  if (checked(run, ["info", "--format", "{{.OSType}}"], "引擎类型查询") !== "linux") {
     throw new DockerLabError("Docker 引擎检查失败：必须使用 Linux 容器引擎");
   }
-  const composeVersion = checked(run, ["compose", "version"], "Docker Compose 版本查询");
+  const composeVersion = checked(run, ["compose", "version"], "Compose 版本查询");
   if (!/\bDocker Compose version v?2\./u.test(composeVersion)) {
     throw new DockerLabError("Docker Compose 版本检查失败：需要 Docker Compose V2");
   }
   const engineVersion = checked(
     run,
     ["version", "--format", "{{.Server.Version}}"],
-    "Docker Engine 版本查询",
+    "Engine 版本查询",
   );
   return Object.freeze({ run, composeVersion, engineVersion });
 }
