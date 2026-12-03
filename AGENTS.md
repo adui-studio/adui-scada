@@ -123,3 +123,10 @@ A9-03 本机非生产 OPC UA Docker 实验按证据关闭。PR #267 保持 Draft
 ScheduledGateway 保留 A8 SIMULATION 兼容入口。OPC UA Docker 实验入口改为经 Host、Runner 和 Registry 执行，保留 opcua-UUID 会话标识及原 18 批/72 样本证据格式。
 
 本阶段代码和测试为候选实现，尚未取得维护者 Windows 复验，不得标记 A9-04 通过。待执行 Gateway 单测、Gateway 类型检查、OPC UA 协议专项、Docker Runner 静态测试、Vite+、中文、文档门禁和真实 Docker internal 复验。ADR-0077 继续 Proposed；不修改 Core 契约、Runtime、工程 Schema、NestJS、数据库或可信上行，不连接真实 PLC/DCS，不开放设备写入。
+
+
+## 2026-12-03 · A9-05 Modbus TCP 候选实现状态
+
+A9-05 已新增固定 Modbus TCP 只读 Driver、独立 ServerTCP 模拟器、本机协议测试与 Docker internal 双容器实验候选。只允许固定 local/docker profile、Unit ID 1 和 FC01–FC04；禁止设备写入、任意网络目标、生产上行及真实 PLC/DCS 连接。
+
+当前 pnpm-lock.yaml 已包含 modbus-serial importer，但仍保留 optional serialport 依赖图。根 workspace 已新增 optional override，维护者必须先用固定 pnpm 12.23.0 重新生成锁文件并执行 frozen install、deps:check，再执行 Windows Gateway、Vite+、中文/文档、真实 TCP 和 Docker 验收。未取得真实日志前不得标记 A9-05 通过。PR #269 保持 Draft、指派 adui-dev；不得合并 PR #268 或 main。

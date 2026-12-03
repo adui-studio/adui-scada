@@ -5961,6 +5961,58 @@ Docker 使用 `pnpm run docker:opcua:lab`。Runner 按 Docker CLI 优先级读�
 - E-210：unicorn(no-new-array) 警告关闭。
 - Docker：18 次读取/72 样本的真实证据来自此前 Windows 运行；最新 5909d499 本轮未重跑 Docker。
 
-## 2026-12-03 · A9-05 Modbus TCP 验收计划
+## 2026-12-03 · A9-05 Modbus TCP 候选实现验收
 
-A9-05 验收顺序：维护者先生成 pnpm-lock.yaml 并冻结安装；然后执行 Modbus fixture、真实本机 TCP 协议测试、Gateway 类型检查和 Vite+；最后执行 Docker internal 双容器 18 次/72 样本证据验证。必须覆盖 FC01-04 读取、FC05/06/15/16/22/23 写拒绝与状态不变、非法地址异常、质量映射、sourceTimestamp=null、取消/超时/关闭。详细固定地址及门禁见 ADR-0078。当前仅完成依赖选型和声明，测试尚未实现。
+本轮候选已加入固定 Modbus Driver、独立 ServerTCP 模拟器、真实 TCP 负向用例和 Docker internal 双容器 Runner。先在 Windows 维护者工作区完成锁文件更新；根配置已移除 modbus-serial@8.0.25 的 optional serialport 依赖，不能使用旧锁文件执行 frozen install。
+
+```powershell
+pnpm install --lockfile-only --ignore-scripts
+if ($LASTEXITCODE -ne 0) { throw "Modbus 锁文件重新生成失败" }
+
+pnpm install --frozen-lockfile
+if ($LASTEXITCODE -ne 0) { throw "冻结安装失败" }
+
+pnpm run deps:check
+if ($LASTEXITCODE -ne 0) { throw "依赖目录检查失败" }
+
+pnpm run typecheck:gateway
+if ($LASTEXITCODE -ne 0) { throw "Gateway 类型检查失败" }
+
+pnpm run test:gateway
+if ($LASTEXITCODE -ne 0) { throw "Gateway 测试失败" }
+
+pnpm run test:modbus:fixture
+if ($LASTEXITCODE -ne 0) { throw "Modbus 模拟帧测试失败" }
+
+pnpm run test:modbus:protocol
+if ($LASTEXITCODE -ne 0) { throw "Modbus TCP 真实协议测试失败" }
+
+pnpm run test:docker
+if ($LASTEXITCODE -ne 0) { throw "Docker 静态门禁失败" }
+
+vp check
+if ($LASTEXITCODE -ne 0) { throw "Vite+ 检查失败" }
+
+pnpm run messages:check
+if ($LASTEXITCODE -ne 0) { throw "中文文案检查失败" }
+
+pnpm run docs:check
+if ($LASTEXITCODE -ne 0) { throw "文档检查失败" }
+
+git diff --check
+if ($LASTEXITCODE -ne 0) { throw "Git 差异检查失败" }
+```
+
+全部静态和本机 TCP 门禁通过后，先查看隔离实验状态，再运行真实 Docker：
+
+```powershell
+pnpm run docker:modbus:lab:status
+if ($LASTEXITCODE -ne 0) { throw "Modbus Docker 状态检查失败" }
+
+pnpm run docker:modbus:lab
+if ($LASTEXITCODE -ne 0) { throw "Modbus Docker internal 实验失败，保留现场" }
+```
+
+失败时先使用 pnpm run docker:modbus:lab:logs 查看固定实验日志。只有确认项目名为 adui-scada-modbus-lab 且允许清理时，才显式运行 pnpm run docker:modbus:lab:down。Runner 成功时只清理本实验容器和网络，保留镜像，不创建持久化卷；失败时不会自动清理。
+
+Docker 验收必须得到 18 批、72 个 Tag 样本、GOOD/UNCERTAIN/BAD 液位质量覆盖、sourceTimestamp 全为 null、Gateway/Simulator 正常退出以及容器/网络回收证据。任何一项未核验均不得标记 A9-05 通过。本实验不连接真实 PLC/DCS，不开放设备写入，不构成生产准入。

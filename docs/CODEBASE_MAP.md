@@ -35,7 +35,7 @@
 
 当前桌面 MSI 使用 `--mode desktop` 静态切换离线模拟；Web 开发仍使用 `/demo` 代理。两种模式共用一份演示工程，均不得被解释为现场生产数据。
 
-目标但**尚未完整实现**：完整 Studio 图元管理和编辑能力、生产 NestJS API、Tauri 生产离线数据能力与 3D 引擎。`apps/gateway` 已存在 V0.4 本机合成驱动、调度及隔离实验接收链路；A9-03 另新增固定只读 OPC UA Driver。A9-02/03 的项目自有 OPC UA 模拟器、Gateway Adapter 和 Docker internal 实验已由维护者 Windows 实测：本机协议专项 1/1、Gateway 类型检查通过、Docker Runner 16/16；Docker Engine 29.10.1 / Compose 5.8.1 构建双镜像并完成 18 次真实 OPC UA 只读 Read、72 个 Tag 样本、GOOD/UNCERTAIN/BAD 映射、源时间递增及容器/网络回收。`apps/gateway/src/readonly-driver.ts`、`apps/gateway/src/drivers/opcua/opcua-driver.ts`、`apps/gateway/src/opcua-lab-main.ts` 与 `apps/opcua-simulator` 为当前实现入口；使用固定端点/NodeId 白名单映射共享 `GatewayAcquisitionSample`，不连接平台或数据库。Gateway importer 已进入锁文件并通过冻结安装。A9-03 本机非生产 OPC UA Docker 专项已按证据关闭；仍无生产机器身份、mTLS 可信上行、真实设备授权映射或现场准入。Modbus TCP/MQTT 尚待后续 PoC；[ADR-0076](adr/0076-docker-protocol-simulator-lab.md) 与 [ADR-0077](adr/0077-multiprotocol-gateway-adapter-architecture.md) 保持 Proposed。V0.2 首批 `src/studio` 已建立，Studio 与 Runtime 共用一个 Web 应用，但 Runtime 不依赖编辑器代码。
+目标但**尚未完整实现**：完整 Studio 图元管理和编辑能力、生产 NestJS API、Tauri 生产离线数据能力与 3D 引擎。`apps/gateway` 已存在 V0.4 本机合成驱动、调度及隔离实验接收链路；A9-03 另新增固定只读 OPC UA Driver。A9-02/03 的项目自有 OPC UA 模拟器、Gateway Adapter 和 Docker internal 实验已由维护者 Windows 实测：本机协议专项 1/1、Gateway 类型检查通过、Docker Runner 16/16；Docker Engine 29.10.1 / Compose 5.8.1 构建双镜像并完成 18 次真实 OPC UA 只读 Read、72 个 Tag 样本、GOOD/UNCERTAIN/BAD 映射、源时间递增及容器/网络回收。`apps/gateway/src/readonly-driver.ts`、`apps/gateway/src/drivers/opcua/opcua-driver.ts`、`apps/gateway/src/opcua-lab-main.ts` 与 `apps/opcua-simulator` 为当前实现入口；使用固定端点/NodeId 白名单映射共享 `GatewayAcquisitionSample`，不连接平台或数据库。Gateway importer 已进入锁文件并通过冻结安装。A9-03 本机非生产 OPC UA Docker 专项已按证据关闭；仍无生产机器身份、mTLS 可信上行、真实设备授权映射或现场准入。A9-05 已新增 Modbus TCP 固定 Driver、独立 ServerTCP 模拟器与 Docker internal 候选，但 Windows 锁文件、真实 TCP、质量门禁及 Docker 验收尚待执行；MQTT 仍待后续 PoC。[ADR-0078](adr/0078-modbus-tcp-readonly-adapter-poc.md) 保持 Proposed；[ADR-0076](adr/0076-docker-protocol-simulator-lab.md) 与 [ADR-0077](adr/0077-multiprotocol-gateway-adapter-architecture.md) 继续 Proposed。V0.2 首批 `src/studio` 已建立，Studio 与 Runtime 共用一个 Web 应用，但 Runtime 不依赖编辑器代码。
 
 [架构](ARCHITECTURE.md) · [开发进度](PROJECT_CONTEXT.md) · [Harness](HARNESS.md)
 
@@ -2351,3 +2351,19 @@ D5b8a 的静态代码检视不等于生产门禁安全评审完成；Issue #126 
 - scripts/docker-opcua-lab.cases.mjs：静态断言更新为 Host / Registry 装配；实际 Docker 证据格式保持不变。
 
 A9-04 候选不新增 Core、Runtime、NestJS 或数据库接口；Windows 和 Docker 复验尚待执行。
+
+
+## 2026-12-03 · A9-05 Modbus TCP 候选入口
+
+| 路径 | 职责 |
+| --- | --- |
+| apps/gateway/src/drivers/modbus/ | 固定 Unit ID、local/docker 端点、FC01–FC04 只读读取、质量/量程映射 |
+| apps/gateway/src/modbus-lab-main.ts | Docker 专用 18 批/72 样本采集证据入口 |
+| apps/gateway/test/modbus-driver.cases.mjs | Driver 本机 TCP、质量码、取消与关闭测试 |
+| apps/modbus-simulator/src/ | 独立 Modbus ServerTCP 与确定性六步模拟帧 |
+| apps/modbus-simulator/test/ | 模拟帧与真实协议读写拒绝测试 |
+| scripts/docker-modbus-lab.mjs | 复用本机 Docker Desktop 白名单的独立实验 Runner |
+| deploy/docker/compose.modbus-lab.yaml | 无宿主端口/卷的 internal 双容器网络 |
+| deploy/docker/Dockerfile.modbus-lab | 固定摘要 Node 镜像与最小运行目标 |
+
+以上均为 A9-05 候选实现，未通过 Windows/Docker 验收前不得视为生产能力。

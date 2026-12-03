@@ -3757,6 +3757,10 @@ Registry 当前只装配 synthetic 兼容驱动和 OPC UA 固定 local / docker 
 
 5909d499 对应 Windows 工作区已通过 Gateway 80/82（2 项跳过）、Gateway TypeScript、Vite+ 643 格式/469 受检零警告错误、105 份 Markdown 和 Git 差异检查。E-210 关闭。此前 Docker internal 实验 18 次只读读取、72 样本、质量覆盖与资源回收通过；最新数组初始化修复后没有重新运行 Docker，故保留该证据的历史提交边界。
 
-## 2026-12-03 · A9-05 Modbus TCP 开发起点
+## 2026-12-03 · A9-05 Modbus TCP 只读适配器候选实现
 
-A9-04 Windows Gateway 回归与零警告质量门禁通过。A9-05 已建立 Proposed ADR-0078，并选定 modbus-serial@8.0.25；Catalog 与 Gateway/独立模拟器 Manifest 已声明，pnpm-lock.yaml 尚待维护者在 Windows 正式生成。协议实现、真实 TCP 回环、写功能码拒绝和 Docker internal 实验均未开始验收。
+PR #269 的 feat/a9-modbus-tcp-adapter 分支已新增固定 Modbus TCP Driver、Tag 映射、独立 ServerTCP 模拟器、本机真实协议用例、Docker internal 双容器实验及 Gateway Host 意外拒绝隔离。仅允许固定 local/docker profile、Unit ID 1、FC01–FC04；所有 sourceTimestamp 固定 null；FC05/06/15/16/22/23 和其他未授权功能码拒绝。
+
+当前锁文件已有 modbus-serial@8.0.25 importer，但保留 optional serialport 原生依赖图。根 workspace 新增 optional override 后，必须由维护者 Windows 使用 pnpm 12.23.0 重生锁文件并执行 frozen install。Windows Gateway、Vite+、中文/文档、真实本机 TCP 和 Docker internal 18 批/72 样本均尚未取得本轮验收日志。
+
+PR #269 继续保持 Draft、Assignee adui-dev，不合并 PR #268、不修改 main。ADR-0078 保持 Proposed。没有连接真实 PLC/DCS，没有开放设备写入、NestJS 接入、数据库持久化或平台可信上行。
