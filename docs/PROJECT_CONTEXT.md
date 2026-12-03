@@ -3732,3 +3732,11 @@ A9-02 已新增独立模拟器固定节点、质量与时间夹具及 7 项原�
 维护者 Windows 在 HEAD `bd87393b` 运行 Docker Runner 专项为 15/16；质量缺口负向测试只修改 18 批周期数据中的第一处 UNCERTAIN，另外两处仍存在，导致验证器正确进入汇总一致性拒绝，而测试误期待质量覆盖拒绝。同次 `vp check --fix` 格式化完成但遗留两条字符串 `.sort()` 比较器警告。
 
 当前 PR 候选已将测试改为完整替换三处 UNCERTAIN 并断言修改数量，覆盖部分替换仍有效、完整移除应拒绝及汇总非字符串元素应拒绝；Runner/Gateway 的字符串排序改为显式 UTF-16 码元比较器，汇总数组先执行字符串类型校验。该候选尚未在 Windows 复验；16 项 Node 专项、OPC UA 协议、Gateway 类型、Vite+、中文、文档和 Git 检查仍待执行，Docker 实际运行未执行。
+
+### 2026-12-03 · A9-03 Windows Docker OPC UA 验收通过
+
+维护者 Windows 在 PR #267 HEAD `4f23b0ea05eae1766be9b7a02cbf34b67b5974dd` 完成最终增量验收：Docker Runner 16/16、本机真实 OPC UA 协议 1/1、Gateway TypeScript 检查通过；Vite+ 637 个文件格式正确、463 个受检文件零警告/Lint/TypeScript 错误；中文 492 个自有文件、Markdown 105 份及 `git diff --check` 通过。维护者执行 `vp check --fix` 后再次运行正式 `vp check`，零警告/错误。随后提交 `4f23b0ea` 只修改三个代码/测试文件用于格式整理。
+
+Docker Engine 29.10.1 / Compose 5.8.1。运行前状态检查无实验残留；Simulator/Gateway 两镜像构建成功，internal 网络和两个容器启动成功。Gateway 真实连接固定 OPC UA 服务名，完成 18 次只读 Read、72 个 Tag 样本；液位质量覆盖 GOOD/UNCERTAIN/BAD，未知节点及 BAD 样本为 null，SourceTimestamp 递增，最终汇总 PASS。Gateway 与 Simulator 均以退出码 0 正常结束；Runner 核验日志后清理两个容器和网络，保留镜像，无持久化卷。Docker profile SAN 启动检查通过，日志未见 W27 服务名警告。镜像摘要：Simulator `sha256:ba76d6449070686cc49ce6c040d5ab084b4c158bcbae3cf181d3e99bdff67f7f`；Gateway `sha256:10eee737411ffd5f2fb2e7447eca6f6c1ad1c47609eb8eb0499eab5a40e34cc7`。
+
+A9-03 本机非生产 OPC UA Docker 端到端实验按证据关闭。PR #267 继续 Draft、Assignee `adui-dev`，未合并。该实验使用 SecurityPolicy None/匿名，只能证明 internal 隔离网络中的模拟协议读数与资源生命周期，不代表生产证书认证、真实 PLC/DCS、机器身份、mTLS 可信上行或现场准入。下一步按 A9-04 设计通用多协议运行器，再分别推进 Modbus TCP/MQTT PoC。

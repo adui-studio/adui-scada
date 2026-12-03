@@ -1716,4 +1716,8 @@ Docker 实验由独立 Compose 项目 `adui-scada-opcua-lab` 管理，只有 sim
 
 将 A8 合成驱动原有 `ReadonlyGatewayDriver` 生命周期端口提取到 `apps/gateway/src/readonly-driver.ts`，`synthetic-driver.ts` 继续兼容导出。新增 `apps/gateway/src/drivers/opcua/opcua-driver.ts`，仅接受固定 `local` / `docker` profile，映射四个固定 NodeId 与 Tag；不接受 URL、主机、端口、NodeId、映射或凭据参数。连接后按 Namespace URI 唯一解析索引，读取并要求八个 AccessLevel/UserAccessLevel 属性均精确为 CurrentRead；每轮只读 Value，按 StatusCode 严重级别、Variant 类型、有限数值和 SourceTimestamp 转换共享 `GatewayAcquisitionSample`。BAD 输出 null，GOOD 空值、未知严重级别、类型不符和非法时间拒绝；不提供 Write/Call/Browse/Publish 方法。Session 与 Client 关闭均尝试，清理异常保留聚合结果。
 
-新增 `apps/gateway/src/opcua-lab-main.ts`，只在 Docker 实验中连接固定服务名，输出三批 SIMULATION 标记的共享采集批次，并通过 `GatewayAcquisitionSession` 做 Tag/类型/序列校验；不向 NestJS、数据库或可信上行发送数据。当前不抽取 A9-04 通用运行器，不修改 Core/Runtime/工程 Schema。
+新增 `apps/gateway/src/opcua-lab-main.ts`，只在 Docker 实验中连接固定服务名，执行 18 次 OPC UA 只读 Read、每次间隔 1100ms；每次读取四个固定 Tag，共输出 18 批 SIMULATION 标记且明确 `transport: OPCUA` 的共享采集批次，累计 72 个样本。液位样本必须覆盖 GOOD/UNCERTAIN/BAD；通过 `GatewayAcquisitionSession` 做 Tag/类型/序列校验。Session/Client 成功关闭后才输出 PASS 汇总；不向 NestJS、数据库或可信上行发送数据。当前不抽取 A9-04 通用运行器，不修改 Core/Runtime/工程 Schema。
+
+### 2026-12-03 · A9-03 Docker 真实运行验收
+
+维护者 Windows 已通过 Docker Runner 16/16、OPC UA 本机真实协议 1/1、Gateway TypeScript 检查、Vite+ 637 个文件格式正确/463 个受检文件零警告错误、中文 492 文件、Markdown 105 份及 Git 差异检查。Docker Engine 29.10.1 / Compose 5.8.1 实际构建 Simulator/Gateway 两镜像；Gateway 经 internal 网络连接固定 OPC UA 服务名，完成 18 次只读 Read、72 个 Tag 样本，液位 GOOD/UNCERTAIN/BAD 质量覆盖和 SourceTimestamp 递增。Gateway 与 Simulator 均正常退出；Docker Runner 核验 18 批及 PASS 汇总后清理两个容器和网络，保留镜像且未创建持久化卷。该结果仅证明项目自有模拟器上的非生产协议实验，不证明证书认证、真实设备、生产身份或可信上行。

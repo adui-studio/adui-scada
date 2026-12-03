@@ -6345,3 +6345,37 @@ A9-03 候选新增固定端点/NodeId 只读 Gateway Adapter、共享采集会�
 **本批修正：** 负向测试遍历 18 批并断言完整替换三处 UNCERTAIN；另验证仅替换一处时仍保留质量覆盖、汇总非字符串元素被拒绝。Runner 的字段键及质量集合排序统一使用显式 UTF-16 码元比较器，先验证汇总数组元素均为字符串；Gateway PASS 汇总也使用同一排序规则。修复不放宽采样、质量、源时间或清理门禁。
 
 **待 Windows 复验：** `node --test scripts/docker-opcua-lab.cases.mjs`（仍为 16 项）、`pnpm run test:opcua:protocol`、`pnpm run typecheck:gateway`、`vp check`（零警告/错误）、`pnpm run messages:check`、`pnpm run docs:check`、`git diff --check`。以上通过且 Docker 状态预检无本实验残留后，才执行真实 Docker OPC UA 实验。PR #267 保持 Draft、Assignee `adui-dev`；本轮没有运行或清理 Docker 资源。
+
+### 2026-12-03 · A9-03 Windows Docker OPC UA 最终验收
+
+**代码质量与协议专项（维护者 Windows，PR #267 HEAD `4f23b0ea05eae1766be9b7a02cbf34b67b5974dd`）：**
+
+| 验收项 | 实测结果 |
+|---|---|
+| Docker Runner Node 测试 | 16/16 通过 |
+| OPC UA Server/Client + Gateway 真实协议专项 | 1/1 通过 |
+| Gateway TypeScript | `tsc -p apps/gateway/tsconfig.json` 通过 |
+| Vite+ 格式 | 637 个文件全部正确 |
+| Vite+ Lint / TypeScript | 463 个受检文件，零警告、零错误 |
+| 中文文案 | 492 个自有代码/配置文件通过 |
+| Markdown | 105 份通过 |
+| `git diff --check` | 通过 |
+
+维护者先执行 `vp check --fix`，随后正式 `vp check` 无警告/错误。提交 `4f23b0ea` 仅格式化/修复三个既有代码与测试文件（Gateway 实验入口、Docker Runner 测试、Docker Runner）；没有更改依赖或锁文件。
+
+**Docker 实际运行（非生产隔离实验）：**
+
+- Docker Engine：29.10.1；Docker Compose：5.8.1。
+- `docker:opcua:lab:status` 在运行前显示无实验容器/服务残留。
+- Simulator 与 Gateway 两镜像均构建成功；独立 internal 网络和两个容器创建成功，Simulator 健康检查通过。
+- Gateway 通过固定 Docker profile 连接 `opcua-simulator:4840`，真实执行 18 次 OPC UA 只读 Read；每次读取四个固定 Tag，共 72 个样本。
+- 液位 Tag 实际覆盖 GOOD、UNCERTAIN、BAD；未知节点保持 BAD/null；BAD 液位样本值和 SourceTimestamp 均为 null；GOOD/UNCERTAIN SourceTimestamp 严格递增。最终汇总为 `status=PASS`、`readCount=18`、`sampleCount=72`、`levelQualities=["BAD","GOOD","UNCERTAIN"]`。
+- Gateway 与 Simulator 均以退出码 0 正常退出；Runner 在核验日志证据后移除两个容器和 internal 网络，保留两个镜像，不创建持久化卷。
+- Docker profile SAN 启动检查通过；采集日志未出现先前的 W27 服务名 SAN 警告。
+
+**镜像摘要：**
+
+- Simulator：`sha256:ba76d6449070686cc49ce6c040d5ab084b4c158bcbae3cf181d3e99bdff67f7f`
+- Gateway：`sha256:10eee737411ffd5f2fb2e7447eca6f6c1ad1c47609eb8eb0499eab5a40e34cc7`
+
+**结论与边界：** A9-03 本机非生产 OPC UA Docker 端到端实验按证据通过；PR #267 仍保持 Draft，未合并。SecurityPolicy None/匿名仅用于 internal 隔离模拟网络；SAN 覆盖不等于证书链信任或客户端身份认证。未连接真实 PLC/DCS，未开放设备写入、生产机器身份、mTLS 上行、NestJS/数据库接入或现场控制。ADR-0076/0077 保持 Proposed；A9-04 通用运行器与 Modbus TCP/MQTT 后续单独开发验收。
