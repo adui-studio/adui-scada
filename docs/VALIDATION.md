@@ -6249,4 +6249,33 @@ A9-03 候选新增固定端点/NodeId 只读 Gateway Adapter、共享采集会�
 4. 上述代码门禁通过后，另行执行 pnpm run docker:opcua:lab；容器构建/互通结果独立记录，不从本机 OPC UA 1/1 推导。
 
 **验证边界：** 本次协作环境没有 GitHub/npm DNS，也没有仓库固定 pnpm 12.23.0/Vite+，因此只完成源码/锁文件结构核对与最小路径修正，未运行 Gateway TypeScript、Vite+、NodeOPCUA Driver 或 Docker。当前仍不宣称 A9-03 代码验收或 Docker 验收通过。PR #267 保持 Draft、Assignee adui-dev；不合并、不接入 NestJS/数据库/生产可信上行、不连接真实 PLC/DCS、不开放设备写入。
+### 2026-12-03 · PR #267 A9-03 Gateway 类型与 Docker 契约增量验收
 
+**维护者 Windows 已执行（修复前后提交需区分）：**
+
+- `pnpm install --lockfile-only --ignore-scripts`：pnpm 12.23.0，15 个 workspace，供应链策略 888/888 通过。
+- `pnpm install --frozen-lockfile`：通过。
+- `pnpm run deps:check`：15 个清单、56 项 Catalog 依赖通过。
+- `pnpm run typecheck:gateway`：通过。
+- `pnpm run test:opcua:protocol`：真实 OPC UA Server/Client 专项 1/1 通过，零失败/跳过。
+- `node --test scripts/docker-opcua-lab.cases.mjs`：修复前 4/6；两项失败为静态断言与当前 runner argv 数组及 Dockerfile 两阶段构建不一致。该命令以非零退出，PowerShell 脚本块立即停止，因此同一命令块中的 `vp check`、`messages:check`、`docs:check` 未执行。
+
+**本批修正：**
+
+- OPC UA Server 传输模式改为固定 `local` / `docker` 参数；本机入口显式 `local`，Docker 入口显式 `docker`，拒绝未知模式，不再读取 `OPCUA_LAB_TRANSPORT`。Dockerfile 删除该环境变量，避免环境继承改变监听地址。
+- 协议真实测试将 `OPCUA_LAB_TRANSPORT=docker` 故意放入隔离子进程环境，验证入口显式 `local` 仍通过 127.0.0.1:14840 连接，并增加未知 profile 拒绝。
+- Docker 静态测试改为核对 Runner 实际 argv 数组、固定 build/runtime 两阶段、生产依赖筛选与复制，以及两个入口的显式 profile。原 internal 网络、无端口/卷、非 root、只读根文件系统、最小权限和镜像 digest 断言保持不变。
+- ADR-0076 已同步为显式 profile 的最新实现事实；历史环境变量记录只作为旧候选的时间点，不代表当前实现。
+
+**后续 Windows 验收顺序：**
+
+1. `pnpm run test:opcua:protocol`
+2. `node --test scripts/docker-opcua-lab.cases.mjs`
+3. `vp check`（不带 `--fix`，必须零警告/错误）
+4. `pnpm run messages:check`
+5. `pnpm run docs:check`
+6. 以上通过后再运行 `pnpm run docker:opcua:lab`，记录 Docker Engine/Compose、镜像 ID、容器退出码与资源回收结果。
+
+**锁文件说明：** 本次维护者 Windows 已生成并冻结安装包含 Gateway importer 的本地锁文件，但该 `pnpm-lock.yaml` 尚未由本轮 GitHub 远端提交纳入 PR；需维护者在本地确认 `git diff -- pnpm-lock.yaml` 后与本批代码修正一并提交，不能手工重建或由助手覆盖本地锁文件。
+
+**验证边界：** 本批协作修改尚未由维护者 Windows 复验；本机真实 OPC UA 1/1 是修复前已有证据，不能代替显式 profile 改造后的复验。Docker 实际构建/容器互通、Vite+、中文与文档检查均保持待验收。PR #267 继续 Draft，Assignee `adui-dev`；不合并、不连接真实 PLC/DCS、不开放设备写入或生产上行。
