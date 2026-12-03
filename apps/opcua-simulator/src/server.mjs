@@ -19,6 +19,7 @@ export async function startOpcUaLabServer(transport = "local") {
   const server = new OPCUAServer({
     host: isDocker ? "0.0.0.0" : "127.0.0.1",
     hostname: isDocker ? "opcua-simulator" : "127.0.0.1",
+    alternateHostname: isDocker ? ["opcua-simulator"] : [],
     port: isDocker ? 4840 : 14840,
     resourcePath: "/UA/ADuiLab",
     securityModes: [MessageSecurityMode.None],
@@ -40,6 +41,9 @@ export async function startOpcUaLabServer(transport = "local") {
   let frame = createOpcUaLabFrame(step, new Date().toISOString());
   try {
     await server.initialize();
+    if (server.checkCertificateSAN().length > 0) {
+      throw new Error("模拟服务器证书未覆盖固定实验端点主机名");
+    }
     const addressSpace = server.engine.addressSpace;
     if (!addressSpace) throw new Error("模拟服务器地址空间未初始化");
     const namespace = addressSpace.registerNamespace(OPCUA_LAB_NAMESPACE_URI);
