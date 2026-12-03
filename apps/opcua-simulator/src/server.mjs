@@ -10,12 +10,16 @@ import {
 import { OPCUAServer, RegisterServerMethod } from "node-opcua-server";
 import { createOpcUaLabFrame, OPCUA_LAB_NAMESPACE_URI, OPCUA_LAB_NODES } from "./fixture.mjs";
 
-/** 仅供本机隔离协议实验；没有任何生产身份、远程设备或写入入口。 */
-export async function startOpcUaLabServer() {
+/** 仅供本机隔离协议实验；传输模式由固定入口显式指定，不读取环境变量。 */
+export async function startOpcUaLabServer(transport = "local") {
+  if (transport !== "local" && transport !== "docker") {
+    throw new TypeError("OPC UA 模拟服务器传输模式无效");
+  }
+  const isDocker = transport === "docker";
   const server = new OPCUAServer({
-    host: process.env.OPCUA_LAB_TRANSPORT === "docker" ? "0.0.0.0" : "127.0.0.1",
-    hostname: process.env.OPCUA_LAB_TRANSPORT === "docker" ? "opcua-simulator" : "127.0.0.1",
-    port: process.env.OPCUA_LAB_TRANSPORT === "docker" ? 4840 : 14840,
+    host: isDocker ? "0.0.0.0" : "127.0.0.1",
+    hostname: isDocker ? "opcua-simulator" : "127.0.0.1",
+    port: isDocker ? 4840 : 14840,
     resourcePath: "/UA/ADuiLab",
     securityModes: [MessageSecurityMode.None],
     securityPolicies: [SecurityPolicy.None],
