@@ -1,6 +1,6 @@
 # ADui SCADA · Docker 本机全新安装与启动
 
-唯一 Compose 文件为 `deploy/docker/compose.yaml`，项目名 **adui-scada**。七个服务为 web-react、web-vue、server、demo、postgres、redis、keycloak。业务库和 Keycloak 库使用同一个 PostgreSQL 19 实例中的独立逻辑数据库；正式业务结构由 Prisma 8 原生契约管理。仅用于 Windows 本机 Docker Desktop 的 Linux 引擎，不是生产部署。
+本机业务 Compose 文件为 `deploy/docker/compose.yaml`，项目名 **adui-scada**，包含 web-react、web-vue、server、demo、postgres、redis、keycloak 七个服务。OPC UA 协议实验使用独立的 `compose.opcua-lab.yaml` 和 `adui-scada-opcua-lab` 项目，不共享业务容器、网络、卷或秘密。业务库和 Keycloak 库使用同一个 PostgreSQL 19 实例中的独立逻辑数据库；正式业务结构由 Prisma 8 原生契约管理。仅用于 Windows 本机 Docker Desktop 的 Linux 引擎，不是生产部署。
 
 ## 当前本机业务环境（2026-12-02）
 
@@ -108,3 +108,12 @@ pnpm run docker:business:up --confirm-start-local-business
 ### 运行角色准备的失败续作
 
 准备登录前停止现有 NestJS 和 Keycloak，保留 PostgreSQL 运行。已有两份独立凭据但准备失败时，不删除文件；仅经确认使用原命令，将首项确认参数替换为 --confirm-resume-local-runtime-logins，保持原实际集群及四项权限指纹。脚本会验证两角色尚未启用且无密码、两文件完整匹配当前集群和存储标记后复用；已有角色启用、提交结果未知、缺失或漂移均不得自动续作。仅在 LOCAL_RUNTIME_LOGINS_READY 后执行 docker:business:up。当前恢复库及其他项目的容器和卷保持不变。
+
+
+## 独立 OPC UA 协议模拟实验
+
+A9 OPC UA 实验使用 `deploy/docker/compose.opcua-lab.yaml`，与本机业务 Compose 完全分离。只创建 `opcua-simulator` 和一次性 `gateway` 两个容器，加入 `internal: true` 的独立网络；不发布宿主机端口、不挂载目录/卷、不读取根 `.env`、不连接 Docker Socket。两个容器均使用非 root、只读根文件系统、临时 `/tmp`、删除全部 Linux capabilities、no-new-privileges、PID/内存/CPU 限制。基础 Node 镜像固定官方多架构索引摘要，构建前须完成 Gateway workspace 锁文件更新。
+
+执行 `pnpm run docker:opcua:lab` 会先确认 Windows 本机 Docker Desktop Linux 引擎、检查隔离项目没有残留容器/网络/卷，再执行 Compose 配置校验和双镜像构建；Gateway 通过 OPC UA 读取 18 次，必须观察到 GOOD/UNCERTAIN/BAD 三种质量后退出。成功后只清理本实验的容器与网络，不删除镜像或卷。失败时保留现场供排查，可运行 `pnpm run docker:opcua:lab:status` / `pnpm run docker:opcua:lab:logs`，确认后使用 `pnpm run docker:opcua:lab:down` 清理固定实验项目。禁止对业务 Compose 使用本实验清理入口。
+
+本实验仍使用 SecurityPolicy None 和匿名用户，仅限 internal Docker 测试网络；不证明证书认证或生产安全，不连接真实设备，不向平台上行。

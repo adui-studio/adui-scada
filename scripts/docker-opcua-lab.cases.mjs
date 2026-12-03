@@ -1,0 +1,52 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import { parseCommand } from "./docker-opcua-lab.mjs";
+
+const compose = readFileSync(new URL("../deploy/docker/compose.opcua-lab.yaml", import.meta.url), "utf8");
+const dockerfile = readFileSync(new URL("../deploy/docker/Dockerfile.opcua-lab", import.meta.url), "utf8");
+const runner = readFileSync(new URL("./docker-opcua-lab.mjs", import.meta.url), "utf8");
+
+void test("隔离 Compose 只定义模拟器与 Gateway 且网络不连接外部", () => {
+  assert.match(compose, /name:\s*adui-scada-opcua-lab/u);
+  assert.match(compose, /opcua-simulator:/u);
+  assert.match(compose, /gateway:/u);
+  assert.match(compose, /internal:\s*true/u);
+  assert.doesNotMatch(compose, /^\s+ports:/mu);
+  assert.doesNotMatch(compose, /^\s+volumes:/mu);
+  assert.doesNotMatch(compose, /docker\.sock|privileged:|network_mode:\s*host|cap_add:/iu);
+});
+
+void test("两个容器均采用只读根文件系统和最小权限", () => {
+  assert.equal((compose.match(/read_only:\s*true/gu) ?? []).length, 2);
+  assert.equal((compose.match(/cap_drop:\s*\["ALL"\]/gu) ?? []).length, 2);
+  assert.equal((compose.match(/no-new-privileges:true/gu) ?? []).length, 2);
+  assert.equal((compose.match(/pids_limit:\s*128/gu) ?? []).length, 2);
+  assert.equal((compose.match(/mem_limit:\s*512m/gu) ?? []).length, 2);
+  assert.equal((compose.match(/\/tmp:rw,noexec,nosuid/gu) ?? []).length, 2);
+  assert.match(dockerfile, /USER node/u);
+});
+
+void test("Gateway 必须等待模拟器健康并以有限实验进程运行", () => {
+  assert.match(compose, /condition:\s*service_healthy/u);
+  assert.equal((compose.match(/restart:\s*"no"/gu) ?? []).length, 2);
+  assert.equal((compose.match(/stop_grace_period:\s*10s/gu) ?? []).length, 2);
+  assert.match(runner, /--abort-on-container-exit/u);
+  assert.match(runner, /--exit-code-from\s+gateway/u);
+});
+
+void test("Node 构建和运行基础镜像固定官方多架构摘要", () => {
+  assert.match(dockerfile, /node:24\.18\.0-bookworm@sha256:5711a0d445a1af54af9589066c646df387d1831a608226f4cd694fc59e745059/u);
+  assert.match(dockerfile, /node:24\.18\.0-bookworm-slim@sha256:6f7b03f7c2c8e2e784dcf9295400527b9b1270fd37b7e9a7285cf83b6951452d/u);
+  assert.match(dockerfile, /pnpm@12\.23\.0/u);
+});
+
+void test("实验命令参数固定且清理必须显式确认", () => {
+  assert.equal(parseCommand(["run"]), "run");
+  assert.equal(parseCommand(["status"]), "status");
+  assert.equal(parseCommand(["logs"]), "logs");
+  assert.equal(parseCommand(["down", "--confirm-cleanup-opcua-lab"]), "down");
+  assert.throws(() => parseCommand(["down"]), /清理实验容器必须显式确认/u);
+  assert.throws(() => parseCommand(["run", "--anything"]), /不接受额外参数/u);
+  assert.doesNotMatch(runner, /["']-v["']|--volumes/u);
+});
