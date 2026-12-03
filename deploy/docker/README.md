@@ -119,6 +119,6 @@ A9 OPC UA 实验使用 `deploy/docker/compose.opcua-lab.yaml`，与本机业务 
 
 Runner 按 Docker CLI 选择优先级读取 `DOCKER_CONTEXT`、`DOCKER_HOST` 或默认 Context；`DOCKER_CONFIG` 可指向自定义 Docker CLI 配置目录。无论选择方式如何，最终只允许精确的 Windows 本机 Docker Desktop Linux 命名管道端点；远程 TCP/SSH Context 和远程 `DOCKER_HOST` 均拒绝。实际操作使用预检通过的显式 `--host`，不会继续继承连接覆盖变量。
 
-`run`、`status`、`logs` 会先执行同一连接预检。失败时输出固定失败阶段、退出码及安全系统错误码，不输出原始 Docker stderr/stdout、配置路径或凭据。首次排查先运行 `pnpm run docker:opcua:lab:status`；若提示 Context 端点不符合本机白名单，请检查 Docker Desktop 当前选中的 Linux Context，不要切换到远程 Context。若提示 Compose 版本查询失败，确认本机 Docker Compose V2 插件可用。状态检查显示本实验项目无容器后，才运行 `pnpm run docker:opcua:lab`。不得清理其他业务容器、卷或网络。
+`run`、`status`、`logs` 会先执行同一连接预检。失败时输出固定失败阶段、退出码及安全系统错误码，不输出原始 Docker stderr/stdout、配置路径或凭据。首次排查先运行 `pnpm run docker:opcua:lab:status`；若提示 Context 端点不符合本机白名单，请检查 Docker Desktop 当前选中的 Linux Context，不要切换到远程 Context。若提示 Compose 版本查询失败，确认本机 Docker Compose V2 或兼容的 V5 插件可用。状态检查显示本实验项目无容器后，才运行 `pnpm run docker:opcua:lab`。不得清理其他业务容器、卷或网络。
 
 本实验仍使用 SecurityPolicy None 和匿名用户，仅限 internal Docker 测试网络；不证明证书认证或生产安全，不连接真实设备，不向平台上行。
