@@ -6279,3 +6279,29 @@ A9-03 候选新增固定端点/NodeId 只读 Gateway Adapter、共享采集会�
 **锁文件说明：** 本次维护者 Windows 已生成并冻结安装包含 Gateway importer 的本地锁文件，但该 `pnpm-lock.yaml` 尚未由本轮 GitHub 远端提交纳入 PR；需维护者在本地确认 `git diff -- pnpm-lock.yaml` 后与本批代码修正一并提交，不能手工重建或由助手覆盖本地锁文件。
 
 **验证边界：** 本批协作修改尚未由维护者 Windows 复验；本机真实 OPC UA 1/1 是修复前已有证据，不能代替显式 profile 改造后的复验。Docker 实际构建/容器互通、Vite+、中文与文档检查均保持待验收。PR #267 继续 Draft，Assignee `adui-dev`；不合并、不连接真实 PLC/DCS、不开放设备写入或生产上行。
+### 2026-12-03 · PR #267 A9-03 代码质量门禁通过与 Docker 预检阻塞
+
+**维护者 Windows 实测（提交 `31bc70a3`）：**
+
+- Gateway importer 存在；`pnpm install --frozen-lockfile` 通过；`deps:check` 为 15 个清单、56 项 Catalog 依赖；`typecheck:gateway` 通过。
+- `test:opcua:protocol`：1/1 通过；`scripts/docker-opcua-lab.cases.mjs`：6/6 通过。
+- 首次 `vp check` 仅有 16 个文件格式问题，维护者执行 `vp check --fix` 并提交推送 `31bc70a3`；随后重新运行完整增量门禁，Vite+ 637 个文件格式正确、463 个受检文件零警告/Lint/TypeScript 错误，中文文案 492 文件、Markdown 105 份、`git diff --check` 均通过。
+- `pnpm run docker:opcua:lab`、`:status`、`:logs` 均返回相同通用错误。随后 `docker ps -a` 成功列出本机现有容器，输出中未显示 `adui-scada-opcua-lab` 实验容器。没有 Docker Engine/Compose 版本、Context endpoint 或 Runner 具体失败阶段证据；不得推断容器已启动或 OPC UA 容器间通信失败。
+
+**本批修正：**
+
+- Docker Runner 不再把 `DOCKER_CONTEXT`/`DOCKER_CONFIG` 一概视为远程覆盖；按 Docker CLI 优先级解析 Context，允许配置目录参与 Context 查询，但仅接受精确的本机 Docker Desktop Linux 命名管道。显式 `DOCKER_HOST` 只接受相同的两个本机命名管道；远程 TCP/SSH 端点仍拒绝。
+- Context 查询阶段保留 Context 选择和配置目录，剥离直接 Host/TLS 覆盖；实际操作使用已核验的显式 `--host`，移除连接覆盖环境变量，避免二次覆盖端点。
+- 预检与 Compose 各阶段输出固定脱敏诊断，包含失败阶段、退出码和白名单系统错误码，不回显原始 Docker 输出、凭据或配置路径。
+- 新增 Context/Host 选择及诊断脱敏测试；不修改 Compose 网络、容器权限、镜像摘要、资源清理范围或 OPC UA 只读逻辑。
+
+**后续 Windows 验收顺序：**
+
+1. `node --test scripts/docker-opcua-lab.cases.mjs`
+2. `vp check`（不带 `--fix`，零警告/错误）
+3. `pnpm run messages:check`
+4. `pnpm run docs:check`
+5. `pnpm run docker:opcua:lab:status`：先确认 Context 预检阶段及实验项目状态；若无残留资源，再运行 `pnpm run docker:opcua:lab`。
+6. 若 `status` 仍失败，只提供新增的固定阶段诊断；不要清理 `docker ps -a` 中的业务容器，不运行 `down -v`，不删除卷或镜像。
+
+**验证边界：** 本批代码尚未由 Windows 或 Docker Engine 实测。先前的 OPC UA 1/1、Docker 静态 6/6 和 31bc70a3 质量门禁只绑定各自实际提交；本次不宣称 Docker 镜像构建或容器互通通过。PR #267 保持 Draft，Assignee `adui-dev`；不合并、不连接真实 PLC/DCS、不开放设备写入或生产上行。
