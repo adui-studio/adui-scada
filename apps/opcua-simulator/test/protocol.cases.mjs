@@ -97,6 +97,55 @@ void test("独立 OPC UA 模拟进程真实读取节点、质量循环及拒绝�
       ],
     );
     assert.ok(initial[0].sourceTimestamp instanceof Date);
+
+    const {
+      createOpcUaLabGatewayDriver,
+      OPCUA_GATEWAY_BINDINGS,
+    } = await import("../../gateway/src/drivers/opcua/opcua-driver.ts");
+    assert.deepEqual(
+      OPCUA_GATEWAY_BINDINGS.map((binding) => [
+        binding.identifier,
+        binding.tagId,
+        DataType[binding.dataType],
+      ]),
+      OPCUA_LAB_NODES.map((node) => [node.identifier, node.tagId, node.dataType]),
+    );
+
+    const cancelledDriver = createOpcUaLabGatewayDriver("local");
+    const cancelled = new AbortController();
+    cancelled.abort();
+    await assert.rejects(cancelledDriver.connect(cancelled.signal), {
+      name: "Error",
+      message: "OPC UA 连接已取消",
+    });
+    await cancelledDriver.close();
+
+    const driver = createOpcUaLabGatewayDriver("local");
+    await driver.connect(new AbortController().signal);
+    const gatewaySamples = await driver.read(new AbortController().signal);
+    assert.deepEqual(
+      gatewaySamples.map((sample) => sample.tagId),
+      OPCUA_LAB_NODES.map((node) => node.tagId),
+    );
+    assert.deepEqual(
+      gatewaySamples.map((sample) => sample.value),
+      [40, true, "模拟运行", null],
+    );
+    assert.deepEqual(
+      gatewaySamples.map((sample) => sample.quality),
+      ["GOOD", "GOOD", "GOOD", "BAD"],
+    );
+    assert.ok(typeof gatewaySamples[0].sourceTimestamp === "string");
+    await driver.close();
+    await driver.close();
+    await assert.rejects(driver.read(new AbortController().signal), {
+      name: "Error",
+      message: "OPC UA 驱动未连接",
+    });
+    await assert.rejects(driver.connect(new AbortController().signal), {
+      name: "Error",
+      message: "OPC UA 驱动不能重复连接",
+    });
     const access = await session.read(
       nodes.flatMap((nodeId) => [
         { nodeId, attributeId: AttributeIds.AccessLevel },
@@ -161,6 +210,26 @@ void test("独立 OPC UA 模拟进程真实读取节点、质量循环及拒绝�
       assert.equal(frame[0].value.value, value);
       assert.equal(frame[0].statusCode.value, qualities[index].value);
     }
+    const qualityDriver = createOpcUaLabGatewayDriver("local");
+    await qualityDriver.connect(new AbortController().signal);
+    const expectedDriverQualities = [
+      [40, "GOOD"],
+      [42, "GOOD"],
+      [44, "UNCERTAIN"],
+      [null, "BAD"],
+    ];
+    for (const [index, expectedSample] of expectedDriverQualities.entries()) {
+      if (index > 0) {
+        const advanced = once(child, "message", { signal: AbortSignal.timeout(5000) });
+        child.send("advance");
+        assert.equal((await advanced)[0], "advanced");
+      }
+      const samples = await qualityDriver.read(new AbortController().signal);
+      const level = samples.find((sample) => sample.tagId === "lab.gateway.level");
+      assert.ok(level);
+      assert.deepEqual([level.value, level.quality], expectedSample);
+    }
+    await qualityDriver.close();
     await session.close();
     session = undefined;
     await client.disconnect();

@@ -42,5 +42,6 @@ try {
   }
 } catch {
   process.stderr.write("模拟服务器初始化或回环端口监听失败。\n");
+  if (process.connected) process.send("failed");
   process.exit(1);
 }
