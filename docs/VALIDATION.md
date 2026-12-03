@@ -6305,3 +6305,23 @@ A9-03 候选新增固定端点/NodeId 只读 Gateway Adapter、共享采集会�
 6. 若 `status` 仍失败，只提供新增的固定阶段诊断；不要清理 `docker ps -a` 中的业务容器，不运行 `down -v`，不删除卷或镜像。
 
 **验证边界：** 本批代码尚未由 Windows 或 Docker Engine 实测。先前的 OPC UA 1/1、Docker 静态 6/6 和 31bc70a3 质量门禁只绑定各自实际提交；本次不宣称 Docker 镜像构建或容器互通通过。PR #267 保持 Draft，Assignee `adui-dev`；不合并、不连接真实 PLC/DCS、不开放设备写入或生产上行。
+### 2026-12-03 · PR #267 A9-03 Docker Compose V2/V5 版本兼容修正
+
+**维护者 Windows 实测（HEAD `4ab4caa1`）：**
+
+- Docker Runner Node 专项 10/10；`vp check --fix` 后再次执行普通 `vp check`，637 个文件格式正确、463 个受检文件零警告/Lint/TypeScript 错误；中文文案 492 文件、Markdown 105 份、`git diff --check` 通过。
+- `pnpm run docker:opcua:lab:status` 的明确错误为“Docker Compose 版本检查失败：需要 Docker Compose V2”。旧 Runner 的 `docker compose version` 子进程退出检查已通过，随后硬编码的 v2 文本正则拒绝。维护者没有提供原始版本输出，实际安装版本未确认。
+
+**本批修正：**
+
+- Docker 官方 Compose V5 与 V2 使用相同 `docker compose` CLI 和 Compose Specification，功能等价；官方版本命令支持 `--short`。Runner 改为执行 `docker compose version --short`，仅接受 V2/V5 的有效 SemVer 主版本。
+- 新增版本测试，覆盖 V2/V5、带/不带 `v`、Desktop 后缀、预发布和构建元数据，并拒绝 V1/V3/V4/V6、缺失及非版本文本。
+- 协作容器 Node.js 22.16.0 对最终版本解析表达式执行独立回归 17/17 通过。首版生成正则曾重复转义，已在维护者验收前通过源码回读发现并修正，记录于 E-206。
+
+**后续 Windows 验收：**
+
+1. `node --test scripts/docker-opcua-lab.cases.mjs`（预计 11/11）。
+2. `vp check`（零警告/错误）、`pnpm run messages:check`、`pnpm run docs:check`、`git diff --check`。
+3. `pnpm run docker:opcua:lab:status`；若预检通过且本实验项目无残留资源，再执行 `pnpm run docker:opcua:lab`。
+
+**验证边界：** 本批修复尚未由维护者 Windows 或真实 Docker Engine 复验；17/17 仅是协作容器的版本解析隔离测试，不代表 Docker 版本查询、Compose 配置、镜像构建或 OPC UA 容器互通通过。不得清理业务容器、卷或网络。PR #267 继续 Draft，Assignee `adui-dev`。
