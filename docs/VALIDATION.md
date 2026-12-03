@@ -6209,3 +6209,17 @@ PR #263 保持 Draft，Assignee 为 `adui-dev`。未经 ADui 明确授权，不�
 - 维护者 Windows：pnpm 12.23.0 的 `pnpm install --lockfile-only --ignore-scripts` 对 14 个工作区生成真实锁文件，供应链 755/755 通过；`pnpm audit --prod` 未发现已知漏洞。后续 `pnpm run test:opcua:fixture` 自动完成依赖安装、Core build 和 7/7 原生测试（0 失败/跳过），`vp check --fix` 454 个受检文件零警告/Lint/TypeScript 错误；提交 `6d4833f8` 已推送。远端锁文件具有 Server/Client 2.189.0 的真实完整性字段；两项弃用为 yuku-core@0.19.0/yuku-parser@0.19.0。未单独完成全部传递许可证审计或重新执行完整 ready。
 - 新增本机协议候选：`src/server.mjs` Blob `731cc7b322be00952ae44120debc2365328b6b29`、`test/server-process.mjs` Blob `af8dd8bcca21fd6bf594200b34f6d3088e2a178b`、`test/protocol.cases.mjs` Blob `60204bac7a17f5b9e21588c34b445c55cf86a07d`。以上三份源码实际在 Node.js 22.16.0 执行 node --check 通过，Git Blob 与本地文件一致；原有夹具局部回归 7/7。真实协议专项尝试因 ERR_MODULE_NOT_FOUND（协作环境未安装 node-opcua-client）失败；直接 npm Registry DNS 失败，未执行任何真实 OPC UA Read/Write、子进程运行或权限验收。Vite+、中文文案、文档检查和正式 Windows 协议专项仍待执行。
 - 新增 `pnpm run test:opcua:protocol` 独立入口；无 SDK 伪造、无跳过测试冒充成功。固定本机回环 14840、None/匿名、私有 IPC 及临时 PKI 目录不代表生产安全；仅断言四自定义变量只读，标准地址空间、证书信任、SDK 缺失源时间行为、Docker 隔离、真实 Gateway 驱动及生产门禁均未完成验收。
+
+
+### 2026-12-03 · A9-02b OPC UA 回环专项 Windows 实测
+
+维护者在 `49b38ae3` 上执行：
+
+- `pnpm run test:opcua:protocol`：1/1 通过，0 失败、0 跳过。真实 OPC UA Server/Client TCP 会话、固定 Namespace、四节点 Read、AccessLevel/UserAccessLevel 八项只读属性、四次 Write 返回拒绝、写后数据不变、未知 NodeId、六步质量循环和模拟器子进程正常退出均通过。
+- `vp check --fix`：格式化完成；457 个受检文件零警告、Lint 错误和类型错误。
+- `pnpm run messages:check`：484 个自有代码/配置文件通过。
+- `pnpm run docs:check`：105 份 Markdown 通过。
+
+实际运行曾输出四条 NodeOPCUA W30，原因是模拟 getter 未设置 `minimumSamplingInterval`；后续 Server 候选已显式设置 1000ms，需复验警告消失。
+
+A9-03 候选新增固定端点/NodeId 只读 Gateway Adapter、共享采集会话实验 Runner；Docker 实验候选使用独立 internal Compose、无宿主端口/卷/秘密挂载、非 root/只读文件系统和固定基础镜像摘要。新增 `apps/gateway/package.json` 后须重新生成 pnpm 锁文件；当前未执行新代码 Vite+、Driver 专项或 Docker。PR #267 保持 Draft，未合并。

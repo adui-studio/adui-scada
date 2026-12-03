@@ -183,3 +183,12 @@ PR #266 设计静态验收通过并合入上游设计分支。当前新 Draft �
 维护者已使用 pnpm 12.23.0 生成实际锁文件并完成 SDK 安装，供应链 755/755 通过，生产依赖审计未发现已知漏洞；夹具 7/7、Vite+ 454 个文件零警告错误。当前候选 SDK Server/Client 均锁定 2.189.0；完整传递许可证审查仍须完善。前文未安装/未锁定记载仅为历史设计时点。
 
 先以固定回环 Server 和独立真实 Client 测试建立协议行为证据，再切换至 Docker internal 网络。首批明确选择 None/匿名回环实验，限制端点和资源、禁用对外发现注册、无用户密码和任意设备地址；仅四自定义节点 CurrentRead 双权限及无 setter。私有进程 IPC 用于确定性采样推进/停止，非工业协议 Method。两端临时 PKI 目录分离，未创建生产证书。真实 Read/Write 测试已编写但协作环境缺失 SDK，尚未通过；SDK 对缺失源时间的补齐行为、标准节点权限、证书策略、容器网络隔离及生产准入仍待后续独立验证。ADR 保持 Proposed。
+
+
+## 2026-12-03 · A9-02b 回环协议验收与 A9-02c Docker 候选
+
+维护者 Windows 已在前一提交通过本机 OPC UA Server/Client 真实协议专项 1/1，含四节点读取、八项 CurrentRead 属性、四次 Write 拒绝、写后值/质量不变、未知 NodeId、质量循环和正常退出。后续 Server 显式设置 `minimumSamplingInterval: 1000`，消除初次运行观察到的四条 W30 警告。
+
+新增独立 Docker 实验文件：`Dockerfile.opcua-lab`、`compose.opcua-lab.yaml`、`opcua-lab.env` 和 `scripts/docker-opcua-lab.mjs`。实验仅包含 OPC UA 模拟器和一次性 Gateway，Docker internal 网络、无宿主端口/卷/秘密/Docker Socket，非 root、只读根文件系统、临时目录、最小 capabilities、资源限制；固定 Node 镜像索引摘要：build `node:24.18.0-bookworm@sha256:5711a0d445a1af54af9589066c646df387d1831a608226f4cd694fc59e745059`，runtime `node:24.18.0-bookworm-slim@sha256:6f7b03f7c2c8e2e784dcf9295400527b9b1270fd37b7e9a7285cf83b6951452d`（[官方 build 镜像摘要](https://hub.docker.com/layers/library/node/24.18.0-bookworm/images/sha256:5711a0d445a1af54af9589066c646df387d1831a608226f4cd694fc59e745059)、[官方 runtime 镜像摘要](https://hub.docker.com/layers/library/node/24.18.0-bookworm-slim/images/sha256:6f7b03f7c2c8e2e784dcf9295400527b9b1270fd37b7e9a7285cf83b6951452d)）。运行 `pnpm run docker:opcua:lab`，成功后自动清理本实验容器/网络；失败保留现场，使用 status/logs 检查，确认后显式 down。该实验未实际执行前不能宣称容器互通通过。
+
+`apps/gateway/package.json` 新增 node-opcua-client 直接依赖，必须先更新锁文件再进行冻结安装。新 Gateway Driver/Runner 的 Windows 类型、协议回归和 Docker 专项尚待执行。
