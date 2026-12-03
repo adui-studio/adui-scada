@@ -131,3 +131,11 @@ A9-03 代码候选现已新增 `apps/gateway/src/readonly-driver.ts`、`src/driv
 首轮 Windows Docker 运行证明两个镜像构建、internal 网络、真实 OPC UA 连接、Gateway 退出和实验资源回收成功，但只读取三次且样本重复，未证明完整采样。Server 同时输出固定服务名 SAN 警告。提交 `98f1a8d3` 已将服务名加入 `alternateHostname` 并添加启动校验。
 
 当前候选将 Gateway 改为 18 次/1100ms 只读 Read，72 个固定 Tag 样本，液位覆盖 GOOD/UNCERTAIN/BAD；关闭 Session/Client 后输出 PASS 汇总。Docker Runner 清理前核对连续批次、会话、Tag、类型、质量、源时间递增、BAD/null 及汇总。失败保留实验容器/网络。新增代码仍待 Windows 实测；SecurityPolicy None/匿名仍仅用于 internal 隔离实验，SAN 覆盖不等于证书链信任或生产认证。ADR 保持 Proposed。
+
+## 2026-12-03 · A9-03 OPC UA Gateway Driver 与 Docker internal 验收通过
+
+维护者 Windows 在 PR #267 HEAD `4f23b0ea05eae1766be9b7a02cbf34b67b5974dd` 实测：Docker Runner 16/16、本机真实 OPC UA Server/Client 与 Gateway Adapter 1/1、Gateway TypeScript 检查通过；Vite+ 637 个文件格式正确、463 个受检文件零警告/Lint/TypeScript 错误，中文 492 文件、Markdown 105 份和 `git diff --check` 通过。
+
+Docker Engine 29.10.1 / Compose 5.8.1 实际构建双镜像并启动隔离 internal 网络。Gateway 调用固定 Docker OPC UA Driver，真实连接独立 Simulator，执行 18 次/1100ms 只读 Read，每次四个固定 Tag，共 72 个样本；液位质量覆盖 GOOD/UNCERTAIN/BAD，SourceTimestamp 严格递增，未知节点和 BAD 样本保持 null。Runner 在清理前核对批次序列、会话、Tag、质量、时间与 PASS 汇总。Gateway/Simulator 退出码均为 0；两个容器及网络已回收，镜像保留，无持久化卷。
+
+因此 A9-03 的 OPC UA 固定只读 Driver、真实协议映射与 Docker internal 容器间通信专项按证据通过。该实现仍是 OPC UA 专用实验 Adapter，不是 A9-04 通用多协议运行器或生产 Gateway。SecurityPolicy None/匿名不构成生产证书认证；无真实设备、生产身份、mTLS 上行或设备授权映射。ADR-0077 继续 Proposed；下一阶段按计划评审通用运行器及 Modbus TCP/MQTT Adapter。

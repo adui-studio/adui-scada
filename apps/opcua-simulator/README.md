@@ -13,3 +13,9 @@
 本机和 Docker 实验端点由代码固定，不接受外部任意 URL/主机/端口。实验使用 SecurityPolicy None 和匿名用户；只用于回环或 Docker internal 网络联通，不能作为证书认证或生产安全结论。SDK 可能为缺失源时间补齐时间戳，不能将服务器生成时间冒充真实设备采样时刻。
 
 设计见 [ADR-0076](../../docs/adr/0076-docker-protocol-simulator-lab.md) 与 [ADR-0077](../../docs/adr/0077-multiprotocol-gateway-adapter-architecture.md)。
+
+## 2026-12-03 · Windows Docker OPC UA 实际验收
+
+维护者 Windows 使用 Docker Engine 29.10.1 / Compose 5.8.1 实际构建并运行 Simulator 与 Gateway 两个隔离容器。Gateway 经固定服务名连接 Server，完成 18 次只读 Read、72 个 Tag 样本，液位 GOOD/UNCERTAIN/BAD 质量循环与源时间递增通过；未知节点保持 BAD/null。Server 健康检查通过，Docker profile 的固定服务名 SAN 启动检查通过，采集日志未见 W27 警告。Gateway/Server 正常退出，实验容器和 internal 网络回收，镜像保留、无持久化卷。
+
+该结果只证明项目自有模拟器的非生产协议实验；SecurityPolicy None/匿名不构成生产证书认证，不连接真实 PLC/DCS。

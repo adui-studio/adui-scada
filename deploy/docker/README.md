@@ -122,3 +122,9 @@ Runner 按 Docker CLI 选择优先级读取 `DOCKER_CONTEXT`、`DOCKER_HOST` 或
 `run`、`status`、`logs` 会先执行同一连接预检。失败时输出固定失败阶段、退出码及安全系统错误码，不输出原始 Docker stderr/stdout、配置路径或凭据。首次排查先运行 `pnpm run docker:opcua:lab:status`；若提示 Context 端点不符合本机白名单，请检查 Docker Desktop 当前选中的 Linux Context，不要切换到远程 Context。若提示 Compose 版本查询失败，确认本机 Docker Compose V2 或兼容的 V5 插件可用。状态检查显示本实验项目无容器后，才运行 `pnpm run docker:opcua:lab`。不得清理其他业务容器、卷或网络。
 
 本实验仍使用 SecurityPolicy None 和匿名用户，仅限 internal Docker 测试网络；不证明证书认证或生产安全，不连接真实设备，不向平台上行。
+
+### 2026-12-03 · A9-03 Windows Docker OPC UA 验收记录
+
+维护者 Windows 实测 Docker Engine 29.10.1、Compose 5.8.1。Docker Runner 16/16、本机 OPC UA 真实协议 1/1、Gateway 类型检查通过；Vite+ 637 格式文件/463 受检零警告错误，中文 492 文件、Markdown 105 份及 Git 差异检查通过。实际构建两个镜像并在独立 internal 网络启动 Simulator/Gateway；Gateway 连接固定 OPC UA 服务名完成 18 次只读 Read、72 个 Tag 样本，液位 GOOD/UNCERTAIN/BAD 覆盖和 SourceTimestamp 递增通过。Gateway 与 Simulator 退出码均为 0，Runner 核验 PASS 后移除本实验容器/网络，保留镜像，不创建持久化卷。镜像摘要：Simulator `sha256:ba76d6449070686cc49ce6c040d5ab084b4c158bcbae3cf181d3e99bdff67f7f`；Gateway `sha256:10eee737411ffd5f2fb2e7447eca6f6c1ad1c47609eb8eb0499eab5a40e34cc7`。
+
+本验收仅覆盖项目自有模拟器、SecurityPolicy None/匿名和 Docker internal 网络，不证明生产证书信任、机器身份或真实设备安全。

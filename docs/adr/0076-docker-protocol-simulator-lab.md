@@ -213,3 +213,13 @@ A9-03 新增 OPC UA Gateway 固定 profile 只读驱动与 Docker Runner，Drive
 Docker 官方 Compose 历史说明 V5 与 V2 使用相同 CLI/Compose Specification 且功能等价；版本查询支持 `docker compose version --short`。Runner 现改为读取短版本号，仅接受 SemVer 形式的 2.x.y 或 5.x.y（可带 `v`、预发布和构建元数据），明确拒绝其他主版本及非版本输出。此修正不改变 Docker Engine/本机端点白名单、Compose 配置、internal 网络、容器权限或资源清理边界。
 
 官方依据：[Compose 历史与版本策略](https://docs.docker.com/compose/intro/history/)；[docker compose version 命令](https://docs.docker.com/reference/cli/docker/compose/version/)。新增 11 项 Node 专项和 Windows/Docker 实机复验仍待维护者执行。
+
+## 2026-12-03 · A9-03 Windows Docker OPC UA 真实运行验收通过
+
+维护者在 PR #267 HEAD `4f23b0ea05eae1766be9b7a02cbf34b67b5974dd` 完成增量代码门禁：Docker Runner Node 测试 16/16；本机 OPC UA Server/Client 与 Gateway Adapter 真实协议专项 1/1；Gateway TypeScript 检查通过；Vite+ 637 个文件格式正确、463 个受检文件零警告/Lint/TypeScript 错误；中文文案 492 个文件、Markdown 105 份和 `git diff --check` 通过。
+
+实际 Docker 环境：Engine 29.10.1、Compose 5.8.1。执行前 `docker:opcua:lab:status` 无实验容器/服务残留。两个镜像构建成功，独立 internal 网络与 Simulator/Gateway 容器启动成功；Simulator 健康，Gateway 通过固定 Docker profile 与 `opcua-simulator:4840` 建立真实 OPC UA Client 连接。Gateway 完成 18 次只读 Read、每次读取四个固定 Tag，共 72 个样本；液位样本实际覆盖 GOOD、UNCERTAIN、BAD，未知节点保持 BAD/null，BAD 液位值及源时间均为 null，GOOD/UNCERTAIN SourceTimestamp 持续递增。最终日志汇总 `status=PASS`、`readCount=18`、`sampleCount=72`，与 Runner 读取的容器日志一致。
+
+Gateway 和 Simulator 均以退出码 0 正常结束；Runner 在证据核验通过后执行本实验 `compose down --remove-orphans`，两个容器和 internal 网络全部移除，两个镜像保留，未创建持久化卷。Simulator 日志出现就绪/正常停止信息，未观察到先前的 W27 固定服务名 SAN 警告；Docker profile 的 SAN 启动检查已通过。
+
+本结果关闭 A9-03 的本机非生产 OPC UA Docker 实验验收，不代表生产 OPC UA 证书信任或客户端身份认证。SecurityPolicy None/匿名仍只用于 internal 隔离实验；不连接 PLC/DCS，不开放 Write/Call/Publish，不接入 NestJS、数据库或生产可信上行。ADR-0076 保持 Proposed，生产机器身份、mTLS、现场网络和运维准入另行评审。
