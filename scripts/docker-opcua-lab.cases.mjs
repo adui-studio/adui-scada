@@ -6,6 +6,7 @@ import { parseCommand } from "./docker-opcua-lab.mjs";
 const compose = readFileSync(new URL("../deploy/docker/compose.opcua-lab.yaml", import.meta.url), "utf8");
 const dockerfile = readFileSync(new URL("../deploy/docker/Dockerfile.opcua-lab", import.meta.url), "utf8");
 const runner = readFileSync(new URL("./docker-opcua-lab.mjs", import.meta.url), "utf8");
+const dockerignore = readFileSync(new URL("../.dockerignore", import.meta.url), "utf8");
 
 void test("隔离 Compose 只定义模拟器与 Gateway 且网络不连接外部", () => {
   assert.match(compose, /name:\s*adui-scada-opcua-lab/u);
@@ -52,4 +53,10 @@ void test("实验命令参数固定且清理必须显式确认", () => {
   assert.throws(() => parseCommand(["down"]), /清理实验容器必须显式确认/u);
   assert.throws(() => parseCommand(["run", "--anything"]), /不接受额外参数/u);
   assert.doesNotMatch(runner, /["']-v["']|--volumes/u);
+});
+
+void test("Docker 构建上下文排除宿主凭据和证书", () => {
+  for (const pattern of [".npmrc", "**/.npmrc", ".env", ".env.*", "**/.env", "**/.env.*", "*.pem", "**/*.pem", "*.key", "**/*.key", "*.p12", "**/*.p12", "*.pfx", "**/*.pfx", ".local", "**/.local"]) {
+    assert.ok(dockerignore.split(/\\r?\\n/u).includes(pattern), "构建上下文必须排除 " + pattern);
+  }
 });
