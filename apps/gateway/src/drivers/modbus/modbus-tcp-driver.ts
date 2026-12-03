@@ -114,9 +114,11 @@ function qualityFromCode(code: number): GatewayAcquisitionQuality {
 }
 
 /** 仅接受两个仓库内固定 profile；不接受用户提供的 Host、端口或 Unit ID。 */
-export function createModbusTcpGatewayDriver(profile: ModbusTcpProfile): ReadonlyGatewayDriver {
+export function createModbusTcpGatewayDriver(profile: unknown): ReadonlyGatewayDriver {
+  if (profile !== "local" && profile !== "docker") {
+    throw new TypeError("Modbus TCP profile 无效");
+  }
   const endpoint = ENDPOINTS[profile];
-  if (!endpoint) throw new TypeError("Modbus TCP profile 无效");
 
   let state: DriverState = "NEW";
   let client: ModbusRTU | null = null;
