@@ -3720,3 +3720,9 @@ A9-02 已新增独立模拟器固定节点、质量与时间夹具及 7 项原�
 本机 OPC UA 真实 Server/Client 专项已由维护者 Windows 在 49b38ae3 通过（1/1）；Vite+ 457 受检文件零警告/Lint/类型错误，中文文案 484 文件、Markdown 105 份通过。此前运行产生的四条 NodeOPCUA W30 警告已定位为 getter 未设置 MinimumSamplingInterval；Server 候选已显式设为 1000ms，待维护者复验警告消失。
 
 继续新增独立协议无关 ReadonlyGatewayDriver 端口、OPC UA 固定端点/NodeId 白名单适配器、共享 GatewayAcquisitionSession 本地 Docker Runner；新增 apps/gateway 工作区 Manifest 直接依赖 node-opcua-client。当前锁文件没有 Gateway importer，需维护者执行 lockfile-only 解析、审阅差异、冻结安装和 deps:check；Windows Vite+ 类型检查及扩展后的真实协议专项待复验。Docker Compose 使用固定 Node 24.18.0 镜像索引摘要、内部网络和两个隔离容器；运行脚本只允许 Windows 本机 Docker Desktop Linux 引擎，失败保留现场，成功清理本实验容器/网络但保留镜像。协作环境未运行 Docker；容器互通尚未验收。Driver 仅输出 SIMULATION 数据，不上行平台，不代表生产机器身份或设备采集。
+
+### 2026-12-03 · A9-03 Docker 首轮运行与证据门禁补强
+
+维护者 Windows 在 HEAD `782a2f34` 完成 Docker 首轮运行：Engine 29.10.1、Compose 5.8.1；镜像构建、internal 网络及两个容器启动、模拟器健康、Gateway 固定 OPC UA 连接、退出码 0 和实验容器/网络回收均成功，未创建持久化卷。日志只有 batchSequence 1/2/3 三批且数据相同；Server 输出 W27，提示 `opcua-simulator` 不在证书 SAN。源码使用真实 OPC UA Driver，SIMULATION 是实验来源标记，不代表合成驱动。首轮不证明 18 次读取或 GOOD/UNCERTAIN/BAD 覆盖。
+
+提交 `98f1a8d3` 已增加 Docker 服务名 SAN 和启动校验。本轮候选再增加 18 次/1100ms 只读采样、72 个 Tag 样本、三种液位质量、源时间递增及清理前容器日志证据门禁；证据失败保留实验现场。新增代码尚待 Windows 复验，PR #267 保持 Draft、Assignee `adui-dev`，不连接真实 PLC/DCS、不开放写入或生产上行。

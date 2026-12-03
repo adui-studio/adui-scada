@@ -124,4 +124,10 @@ Modbus TCP 驱动后续只允许经审查的读取功能码及固定寄存器范
 
 新增 `apps/gateway/package.json` 使客户端 SDK 成为 Gateway 工作区直接依赖；锁文件须由 pnpm 重新解析，不能手工修改。Docker internal 网络仅是模拟环境隔离，不证明 OPC UA 证书认证、现场网络边界或生产准入。ADR 保持 Proposed。
 
-A9-03 代码候选现已新增 `apps/gateway/src/readonly-driver.ts`、`src/drivers/opcua/opcua-driver.ts` 与 `src/opcua-lab-main.ts`。协议端口与 A8 合成驱动共享 connect/read/close 生命周期；OPC UA 实现使用两个固定 profile、固定 NodeId/Tag 白名单、命名空间 URI 校验及 CurrentRead 双权限验证，StatusCode/Variant/源时间映射到共享 Core Sample。Docker Runner 只输出 SIMULATION 标记，经 GatewayAcquisitionSession 本地验证，不进行可信上行。当前缺 Gateway importer 锁文件和 Windows 新代码验证；此代码尚不等同 A9-04 通用运行器或生产接入。
+A9-03 代码候选现已新增 `apps/gateway/src/readonly-driver.ts`、`src/drivers/opcua/opcua-driver.ts` 与 `src/opcua-lab-main.ts`。协议端口与 A8 合成驱动共享 connect/read/close 生命周期；OPC UA 实现使用两个固定 profile、固定 NodeId/Tag 白名单、命名空间 URI 校验及 CurrentRead 双权限验证，StatusCode/Variant/源时间映射到共享 Core Sample。Docker Runner 只输出 SIMULATION 标记，经 GatewayAcquisitionSession 本地验证，不进行可信上行。Gateway importer 已进入锁文件并完成冻结安装；本机协议专项和 Gateway 类型检查已通过。Docker 首轮已真实构建并连接，但只读取三次且证书 SAN 有 W27 警告；当前 18 次采样及证据门禁待 Windows 复验。此代码尚不等同 A9-04 通用运行器或生产接入。
+
+## 2026-12-03 · Docker 首轮实测与采样证据门禁补强
+
+首轮 Windows Docker 运行证明两个镜像构建、internal 网络、真实 OPC UA 连接、Gateway 退出和实验资源回收成功，但只读取三次且样本重复，未证明完整采样。Server 同时输出固定服务名 SAN 警告。提交 `98f1a8d3` 已将服务名加入 `alternateHostname` 并添加启动校验。
+
+当前候选将 Gateway 改为 18 次/1100ms 只读 Read，72 个固定 Tag 样本，液位覆盖 GOOD/UNCERTAIN/BAD；关闭 Session/Client 后输出 PASS 汇总。Docker Runner 清理前核对连续批次、会话、Tag、类型、质量、源时间递增、BAD/null 及汇总。失败保留实验容器/网络。新增代码仍待 Windows 实测；SecurityPolicy None/匿名仍仅用于 internal 隔离实验，SAN 覆盖不等于证书链信任或生产认证。ADR 保持 Proposed。

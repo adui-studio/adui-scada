@@ -1896,3 +1896,19 @@
 - **现象**：生成 `isSupportedComposeVersion` 的第一版候选源码中，正则字面量的点号、数字和加号被多转义一层，实际正则将无法按预期识别 SemVer。该问题在远端源码回读时发现，发生在维护者执行新增版本测试之前；没有把该错误版本报告为通过，也没有证据表明维护者运行过它。
 - **最小修复与验证**：将正则字面量恢复为单层转义，并回读确认文件中的实际源码；协作容器 Node.js 22.16.0 使用与最终候选一致的表达式执行 17 个正向/反向输入，17/17 通过。该隔离测试不代替仓库测试文件、Windows Vite+ 或 Docker 实测。
 - **防复发**：生成包含正则的源码后必须回读实际文件字节并运行真实 Node 断言；不能只检查生成脚本中的模板文本或依赖视觉判断转义层级。
+
+### E-207 · Docker OPC UA 实验只凭 Gateway 退出码判断成功，未核验实际采样证据（PR #267）
+
+- **维护者 Windows 实测（HEAD `782a2f34`）**：Docker Engine 29.10.1、Compose 5.8.1；两个镜像构建成功，internal 网络和模拟器/Gateway 容器启动，Gateway 使用固定 Docker OPC UA Driver 连接服务端并以退出码 0 结束，Runner 随后清理本实验容器/网络。日志实际只有 batchSequence 1/2/3 三批，且三批样本相同；未执行计划中的 18 次读取，也未证明服务器数据帧推进和 GOOD/UNCERTAIN/BAD 覆盖。
+- **根因**：Runner 只检查 `docker compose up` 的退出码，随后直接取镜像 ID 并清理，没有读取 Gateway 容器日志，也没有验证读取数量、批次连续性、固定 Tag、质量、源时间或资源关闭后的汇总。
+- **最小修复**：Gateway 执行 18 次 OPC UA Read，每次间隔 1100ms；每批四个固定 Tag，共 72 个样本；液位 Tag 必须实际覆盖 GOOD/UNCERTAIN/BAD。Runner 在清理前读取 Gateway 日志，校验唯一会话、连续序列、snapshot/delta、固定 Tag 顺序、质量/类型、GOOD/UNCERTAIN 源时间、BAD/null 规则、源时间递增和关闭后的 PASS 汇总。任何证据缺失都失败并保留本实验容器/网络。
+- **防复发**：协议实验成功条件必须由可机读的端到端证据定义；不得把进程退出码、端口连通或容器健康等同于读取数量、数据变化、质量映射和资源回收。清理操作必须发生在全部证据核验之后。
+- **验证边界**：本轮新增 18 次采样、证据校验和 5 项 Node 回归仍待维护者 Windows 实测；不得将静态测试或代码审查描述为真实 Docker 18 次采样通过。
+
+### E-208 · OPC UA Docker 固定服务名未纳入自签名证书 SAN（PR #267）
+
+- **维护者 Windows 实测（HEAD `782a2f34`）**：模拟器健康检查通过，Gateway 可连接固定端点 `opc.tcp://opcua-simulator:4840/UA/ADuiLab`，但 NodeOPCUA 输出 W27，提示 `opcua-simulator` 不在服务器证书 SAN。该警告未阻止本轮 None/匿名连接，但不能忽略为无影响日志。
+- **根因**：Server 配置了固定 `hostname`，却没有显式把 Compose 服务名加入自签名证书的备用主机名集合。
+- **最小修复**：Docker profile 增加 `alternateHostname: ["opcua-simulator"]`，初始化后检查 `checkCertificateSAN()` 是否仍返回该服务名；若缺失则停止 Server 启动。local profile 不改变回环绑定与既有本机协议测试。
+- **防复发**：OPC UA endpoint URL 的主机名必须与服务端证书 SAN 对齐；容器服务名、广告端点和证书 SAN 应作为同一固定配置审查。
+- **验证边界**：SAN 覆盖检查只证明主机名条目存在，不证明客户端信任链、客户端证书认证或生产安全。修复后的 Docker 启动和日志仍待 Windows 实测。

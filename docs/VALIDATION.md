@@ -6327,3 +6327,13 @@ A9-03 候选新增固定端点/NodeId 只读 Gateway Adapter、共享采集会�
 3. `pnpm run docker:opcua:lab:status`；若预检通过且本实验项目无残留资源，再执行 `pnpm run docker:opcua:lab`。
 
 **验证边界：** 本批修复尚未由维护者 Windows 或真实 Docker Engine 复验；17/17 仅是协作容器的版本解析隔离测试，不代表 Docker 版本查询、Compose 配置、镜像构建或 OPC UA 容器互通通过。不得清理业务容器、卷或网络。PR #267 继续 Draft，Assignee `adui-dev`。
+
+### 2026-12-03 · A9-03 Docker 首轮运行与 18 次采样证据门禁
+
+**维护者 Windows 实测（HEAD `782a2f34`）：** Docker Runner Node 专项 11/11；Vite+ 637 个文件格式正确、463 个受检文件零警告/Lint/TypeScript 错误；中文文案 492 文件、Markdown 105 份、`git diff --check` 通过。Docker Compose 5.8.1、Engine 29.10.1。两个镜像构建、internal 网络/容器启动、模拟器健康、Gateway 真实 OPC UA 连接、退出码 0、实验容器/网络回收成功，未创建持久化卷。
+
+**证据判断：** Gateway 日志实际只有 batchSequence 1/2/3 三批且数据相同；Server 输出 W27，提示固定主机名 `opcua-simulator` 不在证书 SAN。源码调用 `createOpcUaLabGatewayDriver("docker")`，SIMULATION 是实验来源标记，不代表合成驱动。首轮仅证明容器连接和进程回收，不证明 18 次读取、数据帧推进或三种质量覆盖，不能宣告 A9-03 Docker 验收通过。
+
+**本批候选修正：** Docker Server 将固定服务名纳入 `alternateHostname`，初始化后仅检查 Docker endpoint 服务名是否缺失；Gateway 执行 18 次只读 Read、间隔 1100ms，每次四个固定 Tag，共 72 个样本，液位必须覆盖 GOOD/UNCERTAIN/BAD。Gateway 在成功关闭 Session/Client 后输出 PASS 汇总。Docker Runner 在清理前读取 Gateway 日志，核对唯一会话、连续序列、Tag/类型/质量、GOOD/UNCERTAIN 源时间递增、BAD/null 和汇总；失败保留现场，只有证据通过才清理实验容器/网络。
+
+新增 5 项 Node 回归，预期总数 16/16，尚未执行。下一轮 Windows：先运行 `node --test scripts/docker-opcua-lab.cases.mjs`、`pnpm run test:opcua:protocol`、`pnpm run typecheck:gateway`、`vp check`、`pnpm run messages:check`、`pnpm run docs:check`、`git diff --check`；再检查 `docker:opcua:lab:status`，仅在预检通过且无实验残留时运行 `docker:opcua:lab`。核对 18 批/72 样本/三种质量/源时间递增/SAN 无 W27/正常关闭/资源回收/镜像 ID。SecurityPolicy None/匿名不变；SAN 覆盖不等于证书链信任。PR #267 保持 Draft、Assignee `adui-dev`，不连接真实设备、不开放写入或生产上行。
