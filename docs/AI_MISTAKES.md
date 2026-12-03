@@ -1849,3 +1849,16 @@
 - **根因及修复**：新增 MJS 代理时遗漏既有 oidc-https-dev-proxy.d.mts 模式的配套声明。新增同名 gateway-lab-dev-proxy.d.mts，精确声明固定端口、回环主机、关闭 CORS/WS 的代理配置及 Node ClientRequest 回调，不使用 any、不更改 MJS 实现、TSConfig 或 Lint 规则。两个集合遍历改为显式 Array.from 的具名快照，保留当前成员资格检查、回调异常隔离及关闭时删除成员的原语义。禁止为消除告警而无条件改用可能改变通知语义的实时集合遍历。
 - **防复发**：新增被严格 TypeScript 配置导入的 MJS helper 时，同时核对同名 d.mts、两个模块解析模式和既有 Vite 约定；格式器可用时必须实际运行。协作环境没有仓库固定 Vite+，不得把局部类型通过等同正式格式/Lint 通过。维护者已执行真实 Vite+ 格式化，并以提交 8d0d6969 推送 22 个格式文件；随后正式 vp check 实测 619 文件格式正确、452 受检文件零警告/Lint/TypeScript 错误，关闭格式及类型问题。
 - **实际局部验证**：Node 22.16.0 / TypeScript 5.8.3；原代理源码 Git Blob 6d3ab39b3fbaa13989b032f1678f5803b8b884c9 一致，未配声明的隔离严格 NodeNext 导入复现 TS7016（退出 2）；加入声明 Blob b6bd8f18dbf92a04550b98db69fd468910bafc5e 后，NodeNext 和 Bundler 两种解析均退出 0（使用结构化代理类型夹具，非真实 Vite 类型）。原代理实际运行及集合快照语义的三个定向探针 3/3、退出 0，其中集合使用独立夹具，不是完整接收器/HTTP 类实测。维护者 Windows 后续实际执行完整 ready 退出码 0，单测 999/999、网关 65 通过/2 个 Windows 平台跳过/0 失败、服务端 E2E 71/71、文档 102 份；React/Vue/Server 构建通过。另执行 test:gateway:browser 退出码 0，React/Vue 真实 SSE、TCP 静默、采样时间保护、快照恢复及卸载均通过。E-201 已关闭；两个 Windows 平台跳过、人工 Ctrl+C/端口回收与真实工业/生产安全专项仍按 A8 独立验收，不属于 E-201。
+
+### E-202 · OPC UA Gateway Driver 的 Core 相对路径少回退一级，且新增工作区 importer 尚未生成（PR #267）
+
+- **维护者 Windows 实测**：维护者在 git pull --ff-only 将 feat/a9-opcua-simulator 快进至 66701e5a00b85917d7aaa2a3dccb6340146a943c 后执行 vp check --fix，463 个受检文件报告 **9 个错误、2 条警告**。其中 apps/gateway/src/drivers/opcua/opcua-driver.ts 无法解析 node-opcua-client 和 packages/core/src/gateway-acquisition.ts；随后 Namespace、权限、读取数组回调出现隐式 any，Session/Client 类型联合出现冗余类型告警。该日志证明的是候选类型检查失败，不是 OPC UA TCP 专项回归。
+- **已确认根因**：
+  1. 当前分支的 apps/gateway/package.json 新增 node-opcua-client: catalog:，但该 HEAD 的 pnpm-lock.yaml importer 列表尚无 apps/gateway。锁文件中已有的 node-opcua-client@2.189.0 来自 apps/opcua-simulator，不能代替 Gateway 自己的 workspace importer/依赖链接。根 pnpm-workspace.yaml 已包含 apps/*，因此应在包含新增 Manifest 的最新 HEAD 上重新生成锁文件。
+  2. 驱动文件位于 apps/gateway/src/drivers/opcua，原 Core 相对导入只回退四级，实际落在 apps/packages/core；从该目录回到仓库根需要五级。相邻的 apps/gateway/src/readonly-driver.ts 位于较浅目录，不能照搬它的三层路径。
+  3. 固定上游 node-opcua-client@2.189.0 的入口确实重新导出 ClientSession、DataValue 和 OPCUAClient。因此先修复模块解析，再观察隐式 any 与类型联合告警；不得在依赖缺失时用手工参数注解、any 或类型断言掩盖级联诊断。
+- **最小修复**：本提交仅把驱动中的 Core 类型导入改为 ../../../../../packages/core/src/gateway-acquisition.ts，不修改协议逻辑、SDK 版本、类型严格度、NodeId/端点白名单、只读权限或 A8 合成驱动。锁文件不手工编造；须在最新分支执行仓库规定的 pnpm install --lockfile-only --ignore-scripts，核对新增的 apps/gateway importer 与预期依赖后，再执行 pnpm install --frozen-lockfile、pnpm run deps:check 和 pnpm run typecheck:gateway。
+- **防复发**：新增 workspace Manifest 后，锁文件生成必须发生在该 Manifest 已进入工作树的最新提交上；仅看到同版本包已被其他 workspace 使用，不代表新 workspace 已安装其依赖。深层目录的相对路径应按当前文件真实目录计算，并与同模块已有导入逐一核对。模块解析错误出现时先修复依赖/路径，再判断下游类型诊断是否独立存在。
+- **验证边界**：当前 Windows 日志属于修复前失败结果。此提交修正了已确认的 Core 相对路径；协作容器无法解析 GitHub/npm Registry，且未安装仓库固定 pnpm 12.23.0/Vite+，所以没有声称锁文件生成、冻结安装、Gateway 类型检查、协议 Driver 测试或 Docker 验收通过。上述命令必须由维护者在最新 PR HEAD 的 Windows 工作区实测；PR #267 继续 Draft，不合并、不连接真实 PLC/DCS、不开放设备写入。
+- **证据**：维护者 2026-12-03 Windows git pull --ff-only 与 vp check --fix 原始日志；PR #267；apps/gateway/package.json、apps/gateway/src/drivers/opcua/opcua-driver.ts、apps/gateway/src/readonly-driver.ts、pnpm-workspace.yaml、pnpm-lock.yaml；固定上游 node-opcua-client@2.189.0 的 packages/node-opcua-client/source/index.ts 和 client_session.ts。
+
