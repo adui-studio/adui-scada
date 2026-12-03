@@ -28,7 +28,6 @@ COPY --from=build --chown=node:node /workspace/packages/core/src/ /workspace/pac
 USER node
 
 FROM runtime AS simulator
-ENV OPCUA_LAB_TRANSPORT=docker
 CMD ["node", "apps/opcua-simulator/src/server-main.mjs"]
 
 FROM runtime AS gateway
