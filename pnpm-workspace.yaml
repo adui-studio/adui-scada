@@ -60,6 +60,7 @@ catalog:
   node-opcua-client: "2.189.0"
   modbus-serial: "8.0.25"
 overrides:
+  "modbus-serial@8.0.25>serialport:optional": "-"
   "vite@*": "catalog:"
   "typescript@*": "catalog:"
   "vitest@*": "catalog:"
@@ -87,8 +88,6 @@ minimumReleaseAgeExclude:
 permissions:
   "@prisma/orm-postgres":
     skills: true
-  "@serialport/bindings-cpp":
-    build: true
   prisma:
     skills: true
 skills:
