@@ -78,6 +78,14 @@ export function isLocalDockerEndpoint(endpoint) {
   return LOCAL_DOCKER_ENDPOINTS.includes(endpoint);
 }
 
+/** Compose V5 与 V2 使用相同的 Compose Specification 和 CLI 行为。 */
+export function isSupportedComposeVersion(version) {
+  if (typeof version !== "string") return false;
+  return /^v?(?:2|5)\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?$/u.test(
+    version.trim(),
+  );
+}
+
 /** 只输出固定阶段、退出码和系统错误码，不输出原始 stderr/stdout。 */
 export function dockerCommandFailureMessage(stage, result) {
   const status = Number.isInteger(result.status) ? String(result.status) : "未取得";
@@ -184,9 +192,15 @@ function requireLocalDocker() {
   if (checked(run, ["info", "--format", "{{.OSType}}"], "引擎类型查询") !== "linux") {
     throw new DockerLabError("Docker 引擎检查失败：必须使用 Linux 容器引擎");
   }
-  const composeVersion = checked(run, ["compose", "version"], "Compose 版本查询");
-  if (!/\bDocker Compose version v?2\./u.test(composeVersion)) {
-    throw new DockerLabError("Docker Compose 版本检查失败：需要 Docker Compose V2");
+  const composeVersion = checked(
+    run,
+    ["compose", "version", "--short"],
+    "Compose 版本查询",
+  );
+  if (!isSupportedComposeVersion(composeVersion)) {
+    throw new DockerLabError(
+      "Docker Compose 版本检查失败：仅支持 Docker Compose V2 或兼容的 V5",
+    );
   }
   const engineVersion = checked(
     run,
