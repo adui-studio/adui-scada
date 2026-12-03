@@ -149,3 +149,7 @@ Docker Engine 29.10.1 / Compose 5.8.1 实际构建双镜像并启动隔离 inter
 本实现不修改 Core 采集契约，不加入协议字段，不接入 NestJS、数据库或可信上行；未实现 Modbus TCP / MQTT，不连接真实 PLC/DCS，不开放设备写入。新增 Gateway 单测、类型检查入口和 Docker 静态断言已加入仓库，但维护者 Windows、真实 Docker 和 OPC UA 回归尚待执行，因此 A9-04 尚未验收，ADR 状态继续保持 Proposed。
 
 注意：本节 A9-04 指 ADR-0077 的通用运行器阶段；ADR-0075 的机器身份路线具有独立阶段表，不应交叉解释或据此提前启用 mTLS / 生产上行。
+
+## 2026-12-03 · A9-04 Windows 首轮实测
+
+维护者 Windows 首轮实测 Gateway 80 通过/2 跳过/0 失败、Gateway TypeScript 检查通过、OPC UA 真实协议 1/1、Docker Runner 静态 16/16。Docker Engine 29.10.1 / Compose 5.8.1 完成真实 internal 网络容器间 OPC UA 只读通信，18 次读取、72 个样本、GOOD/UNCERTAIN/BAD 液位质量覆盖、PASS 汇总及两个容器/网络回收均通过。中文 498 文件、Markdown 105 份和 Git 差异检查通过。Vite+ 尚有一条 unicorn(no-new-array) 警告，已在候选分支修复；修复后零警告复验仍待执行，因此 A9-04 尚未关闭，ADR 状态继续 Proposed。

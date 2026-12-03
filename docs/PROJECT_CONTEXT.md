@@ -3748,3 +3748,7 @@ A9-03 本机非生产 OPC UA Docker 端到端实验按证据关闭。PR #267 继
 Registry 当前只装配 synthetic 兼容驱动和 OPC UA 固定 local / docker profile。OPC UA Docker 实验入口已改为经 Host / Runner / Registry 执行，并保留 opcua-UUID 会话格式、18 次读取、1100ms 间隔、72 个 Tag 样本及 SIMULATION / OPCUA 输出契约。A8 ScheduledGateway 保留原有外部调用与 SIMULATION 兼容语义。
 
 本阶段仅为代码候选，尚未取得 Windows / Docker 复验。未修改 Core、Runtime、工程 Schema、NestJS、数据库和平台可信上行；未接入真实 PLC/DCS、Modbus TCP 或 MQTT；未开放设备写入。ADR-0077 保持 Proposed。
+
+## 2026-12-03 · A9-04 Windows 首轮复验进展
+
+维护者 Windows 已实测 Gateway 82 项（80 通过、2 跳过、0 失败）、Gateway TypeScript 检查、OPC UA 真实协议 1/1、Docker Runner 静态测试 16/16、中文 498 文件、Markdown 105 份及 Git 差异检查。Docker Engine 29.10.1 / Compose 5.8.1 真实 internal 实验完成 18 次 OPC UA 只读读取、72 个样本、GOOD/UNCERTAIN/BAD 液位质量覆盖、PASS 汇总、两个容器退出码 0 和实验容器/网络清理。Vite+ 仍报告一条 unicorn(no-new-array) 警告，已在 A9-04 分支修复结果数组初始化并增加稠密/顺序断言；修复后最新 HEAD 的零警告复验待执行。历史 Docker 证据不冒充修复后提交的复验。

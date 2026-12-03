@@ -77,7 +77,7 @@ export class GatewayAcquisitionHost {
   async run(): Promise<readonly GatewayAcquisitionHostResult[]> {
     if (this.started) throw new Error("网关采集主机不能重复运行");
     this.started = true;
-    const results = new Array<GatewayAcquisitionHostResult>(this.runners.length);
+    const results: GatewayAcquisitionHostResult[] = [];
     let nextIndex = 0;
     const worker = async (): Promise<void> => {
       while (true) {

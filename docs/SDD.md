@@ -1733,3 +1733,7 @@ Docker 实验由独立 Compose 项目 `adui-scada-opcua-lab` 管理，只有 sim
 ScheduledGateway 改为 Runner 兼容包装，保留原有导出类型、SIMULATION 记录、simulation- 会话前缀、调度参数边界和重复运行错误。Docker OPC UA 实验入口通过单来源 Host 调用 Registry，sourceId 固定为 opcua，以保持 opcua-UUID 会话标识；保留 18 次/1100ms 采样、72 个样本、GOOD/UNCERTAIN/BAD 液位覆盖和原输出字段。
 
 本阶段不接入 NestJS、数据库、Runtime 或可信上行，不创建机器身份，不改变 Core / 工程 Schema，不连接真实 PLC/DCS，不开放 Write / Call / Publish。此处 A9-04 是 ADR-0077 的通用运行器阶段编号，不代表 ADR-0075 中机器身份路线的同名阶段；两个 ADR 的阶段表独立解释。
+
+## 2026-12-03 · A9-04 Windows 首轮复验
+
+Windows 首轮实际通过 Gateway 80/82（另 2 项跳过）、Gateway 类型检查、OPC UA 真实协议 1/1、Docker Runner 静态 16/16、中文 498 文件、Markdown 105 份和 Git 差异检查。Docker Engine 29.10.1 / Compose 5.8.1 实际完成 18 次 OPC UA 只读读取、72 个 Tag 样本、质量覆盖、PASS 汇总及容器/网络回收。Vite+ 首轮存在一条 unicorn(no-new-array) 警告，根因及修复记录见 E-210；最新修复提交的完整质量门禁尚待 Windows 复验。

@@ -116,6 +116,8 @@ void test("来源并发预算限制实际同时运行数量", async () => {
   release.resolve();
   const results = await running;
   assert.equal(entered.length, 3);
+  assert.equal(results.length, 3);
+  assert.deepEqual(Object.keys(results), ["0", "1", "2"]);
   assert.deepEqual(
     results.map((item) => item.sourceId),
     ["source-a", "source-b", "source-c"],

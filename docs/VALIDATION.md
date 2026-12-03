@@ -6392,3 +6392,19 @@ A9-03 候选新增固定端点/NodeId 只读 Gateway Adapter、共享采集会�
 6. pnpm run docker:opcua:lab：在 Windows Docker internal 网络中复验新的 Host → Runner → OPC UA Adapter 路径，必须继续得到 18 批、72 样本、三种液位质量、两个容器退出码 0 和实验容器/网络回收证据。
 
 上述命令尚未在维护者 Windows 环境执行。未取得日志前不得宣称 A9-04 通过；Docker 实验仍仅为项目自有模拟器上的非生产协议验证。
+
+### 2026-12-03 · A9-04 Windows 首轮功能与 Docker 实测（零警告门禁待修）
+
+维护者 Windows 日志中的推送记录将 feat/a9-multiprotocol-runner 从 e6d33c1f 更新至 a4282d84；日志未单独打印 git rev-parse HEAD，因此这里只记录日志顺序关联，不将其写成显式本机 HEAD 证明。
+
+- pnpm run test:gateway：82 项，80 通过、0 失败、2 跳过。跳过项包括 Windows 信号退出专项及一项既有周期 freshness 专项。
+- pnpm run typecheck:gateway：通过。
+- pnpm run test:opcua:protocol：1/1 通过。
+- node --test scripts/docker-opcua-lab.cases.mjs：16/16 通过。
+- pnpm run messages:check：498 个自有文件通过。
+- pnpm run docs:check：105 份 Markdown 通过。
+- git diff --check origin/feat/a9-opcua-simulator...HEAD：通过。
+- vp check：643 个文件格式正确，469 个受检文件 0 错误，但仍有 1 条 unicorn(no-new-array) 警告，位置为 apps/gateway/src/acquisition-host.ts 的结果数组预分配。vp check --fix 已修复三个文件的格式，但没有消除该警告，不能记录为零警告通过。
+- pnpm run docker:opcua:lab：Docker Engine 29.10.1 / Compose 5.8.1，两个镜像构建成功；真实 internal 网络内完成 18 次 OPC UA 只读读取、72 个 Tag 样本，液位质量覆盖 GOOD/UNCERTAIN/BAD，BAD/null 与源时间规则通过，最终 PASS 汇总一致；Gateway 和 Simulator 均以退出码 0 结束，两个容器及 internal 网络均清理，保留镜像、无持久化卷。
+
+本轮已确认 Docker 真实协议运行路径和 A9-04 功能专项通过，但由于 Vite+ 尚有一条警告，不能宣告零警告质量门禁或 A9-04 整体验收完成。随后修复 no-new-array 的提交必须重新执行 Gateway 测试、类型检查、正式 vp check、文档及差异门禁；本节 Docker 实测仍明确绑定上述历史日志，不冒充新提交的 Docker 复验。

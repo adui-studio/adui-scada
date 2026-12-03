@@ -646,3 +646,7 @@ A9-04 按 ADR-0077 在 apps/gateway 内实现三层候选结构：
 ScheduledGateway 作为兼容包装保留 A8 的 simulation 会话前缀、SIMULATION 外层记录、固定合成 Tag 目录、一次性运行和停止语义。OPC UA Docker 实验入口改由 Host + Runner + Registry 执行，仍使用固定 OPC UA profile、18 次读取、1100ms 间隔和原 SIMULATION / OPCUA 证据格式。
 
 本阶段不改变 Core 采集契约，不加入协议原生字段，不连接 NestJS、数据库或平台可信上行。来源标识仅用于实验会话隔离，不构成机器身份或授权。ADR-0077 保持 Proposed，A9-05 Modbus TCP 与 A9-06 MQTT 尚未实现。
+
+## 2026-12-03 · A9-04 Windows 首轮运行证据
+
+维护者 Windows 已完成 A9-04 Gateway 82 项测试（80 通过、2 跳过）、Gateway 类型检查、OPC UA 真实协议 1/1、Docker Runner 静态测试 16/16、中文 498 文件、Markdown 105 份及 Git 差异检查。真实 Docker Engine 29.10.1 / Compose 5.8.1 internal 实验完成 18 次只读读取、72 个样本、GOOD/UNCERTAIN/BAD 覆盖、Gateway/Simulator 退出码 0 和容器/网络清理。Vite+ 仍有一条 unicorn(no-new-array) 警告，见 E-210；该警告已在后续分支提交中修复候选，但最新提交的零警告复验尚未取得。上述 Docker 证据属于修复前日志，不宣称新提交已重新运行 Docker。ADR-0077 继续 Proposed。

@@ -5942,3 +5942,11 @@ Docker 专项仅执行 `pnpm run docker:opcua:lab`。 Compose CLI 版本检查�
 Docker 使用 `pnpm run docker:opcua:lab`。Runner 按 Docker CLI 优先级读取 `DOCKER_CONTEXT`、`DOCKER_HOST` 或默认 Context，允许 `DOCKER_CONFIG` 指向自定义 CLI 配置，但最终只接受固定 Windows 本机 Docker Desktop Linux 命名管道端点；远程 TCP/SSH 端点拒绝。Compose 使用 `docker compose version --short`，仅接受功能兼容的 V2/V5 SemVer 主版本。独立 Compose 项目 `adui-scada-opcua-lab` 只启动 OPC UA 模拟器和一次性 Gateway Runner，使用 internal 网络，无宿主端口/卷/秘密/Docker Socket；两个容器非 root、只读根文件系统、capabilities 全部丢弃、no-new-privileges 并限制资源。执行前拒绝实验项目残留容器/网络/卷；成功后只执行该项目的 `compose down --remove-orphans`，不删除镜像/卷；失败保留现场。状态/日志只读入口为 `docker:opcua:lab:status/logs`，显式清理入口为 `docker:opcua:lab:down`。本机 Server profile 由入口显式传入 local/docker，不读取 `OPCUA_LAB_TRANSPORT` 改变监听范围。
 
 **维护者 Windows 实测（PR #267 HEAD `4f23b0ea`）：** Docker Runner 16/16、OPC UA 真实协议 1/1、Gateway 类型检查通过；Vite+ 637 格式文件、463 受检文件零警告错误；中文 492 文件、Markdown 105 份、Git 差异检查通过。Docker Engine 29.10.1 / Compose 5.8.1：状态预检无残留；两个镜像构建成功；Gateway 完成 18 次 OPC UA 只读读取、72 个 Tag 样本、液位 GOOD/UNCERTAIN/BAD 覆盖及源时间递增；Gateway 与 Simulator 正常退出，Runner 在证据 PASS 后移除两个容器和网络，保留镜像，无持久化卷。SAN 启动校验通过，采集日志未见 W27 主机名警告。A9-03 本机非生产模拟专项按证据关闭；不代表生产认证或真实设备准入。
+
+## 2026-12-03 · A9-04 Windows 首轮实际结果
+
+- Gateway：82 项，80 通过、2 跳过、0 失败；Gateway TypeScript 检查通过。
+- OPC UA：真实 Server/Client 专项 1/1；Docker Runner 静态测试 16/16。
+- 文案/文档：中文 498 个文件，Markdown 105 份；Git 差异检查通过。
+- Docker：Engine 29.10.1 / Compose 5.8.1，双镜像构建成功，internal 网络中 18 次读取/72 个样本，GOOD/UNCERTAIN/BAD 覆盖，两个容器退出码 0，实验容器和网络已回收。
+- 质量遗留：Vite+ 首轮仍有一条 unicorn(no-new-array) 警告，已修复候选并增加结果数组稠密/顺序断言；最新提交零警告门禁待复验。

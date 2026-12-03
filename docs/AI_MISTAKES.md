@@ -1936,3 +1936,12 @@
 - **验证边界**：上述 15/16 和两条 Vite+ 警告是修复前 Windows 证据。当前补丁新增完整周期替换、部分替换正向回归、非法汇总元素拒绝及排序修复；尚未在 Windows 重新运行 16 项 Node 测试、OPC UA 真实协议、Gateway 类型检查、Vite+ 零警告、中文、文档或 Git 差异检查。没有运行 Docker，也没有创建或清理任何容器、网络或卷。PR #267 保持 Draft、Assignee `adui-dev`，不连接真实 PLC/DCS、不开放设备写入或生产上行。
 
 > **2026-12-03 · Windows 复验关闭**：维护者 Windows 在 HEAD `4f23b0ea` 重新执行 Docker Runner 测试 16/16；`vp check --fix` 后正式 `vp check` 为 637 个文件格式正确、463 个受检文件零警告/Lint/TypeScript 错误；Gateway TypeScript、OPC UA 真实协议 1/1、中文 492 文件、Markdown 105 份及 `git diff --check` 全部通过。完整周期质量缺口夹具和显式字符串比较器问题关闭。
+
+### E-210 · 多来源 Host 预分配结果数组触发 no-new-array（A9-04，待 Windows 复验）
+
+- **维护者 Windows 实测**：A9-04 首轮日志中，pnpm run test:gateway 为 82 项、80 通过、0 失败、2 跳过；Gateway 类型检查通过；OPC UA 真实协议 1/1、Docker Runner 静态测试 16/16、中文 498 文件、Markdown 105 份及 Git 差异检查通过。vp check --fix 完成格式化后仍报告 unicorn(no-new-array) 一条警告，定位 apps/gateway/src/acquisition-host.ts 的 new Array<GatewayAcquisitionHostResult>(this.runners.length)；随后普通 vp check 再次确认 643 个文件格式正确、469 个受检文件零错误但一条警告。真实 Docker Engine 29.10.1 / Compose 5.8.1 专项完成 18 次 OPC UA 只读读取、72 个 Tag 样本、质量覆盖、两个容器退出码 0 及容器/网络清理。该日志未单独打印本机 git rev-parse HEAD；推送记录显示分支由 e6d33c1f 更新至 a4282d84，故不把它描述为显式 SHA 绑定的本机 HEAD 证明。
+- **根因**：多来源 Host 为按来源索引收集并发结果，使用单参数 new Array(length) 预分配数组；仓库 unicorn(no-new-array) 规则禁止这种写法。这里不需要稀疏数组，也不需要预先设置长度；所有 worker 完成后才冻结并返回结果。
+- **最小修复**：使用 const results: GatewayAcquisitionHostResult[] = []，继续按原来源索引写入 results[index]。不改变 worker 数量、并发预算、运行顺序、来源隔离或返回排序；在现有并发预算测试中增加长度及 Object.keys 连续索引断言，证明返回数组稠密且顺序稳定。不禁用 Lint，不改变业务逻辑。
+- **防复发**：普通结果收集优先使用数组字面量和受控索引写入；仅在确实需要稀疏数组语义时才显式构造空位，并遵守 E-129 的稀疏数组测试约束。新增 Array 构造器时必须执行实际 Vite+，不能把 vp check --fix 的格式化完成当成零警告通过。
+- **验证边界**：上述 Windows 测试与 Docker 证据均为修复前记录。修复提交后的 Gateway 回归、Gateway 类型检查、Vite+ 零警告、文档与 Git 差异门禁仍待维护者在最新 HEAD 执行；未将旧 Docker 日志冒充修复后复验。
+- **证据**：维护者 2026-12-03 上传的 Windows 日志、A9-04 分支 feat/a9-multiprotocol-runner、apps/gateway/src/acquisition-host.ts、apps/gateway/test/acquisition-host.cases.mjs、docs/VALIDATION.md。

@@ -10,6 +10,10 @@
 
 2026-12-03 A9-03 最终 Windows 验收：PR #267 HEAD `4f23b0ea`。Docker Runner 16/16；`pnpm run test:opcua:protocol` 1/1；`pnpm run typecheck:gateway` 通过；Vite+ 637 个文件格式正确、463 个受检文件零警告/Lint/TypeScript 错误；中文 492 个自有文件、Markdown 105 份及 `git diff --check` 通过。Docker Engine 29.10.1、Compose 5.8.1；状态预检无实验残留；双镜像构建成功，真实 Gateway→OPC UA Server 18 次只读 Read、72 个 Tag 样本，液位 GOOD/UNCERTAIN/BAD 覆盖、BAD/null 与 SourceTimestamp 递增门禁通过；Gateway 和 Simulator 均以退出码 0 退出，Runner 验证证据后移除两个容器及 internal 网络，保留两个镜像、未创建持久化卷。A9-03 本机非生产 OPC UA Docker 专项按证据关闭。PR #267 仍 Draft、Assignee `adui-dev`；不连接真实 PLC/DCS、不开放设备写入或生产上行。生产机器身份、mTLS、真实设备授权映射和现场准入仍未验收。
 
+### 2026-12-03 · A9-04 Windows 首轮结果与质量门禁
+
+维护者 Windows 已实测 A9-04 Gateway 回归 80 通过/2 跳过/0 失败、Gateway 类型检查通过、OPC UA 真实协议 1/1、Docker Runner 静态测试 16/16、中文 498 文件、Markdown 105 份及 Git 差异检查通过。Docker Engine 29.10.1 / Compose 5.8.1 真实 internal 实验完成 18 次读取、72 个样本、GOOD/UNCERTAIN/BAD 质量覆盖、两个容器退出码 0 和实验容器/网络回收。Vite+ 格式 643 文件通过，但 469 个受检文件仍有一条 unicorn(no-new-array) 警告（E-210），故不能宣告零警告门禁或 A9-04 整体验收通过。已在 A9-04 分支修复结果数组构造并增加稠密/顺序断言；最新提交须重新执行 Gateway 测试、类型检查、Vite+、文档及差异门禁。ADR-0077 保持 Proposed，PR #267 保持 Draft，不合并、不开放生产上行或设备写入。
+
 ## 编码前强制必读（适用于每个 AI Agent）
 
 **每次开始编写或修改任何代码之前，必须先重新读取 [AI 编码错误复盘与防复发清单](docs/AI_MISTAKES.md) 全文**，并核对本次修改相关的错误编号。不得以对话记忆、摘要、之前已经读过或只浏览标题替代。配置、Prisma SQL、浏览器脚本、测试、依赖声明和锁文件同样适用。
