@@ -31,7 +31,7 @@ process.once("SIGINT", stop);
 process.once("SIGTERM", stop);
 
 try {
-  lab = await startOpcUaLabServer();
+  lab = await startOpcUaLabServer("docker");
   if (stopRequested) {
     stop();
   } else {

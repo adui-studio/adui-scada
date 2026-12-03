@@ -27,7 +27,7 @@ process.once("disconnect", stop);
 process.once("SIGINT", stop);
 process.once("SIGTERM", stop);
 try {
-  lab = await startOpcUaLabServer();
+  lab = await startOpcUaLabServer("local");
   if (stopped) {
     stop();
   } else {
