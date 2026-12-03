@@ -6414,6 +6414,7 @@ A9-03 候选新增固定端点/NodeId 只读 Gateway Adapter、共享采集会�
 维护者执行 git pull --ff-only，从 a4282d84 快进至 5909d499，随后 vp check --fix 完成格式检查且报告 469 个受检文件零警告/Lint/类型错误；格式化未产生工作区差异，git add . 后提交提示无文件可提交，工作区保持干净。
 
 最新工作区实际执行结果：
+
 - pnpm run test:gateway：82 项，80 通过、0 失败、2 跳过。跳过项为 Windows 信号退出专项与周期 freshness 专项。
 - pnpm run typecheck:gateway：通过。
 - vp check：643 个文件格式正确；469 个受检文件零警告、Lint 和类型错误。

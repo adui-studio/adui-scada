@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "node-opcua-client": "catalog:",
-    "modbus-serial": "catalog:"
+    "modbus-serial": "catalog:",
+    "node-opcua-client": "catalog:"
   }
 }

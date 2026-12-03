@@ -101,6 +101,7 @@ NestJS 官方 `@nestjs/authentication`（当前 **0.1.5**）与 `@nestjs/authori
 版本已加入根 Catalog，并在 Gateway 与独立模拟器 Manifest 中使用 catalog:。pnpm-lock.yaml 尚待维护者使用仓库固定 pnpm 12.23.0 正式生成，随后必须执行 frozen install、deps:check、Gateway 类型检查及协议测试。锁文件生成前不得声称依赖安装或真实协议测试通过。
 
 上游来源：
+
 - [npm modbus-serial](https://www.npmjs.com/package/modbus-serial)
 - [发行包 package.json](https://github.com/yaacov/node-modbus-serial/blob/main/package.json)
 - [ServerTCP 实现](https://github.com/yaacov/node-modbus-serial/blob/main/servers/servertcp.js)

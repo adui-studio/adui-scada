@@ -87,6 +87,8 @@ minimumReleaseAgeExclude:
 permissions:
   "@prisma/orm-postgres":
     skills: true
+  "@serialport/bindings-cpp":
+    build: true
   prisma:
     skills: true
 skills:

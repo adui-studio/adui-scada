@@ -31,13 +31,13 @@ Modbus TCP 本身不定义统一的 Tag 名称、工程地址映射、采样质�
 
 ### 固定实验地址映射
 
-| 功能码 | 区域 | 地址 | Tag / 用途 | 解释 |
-| --- | --- | ---: | --- | --- |
-| FC01 | Coil | 0 | lab.modbus.running | 布尔运行状态 |
-| FC02 | Discrete Input | 0 | lab.modbus.alarm | 布尔报警输入 |
-| FC03 | Holding Register | 0 | lab.modbus.level | UInt16，按 0.1 缩放为百分比 |
-| FC03 | Holding Register | 1 | 液位质量 | 模拟器专用映射：0 GOOD、1 UNCERTAIN、2 BAD |
-| FC04 | Input Register | 0 | lab.modbus.pressure | UInt16，按 0.01 缩放为压力值 |
+| 功能码 | 区域             | 地址 | Tag / 用途          | 解释                                       |
+| ------ | ---------------- | ---: | ------------------- | ------------------------------------------ |
+| FC01   | Coil             |    0 | lab.modbus.running  | 布尔运行状态                               |
+| FC02   | Discrete Input   |    0 | lab.modbus.alarm    | 布尔报警输入                               |
+| FC03   | Holding Register |    0 | lab.modbus.level    | UInt16，按 0.1 缩放为百分比                |
+| FC03   | Holding Register |    1 | 液位质量            | 模拟器专用映射：0 GOOD、1 UNCERTAIN、2 BAD |
+| FC04   | Input Register   |    0 | lab.modbus.pressure | UInt16，按 0.01 缩放为压力值               |
 
 所有地址、数量、类型、比例和范围均为代码固定白名单，不从用户配置或网络报文扩展。未映射地址返回 Illegal Data Address。未知质量码、越界值、错误响应长度和错误数据类型必须拒绝，不允许静默转换。
 
