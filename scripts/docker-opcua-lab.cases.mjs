@@ -27,7 +27,10 @@ const simulatorEntry = readFileSync(
   new URL("../apps/opcua-simulator/src/server-main.mjs", import.meta.url),
   "utf8",
 );
-const gatewayEntry = readFileSync(new URL("../apps/gateway/src/opcua-lab-main.ts", import.meta.url), "utf8");
+const gatewayEntry = readFileSync(
+  new URL("../apps/gateway/src/opcua-lab-main.ts", import.meta.url),
+  "utf8",
+);
 const localSimulatorEntry = readFileSync(
   new URL("../apps/opcua-simulator/test/server-process.mjs", import.meta.url),
   "utf8",
@@ -41,23 +44,53 @@ function createGatewayEvidenceRecords() {
   for (let index = 0; index < 18; index += 1) {
     const phase = index % 6;
     const timestamp = new Date(Date.UTC(2026, 11, 3, 0, 0, index)).toISOString();
-    records.push({ mode: "SIMULATION", transport: "OPCUA", batch: {
-      contractVersion: 1, sessionId: "opcua-12345678-1234-4234-8234-123456789abc",
-      batchSequence: index + 1, kind: index === 0 ? "snapshot" : "delta",
-      samples: [
-        { tagId: "lab.gateway.level", value: values[phase], quality: qualities[phase], sourceTimestamp: phase === 3 ? null : timestamp },
-        { tagId: "lab.gateway.running", value: phase % 2 === 0, quality: "GOOD", sourceTimestamp: timestamp },
-        { tagId: "lab.gateway.status", value: phase % 2 === 0 ? "模拟运行" : "模拟停止", quality: "GOOD", sourceTimestamp: timestamp },
-        { tagId: "lab.gateway.unknown", value: null, quality: "BAD", sourceTimestamp: null },
-      ],
-    }});
+    records.push({
+      mode: "SIMULATION",
+      transport: "OPCUA",
+      batch: {
+        contractVersion: 1,
+        sessionId: "opcua-12345678-1234-4234-8234-123456789abc",
+        batchSequence: index + 1,
+        kind: index === 0 ? "snapshot" : "delta",
+        samples: [
+          {
+            tagId: "lab.gateway.level",
+            value: values[phase],
+            quality: qualities[phase],
+            sourceTimestamp: phase === 3 ? null : timestamp,
+          },
+          {
+            tagId: "lab.gateway.running",
+            value: phase % 2 === 0,
+            quality: "GOOD",
+            sourceTimestamp: timestamp,
+          },
+          {
+            tagId: "lab.gateway.status",
+            value: phase % 2 === 0 ? "模拟运行" : "模拟停止",
+            quality: "GOOD",
+            sourceTimestamp: timestamp,
+          },
+          { tagId: "lab.gateway.unknown", value: null, quality: "BAD", sourceTimestamp: null },
+        ],
+      },
+    });
   }
-  records.push({ mode: "SIMULATION", transport: "OPCUA", verification: {
-    status: "PASS", readCount: 18, sampleCount: 72, levelQualities: ["BAD", "GOOD", "UNCERTAIN"],
-  }});
+  records.push({
+    mode: "SIMULATION",
+    transport: "OPCUA",
+    verification: {
+      status: "PASS",
+      readCount: 18,
+      sampleCount: 72,
+      levelQualities: ["BAD", "GOOD", "UNCERTAIN"],
+    },
+  });
   return records;
 }
-function serializeGatewayEvidence(records) { return records.map((record) => JSON.stringify(record)).join("\n"); }
+function serializeGatewayEvidence(records) {
+  return records.map((record) => JSON.stringify(record)).join("\n");
+}
 
 void test("隔离 Compose 只定义模拟器与 Gateway 且网络不连接外部", () => {
   assert.match(compose, /name:\s*adui-scada-opcua-lab/u);
@@ -274,22 +307,33 @@ void test("Docker Compose 版本解析兼容 V2 与功能等价的 V5", () => {
 });
 
 void test("Docker Gateway 必须执行 18 次 OPC UA 只读读取并覆盖三种质量", () => {
-  assert.deepEqual(validateGatewayEvidence(serializeGatewayEvidence(createGatewayEvidenceRecords())), {
-    readCount: 18, sampleCount: 72, levelQualities: ["BAD", "GOOD", "UNCERTAIN"],
-  });
+  assert.deepEqual(
+    validateGatewayEvidence(serializeGatewayEvidence(createGatewayEvidenceRecords())),
+    {
+      readCount: 18,
+      sampleCount: 72,
+      levelQualities: ["BAD", "GOOD", "UNCERTAIN"],
+    },
+  );
   assert.match(gatewayEntry, /createOpcUaLabGatewayDriver\("docker"\)/u);
   assert.match(gatewayEntry, /const BATCH_COUNT = 18/u);
   assert.match(gatewayEntry, /const SAMPLE_INTERVAL_MS = 1100/u);
   assert.match(gatewayEntry, /transport: "OPCUA"/u);
 });
 void test("Docker Gateway 证据核验拒绝缺失批次、质量缺口和伪造 BAD 值", () => {
-  const missing = createGatewayEvidenceRecords(); missing.splice(4, 1);
-  assert.throws(() => validateGatewayEvidence(serializeGatewayEvidence(missing)), /18 次 OPC UA 只读读取/u);
+  const missing = createGatewayEvidenceRecords();
+  missing.splice(4, 1);
+  assert.throws(
+    () => validateGatewayEvidence(serializeGatewayEvidence(missing)),
+    /18 次 OPC UA 只读读取/u,
+  );
 
   const partialUncertain = createGatewayEvidenceRecords();
   partialUncertain[2].batch.samples[0].quality = "GOOD";
   assert.deepEqual(validateGatewayEvidence(serializeGatewayEvidence(partialUncertain)), {
-    readCount: 18, sampleCount: 72, levelQualities: ["BAD", "GOOD", "UNCERTAIN"],
+    readCount: 18,
+    sampleCount: 72,
+    levelQualities: ["BAD", "GOOD", "UNCERTAIN"],
   });
 
   const noUncertain = createGatewayEvidenceRecords();
@@ -303,26 +347,48 @@ void test("Docker Gateway 证据核验拒绝缺失批次、质量缺口和伪造
   }
   assert.equal(replacedUncertainCount, 3);
   noUncertain[18].verification.levelQualities = ["BAD", "GOOD"];
-  assert.throws(() => validateGatewayEvidence(serializeGatewayEvidence(noUncertain)), /未覆盖 GOOD、UNCERTAIN、BAD/u);
+  assert.throws(
+    () => validateGatewayEvidence(serializeGatewayEvidence(noUncertain)),
+    /未覆盖 GOOD、UNCERTAIN、BAD/u,
+  );
 
   const invalidSummaryQuality = createGatewayEvidenceRecords();
   invalidSummaryQuality[18].verification.levelQualities = ["BAD", "GOOD", 1];
-  assert.throws(() => validateGatewayEvidence(serializeGatewayEvidence(invalidSummaryQuality)), /汇总证据与实际采样记录不一致/u);
+  assert.throws(
+    () => validateGatewayEvidence(serializeGatewayEvidence(invalidSummaryQuality)),
+    /汇总证据与实际采样记录不一致/u,
+  );
 
-  const badValue = createGatewayEvidenceRecords(); badValue[3].batch.samples[0].value = 46;
-  assert.throws(() => validateGatewayEvidence(serializeGatewayEvidence(badValue)), /BAD 样本必须使用 null 值/u);
+  const badValue = createGatewayEvidenceRecords();
+  badValue[3].batch.samples[0].value = 46;
+  assert.throws(
+    () => validateGatewayEvidence(serializeGatewayEvidence(badValue)),
+    /BAD 样本必须使用 null 值/u,
+  );
 });
 void test("Docker Gateway 连续采样必须具有递增的设备源时间", () => {
   const repeated = createGatewayEvidenceRecords();
   repeated[1].batch.samples[0].sourceTimestamp = repeated[0].batch.samples[0].sourceTimestamp;
-  assert.throws(() => validateGatewayEvidence(serializeGatewayEvidence(repeated)), /源时间未随连续采样递增/u);
+  assert.throws(
+    () => validateGatewayEvidence(serializeGatewayEvidence(repeated)),
+    /源时间未随连续采样递增/u,
+  );
 });
 void test("Docker 模拟服务器证书必须覆盖固定服务名并在启动时检查 SAN", () => {
-  assert.match(simulatorServer, /alternateHostname:\s*isDocker\s*\?\s*\["opcua-simulator"\]\s*:\s*\[\]/u);
-  assert.match(simulatorServer, /isDocker\s*&&\s*server\.checkCertificateSAN\(\)\.includes\("opcua-simulator"\)/u);
+  assert.match(
+    simulatorServer,
+    /alternateHostname:\s*isDocker\s*\?\s*\["opcua-simulator"\]\s*:\s*\[\]/u,
+  );
+  assert.match(
+    simulatorServer,
+    /isDocker\s*&&\s*server\.checkCertificateSAN\(\)\.includes\("opcua-simulator"\)/u,
+  );
 });
 void test("Docker Runner 必须先核验 Gateway 日志再清理实验资源", () => {
   assert.match(runner, /compose\(\["logs",\s*"--no-color",\s*"--no-log-prefix",\s*"gateway"\]\)/u);
   assert.match(runner, /validateGatewayEvidence\(gatewayLogs\)/u);
-  assert.ok(runner.indexOf("validateGatewayEvidence(gatewayLogs)") < runner.indexOf('compose(["down", "--remove-orphans"])'));
+  assert.ok(
+    runner.indexOf("validateGatewayEvidence(gatewayLogs)") <
+      runner.indexOf('compose(["down", "--remove-orphans"])'),
+  );
 });

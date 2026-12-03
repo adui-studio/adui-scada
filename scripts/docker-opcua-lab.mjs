@@ -31,7 +31,12 @@ const DOCKER_CONNECTION_BLOCKED_ENV = new Set([
 ]);
 const SAFE_DOCKER_ERROR_CODE = /^[A-Z0-9_]{1,40}$/u;
 const EXPECTED_GATEWAY_BATCH_COUNT = 18;
-const EXPECTED_GATEWAY_TAG_IDS = Object.freeze(["lab.gateway.level", "lab.gateway.running", "lab.gateway.status", "lab.gateway.unknown"]);
+const EXPECTED_GATEWAY_TAG_IDS = Object.freeze([
+  "lab.gateway.level",
+  "lab.gateway.running",
+  "lab.gateway.status",
+  "lab.gateway.unknown",
+]);
 const EXPECTED_LEVEL_QUALITIES = Object.freeze(["BAD", "GOOD", "UNCERTAIN"]);
 
 class DockerLabError extends Error {
@@ -108,18 +113,35 @@ export function validateGatewayEvidence(output) {
     const value = line.trim();
     if (!value.startsWith("{")) continue;
     let record;
-    try { record = JSON.parse(value); } catch {
+    try {
+      record = JSON.parse(value);
+    } catch {
       throw new DockerLabError("Gateway 日志包含无效 JSON 记录");
     }
-    if (record && typeof record === "object" && record.mode === "SIMULATION" && record.transport === "OPCUA") records.push(record);
+    if (
+      record &&
+      typeof record === "object" &&
+      record.mode === "SIMULATION" &&
+      record.transport === "OPCUA"
+    )
+      records.push(record);
   }
   const batches = records.filter((record) => record.batch && typeof record.batch === "object");
-  const summaries = records.filter((record) => record.verification && typeof record.verification === "object");
-  if (records.length !== EXPECTED_GATEWAY_BATCH_COUNT + 1 || batches.length !== EXPECTED_GATEWAY_BATCH_COUNT || summaries.length !== 1) {
+  const summaries = records.filter(
+    (record) => record.verification && typeof record.verification === "object",
+  );
+  if (
+    records.length !== EXPECTED_GATEWAY_BATCH_COUNT + 1 ||
+    batches.length !== EXPECTED_GATEWAY_BATCH_COUNT ||
+    summaries.length !== 1
+  ) {
     throw new DockerLabError("Gateway 采样证据不完整：必须完成 18 次 OPC UA 只读读取");
   }
   const sessionId = batches[0].batch.sessionId;
-  if (typeof sessionId !== "string" || !/^opcua-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(sessionId)) {
+  if (
+    typeof sessionId !== "string" ||
+    !/^opcua-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(sessionId)
+  ) {
     throw new DockerLabError("Gateway 采样会话标识无效");
   }
   const batchKeys = ["batchSequence", "contractVersion", "kind", "samples", "sessionId"];
@@ -130,39 +152,63 @@ export function validateGatewayEvidence(output) {
   let sampleCount = 0;
   for (const [index, record] of batches.entries()) {
     const batch = record.batch;
-    if (Object.keys(batch).sort(compareStringCodeUnits).join("|") !== batchKeys.join("|") || batch.contractVersion !== 1 ||
-        batch.sessionId !== sessionId || batch.batchSequence !== index + 1 ||
-        batch.kind !== (index === 0 ? "snapshot" : "delta") || !Array.isArray(batch.samples) ||
-        batch.samples.length !== EXPECTED_GATEWAY_TAG_IDS.length) {
+    if (
+      Object.keys(batch).sort(compareStringCodeUnits).join("|") !== batchKeys.join("|") ||
+      batch.contractVersion !== 1 ||
+      batch.sessionId !== sessionId ||
+      batch.batchSequence !== index + 1 ||
+      batch.kind !== (index === 0 ? "snapshot" : "delta") ||
+      !Array.isArray(batch.samples) ||
+      batch.samples.length !== EXPECTED_GATEWAY_TAG_IDS.length
+    ) {
       throw new DockerLabError("Gateway 采样批次契约不完整或序列异常");
     }
     for (const [sampleIndex, sample] of batch.samples.entries()) {
-      if (!sample || typeof sample !== "object" || Object.keys(sample).sort(compareStringCodeUnits).join("|") !== sampleKeys.join("|") ||
-          sample.tagId !== EXPECTED_GATEWAY_TAG_IDS[sampleIndex] || !["GOOD", "UNCERTAIN", "BAD"].includes(sample.quality)) {
+      if (
+        !sample ||
+        typeof sample !== "object" ||
+        Object.keys(sample).sort(compareStringCodeUnits).join("|") !== sampleKeys.join("|") ||
+        sample.tagId !== EXPECTED_GATEWAY_TAG_IDS[sampleIndex] ||
+        !["GOOD", "UNCERTAIN", "BAD"].includes(sample.quality)
+      ) {
         throw new DockerLabError("Gateway 采样 Tag 或质量状态不符合固定白名单");
       }
       if (sample.quality === "BAD") {
-        if (sample.value !== null || sample.sourceTimestamp !== null) throw new DockerLabError("BAD 样本必须使用 null 值且不携带源时间");
+        if (sample.value !== null || sample.sourceTimestamp !== null)
+          throw new DockerLabError("BAD 样本必须使用 null 值且不携带源时间");
       } else {
-        if (sample.value === null || !isCanonicalUtcTimestamp(sample.sourceTimestamp)) throw new DockerLabError("GOOD/UNCERTAIN 样本必须保留有效值和规范 UTC 源时间");
+        if (sample.value === null || !isCanonicalUtcTimestamp(sample.sourceTimestamp))
+          throw new DockerLabError("GOOD/UNCERTAIN 样本必须保留有效值和规范 UTC 源时间");
         const timestamp = Date.parse(sample.sourceTimestamp);
         const previous = lastTimes.get(sample.tagId);
-        if (previous !== undefined && timestamp <= previous) throw new DockerLabError("Gateway 设备源时间未随连续采样递增");
+        if (previous !== undefined && timestamp <= previous)
+          throw new DockerLabError("Gateway 设备源时间未随连续采样递增");
         lastTimes.set(sample.tagId, timestamp);
       }
       if (sampleIndex === 0) {
-        if (sample.quality !== "BAD" && typeof sample.value !== "number") throw new DockerLabError("液位样本类型不符合数值 Tag 契约");
+        if (sample.quality !== "BAD" && typeof sample.value !== "number")
+          throw new DockerLabError("液位样本类型不符合数值 Tag 契约");
         levelQualities.add(sample.quality);
-      } else if (sampleIndex === 1 && (sample.quality !== "GOOD" || typeof sample.value !== "boolean")) {
+      } else if (
+        sampleIndex === 1 &&
+        (sample.quality !== "GOOD" || typeof sample.value !== "boolean")
+      ) {
         throw new DockerLabError("运行状态样本不符合布尔 GOOD 契约");
-      } else if (sampleIndex === 2 && (sample.quality !== "GOOD" || typeof sample.value !== "string")) {
+      } else if (
+        sampleIndex === 2 &&
+        (sample.quality !== "GOOD" || typeof sample.value !== "string")
+      ) {
         throw new DockerLabError("状态文本样本不符合文本 GOOD 契约");
-      } else if (sampleIndex === 3 && sample.quality !== "BAD") throw new DockerLabError("未知节点样本必须保持 BAD 质量");
+      } else if (sampleIndex === 3 && sample.quality !== "BAD")
+        throw new DockerLabError("未知节点样本必须保持 BAD 质量");
     }
     sampleCount += batch.samples.length;
   }
   const observed = [...levelQualities].sort(compareStringCodeUnits);
-  if (observed.length !== EXPECTED_LEVEL_QUALITIES.length || observed.some((q, i) => q !== EXPECTED_LEVEL_QUALITIES[i])) {
+  if (
+    observed.length !== EXPECTED_LEVEL_QUALITIES.length ||
+    observed.some((q, i) => q !== EXPECTED_LEVEL_QUALITIES[i])
+  ) {
     throw new DockerLabError("液位样本未覆盖 GOOD、UNCERTAIN、BAD 三种质量");
   }
   const summary = summaries[0].verification;
@@ -171,13 +217,22 @@ export function validateGatewayEvidence(output) {
     summary.levelQualities.every((quality) => typeof quality === "string")
       ? [...summary.levelQualities].sort(compareStringCodeUnits)
       : [];
-  if (Object.keys(summary).sort(compareStringCodeUnits).join("|") !== summaryKeys.join("|") || summary.status !== "PASS" ||
-      summary.readCount !== EXPECTED_GATEWAY_BATCH_COUNT || summary.sampleCount !== sampleCount ||
-      sampleCount !== EXPECTED_GATEWAY_BATCH_COUNT * EXPECTED_GATEWAY_TAG_IDS.length ||
-      reported.length !== observed.length || reported.some((q, i) => q !== observed[i])) {
+  if (
+    Object.keys(summary).sort(compareStringCodeUnits).join("|") !== summaryKeys.join("|") ||
+    summary.status !== "PASS" ||
+    summary.readCount !== EXPECTED_GATEWAY_BATCH_COUNT ||
+    summary.sampleCount !== sampleCount ||
+    sampleCount !== EXPECTED_GATEWAY_BATCH_COUNT * EXPECTED_GATEWAY_TAG_IDS.length ||
+    reported.length !== observed.length ||
+    reported.some((q, i) => q !== observed[i])
+  ) {
     throw new DockerLabError("Gateway 汇总证据与实际采样记录不一致");
   }
-  return Object.freeze({ readCount: batches.length, sampleCount, levelQualities: Object.freeze(observed) });
+  return Object.freeze({
+    readCount: batches.length,
+    sampleCount,
+    levelQualities: Object.freeze(observed),
+  });
 }
 
 /** 只输出固定阶段、退出码和系统错误码，不输出原始 stderr/stdout。 */
@@ -342,10 +397,19 @@ async function runLab() {
     return;
   }
 
-  const gatewayLogs = checked(run, compose(["logs", "--no-color", "--no-log-prefix", "gateway"]), "Gateway 采样证据读取");
+  const gatewayLogs = checked(
+    run,
+    compose(["logs", "--no-color", "--no-log-prefix", "gateway"]),
+    "Gateway 采样证据读取",
+  );
   const evidence = validateGatewayEvidence(gatewayLogs);
-  process.stdout.write("Gateway 采样证据通过：" + evidence.readCount + " 次 OPC UA 只读读取、" +
-    evidence.sampleCount + " 个 Tag 样本；液位质量覆盖 GOOD/UNCERTAIN/BAD。\n");
+  process.stdout.write(
+    "Gateway 采样证据通过：" +
+      evidence.readCount +
+      " 次 OPC UA 只读读取、" +
+      evidence.sampleCount +
+      " 个 Tag 样本；液位质量覆盖 GOOD/UNCERTAIN/BAD。\n",
+  );
   const simulatorImage = imageId(run, "adui-scada-opcua-lab/opcua-simulator:local");
   const gatewayImage = imageId(run, "adui-scada-opcua-lab/gateway:local");
   checked(run, compose(["down", "--remove-orphans"]), "实验容器与网络清理", true, 60000);

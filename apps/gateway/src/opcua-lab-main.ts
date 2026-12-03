@@ -2,7 +2,10 @@ import { randomUUID } from "node:crypto";
 import { write } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
 import process from "node:process";
-import { GatewayAcquisitionSession, parseGatewayAcquisitionBatch } from "../../../packages/core/src/gateway-acquisition.ts";
+import {
+  GatewayAcquisitionSession,
+  parseGatewayAcquisitionBatch,
+} from "../../../packages/core/src/gateway-acquisition.ts";
 import { createSyntheticGatewayCatalog } from "./synthetic-driver.ts";
 import { createOpcUaLabGatewayDriver } from "./drivers/opcua/opcua-driver.ts";
 
@@ -20,7 +23,9 @@ function compareStringCodeUnits(left: string, right: string): number {
 
 async function writeRecord(record: unknown): Promise<void> {
   const line = Buffer.from(JSON.stringify(record) + "\n", "utf8");
-  await new Promise<void>((resolve, reject) => write(1, line, (error) => error ? reject(error) : resolve()));
+  await new Promise<void>((resolve, reject) =>
+    write(1, line, (error) => (error ? reject(error) : resolve())),
+  );
 }
 
 const controller = new AbortController();
@@ -41,7 +46,10 @@ try {
   for (let sequence = 1; sequence <= BATCH_COUNT; sequence += 1) {
     if (controller.signal.aborted) throw new Error("OPC UA Docker 实验已取消");
     const samples = await driver.read(controller.signal);
-    if (samples.length !== mappedTagIds.length || mappedTagIds.some((tagId, index) => samples[index]?.tagId !== tagId)) {
+    if (
+      samples.length !== mappedTagIds.length ||
+      mappedTagIds.some((tagId, index) => samples[index]?.tagId !== tagId)
+    ) {
       throw new Error("OPC UA 只读采样未完整覆盖固定 Tag 白名单");
     }
     const level = samples.find((sample) => sample.tagId === "lab.gateway.level");
@@ -49,36 +57,59 @@ try {
     levelQualities.add(level.quality);
     sampleCount += samples.length;
     const batch = parseGatewayAcquisitionBatch({
-      contractVersion: 1, sessionId: SESSION_ID, batchSequence: sequence,
-      kind: sequence === 1 ? "snapshot" : "delta", samples,
+      contractVersion: 1,
+      sessionId: SESSION_ID,
+      batchSequence: sequence,
+      kind: sequence === 1 ? "snapshot" : "delta",
+      samples,
     });
     const accepted = gate.accept(JSON.stringify(batch), new Date().toISOString());
     if (accepted.status !== "ACCEPTED") throw new Error("OPC UA 采集批次未通过共享会话门禁");
     await writeRecord({ mode: "SIMULATION", transport: "OPCUA", batch: accepted.batch });
-    if (sequence < BATCH_COUNT) await delay(SAMPLE_INTERVAL_MS, undefined, { signal: controller.signal });
+    if (sequence < BATCH_COUNT)
+      await delay(SAMPLE_INTERVAL_MS, undefined, { signal: controller.signal });
   }
   if (controller.signal.aborted) throw new Error("OPC UA Docker 实验已取消");
-  if (sampleCount !== BATCH_COUNT * mappedTagIds.length) throw new Error("OPC UA Docker 实验采样总数不符合固定契约");
-  if (REQUIRED_LEVEL_QUALITIES.some((quality) => !levelQualities.has(quality))) throw new Error("OPC UA 液位样本未覆盖 GOOD、UNCERTAIN、BAD 三种质量");
-  verification = { readCount: BATCH_COUNT, sampleCount, levelQualities: [...levelQualities].sort(compareStringCodeUnits) };
+  if (sampleCount !== BATCH_COUNT * mappedTagIds.length)
+    throw new Error("OPC UA Docker 实验采样总数不符合固定契约");
+  if (REQUIRED_LEVEL_QUALITIES.some((quality) => !levelQualities.has(quality)))
+    throw new Error("OPC UA 液位样本未覆盖 GOOD、UNCERTAIN、BAD 三种质量");
+  verification = {
+    readCount: BATCH_COUNT,
+    sampleCount,
+    levelQualities: [...levelQualities].sort(compareStringCodeUnits),
+  };
 } catch {
   failed = true;
   process.stderr.write("OPC UA Docker 实验 Gateway 采集或证据校验失败。\n");
   process.exitCode = 1;
 } finally {
-  try { gate.close(); } catch {
-    failed = true; process.stderr.write("OPC UA Docker 实验 Gateway 会话门禁关闭失败。\n"); process.exitCode = 1;
+  try {
+    gate.close();
+  } catch {
+    failed = true;
+    process.stderr.write("OPC UA Docker 实验 Gateway 会话门禁关闭失败。\n");
+    process.exitCode = 1;
   }
-  try { await driver.close(); } catch {
-    failed = true; process.stderr.write("OPC UA Docker 实验 Gateway 资源关闭失败。\n"); process.exitCode = 1;
+  try {
+    await driver.close();
+  } catch {
+    failed = true;
+    process.stderr.write("OPC UA Docker 实验 Gateway 资源关闭失败。\n");
+    process.exitCode = 1;
   }
   process.off("SIGINT", stop);
   process.off("SIGTERM", stop);
 }
 if (!failed && verification) {
   try {
-    await writeRecord({ mode: "SIMULATION", transport: "OPCUA", verification: { status: "PASS", ...verification } });
+    await writeRecord({
+      mode: "SIMULATION",
+      transport: "OPCUA",
+      verification: { status: "PASS", ...verification },
+    });
   } catch {
-    process.stderr.write("OPC UA Docker 实验 Gateway 汇总证据输出失败。\n"); process.exitCode = 1;
+    process.stderr.write("OPC UA Docker 实验 Gateway 汇总证据输出失败。\n");
+    process.exitCode = 1;
   }
 }
