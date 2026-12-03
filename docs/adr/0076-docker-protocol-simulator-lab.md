@@ -192,3 +192,9 @@ PR #266 设计静态验收通过并合入上游设计分支。当前新 Draft �
 新增独立 Docker 实验文件：`Dockerfile.opcua-lab`、`compose.opcua-lab.yaml`、`opcua-lab.env` 和 `scripts/docker-opcua-lab.mjs`。实验仅包含 OPC UA 模拟器和一次性 Gateway，Docker internal 网络、无宿主端口/卷/秘密/Docker Socket，非 root、只读根文件系统、临时目录、最小 capabilities、资源限制；固定 Node 镜像索引摘要：build `node:24.18.0-bookworm@sha256:5711a0d445a1af54af9589066c646df387d1831a608226f4cd694fc59e745059`，runtime `node:24.18.0-bookworm-slim@sha256:6f7b03f7c2c8e2e784dcf9295400527b9b1270fd37b7e9a7285cf83b6951452d`（[官方 build 镜像摘要](https://hub.docker.com/layers/library/node/24.18.0-bookworm/images/sha256:5711a0d445a1af54af9589066c646df387d1831a608226f4cd694fc59e745059)、[官方 runtime 镜像摘要](https://hub.docker.com/layers/library/node/24.18.0-bookworm-slim/images/sha256:6f7b03f7c2c8e2e784dcf9295400527b9b1270fd37b7e9a7285cf83b6951452d)）。运行 `pnpm run docker:opcua:lab`，成功后自动清理本实验容器/网络；失败保留现场，使用 status/logs 检查，确认后显式 down。该实验未实际执行前不能宣称容器互通通过。
 
 `apps/gateway/package.json` 新增 node-opcua-client 直接依赖，必须先更新锁文件再进行冻结安装。新 Gateway Driver/Runner 的 Windows 类型、协议回归和 Docker 专项尚待执行。
+
+## 2026-12-03 · A9-02b / A9-03 Docker 与 Gateway 代码候选
+
+Server 已按 `OPCUA_LAB_TRANSPORT` 区分本机与容器绑定：本机仅 127.0.0.1:14840；容器内部监听 0.0.0.0:4840，通告固定 Compose 服务名 `opcua-simulator`。变量明确设置 MinimumSamplingInterval=1000ms。Dockerfile 使用官方 Node 24.18.0 build/runtime 镜像索引摘要，pnpm 12.23.0，生产依赖筛选为 Gateway 与模拟器两个 workspace；Compose 仅启动两容器，internal 网络、无宿主端口/卷/秘密/Docker Socket，非 root、只读根文件系统、capabilities 全部丢弃、no-new-privileges、资源限制。运行脚本只允许 Windows 本机 Docker Desktop Linux Engine，预检独立项目资源；失败保留现场，成功仅删除本实验容器和网络，保留镜像，不执行卷清理。
+
+A9-03 新增 OPC UA Gateway 固定 profile 只读驱动与 Docker Runner，Driver 不接受外部 URL/NodeId/映射、不提供写方法，Runner 只产生 SIMULATION 批次且不向平台上行。Gateway 工作区新增 node-opcua-client 直接依赖，pnpm-lock.yaml 尚待维护者更新。Windows TypeScript、扩展协议测试和 Docker 镜像构建/容器互通仍未验收；ADR 保持 Proposed。

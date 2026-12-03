@@ -115,22 +115,11 @@ function compose(args) {
 }
 
 function residualResources(run) {
+  const label = "label=com.docker.compose.project=" + PROJECT;
   return {
     containers: checked(run, compose(["ps", "--all", "--quiet"])),
-    networks: checked(run, [
-      "network",
-      "ls",
-      "--quiet",
-      "--filter",
-      \`label=com.docker.compose.project=\${PROJECT}\`,
-    ]),
-    volumes: checked(run, [
-      "volume",
-      "ls",
-      "--quiet",
-      "--filter",
-      \`label=com.docker.compose.project=\${PROJECT}\`,
-    ]),
+    networks: checked(run, ["network", "ls", "--quiet", "--filter", label]),
+    volumes: checked(run, ["volume", "ls", "--quiet", "--filter", label]),
   };
 }
 
@@ -169,7 +158,9 @@ async function runLab() {
     throw new Error("OPC UA 实验通过但容器或网络未完全清理");
   }
   process.stdout.write(
-    \`OPC UA Docker 实验通过；Engine \${engineVersion}；\${composeVersion}；模拟器镜像 \${simulatorImage}；Gateway 镜像 \${gatewayImage}；容器与网络已清理，未创建持久化卷。\n\`,
+    "OPC UA Docker 实验通过；Engine " + engineVersion + "；" + composeVersion +
+      "；模拟器镜像 " + simulatorImage + "；Gateway 镜像 " + gatewayImage +
+      "；容器与网络已清理，未创建持久化卷。\n",
   );
 }
 

@@ -5935,3 +5935,9 @@ Get-NetTCPConnection -State Listen -LocalPort $ports -ErrorAction SilentlyContin
 新增 `apps/gateway/package.json` 后，先在 Windows 使用固定 pnpm 执行 `pnpm install --lockfile-only --ignore-scripts`，审阅仅包含 Gateway importer/依赖链接的锁文件 diff，再执行 `pnpm install --frozen-lockfile`、`pnpm run deps:check`。随后运行 `pnpm run test:opcua:protocol`（现已扩展为包含 Gateway Adapter 的实际 Read/权限/质量映射/关闭回归）、`pnpm run typecheck:gateway`、`pnpm run messages:check`、`pnpm run docs:check` 与 `pnpm run test:docker`。完整 `ready` 已包含本机 OPC UA 协议专项；日常验收不重复执行全量 ready。
 
 Docker 专项仅执行 `pnpm run docker:opcua:lab`。脚本只接受 Windows 本机 Docker Desktop Linux 引擎，拒绝 DOCKER_HOST/Context 覆盖，使用独立 Compose 项目与空实验 env 文件；执行前拒绝残留容器/网络/卷。成功后只执行该项目的 `compose down --remove-orphans`，不删除镜像/卷；失败保留现场，可只读查看 `docker:opcua:lab:status/logs`，确认后运行 `docker:opcua:lab:down`。不启动业务 Compose/数据库、不连接真实设备。需记录 Docker Engine/Compose 版本和两个本地镜像 ID。
+
+### 2026-12-03 · A9-03 Gateway OPC UA Adapter 与 Docker 实验
+
+新增 Gateway 独立只读端口与 OPC UA Adapter，扩展既有 `pnpm run test:opcua:protocol`，该命令会在本机模拟 Server 上验证 Gateway Driver 的固定映射、取消、质量映射、重复关闭与真实协议权限；需在 Gateway Manifest 锁文件更新和冻结安装后运行，并执行 `pnpm run typecheck:gateway`、`pnpm run deps:check`、`pnpm run messages:check`、`pnpm run docs:check`。根 ready 已含 test:opcua:protocol。
+
+Docker 使用 `pnpm run docker:opcua:lab`，脚本只允许 Windows 本机 Docker Desktop Linux 引擎，拒绝远程 Context/DOCKER_* 覆盖；独立 Compose 项目 `adui-scada-opcua-lab` 只启动 OPC UA 模拟器和一次性 Gateway Runner，internal 网络、无宿主端口/卷/秘密/Docker Socket。成功后仅清理本实验容器/网络并保留镜像，失败保留现场；只读查看用 `pnpm run docker:opcua:lab:status` / `logs`，确认后使用显式 `pnpm run docker:opcua:lab:down`。本机协议服务器通过 OPCUA_LAB_TRANSPORT=docker 绑定容器网络地址，开发机默认仍只监听回环。当前尚未实际执行新 Docker 构建/运行，需记录 Docker Engine/Compose 版本与两个镜像 ID。

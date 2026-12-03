@@ -4,11 +4,7 @@ FROM node:24.18.0-bookworm@sha256:5711a0d445a1af54af9589066c646df387d1831a608226
 WORKDIR /workspace
 RUN npm install --global pnpm@12.23.0
 COPY . .
-RUN pnpm install --frozen-lockfile
-
-# 仅为两个实验工作区准备生产依赖，不把 Vite+/React/Vue/NestJS 开发依赖带入运行镜像。
-FROM build AS production-dependencies
-RUN pnpm install --prod --frozen-lockfile --ignore-scripts --filter @adui/scada-gateway --filter @adui/scada-opcua-simulator
+RUN pnpm install --prod --filter @adui/scada-gateway --filter @adui/scada-opcua-simulator --frozen-lockfile --ignore-scripts
 
 # 运行镜像使用固定版本的 slim 基础镜像；运行期不需要包管理器。
 FROM node:24.18.0-bookworm-slim@sha256:6f7b03f7c2c8e2e784dcf9295400527b9b1270fd37b7e9a7285cf83b6951452d AS runtime
@@ -20,18 +16,19 @@ ENV NODE_ENV=production \
     TMPDIR=/tmp
 WORKDIR /workspace
 COPY --from=build --chown=node:node /workspace/package.json /workspace/package.json
-COPY --from=production-dependencies --chown=node:node /workspace/node_modules/ /workspace/node_modules/
+COPY --from=build --chown=node:node /workspace/node_modules/ /workspace/node_modules/
 COPY --from=build --chown=node:node /workspace/apps/gateway/package.json /workspace/apps/gateway/package.json
-COPY --from=production-dependencies --chown=node:node /workspace/apps/gateway/node_modules/ /workspace/apps/gateway/node_modules/
+COPY --from=build --chown=node:node /workspace/apps/gateway/node_modules/ /workspace/apps/gateway/node_modules/
 COPY --from=build --chown=node:node /workspace/apps/gateway/src/ /workspace/apps/gateway/src/
 COPY --from=build --chown=node:node /workspace/apps/opcua-simulator/package.json /workspace/apps/opcua-simulator/package.json
-COPY --from=production-dependencies --chown=node:node /workspace/apps/opcua-simulator/node_modules/ /workspace/apps/opcua-simulator/node_modules/
+COPY --from=build --chown=node:node /workspace/apps/opcua-simulator/node_modules/ /workspace/apps/opcua-simulator/node_modules/
 COPY --from=build --chown=node:node /workspace/apps/opcua-simulator/src/ /workspace/apps/opcua-simulator/src/
 COPY --from=build --chown=node:node /workspace/packages/core/package.json /workspace/packages/core/package.json
 COPY --from=build --chown=node:node /workspace/packages/core/src/ /workspace/packages/core/src/
 USER node
 
 FROM runtime AS simulator
+ENV OPCUA_LAB_TRANSPORT=docker
 CMD ["node", "apps/opcua-simulator/src/server-main.mjs"]
 
 FROM runtime AS gateway

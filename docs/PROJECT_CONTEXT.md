@@ -3715,3 +3715,9 @@ A9-02 已新增独立模拟器固定节点、质量与时间夹具及 7 项原�
 维护者 Windows 实际执行 `pnpm run test:opcua:protocol`：1/1 通过、0 失败、0 跳过，真实独立 Server/Client 连接、Namespace、四节点 Read、八项权限、四次 Write 拒绝、写后数据不变、未知 NodeId、质量循环及子进程正常退出均通过。随后 `vp check --fix`：457 个受检文件零警告/Lint/类型错误；`messages:check` 484 个自有代码/配置文件通过；`docs:check` 105 份 Markdown 通过。NodeOPCUA 的 getter 缺少 minimumSamplingInterval 警告已定位，后续 Server 代码显式设为 1000ms。
 
 下一批代码在 PR #267 同一分支增加协议无关驱动端口提取、固定 OPC UA 只读适配器、本机 Core 会话实验 Runner、独立 Dockerfile/Compose/本机 Docker Desktop 安全执行脚本。新增 `apps/gateway/package.json` 使 node-opcua-client 成为 Gateway 直接依赖，**pnpm-lock.yaml 尚待新增 workspace importer**；Docker Compose 和新 Driver 尚未在 Windows 运行，不能沿用上述旧 HEAD 的 457 文件结果作为新代码通过证据。保持 PR Draft。
+
+### 2026-12-03 · A9-03 OPC UA Gateway 适配器与 Docker 实验候选
+
+本机 OPC UA 真实 Server/Client 专项已由维护者 Windows 在 49b38ae3 通过（1/1）；Vite+ 457 受检文件零警告/Lint/类型错误，中文文案 484 文件、Markdown 105 份通过。此前运行产生的四条 NodeOPCUA W30 警告已定位为 getter 未设置 MinimumSamplingInterval；Server 候选已显式设为 1000ms，待维护者复验警告消失。
+
+继续新增独立协议无关 ReadonlyGatewayDriver 端口、OPC UA 固定端点/NodeId 白名单适配器、共享 GatewayAcquisitionSession 本地 Docker Runner；新增 apps/gateway 工作区 Manifest 直接依赖 node-opcua-client。当前锁文件没有 Gateway importer，需维护者执行 lockfile-only 解析、审阅差异、冻结安装和 deps:check；Windows Vite+ 类型检查及扩展后的真实协议专项待复验。Docker Compose 使用固定 Node 24.18.0 镜像索引摘要、内部网络和两个隔离容器；运行脚本只允许 Windows 本机 Docker Desktop Linux 引擎，失败保留现场，成功清理本实验容器/网络但保留镜像。协作环境未运行 Docker；容器互通尚未验收。Driver 仅输出 SIMULATION 数据，不上行平台，不代表生产机器身份或设备采集。

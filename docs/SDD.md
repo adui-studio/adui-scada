@@ -1712,3 +1712,9 @@ umati Sample-Server（open62541）仅保留为后续 Browse/Read 跨实现互操
 Docker 实验由独立 Compose 项目 `adui-scada-opcua-lab` 管理，只有 simulator 与一次性 gateway 两服务，internal 网络、无宿主机端口/卷/秘密/Docker Socket、非 root、只读根文件系统、临时 PKI、cap_drop ALL、no-new-privileges 与资源上限。Node 24.18.0 build/runtime 基础镜像使用官方多架构索引摘要固定；Docker Engine/Compose 与本地镜像 ID 由执行脚本记录。实验仍使用 None/匿名，仅限隔离测试。
 
 维护者 2026-12-03 Windows 已通过旧版本机 Server/Client 协议专项 1/1、Vite+ 457 个受检文件零警告/Lint/类型错误、中文文案 484 个文件、Markdown 105 份。该证据发生在本节新增 Gateway Adapter/Docker 代码之前；新代码、更新后的 Gateway workspace 锁文件、Docker 镜像构建和容器互通均待验收。
+
+## 2026-12-03 · A9-03 OPC UA Gateway 只读适配器候选
+
+将 A8 合成驱动原有 `ReadonlyGatewayDriver` 生命周期端口提取到 `apps/gateway/src/readonly-driver.ts`，`synthetic-driver.ts` 继续兼容导出。新增 `apps/gateway/src/drivers/opcua/opcua-driver.ts`，仅接受固定 `local` / `docker` profile，映射四个固定 NodeId 与 Tag；不接受 URL、主机、端口、NodeId、映射或凭据参数。连接后按 Namespace URI 唯一解析索引，读取并要求八个 AccessLevel/UserAccessLevel 属性均精确为 CurrentRead；每轮只读 Value，按 StatusCode 严重级别、Variant 类型、有限数值和 SourceTimestamp 转换共享 `GatewayAcquisitionSample`。BAD 输出 null，GOOD 空值、未知严重级别、类型不符和非法时间拒绝；不提供 Write/Call/Browse/Publish 方法。Session 与 Client 关闭均尝试，清理异常保留聚合结果。
+
+新增 `apps/gateway/src/opcua-lab-main.ts`，只在 Docker 实验中连接固定服务名，输出三批 SIMULATION 标记的共享采集批次，并通过 `GatewayAcquisitionSession` 做 Tag/类型/序列校验；不向 NestJS、数据库或可信上行发送数据。当前不抽取 A9-04 通用运行器，不修改 Core/Runtime/工程 Schema。

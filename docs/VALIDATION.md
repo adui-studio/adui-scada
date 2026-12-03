@@ -6223,3 +6223,10 @@ PR #263 保持 Draft，Assignee 为 `adui-dev`。未经 ADui 明确授权，不�
 实际运行曾输出四条 NodeOPCUA W30，原因是模拟 getter 未设置 `minimumSamplingInterval`；后续 Server 候选已显式设置 1000ms，需复验警告消失。
 
 A9-03 候选新增固定端点/NodeId 只读 Gateway Adapter、共享采集会话实验 Runner；Docker 实验候选使用独立 internal Compose、无宿主端口/卷/秘密挂载、非 root/只读文件系统和固定基础镜像摘要。新增 `apps/gateway/package.json` 后须重新生成 pnpm 锁文件；当前未执行新代码 Vite+、Driver 专项或 Docker。PR #267 保持 Draft，未合并。
+
+### 2026-12-03 · A9-03 OPC UA Driver / Docker 候选（待维护者增量验收）
+
+- 已有维护者证据（49b38ae3）：本机真实 OPC UA Server/Client 1/1；四节点 Read、CurrentRead 属性、四次 Write 拒绝、写后数据不变、未知 NodeId、质量循环和进程退出通过。Vite+ 457 个受检文件零警告/Lint/类型错误；messages:check 484 文件、docs:check 105 Markdown 通过。
+- 新增 Gateway 只读端口与 OPC UA Adapter 候选：固定 local/docker 端点、固定 Namespace/NodeId/Tag 白名单、CurrentRead 权限核验、StatusCode/Variant/源时间映射、Session/Client 关闭；Docker Runner 通过共享 GatewayAcquisitionSession 校验三批 SIMULATION 快照/增量，不连接平台。此批代码尚未由维护者 Windows 编译或运行，不能记为协议驱动通过。
+- 新增 apps/gateway 工作区清单直接依赖 node-opcua-client；pnpm-lock.yaml 尚无该 importer，冻结安装会失败，必须先 lockfile-only 解析、检查仅预期 Gateway importer/链接差异，再冻结安装及 deps:check。
+- Docker Server 修复为仅当 OPCUA_LAB_TRANSPORT=docker 时绑定容器内部 0.0.0.0/4840 并通告服务名 opcua-simulator；本机仍绑定 127.0.0.1:14840。显式设置 MinimumSamplingInterval=1000ms，处理此前 W30 警告。Docker Compose/脚本使用固定镜像摘要、internal 网络、无宿主端口/卷/秘密、非 root/只读文件系统/最小权限；脚本拒绝远程 Docker Context，成功后只清理本实验项目的容器和网络，失败保留现场。当前尚未执行 Docker Engine/Compose 构建/运行、容器协议测试、镜像 ID/Engine 版本记录；也未执行新 Driver 的 Windows TypeScript/协议专项。

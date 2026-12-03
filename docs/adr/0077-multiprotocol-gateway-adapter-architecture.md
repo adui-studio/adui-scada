@@ -124,3 +124,5 @@ Modbus TCP 驱动后续只允许经审查的读取功能码及固定寄存器范
 新增本机 Runner 使用共享 `GatewayAcquisitionSession` 验证批次序列/Tag 类型，只输出 `SIMULATION` 标记，不向 NestJS/数据库上行，不将它包装成 A9-04 通用运行器。新增 Driver 测试沿用本机独立模拟 Server，覆盖固定映射、取消、重复连接/关闭、读取及 GOOD/UNCERTAIN/BAD 映射；尚待 Windows 新提交复验。
 
 新增 `apps/gateway/package.json` 使客户端 SDK 成为 Gateway 工作区直接依赖；锁文件须由 pnpm 重新解析，不能手工修改。Docker internal 网络仅是模拟环境隔离，不证明 OPC UA 证书认证、现场网络边界或生产准入。ADR 保持 Proposed。
+
+A9-03 代码候选现已新增 `apps/gateway/src/readonly-driver.ts`、`src/drivers/opcua/opcua-driver.ts` 与 `src/opcua-lab-main.ts`。协议端口与 A8 合成驱动共享 connect/read/close 生命周期；OPC UA 实现使用两个固定 profile、固定 NodeId/Tag 白名单、命名空间 URI 校验及 CurrentRead 双权限验证，StatusCode/Variant/源时间映射到共享 Core Sample。Docker Runner 只输出 SIMULATION 标记，经 GatewayAcquisitionSession 本地验证，不进行可信上行。当前缺 Gateway importer 锁文件和 Windows 新代码验证；此代码尚不等同 A9-04 通用运行器或生产接入。

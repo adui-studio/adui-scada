@@ -13,9 +13,9 @@ import { createOpcUaLabFrame, OPCUA_LAB_NAMESPACE_URI, OPCUA_LAB_NODES } from ".
 /** 仅供本机隔离协议实验；没有任何生产身份、远程设备或写入入口。 */
 export async function startOpcUaLabServer() {
   const server = new OPCUAServer({
-    host: "127.0.0.1",
-    hostname: "127.0.0.1",
-    port: 14840,
+    host: process.env.OPCUA_LAB_TRANSPORT === "docker" ? "0.0.0.0" : "127.0.0.1",
+    hostname: process.env.OPCUA_LAB_TRANSPORT === "docker" ? "opcua-simulator" : "127.0.0.1",
+    port: process.env.OPCUA_LAB_TRANSPORT === "docker" ? 4840 : 14840,
     resourcePath: "/UA/ADuiLab",
     securityModes: [MessageSecurityMode.None],
     securityPolicies: [SecurityPolicy.None],
@@ -53,6 +53,7 @@ export async function startOpcUaLabServer() {
         valueRank: -1,
         accessLevel: node.accessLevel,
         userAccessLevel: node.userAccessLevel,
+        minimumSamplingInterval: 1000,
         value: {
           timestamped_get: () => {
             const sample = frame[index];

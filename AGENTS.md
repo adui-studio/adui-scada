@@ -8,6 +8,9 @@
 
 2026-12-02 A9-01：维护者在 `c20cc764` 通过 Vite+ 622/452 零警告错误及 105 份 Markdown 检查，PR #266 已 Squash 合入 `docs/gateway-trust-design` 的 `c4febc90`；未直接合入 main。A9-02 采用 NodeOPCUA Server/Client 2.189.0，pnpm 12.23.0 锁文件供应链 755/755，生产依赖审计未发现已知漏洞；维护者 Windows 于 2026-12-03 通过本机真实协议专项 1/1、Vite+ 457 个受检文件零警告错误、messages:check 484 文件、docs:check 105 份。后续 Server 已显式配置 minimumSamplingInterval 1000ms。A9-03 候选新增固定 NodeId 只读 Gateway Driver、共享 Core 会话 Runner 和独立 Docker internal Compose；新增 Gateway workspace 依赖须更新锁文件，新驱动与 Docker 实际运行仍待验收。保持 A8 合成入口、正式发布拒绝和业务栈不变。
 
+
+2026-12-03 A9-02/A9-03 最新状态：维护者 Windows 已通过本机 OPC UA Server/Client 真实协议 1/1、Vite+ 457 受检文件零警告错误、中文 484 文件和 Markdown 105 份检查。A9-03 已新增独立只读驱动端口、OPC UA 固定 NodeId/端点白名单适配器及共享采集会话 Docker Runner 候选；Gateway 工作区直接依赖尚待 pnpm 锁文件更新和 Windows 类型/协议专项复验。Docker 使用固定 Node 镜像摘要、独立 internal Compose 和显式本机 Docker Desktop 命令，实际构建/启动尚待验收。PR #267 保持 Draft；不连接真实 PLC/DCS、不开放设备写入或生产上行。
+
 ## 编码前强制必读（适用于每个 AI Agent）
 
 **每次开始编写或修改任何代码之前，必须先重新读取 [AI 编码错误复盘与防复发清单](docs/AI_MISTAKES.md) 全文**，并核对本次修改相关的错误编号。不得以对话记忆、摘要、之前已经读过或只浏览标题替代。配置、Prisma SQL、浏览器脚本、测试、依赖声明和锁文件同样适用。
