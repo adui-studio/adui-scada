@@ -1721,3 +1721,15 @@ Docker 实验由独立 Compose 项目 `adui-scada-opcua-lab` 管理，只有 sim
 ### 2026-12-03 · A9-03 Docker 真实运行验收
 
 维护者 Windows 已通过 Docker Runner 16/16、OPC UA 本机真实协议 1/1、Gateway TypeScript 检查、Vite+ 637 个文件格式正确/463 个受检文件零警告错误、中文 492 文件、Markdown 105 份及 Git 差异检查。Docker Engine 29.10.1 / Compose 5.8.1 实际构建 Simulator/Gateway 两镜像；Gateway 经 internal 网络连接固定 OPC UA 服务名，完成 18 次只读 Read、72 个 Tag 样本，液位 GOOD/UNCERTAIN/BAD 质量覆盖和 SourceTimestamp 递增。Gateway 与 Simulator 均正常退出；Docker Runner 核验 18 批及 PASS 汇总后清理两个容器和网络，保留镜像且未创建持久化卷。该结果仅证明项目自有模拟器上的非生产协议实验，不证明证书认证、真实设备、生产身份或可信上行。
+
+## 2026-12-03 · A9-04 通用多协议只读运行器候选实现
+
+依 ADR-0077，新增 GatewayAcquisitionRunner 作为单来源生命周期执行器，复用现有 ReadonlyGatewayDriver 和 Core GatewayAcquisitionSession，不扩大 Core 公共接口。每个 Runner 持有独立 sourceId、Tag 映射、会话门禁、批次序列、重试计数和驱动工厂；每次重连创建新会话并从完整 snapshot 重新开始。仅连接/读取失败在操作结束且旧驱动 close 成功后允许有限重试；输出失败不重放，取消/超时后未确认的驱动或输出进入隔离结果。输出回调逐批 await，不建立队列。
+
+新增 GatewayAcquisitionHost 接收代码固定的来源描述，最多管理 16 个来源，并以并发预算控制同时运行数。构造时拒绝空集合、超限、非法并发预算及重复来源标识。来源通过有界 worker 独立执行，一个来源的无效批次或输出失败不会推进、重试或污染其他来源。Host 不提供动态注册、外部配置加载或平台网络上行。
+
+新增静态 Adapter Registry，严格只接收 synthetic 或 OPC UA local / docker 两种配置。配置必须是普通对象且只含允许的自有数据属性；未知协议、额外端点、NodeId、凭据、getter、继承字段和符号字段均 fail-closed。synthetic 仅用于 A8 兼容和本地测试；OPC UA 是当前唯一协议 Adapter。未来 Modbus TCP / MQTT 必须单独增加固定配置、只读适配器和专项负向测试。
+
+ScheduledGateway 改为 Runner 兼容包装，保留原有导出类型、SIMULATION 记录、simulation- 会话前缀、调度参数边界和重复运行错误。Docker OPC UA 实验入口通过单来源 Host 调用 Registry，sourceId 固定为 opcua，以保持 opcua-UUID 会话标识；保留 18 次/1100ms 采样、72 个样本、GOOD/UNCERTAIN/BAD 液位覆盖和原输出字段。
+
+本阶段不接入 NestJS、数据库、Runtime 或可信上行，不创建机器身份，不改变 Core / 工程 Schema，不连接真实 PLC/DCS，不开放 Write / Call / Publish。此处 A9-04 是 ADR-0077 的通用运行器阶段编号，不代表 ADR-0075 中机器身份路线的同名阶段；两个 ADR 的阶段表独立解释。

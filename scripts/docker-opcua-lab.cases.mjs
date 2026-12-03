@@ -315,7 +315,12 @@ void test("Docker Gateway 必须执行 18 次 OPC UA 只读读取并覆盖三种
       levelQualities: ["BAD", "GOOD", "UNCERTAIN"],
     },
   );
-  assert.match(gatewayEntry, /createOpcUaLabGatewayDriver\("docker"\)/u);
+  assert.match(gatewayEntry, /new GatewayAcquisitionHost/u);
+  assert.match(
+    gatewayEntry,
+    /createGatewayAdapter\(\{\s*protocol:\s*"opcua",\s*profile:\s*"docker"\s*\}\)/u,
+  );
+  assert.doesNotMatch(gatewayEntry, /createOpcUaLabGatewayDriver/u);
   assert.match(gatewayEntry, /const BATCH_COUNT = 18/u);
   assert.match(gatewayEntry, /const SAMPLE_INTERVAL_MS = 1100/u);
   assert.match(gatewayEntry, /transport: "OPCUA"/u);

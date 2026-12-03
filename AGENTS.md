@@ -101,3 +101,11 @@ Skills 位于仓库根目录 `.agents/skills/`，索引见 [SKILLS](docs/SKILLS.
 Docker Engine 29.10.1、Compose 5.8.1。状态预检显示实验项目无残留；两个镜像构建成功，独立 internal 网络与 Simulator/Gateway 容器启动成功。Gateway 通过固定 Docker profile 完成 18 次真实 OPC UA 只读 Read、72 个固定 Tag 样本；液位样本实际覆盖 GOOD、UNCERTAIN、BAD，未知节点保持 BAD/null，BAD 液位值及源时间均为 null，GOOD/UNCERTAIN SourceTimestamp 严格递增，最终 PASS 汇总与实际批次一致。Simulator 与 Gateway 均正常退出（退出码 0）；Runner 在证据核验通过后仅移除本实验两个容器和网络，保留镜像，未创建持久化卷。服务端 SAN 启动检查通过，采集日志未出现 W27 主机名警告。
 
 A9-03 本机非生产 OPC UA Docker 实验按证据关闭。PR #267 保持 Draft、Assignee `adui-dev`，尚未合并。SecurityPolicy None/匿名仅用于 Docker internal 隔离实验；不连接真实 PLC/DCS，不开放 Write/Call/Publish、生产机器身份、mTLS 可信上行或设备授权。ADR-0076/0077 继续 Proposed；后续 A9-04 通用运行器及 Modbus TCP/MQTT PoC 另行实施与验收。
+
+## 2026-12-03 · A9-04 通用多协议只读运行器候选
+
+当前独立开发分支 feat/a9-multiprotocol-runner 基于 A9-03 Windows Docker 验收后的 b546b682。新增单来源 GatewayAcquisitionRunner、固定来源 GatewayAcquisitionHost 和静态 Adapter Registry。Host 最多管理 16 个来源，并按配置限制并发；每个来源独立持有 Driver、GatewayAcquisitionSession、批次序列、重试预算和输出回调。Registry 只允许 synthetic 兼容驱动及 OPC UA 固定 local / docker profile。
+
+ScheduledGateway 保留 A8 SIMULATION 兼容入口。OPC UA Docker 实验入口改为经 Host、Runner 和 Registry 执行，保留 opcua-UUID 会话标识及原 18 批/72 样本证据格式。
+
+本阶段代码和测试为候选实现，尚未取得维护者 Windows 复验，不得标记 A9-04 通过。待执行 Gateway 单测、Gateway 类型检查、OPC UA 协议专项、Docker Runner 静态测试、Vite+、中文、文档门禁和真实 Docker internal 复验。ADR-0077 继续 Proposed；不修改 Core 契约、Runtime、工程 Schema、NestJS、数据库或可信上行，不连接真实 PLC/DCS，不开放设备写入。

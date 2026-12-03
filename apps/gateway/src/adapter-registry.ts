@@ -1,0 +1,57 @@
+import { createOpcUaLabGatewayDriver } from "./drivers/opcua/opcua-driver.ts";
+import { SyntheticGatewayDriver } from "./synthetic-driver.ts";
+import type { ReadonlyGatewayDriver } from "./readonly-driver.ts";
+
+export type GatewayAdapterConfiguration =
+  | { readonly protocol: "synthetic" }
+  | { readonly protocol: "opcua"; readonly profile: "local" | "docker" };
+
+function invalidConfiguration(): never {
+  throw new TypeError("网关适配器配置无效");
+}
+
+function readOwnDataValue(input: object, key: string): unknown {
+  const descriptor = Object.getOwnPropertyDescriptor(input, key);
+  if (!descriptor?.enumerable || !Object.hasOwn(descriptor, "value")) {
+    throw new TypeError("网关适配器配置无效");
+  }
+  return descriptor.value;
+}
+
+/** 只解析普通对象的自有数据属性，不执行 getter 或接受额外网络参数。 */
+function parseConfiguration(input: unknown): GatewayAdapterConfiguration {
+  try {
+    if (input === null || typeof input !== "object" || Array.isArray(input)) {
+      return invalidConfiguration();
+    }
+    const prototype = Object.getPrototypeOf(input);
+    if (prototype !== Object.prototype && prototype !== null) return invalidConfiguration();
+    const keys = Reflect.ownKeys(input);
+    if (keys.some((key) => typeof key !== "string")) return invalidConfiguration();
+    const protocol = readOwnDataValue(input, "protocol");
+    if (protocol === "synthetic" && keys.length === 1 && keys.includes("protocol")) {
+      return Object.freeze({ protocol: "synthetic" });
+    }
+    if (
+      protocol === "opcua" &&
+      keys.length === 2 &&
+      keys.includes("protocol") &&
+      keys.includes("profile")
+    ) {
+      const profile = readOwnDataValue(input, "profile");
+      if (profile === "local" || profile === "docker") {
+        return Object.freeze({ protocol: "opcua", profile });
+      }
+    }
+  } catch {
+    return invalidConfiguration();
+  }
+  return invalidConfiguration();
+}
+
+/** 静态适配器装配；合成项仅用于本地兼容和测试，OPC UA 仅开放固定实验 profile。 */
+export function createGatewayAdapter(input: unknown): ReadonlyGatewayDriver {
+  const configuration = parseConfiguration(input);
+  if (configuration.protocol === "synthetic") return new SyntheticGatewayDriver();
+  return createOpcUaLabGatewayDriver(configuration.profile);
+}

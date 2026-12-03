@@ -2338,3 +2338,16 @@ D5b8a 的静态代码检视不等于生产门禁安全评审完成；Issue #126 
 
 - `apps/server/test/app.e2e-spec.ts`：默认 AppModule 对 `/gateway-lab/tags`、`/gateway-lab/events` 不注册 GET/HEAD/POST 实验入口。
 - `apps/server/test/oidc-module-bootstrap.e2e-spec.ts`：OIDC 业务根模块同样不装配隔离网关实验入口；新增两项 E2E 候选，待 `test:e2e:server` 实际复验。实验服务只由独立 `apps/server/src/gateway-lab/main.ts` 装配 LocalGatewayLabModule 和 LocalGatewayHttp。
+
+## 2026-12-03 · A9-04 Gateway 运行器候选
+
+- apps/gateway/src/readonly-driver.ts：协议无关的只读 connect / read / close 端口。
+- apps/gateway/src/adapter-registry.ts：固定 synthetic 与 OPC UA local / docker 静态适配器装配；严格校验配置，不加载动态模块。
+- apps/gateway/src/acquisition-runner.ts：单来源运行器，负责独立会话、快照/增量、取消、超时、有限重试、串行输出、关闭确认与隔离。
+- apps/gateway/src/acquisition-host.ts：固定来源主机，最多 16 个来源并按并发预算运行；每个来源拥有独立运行器，不共享会话水位或重试预算。
+- apps/gateway/src/scheduled-gateway.ts：A8 ScheduledGateway 兼容包装，保留 SIMULATION 记录和既有调用接口。
+- apps/gateway/src/opcua-lab-main.ts：Docker OPC UA 实验通过静态 Registry 和 AcquisitionHost 运行，保留 18 批/72 样本证据协议。
+- apps/gateway/test/acquisition-runner.cases.mjs、acquisition-host.cases.mjs、adapter-registry.cases.mjs：新增运行器、来源隔离、资源上限、失败隔离和静态配置测试。
+- scripts/docker-opcua-lab.cases.mjs：静态断言更新为 Host / Registry 装配；实际 Docker 证据格式保持不变。
+
+A9-04 候选不新增 Core、Runtime、NestJS 或数据库接口；Windows 和 Docker 复验尚待执行。

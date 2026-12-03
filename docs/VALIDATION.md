@@ -6379,3 +6379,16 @@ A9-03 候选新增固定端点/NodeId 只读 Gateway Adapter、共享采集会�
 - Gateway：`sha256:10eee737411ffd5f2fb2e7447eca6f6c1ad1c47609eb8eb0499eab5a40e34cc7`
 
 **结论与边界：** A9-03 本机非生产 OPC UA Docker 端到端实验按证据通过；PR #267 仍保持 Draft，未合并。SecurityPolicy None/匿名仅用于 internal 隔离模拟网络；SAN 覆盖不等于证书链信任或客户端身份认证。未连接真实 PLC/DCS，未开放设备写入、生产机器身份、mTLS 上行、NestJS/数据库接入或现场控制。ADR-0076/0077 保持 Proposed；A9-04 通用运行器与 Modbus TCP/MQTT 后续单独开发验收。
+
+## 2026-12-03 · A9-04 通用运行器候选验证（待 Windows 执行）
+
+本轮新增运行器和适配器测试，当前仅记录待执行门禁，不代表验证通过：
+
+1. pnpm run test:gateway：包含原 A8 合成/调度、A9-04 Runner、Host、Registry，以及既有接收器和 Runtime 回归。
+2. pnpm run typecheck:gateway：检查 Gateway 全部 TypeScript 源码。
+3. pnpm run test:opcua:protocol：回归真实 OPC UA Server / Client 与固定只读 Driver 专项。
+4. node --test scripts/docker-opcua-lab.cases.mjs：验证 Docker Runner 证据门禁及新的 Host / Registry 静态装配断言。
+5. pnpm run messages:check、vp check、pnpm run docs:check、git diff --check：执行中文文案、格式/Lint/类型、文档和差异门禁。
+6. pnpm run docker:opcua:lab：在 Windows Docker internal 网络中复验新的 Host → Runner → OPC UA Adapter 路径，必须继续得到 18 批、72 样本、三种液位质量、两个容器退出码 0 和实验容器/网络回收证据。
+
+上述命令尚未在维护者 Windows 环境执行。未取得日志前不得宣称 A9-04 通过；Docker 实验仍仅为项目自有模拟器上的非生产协议验证。

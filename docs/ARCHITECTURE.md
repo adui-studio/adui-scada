@@ -632,3 +632,17 @@ React/Vue 的 Nginx 共享单一配置，容器 8080 保留匿名 HTTP，8443 �
 ## 2026-12-02 · V0.4 A7 正式运行的安全隔离评审
 
 [网关发布安全准入评审](GATEWAY_RELEASE_ADMISSION_REVIEW.md) 确认当前仅有合成只读驱动、私有实验接收、独立回环 SSE 与隔离共享 Runtime。默认/业务根模块、正式发布仓储和已发布 Runtime 与 main 的 Blob 一致；正式读取只承认已发布指针和不可变快照，不回退至实验 Tag。生产机器身份、可信传输、服务端授权映射与防重放、发布快照及运行资源的证据绑定、真实工业只读与运维审批仍缺失。生产拒绝保持，A7 不更改架构接口和代码。
+
+## 2026-12-03 · A9-04 通用多协议只读运行器候选
+
+A9-04 按 ADR-0077 在 apps/gateway 内实现三层候选结构：
+
+- 静态 Adapter Registry：只装配本地 synthetic 兼容驱动，以及 OPC UA 固定 local / docker profile；严格拒绝未知协议、额外字段、getter、任意端点和 NodeId。
+- GatewayAcquisitionHost：只接受代码预先构造的固定来源集合，最多 16 个来源，并通过并发预算限制同时运行数；不提供动态注册、配置脚本或任意模块加载。
+- GatewayAcquisitionRunner：每个来源独立拥有驱动实例、采集会话、批次序列、重试预算和输出回调；统一执行 connect / read / close、取消、超时、有限重试、关闭确认、隔离和串行背压。
+
+运行器只输出通过 GatewayAcquisitionSession 门禁的 GatewayAcquisitionBatch。输出回调必须完成后才读取下一批，不建立无界队列；连接/读取失败仅在旧操作结束且 close 成功后重连，输出失败不自动重放，未确认资源进入隔离结果。
+
+ScheduledGateway 作为兼容包装保留 A8 的 simulation 会话前缀、SIMULATION 外层记录、固定合成 Tag 目录、一次性运行和停止语义。OPC UA Docker 实验入口改由 Host + Runner + Registry 执行，仍使用固定 OPC UA profile、18 次读取、1100ms 间隔和原 SIMULATION / OPCUA 证据格式。
+
+本阶段不改变 Core 采集契约，不加入协议原生字段，不连接 NestJS、数据库或平台可信上行。来源标识仅用于实验会话隔离，不构成机器身份或授权。ADR-0077 保持 Proposed，A9-05 Modbus TCP 与 A9-06 MQTT 尚未实现。

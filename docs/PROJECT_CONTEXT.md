@@ -3740,3 +3740,11 @@ A9-02 已新增独立模拟器固定节点、质量与时间夹具及 7 项原�
 Docker Engine 29.10.1 / Compose 5.8.1。运行前状态检查无实验残留；Simulator/Gateway 两镜像构建成功，internal 网络和两个容器启动成功。Gateway 真实连接固定 OPC UA 服务名，完成 18 次只读 Read、72 个 Tag 样本；液位质量覆盖 GOOD/UNCERTAIN/BAD，未知节点及 BAD 样本为 null，SourceTimestamp 递增，最终汇总 PASS。Gateway 与 Simulator 均以退出码 0 正常结束；Runner 核验日志后清理两个容器和网络，保留镜像，无持久化卷。Docker profile SAN 启动检查通过，日志未见 W27 服务名警告。镜像摘要：Simulator `sha256:ba76d6449070686cc49ce6c040d5ab084b4c158bcbae3cf181d3e99bdff67f7f`；Gateway `sha256:10eee737411ffd5f2fb2e7447eca6f6c1ad1c47609eb8eb0499eab5a40e34cc7`。
 
 A9-03 本机非生产 OPC UA Docker 端到端实验按证据关闭。PR #267 继续 Draft、Assignee `adui-dev`，未合并。该实验使用 SecurityPolicy None/匿名，只能证明 internal 隔离网络中的模拟协议读数与资源生命周期，不代表生产证书认证、真实 PLC/DCS、机器身份、mTLS 可信上行或现场准入。下一步按 A9-04 设计通用多协议运行器，再分别推进 Modbus TCP/MQTT PoC。
+
+## 2026-12-03 · A9-04 通用多协议只读运行器候选
+
+以 ADR-0077 为准，A9-04 采用每来源一个 GatewayAcquisitionRunner、固定 GatewayAcquisitionHost 和静态 Adapter Registry。Host 最多管理 16 个来源，并通过并发预算限制同时运行数；来源之间不共享驱动、会话、批次水位或重试预算。Runner 统一管理只读 connect / read / close、完整首快照、连续增量、取消、超时、有限重试、关闭确认、输出背压及失败隔离。
+
+Registry 当前只装配 synthetic 兼容驱动和 OPC UA 固定 local / docker profile。OPC UA Docker 实验入口已改为经 Host / Runner / Registry 执行，并保留 opcua-UUID 会话格式、18 次读取、1100ms 间隔、72 个 Tag 样本及 SIMULATION / OPCUA 输出契约。A8 ScheduledGateway 保留原有外部调用与 SIMULATION 兼容语义。
+
+本阶段仅为代码候选，尚未取得 Windows / Docker 复验。未修改 Core、Runtime、工程 Schema、NestJS、数据库和平台可信上行；未接入真实 PLC/DCS、Modbus TCP 或 MQTT；未开放设备写入。ADR-0077 保持 Proposed。
