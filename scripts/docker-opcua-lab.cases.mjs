@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { parseCommand } from "./docker-opcua-lab.mjs";
+import {
+  dockerCommandFailureMessage,
+  isLocalDockerEndpoint,
+  parseCommand,
+  resolveDockerConnectionSelection,
+} from "./docker-opcua-lab.mjs";
 
 const compose = readFileSync(
   new URL("../deploy/docker/compose.opcua-lab.yaml", import.meta.url),
@@ -134,3 +139,78 @@ void test("Docker 构建上下文排除宿主凭据和证书", () => {
     );
   }
 });
+
+void test("本机 Docker Context 与自定义配置目录只在端点核验后使用", () => {
+  assert.deepEqual(resolveDockerConnectionSelection({}), { kind: "default-context" });
+  assert.deepEqual(
+    resolveDockerConnectionSelection({
+      DOCKER_CONTEXT: "desktop-linux",
+      DOCKER_CONFIG: "C:\\private\\docker-config",
+    }),
+    { kind: "context", contextName: "desktop-linux" },
+  );
+  assert.deepEqual(
+    resolveDockerConnectionSelection({
+      DOCKER_CONTEXT: "desktop-linux",
+      DOCKER_HOST: "tcp://remote.example:2376",
+    }),
+    { kind: "context", contextName: "desktop-linux" },
+  );
+  assert.deepEqual(
+    resolveDockerConnectionSelection({
+      DOCKER_CONFIG: "C:\\private\\docker-config",
+    }),
+    { kind: "default-context" },
+  );
+});
+
+void test("DOCKER_HOST 只接受固定的 Windows 本机 Docker Desktop 命名管道", () => {
+  for (const endpoint of [
+    "npipe:////./pipe/dockerDesktopLinuxEngine",
+    "npipe:////./pipe/docker_engine",
+  ]) {
+    assert.equal(isLocalDockerEndpoint(endpoint), true);
+    assert.deepEqual(resolveDockerConnectionSelection({ DOCKER_HOST: endpoint }), {
+      kind: "host",
+      endpoint,
+    });
+  }
+  assert.equal(isLocalDockerEndpoint("tcp://remote.example:2376"), false);
+  assert.throws(
+    () => resolveDockerConnectionSelection({ DOCKER_HOST: "tcp://user:secret@remote:2376" }),
+    {
+      name: "TypeError",
+      message: "DOCKER_HOST 仅允许本机 Docker Desktop Linux 命名管道",
+    },
+  );
+});
+
+void test("Docker Context 名称必须是固定安全字符且不回显输入", () => {
+  assert.throws(
+    () => resolveDockerConnectionSelection({ DOCKER_CONTEXT: "remote context;secret" }),
+    { name: "TypeError", message: "Docker Context 名称无效" },
+  );
+  assert.throws(
+    () => resolveDockerConnectionSelection({ DOCKER_CONTEXT: "remote context;secret" }),
+    (error) => !error.message.includes("secret"),
+  );
+});
+
+void test("Docker 预检错误只输出阶段、退出码及安全系统错误码", () => {
+  const message = dockerCommandFailureMessage("Context 端点查询", {
+    status: 1,
+    stdout: "",
+    stderr: "private-token-and-host",
+    error: { code: "ENOENT" },
+  });
+  assert.equal(message, "Docker Context 端点查询失败（退出码 1；系统错误 ENOENT）");
+  assert.equal(message.includes("private-token-and-host"), false);
+  assert.equal(message.includes("private-token"), false);
+
+  const timeoutMessage = dockerCommandFailureMessage("Docker Engine 版本查询", {
+    status: null,
+    error: { code: "ETIMEDOUT" },
+  });
+  assert.equal(timeoutMessage, "Docker Docker Engine 版本查询失败（退出码 未取得；系统错误 ETIMEDOUT）");
+});
+
