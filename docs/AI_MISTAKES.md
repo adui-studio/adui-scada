@@ -1881,3 +1881,16 @@
 - **新增回归与防复发**：增加默认 Context、`DOCKER_CONTEXT`/`DOCKER_CONFIG`、Context 优先级、本机 `DOCKER_HOST`、远程 Host 拒绝、Context 名称校验和脱敏阶段诊断用例。Docker Context 名称不是安全边界，必须检查解析后的实际 Engine endpoint；连接覆盖配置可用于选择，但不能扩大端点白名单。所有外部命令错误必须区分阶段，不能用统一 catch 吞掉唯一诊断，也不能把原始 Docker stderr 直接写入日志。
 - **验证边界**：本次只修改 Runner、静态测试和文档；尚未在协作环境或维护者 Windows 执行新增 Node 测试、Vite+、中文/文档门禁或真实 Docker。此前 6/6 静态测试及 31bc70a3 的质量门禁是本次修改前的证据，不能移作新 HEAD 验收。当前未创建或清理任何 Docker 资源；PR #267 继续 Draft，不连接真实 PLC/DCS、不开放设备写入或生产上行。
 - **证据**：维护者 2026-12-03 Windows 原始日志；PR #267；`scripts/docker-opcua-lab.mjs`、`scripts/docker-opcua-lab.cases.mjs`、`deploy/docker/compose.opcua-lab.yaml`、`deploy/docker/Dockerfile.opcua-lab`、`docs/HARNESS.md`、`docs/adr/0076-docker-protocol-simulator-lab.md`。
+### E-205 · Docker Compose V5 被严格限定为 V2 文本格式拒绝（PR #267）
+
+- **维护者 Windows 实测**：在 PR #267 的 `4ab4caa1` 上，Docker Runner Node 专项 10/10、Vite+ 637 个文件格式正确、463 个受检文件零警告/Lint/TypeScript 错误、中文文案 492 文件、Markdown 105 份及 `git diff --check` 均通过。随后 `docker:opcua:lab:status` 输出“Docker Compose 版本检查失败：需要 Docker Compose V2”。按 Runner 控制流，`docker compose version` 已通过 `checked()` 的退出码检查，失败发生在版本字符串匹配；旧逻辑只匹配 `Docker Compose version v?2.`。维护者没有提供原始版本输出，故不能断言本机实际安装的是 Compose V5。
+- **根因与官方依据**：版本检查把 Compose CLI 主版本硬编码为 2，并依赖完整展示文本。Docker 官方 Compose 历史说明 Compose V5 于 2025 年发布，使用相同 `docker compose` CLI 和 Compose Specification，功能上与 V2 等价；Docker 官方 `docker compose version --short` 说明该选项只输出版本号。参见 https://docs.docker.com/compose/intro/history/ 与 https://docs.docker.com/reference/cli/docker/compose/version/ 。
+- **最小修复**：使用 `docker compose version --short` 获取稳定版本字段；只接受 `2.x.y` 与 `5.x.y`（含可选 `v`、预发布/构建元数据），拒绝 V1、V3、V4、V6、缺失或非 SemVer 输出。错误提示明确 V2/V5 兼容范围。Docker Engine Linux 类型、固定本机命名管道、Compose 项目、internal 网络、无宿主端口/卷/秘密、非 root、只读根文件系统、资源限制及失败保留现场不变。
+- **新增回归与验证边界**：增加 V2/V5 正向版本、无前缀、Desktop/预发布/构建元数据，以及 V1/V3/V4/V6/畸形文本负例；断言实际命令使用 `--short`。协作容器 Node.js 22.16.0 对版本解析函数执行独立回归 17/17 通过。该结果不是仓库完整 Node 测试、Windows Vite+ 或实际 Docker Engine 验收；维护者原始 Compose 版本仍未取得，修复后的完整 11 项 Node 专项和 Windows 门禁待复验。未创建或清理 Docker 资源。
+- **防复发**：不要将 CLI 主版本与旧 Compose 文件格式 2.x/3.x 混淆；对官方功能等价的主版本应以正式版本策略和可机读短输出判断，不依赖面向人的完整输出句式。实际兼容性仍由真实 `compose config`、构建与容器运行专项验证。
+
+### E-206 · Compose 版本正则在候选生成时被重复转义（PR #267，维护者验收前修正）
+
+- **现象**：生成 `isSupportedComposeVersion` 的第一版候选源码中，正则字面量的点号、数字和加号被多转义一层，实际正则将无法按预期识别 SemVer。该问题在远端源码回读时发现，发生在维护者执行新增版本测试之前；没有把该错误版本报告为通过，也没有证据表明维护者运行过它。
+- **最小修复与验证**：将正则字面量恢复为单层转义，并回读确认文件中的实际源码；协作容器 Node.js 22.16.0 使用与最终候选一致的表达式执行 17 个正向/反向输入，17/17 通过。该隔离测试不代替仓库测试文件、Windows Vite+ 或 Docker 实测。
+- **防复发**：生成包含正则的源码后必须回读实际文件字节并运行真实 Node 断言；不能只检查生成脚本中的模板文本或依赖视觉判断转义层级。
