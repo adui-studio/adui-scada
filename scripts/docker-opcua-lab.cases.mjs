@@ -207,10 +207,10 @@ void test("Docker 预检错误只输出阶段、退出码及安全系统错误�
   assert.equal(message.includes("private-token-and-host"), false);
   assert.equal(message.includes("private-token"), false);
 
-  const timeoutMessage = dockerCommandFailureMessage("Docker Engine 版本查询", {
+  const timeoutMessage = dockerCommandFailureMessage("Engine 版本查询", {
     status: null,
     error: { code: "ETIMEDOUT" },
   });
-  assert.equal(timeoutMessage, "Docker Docker Engine 版本查询失败（退出码 未取得；系统错误 ETIMEDOUT）");
+  assert.equal(timeoutMessage, "Docker Engine 版本查询失败（退出码 未取得；系统错误 ETIMEDOUT）");
 });
 
