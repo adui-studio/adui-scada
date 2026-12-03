@@ -195,6 +195,6 @@ PR #266 设计静态验收通过并合入上游设计分支。当前新 Draft �
 
 ## 2026-12-03 · A9-02b / A9-03 Docker 与 Gateway 代码候选
 
-Server 已按 `OPCUA_LAB_TRANSPORT` 区分本机与容器绑定：本机仅 127.0.0.1:14840；容器内部监听 0.0.0.0:4840，通告固定 Compose 服务名 `opcua-simulator`。变量明确设置 MinimumSamplingInterval=1000ms。Dockerfile 使用官方 Node 24.18.0 build/runtime 镜像索引摘要，pnpm 12.23.0，生产依赖筛选为 Gateway 与模拟器两个 workspace；Compose 仅启动两容器，internal 网络、无宿主端口/卷/秘密/Docker Socket，非 root、只读根文件系统、capabilities 全部丢弃、no-new-privileges、资源限制。运行脚本只允许 Windows 本机 Docker Desktop Linux Engine，预检独立项目资源；失败保留现场，成功仅删除本实验容器和网络，保留镜像，不执行卷清理。
+Server 由两个固定入口显式传入 `local` / `docker` transport profile：本机测试仅绑定 127.0.0.1:14840；Docker 长驻入口显式传入 `docker`，容器内部监听 0.0.0.0:4840 并通告固定 Compose 服务名 `opcua-simulator`。Server 不读取环境变量，Dockerfile 不注入可改变监听范围的传输变量；未知 profile fail-closed。MinimumSamplingInterval 明确设置为 1000ms。Dockerfile 使用官方 Node 24.18.0 build/runtime 镜像索引摘要，pnpm 12.23.0，生产依赖筛选为 Gateway 与模拟器两个 workspace；Compose 仅启动两容器，internal 网络、无宿主端口/卷/秘密/Docker Socket，非 root、只读根文件系统、capabilities 全部丢弃、no-new-privileges、资源限制。运行脚本只允许 Windows 本机 Docker Desktop Linux Engine，预检独立项目资源；失败保留现场，成功仅删除本实验容器和网络，保留镜像，不执行卷清理。
 
 A9-03 新增 OPC UA Gateway 固定 profile 只读驱动与 Docker Runner，Driver 不接受外部 URL/NodeId/映射、不提供写方法，Runner 只产生 SIMULATION 批次且不向平台上行。Gateway 工作区新增 node-opcua-client 直接依赖，pnpm-lock.yaml 尚待维护者更新。Windows TypeScript、扩展协议测试和 Docker 镜像构建/容器互通仍未验收；ADR 保持 Proposed。
