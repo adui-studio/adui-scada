@@ -1728,7 +1728,7 @@ Docker 实验由独立 Compose 项目 `adui-scada-opcua-lab` 管理，只有 sim
 
 新增 GatewayAcquisitionHost 接收代码固定的来源描述，最多管理 16 个来源，并以并发预算控制同时运行数。构造时拒绝空集合、超限、非法并发预算及重复来源标识。来源通过有界 worker 独立执行，一个来源的无效批次或输出失败不会推进、重试或污染其他来源。Host 不提供动态注册、外部配置加载或平台网络上行。
 
-新增静态 Adapter Registry，严格只接收 synthetic 或 OPC UA local / docker 两种配置。配置必须是普通对象且只含允许的自有数据属性；未知协议、额外端点、NodeId、凭据、getter、继承字段和符号字段均 fail-closed。synthetic 仅用于 A8 兼容和本地测试；OPC UA 是当前唯一协议 Adapter。未来 Modbus TCP / MQTT 必须单独增加固定配置、只读适配器和专项负向测试。
+新增静态 Adapter Registry，严格只接收 synthetic 或 OPC UA local / docker 两种配置。配置必须是普通对象且只含允许的自有数据属性；未知协议、额外端点、NodeId、凭据、getter、继承字段和符号字段均 fail-closed。synthetic 仅用于 A8 兼容和本地测试；OPC UA 是当前唯一协议 Adapter。A9-05 已单独增加固定 Modbus TCP 配置、只读适配器和专项负向测试候选；MQTT 仍需独立 PoC。
 
 ScheduledGateway 改为 Runner 兼容包装，保留原有导出类型、SIMULATION 记录、simulation- 会话前缀、调度参数边界和重复运行错误。Docker OPC UA 实验入口通过单来源 Host 调用 Registry，sourceId 固定为 opcua，以保持 opcua-UUID 会话标识；保留 18 次/1100ms 采样、72 个样本、GOOD/UNCERTAIN/BAD 液位覆盖和原输出字段。
 
