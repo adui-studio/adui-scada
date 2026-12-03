@@ -41,7 +41,7 @@ export async function startOpcUaLabServer(transport = "local") {
   let frame = createOpcUaLabFrame(step, new Date().toISOString());
   try {
     await server.initialize();
-    if (server.checkCertificateSAN().length > 0) {
+    if (isDocker && server.checkCertificateSAN().includes("opcua-simulator")) {
       throw new Error("模拟服务器证书未覆盖固定实验端点主机名");
     }
     const addressSpace = server.engine.addressSpace;
