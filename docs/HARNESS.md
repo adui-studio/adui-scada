@@ -5933,7 +5933,7 @@ Get-NetTCPConnection -State Listen -LocalPort $ports -ErrorAction SilentlyContin
 
 新增 `apps/gateway/package.json` 后，先在 Windows 使用固定 pnpm 执行 `pnpm install --lockfile-only --ignore-scripts`，审阅仅包含 Gateway importer/依赖链接的锁文件 diff，再执行 `pnpm install --frozen-lockfile`、`pnpm run deps:check`。随后运行 `pnpm run test:opcua:protocol`（现已扩展为包含 Gateway Adapter 的实际 Read/权限/质量映射/关闭回归）、`pnpm run typecheck:gateway`、`pnpm run messages:check`、`pnpm run docs:check` 与 `pnpm run test:docker`。完整 `ready` 已包含本机 OPC UA 协议专项；日常验收不重复执行全量 ready。
 
-Docker 专项仅执行 `pnpm run docker:opcua:lab`。脚本按 Docker CLI 优先级解析 `DOCKER_CONTEXT`、`DOCKER_HOST` 或默认 Context，允许 `DOCKER_CONFIG` 指向自定义 CLI 配置；但最终只接受固定的 Windows 本机 Docker Desktop Linux 命名管道端点，远程 TCP/SSH 端点拒绝。实际操作使用已核验的显式 `--host` 并剥离连接覆盖变量。使用独立 Compose 项目与空实验 env 文件；执行前拒绝残留容器/网络/卷。预检失败仅输出固定阶段、退出码和安全系统错误码，不输出原始 Docker 输出、配置路径或凭据。成功后只执行该项目的 `compose down --remove-orphans`，不删除镜像/卷；失败保留现场，可只读查看 `docker:opcua:lab:status/logs`，确认后运行 `docker:opcua:lab:down`。不启动业务 Compose/数据库、不连接真实设备。需记录 Docker Engine/Compose 版本和两个本地镜像 ID。
+Docker 专项仅执行 `pnpm run docker:opcua:lab`。 Compose CLI 版本检查使用 `docker compose version --short`，支持 V2 和功能等价的 V5 SemVer 主版本；不接受 V1 或未知主版本。脚本按 Docker CLI 优先级解析 `DOCKER_CONTEXT`、`DOCKER_HOST` 或默认 Context，允许 `DOCKER_CONFIG` 指向自定义 CLI 配置；但最终只接受固定的 Windows 本机 Docker Desktop Linux 命名管道端点，远程 TCP/SSH 端点拒绝。实际操作使用已核验的显式 `--host` 并剥离连接覆盖变量。使用独立 Compose 项目与空实验 env 文件；执行前拒绝残留容器/网络/卷。预检失败仅输出固定阶段、退出码和安全系统错误码，不输出原始 Docker 输出、配置路径或凭据。成功后只执行该项目的 `compose down --remove-orphans`，不删除镜像/卷；失败保留现场，可只读查看 `docker:opcua:lab:status/logs`，确认后运行 `docker:opcua:lab:down`。不启动业务 Compose/数据库、不连接真实设备。需记录 Docker Engine/Compose 版本和两个本地镜像 ID。
 
 ### 2026-12-03 · A9-03 Gateway OPC UA Adapter 与 Docker 实验
 
