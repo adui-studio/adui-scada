@@ -27,6 +27,8 @@ function isolatedEnvironment(directory) {
     TMPDIR: directory,
     TMP: directory,
     TEMP: directory,
+    // 模拟宿主环境存在同名变量；显式 local profile 仍必须保持回环监听。
+    OPCUA_LAB_TRANSPORT: "docker",
     NODE_OPCUA_AUTO_ACCEPT_CERTS: "false",
   };
 }
@@ -54,6 +56,11 @@ void test("独立 OPC UA 模拟进程真实读取节点、质量循环及拒绝�
       SecurityPolicy,
       StatusCodes,
     } = await import("node-opcua-client");
+    const { startOpcUaLabServer } = await import("../src/server.mjs");
+    await assert.rejects(startOpcUaLabServer("remote"), {
+      name: "TypeError",
+      message: "OPC UA 模拟服务器传输模式无效",
+    });
     child = fork(fileURLToPath(new URL("./server-process.mjs", import.meta.url)), [], {
       env: isolatedEnvironment(serverDir),
       execArgv: [],
