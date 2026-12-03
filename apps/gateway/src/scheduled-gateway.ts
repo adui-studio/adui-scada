@@ -1,8 +1,5 @@
 import { GatewayAcquisitionRunner } from "./acquisition-runner.ts";
-import type {
-  GatewayRunResult,
-  GatewayScheduleOptions,
-} from "./acquisition-runner.ts";
+import type { GatewayRunResult, GatewayScheduleOptions } from "./acquisition-runner.ts";
 import { createSyntheticGatewayCatalog } from "./synthetic-driver.ts";
 import type { ReadonlyGatewayDriver } from "./readonly-driver.ts";
 import type { SyntheticGatewayRecord } from "./synthetic-gateway.ts";

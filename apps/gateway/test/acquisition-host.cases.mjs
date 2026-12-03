@@ -104,7 +104,10 @@ void test("来源并发预算限制实际同时运行数量", async () => {
       },
     });
   const sources = ["source-a", "source-b", "source-c"].map(makeSource);
-  const host = new GatewayAcquisitionHost(sources.map((item) => item.definition), 2);
+  const host = new GatewayAcquisitionHost(
+    sources.map((item) => item.definition),
+    2,
+  );
   const running = host.run();
   await firstTwoEntered.promise;
   await delay(5);
@@ -113,7 +116,10 @@ void test("来源并发预算限制实际同时运行数量", async () => {
   release.resolve();
   const results = await running;
   assert.equal(entered.length, 3);
-  assert.deepEqual(results.map((item) => item.sourceId), ["source-a", "source-b", "source-c"]);
+  assert.deepEqual(
+    results.map((item) => item.sourceId),
+    ["source-a", "source-b", "source-c"],
+  );
 });
 
 void test("单个来源失败不会污染其他来源或触发其他来源重试", async () => {
@@ -154,13 +160,8 @@ void test("来源数量、并发预算和重复来源标识在启动前受限", 
     () => new GatewayAcquisitionHost([source("one").definition], 17),
     /网关来源数量超出本地资源限制/,
   );
-  const tooMany = Array.from({ length: 17 }, (_, index) =>
-    source("source-" + index).definition,
-  );
-  assert.throws(
-    () => new GatewayAcquisitionHost(tooMany, 16),
-    /网关来源数量超出本地资源限制/,
-  );
+  const tooMany = Array.from({ length: 17 }, (_, index) => source("source-" + index).definition);
+  assert.throws(() => new GatewayAcquisitionHost(tooMany, 16), /网关来源数量超出本地资源限制/);
 });
 
 void test("停止未启动的主机不会创建任何驱动", async () => {

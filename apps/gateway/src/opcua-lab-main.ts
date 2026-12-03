@@ -1,10 +1,7 @@
 import { write } from "node:fs";
 import process from "node:process";
 import { GatewayAcquisitionHost } from "./acquisition-host.ts";
-import {
-  LOCAL_GATEWAY_SCHEDULE,
-  type GatewayScheduleOptions,
-} from "./acquisition-runner.ts";
+import { LOCAL_GATEWAY_SCHEDULE, type GatewayScheduleOptions } from "./acquisition-runner.ts";
 import { createGatewayAdapter } from "./adapter-registry.ts";
 import { createSyntheticGatewayCatalog } from "./synthetic-driver.ts";
 
