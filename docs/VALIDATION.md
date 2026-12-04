@@ -6430,3 +6430,9 @@ PR #269 分支已新增 Modbus TCP 固定 Driver、独立 ServerTCP 模拟器、
 当前 pnpm-lock.yaml 已有 modbus-serial@8.0.25 的两个 importer，但仍含 optional serialport@13 依赖图。根 workspace 已新增 optional override，必须由维护者使用 pnpm 12.23.0 重新生成锁文件，再执行 frozen install 与 deps:check。Windows Gateway、真实本机 TCP、Vite+、中文/文档及 Docker internal 运行尚无本轮执行日志，不得记为通过。
 
 目标验收命令见 [HARNESS](HARNESS.md) 的 A9-05 章节。PR #269 保持 Draft，ADR-0078 保持 Proposed；不接入真实 PLC/DCS、不开放写入或可信上行。
+
+### 2026-12-05 · A9-05 首轮 Windows 验收阻塞（E-211）
+
+2026-12-05 维护者 Windows 已在 73b5dbb4 工作区使用 pnpm 12.23.0 完成正式锁文件生成、冻结安装及供应链检查；依赖目录检查 16 个清单、57 项 Catalog 通过。安装新增 1 个包、移除 19 个包；两项废弃依赖警告暂不处理。本地锁文件差异未提供，尚待审阅并提交，不能据此认定 serialport 依赖图已全部移除。ready 在共享配置检查器的旧 test:gateway 断言处退出 1，git diff --check 通过；后续质量门禁和 Docker 未执行。
+
+首次仅 fetch 时的 526445d3 运行不计入 A9-05 最新候选验收。修复提交 b9cb7b5d 保留 Gateway 九个测试文件严格断言，新增 Modbus fixture/protocol、Docker 测试及 ready 调用门禁。协作容器 Node.js 22.16.0 独立断言片段探针 17/17、语法检查通过，使用 Gateway 完整命令及相关专项脚本子链夹具；另核对实际远端 package.json。未执行全仓 config:check、Vite+ 或 ready，E-211 待维护者 Windows 复验。PR #269 保持 Draft，未合并，ADR-0078 保持 Proposed。

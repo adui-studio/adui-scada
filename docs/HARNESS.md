@@ -5975,6 +5975,9 @@ if ($LASTEXITCODE -ne 0) { throw "冻结安装失败" }
 pnpm run deps:check
 if ($LASTEXITCODE -ne 0) { throw "依赖目录检查失败" }
 
+pnpm run config:check
+if ($LASTEXITCODE -ne 0) { throw "共享配置检查失败" }
+
 pnpm run typecheck:gateway
 if ($LASTEXITCODE -ne 0) { throw "Gateway 类型检查失败" }
 
@@ -6019,3 +6022,5 @@ if ($LASTEXITCODE -ne 0) { throw "Modbus Docker internal 实验失败，保留�
 失败时先使用 pnpm run docker:modbus:lab:logs 查看固定实验日志。只有确认项目名为 adui-scada-modbus-lab 且允许清理时，才显式运行 pnpm run docker:modbus:lab:down。Runner 成功时只清理本实验容器和网络，保留镜像，不创建持久化卷；失败时不会自动清理。
 
 Docker 验收必须得到 18 批、72 个 Tag 样本、GOOD/UNCERTAIN/BAD 液位质量覆盖、sourceTimestamp 全为 null、Gateway/Simulator 正常退出以及容器/网络回收证据。任何一项未核验均不得标记 A9-05 通过。本实验不连接真实 PLC/DCS，不开放设备写入，不构成生产准入。
+
+2026-12-05 首轮 Windows 已通过正式锁文件生成、冻结安装、供应链检查及 deps:check；ready 在旧 test:gateway 断言阻塞（E-211）。修复后优先运行 config:check，再运行完整 ready。若本地锁文件及依赖安装未改变，无需重复生成或安装；保留并审阅本地 pnpm-lock.yaml 差异，确认 Modbus 两个 importer 及 serialport 可选依赖移除范围，提交正式生成的锁文件。真实 Docker 须在质量门禁通过、锁文件一致后执行。

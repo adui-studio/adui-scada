@@ -3764,3 +3764,9 @@ PR #269 的 feat/a9-modbus-tcp-adapter 分支已新增固定 Modbus TCP Driver�
 当前锁文件已有 modbus-serial@8.0.25 importer，但保留 optional serialport 原生依赖图。根 workspace 新增 optional override 后，必须由维护者 Windows 使用 pnpm 12.23.0 重生锁文件并执行 frozen install。Windows Gateway、Vite+、中文/文档、真实本机 TCP 和 Docker internal 18 批/72 样本均尚未取得本轮验收日志。
 
 PR #269 继续保持 Draft、Assignee adui-dev，不合并 PR #268、不修改 main。ADR-0078 保持 Proposed。没有连接真实 PLC/DCS，没有开放设备写入、NestJS 接入、数据库持久化或平台可信上行。
+
+## 2026-12-05 · A9-05 Windows 首轮验收与 E-211 修复
+
+2026-12-05 维护者 Windows 已在 73b5dbb4 工作区使用 pnpm 12.23.0 完成正式锁文件生成、冻结安装及供应链检查；依赖目录检查 16 个清单、57 项 Catalog 通过。安装新增 1 个包、移除 19 个包；两项废弃依赖警告暂不处理。本地锁文件差异未提供，尚待审阅并提交，不能据此认定 serialport 依赖图已全部移除。ready 在共享配置检查器的旧 test:gateway 断言处退出 1，git diff --check 通过；后续质量门禁和 Docker 未执行。
+
+共享配置修复提交 b9cb7b5d 同步 Gateway 测试入口及 Modbus 专项门禁，原业务、协议、依赖及安全边界不变。Node 22.16.0 局部断言探针 17/17 通过，完整 config:check 与 ready 待 Windows 复验；锁文件仍须审阅提交，真实 TCP 与 Docker internal 18 批/72 样本未验收。PR #269 保持 Draft，不合并、不修改 main。

@@ -1947,3 +1947,11 @@
 - **证据**：维护者 2026-12-03 上传的 Windows 日志、A9-04 分支 feat/a9-multiprotocol-runner、apps/gateway/src/acquisition-host.ts、apps/gateway/test/acquisition-host.cases.mjs、docs/VALIDATION.md。
 
 > 2026-12-03 · E-210 Windows 复验关闭：维护者在 5909d499 对应的 Windows 工作区实际运行 Gateway 82 项（80 通过、2 跳过、0 失败）、Gateway TypeScript 检查、Vite+（643 个文件格式正确、469 个受检文件零警告/Lint/类型错误）、docs:check（105 份 Markdown）及 git diff --check，全部退出码为 0。此前 unicorn(no-new-array) 警告已关闭；两个跳过项分别为 Windows 信号退出与周期 freshness，不能计入通过。格式化未产生工作区差异，工作区干净，无需额外格式提交。此前 Docker 18 次读取/72 样本证据仍来自数组初始化修复前的 Windows 运行记录，本轮未在 5909d499 重跑 Docker；E-210 仅为 Lint 警告修复，不将历史 Docker 证据冒充最新提交复验。
+
+### E-211 · Gateway 测试入口扩展后共享配置断言未同步（PR #269，待 Windows 复验）
+
+- **维护者 Windows 实测（2026-12-05）**：首次仅 fetch，实际 HEAD 为 526445d3，不能视为 A9-05 复验。随后 git pull --ff-only 快进至 73b5dbb4；pnpm 12.23.0 正式生成锁文件及 frozen install 均成功，供应链检查通过，安装新增 1 个包、移除 19 个包，依赖目录检查为 16 个清单、57 项 Catalog。ready 在 scripts/check-shared-config.mjs:74 的 test:gateway 精确比较处失败，退出码 1；git diff --check 通过。后续真实 TCP、Gateway、Vite+、文档、Docker 均未执行。
+- **根因**：A9-04 增加 acquisition-runner、acquisition-host、adapter-registry 三个测试文件，A9-05 再加入 modbus-driver 测试文件，根 package.json 已更新，但共享配置检查器仍要求旧的五个测试文件，导致受检入口与断言漂移。
+- **最小修复（b9cb7b5d）**：同步 test:gateway 的九个测试文件及原 Core 构建前置命令，保持严格全字符串比较；新增 Modbus fixture/protocol 命令精确断言，以及 ready 内两项专项、Docker 测试入口和 ready 内 Docker 测试的存在断言。Docker 测试文件按完整参数检查，避免仅匹配相似路径。未改变协议实现、业务逻辑、实际执行脚本、依赖或安全边界。
+- **局部验证**：协作容器 Node.js 22.16.0 使用实际 Gateway 命令、Modbus 命令和相关 ready/Docker 子链夹具执行旧断言及新断言片段，17/17 通过，零失败、零跳过；覆盖旧断言拒绝、完整入口通过、逐个删除九个 Gateway 测试文件、删除两项 Modbus 入口或 ready 调用、Docker 路径遗漏/相似路径、ready 遗漏 Docker。独立探针语法检查通过。另按远端 package.json 核对所有实际断言目标。容器无法解析 GitHub 域名，未安装固定 pnpm/Vite+，未执行完整 config:check 或 Windows ready。
+- **防复发**：修改 package.json 测试脚本时必须同步搜索 scripts/check-shared-config.mjs 中的精确断言及 ready 专项调用，先执行 config:check，再执行完整质量链；新增测试不得通过删减原有断言绕过。锁文件须审阅本地正式生成的差异并提交，不得将包数量变化直接当作串口依赖图已核验。E-211 尚待最新提交 Windows 复验关闭。
