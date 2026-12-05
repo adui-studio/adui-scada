@@ -44,8 +44,12 @@ function fixture(profile = "local") {
     return client;
   });
   const listener = {
-    ready: () => { readies += 1; },
-    failed: () => { failures += 1; },
+    ready: () => {
+      readies += 1;
+    },
+    failed: () => {
+      failures += 1;
+    },
     message: (...args) => received.push(args),
   };
   return {
@@ -77,7 +81,10 @@ function fixture(profile = "local") {
 
 void test("MQTT SDK 仅装配固定端点、临时身份和无代理单次会话", async () => {
   const ids = new Set();
-  for (const [profile, url] of [["local", "mqtt://127.0.0.1:18883"], ["docker", "mqtt://mqtt-broker:1883"]]) {
+  for (const [profile, url] of [
+    ["local", "mqtt://127.0.0.1:18883"],
+    ["docker", "mqtt://mqtt-broker:1883"],
+  ]) {
     const f = fixture(profile);
     try {
       assert.equal(f.created.length, 0);
@@ -112,9 +119,15 @@ void test("MQTT SDK 仅装配固定端点、临时身份和无代理单次会话
   }
   assert.equal(ids.size, 2);
   const forbiddenFactory = () => assert.fail("无效配置不得创建客户端");
-  assert.throws(() => createMqttLabSubscription("remote", password, forbiddenFactory), /profile 无效/u);
+  assert.throws(
+    () => createMqttLabSubscription("remote", password, forbiddenFactory),
+    /profile 无效/u,
+  );
   for (const invalid of [undefined, null, "", password + "\n", "!".repeat(43)]) {
-    assert.throws(() => createMqttLabSubscription("local", invalid, forbiddenFactory), /凭据格式无效/u);
+    assert.throws(
+      () => createMqttLabSubscription("local", invalid, forbiddenFactory),
+      /凭据格式无效/u,
+    );
   }
 });
 
@@ -124,14 +137,19 @@ void test("MQTT SDK 只在固定 QoS 一 SUBACK 后就绪并完整保留消息�
     f.start();
     assert.equal(f.subscribed.length, 0);
     f.connack();
-    assert.deepEqual(f.subscribed, [{ topic: MQTT_LAB_TOPIC, options: { qos: 1, rap: true, rh: 2 } }]);
+    assert.deepEqual(f.subscribed, [
+      { topic: MQTT_LAB_TOPIC, options: { qos: 1, rap: true, rh: 2 } },
+    ]);
     assert.equal(f.readies(), 0);
     f.send();
     assert.equal(f.readies(), 0);
     f.ack();
     assert.equal(f.readies(), 1);
     f.send(MQTT_LAB_TOPIC, 0, true);
-    assert.deepEqual(f.received, [[MQTT_LAB_TOPIC, payload, 1, false], [MQTT_LAB_TOPIC, payload, 0, true]]);
+    assert.deepEqual(f.received, [
+      [MQTT_LAB_TOPIC, payload, 1, false],
+      [MQTT_LAB_TOPIC, payload, 0, true],
+    ]);
     f.ack();
     assert.equal(f.failures(), 1);
     f.send();
@@ -143,7 +161,10 @@ void test("MQTT SDK 只在固定 QoS 一 SUBACK 后就绪并完整保留消息�
 });
 
 void test("MQTT SDK 拒绝异常连接确认和订阅拒绝、降级、缺失或不一致的授权", async () => {
-  for (const packet of [{ reasonCode: 135, sessionPresent: false }, { reasonCode: 0, sessionPresent: true }]) {
+  for (const packet of [
+    { reasonCode: 135, sessionPresent: false },
+    { reasonCode: 0, sessionPresent: true },
+  ]) {
     const f = fixture();
     try {
       f.start();
@@ -182,7 +203,15 @@ void test("MQTT SDK 拒绝异常连接确认和订阅拒绝、降级、缺失或
 });
 
 void test("MQTT SDK 断线、错误、意外重连及异常消息使旧订阅永久失效", async () => {
-  for (const event of ["error", "close", "disconnect", "offline", "reconnect", "connect", "message"]) {
+  for (const event of [
+    "error",
+    "close",
+    "disconnect",
+    "offline",
+    "reconnect",
+    "connect",
+    "message",
+  ]) {
     const f = fixture();
     try {
       f.start();
@@ -210,7 +239,9 @@ void test("MQTT SDK 关闭先撤销订阅并等待实际 Socket 关闭，迟到�
   const closing = f.transport.close();
   assert.equal(f.transport.close(), closing);
   let completed = false;
-  void closing.then(() => { completed = true; });
+  void closing.then(() => {
+    completed = true;
+  });
   f.ack();
   f.send();
   await nextTurn();
@@ -246,7 +277,8 @@ void test("MQTT SDK 关闭异常或挂起均强制释放 Socket，不冒称清�
     const f = fixture();
     f.start();
     f.connack();
-    f.client.endAsync = () => hang ? new Promise(() => undefined) : Promise.reject(new Error("模拟敏感错误"));
+    f.client.endAsync = () =>
+      hang ? new Promise(() => undefined) : Promise.reject(new Error("模拟敏感错误"));
     const socketClosed = once(f.client.stream, "close");
     await assert.rejects(f.transport.close(), /SDK 或 TCP 资源未确认关闭/u);
     await socketClosed;

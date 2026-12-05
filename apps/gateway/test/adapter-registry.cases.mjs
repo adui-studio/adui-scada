@@ -118,9 +118,18 @@ void test("MQTT 注册表只接受固定 profile 与独立实验口令，不接�
   ]) {
     assert.throws(() => createGatewayAdapter(configuration, password), /网关适配器配置无效/u);
   }
-  assert.throws(() => createGatewayAdapter({ protocol: "mqtt", profile: "local" }), /凭据格式无效/u);
-  assert.throws(() => createGatewayAdapter({ protocol: "mqtt", profile: "local" }, password + "\n"), /凭据格式无效/u);
-  assert.throws(() => createGatewayAdapter({ protocol: "synthetic" }, password), /网关适配器配置无效/u);
+  assert.throws(
+    () => createGatewayAdapter({ protocol: "mqtt", profile: "local" }),
+    /凭据格式无效/u,
+  );
+  assert.throws(
+    () => createGatewayAdapter({ protocol: "mqtt", profile: "local" }, password + "\n"),
+    /凭据格式无效/u,
+  );
+  assert.throws(
+    () => createGatewayAdapter({ protocol: "synthetic" }, password),
+    /网关适配器配置无效/u,
+  );
   let accessed = 0;
   const accessor = Object.defineProperty({ protocol: "mqtt" }, "profile", {
     enumerable: true,

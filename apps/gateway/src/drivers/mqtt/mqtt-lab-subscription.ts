@@ -18,7 +18,11 @@ export function createMqttLabSubscription(
   if (profile !== "local" && profile !== "docker") {
     throw new TypeError("MQTT 实验订阅 profile 无效");
   }
-  if (typeof password !== "string" || !/^[A-Za-z0-9_-]{43}$/u.test(password) || password.length !== 43) {
+  if (
+    typeof password !== "string" ||
+    !/^[A-Za-z0-9_-]{43}$/u.test(password) ||
+    password.length !== 43
+  ) {
     throw new TypeError("MQTT 实验凭据格式无效");
   }
   const url = profile === "local" ? "mqtt://127.0.0.1:18883" : "mqtt://mqtt-broker:1883";
@@ -36,7 +40,12 @@ export function createMqttLabSubscription(
 
   const onConnect: OnConnectCallback = (packet) => {
     if (state === "FAILED" || state === "CLOSED") return;
-    if (state !== "CONNECTING" || !client || packet.reasonCode !== 0 || packet.sessionPresent !== false) {
+    if (
+      state !== "CONNECTING" ||
+      !client ||
+      packet.reasonCode !== 0 ||
+      packet.sessionPresent !== false
+    ) {
       fail();
       return;
     }

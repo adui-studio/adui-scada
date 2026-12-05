@@ -76,7 +76,10 @@ function parseConfiguration(input: unknown): GatewayAdapterConfiguration {
 }
 
 /** 静态适配器装配；工业协议仅开放仓库内固定实验 profile。 */
-export function createGatewayAdapter(input: unknown, mqttPassword?: unknown): ReadonlyGatewayDriver {
+export function createGatewayAdapter(
+  input: unknown,
+  mqttPassword?: unknown,
+): ReadonlyGatewayDriver {
   const configuration = parseConfiguration(input);
   if (configuration.protocol === "mqtt") {
     return createMqttLabGatewayDriver(configuration.profile, mqttPassword);

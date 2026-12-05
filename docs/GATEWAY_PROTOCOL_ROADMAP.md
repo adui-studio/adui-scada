@@ -8,16 +8,16 @@
 
 维护者提供 [Voltrus SCADA](https://github.com/VoltrusID/voltrus-scada)。基准为 v0.54.0、2026-12-04 提交 67155b71e382f5d8975f547ed377fd19321ffb1b。核对其 [README](https://github.com/VoltrusID/voltrus-scada/blob/67155b71e382f5d8975f547ed377fd19321ffb1b/README.md)、[Cargo.toml](https://github.com/VoltrusID/voltrus-scada/blob/67155b71e382f5d8975f547ed377fd19321ffb1b/Cargo.toml) 及固定提交 src 中 modbus、opcua.rs、s7、ethernet_ip、dnp3、bacnet、mqtt_broker、asset/snmp 实现目录。其采用 Rust 单二进制、React、SQLite，驱动通过 Cargo feature 编译。以下为竞品自述及源码静态核对，未独立运行，不等于生产成熟度验证。
 
-| 接入类别    | Voltrus 当前说明                 | ADui 当前证据                                |
-| ----------- | -------------------------------- | -------------------------------------------- |
-| Modbus TCP  | 轮询、批量读取及写入             | A9-05 本机模拟只读验收                       |
-| OPC UA      | 订阅读写                         | A9-03 本机模拟只读验收                       |
+| 接入类别    | Voltrus 当前说明                 | ADui 当前证据                                   |
+| ----------- | -------------------------------- | ----------------------------------------------- |
+| Modbus TCP  | 轮询、批量读取及写入             | A9-05 本机模拟只读验收                          |
+| OPC UA      | 订阅读写                         | A9-03 本机模拟只读验收                          |
 | MQTT        | 内嵌 Broker                      | 接收契约 Windows 验收；外部 Broker 订阅装配候选 |
-| Siemens S7  | 模拟器验证                       | 未实现                                       |
-| EtherNet/IP | CIP 非连接消息；未真实控制器验证 | 未实现                                       |
-| DNP3        | Beta；模拟器验证                 | 未实现                                       |
-| BACnet/IP   | 实验性；未支持 COV、分段         | 未实现                                       |
-| SNMP        | 网络资产发现                     | 未实现                                       |
+| Siemens S7  | 模拟器验证                       | 未实现                                          |
+| EtherNet/IP | CIP 非连接消息；未真实控制器验证 | 未实现                                          |
+| DNP3        | Beta；模拟器验证                 | 未实现                                          |
+| BACnet/IP   | 实验性；未支持 COV、分段         | 未实现                                          |
+| SNMP        | 网络资产发现                     | 未实现                                          |
 
 竞品 Core 为 AGPL-3.0-or-later，Enterprise 为独立非开源许可。仅对照功能与架构思想；不复制其实现、资源或依赖锁文件。新增自有驱动依赖许可证另行审阅。
 
