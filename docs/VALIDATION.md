@@ -6700,3 +6700,11 @@ git status --short
 ```
 
 确认 7/7 与 Vite+ 零警告错误后，单独执行 `pnpm run docker:mqtt:lab:admission --confirm-admission-review`，紧接 `Write-Host "Broker 准入核查退出码：$LASTEXITCODE"`。预期 ADMISSION_BLOCKED、localIdentityVerified=true、实际 localImageId、registeredRiskCount=22、buildProvenanceVerified=false、sbomLicenseReviewed=false、scanPerformed=false、brokerStarted=false、startupAdmitted=false，退出码 2 是预期拒绝而非启动许可。退出码 1 表示身份取证未完成。不得修改镜像、伪造授权或绕过固定拒绝；不重建、不重复扫描或已通过的挂载/NTFS 专项。
+
+### 2026-12-05 · Broker 实际身份核查完成与非生产风险接受
+
+维护者 Windows 从 0f99c08c 快进至 776da044，实际准入专项 7/7（119.3562ms），零失败/取消/跳过；共享配置 11 个 TSConfig 消费端、中文 560 文件、Vite+ 708 个格式文件及 526 个受检文件零警告/Lint/类型错误、109 份 Markdown 与 Git 差异检查通过。随后格式化提交 17cb457a1d190adec61b033494151f47f7556387 已推送，远端核对一致。实际 `docker:mqtt:lab:admission --confirm-admission-review` 输出 ADMISSION_BLOCKED，localImageId=sha256:f1aaf11dabef92f8719302e4fedfff6eb85a497ef98740638f87ddf9e2323b42，localIdentityVerified=true、registeredRiskCount=22、buildProvenanceVerified=false、sbomLicenseReviewed=false、scanPerformed=false、brokerStarted=false、startupAdmitted=false，退出码 2 符合原固定拒绝预期。本地身份取证完成，不是来源或启动证明。
+
+最小修改既有独立准入核查及其测试：匹配接受记录的 Image ID 时输出 riskAccepted=true、acceptedRiskCount=22、riskAcceptanceImageId，不再列出 KNOWN_VULNERABILITIES；其他合法但不同的 Image ID 输出 riskAccepted=false、acceptedRiskCount=0、RISK_ACCEPTANCE_IMAGE_MISMATCH。实际构建来源、SBOM/第三方许可证、独立单次实验启动授权及实际启动门禁仍未通过；保持 ADMISSION_BLOCKED、退出码 2 与无参数固定启动拒绝。不再就已接受的 22 项要求重复风险审批；实际运行仍须受控单次授权并完成独立安全前提，不把风险接受等同启动许可。本次不运行 Broker、不修改 Compose、镜像、依赖或锁文件。
+
+协作 Linux Node.js 22.16.0 实际 `node --check` 两份 MJS 通过，`node --test scripts/docker-mqtt-lab-admission.cases.mjs` 8/8（82.530284ms），零失败/取消/跳过；新增固定镜像风险接受及换镜像不得继承的回归，保留原有拒绝与脱敏检查。实测 Git Blob 与待提交源码一致：模块 e31ea7e6877719b23bf50e6e7620bf8f53240ee1、测试 a2242e3b5c5df8ecc55afef83fab83a5ce6e2682。正式 Vite+、全仓共享配置/中文/文档检查及新输出真实 Docker 核查尚未执行。无需重复已通过的挂载、NTFS 或镜像扫描专项。

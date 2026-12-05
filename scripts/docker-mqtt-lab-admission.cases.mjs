@@ -12,7 +12,8 @@ import {
 } from "./docker-mqtt-image-review.mjs";
 
 const LOCAL_IMAGE = "adui-scada-mqtt-lab/broker:local";
-const IMAGE_ID = "sha256:" + "a".repeat(64);
+const IMAGE_ID =
+  "sha256:f1aaf11dabef92f8719302e4fedfff6eb85a497ef98740638f87ddf9e2323b42";
 const LAYER_ID = "sha256:" + "b".repeat(64);
 
 function fixture(
@@ -61,7 +62,7 @@ void test("MQTT 准入核查只允许 Windows 唯一显式确认", () => {
   );
 });
 
-void test("MQTT 准入核查只读取本地镜像身份且固定拒绝已知风险", () => {
+void test("MQTT 准入核查识别已接受的固定镜像风险但不允许启动", () => {
   const f = fixture();
   const result = reviewLocalMqttBrokerAdmission((...args) => f.run(...args));
   assert.deepEqual(f.calls, [
@@ -76,8 +77,10 @@ void test("MQTT 准入核查只读取本地镜像身份且固定拒绝已知风�
     platform: MQTT_BROKER_PLATFORM,
     registeredRiskCount: 22,
     riskRegisterDate: "2026-12-05",
+    riskAccepted: true,
+    acceptedRiskCount: 22,
+    riskAcceptanceImageId: IMAGE_ID,
     blockingReasons: [
-      "KNOWN_VULNERABILITIES",
       "LOCAL_BUILD_PROVENANCE_UNVERIFIED",
       "SBOM_LICENSE_REVIEW_MISSING",
       "SINGLE_SESSION_APPROVAL_MISSING",
@@ -91,6 +94,25 @@ void test("MQTT 准入核查只读取本地镜像身份且固定拒绝已知风�
     startupAdmitted: false,
   });
   assert.ok(Object.isFrozen(result) && Object.isFrozen(result.blockingReasons));
+});
+
+void test("MQTT 本地镜像变化不得继承已接受风险", () => {
+  const { image } = fixture();
+  const f = fixture({ ...image, Id: "sha256:" + "a".repeat(64) });
+  const result = reviewLocalMqttBrokerAdmission((...args) => f.run(...args));
+  assert.equal(result.riskAccepted, false);
+  assert.equal(result.acceptedRiskCount, 0);
+  assert.equal(result.riskAcceptanceImageId, IMAGE_ID);
+  assert.equal(result.registeredRiskCount, 22);
+  assert.deepEqual(result.blockingReasons, [
+    "RISK_ACCEPTANCE_IMAGE_MISMATCH",
+    "LOCAL_BUILD_PROVENANCE_UNVERIFIED",
+    "SBOM_LICENSE_REVIEW_MISSING",
+    "SINGLE_SESSION_APPROVAL_MISSING",
+    "BROKER_START_GATE_CLOSED",
+  ]);
+  assert.equal(result.startupAdmitted, false);
+  assert.ok(Object.isFrozen(result.blockingReasons));
 });
 
 void test("MQTT 准入核查非 AMD64 引擎不得继续查询镜像", () => {

@@ -10,10 +10,11 @@ import {
 } from "./docker-mqtt-image-review.mjs";
 
 const LOCAL_IMAGE = "adui-scada-mqtt-lab/broker:local";
+const ACCEPTED_RISK_IMAGE_ID =
+  "sha256:f1aaf11dabef92f8719302e4fedfff6eb85a497ef98740638f87ddf9e2323b42";
 const DIGEST = /^sha256:[0-9a-f]{64}$/u;
 const ENTRYPOINT = ["/bin/sh", "/mosquitto/config/scada-mqtt-start.sh"];
 const BLOCKERS = Object.freeze([
-  "KNOWN_VULNERABILITIES",
   "LOCAL_BUILD_PROVENANCE_UNVERIFIED",
   "SBOM_LICENSE_REVIEW_MISSING",
   "SINGLE_SESSION_APPROVAL_MISSING",
@@ -28,7 +29,7 @@ export function assertAdmissionReviewConfirmation(args, platform = process.platf
   }
 }
 
-/** 当前风险评审未获启动授权。不得以参数、环境变量或其他阶段的通过状态解除拒绝。 */
+/** 已接受镜像风险不等于启动授权。不得以参数、环境变量或其他阶段的通过状态解除拒绝。 */
 export function assertMqttBrokerStartupAdmission() {
   throw new MqttAdmissionError("MQTT Broker 尚未取得独立单次实验启动授权");
 }
@@ -89,6 +90,7 @@ export function reviewLocalMqttBrokerAdmission(run) {
     throw new MqttAdmissionError("MQTT Broker 准入核查本地镜像身份或配置不一致");
   }
   // 2026-12-05 已登记的 22 项是历史扫描发现，不是本次实际扫描或本地镜像无漏洞证明。
+  const riskAccepted = image.Id === ACCEPTED_RISK_IMAGE_ID;
   return Object.freeze({
     status: "ADMISSION_BLOCKED",
     localImageId: image.Id,
@@ -97,7 +99,12 @@ export function reviewLocalMqttBrokerAdmission(run) {
     platform: MQTT_BROKER_PLATFORM,
     registeredRiskCount: 22,
     riskRegisterDate: "2026-12-05",
-    blockingReasons: BLOCKERS,
+    riskAccepted,
+    acceptedRiskCount: riskAccepted ? 22 : 0,
+    riskAcceptanceImageId: ACCEPTED_RISK_IMAGE_ID,
+    blockingReasons: riskAccepted
+      ? BLOCKERS
+      : Object.freeze(["RISK_ACCEPTANCE_IMAGE_MISMATCH", ...BLOCKERS]),
     localIdentityVerified: true,
     buildProvenanceVerified: false,
     sbomLicenseReviewed: false,

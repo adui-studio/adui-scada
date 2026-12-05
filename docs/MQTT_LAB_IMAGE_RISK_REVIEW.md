@@ -3,7 +3,7 @@
 - 日期：2026-12-05
 - 阶段：A9-06b2a 审核机制实测；A9-06b2b 风险待处置；A9-06b2c 真实 ACL 待验收
 - 关联：[ADR-0079](adr/0079-mqtt-readonly-adapter-poc.md)、[工业安全准入](GATEWAY_RELEASE_ADMISSION_REVIEW.md)
-- 结论：现有固定镜像禁止启动；不将实验镜像漏洞清零作为无网络驱动开发前置条件。
+- 结论：当前固定本地实验镜像的 22 项登记风险已由维护者接受；不要求专项修复或重复扫描，实际启动仍须满足独立准入与隔离条件，生产安全门禁不变。
 
 ## 实测证据
 
@@ -66,3 +66,11 @@
 维护者 Windows 从 15790b5e 快进至 08967140 后，实际挂载专项 9/9（324.2909ms），0 失败/取消/跳过；共享配置 11 个 TSConfig 消费端、中文 558 文件、Vite+ 706 个格式文件及 524 个受检文件零警告/Lint/类型错误、Markdown 109 份与 Git 差异检查通过。随后格式化提交 0f99c08cb0e9d109f87c74b6eaaf1d68c313ef8f 已推送且核对远端一致，仅涉及挂载源码及测试两文件。实际 docker:mqtt:lab:mount --confirm-mount-probe 输出 DOCKER_MOUNT_PASS、probeCount=4、roleReadsVerified=6、clientImagesVerified=3、brokerUidSimulated=true、roleIsolationVerified=true、resourcesReclaimed=true、secretsReclaimed=true、brokerStarted=false、startupAdmitted=false，退出码 0。关闭 A9-06d2c2 主机随机凭据及实际 Docker 挂载读取专项；Broker 身份模拟不是实际 Mosquitto 读取、风险准入或协议证据。无需重复前序专项。
 
 下一批独立启动准入首先固定当前待审核的本地 Broker Image ID：复用 Windows 本机 Docker Desktop 连接边界与既有固定官方镜像索引/AMD64 平台摘要，仅执行本机架构和本地 adui-scada-mqtt-lab/broker:local 的 image inspect，核验精确标签、镜像 ID、Linux AMD64、1883:1883、Dockerfile 固定入口、空命令及根文件系统层摘要形状。只输出受控字段，不输出原始 inspect、环境变量、凭据或异常。标签与配置匹配只表示本地身份取证，不能证明基础镜像来源、构建产物可信或当前漏洞数；原 22 项为 2026-12-05 历史风险登记。独立核查成功取证仍输出 ADMISSION_BLOCKED、退出码 2，查询或证据不符退出码 1。固定阻断原因是已登记漏洞、实际构建来源未确认、SBOM/第三方许可证未审阅、单次实验批准未取得、启动门禁关闭。新增无参数固定拒绝函数，供后续真实装配使用，目前不接通实际运行端口，不提供放行或启动入口。维护者继续开发的授权不是风险豁免。若后续使用剩余风险镜像，须按已登记要求完成逐项可达性与缓解、责任人、到期时间及明确单次授权，并绑定实际构建 Image ID、来源摘要及实验范围；否则继续拒绝。当前不要求重复扫描、不改变 Compose、镜像、依赖、锁文件、生产门禁或风险记录。
+
+### 2026-12-05 · Broker 实际身份核查完成与非生产风险接受
+
+维护者 Windows 从 0f99c08c 快进至 776da044，实际准入专项 7/7（119.3562ms），零失败/取消/跳过；共享配置 11 个 TSConfig 消费端、中文 560 文件、Vite+ 708 个格式文件及 526 个受检文件零警告/Lint/类型错误、109 份 Markdown 与 Git 差异检查通过。随后格式化提交 17cb457a1d190adec61b033494151f47f7556387 已推送，远端核对一致。实际 `docker:mqtt:lab:admission --confirm-admission-review` 输出 ADMISSION_BLOCKED，localImageId=sha256:f1aaf11dabef92f8719302e4fedfff6eb85a497ef98740638f87ddf9e2323b42，localIdentityVerified=true、registeredRiskCount=22、buildProvenanceVerified=false、sbomLicenseReviewed=false、scanPerformed=false、brokerStarted=false、startupAdmitted=false，退出码 2 符合原固定拒绝预期。本地身份取证完成，不是来源或启动证明。
+
+维护者（adui-dev）在本次验收后明确决定：“不用修复非生产漏洞，视为已接受风险”。当前 22 项历史登记漏洞（14 HIGH、7 MEDIUM、1 UNSPECIFIED）改为已接受的剩余风险，不删除 CVE 记录、不宣称已修复或不可达、不要求为本次隔离实验专项修复或重复漏洞扫描。为限制授权范围，将接受记录绑定到上述实际本地 Broker Image ID、既有固定官方索引与 Linux AMD64 清单、当前非生产 MQTT 隔离实验阶段；镜像 ID 变化或本阶段结束后不自动继承，不将其扩展至其他镜像、未登记的新漏洞或生产依赖。未指定具体日历到期日，采用实验阶段结束或镜像变化作为范围终止条件。逐项可达性未证实，不据此宣称漏洞不存在。既有 internal 网络、无宿主端口、非 root、只读根文件系统、资源预算、独立临时凭据及回收约束继续生效；正式生产/发布安全门禁和设备写入限制不变。
+
+最小修改既有独立准入核查及其测试：匹配接受记录的 Image ID 时输出 riskAccepted=true、acceptedRiskCount=22、riskAcceptanceImageId，不再列出 KNOWN_VULNERABILITIES；其他合法但不同的 Image ID 输出 riskAccepted=false、acceptedRiskCount=0、RISK_ACCEPTANCE_IMAGE_MISMATCH。实际构建来源、SBOM/第三方许可证、独立单次实验启动授权及实际启动门禁仍未通过；保持 ADMISSION_BLOCKED、退出码 2 与无参数固定启动拒绝。不再就已接受的 22 项要求重复风险审批；实际运行仍须受控单次授权并完成独立安全前提，不把风险接受等同启动许可。本次不运行 Broker、不修改 Compose、镜像、依赖或锁文件。
