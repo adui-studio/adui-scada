@@ -23,7 +23,10 @@ const STAGE_LABELS = new Map([
 
 class MqttStoppedCheckError extends AggregateError {
   constructor(messages) {
-    super(messages.map((message) => new Error(message)), "MQTT Docker 停止态验收未通过");
+    super(
+      messages.map((message) => new Error(message)),
+      "MQTT Docker 停止态验收未通过",
+    );
     this.messages = Object.freeze([...messages]);
   }
 }
