@@ -6656,3 +6656,25 @@ A9-06b2a 先核查 Broker 镜像，不直接启动。保留 Mosquitto 2.1.4-alpi
 新增独立 Windows 主机验收 docker:mqtt:lab:secrets --confirm-secret-probe，使用会话默认受保护随机租约，核验两个 43 字符 base64url 凭据格式与不同值并完成回收。只输出固定 NTFS_SECRET_PASS 汇总，不输出凭据、路径、SID 或原始异常；非 Windows 或缺失/额外确认参数拒绝，不接触 Docker、不启动 Broker、不代表启动准入。实际命令不纳入 ready，新增 test:mqtt:docker:secrets 替身回归纳入 ready 和共享配置。
 
 协作 Linux Node.js 22.16.0 实际恢复基准 NTFS guard 来源、会话及相关测试/依赖并核对远端 Git Blob；本次六份修改或新增 MJS node --check 通过，实际运行会话 12、NTFS 8、随机凭据 6、停止态入口 8 项，共 34/34（178.178056ms），无失败、取消或跳过。覆盖双角色零字节及完整权限门禁先于写入、权限不全/汇总失败/意外非空拒绝、实际随机凭据格式/独立性与回收、未准入不创建凭据及凭据失败不操作 Docker、错误聚合脱敏等。实际 Linux 缺确认参数及传确认参数分别退出 1，stdout 均 0 字节。最终源码及测试 Blob：ntfs 6e6336ce3453a87e105271a3c95818746ccf6f13、ntfs-guard da7e33006664f0343825f749a00ad9f6594e0f14、session 846ba5e4b74af2e80be89befdef0cf3381b01271、session.cases c68048d256693193e9e563009e204894585826cc、secrets 01c9dec0eec814e22471b1c1051c3c2ed081c32e、secrets.cases 84270522aca9826e378b21045c0c69f44474b228，与实际测试字节一致。实际 Windows 新随机凭据租约、正式 pnpm/Vite+、实际 Docker 容器读取仍待验收。本次不修改 Compose、镜像、锁文件或 22 项风险登记，不启动 Broker，不合并 PR #272。
+
+### 2026-12-05 · A9-06d2c2 Windows 随机凭据验收关闭与容器挂载读取候选
+
+维护者在 b83a8877 格式化工作区实际通过会话 12/12、NTFS 8/8、随机凭据 6/6、停止态 8/8，共 34/34；共享配置、中文 556 文件、704 个格式文件、522 个受检文件零警告/Lint/类型错误、109 份 Markdown 与 Git 差异通过。纯格式提交 15790b5e2fe50590fa90064d550499539e9065c5 已推送且远端核对一致。真实 Windows 随机凭据专项输出 NTFS_SECRET_PASS、directoryProtected=true、roleFilesVerified=2、credentialsDistinct=true、secretsReclaimed=true、dockerAccessVerified=false、brokerStarted=false、startupAdmitted=false，退出码 0。主机随机凭据专项关闭，不代表实际容器读取或启动许可。
+
+协作 Linux Node 22.16.0 对恢复的最终两份候选 MJS 实际 node --check 通过，node --test scripts/docker-mqtt-lab-mount.cases.mjs 9/9（238.731491ms），0 失败/取消/跳过；八项 Docker 调用替身及一项真实 Node 子进程文件读取，后者仅替换固定路径为本次临时目录，验证格式/摘要与跨角色拒绝，不是真实 Docker 或 UID 验收。Linux 传确认及缺少确认均实际退出 1。主程序 Blob 8adb900166ed73828ed9f59b9263ad8bd93f1efa，测试 Blob fdcb37e7e7eb89d21499bf822dcd9dbf2a3968a4，与本地实测字节一致。缺少固定 pnpm/Vite+ 和 Docker，正式共享配置/中文/文档检查、Windows 实际容器挂载及启动准入仍待验收。PR #272 保持 Draft，不合并。
+
+```powershell
+git pull --ff-only
+if ($LASTEXITCODE -ne 0) { throw "同步 MQTT 容器挂载候选失败" }
+pnpm run test:mqtt:docker:mount &&
+pnpm run config:check &&
+pnpm run messages:check &&
+vp check --fix &&
+vp check &&
+pnpm run docs:check &&
+git diff --check
+if ($LASTEXITCODE -ne 0) { throw "MQTT 容器挂载增量验收失败" }
+git status --short
+```
+
+确认 9/9 和 Vite+ 零警告错误后，单独执行 `pnpm run docker:mqtt:lab:mount --confirm-mount-probe`。预期 DOCKER_MOUNT_PASS、probeCount=4、roleReadsVerified=6、clientImagesVerified=3、brokerUidSimulated=true、roleIsolationVerified=true、resourcesReclaimed=true、secretsReclaimed=true、brokerStarted=false、startupAdmitted=false，退出码 0。失败不得扩大 ACL、强制删除未知资源或自动重试。无需重建镜像、重复扫描或重跑已通过的 NTFS 实机专项。

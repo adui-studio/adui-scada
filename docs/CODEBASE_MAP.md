@@ -2493,3 +2493,9 @@ A9-06b1 已由维护者 Windows 复验关闭：模拟帧 4/4、发布生命周�
 - `scripts/docker-mqtt-lab-ntfs-guard.mjs`：提取已验收的固定 Windows ACL 保护器，不包含 CLI 或 Docker 调用；原 ntfs 入口兼容导出。
 - `scripts/docker-mqtt-lab-session.mjs`：Windows 默认随机凭据强制权限 guard，双空文件完整权限核验后才写入；先关闭句柄再回收；测试工厂注入不得进入真实 Docker 装配。
 - `scripts/docker-mqtt-lab-secrets.mjs`：独立 Windows 随机凭据显式验收，仅格式、角色独立性和回收汇总；`scripts/docker-mqtt-lab-secrets.cases.mjs`：6 项回归，纳入 ready。
+
+### 2026-12-05 · A9-06d2c2 Windows 随机凭据验收关闭与容器挂载读取候选
+
+- `scripts/docker-mqtt-lab-mount.mjs`：独立本机 Windows 容器挂载读取探针；四角色、六份文件读取、固定客户端镜像 ID、无网络、隔离核验、精确回收，不运行 Broker。
+- `scripts/docker-mqtt-lab-mount.cases.mjs`：9 项 Node 回归，含实际文件读取子进程；`test:mqtt:docker:mount` 纳入 ready。
+- `docker:mqtt:lab:mount`：独立真实 Docker 入口，必须显式确认，不纳入 ready。

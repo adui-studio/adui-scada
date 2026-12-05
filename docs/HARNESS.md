@@ -6538,3 +6538,23 @@ git diff --check
 ```
 
 预期会话 12/12、NTFS 8/8、随机凭据 6/6、停止态入口 8/8、零警告错误。通过后单独运行 `pnpm run docker:mqtt:lab:secrets --confirm-secret-probe`。仅在 NTFS_SECRET_PASS、directoryProtected=true、roleFilesVerified=2、credentialsDistinct=true、secretsReclaimed=true、dockerAccessVerified=false、brokerStarted=false、startupAdmitted=false 且退出码 0 时通过本机随机凭据专项。若失败保留脱敏诊断，不放宽 ACL、不启动 Broker。容器实际读取及单次风险准入仍须独立完成。
+
+### 2026-12-05 · A9-06d2c2 Windows 随机凭据验收关闭与容器挂载读取候选
+
+常规 ready 仅纳入 `test:mqtt:docker:mount`，不启动 Docker；真实入口独立显式执行。
+
+```powershell
+git pull --ff-only
+if ($LASTEXITCODE -ne 0) { throw "同步 MQTT 容器挂载候选失败" }
+pnpm run test:mqtt:docker:mount &&
+pnpm run config:check &&
+pnpm run messages:check &&
+vp check --fix &&
+vp check &&
+pnpm run docs:check &&
+git diff --check
+if ($LASTEXITCODE -ne 0) { throw "MQTT 容器挂载增量验收失败" }
+git status --short
+```
+
+确认 9/9 和 Vite+ 零警告错误后，单独执行 `pnpm run docker:mqtt:lab:mount --confirm-mount-probe`。预期 DOCKER_MOUNT_PASS、probeCount=4、roleReadsVerified=6、clientImagesVerified=3、brokerUidSimulated=true、roleIsolationVerified=true、resourcesReclaimed=true、secretsReclaimed=true、brokerStarted=false、startupAdmitted=false，退出码 0。失败不得扩大 ACL、强制删除未知资源或自动重试。无需重建镜像、重复扫描或重跑已通过的 NTFS 实机专项。
