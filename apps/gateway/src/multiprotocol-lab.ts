@@ -55,7 +55,8 @@ function checkPolledSamples(
     if (
       (sample.quality !== "GOOD" && sample.quality !== "UNCERTAIN" && sample.quality !== "BAD") ||
       (sample.quality === "BAD" && sample.value !== null)
-    ) invalidEvidence();
+    )
+      invalidEvidence();
     if (sourceId === "opcua") {
       if (sample.quality === "BAD") {
         if (sample.sourceTimestamp !== null) invalidEvidence();
@@ -66,17 +67,25 @@ function checkPolledSamples(
           !Number.isFinite(timestamp) ||
           new Date(timestamp).toISOString() !== sample.sourceTimestamp ||
           timestamp <= (times.get(sample.tagId) ?? -Infinity)
-        ) invalidEvidence();
+        )
+          invalidEvidence();
         times.set(sample.tagId, timestamp);
       }
-      if (index === 0 && sample.quality !== "BAD" &&
-          (typeof sample.value !== "number" || !Number.isFinite(sample.value))) invalidEvidence();
-      if (index === 1 && (sample.quality !== "GOOD" || typeof sample.value !== "boolean")) invalidEvidence();
-      if (index === 2 && (sample.quality !== "GOOD" || typeof sample.value !== "string")) invalidEvidence();
+      if (
+        index === 0 &&
+        sample.quality !== "BAD" &&
+        (typeof sample.value !== "number" || !Number.isFinite(sample.value))
+      )
+        invalidEvidence();
+      if (index === 1 && (sample.quality !== "GOOD" || typeof sample.value !== "boolean"))
+        invalidEvidence();
+      if (index === 2 && (sample.quality !== "GOOD" || typeof sample.value !== "string"))
+        invalidEvidence();
       if (index === 3 && sample.quality !== "BAD") invalidEvidence();
     } else {
       if (sample.sourceTimestamp !== null) invalidEvidence();
-      if (index < 2 && (sample.quality !== "GOOD" || typeof sample.value !== "boolean")) invalidEvidence();
+      if (index < 2 && (sample.quality !== "GOOD" || typeof sample.value !== "boolean"))
+        invalidEvidence();
       if (index === 2 && sample.quality !== "BAD" && !inRange(sample.value)) invalidEvidence();
       if (index === 3 && (sample.quality !== "GOOD" || !inRange(sample.value))) invalidEvidence();
     }
@@ -107,50 +116,67 @@ export function createMultiprotocolLab(
     times: new Map<string, number>(),
     failed: false,
   }));
-  const sources: readonly GatewayAcquisitionSource[] = Object.freeze(states.map((state) => {
-    const { sourceId } = state;
-    const mappedTagIds = TAG_IDS[sourceId];
-    const catalog = catalogs[sourceId];
-    const actualTagIds = catalog.snapshot().map((tag) => tag.tagId);
-    if (actualTagIds.length !== mappedTagIds.length ||
-        mappedTagIds.some((tagId, index) => actualTagIds[index] !== tagId)) invalidEvidence();
-    const source: GatewayAcquisitionSource = {
-      sourceId,
-      catalog,
-      mappedTagIds: Object.freeze([...mappedTagIds]),
-      schedule: sourceId === "mqtt" ? mqttSchedule : pollSchedule,
-      createDriver: () => createDriver(sourceId),
-      emit: (batch, signal) => {
-        try {
-          const next = state.records.length + 1;
-          if (finished || state.failed || signal.aborted || next > BATCH_COUNT ||
+  const sources: readonly GatewayAcquisitionSource[] = Object.freeze(
+    states.map((state) => {
+      const { sourceId } = state;
+      const mappedTagIds = TAG_IDS[sourceId];
+      const catalog = catalogs[sourceId];
+      const actualTagIds = catalog.snapshot().map((tag) => tag.tagId);
+      if (
+        actualTagIds.length !== mappedTagIds.length ||
+        mappedTagIds.some((tagId, index) => actualTagIds[index] !== tagId)
+      )
+        invalidEvidence();
+      const source: GatewayAcquisitionSource = {
+        sourceId,
+        catalog,
+        mappedTagIds: Object.freeze([...mappedTagIds]),
+        schedule: sourceId === "mqtt" ? mqttSchedule : pollSchedule,
+        createDriver: () => createDriver(sourceId),
+        emit: (batch, signal) => {
+          try {
+            const next = state.records.length + 1;
+            if (
+              finished ||
+              state.failed ||
+              signal.aborted ||
+              next > BATCH_COUNT ||
               batch.contractVersion !== 1 ||
               !batch.sessionId.startsWith(sourceId + "-") ||
               !SESSION_SUFFIX.test(batch.sessionId.slice(sourceId.length + 1)) ||
               (state.sessionId !== null && batch.sessionId !== state.sessionId) ||
-              batch.batchSequence !== next || batch.kind !== (next === 1 ? "snapshot" : "delta") ||
+              batch.batchSequence !== next ||
+              batch.kind !== (next === 1 ? "snapshot" : "delta") ||
               batch.samples.length !== mappedTagIds.length ||
-              mappedTagIds.some((tagId, index) => batch.samples[index]?.tagId !== tagId)) invalidEvidence();
-          if (sourceId === "mqtt") mqttEvidence.accept(batch);
-          else checkPolledSamples(sourceId, batch, state.times);
-          const level = batch.samples[sourceId === "opcua" ? 0 : 2]!;
-          const line = encodeRecord({ mode: "SIMULATION", transport: TRANSPORTS[sourceId], batch });
-          state.records.push(line);
-          state.sessionId = batch.sessionId;
-          state.qualities.add(level.quality);
-        } catch {
-          state.failed = true;
-          invalidEvidence();
-        }
-      },
-    };
-    return Object.freeze(source);
-  }));
+              mappedTagIds.some((tagId, index) => batch.samples[index]?.tagId !== tagId)
+            )
+              invalidEvidence();
+            if (sourceId === "mqtt") mqttEvidence.accept(batch);
+            else checkPolledSamples(sourceId, batch, state.times);
+            const level = batch.samples[sourceId === "opcua" ? 0 : 2]!;
+            const line = encodeRecord({
+              mode: "SIMULATION",
+              transport: TRANSPORTS[sourceId],
+              batch,
+            });
+            state.records.push(line);
+            state.sessionId = batch.sessionId;
+            state.qualities.add(level.quality);
+          } catch {
+            state.failed = true;
+            invalidEvidence();
+          }
+        },
+      };
+      return Object.freeze(source);
+    }),
+  );
 
   function finish(results: readonly GatewayAcquisitionHostResult[], interrupted: boolean) {
     if (finished) throw new Error("三协议实验不得重复完成");
     finished = true;
-    const validResults = results.length === states.length &&
+    const validResults =
+      results.length === states.length &&
       states.every((state, index) => results[index]?.sourceId === state.sourceId);
     const records: string[] = [];
     const summaries = states.map((state, index) => {
@@ -158,24 +184,42 @@ export function createMultiprotocolLab(
       const readCount = state.records.length;
       const levelQualities = REQUIRED_QUALITIES.filter((quality) => state.qualities.has(quality));
       const sampleCount = readCount * TAG_IDS[state.sourceId].length;
-      const mqttVerification = state.sourceId === "mqtt" ? mqttEvidence.finish(result, interrupted) : null;
-      const passed = !interrupted && !state.failed && validResults &&
-        readCount === BATCH_COUNT && levelQualities.length === REQUIRED_QUALITIES.length &&
-        result?.code === "COMPLETED" && result.cleanup === "CLOSED" &&
-        result.quarantined === false && result.deliveredBatches === readCount && result.retries === 0 &&
+      const mqttVerification =
+        state.sourceId === "mqtt" ? mqttEvidence.finish(result, interrupted) : null;
+      const passed =
+        !interrupted &&
+        !state.failed &&
+        validResults &&
+        readCount === BATCH_COUNT &&
+        levelQualities.length === REQUIRED_QUALITIES.length &&
+        result?.code === "COMPLETED" &&
+        result.cleanup === "CLOSED" &&
+        result.quarantined === false &&
+        result.deliveredBatches === readCount &&
+        result.retries === 0 &&
         (mqttVerification === null || mqttVerification.status === "PASS");
       const status = passed ? "PASS" : "FAILED";
       if (passed) {
-        records.push(...state.records, encodeRecord({
-          mode: "SIMULATION",
-          transport: TRANSPORTS[state.sourceId],
-          verification: mqttVerification ?? { status, readCount, sampleCount, levelQualities },
-        }));
+        records.push(
+          ...state.records,
+          encodeRecord({
+            mode: "SIMULATION",
+            transport: TRANSPORTS[state.sourceId],
+            verification: mqttVerification ?? { status, readCount, sampleCount, levelQualities },
+          }),
+        );
       }
-      return Object.freeze({ sourceId: state.sourceId, status, readCount, sampleCount,
-        levelQualities: Object.freeze(levelQualities), runCode: result?.code ?? null,
-        cleanup: result?.cleanup ?? null, quarantined: result?.quarantined ?? null,
-        retries: result?.retries ?? null });
+      return Object.freeze({
+        sourceId: state.sourceId,
+        status,
+        readCount,
+        sampleCount,
+        levelQualities: Object.freeze(levelQualities),
+        runCode: result?.code ?? null,
+        cleanup: result?.cleanup ?? null,
+        quarantined: result?.quarantined ?? null,
+        retries: result?.retries ?? null,
+      });
     });
     const passed = summaries.every((summary) => summary.status === "PASS");
     return Object.freeze({

@@ -35,19 +35,26 @@ process.once("SIGTERM", stop);
 
 try {
   // 仅供后续受控 Docker 联合编排调用；显式参数不是网络隔离或启动授权证明。
-  if (process.platform !== "linux" || process.argv.length !== 3 ||
-      process.argv[2] !== "--confirm-multiprotocol-lab") {
+  if (
+    process.platform !== "linux" ||
+    process.argv.length !== 3 ||
+    process.argv[2] !== "--confirm-multiprotocol-lab"
+  ) {
     throw new Error("三协议实验 Gateway 仅接受固定 Linux 实验入口");
   }
   const password = await readFile("/run/secrets/scada_mqtt_gateway_password", "utf8");
   if (!/^[A-Za-z0-9_-]{43}$/u.test(password)) throw new Error("三协议实验 MQTT 凭据无效");
-  const lab = createMultiprotocolLab({
-    opcua: createSyntheticGatewayCatalog(),
-    modbus: createModbusLabCatalog(),
-    mqtt: createMqttLabCatalog(),
-  }, (sourceId) => sourceId === "mqtt"
-    ? createGatewayAdapter({ protocol: sourceId, profile: "docker" }, password)
-    : createGatewayAdapter({ protocol: sourceId, profile: "docker" }));
+  const lab = createMultiprotocolLab(
+    {
+      opcua: createSyntheticGatewayCatalog(),
+      modbus: createModbusLabCatalog(),
+      mqtt: createMqttLabCatalog(),
+    },
+    (sourceId) =>
+      sourceId === "mqtt"
+        ? createGatewayAdapter({ protocol: sourceId, profile: "docker" }, password)
+        : createGatewayAdapter({ protocol: sourceId, profile: "docker" }),
+  );
   host = new GatewayAcquisitionHost(lab.sources, 3);
   if (interrupted) host.stop();
   const results = await host.run();
@@ -59,7 +66,9 @@ try {
   for (const line of records) await writeRecord(line);
   // 输出期间的取消也不得报告成功。
   if (interrupted) throw new Error("三协议实验输出已取消");
-  await writeRecord(JSON.stringify({ mode: "SIMULATION", transport: "MULTIPROTOCOL", verification }));
+  await writeRecord(
+    JSON.stringify({ mode: "SIMULATION", transport: "MULTIPROTOCOL", verification }),
+  );
   if (verification.status !== "PASS" || interrupted) process.exitCode = 1;
 } catch {
   process.stderr.write("三协议实验 Gateway 未通过。\n");
