@@ -305,3 +305,18 @@ void test("MQTT Docker 删除未确认、归属漂移与命令超时不得报告
   h.options.fail = true;
   assert.throws(h.runtime.verifyPrepared, /^Error: MQTT Docker 命令未确认完成$/u);
 });
+
+void test("MQTT Docker 资源枚举顺序变化不影响核验且拒绝同数量身份漂移", () => {
+  const f = fixture();
+  const entries = [...f.containers].toReversed();
+  f.containers.clear();
+  for (const [id, value] of entries) f.containers.set(id, value);
+  assert.deepEqual(f.runtime.verifyPrepared(), { verified: true, runningServices: [] });
+  f.setState("mqtt-broker", "running");
+  assert.deepEqual(f.runtime.runningServices(), ["mqtt-broker"]);
+  const id = f.get("gateway").Id;
+  f.containers.delete(id);
+  f.containers.set(unknown, { Id: unknown });
+  assert.throws(f.runtime.verifyPrepared, /准备资源集合不一致/u);
+  assert.throws(f.runtime.runningServices, /运行资源集合不一致/u);
+});

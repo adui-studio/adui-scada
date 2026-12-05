@@ -2053,3 +2053,12 @@
 - **现象**：维护者 Windows 在 d96b7e6e 基础上通过会话 10/10、外部日志 9/9、共享配置、中文 545 文件、Markdown 109 份及 Git 差异；Vite+ 511 个受检文件 0 错误、1 条 typescript(no-base-to-string) 警告，随后格式化提交 c9afcb35 已推送。E-220 待零警告复验，不关闭会话质量门禁。
 - **根因与修正**：测试数组的异构元组解构可能使 stage 被推断为对象或字符串联合类型；直接与诊断前缀拼接触发 no-base-to-string（同 E-052/E-109）。在进入断言前显式 `assert.ok(typeof stage === "string")` 收窄并验证类型，保留所有已有负向断言；不调用 String(object)、不关闭规则。
 - **验证与边界**：维护者旧会话测试 10/10；本次类型收窄修改尚未获得 Windows Vite+ 或会话回归实测，E-220 保持待复验。新增运行时替身测试证据独立记录于 VALIDATION。
+
+> 2026-12-05 · E-220 Windows 复验关闭：维护者从 c9afcb35 快进至 89a0d36b，实际会话 11/11（133.2547ms），Vite+ 两轮均不再报告 no-base-to-string，仅剩 E-221 的四条排序比较器警告；E-220 关闭，整体零警告门禁仍未通过。随后维护者格式化提交 a04818299c9d1c5789fbe2adca7f606043fab6e9 已推送，远端 PR #272 核对一致。
+
+### E-221 · MQTT Docker 资源 ID 集合排序遗漏显式比较器（PR #272，待 Windows 复验）
+
+- **现象**：维护者在 89a0d36b 对应工作区实际执行 vp check --fix 及 vp check，699 个文件格式正确、517 个受检文件零错误但四条 typescript(require-array-sort-compare) 警告。全部位于 scripts/docker-mqtt-lab-runtime.mjs 的 verifyPrepared 与 runningServices 中（格式化后 274、275、395 两处）。最终脚本链退出成功和格式化提交说明不能代替零警告。
+- **根因与最小修复**：已验证的字符串 ID 数组调用无参 sort，未遵守显式比较器约束。新增按 UTF-16 码元比较的 compareStringCodeUnits（与现有 OPC UA 实验比较方式一致），本模块六处字符串排序全部显式传入比较器，保持原默认字典序。既有 ID 格式、唯一性、集合深比较、角色白名单、隔离与回收门禁不变，不使用 localeCompare 或关闭 Lint 规则。
+- **防复发**：资源清单排序显式使用确定性比较器；比较前保留元素类型与格式校验；同时验证列表顺序变化仍通过、同数量陌生 ID 替换仍拒绝。读取正式 vp check 的警告数而非仅检查退出码。
+- **局部实测**：协作容器 Node.js 22.16.0，恢复维护者格式化基准源码 Blob 5285de7ac70c14c2f8489eee75c9a3479214795d 与测试 Blob 68e1b105a2735576675f07493b3d5f42ca918ec4，与远端完全一致，旧测试 12/12。修复后两份 MJS node --check 通过，实际运行 node --test scripts/docker-mqtt-lab-runtime.cases.mjs 13/13（70.358691ms），0 失败、取消、跳过；新测试覆盖逆序资源枚举、正常运行角色核验及相同数量身份漂移拒绝。最终源码 Blob 47970d78754ae0279483f75857ea9ee6379df83c、测试 Blob 2273a0c97f95a1d0999902742d70761fae6b5a53 与本地实测一致。协作环境没有固定 pnpm/Vite+ 或 Docker，正式 Windows 零警告复验及实际停止态验收尚未执行，不关闭 E-221，不启动 Broker，不合并 PR。

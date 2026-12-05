@@ -17,6 +17,13 @@ function requireEvidence(condition, message) {
   if (!condition) throw new Error("MQTT Docker " + message);
 }
 
+/** 按 UTF-16 码元比较字符串，保持原默认字典序。 */
+function compareStringCodeUnits(left, right) {
+  if (left < right) return -1;
+  if (left > right) return 1;
+  return 0;
+}
+
 function empty(value) {
   return value == null || isDeepStrictEqual(value, []) || isDeepStrictEqual(value, {});
 }
@@ -60,7 +67,10 @@ export function createMqttDockerRuntime(run, ownership) {
   requireEvidence(typeof project === "string" && PROJECT.test(project), "会话项目身份无效");
   requireEvidence(typeof networkId === "string" && ID.test(networkId), "网络身份无效");
   requireEvidence(
-    isDeepStrictEqual(Object.keys(containers).sort(), [...SERVICES].sort()),
+    isDeepStrictEqual(
+      Object.keys(containers).sort(compareStringCodeUnits),
+      [...SERVICES].sort(compareStringCodeUnits),
+    ),
     "容器身份集合无效",
   );
   const owned = new Map();
@@ -271,8 +281,8 @@ export function createMqttDockerRuntime(run, ownership) {
     const snapshot = inventory();
     requireEvidence(
       isDeepStrictEqual(
-        [...snapshot.containers].sort(),
-        [...owned.values()].map((entry) => entry.id).sort(),
+        [...snapshot.containers].sort(compareStringCodeUnits),
+        [...owned.values()].map((entry) => entry.id).sort(compareStringCodeUnits),
       ) &&
         isDeepStrictEqual(snapshot.networks, [networkId]) &&
         snapshot.volumes.length === 0,
@@ -392,7 +402,10 @@ export function createMqttDockerRuntime(run, ownership) {
       .filter(([service]) => !retired.has(service))
       .map(([, entry]) => entry.id);
     requireEvidence(
-      isDeepStrictEqual([...snapshot.containers].sort(), expectedIds.sort()) &&
+      isDeepStrictEqual(
+        [...snapshot.containers].sort(compareStringCodeUnits),
+        expectedIds.sort(compareStringCodeUnits),
+      ) &&
         isDeepStrictEqual(snapshot.networks, [networkId]) &&
         snapshot.volumes.length === 0,
       "运行资源集合不一致",
