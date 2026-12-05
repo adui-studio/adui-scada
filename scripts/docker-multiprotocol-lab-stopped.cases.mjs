@@ -4,6 +4,9 @@ import { ACCEPTED_RISK_IMAGE_ID, MQTT_BROKER_ENTRYPOINT } from "./docker-mqtt-la
 import { test } from "node:test";
 import {
   assertMultiprotocolAclConfirmation,
+  assertMultiprotocolAcquisitionConfirmation,
+  runMultiprotocolAcquisitionCheck,
+  validateMultiprotocolAcquisitionConfig,
   assertMultiprotocolStoppedConfirmation,
   runMultiprotocolAclCheck,
   validateMultiprotocolAclConfig,
@@ -11,6 +14,7 @@ import {
   validateMultiprotocolStoppedConfig,
 } from "./docker-multiprotocol-lab-stopped.mjs";
 import { validateMultiprotocolPreflightConfig } from "./docker-multiprotocol-lab-preflight.mjs";
+import { createMultiprotocolEvidenceRecords, serializeMultiprotocolEvidence } from "./docker-multiprotocol-evidence-fixture.mjs";
 
 const project = "adui-scada-multiprotocol-lab";
 const publisher = "scada_mqtt_publisher_password";
@@ -140,6 +144,20 @@ const aclOverride = {
     "acl-probe": { entrypoint: aclEntry, command: aclCommand },
   },
 };
+const gatewayContainerId = "6".repeat(64);
+const publisherContainerId = "5".repeat(64);
+const opcuaContainerId = "1".repeat(64);
+const modbusContainerId = "2".repeat(64);
+const acquisitionIds = [opcuaContainerId, modbusContainerId, publisherContainerId, gatewayContainerId];
+const sessionOverride = {
+  services: {
+    ...aclOverride.services,
+    "opcua-simulator": { entrypoint: aclEntry, command: ["node", "apps/opcua-simulator/src/server-main.mjs"] },
+    "modbus-simulator": { entrypoint: aclEntry, command: ["node", "apps/modbus-simulator/src/server-main.mjs"] },
+    "mqtt-publisher": { entrypoint: aclEntry, command: ["node", "apps/mqtt-simulator/src/publisher-main.mjs"] },
+    gateway: { entrypoint: aclEntry, command: ["node", "apps/gateway/src/multiprotocol-lab-main.ts", "--confirm-multiprotocol-lab"] },
+  },
+};
 const admission = {
   riskAccepted: true,
   localIdentityVerified: true,
@@ -189,10 +207,10 @@ function stoppedModel(name) {
   return model;
 }
 
-function aclModel(name) {
+function aclModel(name, override = aclOverride) {
   const model = stoppedModel(name);
-  for (const [role, override] of Object.entries(aclOverride.services)) {
-    Object.assign(model.services[role], override);
+  for (const [role, entry] of Object.entries(override.services)) {
+    Object.assign(model.services[role], structuredClone(entry));
   }
   return model;
 }
@@ -205,13 +223,14 @@ function fixture(options = {}) {
   const envPaths = [];
   const evidencePaths = [];
   const expectedImages = options.acl ? admittedImages : images;
+  const expectedOverride = options.session ? sessionOverride : aclOverride;
   let leaseReleased = 0;
   let name;
   const networkIds = Object.fromEntries(
     networks.map((network, index) => [network, ["a", "b", "c"][index].repeat(64)]),
   );
   const buildResources = () => {
-    const model = options.acl ? aclModel(name) : fixtureModel();
+    const model = options.acl ? aclModel(name, expectedOverride) : fixtureModel();
     for (const network of networks) {
       const id = networkIds[network];
       networkObjects.set(id, {
@@ -304,12 +323,12 @@ function fixture(options = {}) {
       envPaths.push(path);
       if (options.acl) {
         const file = args[args.lastIndexOf("--file") + 1];
-        assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), aclOverride);
+        assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), expectedOverride);
         evidencePaths.push(file);
       }
       if (args.includes("config")) {
         assert.equal(timeout, 30000);
-        const model = options.acl ? aclModel(name) : stoppedModel(name);
+        const model = options.acl ? aclModel(name, expectedOverride) : stoppedModel(name);
         options.config?.(model);
         return success(JSON.stringify(model));
       }
@@ -325,7 +344,7 @@ function fixture(options = {}) {
       return options.partial ? { status: 1, stdout: "不应输出的创建异常" } : success();
     }
     const [kind, action, id] = args;
-    assert.equal(timeout, action === "wait" ? 60000 : 30000);
+    assert.equal(timeout, action === "wait" ? (id === gatewayContainerId ? 180000 : 60000) : 30000);
     const store = kind === "container" ? containers : networkObjects;
     if (action === "ls") {
       const filter = args.at(-1);
@@ -339,7 +358,7 @@ function fixture(options = {}) {
     if (action === "inspect") {
       if (kind === "image") {
         const role = Object.keys(expectedImages).find((key) => expectedImages[key] === id);
-        const override = options.acl ? aclOverride.services[role] : undefined;
+        const override = options.acl ? expectedOverride.services[role] : undefined;
         return success(
           JSON.stringify([
             {
@@ -382,15 +401,24 @@ function fixture(options = {}) {
       }
       if (action === "start") {
         assert.ok(
-          [brokerContainerId, probeContainerId].includes(id),
-          "只有 Broker 和 ACL 探针允许启动",
+          [brokerContainerId, probeContainerId, ...(options.session ? acquisitionIds : [])].includes(id),
+          "仅允许当前会话的固定角色启动",
         );
         const value = containers.get(id);
         assert.equal(value.State.Status, "created");
         value.State.Status = "running";
         value.State.Running = true;
-        value.NetworkSettings.Networks[name + "_mqtt-lab"].NetworkID = brokerNetworkId;
-        networkObjects.get(brokerNetworkId).Containers[id] = {};
+        if (acquisitionIds.includes(id)) assert.ok(!containers.has(probeContainerId), "必须先移除 ACL 探针");
+        for (const [network, networkId] of Object.entries(networkIds)) {
+          const endpoint = value.NetworkSettings.Networks[name + "_" + network];
+          if (endpoint) {
+            endpoint.NetworkID = networkId;
+            networkObjects.get(networkId).Containers[id] = {};
+          }
+        }
+        if (options.gatewayNetworkDrift && id === gatewayContainerId) {
+          delete networkObjects.get(brokerNetworkId).Containers[id];
+        }
         if (options.drift && id === brokerContainerId) {
           networkObjects.get("a".repeat(64)).Containers[id] = {};
         }
@@ -406,6 +434,21 @@ function fixture(options = {}) {
         return options.failStart === id ? { status: 1, stdout: "不应输出的启动异常" } : success();
       }
       if (action === "exec") {
+        if (options.session && args[4] === gatewayContainerId) {
+          assert.deepEqual(args, ["container", "exec", "--user", "1000:1000", gatewayContainerId,
+            "cat", "/proc/sys/net/ipv4/ip_forward", "/proc/sys/net/ipv6/conf/all/forwarding"]);
+          assert.equal(containers.get(gatewayContainerId).State.Running, true);
+          return success(options.forwarding ?? "0\n0\n");
+        }
+        if (options.session && [opcuaContainerId, modbusContainerId].includes(args[4])) {
+          assert.deepEqual(args.slice(0, 4), ["container", "exec", "--user", "1000:1000"]);
+          assert.deepEqual(args.slice(5, 7), ["node", "-e"]);
+          assert.match(args[7], /\/proc\/net\/tcp/u);
+          assert.equal(args[8], args[4] === opcuaContainerId ? "12E8" : "05DE");
+          assert.equal(args.length, 9);
+          assert.equal(containers.get(args[4]).State.Running, true);
+          return options.simulatorNotReady === args[4] ? { status: 1, stdout: "" } : success();
+        }
         assert.deepEqual(args.slice(0, 7), [
           "container",
           "exec",
@@ -424,8 +467,8 @@ function fixture(options = {}) {
         const target = action === "wait" ? id : args.at(-1);
         assert.ok(
           action === "wait"
-            ? target === probeContainerId
-            : [brokerContainerId, probeContainerId].includes(target),
+            ? [probeContainerId, ...(options.session ? [gatewayContainerId] : [])].includes(target)
+            : [brokerContainerId, probeContainerId, ...(options.session ? acquisitionIds : [])].includes(target),
         );
         if (action === "stop")
           assert.deepEqual(args.slice(0, 4), ["container", "stop", "--time", "10"]);
@@ -436,13 +479,19 @@ function fixture(options = {}) {
           Status: "exited",
           Running: false,
           OOMKilled: false,
-          ExitCode: target === brokerContainerId ? (options.brokerExitCode ?? 0) : 0,
+          ExitCode: target === brokerContainerId ? (options.brokerExitCode ?? 0) : target === publisherContainerId ? (options.publisherExitCode ?? 0) : 0,
         };
-        delete networkObjects.get(brokerNetworkId).Containers[target];
+        for (const network of networkObjects.values()) delete network.Containers[target];
         if (target === brokerContainerId && options.brokerGone) containers.delete(target);
-        return success(action === "wait" ? (options.exitMismatch ? "1\n" : "0\n") : "");
+        return success(action === "wait" ? (options.exitMismatch || (target === gatewayContainerId && options.gatewayExitMismatch) ? "1\n" : "0\n") : "");
       }
       if (action === "logs") {
+        if (options.session && id === gatewayContainerId) {
+          assert.equal(containers.get(id).State.Status, "exited");
+          const records = createMultiprotocolEvidenceRecords();
+          if (options.invalidJoint) records.pop();
+          return success(serializeMultiprotocolEvidence(records));
+        }
         assert.equal(id, probeContainerId);
         assert.equal(containers.get(id).State.Status, "exited");
         return success(
@@ -815,6 +864,85 @@ void test("联合 ACL 不能以 Broker 消失或异常退出代替正常退出�
   for (const options of [{ brokerExitCode: 137 }, { brokerGone: true }]) {
     const f = fixture({ acl: true, ...options });
     assert.throws(() => runMultiprotocolAclCheck(f.run, f.deps), /Broker 正常退出/u);
+    assertReclaimed(f);
+  }
+});
+
+void test("真实联合采集独立确认及固定六角色模型不能用于 ACL 或停止态入口", () => {
+  assert.doesNotThrow(() => assertMultiprotocolAcquisitionConfirmation(["--confirm-multiprotocol-session"], "win32"));
+  assert.throws(() => assertMultiprotocolAcquisitionConfirmation(["--confirm-multiprotocol-session"], "linux"), /显式确认/u);
+  for (const args of [[], ["--confirm-multiprotocol-acl"], ["--confirm-multiprotocol-session", "--run"]]) {
+    assert.throws(() => assertMultiprotocolAcquisitionConfirmation(args, "win32"), /显式确认/u);
+  }
+  const model = aclModel(fixedProject, sessionOverride);
+  const validate = (candidate) => validateMultiprotocolAcquisitionConfig(JSON.stringify(candidate), fixedProject, files, validateMultiprotocolPreflightConfig);
+  assert.doesNotThrow(() => validate(model));
+  assert.throws(() => validateMultiprotocolAclConfig(JSON.stringify(model), fixedProject, files, validateMultiprotocolPreflightConfig));
+  assert.throws(() => validateMultiprotocolStoppedConfig(JSON.stringify(model), fixedProject, files, validateMultiprotocolPreflightConfig));
+  for (const mutate of [
+    (value) => { value.services.gateway.command.pop(); },
+    (value) => { value.services["mqtt-publisher"].entrypoint = ["sh"]; },
+    (value) => { value.services["opcua-simulator"].networks["mqtt-lab"] = null; },
+  ]) {
+    const candidate = aclModel(fixedProject, sessionOverride);
+    mutate(candidate);
+    assert.throws(() => validate(candidate), /三协议联合/u);
+  }
+});
+
+void test("真实联合采集在同一 ACL 会话内完成六角色顺序、转发及全部采集证据", () => {
+  const f = fixture({ acl: true, session: true });
+  const result = runMultiprotocolAcquisitionCheck(f.run, f.deps);
+  assert.equal(result.status, "MULTIPROTOCOL_SESSION_PASS");
+  assert.equal(result.aclVerified, true);
+  assert.equal(result.acquisitionStarted, true);
+  assert.equal(result.gatewayStarted, true);
+  assert.equal(result.runningGatewayForwardingVerified, true);
+  assert.equal(result.runningNetworkMembershipVerified, true);
+  assert.equal(result.acquisitionEvidence.readCount, 54);
+  assert.equal(result.acquisitionEvidence.sampleCount, 216);
+  assert.equal(result.acquisitionEvidence.tagCount, 12);
+  assert.equal(result.acquisitionEvidence.sessionCount, 3);
+  assert.equal(result.gatewayExitCode, 0);
+  assert.deepEqual(result.simulatorExitCodes, { opcua: 0, modbus: 0, mqttPublisher: 0 });
+  assert.equal(result.brokerExitCode, 0);
+  assert.deepEqual(f.calls.filter((args) => args[1] === "start").map((args) => args[2]),
+    [brokerContainerId, probeContainerId, ...acquisitionIds]);
+  assert.deepEqual(f.calls.filter((args) => args[1] === "stop").map((args) => args.at(-1)),
+    [publisherContainerId, modbusContainerId, opcuaContainerId, brokerContainerId]);
+  assert.equal(f.calls.filter((args) => args[1] === "exec" && args[4] === gatewayContainerId).length, 1);
+  assertReclaimed(f);
+});
+
+void test("真实联合采集禁止 ACL 未通过时启动任何采集角色", () => {
+  const f = fixture({ acl: true, session: true, aclSummary: { unauthorizedDeliveries: 1 } });
+  assert.throws(() => runMultiprotocolAcquisitionCheck(f.run, f.deps), /ACL 日志核验/u);
+  assert.deepEqual(f.calls.filter((args) => args[1] === "start").map((args) => args[2]), [brokerContainerId, probeContainerId]);
+  assertReclaimed(f);
+});
+
+void test("真实联合采集拒绝模拟器未监听及 Gateway 三网成员漂移", () => {
+  for (const options of [{ simulatorNotReady: opcuaContainerId }, { gatewayNetworkDrift: true }]) {
+    const f = fixture({ acl: true, session: true, ...options });
+    assert.throws(() => runMultiprotocolAcquisitionCheck(f.run, f.deps), /联合采集启动/u);
+    assert.ok(!f.calls.some((args) => args[1] === "wait" && args[2] === gatewayContainerId));
+    assertReclaimed(f);
+  }
+});
+
+void test("真实联合采集拒绝转发未禁用或不完整的运行时证据并先停止 Gateway", () => {
+  for (const forwarding of ["1\n0\n", "0\n1\n", "0\n"]) {
+    const f = fixture({ acl: true, session: true, forwarding });
+    assert.throws(() => runMultiprotocolAcquisitionCheck(f.run, f.deps), /运行中 Gateway 转发核验/u);
+    assert.equal(f.calls.find((args) => args[1] === "stop").at(-1), gatewayContainerId);
+    assertReclaimed(f);
+  }
+});
+
+void test("真实联合采集必须复核正常退出和完整五十四批证据", () => {
+  for (const options of [{ gatewayExitMismatch: true }, { invalidJoint: true }, { publisherExitCode: 137 }]) {
+    const f = fixture({ acl: true, session: true, ...options });
+    assert.throws(() => runMultiprotocolAcquisitionCheck(f.run, f.deps), /联合 Gateway 正常退出|联合采集日志复核|联合采集正常退出/u);
     assertReclaimed(f);
   }
 });

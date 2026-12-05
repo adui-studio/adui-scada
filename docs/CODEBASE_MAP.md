@@ -2543,3 +2543,11 @@ A9-06b1 已由维护者 Windows 复验关闭：模拟帧 4/4、发布生命周�
 - `scripts/docker-multiprotocol-lab-stopped.cases.mjs`：原九项及新增九项 ACL 替身，继续使用 `test:multiprotocol:docker:stopped`。
 - `scripts/docker-multiprotocol-lab-acl.mjs`：独立 Windows 显式确认、真实 NTFS 凭据及 ACL 单次入口 `docker:multiprotocol:lab:acl`。
 - `scripts/docker-mqtt-lab-live.mjs`：导出既有证据文件租约及三份 Broker 配置校验函数，原 MQTT 行为不变。
+
+## 2026-12-05 · A9-06e3a 实机验收关闭与 A9-06e3b 联合采集候选
+
+- `scripts/docker-multiprotocol-lab-run.mjs`：独立真实联合采集入口，固定 Windows 显式确认。
+- `scripts/docker-multiprotocol-lab-stopped.mjs`：共用停止态、ACL、联合采集固定阶段及资源回收；同会话 ACL 后才开放采集角色。
+- `scripts/docker-multiprotocol-evidence.mjs`：严格复核三协议原始日志及联合汇总，复用单协议证据校验。
+- `scripts/docker-multiprotocol-evidence-fixture.mjs`：联合证据测试夹具。
+- `scripts/docker-multiprotocol-evidence.cases.mjs`：八项外部证据替身；联合生命周期候选累计 24 项。

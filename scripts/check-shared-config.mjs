@@ -370,6 +370,24 @@ assert.ok(
   "实际三协议联合 ACL 验收必须显式执行",
 );
 assert.equal(
+  scripts["test:multiprotocol:docker:evidence"],
+  "node --test scripts/docker-multiprotocol-evidence.cases.mjs",
+  "三协议联合外部证据测试入口不正确",
+);
+assert.ok(
+  scripts.ready?.includes("pnpm run test:multiprotocol:docker:evidence &&"),
+  "完整质量链必须包含三协议联合外部证据测试",
+);
+assert.equal(
+  scripts["docker:multiprotocol:lab:run"],
+  "node scripts/docker-multiprotocol-lab-run.mjs",
+  "三协议联合实际采集入口不正确",
+);
+assert.ok(
+  !scripts.ready?.includes("docker:multiprotocol:lab:run"),
+  "实际三协议联合采集必须显式执行",
+);
+assert.equal(
   scripts["docker:mqtt:lab:stopped"],
   "node scripts/docker-mqtt-lab-stopped.mjs",
   "MQTT Docker 停止态实际验收入口不正确",

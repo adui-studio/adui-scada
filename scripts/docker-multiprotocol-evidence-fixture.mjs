@@ -1,0 +1,50 @@
+import { createMqttLabFrame } from "../apps/mqtt-simulator/src/fixture.mjs";
+
+const sourceIds = ["opcua", "modbus", "mqtt"];
+const transports = ["OPCUA", "MODBUS_TCP", "MQTT"];
+const id = "12345678-1234-4123-8123-123456789abc";
+const lifecycle = { runCode: "COMPLETED", cleanup: "CLOSED", quarantined: false, retries: 0 };
+
+/** 独立构造固定来源日志夹具，不调用被测联合校验器或 Gateway 汇总代码。 */
+export function createMultiprotocolEvidenceRecords(mqttStart = 1) {
+  const records = [];
+  const sources = [];
+  for (const [index, sourceId] of sourceIds.entries()) {
+    const envelope = { mode: "SIMULATION", transport: transports[index] };
+    for (let offset = 0; offset < 18; offset += 1) {
+      const phase = offset % 6;
+      const timestamp = new Date(Date.UTC(2026, 11, 5, 0, 0, offset)).toISOString();
+      const quality = ["GOOD", "GOOD", "UNCERTAIN", "BAD", "GOOD", "GOOD"][phase];
+      const level = phase === 3 ? null : 40 + phase;
+      const sample = (tagId, value, quality, sourceTimestamp) => ({ tagId, value, quality, sourceTimestamp });
+      const samples = sourceId === "opcua" ? [
+        sample("lab.gateway.level", level, quality, level === null ? null : timestamp),
+        sample("lab.gateway.running", phase % 2 === 0, "GOOD", timestamp),
+        sample("lab.gateway.status", "模拟运行", "GOOD", timestamp),
+        sample("lab.gateway.unknown", null, "BAD", null),
+      ] : sourceId === "modbus" ? [
+        sample("lab.modbus.running", phase % 2 === 0, "GOOD", null),
+        sample("lab.modbus.alarm", phase === 4, "GOOD", null),
+        sample("lab.modbus.level", level, quality, null),
+        sample("lab.modbus.pressure", 12 + phase * 0.25, "GOOD", null),
+      ] : createMqttLabFrame(id, mqttStart + offset).samples.map((item) => ({ ...item }));
+      records.push({
+        ...envelope,
+        batch: { contractVersion: 1, sessionId: sourceId + "-" + id, batchSequence: offset + 1,
+          kind: offset === 0 ? "snapshot" : "delta", samples },
+      });
+    }
+    const summary = { status: "PASS", readCount: 18, sampleCount: 72, levelQualities: ["BAD", "GOOD", "UNCERTAIN"] };
+    records.push({ ...envelope, verification: sourceId === "mqtt" ? { ...summary, ...lifecycle } : summary });
+    sources.push({ sourceId, ...summary, ...lifecycle });
+  }
+  records.push({
+    mode: "SIMULATION", transport: "MULTIPROTOCOL",
+    verification: { status: "PASS", sourceCount: 3, readCount: 54, sampleCount: 216, quarantined: false, sources },
+  });
+  return records;
+}
+
+export function serializeMultiprotocolEvidence(records, separator = "\n") {
+  return records.map((record) => JSON.stringify(record)).join(separator) + separator;
+}

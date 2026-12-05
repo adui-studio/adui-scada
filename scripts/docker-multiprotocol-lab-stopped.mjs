@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual } from "node:util";
 import { ACCEPTED_RISK_IMAGE_ID, MQTT_BROKER_ENTRYPOINT } from "./docker-mqtt-lab-admission.mjs";
 import { validateMqttAclEvidence } from "./docker-mqtt-evidence.mjs";
+import { validateMultiprotocolGatewayEvidence } from "./docker-multiprotocol-evidence.mjs";
 import {
   assertMqttLiveImage,
   createEvidenceLease,
@@ -29,7 +30,6 @@ const ROLES = {
 const ID = /^[0-9a-f]{64}$/u;
 const DIGEST = /^sha256:[0-9a-f]{64}$/u;
 const REFUSAL = ["/bin/sh", "-c", "printf '%s\\n' '三协议联合实验尚未取得运行准入。' >&2; exit 1"];
-const ACL_ROLES = ["mqtt-broker", "acl-probe"];
 const ACL_ENTRY = ["docker-entrypoint.sh"];
 const ACL_COMMAND = ["node", "apps/mqtt-simulator/src/acl-probe-main.mjs"];
 const ACL_OVERRIDE = {
@@ -38,6 +38,19 @@ const ACL_OVERRIDE = {
     "acl-probe": { entrypoint: ACL_ENTRY, command: ACL_COMMAND },
   },
 };
+const ACQUISITION_ROLES = ["opcua-simulator", "modbus-simulator", "mqtt-publisher", "gateway"];
+const ACQUISITION_OVERRIDE = {
+  services: {
+    ...ACL_OVERRIDE.services,
+    "opcua-simulator": { entrypoint: ACL_ENTRY, command: ["node", "apps/opcua-simulator/src/server-main.mjs"] },
+    "modbus-simulator": { entrypoint: ACL_ENTRY, command: ["node", "apps/modbus-simulator/src/server-main.mjs"] },
+    "mqtt-publisher": { entrypoint: ACL_ENTRY, command: ["node", "apps/mqtt-simulator/src/publisher-main.mjs"] },
+    gateway: { entrypoint: ACL_ENTRY, command: ["node", "apps/gateway/src/multiprotocol-lab-main.ts", "--confirm-multiprotocol-lab"] },
+  },
+};
+const SIMULATOR_PORTS = { "opcua-simulator": "12E8", "modbus-simulator": "05DE" };
+// 只查询本容器监听表，不连接设备或网络目标；端口来自固定角色白名单。
+const LISTEN_SCRIPT = "const fs=require('node:fs');const port=process.argv[1];const ready=()=>['/proc/net/tcp','/proc/net/tcp6'].some(p=>fs.existsSync(p)&&fs.readFileSync(p,'utf8').split('\\n').some(l=>{const f=l.trim().split(/\\s+/);return f[1]?.endsWith(':'+port)&&f[3]==='0A'}));let n=0;function poll(){if(ready())return;if(++n>=30){process.exitCode=1;return}setTimeout(poll,500)}poll()";
 class StoppedError extends Error {}
 function requireEvidence(condition, stage) {
   if (!condition) throw new StoppedError("三协议联合停止态：" + stage);
@@ -94,19 +107,31 @@ export function assertMultiprotocolAclConfirmation(args, platform = process.plat
   );
 }
 
+export function assertMultiprotocolAcquisitionConfirmation(args, platform = process.platform) {
+  requireEvidence(platform === "win32" && equal(args, ["--confirm-multiprotocol-session"]), "联合采集仅允许 Windows 本机显式确认");
+}
+
 /** 只允许固定 Broker 和 ACL 探针入口；其余配置仍由原拒绝态校验器完整核验。 */
 export function validateMultiprotocolAclConfig(output, project, files, validateFixed) {
+  validateAdmittedConfig(output, project, files, validateFixed, ACL_OVERRIDE);
+}
+
+/** 六角色入口仅供独立联合采集会话，普通 Compose 仍拒绝启动。 */
+export function validateMultiprotocolAcquisitionConfig(output, project, files, validateFixed) {
+  validateAdmittedConfig(output, project, files, validateFixed, ACQUISITION_OVERRIDE);
+}
+
+function validateAdmittedConfig(output, project, files, validateFixed, override) {
   requireEvidence(
     typeof output === "string" && Buffer.byteLength(output) <= 128 * 1024,
     "联合 ACL 配置大小无效",
   );
   const model = JSON.parse(output);
-  for (const role of ACL_ROLES) {
+  for (const [role, expected] of Object.entries(override.services)) {
     const service = model?.services?.[role];
-    const expected = ACL_OVERRIDE.services[role];
     requireEvidence(
       equal(service?.entrypoint, expected.entrypoint) &&
-        (role === "mqtt-broker" ? service.command == null : equal(service.command, ACL_COMMAND)),
+        (role === "mqtt-broker" ? service.command == null : equal(service.command, expected.command)),
       "联合 ACL 入口覆盖不一致",
     );
     service.entrypoint = REFUSAL;
@@ -189,10 +214,11 @@ function createEnvLease(files) {
   };
 }
 
-function verifyContainer(role, value, image, project, networkIds, files, allowedStates, acl) {
+function verifyContainer(role, value, image, project, networkIds, files, allowedStates, override) {
   const broker = role === "mqtt-broker";
   const gateway = role === "gateway";
   const expected = ROLES[role];
+  const entry = override?.services[role];
   const h = value.HostConfig;
   const c = value.Config;
   const tmpfs = broker
@@ -211,16 +237,12 @@ function verifyContainer(role, value, image, project, networkIds, files, allowed
   );
   requireEvidence(
     c?.User === (broker ? "1883:1883" : "1000:1000") &&
-      equal(
-        c.Entrypoint,
-        acl && ACL_ROLES.includes(role) ? ACL_OVERRIDE.services[role].entrypoint : REFUSAL,
-      ) &&
-      (acl && role === "acl-probe" ? equal(c.Cmd, ACL_COMMAND) : empty(c.Cmd)) &&
+      equal(c.Entrypoint, entry?.entrypoint ?? REFUSAL) &&
+      (entry?.command ? equal(c.Cmd, entry.command) : empty(c.Cmd)) &&
       equal(c.Env, image.Config?.Env) &&
-      (!acl ||
-        !ACL_ROLES.includes(role) ||
-        (equal(image.Config?.Entrypoint, ACL_OVERRIDE.services[role].entrypoint) &&
-          (broker ? empty(image.Config?.Cmd) : equal(image.Config?.Cmd, ACL_COMMAND)))),
+      (!entry ||
+        (equal(image.Config?.Entrypoint, entry.entrypoint) &&
+          (entry.command ? equal(image.Config?.Cmd, entry.command) : empty(image.Config?.Cmd)))),
     "入口、用户或环境不一致",
   );
   requireEvidence(
@@ -302,12 +324,17 @@ function verifyContainer(role, value, image, project, networkIds, files, allowed
 
 /** 原停止态入口保持拒绝态；不能通过其参数启用 ACL 启动。 */
 export function runMultiprotocolStoppedCheck(run, deps) {
-  return runMultiprotocolLabCheck(run, deps, false);
+  return runMultiprotocolLabCheck(run, deps, "stopped");
 }
 
 /** 独立 ACL 单次会话仅允许固定两角色，采集角色保持拒绝入口。 */
 export function runMultiprotocolAclCheck(run, deps) {
-  return runMultiprotocolLabCheck(run, deps, true);
+  return runMultiprotocolLabCheck(run, deps, "acl");
+}
+
+/** 同一会话先完成真实 ACL，之后才允许四个采集角色启动。 */
+export function runMultiprotocolAcquisitionCheck(run, deps) {
+  return runMultiprotocolLabCheck(run, deps, "acquisition");
 }
 
 /** 仅返回由本模块生成的固定阶段诊断，拒绝第三方原始错误。 */
@@ -315,7 +342,10 @@ export function formatMultiprotocolAclFailure(error) {
   return (error instanceof StoppedError ? error.message : "三协议联合 ACL 未完成。") + "\n";
 }
 
-function runMultiprotocolLabCheck(run, deps, acl) {
+function runMultiprotocolLabCheck(run, deps, mode) {
+  const acl = mode !== "stopped";
+  const acquisition = mode === "acquisition";
+  const override = acquisition ? ACQUISITION_OVERRIDE : acl ? ACL_OVERRIDE : undefined;
   const project = PROJECT + "-" + randomBytes(16).toString("hex");
   const label = "label=com.docker.compose.project=" + project;
   const containers = new Map();
@@ -326,6 +356,7 @@ function runMultiprotocolLabCheck(run, deps, acl) {
   let environment;
   let evidenceLease;
   let aclEvidence;
+  let acquisitionEvidence;
   let files;
   let attempted = false;
   let stage = acl ? "风险准入" : "只读预检";
@@ -429,7 +460,7 @@ function runMultiprotocolLabCheck(run, deps, acl) {
       stage = "固定 ACL 入口";
       evidenceLease = createEvidenceLease();
       overridePath = evidenceLease.createPath("compose.acl.json");
-      writeFileSync(overridePath, JSON.stringify(ACL_OVERRIDE) + "\n", { flag: "wx", mode: 0o600 });
+      writeFileSync(overridePath, JSON.stringify(override) + "\n", { flag: "wx", mode: 0o600 });
       evidenceLease.capture(overridePath);
     }
     const compose = [
@@ -445,9 +476,9 @@ function runMultiprotocolLabCheck(run, deps, acl) {
       "multiprotocol",
     ];
     stage = "规范化配置";
-    const validateConfig = acl
-      ? validateMultiprotocolAclConfig
-      : validateMultiprotocolStoppedConfig;
+    const validateConfig = acquisition
+      ? validateMultiprotocolAcquisitionConfig
+      : acl ? validateMultiprotocolAclConfig : validateMultiprotocolStoppedConfig;
     validateConfig(
       checked([
         ...compose,
@@ -526,7 +557,7 @@ function runMultiprotocolLabCheck(run, deps, acl) {
               networkIds,
               files,
               states[role] ?? ["created"],
-              acl,
+              override,
             );
             if (value.State.Running) running.push(role);
           }
@@ -597,9 +628,66 @@ function runMultiprotocolLabCheck(run, deps, acl) {
           requireEvidence(list("container", "id=" + probeId).length === 0, "ACL 探针移除未确认");
           retired.add("acl-probe");
           verifySnapshot(brokerOnly);
+          const states = { ...brokerOnly };
+          if (acquisition) {
+            for (const role of ACQUISITION_ROLES) {
+              stage = "联合采集启动：" + role;
+              verifySnapshot(states);
+              const id = containers.get(role)[0];
+              started.add(role);
+              checked(["container", "start", id]);
+              states[role] = ["running"];
+              verifySnapshot(states);
+              const port = SIMULATOR_PORTS[role];
+              if (port) {
+                requireEvidence(checked([
+                  "container", "exec", "--user", "1000:1000", id, "node", "-e", LISTEN_SCRIPT, port,
+                ]) === "", "模拟器监听证据不一致");
+                verifySnapshot(states);
+              }
+            }
+            const gatewayId = containers.get("gateway")[0];
+            stage = "运行中 Gateway 转发核验";
+            const forwarding = checked([
+              "container", "exec", "--user", "1000:1000", gatewayId, "cat",
+              "/proc/sys/net/ipv4/ip_forward", "/proc/sys/net/ipv6/conf/all/forwarding",
+            ]);
+            requireEvidence(/^0\r?\n0\r?\n$/u.test(forwarding), "运行中 Gateway 转发未禁用");
+            verifySnapshot(states);
+            stage = "联合 Gateway 正常退出";
+            const code = checked(["container", "wait", gatewayId], 180000).trim();
+            states.gateway = ["exited"];
+            verifySnapshot(states);
+            const gatewayExited = inspect("container", gatewayId);
+            requireEvidence(
+              ownedContainer(gatewayExited, "gateway") && code === "0" &&
+                gatewayExited.State?.Status === "exited" && gatewayExited.State.Running === false &&
+                gatewayExited.State.ExitCode === 0 && gatewayExited.State.OOMKilled === false,
+              "联合 Gateway 正常退出未确认",
+            );
+            stage = "联合采集日志复核";
+            acquisitionEvidence = validateMultiprotocolGatewayEvidence(checked(["container", "logs", gatewayId]));
+            verifySnapshot(states);
+            for (const role of ["mqtt-publisher", "modbus-simulator", "opcua-simulator"]) {
+              stage = "联合采集正常退出：" + role;
+              const id = containers.get(role)[0];
+              verifySnapshot(states);
+              checked(["container", "stop", "--time", "10", id]);
+              states[role] = ["exited"];
+              verifySnapshot(states);
+              const exited = inspect("container", id);
+              requireEvidence(
+                ownedContainer(exited, role) && exited.State?.Status === "exited" &&
+                  exited.State.Running === false && exited.State.ExitCode === 0 && exited.State.OOMKilled === false,
+                "采集角色正常退出未确认",
+              );
+            }
+          }
           stage = "Broker 正常退出";
+          verifySnapshot(states);
           checked(["container", "stop", "--time", "10", brokerId]);
-          verifySnapshot({ "mqtt-broker": ["exited"] });
+          states["mqtt-broker"] = ["exited"];
+          verifySnapshot(states);
           const brokerExited = inspect("container", brokerId);
           requireEvidence(
             ownedContainer(brokerExited, "mqtt-broker") &&
@@ -614,8 +702,14 @@ function runMultiprotocolLabCheck(run, deps, acl) {
         failures.push(stage);
       }
     }
+    // 联合采集失败时先停止采集端，再独立回收各模拟端与 Broker。
+    const cleanupContainers = acquisition
+      ? new Map(["gateway", "mqtt-publisher", "modbus-simulator", "opcua-simulator", "acl-probe", "mqtt-broker"]
+          .filter((role) => containers.has(role))
+          .map((role) => [role, containers.get(role)]))
+      : containers;
     for (const { kind, ledger } of [
-      { kind: "container", ledger: containers },
+      { kind: "container", ledger: cleanupContainers },
       { kind: "network", ledger: networks },
     ]) {
       for (const [name, ids] of ledger) {
@@ -685,7 +779,33 @@ function runMultiprotocolLabCheck(run, deps, acl) {
     }
   }
   if (failures.length > 0) {
-    throw new StoppedError((acl ? "三协议联合 ACL：" : "三协议联合停止态：") + failures.join("；"));
+    const prefix = acquisition ? "三协议联合采集：" : acl ? "三协议联合 ACL：" : "三协议联合停止态：";
+    throw new StoppedError(prefix + failures.join("；"));
+  }
+  if (acquisition) {
+    return Object.freeze({
+      status: "MULTIPROTOCOL_SESSION_PASS",
+      serviceCount: 6,
+      networkCount: 3,
+      brokerFilesVerified: 3,
+      aclVerified: true,
+      aclEvidence,
+      probeRemoved: true,
+      brokerExitCode: 0,
+      gatewayExitCode: 0,
+      simulatorExitCodes: { opcua: 0, modbus: 0, mqttPublisher: 0 },
+      brokerStarted: true,
+      startupAdmitted: true,
+      acquisitionStarted: true,
+      gatewayStarted: true,
+      forwardingDisabledInConfig: true,
+      runningGatewayForwardingVerified: true,
+      runningNetworkMembershipVerified: true,
+      acquisitionEvidence,
+      resourcesReclaimed: true,
+      secretsReclaimed: true,
+      nonProductionOnly: true,
+    });
   }
   if (acl) {
     return Object.freeze({
