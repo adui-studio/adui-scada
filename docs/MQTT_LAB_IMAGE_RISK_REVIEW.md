@@ -17,30 +17,30 @@
 
 下表依据维护者实际扫描报告；修复下限不代表 Alpine 当前仓库已有可安装版本，也不代表已独立评估漏洞可达性。
 
-| 组件及扫描版本 | CVE | 报告严重性 | 报告修复版本 |
-| --- | --- | --- | --- |
-| openssl 3.5.9-r0 | CVE-2026-95691 | HIGH | 3.5.9-r1 |
-| openssl 3.5.9-r0 | CVE-2026-107493 | HIGH | 3.5.9-r2 |
-| openssl 3.5.9-r0 | CVE-2026-95692 | HIGH | 3.5.9-r1 |
-| openssl 3.5.9-r0 | CVE-2026-88823 | HIGH | 3.5.9-r1 |
-| openssl 3.5.9-r0 | CVE-2026-84786 | HIGH | 3.5.10-r0 |
-| openssl 3.5.9-r0 | CVE-2026-124709 | HIGH | 3.5.9-r2 |
-| openssl 3.5.9-r0 | CVE-2026-121482 | HIGH | 3.5.10-r0 |
-| openssl 3.5.9-r0 | CVE-2026-107496 | HIGH | 3.5.9-r1 |
-| openssl 3.5.9-r0 | CVE-2026-107494 | HIGH | 3.5.10-r0 |
-| openssl 3.5.9-r0 | CVE-2026-88822 | MEDIUM | 3.5.9-r1 |
-| openssl 3.5.9-r0 | CVE-2026-84785 | MEDIUM | 3.5.10-r0 |
-| openssl 3.5.9-r0 | CVE-2026-120666 | UNSPECIFIED | 3.5.10-r0 |
-| cjson 1.7.19-r1 | CVE-2026-67215 | HIGH | 尚无 |
-| cjson 1.7.19-r1 | CVE-2026-67216 | HIGH | 尚无 |
-| cjson 1.7.19-r1 | CVE-2026-67217 | MEDIUM | 尚无 |
-| cjson 1.7.19-r1 | CVE-2026-16554 | MEDIUM | 尚无 |
-| musl 1.2.6-r3 | CVE-2026-107891 | HIGH | 1.2.6-r6 |
-| busybox 1.37.0-r31 | CVE-2026-140044 | HIGH | 1.38.0-r9 |
-| sqlite 3.53.4-r0 | CVE-2026-119586 | HIGH | 尚无 |
-| gnutls 3.8.13-r0 | CVE-2026-127231 | MEDIUM | 3.8.14-r0 |
-| gnutls 3.8.13-r0 | CVE-2026-127040 | MEDIUM | 3.8.14-r0 |
-| gnutls 3.8.13-r0 | CVE-2026-127039 | MEDIUM | 3.8.14-r0 |
+| 组件及扫描版本     | CVE             | 报告严重性  | 报告修复版本 |
+| ------------------ | --------------- | ----------- | ------------ |
+| openssl 3.5.9-r0   | CVE-2026-95691  | HIGH        | 3.5.9-r1     |
+| openssl 3.5.9-r0   | CVE-2026-107493 | HIGH        | 3.5.9-r2     |
+| openssl 3.5.9-r0   | CVE-2026-95692  | HIGH        | 3.5.9-r1     |
+| openssl 3.5.9-r0   | CVE-2026-88823  | HIGH        | 3.5.9-r1     |
+| openssl 3.5.9-r0   | CVE-2026-84786  | HIGH        | 3.5.10-r0    |
+| openssl 3.5.9-r0   | CVE-2026-124709 | HIGH        | 3.5.9-r2     |
+| openssl 3.5.9-r0   | CVE-2026-121482 | HIGH        | 3.5.10-r0    |
+| openssl 3.5.9-r0   | CVE-2026-107496 | HIGH        | 3.5.9-r1     |
+| openssl 3.5.9-r0   | CVE-2026-107494 | HIGH        | 3.5.10-r0    |
+| openssl 3.5.9-r0   | CVE-2026-88822  | MEDIUM      | 3.5.9-r1     |
+| openssl 3.5.9-r0   | CVE-2026-84785  | MEDIUM      | 3.5.10-r0    |
+| openssl 3.5.9-r0   | CVE-2026-120666 | UNSPECIFIED | 3.5.10-r0    |
+| cjson 1.7.19-r1    | CVE-2026-67215  | HIGH        | 尚无         |
+| cjson 1.7.19-r1    | CVE-2026-67216  | HIGH        | 尚无         |
+| cjson 1.7.19-r1    | CVE-2026-67217  | MEDIUM      | 尚无         |
+| cjson 1.7.19-r1    | CVE-2026-16554  | MEDIUM      | 尚无         |
+| musl 1.2.6-r3      | CVE-2026-107891 | HIGH        | 1.2.6-r6     |
+| busybox 1.37.0-r31 | CVE-2026-140044 | HIGH        | 1.38.0-r9    |
+| sqlite 3.53.4-r0   | CVE-2026-119586 | HIGH        | 尚无         |
+| gnutls 3.8.13-r0   | CVE-2026-127231 | MEDIUM      | 3.8.14-r0    |
+| gnutls 3.8.13-r0   | CVE-2026-127040 | MEDIUM      | 3.8.14-r0    |
+| gnutls 3.8.13-r0   | CVE-2026-127039 | MEDIUM      | 3.8.14-r0    |
 
 17 项有报告修复版本，5 项暂无。不得直接删除运行库或插件、无条件升级、修改扫描过滤器或宣告风险不可达。
 
