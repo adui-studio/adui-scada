@@ -219,3 +219,9 @@ A9-06d2a 增加独立 Gateway 日志逐批复核和固定 MQTT 实验 ACL 探针
 上一轮对话中断后核对远端：A9-06d2a 提交 `80182df011601983c0ebcec53f3f1770c7ad0075` 已位于 PR #272，父提交 `6db1765920b6df84afda5fe55bcee5995c34ef72`，15 文件、847 行新增/1 行删除；PR 描述已更新、Assignee adui-dev、Draft，未合并。无需恢复或重复提交；维护者尚未提供该批正式 Windows 验收，保持候选状态。
 
 A9-06d2b 新增固定客户端镜像、独立 ACL/采集 profile、仅固定秘密文件的真实 SDK 探针入口及外部 ACL 证据复核。当前 Compose 固定拒绝 Broker 启动，不提供启动命令；22 项风险登记与生产准入不变。累计 22 项无网络局部回归通过，真实 Docker/ACL 未验收。详见 [ADR-0079](docs/adr/0079-mqtt-readonly-adapter-poc.md)、[验收](docs/VALIDATION.md)。
+
+### 2026-12-05 · A9-06d2a/b 验收及 A9-06d2c1 候选
+
+维护者 Windows 从 `6db17659` 快进至 `15f7f3ff` 后完成 A9-06d2a/b 累计增量验收：外部证据 9/9（85.5053ms）、ACL 探针替身 7/7（5132.8354ms）、编排静态 6/6（74.9519ms），共享配置 11 个 TSConfig 消费端、中文文案 541 个文件、Vite+ 507 个受检文件零警告/Lint/类型错误、109 份 Markdown 及 Git 差异检查全部通过。五文件纯格式提交 `7e133c5218389f01e82a47616e733ad2f1153898` 已推送，远端 PR #272 HEAD 核对一致。关闭 A9-06d2a/b 局部增量门禁；E-218 的正式 Windows 替身回归通过，不代表真实 SDK/ACL 验收。
+
+A9-06d2c1 新增只读 Docker 本机配置预检和项目标签残留检查，8 项无 Docker 替身测试通过；真实预检单独执行，不创建凭据、镜像或容器，不放行 Broker。详见 [ADR-0079](docs/adr/0079-mqtt-readonly-adapter-poc.md) 与 [验收](docs/VALIDATION.md)。

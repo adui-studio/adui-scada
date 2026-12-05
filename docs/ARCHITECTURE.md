@@ -706,3 +706,7 @@ Broker 镜像仍为 `eclipse-mosquitto:2.1.4-alpine@sha256:fa12172a051310efe5bcb
 ## 2026-12-05 · MQTT 隔离编排候选
 
 独立 MQTT 实验网络分为 ACL 单次验证与三服务持续采集两个阶段，复用既有共享 Host/Runner 和 MQTT 模拟发布端，新增固定 ACL SDK 入口及外部证据复核。四个服务定义并不代表同时运行四个容器；未来受控 Runner 先完成 ACL 及退出验证再进入采集。固定秘密文件按角色最小授予，Gateway 镜像不复制模拟器源码。当前候选 Compose 明确拒绝启动 Broker，既有镜像风险/生产准入未调整，未新增启动命令。详见 [ADR-0079](adr/0079-mqtt-readonly-adapter-poc.md)。
+
+## 2026-12-05 · MQTT 宿主预检候选
+
+在现有隔离编排上增加独立只读本机 Docker 配置及项目标签资源预检，复用共享本机连接门禁，按固定 Compose 规范化模型校验实验网络、角色秘密路径、资源边界和拒绝启动入口。预检与网络联调、实际容器隔离及生产准入分离，不改变协议驱动、依赖、镜像或既有风险评审。详见 [ADR-0079](adr/0079-mqtt-readonly-adapter-poc.md)。

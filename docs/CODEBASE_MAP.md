@@ -2448,3 +2448,12 @@ A9-06b1 已由维护者 Windows 复验关闭：模拟帧 4/4、发布生命周�
 - `scripts/docker-mqtt-lab-config.cases.mjs`：6 项编排静态测试，test:mqtt:docker:config 纳入 ready。
 
 受控本机 Runner、实际 Compose/inspect、秘密回收和真实 Broker 验收仍待后续。
+
+### A9-06d2c1 · MQTT 本机只读预检
+
+- `scripts/docker-mqtt-lab-preflight.mjs`：复用受控本机 Docker 连接预检，固定项目标签残留查询、规范化配置验证和拒绝启动门禁，不修改资源。
+- `scripts/docker-mqtt-lab-preflight.cases.mjs`：8 项命令及配置替身回归，纳入 ready。
+- `deploy/docker/mqtt-lab.preflight.env`：仅用于 config 的两个非秘密占位路径。
+- `docker:mqtt:lab:preflight`：维护者单独运行的只读本机预检；不进入 ready，不等于启动授权。
+
+实际容器 inspect、秘密生成/回收、分阶段执行及清理待后续。

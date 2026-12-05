@@ -189,6 +189,24 @@ assert.ok(
   "完整质量链必须包含 MQTT 隔离编排静态测试",
 );
 assert.equal(
+  scripts["test:mqtt:docker:preflight"],
+  "node --test scripts/docker-mqtt-lab-preflight.cases.mjs",
+  "MQTT 本机预检替身测试入口不正确",
+);
+assert.ok(
+  scripts.ready?.includes("pnpm run test:mqtt:docker:preflight &&"),
+  "完整质量链必须包含 MQTT 本机预检替身测试",
+);
+assert.equal(
+  scripts["docker:mqtt:lab:preflight"],
+  "node scripts/docker-mqtt-lab-preflight.mjs",
+  "MQTT 本机只读预检入口不正确",
+);
+assert.ok(
+  !scripts.ready?.includes("docker:mqtt:lab:preflight"),
+  "本机 Docker 只读预检必须显式执行，不能隐式依赖 Docker",
+);
+assert.equal(
   scripts["docker:mqtt:image:review"],
   "node scripts/docker-mqtt-image-review.mjs",
   "MQTT 镜像真实审核入口不正确",
