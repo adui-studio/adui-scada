@@ -3846,3 +3846,13 @@ A9-06b2a 先核查 Broker 镜像，不直接启动。保留 Mosquitto 2.1.4-alpi
 长期协议覆盖按 [工业协议接入路线](GATEWAY_PROTOCOL_ROADMAP.md) 规划；Voltrus v0.54.0 仅作功能与架构参考，不复制 AGPL 实现。详见 [镜像风险评审](MQTT_LAB_IMAGE_RISK_REVIEW.md)。PR #272 保持 Draft，不合并 main 或上游 PR #268。
 
 协作容器 Node.js 22.16.0 使用实际模拟发布端 fixture 执行 `node --experimental-strip-types --test apps/gateway/test/mqtt-lab-frame.cases.mjs`：9/9、0 失败/取消/跳过，229.498663ms；新增源码及测试语法检查通过。源码 Blob 2ec3b2fd2960cbe20a864dd279b010e6d0cd87a3、测试 Blob 1e85fabe0f7123a5403c07a613a1537868087138、既有 fixture Blob f45797c63d226f6db8b7670ec8e4957a5be963f3 与远端一致。TypeScript 5.8.3 最小契约类型夹具局部检查通过，不代表正式 Gateway TypeScript 6、Vite+ 或 Windows 全仓检查通过。协作容器无固定 pnpm/Vite+/Docker 且无法直接访问 GitHub 域名；未执行真实 MQTT、正式 docs:check、config:check 或 ready。
+
+### 2026-12-05 · A9-06c2 接收生命周期候选
+
+维护者明确要求暂缓不涉及实际部署的漏洞治理。仅开发测试且不进入生产、不影响开发主机或正式构建的第三方组件保留风险登记、不安排专项修复或重复扫描；现有实验 Broker 22 项仍开放，禁止冒称安全通过或未经授权启动。生产依赖、部署镜像、工业只读权限及可信上行不降低门禁。
+
+A9-06c2 新增 MqttLabReceiveDriver，实现共享 ReadonlyGatewayDriver 生命周期和单次只读传输端口，复用原帧校验。FIFO 上限 4 帧，缓存年龄达到 2000ms、溢出、帧/序号异常、断线、取消或重复就绪立即使实例失效并清空缓存；重复帧不再次交付，连接/读取/关闭各有 3000ms 本地门限，Runner 保留原操作预算。先撤销会话再单次关闭传输，不暴露原始异常或自动重连。未接入 MQTT.js 实际网络、Registry 或生产。
+
+协作 Node.js 22.16.0 实测 `node --experimental-strip-types --test apps/gateway/test/mqtt-lab-receive-driver.cases.mjs` 12/12，0 失败/取消/跳过（9134.15497ms）。源与测试语法检查及 TypeScript 5.8.3 最小采集契约类型夹具严格检查通过；源 Blob 3cdccaeddd025e29dd60dfe54e3bb613990a0f8a、测试 558bb164e187bbcf984aeac0d67fd3c2209d77f7 与远端一致。协作容器无法解析 GitHub/npm DNS，无固定 pnpm/Vite+/Docker；未加载 MQTT.js 或完成正式 Windows 类型、格式、文档、真实 ACL 和全量 ready。
+
+PR #272 保持 Draft、Assignee adui-dev；不合并 PR #268 或 main。

@@ -92,3 +92,11 @@ Broker 镜像仍为 `eclipse-mosquitto:2.1.4-alpine@sha256:fa12172a051310efe5bcb
 A9-06c1 新增固定实验接收帧解析与单连接水位门禁：固定 Topic、QoS 1、非 retained、严格 UTF-8、1–2048 字节、紧凑 JSON 往返一致以拒绝重复键及替代编码，仅适用自有模拟发布端。核对 version、UUID v4、正安全整数 sequence、四项固定顺序 Tag、布尔/有限数值、GOOD/UNCERTAIN 非空、BAD/null、空源时间，拒绝额外字段。首个合法完整帧允许订阅中途建立基线；同发布会话连续序号交付，最近相同序号且内容一致返回 null，不推进 freshness；冲突、乱序、缺口、会话变化、畸形输入使旧实例永久失效。后续须由驱动关闭连接并重建实例；真实连接、队列、取消、关闭及 Runner 适配待实现。
 
 本批无网络 Node 22.16.0 实测 9/9、229.498663ms；未执行正式 Windows Vite+、完整类型检查、真实 MQTT/ACL 或容器。ADR 保持 Proposed。
+
+## 2026-12-05 · A9-06c2 推送转读取与暂缓非生产漏洞治理
+
+维护者明确要求不涉及实际部署的漏洞先不用解决。仅供开发测试且不进入生产制品、不会影响开发主机、凭据或正式构建产物的第三方组件，保留风险证据，暂缓专门修复和重复扫描。当前实验 Broker 的 22 项漏洞保留未关闭，不自建第三方补丁，不将镜像漏洞清零列为开发前置。现有镜像及审核退出码不变，未授权启动已知有漏洞的镜像；真实 ACL 仍须取得隔离与权限证据，可另选可信实验 Broker。生产依赖、部署镜像、实际设备权限及可信上行仍严格审查。
+
+A9-06c2 新增 MqttLabReceiveDriver 实现现有 ReadonlyGatewayDriver，以内部只读 MqttLabSubscription 端口隔离 SDK；订阅确认后才允许 read，确认前的有效完整帧可暂存。FIFO 上限 4 帧，单调时钟计量缓存驻留时间，上限 2000ms（达到即拒绝）；读取和接收时均复核旧缓存，重复帧不入队或延长时效。溢出、超龄、非法帧、序号缺口、断线、取消、重复就绪均使实例失效并清空队列，不重放旧 GOOD 样本；只允许一个等待中的 read，连接、等待读取及关闭各有 3000ms 本地门限，外层 Runner 仍保留独立更短的操作/取消预算。关闭先撤销本地状态、拒绝等待操作、清理计时器及 AbortSignal 监听，再且仅一次调用传输关闭；未确认关闭则拒绝，不自动重连。此批端口仍由替身提供，真实 MQTT.js 订阅、SUBACK、Socket 清理与 Registry/Runner 联合验收属 A9-06c3，不宣称已实现真实传输或现场能力。
+
+协作容器 Node.js 22.16.0 实际运行 `node --experimental-strip-types --test apps/gateway/test/mqtt-lab-receive-driver.cases.mjs`：12/12、0 失败/取消/跳过，9134.15497ms；新增源和测试语法检查、TypeScript 5.8.3 严格模式最小采集类型夹具通过。源码 Git Blob 3cdccaeddd025e29dd60dfe54e3bb613990a0f8a，测试 558bb164e187bbcf984aeac0d67fd3c2209d77f7；既有帧解析和模拟发布 fixture 与远端 Blob 一致。无实际 MQTT SDK、Docker、固定 pnpm 或 Vite+，未执行正式 Gateway 类型检查、真实网络或全量 ready。

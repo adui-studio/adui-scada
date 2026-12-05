@@ -189,3 +189,9 @@ A9-06b2a 先核查 Broker 镜像，不直接启动。保留 Mosquitto 2.1.4-alpi
 维护者 Windows 在 963738ef 对应格式化工作区实测镜像替身 8/8（72.6313ms）、共享配置 11 个消费端、中文 522 文件、Vite+ 490 个受检文件零警告错误、文档 107 份及 Git 差异检查；Docker Scout v1.28.0 对固定 AMD64 清单报告 22 项（14 high、7 medium、1 unspecified），退出码 2。审核机制验证通过，但镜像安全未通过，禁止启动。
 
 实验 Broker 与生产 Gateway 安全准入分离；无网络驱动开发不再等待第三方镜像漏洞清零，现有镜像及扫描退出码不变。新增接收帧解析与单连接水位门禁，未接入 SDK、Registry 或实际 Socket。真实 ACL、许可证、容器及生产准入独立待验收。 详见 [镜像风险评审](docs/MQTT_LAB_IMAGE_RISK_REVIEW.md) 与 [工业协议接入路线](docs/GATEWAY_PROTOCOL_ROADMAP.md)。未来协议候选包括 S7、EtherNet/IP、Modbus RTU、SNMP v3 及行业协议，未实现；不得复制竞品 AGPL 实现。PR #272 维持 Draft，Assignee adui-dev；不触碰真实设备、生产准入或 main。
+
+### 2026-12-05 · 非生产漏洞治理边界及 A9-06c2
+
+维护者明确要求暂缓不涉及实际部署的漏洞治理。仅开发测试且不进入生产、不影响开发主机或正式构建的第三方组件保留风险登记、不安排专项修复或重复扫描；现有实验 Broker 22 项仍开放，禁止冒称安全通过或未经授权启动。生产依赖、部署镜像、工业只读权限及可信上行不降低门禁。
+
+A9-06c2 新增 MqttLabReceiveDriver，实现共享 ReadonlyGatewayDriver 生命周期和单次只读传输端口，复用原帧校验。FIFO 上限 4 帧，缓存年龄达到 2000ms、溢出、帧/序号异常、断线、取消或重复就绪立即使实例失效并清空缓存；重复帧不再次交付，连接/读取/关闭各有 3000ms 本地门限，Runner 保留原操作预算。先撤销会话再单次关闭传输，不暴露原始异常或自动重连。未接入 MQTT.js 实际网络、Registry 或生产。 详见 [ADR-0079](docs/adr/0079-mqtt-readonly-adapter-poc.md) 与 [镜像风险评审](docs/MQTT_LAB_IMAGE_RISK_REVIEW.md)。PR #272 维持 Draft，Assignee adui-dev。

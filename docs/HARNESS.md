@@ -6285,3 +6285,23 @@ git status --short
 ```
 
 核对接收帧 9/9 及 Vite+ 零警告、零错误；正式检查前不得宣告候选验收。真实 ACL 与真实 Broker 不在本次命令内。
+
+### A9-06c2 · 累计接收候选增量复验
+
+新增 `pnpm run test:mqtt:receive`，纳入 ready 与共享配置。维护者同步现有 PR #272 分支后仅需增量验收：
+
+```powershell
+git pull --ff-only
+if ($LASTEXITCODE -ne 0) { throw "同步 MQTT 接收驱动失败" }
+pnpm run test:mqtt:frame &&
+pnpm run test:mqtt:receive &&
+pnpm run config:check &&
+pnpm run messages:check &&
+pnpm run typecheck:gateway &&
+vp check --fix &&
+pnpm run docs:check &&
+git diff --check
+if ($LASTEXITCODE -ne 0) { throw "MQTT 接收驱动增量验收失败" }
+```
+
+核对帧 9/9、接收驱动 12/12、Vite+ 零警告零错误；协作环境仅完成局部替身与类型夹具验证，不重复真实镜像扫描。真实 MQTT、ACL 与容器验收待后续。

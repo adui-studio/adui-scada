@@ -2400,3 +2400,11 @@ A9-06b1 已由维护者 Windows 复验关闭：模拟帧 4/4、发布生命周�
 - [实验镜像风险评审](MQTT_LAB_IMAGE_RISK_REVIEW.md)、[工业协议接入路线](GATEWAY_PROTOCOL_ROADMAP.md)：真实扫描证据、隔离边界和后续协议候选。
 
 未注册完整 MQTT Driver，不改变镜像或既有协议。
+
+### A9-06c2 · MQTT 接收驱动候选
+
+- `apps/gateway/src/drivers/mqtt/mqtt-lab-receive-driver.ts`：只读生命周期适配、传输端口、有限 FIFO、年龄与异常隔离。
+- `apps/gateway/test/mqtt-lab-receive-driver.cases.mjs`：12 项真实 Node 原生回归，使用传输替身与现有模拟发布 fixture。
+- `test:mqtt:receive`：接入 ready 与共享配置检查。
+
+真实 MQTT.js SDK 传输、静态 Registry 装配及实际协议验收尚待实现。
