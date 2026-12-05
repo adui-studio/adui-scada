@@ -678,3 +678,71 @@ A9-05 已完成 Modbus 本机非生产验收。MQTT 候选保持独立 Broker、
 维护者 Windows 在 108af302 基础上使用 pnpm 12.23.0 正式重生锁文件（11 行新增、41 行删除）、通过供应链策略与冻结安装；`pnpm -r why tar` 仅解析 tar 8.1.2，真实归档专项 2/2（1119.3938ms），生产及全量审计均无已知漏洞。依赖目录 17 个清单/58 项 Catalog、共享配置 11 个消费端、中文文案 513 个文件、Prisma 8 离线契约生成（存储指纹不变，databaseAccessed=false）、CLI 4/4、Vite+ 482 个受检文件零警告错误、NestJS 构建、107 份 Markdown 与 Git 差异检查通过。维护者提交 70e74dfb3db8d6289592756ef732abf20e2636c9；按维护者授权，PR #270 已 Squash 合入 `feat/a9-multiprotocol-runner`（282aa65f815471f85d1f21efaf7a53ca3ccf08b8），合并树与验收 HEAD 一致。E-216 在上述范围内关闭；认证 S3、真实原生二进制加载和 Docker 过滤安装仍未实测，精确补丁继续保留并跟踪上游。
 
 A9-06b1 新增固定 MQTT 5 遥测帧、独立 QoS 1 非 retained 发布端和 Mosquitto Broker 配置候选；仅使用固定本机/容器端点和实验身份，帧最大 2048 字节，连接/发布/关闭各 3 秒门限，单会话串行、断线停止，不自动重连。Broker 固定官方 2.1.4-alpine 多架构摘要，UID/GID 1883，口令仅由后续 Runner 生成并使用固定只读 secret 文件；启动强制 `/tmp`、`/mosquitto/data`、`/mosquitto/log` 为 tmpfs，禁止匿名、retained、持久化及跨角色 Topic 权限。未启用 Compose、Runner 或 Gateway MQTT Driver，未连接真实设备。镜像安全扫描/处置、容器启动及真实 MQTT 发布/订阅与 ACL 验收未完成，禁止将静态配置当作协议安全证据。
+
+## 2026-12-05 · MQTT 镜像审核与消息权限边界
+
+A9-06b1 已由维护者 Windows 复验关闭：模拟帧 4/4、发布生命周期 8/8、Vite+ 488 个受检文件零警告错误、中文 520 文件、文档 107 份及 Git 差异检查通过。PR #271 验收 HEAD e07a8ad2，授权 Squash 合入多协议分支 4ae4e2ca，合并树一致；E-217 关闭。A9-06b2a 仅准备固定镜像审核，未执行真实镜像扫描或启动。
+
+Broker 镜像仍为 `eclipse-mosquitto:2.1.4-alpine@sha256:fa12172a051310efe5bcb7a6a11b77bd5faacb82cbacd7742aa758bf024fd8e4`。本批限定 Linux AMD64 平台清单 `sha256:339bc867f81aff6a22c106563858b2b52612b38e4aa783d8a8e018202168d984`。核对 [Docker Hub 对应平台清单](https://hub.docker.com/layers/library/eclipse-mosquitto/2/images/sha256-339bc867f81aff6a22c106563858b2b52612b38e4aa783d8a8e018202168d984) 的检索摘要，显示 8 项高危和 3 项中危提示，但未取得逐项实时 CVE 与修复版本。新审核脚本复用 Windows 本机 Docker Desktop 连接预检，检查引擎架构、固定 OCI/Docker 索引的唯一目标平台摘要，调用 [Docker Scout cves](https://docs.docker.com/reference/cli/docker/scout/cves/) 针对 registry:// 固定平台清单扫描，不按严重性、已修复状态或基础镜像筛除漏洞。退出 2 明确阻断，扫描器缺失、超时或其他失败同样阻断；退出 0 仅表示扫描器未报告已知漏洞，不代表自动准入。扫描可能联网读取公开镜像及缓存数据，不主动拉取到本地引擎、不构建或创建容器。实际目标平台报告仍需逐项审阅，不设置自动豁免。
+
+固定版本 [acl_check.c](https://github.com/eclipse-mosquitto/mosquitto/blob/v2.1.4/plugins/acl-file/acl_check.c) 对订阅/取消订阅访问类型直接返回成功，实际消息读写权限另行核对。因此后续 MQTT ACL 验收必须同时取得授权订阅收到实际固定 Topic 遥测、越权发布被拒绝（不得以单纯超时代替明确的拒绝证据）、未授权订阅者在授权正向接收同时未获交付的证据；不能要求当前文件 ACL 插件必然返回拒绝 SUBACK，更不能把成功 SUBACK 当作授权消息可读的证明。客户端仍必须只订阅固定 Topic，不能把任意订阅开放为产品功能。若产品需 Broker 层强制拒绝任意订阅过滤器，另评审有此能力的策略或插件。上游 [LICENSE.txt](https://github.com/eclipse-mosquitto/mosquitto/blob/v2.1.4/LICENSE.txt) 标注 EPL-2.0 OR BSD-3-Clause（EPL 2.0 或 EDL 1.0）；目标镜像第三方软件许可证及实际 SBOM 仍待核查。
+
+## 2026-12-05 · 多协议路线与实验 Broker 解耦
+
+长期协议候选见 [工业协议接入路线](GATEWAY_PROTOCOL_ROADMAP.md)。维持静态 Registry、协议驱动与共享 Host/Runner；不改变 Core/Runtime/Server。Gateway 仅作为 MQTT 外部 Broker 订阅客户端，实验镜像不是生产部署依赖。本次保留扫描阻断，实验与生产分离，见 [风险评审](MQTT_LAB_IMAGE_RISK_REVIEW.md)。接收契约候选先脱离网络测试；真实连接、缓冲及统一调度仍未完成。
+
+## 2026-12-05 · A9-06c3 MQTT 静态适配器装配候选
+
+在既有静态 Registry 增加 MQTT 固定 local/docker profile，独立实验口令由受控装配调用方提供。内部 MQTT.js 单次订阅传输对接 MqttLabReceiveDriver，保留共享 ReadonlyGatewayDriver 与 Runner/Host，不改变 Core、Runtime 或业务服务。固定订阅、SDK 禁止自动重连与代理回退、双重关闭确认等细节见 [ADR-0079](adr/0079-mqtt-readonly-adapter-poc.md)。实际通信和 ACL 待 A9-06d；不开放任意网络目标、生产上行或设备写入。
+
+## 2026-12-05 · A9-06d1 MQTT 实验采集候选
+
+在现有 MQTT 静态 Registry 装配之上增加单来源实验入口、固定 Tag 目录与证据门禁，使用共享 Host/Runner 处理推送读取，不复制协议调度或修改 Core 公共契约。固定 18 批/72 样本、连续六步质量和值周期以及确认关闭均属模拟实验验收条件，不进入生产数据模型。入口使用固定 Docker profile 与独立秘密文件，仅输出 SIMULATION/MQTT JSON，不上行至业务服务；尚待独立 Docker 编排、实际 ACL、外部日志复核和启动准入。详见 [ADR-0079](adr/0079-mqtt-readonly-adapter-poc.md)。
+
+## 2026-12-05 · A9-06d2a MQTT 独立验收候选
+
+新增 Gateway 输出之外的独立日志复核器，使用发布端固定夹具重算采集证据；新增仅位于 MQTT 模拟器工作区的 ACL 探针核心，验证固定实验身份、协议拒绝码、同次授权交付与零越权接收观察。探针不进入共享生产 Driver 或平台数据面，不提供通用写入入口；测试通过替身验证逻辑，不改变既有风险登记、镜像启动准入、依赖或生产安全边界。后续真实 SDK 入口、独立容器编排、实际 ACL 和清理证据另行验收。
+
+## 2026-12-05 · MQTT 隔离编排候选
+
+独立 MQTT 实验网络分为 ACL 单次验证与三服务持续采集两个阶段，复用既有共享 Host/Runner 和 MQTT 模拟发布端，新增固定 ACL SDK 入口及外部证据复核。四个服务定义并不代表同时运行四个容器；未来受控 Runner 先完成 ACL 及退出验证再进入采集。固定秘密文件按角色最小授予，Gateway 镜像不复制模拟器源码。当前候选 Compose 明确拒绝启动 Broker，既有镜像风险/生产准入未调整，未新增启动命令。详见 [ADR-0079](adr/0079-mqtt-readonly-adapter-poc.md)。
+
+## 2026-12-05 · MQTT 宿主预检候选
+
+在现有隔离编排上增加独立只读本机 Docker 配置及项目标签资源预检，复用共享本机连接门禁，按固定 Compose 规范化模型校验实验网络、角色秘密路径、资源边界和拒绝启动入口。预检与网络联调、实际容器隔离及生产准入分离，不改变协议驱动、依赖、镜像或既有风险评审。详见 [ADR-0079](adr/0079-mqtt-readonly-adapter-poc.md)。
+
+## 2026-12-05 · MQTT 实验会话核心候选
+
+隔离实验的独立会话核心统一准入、只读预检、秘密文件租约、ACL 与采集两个阶段、外部证据和回收判断；不改变生产 Gateway、共享 Runner、协议或 Compose。真实 Docker 执行端口尚未装配，独立风险授权及运行时身份隔离验证仍为启动前置。
+
+### 2026-12-05 · A9-06d2c2 Docker 运行时身份核验候选
+
+新增内部 Docker 运行时命令层 `scripts/docker-mqtt-lab-runtime.mjs`，基于后续创建阶段提供的独立随机项目名、完整容器/镜像及网络 ID 台账，核对实际 inspect 的角色标签、名称、镜像、环境与命令、固定拒绝入口、非特权只读配置、资源限制、internal bridge 与角色秘密挂载；仅接受固定 Windows 路径或明确的 Desktop 主机挂载表示。命令不显示输出，查询及停止/删除各 30 秒、等待退出 60 秒、日志 64 KiB 上限。等待码和 inspect 退出状态交叉核对；发布端仅在 Gateway 正常退出后停止，ACL 探针正常退出后按 ID 移除。删除前核对归属、删除后按 ID 查询且复查项目标签容器/网络/卷为零；不删除未知对象、卷或镜像。会话核心仍负责协议证据校验和顺序门禁，尚未装配创建阶段或启动入口。
+
+本批不调用真实 Docker；未核验固定 pnpm/Vite+、Windows NTFS ACL、Desktop 实际 Mounts/HostConfig 兼容性、镜像构建来源、资源创建台账或超时后 Engine 端状态。独立项目名尚未与现有固定 Compose/预检装配；30/60 秒仅是单次 CLI 期限，不是会话全局取消或 Engine 端终止证明。该模块只接受未来可信创建阶段提供的台账，不能将调用方传入 ID 当作创建归属的证明；不得提供用户输入台账或公开清理入口。现有 Broker 固定拒绝入口、22 项风险登记和生产准入不变，未启动 Broker，不重复扫描、不连接现场设备，PR #272 保持 Draft、Assignee adui-dev，不合并。
+
+### A9-06d2c2 · MQTT 停止态资源准备候选
+
+停止态准备端口复用固定 Compose 契约、Windows 本机 Docker 连接限制和运行时 inspect 核验。每次生成独立随机项目名，先检查项目标签和名称冲突、固定四个本地镜像身份，再使用独立路径环境文件核验实际 Compose 模型；只允许 create，不提供 start、up、build、pull 或公开清理 CLI。创建后的容器及网络按名称、标签、完整 ID 和镜像身份形成仅本次台账；部分失败仅尝试删除已确认且从未启动的资源。不改变生产网关或 Broker 固定拒绝入口。
+
+### 2026-12-05 · A9-06e2 三协议联合隔离编排候选
+
+六服务三 internal bridge，唯一联合 Gateway 连接三个网络并配置禁止 IPv4/IPv6 转发；普通 Compose 保留全部固定拒绝入口。复用既有五个本地镜像，仅新建联合 Gateway 目标；实际只读预检确认规范化模型及本地镜像身份，不作为真实启动或生产准入。详见 [ADR-0077](adr/0077-multiprotocol-gateway-adapter-architecture.md)。
+
+## 2026-12-05 · A9-06e2b 联合停止态准备候选
+
+A9-06e2a 的 Windows 实际镜像构建与只读预检已通过。停止态入口复用原固定拒绝态 Compose、已接受 Broker 镜像核查和 Windows NTFS 无效占位租约；先读取六个镜像身份、建立随机项目空基线、核验随机项目与秘密路径映射，再执行有限停止态 create。每角色检查容器 ID、镜像、名称、标签、只读用户及权限、资源预算、允许的网络集合、转发配置及角色秘密挂载。各 internal 网络仅接受本次对应角色成员；停止态尚未分配的容器 NetworkID 只接受空字符串或本次网络 ID，不等于实际运行时隔离通过。部分失败亦独立尝试回收已确认且从未启动的容器、无连接的归属网络及临时文件；未知或运行中对象保留，不强制删除。创建/查询 CLI 超时不能证明 Engine 端操作终止，下一次预检仍阻断具名残留。六个角色继续固定拒绝入口；不执行 build、pull、start、up，不生成真实凭据、不改变既有镜像风险接受与生产准入。
+
+新增九项替身测试和独立显式确认入口；协作 Linux Node 22.16.0 完整替身专项 9/9（143.352565ms），三份 MJS 语法检查及 Linux CLI 拒绝退出 1 已实测；正式 Windows 质量链与实际停止态待验收。真实 ACL、54 批/216 样本联合采集、运行时隔离和故障恢复另行实施。
+
+## 2026-12-05 · A9-06e2 验收关闭与 A9-06e3a 联合 ACL 单次实验候选
+
+A9-06e3a 候选在已验收的联合准备/隔离/回收内部实现上增加独立 ACL 单次会话，原停止态入口继续固定拒绝；不改变原 Compose、六镜像、依赖、锁文件及 22 项固定 Broker 非生产风险接受。实际入口仅限 Windows 本机 Docker Desktop、精确单次参数 `--confirm-multiprotocol-acl`；重新核查已接受 Broker 镜像 ID、平台清单与联合预检，在生成真实一次性 NTFS 角色秘密前确认准入。独立临时覆盖只允许 Broker 固定入口、ACL 探针固定入口及 CMD；其余四角色仍保持拒绝入口。覆盖模型继续交给原严格规范化校验；仅执行停止态 create，不 build/pull/up；核对三网及六容器的完整身份、网络成员、角色秘密、资源限制、状态和实际镜像入口。复用原 MQTT 三份非秘密 Broker 配置 SHA-256 取证，失败禁止启动。仅按本次确切 ID 启动 Broker，非特权固定监听检查（单次 CLI 30 秒），重新核验资源集合与网络成员；随后仅启动 ACL 探针（等待上限 60 秒），交叉检查退出码、OOM 与外部 ACL 日志（固定拒绝码、授权交付、零越权交付和正常关闭）。探针正常退出、证据通过后精确删除，确认 Broker 为唯一运行角色，再正常停止 Broker、复查退出 0，最终按归属精确回收容器、无连接网络、证据、环境文件和临时秘密。部分失败只停止本次获准尝试启动的两个角色；未知、其他运行中或身份变化对象保留，不强制删除，不自动重试整个会话。CLI 限时不能证明 Engine 端全局取消。成功输出已核验 ACL 汇总及 Broker 退出码；Gateway、OPC UA/Modbus 模拟器和 MQTT 发布端均未启动，不代表运行中的三网隔离及实际 Gateway 转发状态已验证。真实联合采集必须在其自身同一会话内重新通过 ACL，不能复用本次凭据或把此次 ACL 成功当作跨会话启动准入。
+
+## 2026-12-05 · A9-06e3a 实机验收关闭与 A9-06e3b 联合采集候选
+
+A9-06e3b 新增独立 Windows 显式入口 `docker:multiprotocol:lab:run --confirm-multiprotocol-session`；保持原 Compose 默认拒绝、停止态及 ACL 独立入口不变，不改变六镜像、依赖、锁文件及固定 Broker 非生产风险接受。每次真实采集会话必须重新核查六镜像及 Broker 风险身份、建立随机项目及独立 NTFS 秘密、验证固定覆盖、停止态身份隔离及三份 Broker 文件哈希；先启动 Broker 并就绪，再实际 ACL 及探针退出、日志核验、移除。只有同一会话 ACL 门禁通过后，才按固定顺序启动 OPC UA 模拟器、Modbus TCP 模拟器、MQTT 发布端、Gateway。模拟器仅在本容器读取内核监听表核查固定端口，避免发送额外协议报文；运行中复核各角色网络成员及身份，Gateway 非特权只读检查 IPv4/IPv6 转发值均为 0。Gateway 最长等待 180 秒，必须正常退出且无 OOM，再独立核对完整原始日志。三组每组十八批及一个来源汇总，末尾唯一联合汇总，共 58 条紧凑 JSON，严格长度、顺序、字段、固定协议、独立会话及十二 Tag，复用三个既有单协议校验器逐批校验并与全部汇总交叉核对，拒绝重复键、额外日志、丢批、错误计数、非成功状态及不一致证据。随后按发布端、Modbus、OPC UA、Broker 顺序停止并验证正常退出；失败时先尝试回收 Gateway，再处理本次已获准启动的其他角色，不接管未知资源或强制删除，保留原阶段及回收失败诊断。最终成功才输出 MULTIPROTOCOL_SESSION_PASS、三来源/54 批/216 样本/12 Tag/3 会话、运行时转发及网络成员核验、ACL、各退出码、资源及秘密回收。运行时快照并非连续隔离监测或真实跨网络故障注入，A9-06e3c 另行验证。不能连接现场设备或开放生产准入。
+
+## 2026-12-05 · A9-06e3b E-224 关闭与 E-225 证据通道隔离候选
+
+E-225 候选修复已确认的输出通道设计缺陷：联合 Gateway 原先使用 fd 1 写入结构化证据，同一进程普通 stdout（含第三方诊断及直接写 fd 1）也进入 Docker 证据流，严格行数校验因此存在真实污染路径。本轮仅修改联合镜像 CMD 为固定 `/bin/sh apps/gateway/src/multiprotocol-lab-entry.sh --confirm-multiprotocol-lab`。脚本要求唯一固定确认参数，不接收任意命令或用户输入，按 POSIX 顺序 `3>&1 1>&2` 先将原始容器 stdout 复制为专用证据 fd 3，再将普通 stdout 重定向至 stderr；`exec` 保持进程、退出码和信号传递，不增加常驻监督进程。联合 Gateway 的完整记录写入仅由 fd 1 改为 fd 3，保留全部原有采样、输出及退出语义；其他协议镜像、SDK、依赖、锁文件、原 Compose 和 Broker 22 项固定风险范围不变。预检镜像 Cmd 与实际覆盖入口使用新固定命令，旧直启 Node 的联合 Gateway 镜像拒绝；实际资源快照进一步要求每个容器 Config.Tty=false，防止 stdout/stderr 合流。Docker CLI 官方 logs.go 非 TTY 分流实现（https://github.com/docker/cli/blob/master/cli/command/container/logs.go）与现有宿主 run 的独立 stdout/stderr 管道一致；当前未确认本机 Docker CLI 固定版本实现，必须以新镜像实机验收为准。宿主证据校验器不变，仍要求恰有 58 行、54 批、216 样本、12 Tag、3 会话，不跳过未知行或放宽任何安全、正常退出、回收门禁。

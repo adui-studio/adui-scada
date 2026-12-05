@@ -1,0 +1,42 @@
+# syntax=docker/dockerfile:1
+# 固定项目工具链与生产依赖图，仅构建实验客户端。
+FROM node:24.18.0-bookworm@sha256:5711a0d445a1af54af9589066c646df387d1831a608226f4cd694fc59e745059 AS build
+WORKDIR /workspace
+RUN npm install --global pnpm@12.23.0
+COPY . .
+RUN pnpm install --prod --filter @adui/scada-gateway --filter @adui/scada-mqtt-simulator --frozen-lockfile --ignore-scripts
+
+FROM node:24.18.0-bookworm-slim@sha256:6f7b03f7c2c8e2e784dcf9295400527b9b1270fd37b7e9a7285cf83b6951452d AS runtime
+ENV NODE_ENV=production \
+    HOME=/tmp/mqtt-home \
+    XDG_CONFIG_HOME=/tmp/mqtt-config \
+    XDG_DATA_HOME=/tmp/mqtt-data \
+    XDG_CACHE_HOME=/tmp/mqtt-cache \
+    TMPDIR=/tmp
+WORKDIR /workspace
+COPY --from=build --chown=node:node /workspace/package.json /workspace/package.json
+COPY --from=build --chown=node:node /workspace/node_modules/ /workspace/node_modules/
+USER 1000:1000
+
+FROM runtime AS simulator-runtime
+COPY --from=build --chown=node:node /workspace/apps/mqtt-simulator/package.json /workspace/apps/mqtt-simulator/package.json
+COPY --from=build --chown=node:node /workspace/apps/mqtt-simulator/node_modules/ /workspace/apps/mqtt-simulator/node_modules/
+COPY --from=build --chown=node:node /workspace/apps/mqtt-simulator/src/ /workspace/apps/mqtt-simulator/src/
+
+FROM simulator-runtime AS publisher
+CMD ["node", "apps/mqtt-simulator/src/publisher-main.mjs"]
+
+FROM simulator-runtime AS acl-probe
+CMD ["node", "apps/mqtt-simulator/src/acl-probe-main.mjs"]
+
+FROM runtime AS gateway
+COPY --from=build --chown=node:node /workspace/apps/gateway/package.json /workspace/apps/gateway/package.json
+COPY --from=build --chown=node:node /workspace/apps/gateway/node_modules/ /workspace/apps/gateway/node_modules/
+COPY --from=build --chown=node:node /workspace/apps/gateway/src/ /workspace/apps/gateway/src/
+COPY --from=build --chown=node:node /workspace/packages/core/package.json /workspace/packages/core/package.json
+COPY --from=build --chown=node:node /workspace/packages/core/src/ /workspace/packages/core/src/
+CMD ["node", "apps/gateway/src/mqtt-lab-main.ts"]
+
+# 联合 Gateway 复用固定 SDK、Core 和源码层，只替换内部实验入口。
+FROM gateway AS multiprotocol-gateway
+CMD ["/bin/sh", "apps/gateway/src/multiprotocol-lab-entry.sh", "--confirm-multiprotocol-lab"]

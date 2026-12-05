@@ -6238,3 +6238,389 @@ git status --short
 ```
 
 必须同时核对 Vite+ 输出零警告、零错误（非仅退出码），模拟帧 4/4、生命周期 8/8，方可按明确授权关闭 E-217。
+
+### A9-06b2a · MQTT 镜像审核增量门禁
+
+A9-06b1 已由维护者 Windows 复验关闭：模拟帧 4/4、发布生命周期 8/8、Vite+ 488 个受检文件零警告错误、中文 520 文件、文档 107 份及 Git 差异检查通过。PR #271 验收 HEAD e07a8ad2，授权 Squash 合入多协议分支 4ae4e2ca，合并树一致；E-217 关闭。A9-06b2a 仅准备固定镜像审核，未执行真实镜像扫描或启动。
+
+切换至本批分支后执行无网络替身专项和静态工程检查：
+
+```powershell
+pnpm run test:mqtt:image &&
+pnpm run config:check &&
+pnpm run messages:check &&
+vp check --fix &&
+pnpm run docs:check &&
+git diff --check
+if ($LASTEXITCODE -ne 0) { throw "MQTT 镜像审核增量验收失败" }
+git status --short
+```
+
+必须核对 Vite+ 零警告、零错误，替身专项 8/8。随后单独执行真实镜像审核（不启动 Broker）：
+
+```powershell
+pnpm run docker:mqtt:image:review
+$reviewExit = $LASTEXITCODE
+Write-Host "MQTT 镜像审核退出码：$reviewExit"
+```
+
+退出码 0 仅代表扫描器没有报告已知漏洞，仍须检查完整报告与许可证；2 表示发现已知漏洞，保留实际 CVE、组件版本与修复版本；其他失败则定位平台、摘要、Docker Scout 或网络问题，不允许绕过扫描或启动实验。若缺少 Docker Scout，先报告，不自动安装。日志仅共享镜像及漏洞相关证据，避免粘贴账户凭据。新增 `test:mqtt:image` 接入 ready 与共享配置；仅命令结果替身的 8 项回归在协作 Node 22.16.0 实测 8/8、0 失败/取消/跳过，64.536494ms，新增源码与测试 node --check 通过且 Git Blob 一致。真正联网审核 `docker:mqtt:image:review` 不进入 ready，尚未在 Docker Desktop/Scout 实测。没有修改 npm 依赖、锁文件、Broker 配置、Core、数据库、生产准入或真实设备权限。
+
+### A9-06c1 · 无网络接收帧增量验收
+
+固定镜像实测退出 2 已留档于 [镜像风险评审](MQTT_LAB_IMAGE_RISK_REVIEW.md)，本批不重复真实扫描、不启动 Broker、不重生锁文件。维护者快进现有 PR #272 分支后执行：
+
+```powershell
+git pull --ff-only
+if ($LASTEXITCODE -ne 0) { throw "同步 MQTT 接收候选失败" }
+pnpm run test:mqtt:frame &&
+pnpm run config:check &&
+pnpm run messages:check &&
+pnpm run typecheck:gateway &&
+vp check --fix &&
+pnpm run docs:check &&
+git diff --check
+if ($LASTEXITCODE -ne 0) { throw "MQTT 接收帧增量验收失败" }
+git status --short
+```
+
+核对接收帧 9/9 及 Vite+ 零警告、零错误；正式检查前不得宣告候选验收。真实 ACL 与真实 Broker 不在本次命令内。
+
+### A9-06c2 · 累计接收候选增量复验
+
+新增 `pnpm run test:mqtt:receive`，纳入 ready 与共享配置。维护者同步现有 PR #272 分支后仅需增量验收：
+
+```powershell
+git pull --ff-only
+if ($LASTEXITCODE -ne 0) { throw "同步 MQTT 接收驱动失败" }
+pnpm run test:mqtt:frame &&
+pnpm run test:mqtt:receive &&
+pnpm run config:check &&
+pnpm run messages:check &&
+pnpm run typecheck:gateway &&
+vp check --fix &&
+pnpm run docs:check &&
+git diff --check
+if ($LASTEXITCODE -ne 0) { throw "MQTT 接收驱动增量验收失败" }
+```
+
+核对帧 9/9、接收驱动 12/12、Vite+ 零警告零错误；协作环境仅完成局部替身与类型夹具验证，不重复真实镜像扫描。真实 MQTT、ACL 与容器验收待后续。
+
+### A9-06c3 · MQTT 订阅传输增量验收
+
+A9-06c1/c2 Windows 局部验收通过。新增 `test:mqtt:subscription` 进入 ready，Registry 原专项仍由 test:gateway 执行。维护者同步现有 PR #272 分支后执行本批增量检查：
+
+```powershell
+git pull --ff-only
+if ($LASTEXITCODE -ne 0) { throw "同步 MQTT 订阅候选失败" }
+pnpm run test:mqtt:subscription &&
+node --test apps/gateway/test/adapter-registry.cases.mjs &&
+pnpm run test:mqtt:fixture &&
+pnpm run config:check &&
+pnpm run messages:check &&
+pnpm run typecheck:gateway &&
+vp check --fix &&
+pnpm run docs:check &&
+git diff --check
+if ($LASTEXITCODE -ne 0) { throw "MQTT 订阅传输增量验收失败" }
+```
+
+核对订阅传输 7/7、Registry 5/5、模拟帧 4/4 与 Vite+ 零警告零错误。无需重生锁文件或重复真实镜像扫描；真实 MQTT、ACL、Docker 和完整 ready 留待阶段集成。
+
+### A9-06d1 · MQTT 采集证据与共享运行器增量验收
+
+A9-06c3 已通过 Windows 增量验收。新增 `test:mqtt:evidence`，覆盖固定目录、逐批证据及真实共享 Core/Host/Runner 与 MQTT 接收驱动的传输替身集成，进入 ready。维护者同步现有 PR #272 分支后：
+
+```powershell
+git pull --ff-only
+if ($LASTEXITCODE -ne 0) { throw "同步 MQTT 采集证据候选失败" }
+pnpm run test:mqtt:evidence &&
+pnpm run test:mqtt:frame &&
+pnpm run config:check &&
+pnpm run messages:check &&
+pnpm run typecheck:gateway &&
+vp check --fix &&
+pnpm run docs:check &&
+git diff --check
+if ($LASTEXITCODE -ne 0) { throw "MQTT 采集证据增量验收失败" }
+```
+
+核对新增 8/8、接收帧 9/9 与 Vite+ 零警告零错误。不重复安装依赖、生成锁文件或扫描实验镜像。本批不直接运行 mqtt-lab-main.ts，不启动未获准的 Broker；后续独立 ACL、日志证据及 Docker 隔离验收入口另行实施。
+
+### A9-06d2a · MQTT 外部日志复核及 ACL 探针增量验收
+
+A9-06d1 已通过 Windows 增量验收。新增外部日志 6 项、ACL SDK 替身 7 项，均不联网，纳入 ready。同步现有 PR #272 分支后执行：
+
+```powershell
+git pull --ff-only
+if ($LASTEXITCODE -ne 0) { throw "同步 MQTT ACL 探针候选失败" }
+pnpm run test:mqtt:logs &&
+pnpm run test:mqtt:acl:probe &&
+pnpm run config:check &&
+pnpm run messages:check &&
+vp check --fix &&
+pnpm run docs:check &&
+git diff --check
+if ($LASTEXITCODE -ne 0) { throw "MQTT 外部证据与 ACL 探针增量验收失败" }
+```
+
+核对 6/6、7/7，Vite+ 零警告、零错误。探针仅在测试内注入 SDK 替身，不加载真实 mqtt 依赖，不启动实验镜像，不重复安装依赖或扫描镜像。真实 ACL 与 Docker 隔离运行入口待后续独立验收，既有启动门禁保持不变。
+
+### A9-06d2b · MQTT 隔离编排累计增量验收
+
+A9-06d2a 已提交 80182df0，Windows 尚待验收；本批与其累计复验，不启动实验镜像。
+
+```powershell
+git pull --ff-only
+if ($LASTEXITCODE -ne 0) { throw "同步 MQTT 隔离编排候选失败" }
+pnpm run test:mqtt:logs &&
+pnpm run test:mqtt:acl:probe &&
+pnpm run test:mqtt:docker:config &&
+pnpm run config:check &&
+pnpm run messages:check &&
+vp check --fix &&
+pnpm run docs:check &&
+git diff --check
+if ($LASTEXITCODE -ne 0) { throw "MQTT 隔离编排增量验收失败" }
+git status --short
+```
+
+核对外部日志与 ACL 汇总 9/9、ACL 替身 7/7、编排静态 6/6，Vite+ 零警告零错误。无需重复安装依赖、生成锁文件或扫描 Broker。当前 Compose 固定拒绝 Broker 启动，不执行 docker compose up、真实 ACL 入口或任意启动覆盖；下一阶段受控 Runner 与真实运行证据独立验收。
+
+### A9-06d2c1 · MQTT 只读 Docker 预检增量验收
+
+A9-06d2a/b 已通过 Windows 22 项定向及静态检查。同步现有 PR #272 分支后：
+
+```powershell
+git pull --ff-only
+if ($LASTEXITCODE -ne 0) { throw "同步 MQTT 本机预检候选失败" }
+pnpm run test:mqtt:docker:preflight &&
+pnpm run test:mqtt:docker:config &&
+pnpm run config:check &&
+pnpm run messages:check &&
+vp check --fix &&
+pnpm run docs:check &&
+git diff --check
+if ($LASTEXITCODE -ne 0) { throw "MQTT 本机预检增量验收失败" }
+```
+
+核对 8/8、6/6、Vite+ 零警告零错误。Docker Desktop 正常运行后，独立执行真实只读预检：
+
+```powershell
+pnpm run docker:mqtt:lab:preflight
+if ($LASTEXITCODE -ne 0) { throw "MQTT 本机只读预检失败" }
+git status --short
+```
+
+预期固定 JSON 状态 PREFLIGHT_PASS、serviceCount=4、residualResources=false、brokerStarted=false、startupAdmitted=false。任何失败保留现场，仅提供脱敏阶段错误，不自动删除资源；不能将替身结果冒充真实 Compose 解析通过。无需安装依赖、更新锁文件、构建镜像或重复扫描。禁止执行 Broker 启动或覆盖拒绝入口。
+
+### E-219 · MQTT 本机预检专项复验
+
+先同步修复提交，执行：
+
+```powershell
+git pull --ff-only
+if ($LASTEXITCODE -ne 0) { throw "同步 MQTT 预检修复失败" }
+pnpm run test:mqtt:docker:preflight &&
+pnpm run test:mqtt:docker:config &&
+pnpm run config:check &&
+pnpm run messages:check &&
+vp check --fix &&
+pnpm run docs:check &&
+git diff --check
+if ($LASTEXITCODE -ne 0) { throw "MQTT 预检修复增量验收失败" }
+```
+
+必须确认新增专项 11/11、编排 6/6、Vite+ 零警告零错误；退出码 0 本身不能替代零警告确认。确认后执行：
+
+```powershell
+pnpm run docker:mqtt:lab:preflight
+if ($LASTEXITCODE -ne 0) { throw "MQTT 本机只读预检失败" }
+git status --short
+```
+
+仅真实只读预检输出 PREFLIGHT_PASS（brokerStarted=false、startupAdmitted=false）后关闭 A9-06d2c1；若失败，仅提供新脱敏差异字段，不提供完整 Compose 模型、秘密内容或原始环境。禁止启动 Broker 或自动清理。
+
+### A9-06d2c2 · MQTT 会话核心及秘密文件增量验收
+
+A9-06d2c1/E-219 已通过真实只读预检，本轮未改变预检或 Compose，无需重跑真实 Docker 预检、重复扫描或构建镜像。新增会话专项会在操作系统临时目录创建并回收独立随机测试凭据，不调用 Docker：
+
+```powershell
+git pull --ff-only
+if ($LASTEXITCODE -ne 0) { throw "同步 MQTT 实验会话候选失败" }
+pnpm run test:mqtt:docker:session &&
+pnpm run test:mqtt:logs &&
+pnpm run config:check &&
+pnpm run messages:check &&
+vp check --fix &&
+pnpm run docs:check &&
+git diff --check
+if ($LASTEXITCODE -ne 0) { throw "MQTT 实验会话增量验收失败" }
+git status --short
+```
+
+确认会话 10/10、外部日志 9/9 与 Vite+ 零警告零错误。禁止将替身 SESSION_PASS 作为 Docker 或 Broker 验收。真实执行端口尚未装配，Windows NTFS ACL 与 Docker 挂载须在后续实际启动前独立核验。
+
+### 2026-12-05 · A9-06d2c2 Docker 运行时身份核验候选
+
+Windows 增量验收（不启动 Docker 容器）：
+
+```powershell
+git pull --ff-only
+if ($LASTEXITCODE -ne 0) { throw "同步 MQTT Docker 运行时候选失败" }
+pnpm run test:mqtt:docker:runtime &&
+pnpm run test:mqtt:docker:session &&
+pnpm run test:mqtt:logs &&
+pnpm run config:check &&
+pnpm run messages:check &&
+vp check --fix &&
+vp check &&
+pnpm run docs:check &&
+git diff --check
+if ($LASTEXITCODE -ne 0) { throw "MQTT Docker 运行时增量验收失败" }
+git status --short
+```
+
+预期运行时 12/12、会话 10/10、外部证据 9/9，Vite+ 必须实际零警告零错误。
+
+本批不调用真实 Docker；未核验固定 pnpm/Vite+、Windows NTFS ACL、Desktop 实际 Mounts/HostConfig 兼容性、镜像构建来源、资源创建台账或超时后 Engine 端状态。独立项目名尚未与现有固定 Compose/预检装配；30/60 秒仅是单次 CLI 期限，不是会话全局取消或 Engine 端终止证明。该模块只接受未来可信创建阶段提供的台账，不能将调用方传入 ID 当作创建归属的证明；不得提供用户输入台账或公开清理入口。现有 Broker 固定拒绝入口、22 项风险登记和生产准入不变，未启动 Broker，不重复扫描、不连接现场设备，PR #272 保持 Draft、Assignee adui-dev，不合并。
+
+### A9-06d2c2 · MQTT 停止态准备增量验收
+
+仅执行无 Docker 的定向回归，不创建或启动 Broker：
+
+```powershell
+pnpm run test:mqtt:docker:preflight &&
+pnpm run test:mqtt:docker:session &&
+pnpm run test:mqtt:docker:runtime &&
+pnpm run test:mqtt:docker:prepare &&
+pnpm run test:mqtt:logs &&
+pnpm run config:check &&
+pnpm run messages:check &&
+vp check --fix &&
+pnpm run docs:check &&
+git diff --check
+```
+
+预期预检 13 项、会话 10 项、运行时 12 项、准备 7 项、外部日志 9 项，正式 Vite+ 必须确认零警告零错误。实际停止态创建、Windows NTFS ACL、Docker Desktop 挂载与运行时兼容、镜像来源、独立风险授权均另行验收；本批不执行真实创建或启动命令。不得以测试替身或 CLI 超时推断真实隔离或资源回收通过。
+
+### A9-06d2c2 · Windows NTFS 占位权限专项
+
+此前真实停止态 Docker 创建、隔离及回收已通过（cdaae5c4）。本批只验证新占位权限机制，不重建镜像、不重复扫描、不启动任何容器。维护者先执行：
+
+```powershell
+pnpm run test:mqtt:docker:session &&
+pnpm run test:mqtt:docker:ntfs &&
+pnpm run test:mqtt:docker:stopped &&
+pnpm run config:check &&
+pnpm run messages:check &&
+vp check &&
+pnpm run docs:check &&
+git diff --check
+```
+
+预期会话 11/11、NTFS 8/8、停止态入口 8/8、零警告错误。通过后单独执行 `pnpm run docker:mqtt:lab:ntfs --confirm-ntfs-probe`，仅在 NTFS_PLACEHOLDER_PASS、directoryProtected=true、roleFilesVerified=2、placeholdersReclaimed=true、dockerAccessVerified=false、brokerStarted=false、startupAdmitted=false 且退出码 0 时通过主机占位 ACL 专项。失败保留固定脱敏诊断，不扩大权限、不自动重试、不生成真实口令。
+
+### A9-06d2c2 · Windows 真实随机凭据主机权限验收
+
+主机占位 ACL 已在 1bbe29cd 实机通过。本批不重建镜像、不启动容器；执行：
+
+```powershell
+pnpm run test:mqtt:docker:session &&
+pnpm run test:mqtt:docker:ntfs &&
+pnpm run test:mqtt:docker:secrets &&
+pnpm run test:mqtt:docker:stopped &&
+pnpm run config:check &&
+pnpm run messages:check &&
+vp check &&
+pnpm run docs:check &&
+git diff --check
+```
+
+预期会话 12/12、NTFS 8/8、随机凭据 6/6、停止态入口 8/8、零警告错误。通过后单独运行 `pnpm run docker:mqtt:lab:secrets --confirm-secret-probe`。仅在 NTFS_SECRET_PASS、directoryProtected=true、roleFilesVerified=2、credentialsDistinct=true、secretsReclaimed=true、dockerAccessVerified=false、brokerStarted=false、startupAdmitted=false 且退出码 0 时通过本机随机凭据专项。若失败保留脱敏诊断，不放宽 ACL、不启动 Broker。容器实际读取及单次风险准入仍须独立完成。
+
+### 2026-12-05 · A9-06d2c2 Windows 随机凭据验收关闭与容器挂载读取候选
+
+常规 ready 仅纳入 `test:mqtt:docker:mount`，不启动 Docker；真实入口独立显式执行。
+
+```powershell
+git pull --ff-only
+if ($LASTEXITCODE -ne 0) { throw "同步 MQTT 容器挂载候选失败" }
+pnpm run test:mqtt:docker:mount &&
+pnpm run config:check &&
+pnpm run messages:check &&
+vp check --fix &&
+vp check &&
+pnpm run docs:check &&
+git diff --check
+if ($LASTEXITCODE -ne 0) { throw "MQTT 容器挂载增量验收失败" }
+git status --short
+```
+
+确认 9/9 和 Vite+ 零警告错误后，单独执行 `pnpm run docker:mqtt:lab:mount --confirm-mount-probe`。预期 DOCKER_MOUNT_PASS、probeCount=4、roleReadsVerified=6、clientImagesVerified=3、brokerUidSimulated=true、roleIsolationVerified=true、resourcesReclaimed=true、secretsReclaimed=true、brokerStarted=false、startupAdmitted=false，退出码 0。失败不得扩大 ACL、强制删除未知资源或自动重试。无需重建镜像、重复扫描或重跑已通过的 NTFS 实机专项。
+
+### 2026-12-05 · A9-06d2c2 容器挂载实机关闭与 Broker 独立准入核查
+
+本批只进行独立只读身份核查，不启动 Broker，不重复镜像扫描。常规 ready 只纳入准入替身测试。
+
+```powershell
+git pull --ff-only
+if ($LASTEXITCODE -ne 0) { throw "同步 MQTT Broker 准入候选失败" }
+pnpm run test:mqtt:docker:admission &&
+pnpm run config:check &&
+pnpm run messages:check &&
+vp check --fix &&
+vp check &&
+pnpm run docs:check &&
+git diff --check
+if ($LASTEXITCODE -ne 0) { throw "MQTT Broker 准入增量验收失败" }
+git status --short
+```
+
+确认 7/7 与 Vite+ 零警告错误后，单独执行 `pnpm run docker:mqtt:lab:admission --confirm-admission-review`，紧接 `Write-Host "Broker 准入核查退出码：$LASTEXITCODE"`。预期 ADMISSION_BLOCKED、localIdentityVerified=true、实际 localImageId、registeredRiskCount=22、buildProvenanceVerified=false、sbomLicenseReviewed=false、scanPerformed=false、brokerStarted=false、startupAdmitted=false，退出码 2 是预期拒绝而非启动许可。退出码 1 表示身份取证未完成。不得修改镜像、伪造授权或绕过固定拒绝；不重建、不重复扫描或已通过的挂载/NTFS 专项。
+
+### 2026-12-05 · 非生产风险接受实机关闭与镜像来源及许可证集中取证
+
+常规 ready 仅纳入替身测试，不隐式执行 Buildx、Scout 或实际 Docker 取证。
+
+Windows 增量：`git pull --ff-only` 后执行 `pnpm run test:mqtt:docker:source && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`。预期 4/4、零警告错误。随后独立执行 `pnpm run docker:mqtt:lab:source --confirm-source-evidence`，预期 `SOURCE_EVIDENCE_COLLECTED`、baseLayerPrefixVerified=true、additionalLayerCount=3、实际 packageCount、missingLicenseCount 和 packages、startupAdmitted=false，退出码 0。请保留完整 JSON 汇总以便实际许可证审阅；退出 1 时仅报告固定阶段，不放宽镜像范围或输出上限，不自动重试，不重复扫描 CVE。
+
+### 2026-12-05 · 来源取证关闭及真实 MQTT 单次隔离会话候选
+
+常规 ready 仅执行替身测试，真实会话独立显式确认，不自动启动 Docker。
+
+Windows 增量：`git pull --ff-only` 后执行 `pnpm run test:mqtt:docker:live && pnpm run test:mqtt:docker:runtime && pnpm run test:mqtt:docker:prepare && pnpm run test:mqtt:docker:preflight && pnpm run test:mqtt:docker:admission && pnpm run test:mqtt:docker:session && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`。全部通过且 Vite+ 零警告错误后，独立执行 `pnpm run docker:mqtt:lab:run --confirm-mqtt-session`。预期 SESSION_PASS、brokerFilesVerified=3、aclVerified=true、readCount=18、sampleCount=72、levelQualities 包含 BAD/GOOD/UNCERTAIN、resourcesReclaimed=true、secretsReclaimed=true、brokerStarted=true、startupAdmitted=true、nonProductionOnly=true、退出 0。预期不是已执行结果；失败不继续后续采集，不放宽安全配置、不自动重试，保留脱敏阶段诊断。不重新构建镜像或重复漏洞、NTFS、挂载、SBOM 实机专项。
+
+### 2026-12-05 · A9-06d3 真实 MQTT 联调通过与 A9-06e 联合采集候选
+
+Windows 增量：先 `git pull --ff-only`，再执行 `pnpm run test:mqtt:docker:prepare && pnpm run test:gateway && pnpm run typecheck:gateway && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`。检查联合采集新增八项、prepare 十项及现有 Gateway 全部适用测试结果、Vite+ 零警告错误。无需重复已成功的 MQTT Docker 实机会话、SBOM、漏洞、NTFS、挂载专项。联合编排尚未接通，不直接运行候选主程序。
+
+### 2026-12-05 · A9-06e1 验收关闭与 A9-06e2 联合隔离编排候选
+
+常规 ready 纳入 `test:multiprotocol:docker:preflight`，只执行替身，不运行 Docker；实际入口独立显式确认。
+
+Windows 增量：`git pull --ff-only` 后运行 `pnpm run test:multiprotocol:docker:preflight && pnpm run test:mqtt:docker:config && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`。预期新增 10/10 及 Vite+ 零警告错误。随后确认使用此前验收的本机 Docker Desktop Linux 引擎及本机构建器，仅构建联合 Gateway：`docker build --platform linux/amd64 --file deploy/docker/Dockerfile.mqtt-lab --target multiprotocol-gateway --tag adui-scada-multiprotocol-lab/gateway:local .`；检查构建退出 0 后执行 `pnpm run docker:multiprotocol:lab:preflight --confirm-multiprotocol-preflight`。预期 MULTIPROTOCOL_PREFLIGHT_PASS、serviceCount=6、networkCount=3、localImageCount=6、forwardingDisabledInConfig=true、residualResources=false、containersCreated=false、brokerStarted=false、startupAdmitted=false 及六镜像实际 ID，退出 0。若失败保留固定阶段诊断，不自动重试或修改已接受的 Broker 镜像；无需重复此前单协议验收。真实联合停止态准备、运行时隔离、ACL、采集证据外部复核及回收端口属于下一步，不使用 Compose up 绕过。
+
+## 2026-12-05 · A9-06e2a 实际只读预检通过与 A9-06e2b 停止态候选
+
+`test:multiprotocol:docker:stopped` 纳入 ready，仅使用替身；实际停止态入口须独立确认。
+
+Windows 增量：同步后执行 `pnpm run test:multiprotocol:docker:stopped && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`；预期九项替身通过、零警告零错误。之后确认原六镜像仍在本机、无实验残留，独立执行 `pnpm run docker:multiprotocol:lab:stopped --confirm-multiprotocol-stopped`，预期 MULTIPROTOCOL_STOPPED_PASS、serviceCount=6、networkCount=3、forwardingDisabledInConfig=true、brokerStarted=false、startupAdmitted=false、resourcesReclaimed=true、placeholdersReclaimed=true，退出 0。失败保留固定阶段诊断，禁止自动重试、强制清理或 Compose up。真实三协议运行、ACL 与故障隔离另行验收。
+
+## 2026-12-05 · A9-06e2 验收关闭与 A9-06e3a 联合 ACL 单次实验候选
+
+原 `test:multiprotocol:docker:stopped` 已覆盖联合停止态与 ACL 替身，共 18 项；ready 继续仅执行无 Docker 替身。独立真实 ACL CLI 不进入 ready。
+
+Windows 增量：同步后执行 `pnpm run test:multiprotocol:docker:stopped && pnpm run test:mqtt:docker:live && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`，预期联合 18/18、MQTT live 5/5、Vite+ 零警告错误。随后独立执行 `pnpm run docker:multiprotocol:lab:acl --confirm-multiprotocol-acl`，预期 MULTIPROTOCOL_ACL_PASS、serviceCount=6、networkCount=3、brokerFilesVerified=3、aclVerified=true、aclEvidence（授权交付 1、越权交付 0）、probeRemoved=true、brokerExitCode=0、brokerStarted=true、startupAdmitted=true、acquisitionStarted=false、gatewayStarted=false、forwardingDisabledInConfig=true、runningGatewayForwardingVerified=false、resourcesReclaimed=true、secretsReclaimed=true、nonProductionOnly=true，退出 0。使用先前已构建的六镜像；不重复镜像构建或风险扫描，不直接 Compose up，不自动重试或强制清理。仅在本机新实验资源范围执行，不连接实际设备或生产环境。实际 ACL 通过后再开发同会话完整三协议采集和运行中的 Gateway 转发/故障隔离核验。
+
+## 2026-12-05 · A9-06e3a 实机验收关闭与 A9-06e3b 联合采集候选
+
+新增 `test:multiprotocol:docker:evidence` 纳入 ready；联合停止态专项扩展为 24 项生命周期替身（含 ACL 与采集），实际采集入口不进入 ready。
+
+Windows 增量：同步后执行 `pnpm run test:multiprotocol:docker:evidence && pnpm run test:multiprotocol:docker:stopped && pnpm run test:mqtt:docker:live && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`，预期独立证据 8/8、联合生命周期 24/24、MQTT live 5/5，Vite+ 零警告错误。通过且本机无残留后，独立执行 `pnpm run docker:multiprotocol:lab:run --confirm-multiprotocol-session`，使用之前已构建的六镜像，不重复构建、扫描或单独 ACL 实机验收。该命令必须自行重新完成同会话 ACL；预期 MULTIPROTOCOL_SESSION_PASS、gatewayExitCode=0、brokerExitCode=0、simulatorExitCodes 三个角色均为 0、aclVerified=true、probeRemoved=true、runningGatewayForwardingVerified=true、runningNetworkMembershipVerified=true、acquisitionEvidence.readCount=54、sampleCount=216、tagCount=12、sessionCount=3、resourcesReclaimed=true、secretsReclaimed=true、nonProductionOnly=true、进程退出 0。失败不自动重试、不强制清理、不直接 Compose up。PR #272 保持 Draft、Assignee adui-dev、不合并。
+
+## 2026-12-05 · A9-06e3b E-224 关闭与 E-225 证据通道隔离候选
+
+联合预检扩展至 11 项、联合生命周期扩展至 26 项、外部证据仍为 11 项，均纳入原 ready。实际联合 Gateway 独立镜像必须按新 CMD 重建；真实验收入口及安全门禁不变。
+
+Windows 增量：同步后执行 `pnpm run test:multiprotocol:docker:preflight && pnpm run test:multiprotocol:docker:stopped && pnpm run test:multiprotocol:docker:evidence && pnpm run typecheck:gateway && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`，预期 11/11、26/26、11/11 与零警告错误。本轮必须且仅重新构建联合 Gateway：`docker build --platform linux/amd64 --file deploy/docker/Dockerfile.mqtt-lab --target multiprotocol-gateway --tag adui-scada-multiprotocol-lab/gateway:local .`，确认构建成功，原五个镜像继续复用，不重新扫描或修改 Broker 风险接受。确认无残留后执行原 `pnpm run docker:multiprotocol:lab:run --confirm-multiprotocol-session`，它必须在同一会话重新完成全部 ACL、运行中网络及转发、完整 58 条证据和资源回收。仅 MULTIPROTOCOL_SESSION_PASS、54/216/12/3、各正常退出码及进程退出 0 才关闭 A9-06e3b/E-225；失败保留固定脱敏诊断，不自动重试或强制清理。PR #272 保持 Draft、Assignee adui-dev、不合并。
