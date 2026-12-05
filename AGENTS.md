@@ -225,3 +225,9 @@ A9-06d2b 新增固定客户端镜像、独立 ACL/采集 profile、仅固定秘�
 维护者 Windows 从 `6db17659` 快进至 `15f7f3ff` 后完成 A9-06d2a/b 累计增量验收：外部证据 9/9（85.5053ms）、ACL 探针替身 7/7（5132.8354ms）、编排静态 6/6（74.9519ms），共享配置 11 个 TSConfig 消费端、中文文案 541 个文件、Vite+ 507 个受检文件零警告/Lint/类型错误、109 份 Markdown 及 Git 差异检查全部通过。五文件纯格式提交 `7e133c5218389f01e82a47616e733ad2f1153898` 已推送，远端 PR #272 HEAD 核对一致。关闭 A9-06d2a/b 局部增量门禁；E-218 的正式 Windows 替身回归通过，不代表真实 SDK/ACL 验收。
 
 A9-06d2c1 新增只读 Docker 本机配置预检和项目标签残留检查，8 项无 Docker 替身测试通过；真实预检单独执行，不创建凭据、镜像或容器，不放行 Broker。详见 [ADR-0079](docs/adr/0079-mqtt-readonly-adapter-poc.md) 与 [验收](docs/VALIDATION.md)。
+
+### 2026-12-05 · A9-06d2c1 Windows 未通过及 E-219 修复
+
+维护者 Windows 从 `7e133c52` 快进至 `88443317`：本机预检 8/8（83.3295ms）、隔离编排 6/6（72.038ms）、共享配置 11 个 TSConfig 消费端、中文文案 543 个文件、109 份 Markdown、Git 差异检查通过；Vite+ 509 个受检文件零错误但三条 typescript(unbound-method) 警告，位置为预检测试中直接传递 fixture.run 的三处。实际 `docker:mqtt:lab:preflight` 到达 mqtt-broker 服务模型校验后报告固定契约不一致并退出 1。格式化提交 `9996af61d59afe51f37d7531edb555a2231bfa3c` 已推送，远端 PR #272 HEAD 核对一致。A9-06d2c1 尚未通过，不以脚本链最终退出码 0 或格式提交说明替代零警告和真实 Docker 证据。
+
+E-219：核实 Compose 默认秘密 target 规则，复现旧校验拒绝，候选仅兼容精确默认路径并保留完整严格校验；测试闭包箭头函数修复三处未绑定方法警告，新增脱敏差异字段。实际 Node 局部 11/11 通过，正式 Vite+、真实只读预检待复验。详见 [错误复盘](docs/AI_MISTAKES.md) 与 [验收](docs/VALIDATION.md)。不改变 Broker 启动拒绝及 22 项风险记录，不提前进入运行阶段。PR #272 保持 Draft、Assignee adui-dev。

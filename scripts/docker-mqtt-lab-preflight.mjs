@@ -42,6 +42,20 @@ function requireEqual(actual, expected, stage) {
   }
 }
 
+/** 只报告固定契约中的字段名，未知键及所有配置值均不回显。 */
+function requireServiceEqual(actual, expected, serviceName) {
+  if (isDeepStrictEqual(actual, expected)) return;
+  const fields = Object.keys(expected).filter(
+    (field) => !Object.hasOwn(actual, field) || !isDeepStrictEqual(actual[field], expected[field]),
+  );
+  if (Object.keys(actual).some((field) => !Object.hasOwn(expected, field))) {
+    fields.push("额外字段");
+  }
+  throw new MqttPreflightError(
+    "MQTT 预检配置不符合固定契约：" + serviceName + "；差异字段：" + fields.join("、"),
+  );
+}
+
 function object(value) {
   if (value === null || typeof value !== "object" || Array.isArray(value)) {
     throw new MqttPreflightError("MQTT 预检配置对象无效");
@@ -137,7 +151,19 @@ export function validateMqttPreflightConfig(output) {
     if (!Object.hasOwn(actual, "command")) actual.command = null;
     if (!Object.hasOwn(actual, "entrypoint")) actual.entrypoint = null;
     if (Number.isSafeInteger(actual.mem_limit)) actual.mem_limit = String(actual.mem_limit);
-    requireEqual(actual, expected, serviceName);
+    // Compose 会为短格式 secret 补全默认容器目标；仅接受精确等价表示。
+    if (Array.isArray(actual.secrets)) {
+      actual.secrets = actual.secrets.map((secret) => {
+        if (
+          typeof secret?.source === "string" &&
+          isDeepStrictEqual(secret, { source: secret.source, target: "/run/secrets/" + secret.source })
+        ) {
+          return { source: secret.source };
+        }
+        return secret;
+      });
+    }
+    requireServiceEqual(actual, expected, serviceName);
   }
 }
 

@@ -6413,3 +6413,30 @@ git status --short
 ```
 
 预期固定 JSON 状态 PREFLIGHT_PASS、serviceCount=4、residualResources=false、brokerStarted=false、startupAdmitted=false。任何失败保留现场，仅提供脱敏阶段错误，不自动删除资源；不能将替身结果冒充真实 Compose 解析通过。无需安装依赖、更新锁文件、构建镜像或重复扫描。禁止执行 Broker 启动或覆盖拒绝入口。
+
+### E-219 · MQTT 本机预检专项复验
+
+先同步修复提交，执行：
+
+```powershell
+git pull --ff-only
+if ($LASTEXITCODE -ne 0) { throw "同步 MQTT 预检修复失败" }
+pnpm run test:mqtt:docker:preflight &&
+pnpm run test:mqtt:docker:config &&
+pnpm run config:check &&
+pnpm run messages:check &&
+vp check --fix &&
+pnpm run docs:check &&
+git diff --check
+if ($LASTEXITCODE -ne 0) { throw "MQTT 预检修复增量验收失败" }
+```
+
+必须确认新增专项 11/11、编排 6/6、Vite+ 零警告零错误；退出码 0 本身不能替代零警告确认。确认后执行：
+
+```powershell
+pnpm run docker:mqtt:lab:preflight
+if ($LASTEXITCODE -ne 0) { throw "MQTT 本机只读预检失败" }
+git status --short
+```
+
+仅真实只读预检输出 PREFLIGHT_PASS（brokerStarted=false、startupAdmitted=false）后关闭 A9-06d2c1；若失败，仅提供新脱敏差异字段，不提供完整 Compose 模型、秘密内容或原始环境。禁止启动 Broker 或自动清理。

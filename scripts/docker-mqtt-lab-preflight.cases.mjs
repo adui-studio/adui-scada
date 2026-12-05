@@ -78,7 +78,7 @@ function fixtureRunner(overrides = {}) {
   const outputs = ["x86_64\n", "", "", "", JSON.stringify(canonicalFixture())];
   return {
     calls,
-    run(args, showOutput, timeout) {
+    run: (args, showOutput, timeout) => {
       const index = calls.length;
       calls.push(args);
       assert.equal(showOutput, false);
@@ -100,6 +100,53 @@ void test("MQTT 本机预检接受固定规范化模型和明确等价默认表�
     service.networks = { "mqtt-lab": {} };
   }
   validateMqttPreflightConfig(JSON.stringify(model));
+});
+
+void test("MQTT 本机预检接受 Compose 自动补全的固定秘密目标", () => {
+  const model = canonicalFixture();
+  for (const service of Object.values(model.services)) {
+    service.secrets = service.secrets.map((secret) => ({
+      source: secret.source,
+      target: "/run/secrets/" + secret.source,
+    }));
+  }
+  validateMqttPreflightConfig(JSON.stringify(model));
+  delete model.services.gateway.secrets[0].target;
+  validateMqttPreflightConfig(JSON.stringify(model));
+});
+
+void test("MQTT 本机预检不将其他秘密目标或属性视为默认表示", () => {
+  for (const secrets of [
+    [],
+    [null],
+    [gateway],
+    [{ source: gateway, target: null }],
+    [{ source: gateway, target: "" }],
+    [{ source: gateway, target: "/run/secrets/" + publisher }],
+    [{ source: publisher, target: "/run/secrets/" + publisher }],
+    [{ source: gateway, target: "/run/secrets/../secrets/" + gateway }],
+    [{ source: gateway, target: "/run/secrets/" + gateway, uid: "0" }],
+    [{ source: gateway, target: "/run/secrets/" + gateway, gid: "0" }],
+    [{ source: gateway, target: "/run/secrets/" + gateway, mode: 511 }],
+    [{ source: gateway }, { source: gateway, target: "/run/secrets/" + gateway }],
+  ]) {
+    const model = canonicalFixture();
+    model.services.gateway.secrets = secrets;
+    assert.throws(() => validateMqttPreflightConfig(JSON.stringify(model)), {
+      message: "MQTT 预检配置不符合固定契约：gateway；差异字段：secrets",
+    });
+  }
+});
+
+void test("MQTT 本机预检差异诊断只报告固定字段而不回显配置或未知键", () => {
+  const model = canonicalFixture();
+  const broker = model.services["mqtt-broker"];
+  broker.entrypoint = ["不应输出的入口"];
+  broker.secrets[0].target = "不应输出的路径";
+  broker["不应输出的键"] = "不应输出的值";
+  assert.throws(() => validateMqttPreflightConfig(JSON.stringify(model)), {
+    message: "MQTT 预检配置不符合固定契约：mqtt-broker；差异字段：entrypoint、secrets、额外字段",
+  });
 });
 
 void test("MQTT 本机预检拒绝未知项目字段和外部网络", () => {
