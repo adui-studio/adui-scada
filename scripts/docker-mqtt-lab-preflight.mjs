@@ -156,7 +156,10 @@ export function validateMqttPreflightConfig(output) {
       actual.secrets = actual.secrets.map((secret) => {
         if (
           typeof secret?.source === "string" &&
-          isDeepStrictEqual(secret, { source: secret.source, target: "/run/secrets/" + secret.source })
+          isDeepStrictEqual(secret, {
+            source: secret.source,
+            target: "/run/secrets/" + secret.source,
+          })
         ) {
           return { source: secret.source };
         }
