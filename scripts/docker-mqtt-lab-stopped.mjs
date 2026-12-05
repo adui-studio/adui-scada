@@ -76,7 +76,9 @@ function describeCleanupFailures(port) {
       const label = CLEANUP_LABELS.get(stage);
       if (!label) continue;
       const containerStage = stage.startsWith("container-");
-      if (containerStage ? parts.length !== 2 || !CLEANUP_ROLES.includes(role) : parts.length !== 1) {
+      if (
+        containerStage ? parts.length !== 2 || !CLEANUP_ROLES.includes(role) : parts.length !== 1
+      ) {
         continue;
       }
       messages.push("MQTT Docker 停止态回收阶段：" + label + (containerStage ? "：" + role : ""));

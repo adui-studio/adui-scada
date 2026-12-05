@@ -289,10 +289,7 @@ export function createMqttLabPreparation(run, checks) {
             const present = list("container", "id=" + entry.id);
             if (present.length === 0) continue;
             stage = "container-identity";
-            requireEvidence(
-              isDeepStrictEqual(present, [entry.id]),
-              "容器查询身份不一致",
-            );
+            requireEvidence(isDeepStrictEqual(present, [entry.id]), "容器查询身份不一致");
             const value = inspect("container", entry.id);
             requireEvidence(
               containerOwned(value, entry.id, service) &&
@@ -324,7 +321,10 @@ export function createMqttLabPreparation(run, checks) {
               stage = "network-remove";
               checked(["network", "rm", ledger.networkId]);
               stage = "network-confirm";
-              requireEvidence(list("network", "id=" + ledger.networkId).length === 0, "网络移除未确认");
+              requireEvidence(
+                list("network", "id=" + ledger.networkId).length === 0,
+                "网络移除未确认",
+              );
             }
           } catch {
             cleanupFailures.push(stage);
@@ -339,7 +339,10 @@ export function createMqttLabPreparation(run, checks) {
           cleanupFailures.push("residual-" + kind);
         }
       }
-      for (const [kind, name] of [["container", project], ["network", networkName]]) {
+      for (const [kind, name] of [
+        ["container", project],
+        ["network", networkName],
+      ]) {
         try {
           requireEvidence(list(kind, "name=" + name).length === 0, "项目存在同名资源");
         } catch {
