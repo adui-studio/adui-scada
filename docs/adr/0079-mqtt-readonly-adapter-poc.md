@@ -206,3 +206,7 @@ ADR 保持 Proposed。
 本批不调用真实 Docker；未核验固定 pnpm/Vite+、Windows NTFS ACL、Desktop 实际 Mounts/HostConfig 兼容性、镜像构建来源、资源创建台账或超时后 Engine 端状态。独立项目名尚未与现有固定 Compose/预检装配；30/60 秒仅是单次 CLI 期限，不是会话全局取消或 Engine 端终止证明。该模块只接受未来可信创建阶段提供的台账，不能将调用方传入 ID 当作创建归属的证明；不得提供用户输入台账或公开清理入口。现有 Broker 固定拒绝入口、22 项风险登记和生产准入不变，未启动 Broker，不重复扫描、不连接现场设备，PR #272 保持 Draft、Assignee adui-dev，不合并。
 
 ADR 保持 Proposed。
+
+### 2026-12-05 · A9-06d2c2 停止态准备端口候选
+
+继续使用现有固定 Compose 文件，不复制或放宽隔离参数。新增内部准备端口：独立 128 位随机项目名、空项目标签与名称冲突检查、固定本地四镜像 linux/amd64 完整 ID 检查、只含角色秘密路径的临时环境文件；规范化配置仅允许独立项目资源名称及角色文件路径变化，固定服务契约及 Broker 拒绝入口仍严格比对。采用 [Compose create 官方参数](https://docs.docker.com/reference/cli/docker/compose/create/) `--no-build --pull never --no-recreate`，120 秒单次 CLI 门限。创建后由本次空基线、随机项目、完整 ID、预期名称、角色标签、预检镜像 ID 发现资源台账；复用实际运行时 inspect。台账不对外接收，部分失败回收仅限已确认 created 且未运行容器、归属确认且无连接的网络；不自动删除未知、运行中容器、卷或镜像。创建失败或超时后即使当次资源查询为空仍不报告回收通过，不保证 Engine 端晚到操作已终止。独立环境文件仅保存路径，按身份逐个移除；不写根 .env，未确认身份时保留现场。仅已验证的 Node 替身流程，实际 Compose、镜像构建来源、Windows 权限、挂载及运行时仍待验收。不提供真实启动入口，不连接设备，不改变 Broker 22 项风险及生产准入，ADR 保持 Proposed。

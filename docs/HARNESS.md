@@ -6484,3 +6484,22 @@ git status --short
 预期运行时 12/12、会话 10/10、外部证据 9/9，Vite+ 必须实际零警告零错误。
 
 本批不调用真实 Docker；未核验固定 pnpm/Vite+、Windows NTFS ACL、Desktop 实际 Mounts/HostConfig 兼容性、镜像构建来源、资源创建台账或超时后 Engine 端状态。独立项目名尚未与现有固定 Compose/预检装配；30/60 秒仅是单次 CLI 期限，不是会话全局取消或 Engine 端终止证明。该模块只接受未来可信创建阶段提供的台账，不能将调用方传入 ID 当作创建归属的证明；不得提供用户输入台账或公开清理入口。现有 Broker 固定拒绝入口、22 项风险登记和生产准入不变，未启动 Broker，不重复扫描、不连接现场设备，PR #272 保持 Draft、Assignee adui-dev，不合并。
+
+### A9-06d2c2 · MQTT 停止态准备增量验收
+
+仅执行无 Docker 的定向回归，不创建或启动 Broker：
+
+```powershell
+pnpm run test:mqtt:docker:preflight &&
+pnpm run test:mqtt:docker:session &&
+pnpm run test:mqtt:docker:runtime &&
+pnpm run test:mqtt:docker:prepare &&
+pnpm run test:mqtt:logs &&
+pnpm run config:check &&
+pnpm run messages:check &&
+vp check --fix &&
+pnpm run docs:check &&
+git diff --check
+```
+
+预期预检 13 项、会话 10 项、运行时 12 项、准备 7 项、外部日志 9 项，正式 Vite+ 必须确认零警告零错误。实际停止态创建、Windows NTFS ACL、Docker Desktop 挂载与运行时兼容、镜像来源、独立风险授权均另行验收；本批不执行真实创建或启动命令。不得以测试替身或 CLI 超时推断真实隔离或资源回收通过。

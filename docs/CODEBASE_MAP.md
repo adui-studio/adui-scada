@@ -2469,3 +2469,9 @@ A9-06b1 已由维护者 Windows 复验关闭：模拟帧 4/4、发布生命周�
 
 - `scripts/docker-mqtt-lab-runtime.mjs`：独立运行时身份、inspect、退出、日志、停止和精确资源清理命令层；复用现有本机 Docker Runner，暂不接通真实创建或启动。
 - `scripts/docker-mqtt-lab-runtime.cases.mjs`：12 项无 Docker 命令替身回归；`test:mqtt:docker:runtime` 纳入 ready。
+
+### A9-06d2c2 · 停止态资源准备
+
+- `scripts/docker-mqtt-lab-prepare.mjs`：独立随机 Compose 项目、仅本地镜像停止态创建、实际归属发现、部分创建回收与临时路径配置回收；仅内部候选端口。
+- `scripts/docker-mqtt-lab-prepare.cases.mjs`：7 项 Node 原生替身测试，`test:mqtt:docker:prepare` 纳入 ready。
+- `scripts/docker-mqtt-lab-preflight.mjs`：保留固定占位预检，同时严格核验独立项目和本次秘密文件路径；新增两项规范化模型测试候选。

@@ -3942,3 +3942,7 @@ A9-06d2c2 新增 `scripts/docker-mqtt-lab-session.mjs`，将未来独立受控 D
 协作 Node.js 22.16.0 实际执行 `node --test scripts/docker-mqtt-lab-runtime.cases.mjs`，12/12、0 失败/取消/跳过（97.196505ms），两份 MJS 语法检查通过。源码 Git Blob f11ad692f8805ae00eead8fe9c42dc0c6acca4b9、测试 e6a755b4681d0f0b2c9c3b91f4117915dd963cab，与协作本地测试文件一致。用例仅模拟 Docker 输出与资源副作用，覆盖准备、归属、镜像、入口、跨角色挂载、额外权限和网络、退出、日志上限、停止、精确回收、残留与命令失败。新增 test:mqtt:docker:runtime 纳入 ready 和共享配置。
 
 本批不调用真实 Docker；未核验固定 pnpm/Vite+、Windows NTFS ACL、Desktop 实际 Mounts/HostConfig 兼容性、镜像构建来源、资源创建台账或超时后 Engine 端状态。独立项目名尚未与现有固定 Compose/预检装配；30/60 秒仅是单次 CLI 期限，不是会话全局取消或 Engine 端终止证明。该模块只接受未来可信创建阶段提供的台账，不能将调用方传入 ID 当作创建归属的证明；不得提供用户输入台账或公开清理入口。现有 Broker 固定拒绝入口、22 项风险登记和生产准入不变，未启动 Broker，不重复扫描、不连接现场设备，PR #272 保持 Draft、Assignee adui-dev，不合并。
+
+### 2026-12-05 · A9-06d2c2 停止态资源准备候选
+
+从远端 `064d3c580f166bbe25ce804596ff783a2744eaf8` 继续，上一批运行时核验和 E-220 候选已提交，Windows 正式复验尚未提供。本批新增内部停止态准备端口，复用只读预检、严格 Compose 规范化及运行时核验，基于随机项目名与本地镜像完整 ID，限制仅停止态创建和本次归属回收。新增 7 项替身回归并实际通过，正式预检扩展、Vite+、真实 Docker 及 NTFS ACL 未验证。不新增第三方依赖、锁文件或公开启动入口；Broker 22 项风险登记及固定拒绝保持，PR #272 保持 Draft，不合并。

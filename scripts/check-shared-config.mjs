@@ -216,6 +216,15 @@ assert.ok(
   "完整质量链必须包含 MQTT Docker 运行时测试",
 );
 assert.equal(
+  scripts["test:mqtt:docker:prepare"],
+  "node --test scripts/docker-mqtt-lab-prepare.cases.mjs",
+  "MQTT Docker 停止态准备测试入口不正确",
+);
+assert.ok(
+  scripts.ready?.includes("pnpm run test:mqtt:docker:prepare &&"),
+  "完整质量链必须包含 MQTT Docker 停止态准备测试",
+);
+assert.equal(
   scripts["docker:mqtt:lab:preflight"],
   "node scripts/docker-mqtt-lab-preflight.mjs",
   "MQTT 本机只读预检入口不正确",

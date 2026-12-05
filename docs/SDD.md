@@ -1831,3 +1831,7 @@ A9-06d2c2 新增 `scripts/docker-mqtt-lab-session.mjs`，将未来独立受控 D
 新增内部 Docker 运行时命令层 `scripts/docker-mqtt-lab-runtime.mjs`，基于后续创建阶段提供的独立随机项目名、完整容器/镜像及网络 ID 台账，核对实际 inspect 的角色标签、名称、镜像、环境与命令、固定拒绝入口、非特权只读配置、资源限制、internal bridge 与角色秘密挂载；仅接受固定 Windows 路径或明确的 Desktop 主机挂载表示。命令不显示输出，查询及停止/删除各 30 秒、等待退出 60 秒、日志 64 KiB 上限。等待码和 inspect 退出状态交叉核对；发布端仅在 Gateway 正常退出后停止，ACL 探针正常退出后按 ID 移除。删除前核对归属、删除后按 ID 查询且复查项目标签容器/网络/卷为零；不删除未知对象、卷或镜像。会话核心仍负责协议证据校验和顺序门禁，尚未装配创建阶段或启动入口。
 
 本批不调用真实 Docker；未核验固定 pnpm/Vite+、Windows NTFS ACL、Desktop 实际 Mounts/HostConfig 兼容性、镜像构建来源、资源创建台账或超时后 Engine 端状态。独立项目名尚未与现有固定 Compose/预检装配；30/60 秒仅是单次 CLI 期限，不是会话全局取消或 Engine 端终止证明。该模块只接受未来可信创建阶段提供的台账，不能将调用方传入 ID 当作创建归属的证明；不得提供用户输入台账或公开清理入口。现有 Broker 固定拒绝入口、22 项风险登记和生产准入不变，未启动 Broker，不重复扫描、不连接现场设备，PR #272 保持 Draft、Assignee adui-dev，不合并。
+
+### A9-06d2c2 · MQTT 停止态 Docker 准备端口
+
+`createLocalMqttLabPreparation` 装配本机 Docker、只读预检、严格规范化配置与运行时隔离核验。内部 `createMqttLabPreparation` 仅允许单次准备：固定项目只读预检通过后生成独立项目、检查空基线与固定 linux/amd64 本地镜像 ID，创建仅存秘密文件路径的独立临时环境文件，严格核验独立项目配置，再执行有 120 秒 CLI 门限的 `compose create --no-build --pull never --no-recreate`。创建后发现唯一对应资源，按实际 ID、名称、角色标签、镜像核验；完整台账交给既有运行时核验。若部分创建失败，只回收已确认停止态资源、空且归属确认的网络及自身环境文件；不强制删除、未知资源保留，创建未确认即使当次查询为空也不得报告成功。30/120 秒仅是单次 CLI 门限，不能证明 Engine 端停止或全局取消。暂不接通会话启动端口、Broker 风险准入或 CLI。

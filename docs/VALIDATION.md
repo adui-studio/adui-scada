@@ -6602,3 +6602,7 @@ A9-06b2a 先核查 Broker 镜像，不直接启动。保留 Mosquitto 2.1.4-alpi
 协作 Node.js 22.16.0 实际执行 `node --test scripts/docker-mqtt-lab-runtime.cases.mjs`，12/12、0 失败/取消/跳过（97.196505ms），两份 MJS 语法检查通过。源码 Git Blob f11ad692f8805ae00eead8fe9c42dc0c6acca4b9、测试 e6a755b4681d0f0b2c9c3b91f4117915dd963cab，与协作本地测试文件一致。用例仅模拟 Docker 输出与资源副作用，覆盖准备、归属、镜像、入口、跨角色挂载、额外权限和网络、退出、日志上限、停止、精确回收、残留与命令失败。新增 test:mqtt:docker:runtime 纳入 ready 和共享配置。
 
 本批不调用真实 Docker；未核验固定 pnpm/Vite+、Windows NTFS ACL、Desktop 实际 Mounts/HostConfig 兼容性、镜像构建来源、资源创建台账或超时后 Engine 端状态。独立项目名尚未与现有固定 Compose/预检装配；30/60 秒仅是单次 CLI 期限，不是会话全局取消或 Engine 端终止证明。该模块只接受未来可信创建阶段提供的台账，不能将调用方传入 ID 当作创建归属的证明；不得提供用户输入台账或公开清理入口。现有 Broker 固定拒绝入口、22 项风险登记和生产准入不变，未启动 Broker，不重复扫描、不连接现场设备，PR #272 保持 Draft、Assignee adui-dev，不合并。
+
+### 2026-12-05 · A9-06d2c2 停止态准备局部回归
+
+协作环境 Node.js 22.16.0 实际执行 `node --test scripts/docker-mqtt-lab-prepare.cases.mjs`，7/7、0 失败/取消/跳过（80.743728ms）；两份新 MJS `node --check` 通过。源码 Git Blob `3fac27be94a7c0ef0e01e651fe10a950b59c54d3`、测试 `a0da10f639648adb485819d894cfc8be50f37790` 与本地实测文件一致。实际创建、读取及回收临时路径环境文件；Docker 命令、只读预检、规范化配置验证及运行时核验使用替身。覆盖独立项目、本地镜像、前置失败、配置拒绝、路径语法、部分创建失败、未知/运行中资源保留、删除后残留拒绝。新增两项独立项目规范化预检测试尚待实测，不能宣称 13/13 通过。未安装 Docker、固定 pnpm 或 Vite+，未实际创建容器或网络、未验证 Windows 文件 ACL、镜像来源或真实挂载。新增脚本加入 ready 和共享配置；实际创建与 Broker 启动不加入 ready。现有 22 项风险登记与启动拒绝不变，未合并 PR #272。

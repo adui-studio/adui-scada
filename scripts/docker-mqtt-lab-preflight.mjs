@@ -106,7 +106,23 @@ function expectedService(name) {
 }
 
 /** 验证实际 Compose 规范化模型，仅接受明确的等价默认表示，不放行未知字段。 */
-export function validateMqttPreflightConfig(output) {
+export function validateMqttPreflightConfig(output, project = PROJECT, secretFiles = SECRET_FILES) {
+  if (project === PROJECT) {
+    requireEqual(secretFiles, SECRET_FILES, "占位秘密文件");
+  } else {
+    requireEqual(
+      typeof project === "string" && /^adui-scada-mqtt-lab-[0-9a-f]{32}$/u.test(project),
+      true,
+      "独立会话项目",
+    );
+    requireEqual(Object.keys(object(secretFiles)).sort(), Object.keys(SECRET_FILES).sort(), "秘密文件集合");
+    requireEqual(
+      Object.values(secretFiles).every((file) => typeof file === "string" && file.length > 0) &&
+        secretFiles[PUBLISHER] !== secretFiles[GATEWAY],
+      true,
+      "独立秘密文件路径",
+    );
+  }
   if (typeof output !== "string" || Buffer.byteLength(output) > 128 * 1024) {
     throw new MqttPreflightError("MQTT 预检配置文本无效或超限");
   }
@@ -118,7 +134,7 @@ export function validateMqttPreflightConfig(output) {
   }
   const { name, services, networks, secrets, ...extra } = object(model);
   requireEqual(extra, {}, "项目额外字段");
-  requireEqual(name, PROJECT, "项目名称");
+  requireEqual(name, project, "项目名称");
   const serviceKeys = Object.keys(object(services));
   requireEqual(serviceKeys.length, SERVICE_NAMES.length, "服务集合数量");
   requireEqual(
@@ -131,13 +147,13 @@ export function validateMqttPreflightConfig(output) {
   requireEqual(ipam, {}, "网络地址配置");
   requireEqual(
     network,
-    { name: PROJECT + "_" + NETWORK, driver: "bridge", internal: true },
+    { name: project + "_" + NETWORK, driver: "bridge", internal: true },
     "隔离网络",
   );
   requireEqual(
     secrets,
     Object.fromEntries(
-      Object.entries(SECRET_FILES).map(([key, file]) => [key, { name: PROJECT + "_" + key, file }]),
+      Object.entries(secretFiles).map(([key, file]) => [key, { name: project + "_" + key, file }]),
     ),
     "占位秘密文件",
   );
