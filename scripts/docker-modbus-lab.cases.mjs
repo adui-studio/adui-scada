@@ -1,10 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import {
-  parseCommand,
-  validateModbusEvidence,
-} from "./docker-modbus-lab.mjs";
+import { parseCommand, validateModbusEvidence } from "./docker-modbus-lab.mjs";
 
 const compose = readFileSync(
   new URL("../deploy/docker/compose.modbus-lab.yaml", import.meta.url),
@@ -28,10 +25,7 @@ const simulatorEntry = readFileSync(
   new URL("../apps/modbus-simulator/src/server-main.mjs", import.meta.url),
   "utf8",
 );
-const envFile = readFileSync(
-  new URL("../deploy/docker/modbus-lab.env", import.meta.url),
-  "utf8",
-);
+const envFile = readFileSync(new URL("../deploy/docker/modbus-lab.env", import.meta.url), "utf8");
 
 function createEvidenceRecords() {
   const qualities = ["GOOD", "GOOD", "UNCERTAIN", "BAD", "GOOD", "GOOD"];
@@ -100,37 +94,25 @@ void test("Modbus Docker Runner 仅接受固定命令和显式清理确认", () 
   assert.equal(parseCommand(["down", "--confirm-cleanup-modbus-lab"]), "down");
   assert.throws(() => parseCommand(["run", "--force"]), /不接受额外参数/u);
   assert.throws(() => parseCommand(["down"]), /必须显式确认/u);
-  assert.throws(
-    () => parseCommand(["down", "--confirm-cleanup-opcua-lab"]),
-    /必须显式确认/u,
-  );
+  assert.throws(() => parseCommand(["down", "--confirm-cleanup-opcua-lab"]), /必须显式确认/u);
 });
 
 void test("Modbus Docker Runner 必须核验 18 批和 72 个真实结构化样本", () => {
-  assert.deepEqual(
-    validateModbusEvidence(serializeRecords(createEvidenceRecords())),
-    {
-      readCount: 18,
-      sampleCount: 72,
-      levelQualities: ["BAD", "GOOD", "UNCERTAIN"],
-    },
-  );
+  assert.deepEqual(validateModbusEvidence(serializeRecords(createEvidenceRecords())), {
+    readCount: 18,
+    sampleCount: 72,
+    levelQualities: ["BAD", "GOOD", "UNCERTAIN"],
+  });
 });
 
 void test("Modbus Docker 证据拒绝批次缺失、源时间伪造和质量覆盖缺口", () => {
   const missing = createEvidenceRecords();
   missing.splice(4, 1);
-  assert.throws(
-    () => validateModbusEvidence(serializeRecords(missing)),
-    /18 次只读采样/u,
-  );
+  assert.throws(() => validateModbusEvidence(serializeRecords(missing)), /18 次只读采样/u);
 
   const timestamp = createEvidenceRecords();
   timestamp[0].batch.samples[0].sourceTimestamp = "2026-12-03T00:00:00.000Z";
-  assert.throws(
-    () => validateModbusEvidence(serializeRecords(timestamp)),
-    /空源时间/u,
-  );
+  assert.throws(() => validateModbusEvidence(serializeRecords(timestamp)), /空源时间/u);
 
   const noUncertain = createEvidenceRecords();
   for (const record of noUncertain.slice(0, 18)) {
@@ -211,11 +193,7 @@ void test("Modbus Docker Runner 复用本机 Docker 预检并在证据通过后�
   assert.match(runner, /docker:modbus:lab:logs/u);
 });
 
-
 void test("Modbus Docker 状态入口同时核对容器、网络和卷残留", () => {
-  assert.match(
-    runner,
-    /function showStatus\(\)[\s\S]*?residualResources\(run\)/u,
-  );
+  assert.match(runner, /function showStatus\(\)[\s\S]*?residualResources\(run\)/u);
   assert.match(runner, /function residualResources\(run\)/u);
 });

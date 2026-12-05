@@ -66,11 +66,14 @@ export async function startModbusLabServer(profile = "local") {
   let step = 0;
   let frame = createModbusLabFrame(step);
   let closing;
-  const server = new ServerTCP(createVector(() => frame), {
-    host: profile === "local" ? "127.0.0.1" : "0.0.0.0",
-    port: MODBUS_PORT,
-    unitID: MODBUS_UNIT_ID,
-  });
+  const server = new ServerTCP(
+    createVector(() => frame),
+    {
+      host: profile === "local" ? "127.0.0.1" : "0.0.0.0",
+      port: MODBUS_PORT,
+      unitID: MODBUS_UNIT_ID,
+    },
+  );
 
   server.on("socketError", () => undefined);
   server.on("error", () => undefined);

@@ -124,7 +124,6 @@ ScheduledGateway 保留 A8 SIMULATION 兼容入口。OPC UA Docker 实验入口�
 
 本阶段代码和测试为候选实现，尚未取得维护者 Windows 复验，不得标记 A9-04 通过。待执行 Gateway 单测、Gateway 类型检查、OPC UA 协议专项、Docker Runner 静态测试、Vite+、中文、文档门禁和真实 Docker internal 复验。ADR-0077 继续 Proposed；不修改 Core 契约、Runtime、工程 Schema、NestJS、数据库或可信上行，不连接真实 PLC/DCS，不开放设备写入。
 
-
 ## 2026-12-03 · A9-05 Modbus TCP 候选实现状态
 
 A9-05 已新增固定 Modbus TCP 只读 Driver、独立 ServerTCP 模拟器、本机协议测试与 Docker internal 双容器实验候选。只允许固定 local/docker profile、Unit ID 1 和 FC01–FC04；禁止设备写入、任意网络目标、生产上行及真实 PLC/DCS 连接。

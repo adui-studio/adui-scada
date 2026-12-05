@@ -18,8 +18,5 @@ void test("Modbus 模拟帧使用固定地址、缩放及六步质量周期", ()
 void test("Modbus 模拟步数拒绝负数、小数和非安全整数", () => {
   assert.throws(() => createModbusLabFrame(-1), /非负安全整数/u);
   assert.throws(() => createModbusLabFrame(1.5), /非负安全整数/u);
-  assert.throws(
-    () => createModbusLabFrame(Number.MAX_SAFE_INTEGER + 1),
-    /非负安全整数/u,
-  );
+  assert.throws(() => createModbusLabFrame(Number.MAX_SAFE_INTEGER + 1), /非负安全整数/u);
 });

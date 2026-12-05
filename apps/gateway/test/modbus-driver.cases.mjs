@@ -52,8 +52,14 @@ void test("Modbus TCP Driver 映射 FC01-FC04、质量码及空源时间", async
 
     await driver.connect(new AbortController().signal);
     const initial = await driver.read(new AbortController().signal);
-    assert.deepEqual(initial.map(({ tagId }) => tagId), MODBUS_GATEWAY_TAG_IDS);
-    assert.deepEqual(initial.map(({ value }) => value), [true, false, 40, 12]);
+    assert.deepEqual(
+      initial.map(({ tagId }) => tagId),
+      MODBUS_GATEWAY_TAG_IDS,
+    );
+    assert.deepEqual(
+      initial.map(({ value }) => value),
+      [true, false, 40, 12],
+    );
     assert.ok(initial.every(({ sourceTimestamp }) => sourceTimestamp === null));
 
     simulator.advance();
@@ -92,10 +98,7 @@ void test("Modbus TCP 未知质量码使整批读取失败", async () => {
 
   try {
     await driver.connect(new AbortController().signal);
-    await assert.rejects(
-      driver.read(new AbortController().signal),
-      /Modbus TCP 质量码无效/u,
-    );
+    await assert.rejects(driver.read(new AbortController().signal), /Modbus TCP 质量码无效/u);
   } finally {
     await driver.close();
     await server.close();

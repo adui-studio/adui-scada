@@ -2352,18 +2352,17 @@ D5b8a 的静态代码检视不等于生产门禁安全评审完成；Issue #126 
 
 A9-04 候选不新增 Core、Runtime、NestJS 或数据库接口；Windows 和 Docker 复验尚待执行。
 
-
 ## 2026-12-03 · A9-05 Modbus TCP 候选入口
 
-| 路径 | 职责 |
-| --- | --- |
-| apps/gateway/src/drivers/modbus/ | 固定 Unit ID、local/docker 端点、FC01–FC04 只读读取、质量/量程映射 |
-| apps/gateway/src/modbus-lab-main.ts | Docker 专用 18 批/72 样本采集证据入口 |
-| apps/gateway/test/modbus-driver.cases.mjs | Driver 本机 TCP、质量码、取消与关闭测试 |
-| apps/modbus-simulator/src/ | 独立 Modbus ServerTCP 与确定性六步模拟帧 |
-| apps/modbus-simulator/test/ | 模拟帧与真实协议读写拒绝测试 |
-| scripts/docker-modbus-lab.mjs | 复用本机 Docker Desktop 白名单的独立实验 Runner |
-| deploy/docker/compose.modbus-lab.yaml | 无宿主端口/卷的 internal 双容器网络 |
-| deploy/docker/Dockerfile.modbus-lab | 固定摘要 Node 镜像与最小运行目标 |
+| 路径                                      | 职责                                                               |
+| ----------------------------------------- | ------------------------------------------------------------------ |
+| apps/gateway/src/drivers/modbus/          | 固定 Unit ID、local/docker 端点、FC01–FC04 只读读取、质量/量程映射 |
+| apps/gateway/src/modbus-lab-main.ts       | Docker 专用 18 批/72 样本采集证据入口                              |
+| apps/gateway/test/modbus-driver.cases.mjs | Driver 本机 TCP、质量码、取消与关闭测试                            |
+| apps/modbus-simulator/src/                | 独立 Modbus ServerTCP 与确定性六步模拟帧                           |
+| apps/modbus-simulator/test/               | 模拟帧与真实协议读写拒绝测试                                       |
+| scripts/docker-modbus-lab.mjs             | 复用本机 Docker Desktop 白名单的独立实验 Runner                    |
+| deploy/docker/compose.modbus-lab.yaml     | 无宿主端口/卷的 internal 双容器网络                                |
+| deploy/docker/Dockerfile.modbus-lab       | 固定摘要 Node 镜像与最小运行目标                                   |
 
 以上均为 A9-05 候选实现，未通过 Windows/Docker 验收前不得视为生产能力。

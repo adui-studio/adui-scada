@@ -75,7 +75,6 @@ void test("每次创建独立合成驱动，OPC UA 仅装配固定实验 profile
   await docker.close();
 });
 
-
 void test("Modbus 仅接受固定 local / docker profile，不接受任意网络目标", async () => {
   assert.throws(
     () => createGatewayAdapter({ protocol: "modbus", profile: "remote" }),

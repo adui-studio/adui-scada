@@ -90,7 +90,9 @@ export function validateModbusEvidence(output) {
   const sessionId = batches[0].batch.sessionId;
   if (
     typeof sessionId !== "string" ||
-    !/^modbus-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(sessionId)
+    !/^modbus-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(
+      sessionId,
+    )
   ) {
     throw new DockerLabError("Modbus TCP 采样会话标识无效");
   }
@@ -332,7 +334,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     if (error instanceof DockerLabError) {
       process.stderr.write(error.message + "\n");
     } else {
-      process.stderr.write("Modbus TCP Docker 实验未执行或未完成，请检查本机 Docker Desktop 状态。\n");
+      process.stderr.write(
+        "Modbus TCP Docker 实验未执行或未完成，请检查本机 Docker Desktop 状态。\n",
+      );
     }
     process.exitCode = 1;
   }
