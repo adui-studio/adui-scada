@@ -6,7 +6,11 @@ const SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9
 
 /** 生成固定六步完整帧，序号从 1 开始，不伪造设备源时间。 */
 export function createMqttLabFrame(publisherSessionId, sequence) {
-  if (typeof publisherSessionId !== "string" || publisherSessionId.length !== 36 || !SESSION_ID.test(publisherSessionId)) {
+  if (
+    typeof publisherSessionId !== "string" ||
+    publisherSessionId.length !== 36 ||
+    !SESSION_ID.test(publisherSessionId)
+  ) {
     throw new TypeError("MQTT 发布会话必须为规范 UUID v4");
   }
   if (!Number.isSafeInteger(sequence) || sequence < 1) {
@@ -33,10 +37,18 @@ export function createMqttPublisherConnection(profile, password, publisherSessio
   if (profile !== "local" && profile !== "docker") {
     throw new TypeError("MQTT 模拟发布端 profile 无效");
   }
-  if (typeof password !== "string" || password.length !== 43 || !/^[A-Za-z0-9_-]{43}$/u.test(password)) {
+  if (
+    typeof password !== "string" ||
+    password.length !== 43 ||
+    !/^[A-Za-z0-9_-]{43}$/u.test(password)
+  ) {
     throw new TypeError("MQTT 实验凭据格式无效");
   }
-  if (typeof publisherSessionId !== "string" || publisherSessionId.length !== 36 || !SESSION_ID.test(publisherSessionId)) {
+  if (
+    typeof publisherSessionId !== "string" ||
+    publisherSessionId.length !== 36 ||
+    !SESSION_ID.test(publisherSessionId)
+  ) {
     throw new TypeError("MQTT 发布会话必须为规范 UUID v4");
   }
   return {

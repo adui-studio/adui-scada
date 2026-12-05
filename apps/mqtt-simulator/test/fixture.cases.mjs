@@ -21,7 +21,12 @@ void test("MQTT 六步完整遥测帧保留序号、质量、类型与空源时�
       publisherSessionId: sessionId,
       sequence,
       samples: [
-        { tagId: "lab.mqtt.running", value: phase % 2 === 0, quality: "GOOD", sourceTimestamp: null },
+        {
+          tagId: "lab.mqtt.running",
+          value: phase % 2 === 0,
+          quality: "GOOD",
+          sourceTimestamp: null,
+        },
         { tagId: "lab.mqtt.alarm", value: phase === 4, quality: "GOOD", sourceTimestamp: null },
         {
           tagId: "lab.mqtt.level",
@@ -29,7 +34,12 @@ void test("MQTT 六步完整遥测帧保留序号、质量、类型与空源时�
           quality: qualities[phase],
           sourceTimestamp: null,
         },
-        { tagId: "lab.mqtt.pressure", value: 12 + phase * 0.25, quality: "GOOD", sourceTimestamp: null },
+        {
+          tagId: "lab.mqtt.pressure",
+          value: 12 + phase * 0.25,
+          quality: "GOOD",
+          sourceTimestamp: null,
+        },
       ],
     });
     assert.ok(Object.isFrozen(frame));
@@ -81,8 +91,10 @@ void test("MQTT 发布配置仅允许固定端点与实验身份，不启用自�
 });
 
 void test("MQTT Broker 候选静态配置固定摘要、身份权限与资源边界", () => {
-  const read = (path) => readFileSync(new URL("../../../deploy/docker/" + path, import.meta.url), "utf8");
-  const lines = (text) => text.split(/\r?\n/u).filter((line) => line.trim() && !line.startsWith("#"));
+  const read = (path) =>
+    readFileSync(new URL("../../../deploy/docker/" + path, import.meta.url), "utf8");
+  const lines = (text) =>
+    text.split(/\r?\n/u).filter((line) => line.trim() && !line.startsWith("#"));
   assert.deepEqual(lines(read("mqtt-broker/scada-mqtt.acl")), [
     "user lab-publisher",
     "topic write " + MQTT_LAB_TOPIC,
@@ -103,10 +115,15 @@ void test("MQTT Broker 候选静态配置固定摘要、身份权限与资源边
     "max_queued_messages 8",
     "global_plugin /usr/lib/mosquitto_password_file.so",
     "global_plugin /usr/lib/mosquitto_acl_file.so",
-  ]) assert.ok(config.includes(entry), `Broker 缺少固定配置：${entry}`);
+  ])
+    assert.ok(config.includes(entry), `Broker 缺少固定配置：${entry}`);
   assert.equal(config.filter((line) => line.startsWith("listener ")).length, 1);
   const dockerfile = lines(read("Dockerfile.mqtt-broker-lab"));
-  assert.ok(dockerfile.includes("FROM eclipse-mosquitto:2.1.4-alpine@sha256:fa12172a051310efe5bcb7a6a11b77bd5faacb82cbacd7742aa758bf024fd8e4"));
+  assert.ok(
+    dockerfile.includes(
+      "FROM eclipse-mosquitto:2.1.4-alpine@sha256:fa12172a051310efe5bcb7a6a11b77bd5faacb82cbacd7742aa758bf024fd8e4",
+    ),
+  );
   assert.ok(dockerfile.includes("USER 1883:1883"));
   const startup = read("mqtt-broker/start.sh");
   assert.ok(startup.includes("for directory in /tmp /mosquitto/data /mosquitto/log; do"));
