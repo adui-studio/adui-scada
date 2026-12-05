@@ -2028,3 +2028,11 @@
 > 2026-12-05 · E-217 Windows 复验关闭：维护者 Windows 从 2f119b25 快进至 41d74350，MQTT fixture 4/4（75.3783ms）、发布端生命周期 8/8（3083.7367ms，其中关闭挂起门限 3001.9776ms）、共享配置 11 个 TSConfig 消费端、中文文案 520 个文件、Vite+ 488 个受检文件零警告错误、107 份 Markdown 与 Git 差异检查均通过。维护者最终提交 e07a8ad233cbfc9390abc2e6fd0a1c2b09dcef5f，仅发布端测试文件格式变化；按明确授权，PR #271 已 Squash 合入 feat/a9-multiprotocol-runner，提交 4ae4e2ca58ace37adacfe659142c7860ace67fe6，验收与合并文件树一致。E-217 关闭，A9-06b1 静态及替身生命周期验收完成；真实 MQTT、Broker 镜像风险、ACL 与容器尚未验收，PR #268 仍 Draft，main 未修改。
 
 后续 MQTT 安全证据须区分协议订阅确认和消息读授权，不能用 SUBACK 证明 ACL 已实施；镜像扫描器退出成功也不能代替扫描报告审阅或实际隔离运行证据。
+
+### E-218 · MQTT.js 发布与订阅回调形状不能代替实际协议确认（A9-06d2a，协作局部回归通过）
+
+- **候选阶段发现**：ACL 探针本地第一版把成功 publish 回调的第二参数直接当成 PUBACK，并把订阅拒绝的错误对象 code 当作必备字段；早期 SDK 替身也采用这两个未经核对的假设。未提交该第一版，未声称真实 Broker 验收。
+- **固定源码根因**：MQTT.js v5.17.0 的 [ACK 处理](https://github.com/mqttjs/MQTT.js/blob/v5.17.0/src/lib/handlers/ack.ts) 成功发布经 client 的 _removeOutgoingAndStoreMessage 调用 [Store.del](https://github.com/mqttjs/MQTT.js/blob/v5.17.0/src/lib/store.ts)，回调第二参数是被删除的原始存储报文（PUBLISH）；拒绝订阅由 [client.ts](https://github.com/mqttjs/MQTT.js/blob/v5.17.0/src/lib/client.ts) 包装为 [ErrorWithSubackPacket](https://github.com/mqttjs/MQTT.js/blob/v5.17.0/src/lib/shared.ts)，提供 packet 而不保证 code。
+- **修正**：只在实验探针内捕获实际 packetsend/packetreceive 的 PUBLISH 与 PUBACK，核对消息 ID、固定 Topic、载荷和 QoS，确认拒绝码与回调一致；SUBACK 拒绝使用原始确认及 error.packet，不把 SDK 错误或超时视为 Broker 拒绝。替身模拟成功回调原 PUBLISH、订阅错误含 packet 无 code，并覆盖缺少实际 PUBACK、错消息 ID、错误口令被接受等负例。不修改生产 Driver、SDK 或锁文件。
+- **防复发**：协议验收应先查固定版本实际调用链、回调错误类型和报文事件顺序，而非依赖方法名或替身的理想化返回值；网络权限必须有对应 Broker 响应及实际授权/未授权数据交付证据。
+- **局部实测与边界**：最终源码 Blob 28eaa24cda66fb7e67a8614a22b78c40e21d9800、测试 5d1500656b6efc829b752a82fc0f565332af29f1 与实际本地文件一致。Node.js 22.16.0 执行 ACL 替身及外部日志复核共 13/13（5097.470433ms），无失败、取消或跳过；四份 MJS 语法检查通过。未实际加载 MQTT.js、建立 Broker 网络连接、运行 Docker 或正式 Windows Vite+；E-218 的真实 SDK 复验仍待受控实验。

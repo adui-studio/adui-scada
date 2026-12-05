@@ -2429,3 +2429,12 @@ A9-06b1 已由维护者 Windows 复验关闭：模拟帧 4/4、发布生命周�
 - `apps/gateway/test/mqtt-lab-evidence.cases.mjs`：8 项证据、目录及共享运行器传输替身测试；`test:mqtt:evidence` 纳入 ready。
 
 本入口尚未加入 Docker 运行编排，真实协议与 ACL 待独立验收。
+
+### A9-06d2a · 外部采集日志复核及实验 ACL 探针
+
+- `scripts/docker-mqtt-evidence.mjs`：独立使用固定发布端夹具复算十八批、七十二样本及唯一末尾汇总；严格限制字节、字段、会话、序号和六步周期。
+- `scripts/docker-mqtt-evidence.cases.mjs`：6 项外部日志验证回归，`test:mqtt:logs` 纳入 ready。
+- `apps/mqtt-simulator/src/acl-probe.mjs`：独立固定实验 SDK 探针，匿名及错误口令拒绝、固定 Topic 读写角色、越权 PUBACK、同次授权交付及零越权观察、关闭双确认；工厂与两个独立实验口令由后续受控入口传入。
+- `apps/mqtt-simulator/test/acl-probe.cases.mjs`：7 项 SDK 替身与 Socket 对象生命周期测试，`test:mqtt:acl:probe` 纳入 ready。
+
+不新增真实 Broker 自动启动入口，不开放生产 Gateway Publish，真实协议、容器及 ACL 尚待独立验收。

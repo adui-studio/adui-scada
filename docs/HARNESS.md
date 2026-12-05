@@ -6346,3 +6346,22 @@ if ($LASTEXITCODE -ne 0) { throw "MQTT 采集证据增量验收失败" }
 ```
 
 核对新增 8/8、接收帧 9/9 与 Vite+ 零警告零错误。不重复安装依赖、生成锁文件或扫描实验镜像。本批不直接运行 mqtt-lab-main.ts，不启动未获准的 Broker；后续独立 ACL、日志证据及 Docker 隔离验收入口另行实施。
+
+### A9-06d2a · MQTT 外部日志复核及 ACL 探针增量验收
+
+A9-06d1 已通过 Windows 增量验收。新增外部日志 6 项、ACL SDK 替身 7 项，均不联网，纳入 ready。同步现有 PR #272 分支后执行：
+
+```powershell
+git pull --ff-only
+if ($LASTEXITCODE -ne 0) { throw "同步 MQTT ACL 探针候选失败" }
+pnpm run test:mqtt:logs &&
+pnpm run test:mqtt:acl:probe &&
+pnpm run config:check &&
+pnpm run messages:check &&
+vp check --fix &&
+pnpm run docs:check &&
+git diff --check
+if ($LASTEXITCODE -ne 0) { throw "MQTT 外部证据与 ACL 探针增量验收失败" }
+```
+
+核对 6/6、7/7，Vite+ 零警告、零错误。探针仅在测试内注入 SDK 替身，不加载真实 mqtt 依赖，不启动实验镜像，不重复安装依赖或扫描镜像。真实 ACL 与 Docker 隔离运行入口待后续独立验收，既有启动门禁保持不变。

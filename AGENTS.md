@@ -207,3 +207,9 @@ A9-06c3 新增 MQTT.js 单次订阅传输与静态 Registry 工厂候选，按�
 维护者 Windows 从 a7dbedfb 快进后通过订阅传输 7/7、Registry 5/5、模拟帧 4/4、Gateway 正式类型检查、Vite+ 497 个受检文件零警告错误、中文文案 529 文件、109 份 Markdown、共享配置与 Git 差异检查；六文件格式提交 d58112c0 已推送。A9-06c3 增量门禁通过。
 
 A9-06d1 新增固定 MQTT Tag 目录、18 批/72 样本逐批证据门禁和独立 Docker profile 采集入口。8 项局部 Node 回归通过，其中实际共享 Core、Host、Runner、接收驱动经传输替身完成正常交付及序号缺口停止；不等于真实 MQTT、ACL、容器验收。参见 [ADR-0079](docs/adr/0079-mqtt-readonly-adapter-poc.md) 及 [验收](docs/VALIDATION.md)。不修改锁文件、生产准入、实验 Broker 风险登记或启动门禁。PR #272 维持 Draft、Assignee adui-dev。
+
+### 2026-12-05 · A9-06d1 Windows 验收及 A9-06d2a 候选
+
+维护者 Windows 从 f3df7c7e 快进后通过采集证据 8/8、接收帧 9/9、正式 Gateway 类型、Vite+ 501 个受检文件零警告错误、中文文案 533 文件、109 份 Markdown、共享配置及 Git 差异检查；纯格式提交 6db17659 已推送。A9-06d1 增量门禁通过。
+
+A9-06d2a 增加独立 Gateway 日志逐批复核和固定 MQTT 实验 ACL 探针候选，分别新增 6 项及 7 项无网络测试，局部 13/13 通过。按固定上游 SDK 契约关联实际 PUBLISH/PUBACK，而非仅信任发布回调或 SUBACK；E-218 记录本地候选阶段纠正。探针尚未接入真实 SDK 启动入口或 Docker 运行编排；真实 retained/QoS 2 拒绝及 ACL/隔离验收待后续。参见 [ADR-0079](docs/adr/0079-mqtt-readonly-adapter-poc.md) 和 [验收](docs/VALIDATION.md)。不修改锁文件、现有 22 项实验镜像风险或启动门禁，不重复扫描，不启动 Broker；PR #272 维持 Draft、Assignee adui-dev。

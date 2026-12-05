@@ -126,3 +126,17 @@ A9-06d1 准备固定实验采集入口：从既有帧解析导出唯一不可变
 新增 test:mqtt:evidence 纳入 ready 和共享配置门禁；不增加依赖或重生锁文件，不修改 Core/Runner/Host 公共契约、不安排实验镜像漏洞重复扫描或第三方源码修复。当前未新增 Docker 运行编排、未启动 Broker，也未取得真实 ACL；A9-06d2 需准备独立 ACL 与隔离运行验证、外部逐条日志复核及固定镜像启动准入；保留既有 22 项风险登记和未经授权不得启动的门禁。PR #272 维持 Draft、Assignee adui-dev，未合并，不触碰真实 PLC/DCS、生产数据上行、设备写入。
 
 ADR 保持 Proposed。
+
+## 2026-12-05 · A9-06d1 验收与 A9-06d2a 外部证据复核及 ACL 探针候选
+
+维护者 Windows 从 f3df7c7e 快进后完成 A9-06d1 增量验收：采集证据 8/8（136.0903ms）、接收帧 9/9（105.5871ms）、共享配置 11 个 TSConfig 消费端、中文文案 533 文件、正式 Gateway TypeScript 检查、Vite+ 501 个受检文件零警告/Lint/类型错误、109 份 Markdown 和 Git 差异检查通过；第二次 vp check --fix 仍为 501 文件零警告错误。维护者随后提交并推送两份文件的纯格式修改 `6db1765920b6df84afda5fe55bcee5995c34ef72`，远端 PR #272 HEAD 核对一致。A9-06d1 局部增量门禁通过，真实 Broker/ACL/Docker 未验收。
+
+A9-06d2a 新增外部独立日志复核 `scripts/docker-mqtt-evidence.mjs`，以固定发布端六步夹具逐条重新计算 Gateway 输出，不调用 Gateway 内部证据类或信任 PASS。严格接受十八条连续采集和唯一末尾汇总、64KiB 总文本/4096 字节单行、紧凑 JSON（LF/CRLF）、固定外层及字段、同一 mqtt-UUID v4 会话、首快照和连续增量、四项 Tag 全部值/质量/空源时间与确定性相位、72 样本和三类质量、COMPLETED/CLOSED、未隔离及零重试；缺批、额外日志、重复键、错误顺序、虚假汇总拒绝。新增仅位于 MQTT 模拟器的 `acl-probe.mjs`，由受控调用方传入 SDK 工厂和两个不同的固定实验口令，连接固定 docker 端点，独立 UUID、clean session、无重连/重订阅/代理。匿名和错误口令需实际 CONNACK 134/135；授权连接须声明 maximumQoS=1 与 retainAvailable=false；Gateway 固定 Topic 订阅需 QoS 1；发布端固定 Topic 及固定通配过滤器允许 SUBACK 1 或明确 135（不将订阅确认当作读授权）。Gateway 越权发布固定 Topic、发布端越权发布固定拒绝 Topic 均要求关联真实 PUBLISH/PUBACK 消息 ID 与拒绝码 135；授权发布要求 PUBACK 0、Gateway 实际收到唯一随机会话帧且 QoS 1 非 retained，发布端同次保持连接但不收到遥测，正向交付后继续观察 1000ms。断线、错误、缺失实际确认、越权交付、未确认关闭均失败；3000ms 单项门限，SDK 结束与 TCP Socket close 双确认，错误不回显口令或第三方原始异常。探针不向生产驱动暴露 Publish；未新增自动执行网络的脚本。
+
+固定上游依据：[MQTT.js v5.17.0 client.ts](https://github.com/mqttjs/MQTT.js/blob/v5.17.0/src/lib/client.ts)、[ACK 处理](https://github.com/mqttjs/MQTT.js/blob/v5.17.0/src/lib/handlers/ack.ts)、[Store](https://github.com/mqttjs/MQTT.js/blob/v5.17.0/src/lib/store.ts)、[错误类型](https://github.com/mqttjs/MQTT.js/blob/v5.17.0/src/lib/shared.ts)、[mqtt-packet v9.0.2 parser.js](https://github.com/mqttjs/mqtt-packet/blob/v9.0.2/parser.js)、[Mosquitto v2.1.4 handle_publish.c](https://github.com/eclipse-mosquitto/mosquitto/blob/v2.1.4/src/handle_publish.c)、[CONNACK 生成](https://github.com/eclipse-mosquitto/mosquitto/blob/v2.1.4/src/send_connack.c)。MQTT.js 成功发布回调经 outgoingStore.del 可能返回原 PUBLISH，拒绝订阅的 ErrorWithSubackPacket 含 packet 而不保证 code；探针以实际 packetsend/packetreceive 配对及原始 ACK 为准，替身按该固定版本契约修正。
+
+协作容器 Node.js 22.16.0 实际执行 `node --test scripts/docker-mqtt-evidence.cases.mjs apps/mqtt-simulator/test/acl-probe.cases.mjs`，13/13、0 失败/取消/跳过（5097.470433ms），四份 MJS `node --check` 通过。日志复核 6/6（任意首相位、LF/CRLF、缺批/额外日志、会话/序号、值/类型/质量/源时间/周期、虚假汇总和超限/重复键）；ACL SDK 替身 7/7（两种 SUBACK 策略、认证拒绝报文、错误口令被误接受、无 PUBACK、错消息 ID、越权发布/交付、断线、能力声明、无正向交付真实超时、关闭失败及非法凭据）。使用真实 Node Socket 对象验证关闭/监听回收，但未建立网络连接。实际测试字节与候选 Git Blob 一致：日志复核 b8fde16c495ff145d133757446f84434a8aa098d、日志测试 4732515f8e9c636b765091325c8a64e43e78ce4a、探针 28eaa24cda66fb7e67a8614a22b78c40e21d9800、探针测试 5d1500656b6efc829b752a82fc0f565332af29f1；既有发布 fixture ac7baa4323b88569bade6acf6c534ad03f000d12 与远端一致。
+
+新增 test:mqtt:logs 与 test:mqtt:acl:probe 进入 ready 及共享配置门禁，均不联网。不改生产 Gateway/Core/Runtime/Host、依赖、锁文件、镜像或既有 22 项实验漏洞风险登记，不重复扫描，不启动 Broker。ACL 探针仅为受控调用候选，尚未接入真实 SDK 入口或 Docker 编排；能力声明不等于实际 retained/QoS 2 负向请求拒绝，后者仍待真实实验。后续 A9-06d2b 实现独立隔离容器、固定秘密文件、显式启动准入与证据复核/清理编排，再按风险评审和维护者明确实验启动授权执行真实 MQTT/ACL；A9-06e、A9-07 待后续。协作环境无正式 pnpm/Vite+/Docker、无法解析 GitHub/npm DNS，未执行正式共享配置、中文文案、Vite+ 或文档检查，也未加载真实 SDK、运行 Broker、真实 ACL 或完整 ready。PR #272 保持 Draft、Assignee adui-dev，不合并、不连接现场设备、不开放生产写入或可信上行。
+
+ADR 保持 Proposed。
