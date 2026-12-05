@@ -6708,3 +6708,11 @@ git status --short
 最小修改既有独立准入核查及其测试：匹配接受记录的 Image ID 时输出 riskAccepted=true、acceptedRiskCount=22、riskAcceptanceImageId，不再列出 KNOWN_VULNERABILITIES；其他合法但不同的 Image ID 输出 riskAccepted=false、acceptedRiskCount=0、RISK_ACCEPTANCE_IMAGE_MISMATCH。实际构建来源、SBOM/第三方许可证、独立单次实验启动授权及实际启动门禁仍未通过；保持 ADMISSION_BLOCKED、退出码 2 与无参数固定启动拒绝。不再就已接受的 22 项要求重复风险审批；实际运行仍须受控单次授权并完成独立安全前提，不把风险接受等同启动许可。本次不运行 Broker、不修改 Compose、镜像、依赖或锁文件。
 
 协作 Linux Node.js 22.16.0 实际 `node --check` 两份 MJS 通过，`node --test scripts/docker-mqtt-lab-admission.cases.mjs` 8/8（82.530284ms），零失败/取消/跳过；新增固定镜像风险接受及换镜像不得继承的回归，保留原有拒绝与脱敏检查。实测 Git Blob 与待提交源码一致：模块 e31ea7e6877719b23bf50e6e7620bf8f53240ee1、测试 a2242e3b5c5df8ecc55afef83fab83a5ce6e2682。正式 Vite+、全仓共享配置/中文/文档检查及新输出真实 Docker 核查尚未执行。无需重复已通过的挂载、NTFS 或镜像扫描专项。
+
+### 2026-12-05 · 非生产风险接受实机关闭与镜像来源及许可证集中取证
+
+维护者 Windows 从 17cb457a 快进至 a5e8219a 后，准入 8/8（75.0435ms），零失败、取消、跳过；Vite+ 708 个格式文件/526 个受检文件零警告、Lint 或类型错误，109 份 Markdown 及 Git 差异通过。纯格式提交 c70aa60df90f3e8477b83c9bff2940614db70bcc 已推送且核对一致；本批不重复已接受的 22 项历史漏洞修复、CVEs 扫描或风险审批，不重复前序 NTFS 与挂载实机验收。
+
+协作 Linux Node.js 22.16.0 实际执行两份新增 MJS `node --check` 和 `node --test scripts/docker-mqtt-lab-evidence.cases.mjs`，4/4（68.023672ms），零失败、取消或跳过；Linux 带确认参数实际退出 1。覆盖固定只读调用、层前缀/额外层拒绝、换镜像拒绝、JSON/命令异常/输出超限、SPDX 包及许可证缺失、保持启动拒绝。主程序 Git Blob cf230d4a02adba91f256f2c97615b0dce54e6797、测试 ef948aa58d3343d09b1cd3125b6715e5f0b3c8c8，均与实测本地文件一致。缺少 Docker、固定 pnpm/Vite+，未运行真实 Buildx/Scout、正式共享配置/中文/文档门禁。未修改镜像、Compose、依赖、锁文件、生产安全门禁或 22 项风险接受记录。
+
+Windows 增量：`git pull --ff-only` 后执行 `pnpm run test:mqtt:docker:source && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`。预期 4/4、零警告错误。随后独立执行 `pnpm run docker:mqtt:lab:source --confirm-source-evidence`，预期 `SOURCE_EVIDENCE_COLLECTED`、baseLayerPrefixVerified=true、additionalLayerCount=3、实际 packageCount、missingLicenseCount 和 packages、startupAdmitted=false，退出码 0。请保留完整 JSON 汇总以便实际许可证审阅；退出 1 时仅报告固定阶段，不放宽镜像范围或输出上限，不自动重试，不重复扫描 CVE。

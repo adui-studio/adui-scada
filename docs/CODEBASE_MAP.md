@@ -2505,3 +2505,8 @@ A9-06b1 已由维护者 Windows 复验关闭：模拟帧 4/4、发布生命周�
 - `scripts/docker-mqtt-lab-admission.mjs`：独立 Windows 本地 Broker Image ID 核查、固定阻断汇总及无参数拒绝函数，不接通启动。
 - `scripts/docker-mqtt-lab-admission.cases.mjs`：7 项 Node 原生回归；`test:mqtt:docker:admission` 纳入 ready。
 - `docker:mqtt:lab:admission`：独立真实只读核查，须显式确认；成功取得身份仍退出 2，禁止启动。
+
+### 2026-12-05 · 非生产风险接受实机关闭与镜像来源及许可证集中取证
+
+- `scripts/docker-mqtt-lab-evidence.mjs`：固定本地镜像来源层及 SPDX 许可证信息的独立只读取证，不启动 Broker。
+- `scripts/docker-mqtt-lab-evidence.cases.mjs`：四项 Node 原生命令替身回归；`test:mqtt:docker:source` 纳入 ready，实际入口 `docker:mqtt:lab:source` 单独执行。

@@ -6578,3 +6578,9 @@ git status --short
 ```
 
 确认 7/7 与 Vite+ 零警告错误后，单独执行 `pnpm run docker:mqtt:lab:admission --confirm-admission-review`，紧接 `Write-Host "Broker 准入核查退出码：$LASTEXITCODE"`。预期 ADMISSION_BLOCKED、localIdentityVerified=true、实际 localImageId、registeredRiskCount=22、buildProvenanceVerified=false、sbomLicenseReviewed=false、scanPerformed=false、brokerStarted=false、startupAdmitted=false，退出码 2 是预期拒绝而非启动许可。退出码 1 表示身份取证未完成。不得修改镜像、伪造授权或绕过固定拒绝；不重建、不重复扫描或已通过的挂载/NTFS 专项。
+
+### 2026-12-05 · 非生产风险接受实机关闭与镜像来源及许可证集中取证
+
+常规 ready 仅纳入替身测试，不隐式执行 Buildx、Scout 或实际 Docker 取证。
+
+Windows 增量：`git pull --ff-only` 后执行 `pnpm run test:mqtt:docker:source && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`。预期 4/4、零警告错误。随后独立执行 `pnpm run docker:mqtt:lab:source --confirm-source-evidence`，预期 `SOURCE_EVIDENCE_COLLECTED`、baseLayerPrefixVerified=true、additionalLayerCount=3、实际 packageCount、missingLicenseCount 和 packages、startupAdmitted=false，退出码 0。请保留完整 JSON 汇总以便实际许可证审阅；退出 1 时仅报告固定阶段，不放宽镜像范围或输出上限，不自动重试，不重复扫描 CVE。

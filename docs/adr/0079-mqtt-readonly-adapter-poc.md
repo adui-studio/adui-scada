@@ -298,3 +298,11 @@ ADR 保持 Proposed。
 最小修改既有独立准入核查及其测试：匹配接受记录的 Image ID 时输出 riskAccepted=true、acceptedRiskCount=22、riskAcceptanceImageId，不再列出 KNOWN_VULNERABILITIES；其他合法但不同的 Image ID 输出 riskAccepted=false、acceptedRiskCount=0、RISK_ACCEPTANCE_IMAGE_MISMATCH。实际构建来源、SBOM/第三方许可证、独立单次实验启动授权及实际启动门禁仍未通过；保持 ADMISSION_BLOCKED、退出码 2 与无参数固定启动拒绝。不再就已接受的 22 项要求重复风险审批；实际运行仍须受控单次授权并完成独立安全前提，不把风险接受等同启动许可。本次不运行 Broker、不修改 Compose、镜像、依赖或锁文件。
 
 协作 Linux Node.js 22.16.0 实际 `node --check` 两份 MJS 通过，`node --test scripts/docker-mqtt-lab-admission.cases.mjs` 8/8（82.530284ms），零失败/取消/跳过；新增固定镜像风险接受及换镜像不得继承的回归，保留原有拒绝与脱敏检查。实测 Git Blob 与待提交源码一致：模块 e31ea7e6877719b23bf50e6e7620bf8f53240ee1、测试 a2242e3b5c5df8ecc55afef83fab83a5ce6e2682。正式 Vite+、全仓共享配置/中文/文档检查及新输出真实 Docker 核查尚未执行。无需重复已通过的挂载、NTFS 或镜像扫描专项。
+
+### 2026-12-05 · 非生产风险接受实机关闭与镜像来源及许可证集中取证
+
+维护者 Windows 从 17cb457a 快进至 a5e8219a 后，准入 8/8（75.0435ms），零失败、取消、跳过；Vite+ 708 个格式文件/526 个受检文件零警告、Lint 或类型错误，109 份 Markdown 及 Git 差异通过。纯格式提交 c70aa60df90f3e8477b83c9bff2940614db70bcc 已推送且核对一致；本批不重复已接受的 22 项历史漏洞修复、CVEs 扫描或风险审批，不重复前序 NTFS 与挂载实机验收。
+
+剩余来源和许可证证据一次集中取证：新增只读 `docker:mqtt:lab:source --confirm-source-evidence`，复用 Windows 本机 Docker Desktop 连接及既有准入身份核查，绑定已接受风险的实际本地 Image ID 与固定上游 Linux AMD64 平台清单。以 Buildx `imagetools inspect --format "{{json .Image}}"` 获取固定清单的公开镜像配置，核对实际本地 rootfs DiffID 完整基础层前缀及恰好三个附加层（与 Dockerfile 三次 COPY 结构一致）；不宣称已核对三层内容或取得签名构建证明。用 Docker Scout `sbom --format spdx --platform linux/amd64 local://<固定 Image ID>` 取得本地软件清单，不执行 cves、不构建、不拉取镜像、不创建或启动容器。输出 SBOM 原始 UTF-8 文本 SHA-256、SPDX 版本、包名/版本及声明和结论许可证，缺失与 NOASSERTION/NONE 不伪造许可证。仅输出受限字段，不输出完整 inspect、环境变量、文件路径或原始异常。固定上游注册表元数据查询需要网络；SBOM 本地镜像 ID 解析和实际 1 MiB 输出上限兼容性待实机。`SOURCE_EVIDENCE_COLLECTED` 退出 0 仅表示取证完成，不是完整构建来源或许可证审阅证明，仍保持 buildProvenanceVerified=false、sbomLicenseReviewed=false、scanPerformed=false、brokerStarted=false、startupAdmitted=false。下一步依据实际层证据、已知构建记录及 SPDX 清单集中评审，并进入受控 Broker 启动及真实 ACL，不为已接受漏洞重新开设专项。
+
+协作 Linux Node.js 22.16.0 实际执行两份新增 MJS `node --check` 和 `node --test scripts/docker-mqtt-lab-evidence.cases.mjs`，4/4（68.023672ms），零失败、取消或跳过；Linux 带确认参数实际退出 1。覆盖固定只读调用、层前缀/额外层拒绝、换镜像拒绝、JSON/命令异常/输出超限、SPDX 包及许可证缺失、保持启动拒绝。主程序 Git Blob cf230d4a02adba91f256f2c97615b0dce54e6797、测试 ef948aa58d3343d09b1cd3125b6715e5f0b3c8c8，均与实测本地文件一致。缺少 Docker、固定 pnpm/Vite+，未运行真实 Buildx/Scout、正式共享配置/中文/文档门禁。未修改镜像、Compose、依赖、锁文件、生产安全门禁或 22 项风险接受记录。
