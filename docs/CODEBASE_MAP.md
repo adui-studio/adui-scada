@@ -2464,3 +2464,8 @@ A9-06b1 已由维护者 Windows 复验关闭：模拟帧 4/4、发布生命周�
 - `scripts/docker-mqtt-lab-session.cases.mjs`：10 项实际临时文件与执行端口替身回归，`test:mqtt:docker:session` 纳入 ready。
 
 后续真实 Docker 执行端口须按独立准入、实际容器身份和资源边界提供证据，不增加生产启动入口。
+
+### 2026-12-05 · A9-06d2c2 Docker 运行时身份核验候选
+
+- `scripts/docker-mqtt-lab-runtime.mjs`：独立运行时身份、inspect、退出、日志、停止和精确资源清理命令层；复用现有本机 Docker Runner，暂不接通真实创建或启动。
+- `scripts/docker-mqtt-lab-runtime.cases.mjs`：12 项无 Docker 命令替身回归；`test:mqtt:docker:runtime` 纳入 ready。

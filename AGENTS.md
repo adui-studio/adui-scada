@@ -237,3 +237,11 @@ E-219：核实 Compose 默认秘密 target 规则，复现旧校验拒绝，候�
 维护者 Windows 从 `9996af61` 快进至 `be6c9e76`，MQTT 预检 11/11（81.2527ms）、编排 6/6（73.9537ms）、共享配置 11 个 TSConfig 消费端、中文文案 543 个文件、Vite+ 509 个受检文件零警告/Lint/类型错误、109 份 Markdown 与 Git 差异检查均通过；实际 Docker 只读预检输出 `PREFLIGHT_PASS`、serviceCount=4、residualResources=false、brokerStarted=false、startupAdmitted=false，退出码 0。单文件纯格式提交 `4868ed468b2f3d5f3b193804302e39e372b15e7f` 已推送，远端 PR #272 HEAD 核对一致。E-219 和 A9-06d2c1 关闭；真实预检证明当时实际 Compose 规范化及项目标签资源查询通过，不代表实际容器隔离、Broker 启动许可或协议验收。
 
 新增 MQTT 独立会话顺序与一次性秘密文件租约，直接复用外部 ACL 和采集证据校验；10 项实际 Node 回归通过，真实 Docker 执行端口尚未装配。保留独立风险准入、固定启动拒绝及 22 项风险登记。详见 [ADR-0079](docs/adr/0079-mqtt-readonly-adapter-poc.md)、[验收](docs/VALIDATION.md)。
+
+### 2026-12-05 · A9-06d2c2 Docker 运行时身份核验候选
+
+维护者 Windows 在 d96b7e6e 基础上通过会话 10/10、外部日志 9/9、共享配置、中文 545 文件、Markdown 109 份及 Git 差异；Vite+ 511 个受检文件 0 错误、1 条 typescript(no-base-to-string) 警告，随后格式化提交 c9afcb35 已推送。E-220 待零警告复验，不关闭会话质量门禁。
+
+协作 Node.js 22.16.0 实际执行 `node --test scripts/docker-mqtt-lab-runtime.cases.mjs`，12/12、0 失败/取消/跳过（97.196505ms），两份 MJS 语法检查通过。源码 Git Blob f11ad692f8805ae00eead8fe9c42dc0c6acca4b9、测试 e6a755b4681d0f0b2c9c3b91f4117915dd963cab，与协作本地测试文件一致。用例仅模拟 Docker 输出与资源副作用，覆盖准备、归属、镜像、入口、跨角色挂载、额外权限和网络、退出、日志上限、停止、精确回收、残留与命令失败。新增 test:mqtt:docker:runtime 纳入 ready 和共享配置。
+
+本批不调用真实 Docker；未核验固定 pnpm/Vite+、Windows NTFS ACL、Desktop 实际 Mounts/HostConfig 兼容性、镜像构建来源、资源创建台账或超时后 Engine 端状态。独立项目名尚未与现有固定 Compose/预检装配；30/60 秒仅是单次 CLI 期限，不是会话全局取消或 Engine 端终止证明。该模块只接受未来可信创建阶段提供的台账，不能将调用方传入 ID 当作创建归属的证明；不得提供用户输入台账或公开清理入口。现有 Broker 固定拒绝入口、22 项风险登记和生产准入不变，未启动 Broker，不重复扫描、不连接现场设备，PR #272 保持 Draft、Assignee adui-dev，不合并。

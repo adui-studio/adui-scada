@@ -6460,3 +6460,27 @@ git status --short
 ```
 
 确认会话 10/10、外部日志 9/9 与 Vite+ 零警告零错误。禁止将替身 SESSION_PASS 作为 Docker 或 Broker 验收。真实执行端口尚未装配，Windows NTFS ACL 与 Docker 挂载须在后续实际启动前独立核验。
+
+### 2026-12-05 · A9-06d2c2 Docker 运行时身份核验候选
+
+Windows 增量验收（不启动 Docker 容器）：
+
+```powershell
+git pull --ff-only
+if ($LASTEXITCODE -ne 0) { throw "同步 MQTT Docker 运行时候选失败" }
+pnpm run test:mqtt:docker:runtime &&
+pnpm run test:mqtt:docker:session &&
+pnpm run test:mqtt:logs &&
+pnpm run config:check &&
+pnpm run messages:check &&
+vp check --fix &&
+vp check &&
+pnpm run docs:check &&
+git diff --check
+if ($LASTEXITCODE -ne 0) { throw "MQTT Docker 运行时增量验收失败" }
+git status --short
+```
+
+预期运行时 12/12、会话 10/10、外部证据 9/9，Vite+ 必须实际零警告零错误。
+
+本批不调用真实 Docker；未核验固定 pnpm/Vite+、Windows NTFS ACL、Desktop 实际 Mounts/HostConfig 兼容性、镜像构建来源、资源创建台账或超时后 Engine 端状态。独立项目名尚未与现有固定 Compose/预检装配；30/60 秒仅是单次 CLI 期限，不是会话全局取消或 Engine 端终止证明。该模块只接受未来可信创建阶段提供的台账，不能将调用方传入 ID 当作创建归属的证明；不得提供用户输入台账或公开清理入口。现有 Broker 固定拒绝入口、22 项风险登记和生产准入不变，未启动 Broker，不重复扫描、不连接现场设备，PR #272 保持 Draft、Assignee adui-dev，不合并。

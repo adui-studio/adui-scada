@@ -269,6 +269,7 @@ void test("MQTT Broker 未就绪、ACL 失败或探针未退出不得采集", as
       "ACL 探针退出隔离",
     ],
   ]) {
+    assert.ok(typeof stage === "string", "MQTT 实验测试阶段必须为文本");
     const f = fixture(overrides);
     await assert.rejects(
       runMqttLabSession(f.port),

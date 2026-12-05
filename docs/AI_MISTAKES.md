@@ -2047,3 +2047,9 @@
 - **来源及后续**：固定上游依据：[Compose go.mod](https://github.com/docker/compose/blob/v5.8.1/go.mod)、[compose-go secret 规范化](https://github.com/compose-spec/compose-go/blob/v2.17.0/transform/secrets.go)、[默认值注册](https://github.com/compose-spec/compose-go/blob/v2.17.0/transform/defaults.go)、[加载流程](https://github.com/compose-spec/compose-go/blob/v2.17.0/loader/loader.go)。 仍须维护者 Windows 复验 11/11、编排 6/6、正式 Vite+ 零警告零错误及真实只读 Docker 预检。若仍失败，保留脱敏差异字段诊断，不自动放宽契约或启动容器。E-219 保持待复验；实验 Broker 22 项风险登记、固定启动拒绝、生产安全准入不变，不重复扫描、不生成凭据、不连接现场设备。PR #272 保持 Draft、Assignee adui-dev，不合并。
 
 > **2026-12-05 · E-219 Windows 复验关闭**：维护者 Windows 从 `9996af61` 快进至 `be6c9e76`，MQTT 预检 11/11（81.2527ms）、编排 6/6（73.9537ms）、共享配置 11 个 TSConfig 消费端、中文文案 543 个文件、Vite+ 509 个受检文件零警告/Lint/类型错误、109 份 Markdown 与 Git 差异检查均通过；实际 Docker 只读预检输出 `PREFLIGHT_PASS`、serviceCount=4、residualResources=false、brokerStarted=false、startupAdmitted=false，退出码 0。单文件纯格式提交 `4868ed468b2f3d5f3b193804302e39e372b15e7f` 已推送，远端 PR #272 HEAD 核对一致。E-219 和 A9-06d2c1 关闭；真实预检证明当时实际 Compose 规范化及项目标签资源查询通过，不代表实际容器隔离、Broker 启动许可或协议验收。
+
+### E-220 · MQTT 会话测试异构元组隐式字符串化（PR #272，待 Windows 复验）
+
+- **现象**：维护者 Windows 在 d96b7e6e 基础上通过会话 10/10、外部日志 9/9、共享配置、中文 545 文件、Markdown 109 份及 Git 差异；Vite+ 511 个受检文件 0 错误、1 条 typescript(no-base-to-string) 警告，随后格式化提交 c9afcb35 已推送。E-220 待零警告复验，不关闭会话质量门禁。
+- **根因与修正**：测试数组的异构元组解构可能使 stage 被推断为对象或字符串联合类型；直接与诊断前缀拼接触发 no-base-to-string（同 E-052/E-109）。在进入断言前显式 `assert.ok(typeof stage === "string")` 收窄并验证类型，保留所有已有负向断言；不调用 String(object)、不关闭规则。
+- **验证与边界**：维护者旧会话测试 10/10；本次类型收窄修改尚未获得 Windows Vite+ 或会话回归实测，E-220 保持待复验。新增运行时替身测试证据独立记录于 VALIDATION。
