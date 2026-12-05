@@ -1,0 +1,6 @@
+# 两个固定实验身份，各自只允许一个方向的遥测访问。
+user lab-publisher
+topic write adui/lab/mqtt/telemetry/v1
+
+user lab-gateway
+topic read adui/lab/mqtt/telemetry/v1

@@ -3740,3 +3740,89 @@ A9-02 已新增独立模拟器固定节点、质量与时间夹具及 7 项原�
 Docker Engine 29.10.1 / Compose 5.8.1。运行前状态检查无实验残留；Simulator/Gateway 两镜像构建成功，internal 网络和两个容器启动成功。Gateway 真实连接固定 OPC UA 服务名，完成 18 次只读 Read、72 个 Tag 样本；液位质量覆盖 GOOD/UNCERTAIN/BAD，未知节点及 BAD 样本为 null，SourceTimestamp 递增，最终汇总 PASS。Gateway 与 Simulator 均以退出码 0 正常结束；Runner 核验日志后清理两个容器和网络，保留镜像，无持久化卷。Docker profile SAN 启动检查通过，日志未见 W27 服务名警告。镜像摘要：Simulator `sha256:ba76d6449070686cc49ce6c040d5ab084b4c158bcbae3cf181d3e99bdff67f7f`；Gateway `sha256:10eee737411ffd5f2fb2e7447eca6f6c1ad1c47609eb8eb0499eab5a40e34cc7`。
 
 A9-03 本机非生产 OPC UA Docker 端到端实验按证据关闭。PR #267 继续 Draft、Assignee `adui-dev`，未合并。该实验使用 SecurityPolicy None/匿名，只能证明 internal 隔离网络中的模拟协议读数与资源生命周期，不代表生产证书认证、真实 PLC/DCS、机器身份、mTLS 可信上行或现场准入。下一步按 A9-04 设计通用多协议运行器，再分别推进 Modbus TCP/MQTT PoC。
+
+## 2026-12-03 · A9-04 通用多协议只读运行器候选
+
+以 ADR-0077 为准，A9-04 采用每来源一个 GatewayAcquisitionRunner、固定 GatewayAcquisitionHost 和静态 Adapter Registry。Host 最多管理 16 个来源，并通过并发预算限制同时运行数；来源之间不共享驱动、会话、批次水位或重试预算。Runner 统一管理只读 connect / read / close、完整首快照、连续增量、取消、超时、有限重试、关闭确认、输出背压及失败隔离。
+
+Registry 当前只装配 synthetic 兼容驱动和 OPC UA 固定 local / docker profile。OPC UA Docker 实验入口已改为经 Host / Runner / Registry 执行，并保留 opcua-UUID 会话格式、18 次读取、1100ms 间隔、72 个 Tag 样本及 SIMULATION / OPCUA 输出契约。A8 ScheduledGateway 保留原有外部调用与 SIMULATION 兼容语义。
+
+本阶段仅为代码候选，尚未取得 Windows / Docker 复验。未修改 Core、Runtime、工程 Schema、NestJS、数据库和平台可信上行；未接入真实 PLC/DCS、Modbus TCP 或 MQTT；未开放设备写入。ADR-0077 保持 Proposed。
+
+## 2026-12-03 · A9-04 Windows 首轮复验进展
+
+维护者 Windows 已实测 Gateway 82 项（80 通过、2 跳过、0 失败）、Gateway TypeScript 检查、OPC UA 真实协议 1/1、Docker Runner 静态测试 16/16、中文 498 文件、Markdown 105 份及 Git 差异检查。Docker Engine 29.10.1 / Compose 5.8.1 真实 internal 实验完成 18 次 OPC UA 只读读取、72 个样本、GOOD/UNCERTAIN/BAD 液位质量覆盖、PASS 汇总、两个容器退出码 0 和实验容器/网络清理。Vite+ 仍报告一条 unicorn(no-new-array) 警告，已在 A9-04 分支修复结果数组初始化并增加稠密/顺序断言；修复后最新 HEAD 的零警告复验待执行。历史 Docker 证据不冒充修复后提交的复验。
+
+## 2026-12-03 · A9-04 最新 Windows 复验
+
+5909d499 对应 Windows 工作区已通过 Gateway 80/82（2 项跳过）、Gateway TypeScript、Vite+ 643 格式/469 受检零警告错误、105 份 Markdown 和 Git 差异检查。E-210 关闭。此前 Docker internal 实验 18 次只读读取、72 样本、质量覆盖与资源回收通过；最新数组初始化修复后没有重新运行 Docker，故保留该证据的历史提交边界。
+
+## 2026-12-03 · A9-05 Modbus TCP 只读适配器候选实现
+
+PR #269 的 feat/a9-modbus-tcp-adapter 分支已新增固定 Modbus TCP Driver、Tag 映射、独立 ServerTCP 模拟器、本机真实协议用例、Docker internal 双容器实验及 Gateway Host 意外拒绝隔离。仅允许固定 local/docker profile、Unit ID 1、FC01–FC04；所有 sourceTimestamp 固定 null；FC05/06/15/16/22/23 和其他未授权功能码拒绝。
+
+当前锁文件已有 modbus-serial@8.0.25 importer，但保留 optional serialport 原生依赖图。根 workspace 新增 optional override 后，必须由维护者 Windows 使用 pnpm 12.23.0 重生锁文件并执行 frozen install。Windows Gateway、Vite+、中文/文档、真实本机 TCP 和 Docker internal 18 批/72 样本均尚未取得本轮验收日志。
+
+PR #269 继续保持 Draft、Assignee adui-dev，不合并 PR #268、不修改 main。ADR-0078 保持 Proposed。没有连接真实 PLC/DCS，没有开放设备写入、NestJS 接入、数据库持久化或平台可信上行。
+
+## 2026-12-05 · A9-05 Windows 首轮验收与 E-211 修复
+
+2026-12-05 维护者 Windows 已在 73b5dbb4 工作区使用 pnpm 12.23.0 完成正式锁文件生成、冻结安装及供应链检查；依赖目录检查 16 个清单、57 项 Catalog 通过。安装新增 1 个包、移除 19 个包；两项废弃依赖警告暂不处理。本地锁文件差异未提供，尚待审阅并提交，不能据此认定 serialport 依赖图已全部移除。ready 在共享配置检查器的旧 test:gateway 断言处退出 1，git diff --check 通过；后续质量门禁和 Docker 未执行。
+
+共享配置修复提交 b9cb7b5d 同步 Gateway 测试入口及 Modbus 专项门禁，原业务、协议、依赖及安全边界不变。Node 22.16.0 局部断言探针 17/17 通过，完整 config:check 与 ready 待 Windows 复验；锁文件仍须审阅提交，真实 TCP 与 Docker internal 18 批/72 样本未验收。PR #269 保持 Draft，不合并、不修改 main。
+
+## 2026-12-05 · A9-05 第二轮 Windows 验收与 E-212 修复候选
+
+维护者在 0a577882 通过独立及 ready 内共享配置检查，E-211 旧断言阻塞关闭；ready 在 Vite+ 11 文件格式门禁失败，随后 vp check --fix 完成格式化但有 TS2709、TS2351 和两条类型感知 Lint 警告。已准备固定 modbus-serial@8.0.25 CommonJS default 构造器的 NodeNext 类型修复，以及 Host 回归的原型方法接收者修复；局部等价夹具探针通过，不替代固定工具链复验。依赖、锁文件、Core 采集契约、固定只读功能码及隔离边界不变。正式锁文件与本地格式化差异待审阅提交；真实 TCP、Gateway、完整 ready 与 Docker 18 批/72 样本仍未验收。PR #269 保持 Draft、Assignee adui-dev，不合并，不修改 main。ADR-0078 保持 Proposed。
+
+## 2026-12-05 · A9-05 第三轮 Windows 验收
+
+维护者在 b04c22ae 对应本地工作区通过 Vite+ 658 个格式文件/481 个受检文件零警告错误、Web/Server/Gateway 类型检查，E-212 关闭。随后提交并推送 8db99f21 的格式及正式锁文件更新，远端确认 Gateway/Simulator 均为 modbus-serial@8.0.25，serialport optional override 已写入，原生串口依赖图已移除。Vitest 5.1.1 全量 998/999，唯一失败为既有 NestJS 隔离网关装配与关闭撤销接收测试的 5000ms 超时（E-213）。超时根因尚未定位，保留原测试超时与门禁，先独立复验再执行完整 ready。Gateway、真实 Modbus TCP、Docker internal 18 批/72 样本仍未验收；不进入 A9-06，不开放设备写入或生产上行。PR #269 保持 Draft、Assignee adui-dev，不合并，不修改 main；ADR-0078 保持 Proposed。
+
+## 2026-12-05 · A9-05 第四轮 Windows 验收
+
+bc56e960 已通过 658 个格式文件/481 个受检文件零警告错误，Web/Server/Gateway 类型检查，Vitest 84/84 文件及 999/999，Gateway 85/87（2 个既有平台跳过），Modbus Driver 3/3，OPC UA fixture 7/7 与真实协议 1/1，Modbus fixture 2/2。E-213 原超时阻塞解除但瞬时根因未确定。独立 Modbus 协议测试超时及模拟器启动失败后长期挂起，维护者手动中断（E-214）；完整 ready 及 Docker 未通过验收。修复候选仅调整测试报文、连接与事务超时、资源清理，并增加拒绝与回收断言。保持锁文件、生产代码、固定只读功能码及非生产隔离不变。先复验独立协议，再执行完整质量链与 Docker，暂不进入 A9-06。PR #269 保持 Draft、Assignee adui-dev，未合并；ADR-0078 保持 Proposed。
+
+## 2026-12-05 · A9-05 完成，A9-06a 开始
+
+E-214 验收阻塞关闭；原失败的唯一根因仍未证实。经维护者同意，PR #269 已 Squash 合入 feat/a9-multiprotocol-runner 的 8c069b45f8f4d3473ab0723d268fe840bf51129e，文件树与验收 HEAD 完全一致。#268 仍 Draft，未合并 main，无额外远端 CI 证据。 完整 ready、Modbus 协议 3/3 两轮、999/999 单测、73/73 E2E、真实 Docker 18 批/72 样本及回收通过。A9-06a 按 ADR-0079 声明固定 mqtt@5.17.0 候选；新增独立模拟发布端 Manifest，正式锁文件、冻结安装与供应链审阅待完成。尚无 Broker、发布程序或 MQTT Driver。联合模拟归 A9-06 后续子阶段；A9-07 按 ADR-0077 为生产可信身份及准入，另行授权。 不改变生产安全边界。
+
+## 2026-12-05 · A9-06a 依赖安全审计阻塞与修复候选
+
+维护者 Windows 使用 pnpm 12.23.0 正式生成锁文件，供应链策略检查 889/889，冻结安装成功；新增 32 个包，保留两项既有废弃依赖警告。随后 `pnpm audit --prod` 报告 1 个高危漏洞 GHSA-37g9-w4hg-h9qr（CVE-2026-140009），两条生产路径为 Gateway / MQTT Simulator → mqtt → ws，命令链中断。维护者另行执行 `vp check --fix`，481 个受检文件零警告、Lint、类型错误，将正式锁文件和 REQUIREMENTS 格式化提交并推送至 `4295c7857c6a1abba29773f47e7dce8b8122dca8`。本次日志未证明独立 deps:check、config:check、docs:check 或 git diff --check 已完成。
+
+远端锁文件确认 mqtt@5.17.0 及其他工具链路径解析为 ws@8.22.1。上游 MQTT.js 固定 Manifest 声明 ws 为 ^8.18.3；官方安全公告确认 8.x 修复下限为 8.23.0，ws 8.23.1 已于 2026-11-27 发布并包含后续补丁。根 workspace 新增 `"ws@8": "8.23.1"` 精确覆盖，范围限 8.x，不改变 MQTT Catalog、消费端 Manifest 或其他主版本；不新增审计忽略、不调整发布年龄、信任策略、构建许可。原锁文件保留，必须由维护者使用固定 pnpm 12.23.0 正式重生并审阅所有 ws 路径，确认旧受影响版本不再解析，再执行冻结安装、生产及全量审计、依赖与共享配置、Vite+、文档及 Git 差异门禁。覆盖项待上游安全依赖及锁文件收敛后再评估移除。
+
+当前仅修复候选配置，未执行修复后真实安装、审计或正式 Vite+，E-215 待 Windows 复验；PR #270 保持 Draft、Assignee adui-dev，未授权合并。未实现 Broker、发布端或 Driver，暂不推进 A9-06b；不修改 main、不连接真实 PLC/DCS、不开放设备写入或生产可信上行。
+
+## 2026-12-05 · A9-06a E-215 关闭，E-216 阻塞
+
+维护者 Windows 从 687039c3 快进后，pnpm 12.23.0 正式更新锁文件（23 行新增、22 行删除），供应链策略和冻结安装通过；pnpm -r why ws 显示仅 ws@8.23.1，生产依赖审计未发现已知漏洞。全量审计报告 24 项（1 critical、21 high、1 moderate、1 low），中断后续检查；维护者独立执行 vp check --fix，481 个受检文件零警告、Lint、类型错误，并推送仅含正式锁文件的 3086a75ab87726e30451e843393b2bad97b8a1d5。远端锁文件确认 ws@8.22.1 不再解析，E-215 的原 ws 漏洞关闭；A9-06a 全量门禁未通过，deps:check、config:check、docs:check 和 git diff --check 未取得本轮证据。
+
+E-216：全量审计集中于 cross-spawn@7.0.6（3 项，修复下限 7.1.1）、minimatch@11.0.9（1 项，修复下限 11.0.10）及 tar@7.5.23（20 项，全部修复下限至少 8.0.2）。根 workspace 仅新增 `"cross-spawn@7": "7.1.2"` 与 `"minimatch@11": "11.0.10"` 固定同主版本覆盖，保留 ws 覆盖。cross-spawn 7.1.2 包含 7.1.1 安全修复及 Windows PATH 批处理回归修复，符合 execa 的 ^7.0.6；minimatch 11.0.10 为补丁版本，Nest CLI 原精确 11.0.9 也会受覆盖影响，须实际验证 CLI。正式锁文件保留由固定 pnpm 重生，不降低发布年龄、安装许可、审计或信任策略。
+
+tar 独立阻塞：远端解析链为 prisma@8.0.0-rc.35 → @prisma/compute-sdk@0.43.0 → @vercel/nft@1.11.12 → @mapbox/node-pre-gyp@2.0.3 → tar@7.5.23。已核对固定上游 node-pre-gyp Manifest（tar ^7.4.0）、install.js 的 Node 流 pipe/close/error 和 package.js 的 tar.create 回调；tar 8.1.2 的 CHANGELOG 明确移除 Node 流、回调，改用 Promise 与 Web Stream。已核查 node-pre-gyp 最新稳定 GitHub 发行仍为 2.0.3、其 master 2.0.4-pre.0 仍声明 tar 7，nft 最新 1.11.20 及主分支仍引用 node-pre-gyp 2.x（主分支 Manifest）。因此不得将 tar 7 强制覆盖为 8，不删除必要依赖或伪造安全审计结果。后续独立评审可兼容的上游版本或经过真实安装/归档回归的受控补丁，并验证 Prisma 离线生成、CLI、服务端构建与全量审计；本轮未解决 tar 风险。
+
+E-216 保持开放；两项覆盖仅为候选，未执行修复后实际安装或审计，不推断剩余漏洞数为实测。PR #270 保持 Draft、Assignee adui-dev，暂不进入 A9-06b，不修改 main、数据库、工业写入、真实设备或生产可信上行。
+
+## 2026-12-05 · A9-06a 仅剩 tar 安全阻塞
+
+维护者 Windows 从 b467b62a 快进，pnpm 12.23.0 正式重生锁文件（12 行新增、10 行删除），供应链策略和冻结安装通过。递归依赖路径各仅一个版本：ws 8.23.1、cross-spawn 7.1.2、minimatch 11.0.10、tar 7.5.23；生产审计无已知漏洞。依赖目录 17 个清单/58 项 Catalog、共享配置 11 个消费端、Prisma 离线契约生成（存储指纹不变，databaseAccessed=false）、CLI 4/4、Vite+ 481 个受检文件零警告错误、NestJS 构建、107 份 Markdown、Git 差异均通过。全量审计仍有 tar 20 项（19 high、1 moderate），cross-spawn 与 minimatch 公告不再出现；维护者推送仅含正式锁文件的 490afb4050c920238e4273afe288c67fd78d12ae，远端解析图核对一致。
+
+在未找到兼容 tar 8 的 node-pre-gyp 正式版本时，选择受控临时补丁，而非无条件跨主版本覆盖。固定仅 @mapbox/node-pre-gyp@2.0.3 的 tar 边为 8.1.2（官方 2026-12-03 发行，Node >=22，项目固定 Node 24.18.0），不改变 Prisma、NestJS、MQTT 或数据库依赖版本。根 patchedDependencies 绑定精确 node-pre-gyp 2.0.3，补丁只迁移 lib/install.js、lib/package.js：本地/HTTP/认证 S3 输入流改用 tar 8 input 与 Promise，保留 strip:1、启用严格提取、finally 销毁输入，等待解包完成后回调；本地 file URL 使用 fileURLToPath，支持 Windows 路径及空格；打包移除旧回调参数，等待 tar.create Promise。原 testpackage.js 的 file 形式和 onentry 别名符合 tar 8 文档，保持不变。不修改默认路径安全规则，不启用 preservePaths、构建回退、依赖审计忽略或发布年龄豁免；补丁源代码许可证 BSD-3-Clause，随官方兼容版本到来重新审查并移除。
+
+新增 test:deps:archive，沿实际 Prisma/compute/nft/node-pre-gyp/tar 依赖解析路径核对精确版本，使用临时目录、文本占位 .node 文件（不加载或执行）、本地 file URL 与仅 127.0.0.1 动态端口 HTTP，验证实际 package/install、内容一致、坏归档拒绝与资源回收；子进程仅继承基础环境，不继承代理、数据库或凭据。并入 ready 及共享配置检查。Docker 现有安装阶段均 COPY . .，dockerignore 未排除该补丁，仍须在阶段集成时实际核对过滤安装和镜像构建。
+
+当前补丁基于固定上游 Git Blob 51839cc88eb07eaf57b484f52032f65abe0a50f9 / 5a8a759affc327d8aa3db9bdbe2a19b004e14939 的精确行锚点生成，6 个修改块重建一致；协作容器无法解析 npm Registry 且无固定 pnpm，不声称已应用实际 npm 包补丁、完成真实归档、审计或 Vite+。保留维护者正式锁文件，由 pnpm 12.23.0 重新生成；新版本和补丁必须共同通过实际安装。S3 认证分支及真实原生二进制加载未实测。E-216 待完整安全复验，PR #270 Draft、Assignee adui-dev，暂不进入 A9-06b，不合并、不修改 main、不连接真实设备、不开放设备写入或生产可信上行。
+
+### 2026-12-05 · A9-06a 关闭，A9-06b1 候选
+
+维护者 Windows 正式复验：pnpm 12.23.0 锁文件生成和冻结安装、供应链检查通过，tar 仅 8.1.2，真实归档 2/2（1119.3938ms），生产与全量审计均无已知漏洞；17 个清单、58 项 Catalog、11 个 TSConfig 消费端、513 个中文文案检查文件、Prisma 离线契约生成（未访问数据库、存储指纹不变）、CLI 4/4、Vite+ 482 个受检文件零警告错误、NestJS 构建、107 份 Markdown 和 Git 差异检查通过。验收 HEAD 70e74dfb；维护者授权后 PR #270 Squash 合入多协议开发分支 282aa65f，文件树一致。E-216 在上述证据范围内关闭；S3 认证、真实原生二进制加载、Docker 过滤安装仍未实测。
+
+继续 MQTT：固定六步完整帧，四个实验 Tag，单会话正安全序号，源时间 null；独立发布端 MQTT 5、QoS 1、非 retained、串行等待确认、无自动重连，固定 local/docker profile。Broker 候选使用 Mosquitto 2.1.4-alpine 官方摘要，非 root，双实验角色，固定 secret、tmpfs、禁止匿名及持久化。本批为 A9-06b1 候选，不是 MQTT 真实协议验收。Broker 镜像安全扫描/风险处置、实际启动、MQTT 5 发布订阅、ACL 拒绝和三容器编排均未执行；不接入生产，不修改 main、不连接真实设备、不开放设备写入或可信上行。
+
+协作容器 Node 22.16.0 中，按 Git Blob SHA 逐一核对候选文件后，执行 `node --test apps/mqtt-simulator/test/fixture.cases.mjs`，4/4 通过（18 帧/72 样本、质量/类型/空源时间、非法输入及固定连接配置、Broker 静态权限与 tmpfs 约束）。发布端与入口 `node --check`、Broker 启动脚本 `sh -n` 均通过。容器无固定 pnpm、Vite+、Docker；未实际加载 MQTT.js 或启动 Broker。
+
+### 2026-12-05 · A9-06b1 发布端生命周期修正
+
+维护者 Windows 执行初始 MQTT 模拟帧及静态配置 4/4，配置、中文、文档和 Git 差异检查通过；Vite+ 486 个受检文件、0 错误、1 条 no-unsafe-finally 警告，格式提交为 2f119b25。E-217 仍阻塞零警告验收。现修正内部会话控制流，保留运行、关闭和强制释放各阶段的脱敏诊断，不在 finally 抛出异常；新增发布端生命周期回归 8/8 已在协作容器 Node 22.16.0 通过。固定 MQTT 端点、依赖、Topic、QoS、遥测帧及安全边界不变，未执行真实 MQTT 或 Broker。PR #271 保持 Draft，待维护者零警告复验与明确合并授权。

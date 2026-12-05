@@ -91,3 +91,28 @@ NestJS 官方 `@nestjs/authentication`（当前 **0.1.5**）与 `@nestjs/authori
 不额外引入 Passport、独立 jose JWT 验证流程或第二套身份会话框架；继续复用仓库已有 AuthSessionService、ScadaSessionGuard、ScadaProjectGuard 和 PrismaProjectVersionStore。维护者已在 Windows / pnpm 12.18.0 执行 `pnpm --filter @adui/scada-server add --save-catalog openid-client@6.8.9`，确认根 `pnpm-workspace.yaml` 为 `6.8.9`、Server Manifest 使用 `catalog:`、`pnpm-lock.yaml` 包含 `openid-client@6.8.9`；`pnpm install --frozen-lockfile` 成功，`pnpm run deps:check` 通过（11 清单、52 项 Catalog）。命令曾输出一次包来源替换警告，但最终安装与锁文件一致性检查通过。OIDC 协议流程本身仍未实现。
 
 参考：[openid-client 官方仓库与 API](https://github.com/panva/openid-client)、[RFC 9700](https://www.rfc-editor.org/rfc/rfc9700.html)、[OpenID Connect Core 1.0](https://openid.net/specs/openid-connect-core-1_0.html)。
+
+## A9-05：Modbus TCP 只读 PoC 依赖与隔离策略（2026-12-03）
+
+选择 modbus-serial@8.0.25 作为 TCP Client 与独立 ServerTCP 模拟器依赖。固定发行包为 ISC 许可证，TypeScript 声明覆盖 TCP 客户端与 ServerTCP；Gateway 和模拟器只调用 TCP API，不启用 RTU/串口。
+
+根 Catalog、Gateway Manifest、独立模拟器 Manifest 已声明精确版本。当前分支 pnpm-lock.yaml 已包含 Gateway 与模拟器 importer，以及 modbus-serial@8.0.25；但其 optionalDependencies 仍解析 serialport@13 和相关原生依赖。由于本项目不使用串口，在 pnpm-workspace.yaml 中增加：
+
+```yaml
+overrides:
+  "modbus-serial@8.0.25>serialport:optional": "-"
+```
+
+并移除不再需要的 @serialport/bindings-cpp 构建许可。该 override 会改变锁文件依赖图，维护者必须使用仓库固定 pnpm 12.23.0 重新执行 lockfile-only 生成、frozen install 和 deps:check；不得手工修改 pnpm-lock.yaml。冻结安装尚未在本轮 Windows 工作区执行。
+
+modbus-serial 同时公开写操作 API。Gateway Driver 只封装 FC01–FC04 读取，客户端实例私有；ServerTCP 对 FC05/06/15/16 使用显式拒绝回调，FC22/23 依固定上游默认非法功能码处理返回异常码 01。禁止仅通过“没有调用 write 方法”的静态检查替代真实 TCP 负向测试。
+
+上游来源：
+
+- [npm modbus-serial](https://www.npmjs.com/package/modbus-serial)
+- [发行包 package.json](https://github.com/yaacov/node-modbus-serial/blob/v8.0.25/package.json)
+- [ServerTCP 实现](https://github.com/yaacov/node-modbus-serial/blob/v8.0.25/servers/servertcp.js)
+- [ServerTCP 类型声明](https://github.com/yaacov/node-modbus-serial/blob/v8.0.25/ServerTCP.d.ts)
+- [pnpm 12.23.0 overrides 文档](https://github.com/pnpm/pnpm/blob/v12.23.0/pnpm/docs/settings/dependency-resolution.md)
+
+详细协议边界、固定寄存器映射、Unit ID 行为和验收门禁见 [ADR-0078](adr/0078-modbus-tcp-readonly-adapter-poc.md)。

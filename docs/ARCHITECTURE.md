@@ -118,6 +118,8 @@ V0.1 不建立工业网络连接；模拟服务不可暴露到公网。演示的
 - [ADR-0075：生产网关机器身份与可信上行](adr/0075-gateway-machine-identity-and-trusted-uplink.md) — Proposed
 - [ADR-0076：Docker 隔离工业协议模拟实验环境](adr/0076-docker-protocol-simulator-lab.md) — Proposed
 - [ADR-0077：框架无关的多协议只读网关适配架构](adr/0077-multiprotocol-gateway-adapter-architecture.md) — Proposed
+- [ADR-0078：Modbus TCP 只读适配器 PoC](adr/0078-modbus-tcp-readonly-adapter-poc.md) — Proposed
+- [ADR-0079：MQTT 只读订阅适配器 PoC](adr/0079-mqtt-readonly-adapter-poc.md) — Proposed
 
 重大架构变更应新增 ADR，保留历史决策。
 
@@ -632,3 +634,47 @@ React/Vue 的 Nginx 共享单一配置，容器 8080 保留匿名 HTTP，8443 �
 ## 2026-12-02 · V0.4 A7 正式运行的安全隔离评审
 
 [网关发布安全准入评审](GATEWAY_RELEASE_ADMISSION_REVIEW.md) 确认当前仅有合成只读驱动、私有实验接收、独立回环 SSE 与隔离共享 Runtime。默认/业务根模块、正式发布仓储和已发布 Runtime 与 main 的 Blob 一致；正式读取只承认已发布指针和不可变快照，不回退至实验 Tag。生产机器身份、可信传输、服务端授权映射与防重放、发布快照及运行资源的证据绑定、真实工业只读与运维审批仍缺失。生产拒绝保持，A7 不更改架构接口和代码。
+
+## 2026-12-03 · A9-04 通用多协议只读运行器候选
+
+A9-04 按 ADR-0077 在 apps/gateway 内实现三层候选结构：
+
+- 静态 Adapter Registry：只装配本地 synthetic 兼容驱动，以及 OPC UA 固定 local / docker profile；严格拒绝未知协议、额外字段、getter、任意端点和 NodeId。
+- GatewayAcquisitionHost：只接受代码预先构造的固定来源集合，最多 16 个来源，并通过并发预算限制同时运行数；不提供动态注册、配置脚本或任意模块加载。
+- GatewayAcquisitionRunner：每个来源独立拥有驱动实例、采集会话、批次序列、重试预算和输出回调；统一执行 connect / read / close、取消、超时、有限重试、关闭确认、隔离和串行背压。
+
+运行器只输出通过 GatewayAcquisitionSession 门禁的 GatewayAcquisitionBatch。输出回调必须完成后才读取下一批，不建立无界队列；连接/读取失败仅在旧操作结束且 close 成功后重连，输出失败不自动重放，未确认资源进入隔离结果。
+
+ScheduledGateway 作为兼容包装保留 A8 的 simulation 会话前缀、SIMULATION 外层记录、固定合成 Tag 目录、一次性运行和停止语义。OPC UA Docker 实验入口改由 Host + Runner + Registry 执行，仍使用固定 OPC UA profile、18 次读取、1100ms 间隔和原 SIMULATION / OPCUA 证据格式。
+
+本阶段不改变 Core 采集契约，不加入协议原生字段，不连接 NestJS、数据库或平台可信上行。来源标识仅用于实验会话隔离，不构成机器身份或授权。ADR-0077 保持 Proposed；A9-05 Modbus TCP 已有候选实现但尚未完成 Windows 验收，A9-06 MQTT 尚未实现。
+
+## 2026-12-03 · A9-04 Windows 首轮运行证据
+
+维护者 Windows 已完成 A9-04 Gateway 82 项测试（80 通过、2 跳过）、Gateway 类型检查、OPC UA 真实协议 1/1、Docker Runner 静态测试 16/16、中文 498 文件、Markdown 105 份及 Git 差异检查。真实 Docker Engine 29.10.1 / Compose 5.8.1 internal 实验完成 18 次只读读取、72 个样本、GOOD/UNCERTAIN/BAD 覆盖、Gateway/Simulator 退出码 0 和容器/网络清理。Vite+ 仍有一条 unicorn(no-new-array) 警告，见 E-210；该警告已在后续分支提交中修复候选，但最新提交的零警告复验尚未取得。上述 Docker 证据属于修复前日志，不宣称新提交已重新运行 Docker。ADR-0077 继续 Proposed。
+
+## 2026-12-03 · A9-04 最新 Windows 质量门禁关闭
+
+维护者在 5909d499 对应工作区实测 Gateway 80/82（2 项跳过、0 失败）、Gateway TypeScript 通过、Vite+ 643 个文件格式正确且 469 个受检文件零警告/Lint/类型错误、105 份 Markdown 及 Git 差异检查通过。E-210 的 no-new-array 警告关闭。Docker 18 次读取/72 样本证据来自此前数组初始化修复前的 Windows 运行；最新提交只调整结果数组初始化和测试断言，本轮没有重跑 Docker。A9-04 核心与质量门禁通过，PR #268 保持 Draft。
+
+## 2026-12-03 · A9-05 Modbus TCP 只读适配器候选实现
+
+A9-05 复用 ADR-0077 的 Host / Runner / Registry，不修改 Core 采集契约。Registry 新增固定 Modbus local / docker profile；Driver 只连接 127.0.0.1:1502 或 Docker 服务名 modbus-simulator:1502，Unit ID 固定 1，不接受任意网络目标。
+
+Driver 仅顺序读取 FC01–FC04，校验位响应填充、寄存器数量、UInt16 范围、质量码和固定实验量程；四个区域全部成功后才返回四项样本。液位原始值 0–1000 按 0.1 缩放，压力原始值 0–10000 按 0.01 缩放；液位质量由实验 Holding Register 1 映射，BAD 输出 null，所有 sourceTimestamp 固定 null。顺序读取避免同一客户端请求交错，完整样本只在所有读取成功后交付。
+
+独立 apps/modbus-simulator 提供固定 ServerTCP：FC05/06/15/16 显式返回 Illegal Function；FC22/23 与其他未授权功能码由上游默认拒绝分支处理；非法地址返回 Illegal Data Address。固定版本 ServerTCP 忽略错误 Unit ID，不发送响应，客户端表现为超时。
+
+Docker 使用独立 internal 网络、两个非 root 容器、只读根文件系统、临时 /tmp、无宿主机端口/卷/Docker Socket。Runner 复用 OPC UA 实验的本机 Docker Desktop 连接白名单，先核验 18 批/72 样本、质量覆盖和 sourceTimestamp=null，再清理容器及网络；失败保留现场。
+
+当前为代码候选，Windows 冻结安装、真实本机 TCP、Gateway/Vite+、中文/文档及 Docker internal 实测均待维护者执行。ADR-0078 保持 Proposed；不接入 NestJS、数据库、Runtime 或可信上行，不连接真实 PLC/DCS，不开放设备写入。
+
+## 2026-12-05 · MQTT 候选架构
+
+A9-05 已完成 Modbus 本机非生产验收。MQTT 候选保持独立 Broker、发布端、Gateway，固定 Topic ACL、有限缓冲与共享 Runner/Host，Core、双端及生产安全边界不变。A9-06a 按 ADR-0079 声明固定 mqtt@5.17.0 候选；新增独立模拟发布端 Manifest，正式锁文件、冻结安装与供应链审阅待完成。尚无 Broker、发布程序或 MQTT Driver。联合模拟归 A9-06 后续子阶段；A9-07 按 ADR-0077 为生产可信身份及准入，另行授权。
+
+## 2026-12-05 · A9-06a 验收与 MQTT 发布链候选
+
+维护者 Windows 在 108af302 基础上使用 pnpm 12.23.0 正式重生锁文件（11 行新增、41 行删除）、通过供应链策略与冻结安装；`pnpm -r why tar` 仅解析 tar 8.1.2，真实归档专项 2/2（1119.3938ms），生产及全量审计均无已知漏洞。依赖目录 17 个清单/58 项 Catalog、共享配置 11 个消费端、中文文案 513 个文件、Prisma 8 离线契约生成（存储指纹不变，databaseAccessed=false）、CLI 4/4、Vite+ 482 个受检文件零警告错误、NestJS 构建、107 份 Markdown 与 Git 差异检查通过。维护者提交 70e74dfb3db8d6289592756ef732abf20e2636c9；按维护者授权，PR #270 已 Squash 合入 `feat/a9-multiprotocol-runner`（282aa65f815471f85d1f21efaf7a53ca3ccf08b8），合并树与验收 HEAD 一致。E-216 在上述范围内关闭；认证 S3、真实原生二进制加载和 Docker 过滤安装仍未实测，精确补丁继续保留并跟踪上游。
+
+A9-06b1 新增固定 MQTT 5 遥测帧、独立 QoS 1 非 retained 发布端和 Mosquitto Broker 配置候选；仅使用固定本机/容器端点和实验身份，帧最大 2048 字节，连接/发布/关闭各 3 秒门限，单会话串行、断线停止，不自动重连。Broker 固定官方 2.1.4-alpine 多架构摘要，UID/GID 1883，口令仅由后续 Runner 生成并使用固定只读 secret 文件；启动强制 `/tmp`、`/mosquitto/data`、`/mosquitto/log` 为 tmpfs，禁止匿名、retained、持久化及跨角色 Topic 权限。未启用 Compose、Runner 或 Gateway MQTT Driver，未连接真实设备。镜像安全扫描/处置、容器启动及真实 MQTT 发布/订阅与 ACL 验收未完成，禁止将静态配置当作协议安全证据。

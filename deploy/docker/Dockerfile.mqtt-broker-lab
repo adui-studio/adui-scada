@@ -1,0 +1,9 @@
+# syntax=docker/dockerfile:1
+# 固定官方索引；仅为非生产实验候选，尚未接入自动启动。
+FROM eclipse-mosquitto:2.1.4-alpine@sha256:fa12172a051310efe5bcb7a6a11b77bd5faacb82cbacd7742aa758bf024fd8e4
+COPY --chown=1883:1883 deploy/docker/mqtt-broker/mosquitto.conf /mosquitto/config/scada-mqtt.conf
+COPY --chown=1883:1883 deploy/docker/mqtt-broker/scada-mqtt.acl /mosquitto/config/scada-mqtt.acl
+COPY --chown=1883:1883 deploy/docker/mqtt-broker/start.sh /mosquitto/config/scada-mqtt-start.sh
+USER 1883:1883
+ENTRYPOINT ["/bin/sh", "/mosquitto/config/scada-mqtt-start.sh"]
+CMD []
