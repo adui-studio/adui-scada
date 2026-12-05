@@ -181,3 +181,9 @@ A9-06e 首批新增 `multiprotocol-lab.ts`、`multiprotocol-lab-main.ts`，在�
 A9-06e1 Windows 装配 8/8、综合 Gateway 94 通过/2 跳过/0 失败，类型及 Vite+ 零警告错误；格式提交 43c14c5a 已推送。关闭 E-223。独立 `adui-scada-multiprotocol-lab` Compose 六服务三 internal bridge：OPC UA/Modbus 模拟器仅接自身网络；Broker、Publisher、ACL 探针仅接 MQTT 网络；唯一联合 Gateway 接三网，固定 IPv4/IPv6 转发配置为 0。所有角色固定拒绝入口、单一显式 profile、pull_policy=never、无 Compose build、宿主端口、任意卷、Docker Socket 或 host network，非 root、read_only、cap_drop ALL、no-new-privileges、init、no restart，固定 tmpfs 与资源预算。Broker 128MiB/0.5 CPU/64 PID，普通客户端 512MiB/1 CPU/128 PID，联合 Gateway 候选预算 1024MiB/2 CPU/192 PID。OPC UA/Modbus 不挂载秘密；MQTT 角色秘密沿用既有分配。仅追加 `multiprotocol-gateway` Dockerfile 目标，复用原 gateway 阶段，显式构建；原单协议 Compose、依赖和锁文件不变。
 
 实际只读预检仅允许 Windows 本机 Docker Desktop，复用固定 Broker 身份及已接受 22 项风险，核验 Linux AMD64、固定项目空基线、Compose 规范化 JSON 与六个不同本地镜像身份。预检成功不代表实际网络/sysctl 生效、镜像来源证明、真实运行授权或采集成功；不创建资源或秘密，不 build/pull/up/start，不自动清理或允许入口覆盖。真实联合运行仍须绑定精确镜像 ID，复核停止态配置、运行时隔离、ACL、采集外部证据、退出及精确回收；生产与分发门禁不变。
+
+## 2026-12-05 · A9-06e2b 联合停止态准备候选
+
+A9-06e2a 的 Windows 实际镜像构建与只读预检已通过。停止态入口复用原固定拒绝态 Compose、已接受 Broker 镜像核查和 Windows NTFS 无效占位租约；先读取六个镜像身份、建立随机项目空基线、核验随机项目与秘密路径映射，再执行有限停止态 create。每角色检查容器 ID、镜像、名称、标签、只读用户及权限、资源预算、允许的网络集合、转发配置及角色秘密挂载。各 internal 网络仅接受本次对应角色成员；停止态尚未分配的容器 NetworkID 只接受空字符串或本次网络 ID，不等于实际运行时隔离通过。部分失败亦独立尝试回收已确认且从未启动的容器、无连接的归属网络及临时文件；未知或运行中对象保留，不强制删除。创建/查询 CLI 超时不能证明 Engine 端操作终止，下一次预检仍阻断具名残留。六个角色继续固定拒绝入口；不执行 build、pull、start、up，不生成真实凭据、不改变既有镜像风险接受与生产准入。
+
+新增九项替身测试和独立显式确认入口；恢复后的完整专项、正式 Windows 质量链与实际停止态待验收。真实 ACL、54 批/216 样本联合采集、运行时隔离和故障恢复另行实施。

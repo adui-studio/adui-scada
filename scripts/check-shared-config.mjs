@@ -343,6 +343,24 @@ assert.ok(
   "实际三协议联合预检必须显式执行",
 );
 assert.equal(
+  scripts["test:multiprotocol:docker:stopped"],
+  "node --test scripts/docker-multiprotocol-lab-stopped.cases.mjs",
+  "三协议联合停止态测试入口不正确",
+);
+assert.ok(
+  scripts.ready?.includes("pnpm run test:multiprotocol:docker:stopped &&"),
+  "完整质量链必须包含三协议联合停止态替身测试",
+);
+assert.equal(
+  scripts["docker:multiprotocol:lab:stopped"],
+  "node scripts/docker-multiprotocol-lab-stopped.mjs",
+  "三协议联合实际停止态验收入口不正确",
+);
+assert.ok(
+  !scripts.ready?.includes("docker:multiprotocol:lab:stopped"),
+  "实际三协议联合停止态验收必须显式执行",
+);
+assert.equal(
   scripts["docker:mqtt:lab:stopped"],
   "node scripts/docker-mqtt-lab-stopped.mjs",
   "MQTT Docker 停止态实际验收入口不正确",

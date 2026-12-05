@@ -1,0 +1,259 @@
+import { Buffer } from "node:buffer";
+import { randomBytes } from "node:crypto";
+import { lstatSync, mkdtempSync, rmdirSync, unlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { isAbsolute, join, resolve, win32 } from "node:path";
+import process from "node:process";
+import { fileURLToPath } from "node:url";
+import { isDeepStrictEqual } from "node:util";
+
+const PROJECT = "adui-scada-multiprotocol-lab";
+const NETWORKS = ["opcua-lab", "modbus-lab", "mqtt-lab"];
+const PUB = "scada_mqtt_publisher_password";
+const GW = "scada_mqtt_gateway_password";
+const ROLES = {
+  "opcua-simulator": { networks: [NETWORKS[0]], secrets: [] },
+  "modbus-simulator": { networks: [NETWORKS[1]], secrets: [] },
+  "mqtt-broker": { networks: [NETWORKS[2]], secrets: [PUB, GW] },
+  "acl-probe": { networks: [NETWORKS[2]], secrets: [PUB, GW] },
+  "mqtt-publisher": { networks: [NETWORKS[2]], secrets: [PUB] },
+  gateway: { networks: NETWORKS, secrets: [GW] },
+};
+const ID = /^[0-9a-f]{64}$/u;
+const DIGEST = /^sha256:[0-9a-f]{64}$/u;
+const REFUSAL = ["/bin/sh", "-c", "printf '%s\\n' '三协议联合实验尚未取得运行准入。' >&2; exit 1"];
+class StoppedError extends Error {}
+function requireEvidence(condition, stage) {
+  if (!condition) throw new StoppedError("三协议联合停止态：" + stage);
+}
+function equal(left, right) {
+  return isDeepStrictEqual(left, right);
+}
+function empty(value) {
+  return value == null || equal(value, []) || equal(value, {});
+}
+function sameSet(left, right) {
+  return left.length === right.length && new Set(left).size === left.length && right.every((item) => left.includes(item));
+}
+function secretPath(path) {
+  requireEvidence(typeof path === "string" && (isAbsolute(path) || win32.isAbsolute(path)) && !/[\r\n\0'$]/u.test(path), "占位路径无效");
+  return path.replaceAll("\\", "/");
+}
+function sourceMatches(source, expected) {
+  if (typeof source !== "string") return false;
+  const actual = source.replaceAll("\\", "/");
+  if (actual === expected) return true;
+  const match = /^([a-z]):\/(.+)$/iu.exec(expected);
+  if (!match) return false;
+  const drive = match[1].toLowerCase();
+  const tail = match[2];
+  return [drive + ":/" + tail, drive.toUpperCase() + ":/" + tail, "/run/desktop/mnt/host/" + drive + "/" + tail, "/host_mnt/" + drive + "/" + tail].includes(actual);
+}
+
+export function assertMultiprotocolStoppedConfirmation(args, platform = process.platform) {
+  requireEvidence(platform === "win32" && equal(args, ["--confirm-multiprotocol-stopped"]), "仅允许 Windows 本机显式确认");
+}
+
+/** 只转换经精确核验的随机项目名称与占位路径，其他字段完整交给既有拒绝态校验。 */
+export function validateMultiprotocolStoppedConfig(output, project, files, validateFixed) {
+  requireEvidence(/^adui-scada-multiprotocol-lab-[0-9a-f]{32}$/u.test(project), "随机项目无效");
+  requireEvidence(typeof output === "string" && Buffer.byteLength(output) <= 128 * 1024, "配置大小无效");
+  const model = JSON.parse(output);
+  requireEvidence(model?.name === project, "项目名称不一致");
+  model.name = PROJECT;
+  for (const network of NETWORKS) {
+    requireEvidence(model.networks?.[network]?.name === project + "_" + network, "网络名称不一致");
+    model.networks[network].name = PROJECT + "_" + network;
+  }
+  for (const [name, placeholder] of [[PUB, "publisher"], [GW, "gateway"]]) {
+    const secret = model.secrets?.[name];
+    requireEvidence(secret?.name === project + "_" + name && secret.file === files[name], "占位文件不一致");
+    secret.name = PROJECT + "_" + name;
+    secret.file = ".local/multiprotocol-preflight/" + placeholder + "-not-created";
+  }
+  validateFixed(JSON.stringify(model));
+}
+
+/** 临时环境文件仅保存无效占位文件的路径，按身份回收。 */
+function createEnvLease(files) {
+  const directory = mkdtempSync(join(tmpdir(), "adui-scada-multiprotocol-config-"));
+  const path = join(directory, "lab.env");
+  const original = lstatSync(directory, { bigint: true });
+  let identity;
+  try {
+    writeFileSync(path, "SCADA_MQTT_LAB_PUBLISHER_SECRET_FILE='" + files[PUB] + "'\nSCADA_MQTT_LAB_GATEWAY_SECRET_FILE='" + files[GW] + "'\n", { flag: "wx", mode: 0o600 });
+    identity = lstatSync(path, { bigint: true });
+  } catch {
+    try { rmdirSync(directory); } catch { /* 保留未确认文件。 */ }
+    throw new StoppedError("三协议联合停止态：环境文件创建未确认");
+  }
+  return { path, release: () => {
+    const dir = lstatSync(directory, { bigint: true });
+    const file = lstatSync(path, { bigint: true });
+    requireEvidence(dir.isDirectory() && dir.dev === original.dev && dir.ino === original.ino && file.isFile() && file.dev === identity.dev && file.ino === identity.ino, "环境文件身份变化");
+    unlinkSync(path);
+    rmdirSync(directory);
+  } };
+}
+
+function verifyContainer(role, value, image, project, networkIds, files) {
+  const broker = role === "mqtt-broker";
+  const gateway = role === "gateway";
+  const expected = ROLES[role];
+  const h = value.HostConfig;
+  const c = value.Config;
+  const tmpfs = broker ? {
+    "/tmp": "rw,noexec,nosuid,nodev,size=16m,mode=1777",
+    "/mosquitto/data": "rw,noexec,nosuid,nodev,size=16m,mode=0700,uid=1883,gid=1883",
+    "/mosquitto/log": "rw,noexec,nosuid,nodev,size=16m,mode=0700,uid=1883,gid=1883",
+  } : { "/tmp": "rw,noexec,nosuid,nodev,size=64m,mode=1777" };
+  const names = expected.networks.map((name) => project + "_" + name);
+  requireEvidence(value.State?.Status === "created" && value.State.Running === false && value.State.OOMKilled === false, "容器不是停止态");
+  requireEvidence(c?.User === (broker ? "1883:1883" : "1000:1000") && equal(c.Entrypoint, REFUSAL) && empty(c.Cmd) && equal(c.Env, image.Config?.Env), "入口、用户或环境不一致");
+  requireEvidence(h?.ReadonlyRootfs === true && h.Privileged === false && h.Init === true && h.PublishAllPorts === false && names.includes(h.NetworkMode) && equal(h.CapDrop, ["ALL"]) && (equal(h.SecurityOpt, ["no-new-privileges:true"]) || equal(h.SecurityOpt, ["no-new-privileges"])) && h.Memory === (broker ? 134217728 : gateway ? 1073741824 : 536870912) && h.NanoCpus === (broker ? 500000000 : gateway ? 2000000000 : 1000000000) && h.PidsLimit === (broker ? 64 : gateway ? 192 : 128) && h.RestartPolicy?.Name === "no" && equal(h.Tmpfs, tmpfs), "容器隔离或资源限制不一致");
+  requireEvidence([h.CapAdd, h.PortBindings, h.Devices, h.DeviceRequests, h.DeviceCgroupRules, h.VolumesFrom, h.ExtraHosts, h.Links, h.GroupAdd].every(empty) && h.PidMode === "" && h.UTSMode === "" && ["", "private"].includes(h.IpcMode), "容器额外权限或连接");
+  requireEvidence(gateway ? equal(h.Sysctls, { "net.ipv4.ip_forward": "0", "net.ipv6.conf.all.forwarding": "0" }) : empty(h.Sysctls), "转发配置不一致");
+  const attached = value.NetworkSettings?.Networks;
+  requireEvidence(attached && sameSet(Object.keys(attached), names) && expected.networks.every((name) => ["", networkIds.get(name)].includes(attached[project + "_" + name]?.NetworkID)), "容器网络身份不一致");
+  const mounts = value.Mounts;
+  requireEvidence(Array.isArray(mounts), "挂载证据无效");
+  requireEvidence(new Set(mounts.map((mount) => mount.Destination)).size === mounts.length, "挂载目标重复");
+  const binds = mounts.filter((mount) => mount.Type === "bind");
+  requireEvidence(binds.length === expected.secrets.length && expected.secrets.every((name) => binds.some((mount) => mount.Destination === "/run/secrets/" + name && mount.RW === false && sourceMatches(mount.Source, files[name]))) && mounts.every((mount) => mount.Type === "bind" || (mount.Type === "tmpfs" && Object.hasOwn(tmpfs, mount.Destination))), "角色秘密或额外挂载不一致");
+}
+
+/** 仅允许 create、inspect 与按本次身份回收，不提供启动或真实口令入口。 */
+export function runMultiprotocolStoppedCheck(run, deps) {
+  const project = PROJECT + "-" + randomBytes(16).toString("hex");
+  const label = "label=com.docker.compose.project=" + project;
+  const containers = new Map();
+  const networks = new Map();
+  const failures = [];
+  let images;
+  let lease;
+  let environment;
+  let files;
+  let attempted = false;
+  let stage = "只读预检";
+  function checked(args, timeout = 30000) {
+    const result = run(args, false, timeout);
+    requireEvidence(!result?.error && result?.status === 0 && typeof result.stdout === "string" && Buffer.byteLength(result.stdout) <= 1024 * 1024, "Docker 命令未确认");
+    return result.stdout;
+  }
+  function list(kind, filter) {
+    const output = checked([kind, "ls", ...(kind === "container" ? ["--all"] : []), "--quiet", ...(kind === "volume" ? [] : ["--no-trunc"]), "--filter", filter]).trim();
+    const ids = output ? output.split(/\r?\n/u) : [];
+    requireEvidence(new Set(ids).size === ids.length && (kind === "volume" || ids.every((id) => ID.test(id))), "资源列表无效");
+    return ids;
+  }
+  function inspect(kind, id) {
+    const values = JSON.parse(checked([kind, "inspect", id]));
+    requireEvidence(Array.isArray(values) && values.length === 1 && values[0]?.Id === id, "资源身份不一致");
+    return values[0];
+  }
+  function ownedContainer(value, role) {
+    const labels = value.Config?.Labels;
+    return value.Image === images[role] && value.Name === "/" + project + "-" + role + "-1" && labels?.["com.docker.compose.project"] === project && labels?.["com.docker.compose.service"] === role && labels?.["com.docker.compose.oneoff"] === "False";
+  }
+  function ownedNetwork(value, name) {
+    return value.Name === project + "_" + name && value.Labels?.["com.docker.compose.project"] === project && value.Labels?.["com.docker.compose.network"] === name;
+  }
+  function assertEmpty(prefix) {
+    for (const kind of ["container", "network", "volume"]) {
+      requireEvidence(list(kind, "name=" + prefix).length === 0 && list(kind, label).length === 0, "实验资源残留");
+    }
+  }
+  try {
+    const proof = deps.preflight();
+    images = proof?.images;
+    requireEvidence(proof?.status === "MULTIPROTOCOL_PREFLIGHT_PASS" && proof.startupAdmitted === false && proof.brokerStarted === false && proof.containersCreated === false && proof.residualResources === false && proof.forwardingDisabledInConfig === true && proof.serviceCount === 6 && proof.networkCount === 3 && proof.localImageCount === 6 && images && sameSet(Object.keys(images), Object.keys(ROLES)) && Object.values(images).every((id) => typeof id === "string" && DIGEST.test(id)) && new Set(Object.values(images)).size === 6, "预检证据不完整");
+    stage = "占位文件";
+    lease = deps.createLease();
+    files = { [PUB]: secretPath(lease.paths.publisher), [GW]: secretPath(lease.paths.gateway) };
+    requireEvidence(!sourceMatches(files[PUB], files[GW]) && !sourceMatches(files[GW], files[PUB]), "占位文件重复");
+    environment = createEnvLease(files);
+    const compose = ["compose", "--project-name", project, "--env-file", environment.path, "--file", "deploy/docker/compose.multiprotocol-lab.yaml", "--profile", "multiprotocol"];
+    stage = "规范化配置";
+    validateMultiprotocolStoppedConfig(checked([...compose, "config", "--format", "json", "--no-path-resolution", "--no-env-resolution"]), project, files, deps.validateFixed);
+    stage = "创建前残留";
+    assertEmpty(PROJECT);
+    stage = "停止态创建";
+    attempted = true;
+    checked([...compose, "create", "--no-build", "--pull", "never", "--no-recreate"], 120000);
+  } catch { failures.push(stage); }
+  if (attempted) {
+    // 仅发现一次；创建失败也尝试回收已确认归属的停止资源。
+    for (const kind of ["container", "network"]) {
+      try {
+        const ids = list(kind, label);
+        for (const id of ids) {
+          try {
+            const value = inspect(kind, id);
+            const name = kind === "container" ? Object.keys(ROLES).find((role) => ownedContainer(value, role)) : NETWORKS.find((network) => ownedNetwork(value, network));
+            requireEvidence(name, "资源归属不一致");
+            const ledger = kind === "container" ? containers : networks;
+            const matches = ledger.get(name) ?? [];
+            ledger.set(name, [...matches, id]);
+          } catch { failures.push("资源归属核验"); }
+        }
+      } catch { failures.push("资源台账查询"); }
+    }
+    if (failures.length === 0) {
+      try {
+        requireEvidence(containers.size === 6 && networks.size === 3 && [...containers.values(), ...networks.values()].every((ids) => ids.length === 1) && list("volume", label).length === 0, "资源集合不一致");
+        const networkIds = new Map([...networks].map(([name, ids]) => [name, ids[0]]));
+        for (const [name, id] of networkIds) {
+          const value = inspect("network", id);
+          const members = Object.entries(ROLES).filter(([, role]) => role.networks.includes(name)).map(([role]) => containers.get(role)[0]);
+          requireEvidence(ownedNetwork(value, name) && value.Driver === "bridge" && value.Internal === true && value.Ingress === false && value.Attachable === false && value.EnableIPv6 === false && Object.keys(value.Containers ?? {}).every((member) => members.includes(member)), "网络隔离不一致");
+        }
+        for (const [role, ids] of containers) {
+          const value = inspect("container", ids[0]);
+          requireEvidence(ownedContainer(value, role), "容器归属变化");
+          verifyContainer(role, value, inspect("image", images[role]), project, networkIds, files);
+        }
+      } catch { failures.push("停止态隔离核验"); }
+    }
+    for (const { kind, ledger } of [{ kind: "container", ledger: containers }, { kind: "network", ledger: networks }]) {
+      for (const [name, ids] of ledger) {
+        try {
+          requireEvidence(ids.length === 1, "资源角色重复");
+          const id = ids[0];
+          const present = list(kind, "id=" + id);
+          if (present.length === 0) continue;
+          requireEvidence(equal(present, [id]), "删除前身份变化");
+          const value = inspect(kind, id);
+          requireEvidence(kind === "container" ? ownedContainer(value, name) && value.State?.Status === "created" && value.State.Running === false : ownedNetwork(value, name) && Object.keys(value.Containers ?? {}).length === 0, "删除前归属或停止状态变化");
+          checked([kind, "rm", id]);
+          requireEvidence(list(kind, "id=" + id).length === 0, "删除未确认");
+        } catch { failures.push("资源回收：" + name); }
+      }
+    }
+    for (const kind of ["container", "network", "volume"]) {
+      try { requireEvidence(list(kind, label).length === 0 && list(kind, "name=" + project).length === 0, "实验残留"); }
+      catch { failures.push("资源残留：" + kind); }
+    }
+  }
+  for (const { name, resource } of [{ name: "环境文件", resource: environment }, { name: "占位文件", resource: lease }]) {
+    try { resource?.release(); } catch { failures.push(name + "回收"); }
+  }
+  requireEvidence(failures.length === 0, failures.join("；"));
+  return Object.freeze({ status: "MULTIPROTOCOL_STOPPED_PASS", serviceCount: 6, networkCount: 3, forwardingDisabledInConfig: true, brokerStarted: false, startupAdmitted: false, resourcesReclaimed: true, placeholdersReclaimed: true });
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  try {
+    assertMultiprotocolStoppedConfirmation(process.argv.slice(2));
+    const { createLocalDockerRunner } = await import("./docker-opcua-lab.mjs");
+    const { reviewLocalMqttBrokerAdmission } = await import("./docker-mqtt-lab-admission.mjs");
+    const { preflightMultiprotocolLab, validateMultiprotocolPreflightConfig } = await import("./docker-multiprotocol-lab-preflight.mjs");
+    const { createMqttLabMountProbeLease } = await import("./docker-mqtt-lab-session.mjs");
+    const { createWindowsMqttNtfsGuard } = await import("./docker-mqtt-lab-ntfs-guard.mjs");
+    const { run } = createLocalDockerRunner();
+    const result = runMultiprotocolStoppedCheck(run, { preflight: () => preflightMultiprotocolLab(run, reviewLocalMqttBrokerAdmission), validateFixed: validateMultiprotocolPreflightConfig, createLease: () => createMqttLabMountProbeLease(createWindowsMqttNtfsGuard()) });
+    process.stdout.write(JSON.stringify(result) + "\n");
+  } catch (error) {
+    process.stderr.write((error instanceof StoppedError ? error.message : "三协议联合停止态未完成。") + "\n");
+    process.exitCode = 1;
+  }
+}

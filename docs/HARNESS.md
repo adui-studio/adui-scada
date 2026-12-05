@@ -6600,3 +6600,9 @@ Windows 增量：先 `git pull --ff-only`，再执行 `pnpm run test:mqtt:docker
 常规 ready 纳入 `test:multiprotocol:docker:preflight`，只执行替身，不运行 Docker；实际入口独立显式确认。
 
 Windows 增量：`git pull --ff-only` 后运行 `pnpm run test:multiprotocol:docker:preflight && pnpm run test:mqtt:docker:config && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`。预期新增 10/10 及 Vite+ 零警告错误。随后确认使用此前验收的本机 Docker Desktop Linux 引擎及本机构建器，仅构建联合 Gateway：`docker build --platform linux/amd64 --file deploy/docker/Dockerfile.mqtt-lab --target multiprotocol-gateway --tag adui-scada-multiprotocol-lab/gateway:local .`；检查构建退出 0 后执行 `pnpm run docker:multiprotocol:lab:preflight --confirm-multiprotocol-preflight`。预期 MULTIPROTOCOL_PREFLIGHT_PASS、serviceCount=6、networkCount=3、localImageCount=6、forwardingDisabledInConfig=true、residualResources=false、containersCreated=false、brokerStarted=false、startupAdmitted=false 及六镜像实际 ID，退出 0。若失败保留固定阶段诊断，不自动重试或修改已接受的 Broker 镜像；无需重复此前单协议验收。真实联合停止态准备、运行时隔离、ACL、采集证据外部复核及回收端口属于下一步，不使用 Compose up 绕过。
+
+## 2026-12-05 · A9-06e2a 实际只读预检通过与 A9-06e2b 停止态候选
+
+`test:multiprotocol:docker:stopped` 纳入 ready，仅使用替身；实际停止态入口须独立确认。
+
+Windows 增量：同步后执行 `pnpm run test:multiprotocol:docker:stopped && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`；预期九项替身通过、零警告零错误。之后确认原六镜像仍在本机、无实验残留，独立执行 `pnpm run docker:multiprotocol:lab:stopped --confirm-multiprotocol-stopped`，预期 MULTIPROTOCOL_STOPPED_PASS、serviceCount=6、networkCount=3、forwardingDisabledInConfig=true、brokerStarted=false、startupAdmitted=false、resourcesReclaimed=true、placeholdersReclaimed=true，退出 0。失败保留固定阶段诊断，禁止自动重试、强制清理或 Compose up。真实三协议运行、ACL 与故障隔离另行验收。

@@ -2530,3 +2530,9 @@ A9-06b1 已由维护者 Windows 复验关闭：模拟帧 4/4、发布生命周�
 - `deploy/docker/multiprotocol-lab.preflight.env`：两个只读配置占位路径。
 - `deploy/docker/Dockerfile.mqtt-lab`：新增 `multiprotocol-gateway` 目标，继承 gateway，构建须显式指定目标。
 - `scripts/docker-multiprotocol-lab-preflight.mjs`：实际只读配置及六镜像身份核查；同名 `.cases.mjs`：10 项 Node 回归，纳入 ready。
+
+## 2026-12-05 · A9-06e2a 实际只读预检通过与 A9-06e2b 停止态候选
+
+- `scripts/docker-multiprotocol-lab-stopped.mjs`：联合停止态准备、隔离配置及实际资源身份核验、占位与精确回收，不启动容器。
+- `scripts/docker-multiprotocol-lab-stopped.cases.mjs`：九项 Node 替身回归，纳入 `test:multiprotocol:docker:stopped` 与 ready。
+- `docker:multiprotocol:lab:stopped`：独立显式确认的本机停止态入口，正式实机验收待完成。
