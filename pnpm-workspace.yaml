@@ -65,6 +65,7 @@ overrides:
   "vite@*": "catalog:"
   "typescript@*": "catalog:"
   "vitest@*": "catalog:"
+  "ws@8": "8.23.1"
 peerDependencyRules:
   allowAny:
     - vite
