@@ -66,7 +66,9 @@ function requireEvidence(condition, stage) {
 
 /** 只返回本模块构造的固定诊断，未知错误保持脱敏。 */
 export function formatMultiprotocolEvidenceFailure(error) {
-  return error instanceof MultiprotocolEvidenceError ? error.message : "三协议联合采集证据未通过：未知校验异常";
+  return error instanceof MultiprotocolEvidenceError
+    ? error.message
+    : "三协议联合采集证据未通过：未知校验异常";
 }
 
 function hasFields(value, fields) {
@@ -108,8 +110,14 @@ export function validateMultiprotocolGatewayEvidence(output) {
     requireEvidence(
       false,
       "必须恰有五十四批、三个来源汇总和唯一联合汇总（预期 58 行，实际 " +
-        lines.length + " 行；对象前缀 " + objectPrefixCount + "，空行 " + blankCount +
-        "，其他 " + otherCount + "）",
+        lines.length +
+        " 行；对象前缀 " +
+        objectPrefixCount +
+        "，空行 " +
+        blankCount +
+        "，其他 " +
+        otherCount +
+        "）",
     );
   }
   const records = lines.map(parseLine);
@@ -136,9 +144,13 @@ export function validateMultiprotocolGatewayEvidence(output) {
     try {
       evidence = validate(lines.slice(offset, offset + GROUP_COUNT).join("\n"));
     } catch (error) {
-      const detail = error instanceof Error && SOURCE_FAILURES[sourceId].has(error.message)
-        ? error.message : "未知单协议校验异常";
-      throw new MultiprotocolEvidenceError("三协议联合采集证据未通过：单协议复核：" + sourceId + "：" + detail);
+      const detail =
+        error instanceof Error && SOURCE_FAILURES[sourceId].has(error.message)
+          ? error.message
+          : "未知单协议校验异常";
+      throw new MultiprotocolEvidenceError(
+        "三协议联合采集证据未通过：单协议复核：" + sourceId + "：" + detail,
+      );
     }
     const first = group[0].batch;
     const sessionId = first.sessionId;

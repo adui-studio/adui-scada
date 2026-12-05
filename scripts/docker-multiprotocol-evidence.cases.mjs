@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { formatMultiprotocolEvidenceFailure, validateMultiprotocolGatewayEvidence } from "./docker-multiprotocol-evidence.mjs";
+import {
+  formatMultiprotocolEvidenceFailure,
+  validateMultiprotocolGatewayEvidence,
+} from "./docker-multiprotocol-evidence.mjs";
 import {
   createMultiprotocolEvidenceRecords,
   serializeMultiprotocolEvidence,
@@ -138,8 +141,12 @@ void test("联合证据日志行数诊断只输出计数，不泄露额外日志
     },
   );
   assert.throws(
-    () => validateMultiprotocolGatewayEvidence(serializeMultiprotocolEvidence(fresh().slice(0, -1))),
-    (error) => /预期 58 行，实际 57 行；对象前缀 57，空行 0，其他 0/u.test(formatMultiprotocolEvidenceFailure(error)),
+    () =>
+      validateMultiprotocolGatewayEvidence(serializeMultiprotocolEvidence(fresh().slice(0, -1))),
+    (error) =>
+      /预期 58 行，实际 57 行；对象前缀 57，空行 0，其他 0/u.test(
+        formatMultiprotocolEvidenceFailure(error),
+      ),
   );
 });
 
@@ -169,6 +176,9 @@ void test("联合证据格式与单协议拒绝保留固定位置及具体原因
 
 void test("联合证据诊断拒绝普通异常冒充可信诊断", () => {
   for (const error of [new Error("三协议联合采集证据未通过：测试秘密内容"), "测试秘密内容", null]) {
-    assert.equal(formatMultiprotocolEvidenceFailure(error), "三协议联合采集证据未通过：未知校验异常");
+    assert.equal(
+      formatMultiprotocolEvidenceFailure(error),
+      "三协议联合采集证据未通过：未知校验异常",
+    );
   }
 });

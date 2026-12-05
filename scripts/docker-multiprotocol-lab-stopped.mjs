@@ -8,7 +8,10 @@ import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual } from "node:util";
 import { ACCEPTED_RISK_IMAGE_ID, MQTT_BROKER_ENTRYPOINT } from "./docker-mqtt-lab-admission.mjs";
 import { validateMqttAclEvidence } from "./docker-mqtt-evidence.mjs";
-import { formatMultiprotocolEvidenceFailure, validateMultiprotocolGatewayEvidence } from "./docker-multiprotocol-evidence.mjs";
+import {
+  formatMultiprotocolEvidenceFailure,
+  validateMultiprotocolGatewayEvidence,
+} from "./docker-multiprotocol-evidence.mjs";
 import {
   assertMqttLiveImage,
   createEvidenceLease,
