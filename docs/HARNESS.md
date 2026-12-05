@@ -6097,3 +6097,49 @@ if ($LASTEXITCODE -ne 0) { throw "Git 差异检查失败" }
 ```
 
 确认 Vite+ 零警告、旧 ws 8.22.1 不再出现在解析图，审阅并提交正式锁文件及本次相关格式差异。当前仅修复候选配置，未执行修复后真实安装、审计或正式 Vite+，E-215 待 Windows 复验；PR #270 保持 Draft、Assignee adui-dev，未授权合并。未实现 Broker、发布端或 Driver，暂不推进 A9-06b；不修改 main、不连接真实 PLC/DCS、不开放设备写入或生产可信上行。
+
+### E-216 · 同主版本安全覆盖与独立 tar 阻塞
+
+E-216：全量审计集中于 cross-spawn@7.0.6（3 项，修复下限 7.1.1）、minimatch@11.0.9（1 项，修复下限 11.0.10）及 tar@7.5.23（20 项，全部修复下限至少 8.0.2）。根 workspace 仅新增 `"cross-spawn@7": "7.1.2"` 与 `"minimatch@11": "11.0.10"` 固定同主版本覆盖，保留 ws 覆盖。cross-spawn 7.1.2 包含 7.1.1 安全修复及 Windows PATH 批处理回归修复，符合 execa 的 ^7.0.6；minimatch 11.0.10 为补丁版本，Nest CLI 原精确 11.0.9 也会受覆盖影响，须实际验证 CLI。正式锁文件保留由固定 pnpm 重生，不降低发布年龄、安装许可、审计或信任策略。
+
+tar 独立阻塞：远端解析链为 prisma@8.0.0-rc.35 → @prisma/compute-sdk@0.43.0 → @vercel/nft@1.11.12 → @mapbox/node-pre-gyp@2.0.3 → tar@7.5.23。已核对固定上游 node-pre-gyp Manifest（tar ^7.4.0）、install.js 的 Node 流 pipe/close/error 和 package.js 的 tar.create 回调；tar 8.1.2 的 CHANGELOG 明确移除 Node 流、回调，改用 Promise 与 Web Stream。已核查 node-pre-gyp 最新稳定 GitHub 发行仍为 2.0.3、其 master 2.0.4-pre.0 仍声明 tar 7，nft 最新 1.11.20 及主分支仍引用 node-pre-gyp 2.x（主分支 Manifest）。因此不得将 tar 7 强制覆盖为 8，不删除必要依赖或伪造安全审计结果。后续独立评审可兼容的上游版本或经过真实安装/归档回归的受控补丁，并验证 Prisma 离线生成、CLI、服务端构建与全量审计；本轮未解决 tar 风险。
+
+重新生成并审阅锁文件后先执行可独立完成的检查，再执行全量审计，避免已知 tar 阻塞掩盖其他门禁结果；任何全量审计失败仍是阶段阻塞。
+
+```powershell
+pnpm install --lockfile-only --ignore-scripts
+if ($LASTEXITCODE -ne 0) { throw "安全锁文件生成失败" }
+git diff --stat -- pnpm-lock.yaml
+git diff -- pnpm-lock.yaml
+```
+
+```powershell
+pnpm install --frozen-lockfile
+if ($LASTEXITCODE -ne 0) { throw "冻结安装失败" }
+foreach ($dependency in @("ws", "cross-spawn", "minimatch", "tar")) {
+    pnpm -r why $dependency
+    if ($LASTEXITCODE -ne 0) { throw "依赖路径检查失败：$dependency" }
+}
+pnpm audit --prod
+if ($LASTEXITCODE -ne 0) { throw "生产依赖安全审计未通过" }
+pnpm run deps:check
+if ($LASTEXITCODE -ne 0) { throw "依赖目录检查失败" }
+pnpm run config:check
+if ($LASTEXITCODE -ne 0) { throw "共享配置检查失败" }
+pnpm run db:generate
+if ($LASTEXITCODE -ne 0) { throw "Prisma 离线生成失败" }
+pnpm run test:prisma8:cli
+if ($LASTEXITCODE -ne 0) { throw "Prisma CLI 专项失败" }
+vp check --fix
+if ($LASTEXITCODE -ne 0) { throw "Vite+ 质量检查失败" }
+pnpm run build:server
+if ($LASTEXITCODE -ne 0) { throw "服务端构建失败" }
+pnpm run docs:check
+if ($LASTEXITCODE -ne 0) { throw "文档检查失败" }
+git diff --check
+if ($LASTEXITCODE -ne 0) { throw "Git 差异检查失败" }
+pnpm audit
+if ($LASTEXITCODE -ne 0) { throw "全量依赖安全审计未通过" }
+```
+
+确认 Vite+ 零警告，保留实际 audit 输出和锁文件差异；tar 未解决前不关闭 E-216。E-216 保持开放；两项覆盖仅为候选，未执行修复后实际安装或审计，不推断剩余漏洞数为实测。PR #270 保持 Draft、Assignee adui-dev，暂不进入 A9-06b，不修改 main、数据库、工业写入、真实设备或生产可信上行。

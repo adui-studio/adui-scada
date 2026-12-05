@@ -66,6 +66,8 @@ overrides:
   "typescript@*": "catalog:"
   "vitest@*": "catalog:"
   "ws@8": "8.23.1"
+  "cross-spawn@7": "7.1.2"
+  "minimatch@11": "11.0.10"
 peerDependencyRules:
   allowAny:
     - vite
