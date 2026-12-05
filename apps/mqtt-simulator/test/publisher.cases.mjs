@@ -130,11 +130,7 @@ void test("MQTT 强制释放再次失败不覆盖前两项故障且清理监听"
   const { client, calls } = createClient({ publish: fail, close: fail, destroy: fail });
   await assert.rejects(
     startSession(client, stop.signal),
-    assertFailures([
-      "MQTT 模拟发布失败",
-      "MQTT 模拟发布端关闭失败",
-      "MQTT 模拟发布端强制释放失败",
-    ]),
+    assertFailures(["MQTT 模拟发布失败", "MQTT 模拟发布端关闭失败", "MQTT 模拟发布端强制释放失败"]),
   );
   assertCleaned(client, stop.signal, calls, 1);
 });
