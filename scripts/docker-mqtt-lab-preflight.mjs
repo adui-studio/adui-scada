@@ -15,11 +15,22 @@ const SECRET_FILES = {
   [GATEWAY]: ".local/mqtt-preflight/gateway-not-created",
 };
 const CONFIG_ARGS = Object.freeze([
-  "compose", "--project-name", PROJECT,
-  "--env-file", "deploy/docker/mqtt-lab.preflight.env",
-  "--file", "deploy/docker/compose.mqtt-lab.yaml",
-  "--profile", "mqtt-acl", "--profile", "mqtt-acquisition",
-  "config", "--format", "json", "--no-path-resolution", "--no-env-resolution",
+  "compose",
+  "--project-name",
+  PROJECT,
+  "--env-file",
+  "deploy/docker/mqtt-lab.preflight.env",
+  "--file",
+  "deploy/docker/compose.mqtt-lab.yaml",
+  "--profile",
+  "mqtt-acl",
+  "--profile",
+  "mqtt-acquisition",
+  "config",
+  "--format",
+  "json",
+  "--no-path-resolution",
+  "--no-env-resolution",
 ]);
 const LABEL = "label=com.docker.compose.project=" + PROJECT;
 
@@ -41,25 +52,32 @@ function object(value) {
 function expectedService(name) {
   const broker = name === "mqtt-broker";
   const target = name === "mqtt-publisher" ? "publisher" : name;
-  const secrets = name === "gateway" ? [GATEWAY] : name === "mqtt-publisher" ? [PUBLISHER] : [PUBLISHER, GATEWAY];
+  const secrets =
+    name === "gateway" ? [GATEWAY] : name === "mqtt-publisher" ? [PUBLISHER] : [PUBLISHER, GATEWAY];
   return {
     image: PROJECT + "/" + (broker ? "broker" : target) + ":local",
     platform: "linux/amd64",
-    profiles: broker ? ["mqtt-acl", "mqtt-acquisition"] : [name === "acl-probe" ? "mqtt-acl" : "mqtt-acquisition"],
+    profiles: broker
+      ? ["mqtt-acl", "mqtt-acquisition"]
+      : [name === "acl-probe" ? "mqtt-acl" : "mqtt-acquisition"],
     build: {
       context: "../..",
-      dockerfile: broker ? "deploy/docker/Dockerfile.mqtt-broker-lab" : "deploy/docker/Dockerfile.mqtt-lab",
+      dockerfile: broker
+        ? "deploy/docker/Dockerfile.mqtt-broker-lab"
+        : "deploy/docker/Dockerfile.mqtt-lab",
       ...(broker ? {} : { target }),
     },
     command: null,
     entrypoint: broker ? REFUSAL : null,
     user: broker ? "1883:1883" : "1000:1000",
     read_only: true,
-    tmpfs: broker ? [
-      "/tmp:rw,noexec,nosuid,nodev,size=16m,mode=1777",
-      "/mosquitto/data:rw,noexec,nosuid,nodev,size=16m,mode=0700,uid=1883,gid=1883",
-      "/mosquitto/log:rw,noexec,nosuid,nodev,size=16m,mode=0700,uid=1883,gid=1883",
-    ] : ["/tmp:rw,noexec,nosuid,nodev,size=64m,mode=1777"],
+    tmpfs: broker
+      ? [
+          "/tmp:rw,noexec,nosuid,nodev,size=16m,mode=1777",
+          "/mosquitto/data:rw,noexec,nosuid,nodev,size=16m,mode=0700,uid=1883,gid=1883",
+          "/mosquitto/log:rw,noexec,nosuid,nodev,size=16m,mode=0700,uid=1883,gid=1883",
+        ]
+      : ["/tmp:rw,noexec,nosuid,nodev,size=64m,mode=1777"],
     cap_drop: ["ALL"],
     security_opt: ["no-new-privileges:true"],
     pids_limit: broker ? 64 : 128,
@@ -89,18 +107,33 @@ export function validateMqttPreflightConfig(output) {
   requireEqual(name, PROJECT, "项目名称");
   const serviceKeys = Object.keys(object(services));
   requireEqual(serviceKeys.length, SERVICE_NAMES.length, "服务集合数量");
-  requireEqual(SERVICE_NAMES.every((serviceName) => Object.hasOwn(services, serviceName)), true, "服务集合");
+  requireEqual(
+    SERVICE_NAMES.every((serviceName) => Object.hasOwn(services, serviceName)),
+    true,
+    "服务集合",
+  );
   requireEqual(Object.keys(object(networks)), [NETWORK], "网络集合");
   const { ipam = {}, ...network } = object(networks[NETWORK]);
   requireEqual(ipam, {}, "网络地址配置");
-  requireEqual(network, { name: PROJECT + "_" + NETWORK, driver: "bridge", internal: true }, "隔离网络");
-  requireEqual(secrets, Object.fromEntries(Object.entries(SECRET_FILES).map(([key, file]) => [key, { name: PROJECT + "_" + key, file }])), "占位秘密文件");
+  requireEqual(
+    network,
+    { name: PROJECT + "_" + NETWORK, driver: "bridge", internal: true },
+    "隔离网络",
+  );
+  requireEqual(
+    secrets,
+    Object.fromEntries(
+      Object.entries(SECRET_FILES).map(([key, file]) => [key, { name: PROJECT + "_" + key, file }]),
+    ),
+    "占位秘密文件",
+  );
   for (const serviceName of SERVICE_NAMES) {
     const service = object(services[serviceName]);
     const expected = expectedService(serviceName);
     const actual = { ...service };
     // 兼容 Compose V2/V5 的空网络配置、默认命令以及字节值 JSON 表示。
-    if (isDeepStrictEqual(actual.networks, { [NETWORK]: {} })) actual.networks = { [NETWORK]: null };
+    if (isDeepStrictEqual(actual.networks, { [NETWORK]: {} }))
+      actual.networks = { [NETWORK]: null };
     if (!Object.hasOwn(actual, "command")) actual.command = null;
     if (!Object.hasOwn(actual, "entrypoint")) actual.entrypoint = null;
     if (Number.isSafeInteger(actual.mem_limit)) actual.mem_limit = String(actual.mem_limit);
@@ -118,7 +151,11 @@ function checked(run, args, stage) {
 
 /** 仅查询本机架构、指定项目残留和配置；不创建秘密文件、容器、网络或镜像。 */
 export function preflightMqttLab(run) {
-  if (!["amd64", "x86_64"].includes(checked(run, ["info", "--format", "{{.Architecture}}"], "引擎架构").trim())) {
+  if (
+    !["amd64", "x86_64"].includes(
+      checked(run, ["info", "--format", "{{.Architecture}}"], "引擎架构").trim(),
+    )
+  ) {
     throw new MqttPreflightError("MQTT 实验仅允许 Linux AMD64 引擎");
   }
   for (const [args, stage] of [
@@ -131,7 +168,13 @@ export function preflightMqttLab(run) {
     }
   }
   validateMqttPreflightConfig(checked(run, CONFIG_ARGS, "Compose 规范化配置"));
-  return Object.freeze({ status: "PREFLIGHT_PASS", serviceCount: 4, residualResources: false, brokerStarted: false, startupAdmitted: false });
+  return Object.freeze({
+    status: "PREFLIGHT_PASS",
+    serviceCount: 4,
+    residualResources: false,
+    brokerStarted: false,
+    startupAdmitted: false,
+  });
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -142,7 +185,11 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     const result = preflightMqttLab(run);
     process.stdout.write(JSON.stringify(result) + "\n");
   } catch (error) {
-    process.stderr.write(error instanceof MqttPreflightError ? error.message + "\n" : "MQTT Docker 本机预检未完成，请检查 Docker Desktop。\n");
+    process.stderr.write(
+      error instanceof MqttPreflightError
+        ? error.message + "\n"
+        : "MQTT Docker 本机预检未完成，请检查 Docker Desktop。\n",
+    );
     process.exitCode = 1;
   }
 }
