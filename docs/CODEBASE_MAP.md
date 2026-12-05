@@ -2408,3 +2408,14 @@ A9-06b1 已由维护者 Windows 复验关闭：模拟帧 4/4、发布生命周�
 - `test:mqtt:receive`：接入 ready 与共享配置检查。
 
 真实 MQTT.js SDK 传输、静态 Registry 装配及实际协议验收尚待实现。
+
+### A9-06c3 · MQTT.js 订阅传输与静态装配候选
+
+- `apps/gateway/src/drivers/mqtt/mqtt-lab-subscription.ts`：内部固定 MQTT 5 SDK 订阅传输、连接确认、SUBACK、单次会话及 TCP 关闭确认。
+- `apps/gateway/src/drivers/mqtt/mqtt-lab-driver.ts`：SDK 与既有接收驱动的只读装配工厂。
+- `apps/gateway/src/adapter-registry.ts`：新增固定 MQTT local/docker profile，受控调用另传实验口令。
+- `apps/gateway/test/mqtt-lab-subscription.cases.mjs`：七项 SDK 替身与 Socket 对象测试；`test:mqtt:subscription` 纳入 ready 及共享配置检查。
+- `apps/gateway/test/adapter-registry.cases.mjs`：补充 MQTT 注册表配置拒绝与实例隔离。
+- `apps/mqtt-simulator/src/fixture.mjs` 与 fixture 测试：显式禁用 SDK SOCKS 环境代理。
+
+实际 MQTT 通信、ACL 和三容器运行待 A9-06d，不扩大生产准入。

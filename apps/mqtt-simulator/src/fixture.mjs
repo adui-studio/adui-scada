@@ -64,6 +64,7 @@ export function createMqttPublisherConnection(profile, password, publisherSessio
       reconnectPeriod: 0,
       resubscribe: false,
       queueQoSZero: false,
+      socksProxy: "",
       properties: { sessionExpiryInterval: 0 },
       log: () => undefined,
     },

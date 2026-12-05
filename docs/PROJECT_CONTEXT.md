@@ -3856,3 +3856,13 @@ A9-06c2 新增 MqttLabReceiveDriver，实现共享 ReadonlyGatewayDriver 生命�
 协作 Node.js 22.16.0 实测 `node --experimental-strip-types --test apps/gateway/test/mqtt-lab-receive-driver.cases.mjs` 12/12，0 失败/取消/跳过（9134.15497ms）。源与测试语法检查及 TypeScript 5.8.3 最小采集契约类型夹具严格检查通过；源 Blob 3cdccaeddd025e29dd60dfe54e3bb613990a0f8a、测试 558bb164e187bbcf984aeac0d67fd3c2209d77f7 与远端一致。协作容器无法解析 GitHub/npm DNS，无固定 pnpm/Vite+/Docker；未加载 MQTT.js 或完成正式 Windows 类型、格式、文档、真实 ACL 和全量 ready。
 
 PR #272 保持 Draft、Assignee adui-dev；不合并 PR #268 或 main。
+
+### 2026-12-05 · A9-06c1/c2 Windows 验收及 A9-06c3 候选
+
+维护者 Windows 在 `9caf5e58` 快进后完成 A9-06c1/c2 增量验收：接收帧 9/9、接收驱动 12/12（9135.9512ms），共享配置 11 个 TSConfig 消费端、中文文案 526 个文件、Gateway 类型检查、Vite+ 494 个受检文件零警告/Lint/类型错误、109 份 Markdown 及 Git 差异检查通过；维护者随后提交两份文件纯格式修改 `6555e533d7e86c8e6ea8cbcc27886bc5d588de1b` 并推送，远端 HEAD 已核实。该证据关闭 A9-06c1/c2 的局部增量门禁，不证明真实协议或完整 ready。
+
+A9-06c3 接入固定 mqtt@5.17.0 的命名导出 connect：通过 manualConnect 先注册监听再建立连接，固定 local `127.0.0.1:18883` / docker `mqtt-broker:1883`、临时 UUID 客户端标识、实验身份 `lab-gateway`、独立 43 字节实验口令；Registry 配置仍只接受 protocol/profile，口令由受控调用方另行传入，不接受 URL、Topic、任意凭据路径或额外属性。只订阅 `adui/lab/mqtt/telemetry/v1`，MQTT 5 clean session、零会话保留、QoS 1、RAP=true、RH=2；仅在成功且无旧会话的 CONNACK 后发出订阅，单一 Topic 的 SDK 授权及实际 SUBACK reason code 均为 1 才就绪。订阅确认前合法提前到达的消息仍由既有 FIFO 暂存，原 Topic/QoS/retain、帧及序号门禁继续生效。禁止自动重连、重订阅、离线 QoS 0 队列及 SOCKS 环境代理回退；模拟发布端也显式关闭该代理。接收最大报文 4096 字节、receiveMaximum=4，仍执行 2048 字节应用载荷门禁。断线、错误、意外重连或重复确认使传输失效；关闭先撤销回调，再等待 SDK endAsync(true) 与实际 Node TCP Socket close 双确认，内部关闭门限 2500ms，小于既有驱动 3000ms；失败尝试 destroy 并拒绝确认清理，移除自有监听。SDK 客户端仅存在于内部装配，不提供 Publish 或设备写入。
+
+协作环境 Node.js 22.16.0 在本轮复跑 `node --experimental-strip-types --test apps/gateway/test/mqtt-lab-subscription.cases.mjs`，7/7、0 失败/取消/跳过（2709.001912ms），测试文件 node --check 退出 0；TypeScript 5.8.3 在最小 Node/MQTT 声明与采集类型夹具上对驱动及依赖进行严格 NodeNext 检查退出 0。实际测试的传输源码 Blob `51b70a8f63eb839ef7dc581b84fd792c5e6edc72`、驱动工厂 `7c6a9859a599125afb9abb270641117e53c0d4f5`、测试 `0f2a380d42f0f98c6500bd8b9579c1ffd86d840c` 与远端候选一致。传输测试使用 SDK 事件替身和 Node 原生 Socket 对象，不连接 Broker。新增 Registry 断言和发布端配置断言待维护者实测；协作容器无正式 pnpm/Vite+/Docker，无法解析 GitHub/npm 域名，未执行正式 Gateway 类型检查、完整 ready、真实 MQTT、ACL 或 Docker。
+
+不新增依赖、不修改锁文件、Core、Runner/Host 公共契约、数据库、Broker 镜像及既有 22 项漏洞风险登记。不重复真实镜像扫描，不启用已知风险实验 Broker；A9-06d 真实协议、ACL、固定秘密文件入口及三容器隔离验收仍独立实施，A9-06e 三协议联合采集、A9-07 生产可信身份及准入待后续，不连接真实 PLC/DCS、不开放设备写入及生产上行。PR #272 保持 Draft、Assignee adui-dev，未授权合并。

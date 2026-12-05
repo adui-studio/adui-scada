@@ -195,3 +195,9 @@ A9-06b2a 先核查 Broker 镜像，不直接启动。保留 Mosquitto 2.1.4-alpi
 维护者明确要求暂缓不涉及实际部署的漏洞治理。仅开发测试且不进入生产、不影响开发主机或正式构建的第三方组件保留风险登记、不安排专项修复或重复扫描；现有实验 Broker 22 项仍开放，禁止冒称安全通过或未经授权启动。生产依赖、部署镜像、工业只读权限及可信上行不降低门禁。
 
 A9-06c2 新增 MqttLabReceiveDriver，实现共享 ReadonlyGatewayDriver 生命周期和单次只读传输端口，复用原帧校验。FIFO 上限 4 帧，缓存年龄达到 2000ms、溢出、帧/序号异常、断线、取消或重复就绪立即使实例失效并清空缓存；重复帧不再次交付，连接/读取/关闭各有 3000ms 本地门限，Runner 保留原操作预算。先撤销会话再单次关闭传输，不暴露原始异常或自动重连。未接入 MQTT.js 实际网络、Registry 或生产。 详见 [ADR-0079](docs/adr/0079-mqtt-readonly-adapter-poc.md) 与 [镜像风险评审](docs/MQTT_LAB_IMAGE_RISK_REVIEW.md)。PR #272 维持 Draft，Assignee adui-dev。
+
+### 2026-12-05 · A9-06c1/c2 Windows 验收及 A9-06c3 候选
+
+维护者 Windows 从 9caf5e58 快进后通过 MQTT 接收帧 9/9、接收驱动 12/12、Gateway TypeScript、Vite+ 494 个受检文件零警告错误、中文 526 个文件、109 份 Markdown、共享配置及 Git 差异检查；随后纯格式修改 6555e533 已推送。A9-06c1/c2 增量门禁通过。
+
+A9-06c3 新增 MQTT.js 单次订阅传输与静态 Registry 工厂候选，按固定实验 profile、订阅确认、Socket 关闭双确认及代理禁用处理。7 项传输替身回归局部通过；正式 SDK、Registry、Vite+ 与真实协议待验收。详见 [ADR-0079](docs/adr/0079-mqtt-readonly-adapter-poc.md) 与 [验收](docs/VALIDATION.md)。不修改锁文件、生产准入或 Broker 风险登记，不重复扫描。PR #272 继续保持 Draft、Assignee adui-dev。

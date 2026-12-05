@@ -690,3 +690,7 @@ Broker 镜像仍为 `eclipse-mosquitto:2.1.4-alpine@sha256:fa12172a051310efe5bcb
 ## 2026-12-05 · 多协议路线与实验 Broker 解耦
 
 长期协议候选见 [工业协议接入路线](GATEWAY_PROTOCOL_ROADMAP.md)。维持静态 Registry、协议驱动与共享 Host/Runner；不改变 Core/Runtime/Server。Gateway 仅作为 MQTT 外部 Broker 订阅客户端，实验镜像不是生产部署依赖。本次保留扫描阻断，实验与生产分离，见 [风险评审](MQTT_LAB_IMAGE_RISK_REVIEW.md)。接收契约候选先脱离网络测试；真实连接、缓冲及统一调度仍未完成。
+
+## 2026-12-05 · A9-06c3 MQTT 静态适配器装配候选
+
+在既有静态 Registry 增加 MQTT 固定 local/docker profile，独立实验口令由受控装配调用方提供。内部 MQTT.js 单次订阅传输对接 MqttLabReceiveDriver，保留共享 ReadonlyGatewayDriver 与 Runner/Host，不改变 Core、Runtime 或业务服务。固定订阅、SDK 禁止自动重连与代理回退、双重关闭确认等细节见 [ADR-0079](adr/0079-mqtt-readonly-adapter-poc.md)。实际通信和 ACL 待 A9-06d；不开放任意网络目标、生产上行或设备写入。

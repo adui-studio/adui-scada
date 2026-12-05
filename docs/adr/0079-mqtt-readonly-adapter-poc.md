@@ -100,3 +100,17 @@ A9-06c1 新增固定实验接收帧解析与单连接水位门禁：固定 Topic
 A9-06c2 新增 MqttLabReceiveDriver 实现现有 ReadonlyGatewayDriver，以内部只读 MqttLabSubscription 端口隔离 SDK；订阅确认后才允许 read，确认前的有效完整帧可暂存。FIFO 上限 4 帧，单调时钟计量缓存驻留时间，上限 2000ms（达到即拒绝）；读取和接收时均复核旧缓存，重复帧不入队或延长时效。溢出、超龄、非法帧、序号缺口、断线、取消、重复就绪均使实例失效并清空队列，不重放旧 GOOD 样本；只允许一个等待中的 read，连接、等待读取及关闭各有 3000ms 本地门限，外层 Runner 仍保留独立更短的操作/取消预算。关闭先撤销本地状态、拒绝等待操作、清理计时器及 AbortSignal 监听，再且仅一次调用传输关闭；未确认关闭则拒绝，不自动重连。此批端口仍由替身提供，真实 MQTT.js 订阅、SUBACK、Socket 清理与 Registry/Runner 联合验收属 A9-06c3，不宣称已实现真实传输或现场能力。
 
 协作容器 Node.js 22.16.0 实际运行 `node --experimental-strip-types --test apps/gateway/test/mqtt-lab-receive-driver.cases.mjs`：12/12、0 失败/取消/跳过，9134.15497ms；新增源和测试语法检查、TypeScript 5.8.3 严格模式最小采集类型夹具通过。源码 Git Blob 3cdccaeddd025e29dd60dfe54e3bb613990a0f8a，测试 558bb164e187bbcf984aeac0d67fd3c2209d77f7；既有帧解析和模拟发布 fixture 与远端 Blob 一致。无实际 MQTT SDK、Docker、固定 pnpm 或 Vite+，未执行正式 Gateway 类型检查、真实网络或全量 ready。
+
+## 2026-12-05 · A9-06c1/c2 Windows 验收及 A9-06c3 候选
+
+维护者 Windows 在 `9caf5e58` 快进后完成 A9-06c1/c2 增量验收：接收帧 9/9、接收驱动 12/12（9135.9512ms），共享配置 11 个 TSConfig 消费端、中文文案 526 个文件、Gateway 类型检查、Vite+ 494 个受检文件零警告/Lint/类型错误、109 份 Markdown 及 Git 差异检查通过；维护者随后提交两份文件纯格式修改 `6555e533d7e86c8e6ea8cbcc27886bc5d588de1b` 并推送，远端 HEAD 已核实。该证据关闭 A9-06c1/c2 的局部增量门禁，不证明真实协议或完整 ready。
+
+A9-06c3 接入固定 mqtt@5.17.0 的命名导出 connect：通过 manualConnect 先注册监听再建立连接，固定 local `127.0.0.1:18883` / docker `mqtt-broker:1883`、临时 UUID 客户端标识、实验身份 `lab-gateway`、独立 43 字节实验口令；Registry 配置仍只接受 protocol/profile，口令由受控调用方另行传入，不接受 URL、Topic、任意凭据路径或额外属性。只订阅 `adui/lab/mqtt/telemetry/v1`，MQTT 5 clean session、零会话保留、QoS 1、RAP=true、RH=2；仅在成功且无旧会话的 CONNACK 后发出订阅，单一 Topic 的 SDK 授权及实际 SUBACK reason code 均为 1 才就绪。订阅确认前合法提前到达的消息仍由既有 FIFO 暂存，原 Topic/QoS/retain、帧及序号门禁继续生效。禁止自动重连、重订阅、离线 QoS 0 队列及 SOCKS 环境代理回退；模拟发布端也显式关闭该代理。接收最大报文 4096 字节、receiveMaximum=4，仍执行 2048 字节应用载荷门禁。断线、错误、意外重连或重复确认使传输失效；关闭先撤销回调，再等待 SDK endAsync(true) 与实际 Node TCP Socket close 双确认，内部关闭门限 2500ms，小于既有驱动 3000ms；失败尝试 destroy 并拒绝确认清理，移除自有监听。SDK 客户端仅存在于内部装配，不提供 Publish 或设备写入。
+
+固定上游源码依据：[MQTT.js client.ts](https://github.com/mqttjs/MQTT.js/blob/v5.17.0/src/lib/client.ts)、[连接工厂](https://github.com/mqttjs/MQTT.js/blob/v5.17.0/src/lib/connect/index.ts)、[TCP 传输](https://github.com/mqttjs/MQTT.js/blob/v5.17.0/src/lib/connect/tcp.ts)、[SUBACK 处理](https://github.com/mqttjs/MQTT.js/blob/v5.17.0/src/lib/handlers/ack.ts)。连接工厂仅在 socksProxy 未定义时读取 MQTTJS_SOCKS_PROXY，故显式空字符串禁用环境代理回退。SDK 清理可能在 connected=false 时先调用结束回调，故不能只依赖 endAsync 判定 TCP 已关闭。
+
+协作环境 Node.js 22.16.0 在本轮复跑 `node --experimental-strip-types --test apps/gateway/test/mqtt-lab-subscription.cases.mjs`，7/7、0 失败/取消/跳过（2709.001912ms），测试文件 node --check 退出 0；TypeScript 5.8.3 在最小 Node/MQTT 声明与采集类型夹具上对驱动及依赖进行严格 NodeNext 检查退出 0。实际测试的传输源码 Blob `51b70a8f63eb839ef7dc581b84fd792c5e6edc72`、驱动工厂 `7c6a9859a599125afb9abb270641117e53c0d4f5`、测试 `0f2a380d42f0f98c6500bd8b9579c1ffd86d840c` 与远端候选一致。传输测试使用 SDK 事件替身和 Node 原生 Socket 对象，不连接 Broker。新增 Registry 断言和发布端配置断言待维护者实测；协作容器无正式 pnpm/Vite+/Docker，无法解析 GitHub/npm 域名，未执行正式 Gateway 类型检查、完整 ready、真实 MQTT、ACL 或 Docker。
+
+不新增依赖、不修改锁文件、Core、Runner/Host 公共契约、数据库、Broker 镜像及既有 22 项漏洞风险登记。不重复真实镜像扫描，不启用已知风险实验 Broker；A9-06d 真实协议、ACL、固定秘密文件入口及三容器隔离验收仍独立实施，A9-06e 三协议联合采集、A9-07 生产可信身份及准入待后续，不连接真实 PLC/DCS、不开放设备写入及生产上行。PR #272 保持 Draft、Assignee adui-dev，未授权合并。
+
+ADR 保持 Proposed。

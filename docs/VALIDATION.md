@@ -6534,3 +6534,13 @@ A9-06b2a 先核查 Broker 镜像，不直接启动。保留 Mosquitto 2.1.4-alpi
 协作 Node.js 22.16.0 实测 `node --experimental-strip-types --test apps/gateway/test/mqtt-lab-receive-driver.cases.mjs` 12/12，0 失败/取消/跳过（9134.15497ms）。源与测试语法检查及 TypeScript 5.8.3 最小采集契约类型夹具严格检查通过；源 Blob 3cdccaeddd025e29dd60dfe54e3bb613990a0f8a、测试 558bb164e187bbcf984aeac0d67fd3c2209d77f7 与远端一致。协作容器无法解析 GitHub/npm DNS，无固定 pnpm/Vite+/Docker；未加载 MQTT.js 或完成正式 Windows 类型、格式、文档、真实 ACL 和全量 ready。
 
 覆盖订阅确认、FIFO、重复帧、超龄/溢出、取消监听、断线/非法 Topic/序号缺口、迟到回调、关闭幂等、启动及关闭异常、真实连接/读取/关闭本地等待门限（传输替身）。维护者明确要求暂缓不涉及实际部署的漏洞治理。仅开发测试且不进入生产、不影响开发主机或正式构建的第三方组件保留风险登记、不安排专项修复或重复扫描；现有实验 Broker 22 项仍开放，禁止冒称安全通过或未经授权启动。生产依赖、部署镜像、工业只读权限及可信上行不降低门禁。
+
+### 2026-12-05 · A9-06c1/c2 Windows 验收及 A9-06c3 局部回归
+
+维护者 Windows 在 `9caf5e58` 快进后完成 A9-06c1/c2 增量验收：接收帧 9/9、接收驱动 12/12（9135.9512ms），共享配置 11 个 TSConfig 消费端、中文文案 526 个文件、Gateway 类型检查、Vite+ 494 个受检文件零警告/Lint/类型错误、109 份 Markdown 及 Git 差异检查通过；维护者随后提交两份文件纯格式修改 `6555e533d7e86c8e6ea8cbcc27886bc5d588de1b` 并推送，远端 HEAD 已核实。该证据关闭 A9-06c1/c2 的局部增量门禁，不证明真实协议或完整 ready。
+
+协作环境 Node.js 22.16.0 在本轮复跑 `node --experimental-strip-types --test apps/gateway/test/mqtt-lab-subscription.cases.mjs`，7/7、0 失败/取消/跳过（2709.001912ms），测试文件 node --check 退出 0；TypeScript 5.8.3 在最小 Node/MQTT 声明与采集类型夹具上对驱动及依赖进行严格 NodeNext 检查退出 0。实际测试的传输源码 Blob `51b70a8f63eb839ef7dc581b84fd792c5e6edc72`、驱动工厂 `7c6a9859a599125afb9abb270641117e53c0d4f5`、测试 `0f2a380d42f0f98c6500bd8b9579c1ffd86d840c` 与远端候选一致。传输测试使用 SDK 事件替身和 Node 原生 Socket 对象，不连接 Broker。新增 Registry 断言和发布端配置断言待维护者实测；协作容器无正式 pnpm/Vite+/Docker，无法解析 GitHub/npm 域名，未执行正式 Gateway 类型检查、完整 ready、真实 MQTT、ACL 或 Docker。
+
+覆盖固定端点和身份、禁止自动重连与环境代理、QoS 1 SUBACK、提前消息元数据、异常 CONNACK/SUBACK、意外重连、旧会话失效、SDK 提前结束时等待 Socket close、幂等关闭及 2500ms 超时/强制释放。Registry 原测试入口保留，新增传输专项纳入 ready 及共享配置门禁。
+
+不新增依赖、不修改锁文件、Core、Runner/Host 公共契约、数据库、Broker 镜像及既有 22 项漏洞风险登记。不重复真实镜像扫描，不启用已知风险实验 Broker；A9-06d 真实协议、ACL、固定秘密文件入口及三容器隔离验收仍独立实施，A9-06e 三协议联合采集、A9-07 生产可信身份及准入待后续，不连接真实 PLC/DCS、不开放设备写入及生产上行。PR #272 保持 Draft、Assignee adui-dev，未授权合并。

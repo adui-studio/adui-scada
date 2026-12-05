@@ -1783,3 +1783,9 @@ A9-06b1 新增固定 MQTT 5 遥测帧、独立 QoS 1 非 retained 发布端和 M
 A9-06c2 新增 MqttLabReceiveDriver，实现共享 ReadonlyGatewayDriver 生命周期和单次只读传输端口，复用原帧校验。FIFO 上限 4 帧，缓存年龄达到 2000ms、溢出、帧/序号异常、断线、取消或重复就绪立即使实例失效并清空缓存；重复帧不再次交付，连接/读取/关闭各有 3000ms 本地门限，Runner 保留原操作预算。先撤销会话再单次关闭传输，不暴露原始异常或自动重连。未接入 MQTT.js 实际网络、Registry 或生产。
 
 订阅确认前不得 read，合法的提前到达帧可暂存；待确认后顺序交付。单调时钟分别在消息接收与读取时核对最早缓存，禁止新消息延长旧帧时效。每实例仅允许一个等待读取，所有等待在成功、失败、取消或关闭时清理定时器和取消监听；close 返回同一 Promise，若传输关闭失败或超时则保持未确认清理。真实传输必须证明订阅确认和资源实际释放。
+
+### A9-06c3 · MQTT SDK 传输与静态装配
+
+固定 MQTT 5 local/docker 实验端点与独立实验身份，Registry 只接受 protocol/profile，独立口令由受控调用者传入。manualConnect 先装配监听再连接；成功且无旧会话的 CONNACK 后仅订阅固定 Topic，QoS 1 的单一授权与实际 SUBACK 同时一致才就绪。RAP=true 保留消息 retain 标志、RH=2 不要求已有保留消息；原帧与 FIFO 门禁继续处理提前消息、QoS、载荷、序号及年龄。禁用 SDK 自动重连、重订阅、离线 QoS 0 队列及 SOCKS 环境代理回退。关闭先撤销回调，再等待 SDK endAsync(true) 与 Node TCP Socket close；2500ms 内部关闭预算小于原 3000ms 驱动预算，失败尝试销毁但不确认清理成功。SDK Client 不对外暴露，不提供 Publish。
+
+真实 MQTT、ACL、固定秘密文件入口与 Docker 编排独立待 A9-06d，不修改 Core、Runner/Host 或生产安全门禁。

@@ -6305,3 +6305,24 @@ if ($LASTEXITCODE -ne 0) { throw "MQTT 接收驱动增量验收失败" }
 ```
 
 核对帧 9/9、接收驱动 12/12、Vite+ 零警告零错误；协作环境仅完成局部替身与类型夹具验证，不重复真实镜像扫描。真实 MQTT、ACL 与容器验收待后续。
+
+### A9-06c3 · MQTT 订阅传输增量验收
+
+A9-06c1/c2 Windows 局部验收通过。新增 `test:mqtt:subscription` 进入 ready，Registry 原专项仍由 test:gateway 执行。维护者同步现有 PR #272 分支后执行本批增量检查：
+
+```powershell
+git pull --ff-only
+if ($LASTEXITCODE -ne 0) { throw "同步 MQTT 订阅候选失败" }
+pnpm run test:mqtt:subscription &&
+node --test apps/gateway/test/adapter-registry.cases.mjs &&
+pnpm run test:mqtt:fixture &&
+pnpm run config:check &&
+pnpm run messages:check &&
+pnpm run typecheck:gateway &&
+vp check --fix &&
+pnpm run docs:check &&
+git diff --check
+if ($LASTEXITCODE -ne 0) { throw "MQTT 订阅传输增量验收失败" }
+```
+
+核对订阅传输 7/7、Registry 5/5、模拟帧 4/4 与 Vite+ 零警告零错误。无需重生锁文件或重复真实镜像扫描；真实 MQTT、ACL、Docker 和完整 ready 留待阶段集成。
