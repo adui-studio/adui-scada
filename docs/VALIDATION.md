@@ -6586,3 +6586,11 @@ A9-06b2a 先核查 Broker 镜像，不直接启动。保留 Mosquitto 2.1.4-alpi
 协作环境 Node.js 22.16.0：复制维护者格式化后两份远端源码并用 Git Blob SHA 核对完全一致（旧预检 `457f83ff87bc1b91062fc89699d52f24ffd9b6c9`、旧测试 `d02f3520cb83a55cbe86f871fd2a622c932addb5`），旧测试 8/8 通过，独立补全默认 target 的旧校验器复现 mqtt-broker 拒绝；修复后实际执行 `node --test scripts/docker-mqtt-lab-preflight.cases.mjs` 11/11、0 失败/取消/跳过（68.659498ms）。新增三项覆盖四服务明确默认 target 及混合旧表示、十二组非法秘密配置、仅允许固定字段名的诊断。两份 MJS 语法检查通过；基于既有 YAML 规范化夹具再次验证默认目标通过、错误目标拒绝且诊断 secrets；CLI 额外参数实际退出 1，无 stdout、固定中文 stderr。修复后实际测试字节与 Git Blob 一致：源码 `0de921f2df294b5552ed65328519741adbd2e4d4`、测试 `394c7ee1f99d335e9b2bd316fbe5885df7d83097`。无 Docker、正式 pnpm/Vite+，尚未运行真实 Compose 或正式质量链，不能宣告现场故障已关闭。
 
 仍须维护者 Windows 复验 11/11、编排 6/6、正式 Vite+ 零警告零错误及真实只读 Docker 预检。若仍失败，保留脱敏差异字段诊断，不自动放宽契约或启动容器。E-219 保持待复验；实验 Broker 22 项风险登记、固定启动拒绝、生产安全准入不变，不重复扫描、不生成凭据、不连接现场设备。PR #272 保持 Draft、Assignee adui-dev，不合并。
+
+### 2026-12-05 · E-219 结案与 A9-06d2c2 会话核心局部验收
+
+维护者 Windows 从 `9996af61` 快进至 `be6c9e76`，MQTT 预检 11/11（81.2527ms）、编排 6/6（73.9537ms）、共享配置 11 个 TSConfig 消费端、中文文案 543 个文件、Vite+ 509 个受检文件零警告/Lint/类型错误、109 份 Markdown 与 Git 差异检查均通过；实际 Docker 只读预检输出 `PREFLIGHT_PASS`、serviceCount=4、residualResources=false、brokerStarted=false、startupAdmitted=false，退出码 0。单文件纯格式提交 `4868ed468b2f3d5f3b193804302e39e372b15e7f` 已推送，远端 PR #272 HEAD 核对一致。E-219 和 A9-06d2c1 关闭；真实预检证明当时实际 Compose 规范化及项目标签资源查询通过，不代表实际容器隔离、Broker 启动许可或协议验收。
+
+协作容器 Node.js 22.16.0 实际运行 `node --test scripts/docker-mqtt-lab-session.cases.mjs` 最终 10/10、0 失败/取消/跳过（86.780098ms）；两份 MJS node --check 通过。实际创建独立随机秘密文件、POSIX 0700/0600 权限核对、幂等回收、不同租约互不影响、保留未知文件、替换文件身份拒绝及测试临时目录回收通过；流程测试仅使用受控执行端口替身，但直接导入与当前远端一致的外部证据校验器（Blob `aa40647daf8fbfedbf431900c976d08140cdd7cb`）及发布端夹具（Blob `ac7baa4323b88569bade6acf6c534ad03f000d12`），覆盖独立准入/预检早停、部分准备回收、Broker/ACL/探针退出早停、非零退出/OOM/不完整采集拒绝、回收失败以及双重故障脱敏。两份最终源码与本地实测 Git Blob 一致：会话 `468bbc96c932951bde218c1e749e82a6c0deda51`、测试 `ee09d56d5a6b33c23b35e85b3aef253aa931c33d`。本机测试生成的随机秘密仅用于测试，未提交或回显。
+
+新增 `test:mqtt:docker:session` 纳入 ready 和共享配置；本轮无固定 pnpm/Vite+ 或 Docker，尚未执行正式 Vite+、Windows 文件权限与回收、真实运行时 inspect、真实 ACL/采集/容器清理。执行端口的有界命令、取消、实际资源身份核验和 Docker 装配仍待实现；会话核心替身 PASS 不构成真实运行证据。保留现有 Compose Broker 拒绝入口、22 项非生产风险登记及生产准入，不重复扫描、不自行修复第三方 Broker、不连接真实设备。PR #272 保持 Draft、Assignee adui-dev，不合并。

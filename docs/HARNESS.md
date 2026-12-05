@@ -6440,3 +6440,23 @@ git status --short
 ```
 
 仅真实只读预检输出 PREFLIGHT_PASS（brokerStarted=false、startupAdmitted=false）后关闭 A9-06d2c1；若失败，仅提供新脱敏差异字段，不提供完整 Compose 模型、秘密内容或原始环境。禁止启动 Broker 或自动清理。
+
+### A9-06d2c2 · MQTT 会话核心及秘密文件增量验收
+
+A9-06d2c1/E-219 已通过真实只读预检，本轮未改变预检或 Compose，无需重跑真实 Docker 预检、重复扫描或构建镜像。新增会话专项会在操作系统临时目录创建并回收独立随机测试凭据，不调用 Docker：
+
+```powershell
+git pull --ff-only
+if ($LASTEXITCODE -ne 0) { throw "同步 MQTT 实验会话候选失败" }
+pnpm run test:mqtt:docker:session &&
+pnpm run test:mqtt:logs &&
+pnpm run config:check &&
+pnpm run messages:check &&
+vp check --fix &&
+pnpm run docs:check &&
+git diff --check
+if ($LASTEXITCODE -ne 0) { throw "MQTT 实验会话增量验收失败" }
+git status --short
+```
+
+确认会话 10/10、外部日志 9/9 与 Vite+ 零警告零错误。禁止将替身 SESSION_PASS 作为 Docker 或 Broker 验收。真实执行端口尚未装配，Windows NTFS ACL 与 Docker 挂载须在后续实际启动前独立核验。

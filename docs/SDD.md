@@ -1817,3 +1817,11 @@ A9-06d2b 新增 `deploy/docker/Dockerfile.mqtt-lab`，复用仓库现有固定 N
 A9-06d2c1 新增 `scripts/docker-mqtt-lab-preflight.mjs`，复用既有 Windows 本机 Docker Desktop 命名管道及 Linux Engine、Compose V2/V5 连接预检；本阶段仅调用固定架构查询、按 `com.docker.compose.project=adui-scada-mqtt-lab` 标签查询容器（含停止容器）、网络、卷残留和双 profile 的 Compose `config --format json --no-path-resolution --no-env-resolution`。固定项目、文件、env 文件和参数，不使用 shell 拼接，不接受额外 CLI 参数或远程连接。新增 `deploy/docker/mqtt-lab.preflight.env` 仅含两个未创建的秘密文件占位路径，不含口令，不创建任何凭据，不读生产根 .env；现有 MQTT 实验 env 与 Broker 拒绝入口不变。规范化 JSON 限制 128KiB，核对唯一 internal bridge、精确四服务、双阶段 profiles、固定镜像及构建目标、角色秘密文件、非 root、只读根、cap_drop、no-new-privileges、全部 tmpfs 及 CPU/内存/PID/停止预算；要求 Broker 固定拒绝启动入口，拒绝额外字段、任意端口/挂载/特权/执行覆盖，允许明确等价的空网络/默认命令/字节表示。Docker 查询失败、异常、非 AMD64 或项目标签资源残留立即失败，不自动清理、不输出原始 stderr、stdout 或凭据；只输出固定 `PREFLIGHT_PASS` 汇总，同时 `brokerStarted=false`、`startupAdmitted=false`。
 
 本入口不创建实验资源，不代表 Broker 安全审核或真实运行通过。正式启动、实际 inspect、秘密生命周期和完整清理另行实现与验收。
+
+### A9-06d2c2 · MQTT 实验会话核心及秘密文件租约
+
+A9-06d2c2 新增 `scripts/docker-mqtt-lab-session.mjs`，将未来独立受控 Docker 执行端口的会话顺序固化：独立风险准入、只读预检、一次性秘密文件、仅停止状态的资源准备与隔离核验、Broker 就绪、ACL 探针退出码 0/非 OOM 及外部证据复核、ACL 探针移除且仅 Broker 运行、连续遥测采集、Gateway 与 Publisher 退出码 0/非 OOM、Broker 仍运行及 Gateway 外部逐批证据复核、资源回收与秘密文件回收。预检固定结果不等于准入；准入/预检失败不得创建或清理其他项目资源；资源准备已进入即使部分失败也调用本次资源回收端口。资源回收要求容器/网络/卷均为零，失败仍尝试本次秘密文件回收；阶段错误和回收错误分别以固定中文聚合，不回显原始错误/日志。复用 validateMqttAclEvidence 与 validateMqttGatewayEvidence，不复制协议判定。仅全部证据与清理通过才返回 SESSION_PASS；当前无真实 Docker 执行端口、无启动 CLI，无实际风险授权或真实运行通过声明。执行端口后续必须按实际容器/网络身份、源挂载、隔离、退出、资源归属与期限提供证据，不得只凭任意布尔值或环境变量接通真实启动。
+
+秘密文件租约使用操作系统临时目录的唯一 mkdtemp 子目录，独立随机 32 字节 base64url 口令（43 字节、无换行、不得重复），固定两文件名，wx 独占创建、POSIX mode 0600，只将路径交给执行端口；不写根 .env、不把口令放入 CLI、环境或日志。记录目录和文件 dev/ino 身份，清理前核对身份，逐个 unlink 已创建文件，仅 rmdir 本次空目录；不递归删除未知文件或身份变化的对象，成功回收幂等，异常回收不报告成功。此机制不承诺防御同一用户权限下的恶意并发竞态，也不把 Windows mode 0600 当成 NTFS ACL 证明；真实运行前须核验本机秘密目录位置、权限、Docker Desktop 挂载来源与容器用户可读性。若目录身份无法确认，停止并保留现场，不自动删除。删除文件并非磁盘安全擦除，也不等同于撤销尚未退出的 Broker 内存凭据。
+
+本模块仅执行候选会话逻辑与实际临时文件操作，不接通真实 Docker；期限、实际运行时 inspect 和资源身份验证由后续受控执行端口实施。

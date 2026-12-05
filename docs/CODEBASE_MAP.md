@@ -2457,3 +2457,10 @@ A9-06b1 已由维护者 Windows 复验关闭：模拟帧 4/4、发布生命周�
 - `docker:mqtt:lab:preflight`：维护者单独运行的只读本机预检；不进入 ready，不等于启动授权。
 
 实际容器 inspect、秘密生成/回收、分阶段执行及清理待后续。
+
+### A9-06d2c2 · MQTT 实验会话核心
+
+- `scripts/docker-mqtt-lab-session.mjs`：一次性角色秘密文件租约及独立实验会话顺序，调用现有外部日志验证器；仅提供注入执行端口的内部函数，不接通真实 Docker 启动。
+- `scripts/docker-mqtt-lab-session.cases.mjs`：10 项实际临时文件与执行端口替身回归，`test:mqtt:docker:session` 纳入 ready。
+
+后续真实 Docker 执行端口须按独立准入、实际容器身份和资源边界提供证据，不增加生产启动入口。

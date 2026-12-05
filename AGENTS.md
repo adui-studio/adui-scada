@@ -231,3 +231,9 @@ A9-06d2c1 新增只读 Docker 本机配置预检和项目标签残留检查，8 
 维护者 Windows 从 `7e133c52` 快进至 `88443317`：本机预检 8/8（83.3295ms）、隔离编排 6/6（72.038ms）、共享配置 11 个 TSConfig 消费端、中文文案 543 个文件、109 份 Markdown、Git 差异检查通过；Vite+ 509 个受检文件零错误但三条 typescript(unbound-method) 警告，位置为预检测试中直接传递 fixture.run 的三处。实际 `docker:mqtt:lab:preflight` 到达 mqtt-broker 服务模型校验后报告固定契约不一致并退出 1。格式化提交 `9996af61d59afe51f37d7531edb555a2231bfa3c` 已推送，远端 PR #272 HEAD 核对一致。A9-06d2c1 尚未通过，不以脚本链最终退出码 0 或格式提交说明替代零警告和真实 Docker 证据。
 
 E-219：核实 Compose 默认秘密 target 规则，复现旧校验拒绝，候选仅兼容精确默认路径并保留完整严格校验；测试闭包箭头函数修复三处未绑定方法警告，新增脱敏差异字段。实际 Node 局部 11/11 通过，正式 Vite+、真实只读预检待复验。详见 [错误复盘](docs/AI_MISTAKES.md) 与 [验收](docs/VALIDATION.md)。不改变 Broker 启动拒绝及 22 项风险记录，不提前进入运行阶段。PR #272 保持 Draft、Assignee adui-dev。
+
+### 2026-12-05 · E-219 关闭及 A9-06d2c2 会话核心候选
+
+维护者 Windows 从 `9996af61` 快进至 `be6c9e76`，MQTT 预检 11/11（81.2527ms）、编排 6/6（73.9537ms）、共享配置 11 个 TSConfig 消费端、中文文案 543 个文件、Vite+ 509 个受检文件零警告/Lint/类型错误、109 份 Markdown 与 Git 差异检查均通过；实际 Docker 只读预检输出 `PREFLIGHT_PASS`、serviceCount=4、residualResources=false、brokerStarted=false、startupAdmitted=false，退出码 0。单文件纯格式提交 `4868ed468b2f3d5f3b193804302e39e372b15e7f` 已推送，远端 PR #272 HEAD 核对一致。E-219 和 A9-06d2c1 关闭；真实预检证明当时实际 Compose 规范化及项目标签资源查询通过，不代表实际容器隔离、Broker 启动许可或协议验收。
+
+新增 MQTT 独立会话顺序与一次性秘密文件租约，直接复用外部 ACL 和采集证据校验；10 项实际 Node 回归通过，真实 Docker 执行端口尚未装配。保留独立风险准入、固定启动拒绝及 22 项风险登记。详见 [ADR-0079](docs/adr/0079-mqtt-readonly-adapter-poc.md)、[验收](docs/VALIDATION.md)。

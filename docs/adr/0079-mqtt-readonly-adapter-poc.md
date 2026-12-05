@@ -182,3 +182,17 @@ ADR 保持 Proposed。
 仍须维护者 Windows 复验 11/11、编排 6/6、正式 Vite+ 零警告零错误及真实只读 Docker 预检。若仍失败，保留脱敏差异字段诊断，不自动放宽契约或启动容器。E-219 保持待复验；实验 Broker 22 项风险登记、固定启动拒绝、生产安全准入不变，不重复扫描、不生成凭据、不连接现场设备。PR #272 保持 Draft、Assignee adui-dev，不合并。
 
 ADR 保持 Proposed。
+
+## 2026-12-05 · E-219 关闭及 A9-06d2c2 会话核心候选
+
+维护者 Windows 从 `9996af61` 快进至 `be6c9e76`，MQTT 预检 11/11（81.2527ms）、编排 6/6（73.9537ms）、共享配置 11 个 TSConfig 消费端、中文文案 543 个文件、Vite+ 509 个受检文件零警告/Lint/类型错误、109 份 Markdown 与 Git 差异检查均通过；实际 Docker 只读预检输出 `PREFLIGHT_PASS`、serviceCount=4、residualResources=false、brokerStarted=false、startupAdmitted=false，退出码 0。单文件纯格式提交 `4868ed468b2f3d5f3b193804302e39e372b15e7f` 已推送，远端 PR #272 HEAD 核对一致。E-219 和 A9-06d2c1 关闭；真实预检证明当时实际 Compose 规范化及项目标签资源查询通过，不代表实际容器隔离、Broker 启动许可或协议验收。
+
+A9-06d2c2 新增 `scripts/docker-mqtt-lab-session.mjs`，将未来独立受控 Docker 执行端口的会话顺序固化：独立风险准入、只读预检、一次性秘密文件、仅停止状态的资源准备与隔离核验、Broker 就绪、ACL 探针退出码 0/非 OOM 及外部证据复核、ACL 探针移除且仅 Broker 运行、连续遥测采集、Gateway 与 Publisher 退出码 0/非 OOM、Broker 仍运行及 Gateway 外部逐批证据复核、资源回收与秘密文件回收。预检固定结果不等于准入；准入/预检失败不得创建或清理其他项目资源；资源准备已进入即使部分失败也调用本次资源回收端口。资源回收要求容器/网络/卷均为零，失败仍尝试本次秘密文件回收；阶段错误和回收错误分别以固定中文聚合，不回显原始错误/日志。复用 validateMqttAclEvidence 与 validateMqttGatewayEvidence，不复制协议判定。仅全部证据与清理通过才返回 SESSION_PASS；当前无真实 Docker 执行端口、无启动 CLI，无实际风险授权或真实运行通过声明。执行端口后续必须按实际容器/网络身份、源挂载、隔离、退出、资源归属与期限提供证据，不得只凭任意布尔值或环境变量接通真实启动。
+
+秘密文件租约使用操作系统临时目录的唯一 mkdtemp 子目录，独立随机 32 字节 base64url 口令（43 字节、无换行、不得重复），固定两文件名，wx 独占创建、POSIX mode 0600，只将路径交给执行端口；不写根 .env、不把口令放入 CLI、环境或日志。记录目录和文件 dev/ino 身份，清理前核对身份，逐个 unlink 已创建文件，仅 rmdir 本次空目录；不递归删除未知文件或身份变化的对象，成功回收幂等，异常回收不报告成功。此机制不承诺防御同一用户权限下的恶意并发竞态，也不把 Windows mode 0600 当成 NTFS ACL 证明；真实运行前须核验本机秘密目录位置、权限、Docker Desktop 挂载来源与容器用户可读性。若目录身份无法确认，停止并保留现场，不自动删除。删除文件并非磁盘安全擦除，也不等同于撤销尚未退出的 Broker 内存凭据。
+
+协作容器 Node.js 22.16.0 实际运行 `node --test scripts/docker-mqtt-lab-session.cases.mjs` 最终 10/10、0 失败/取消/跳过（86.780098ms）；两份 MJS node --check 通过。实际创建独立随机秘密文件、POSIX 0700/0600 权限核对、幂等回收、不同租约互不影响、保留未知文件、替换文件身份拒绝及测试临时目录回收通过；流程测试仅使用受控执行端口替身，但直接导入与当前远端一致的外部证据校验器（Blob `aa40647daf8fbfedbf431900c976d08140cdd7cb`）及发布端夹具（Blob `ac7baa4323b88569bade6acf6c534ad03f000d12`），覆盖独立准入/预检早停、部分准备回收、Broker/ACL/探针退出早停、非零退出/OOM/不完整采集拒绝、回收失败以及双重故障脱敏。两份最终源码与本地实测 Git Blob 一致：会话 `468bbc96c932951bde218c1e749e82a6c0deda51`、测试 `ee09d56d5a6b33c23b35e85b3aef253aa931c33d`。本机测试生成的随机秘密仅用于测试，未提交或回显。
+
+新增 `test:mqtt:docker:session` 纳入 ready 和共享配置；本轮无固定 pnpm/Vite+ 或 Docker，尚未执行正式 Vite+、Windows 文件权限与回收、真实运行时 inspect、真实 ACL/采集/容器清理。执行端口的有界命令、取消、实际资源身份核验和 Docker 装配仍待实现；会话核心替身 PASS 不构成真实运行证据。保留现有 Compose Broker 拒绝入口、22 项非生产风险登记及生产准入，不重复扫描、不自行修复第三方 Broker、不连接真实设备。PR #272 保持 Draft、Assignee adui-dev，不合并。
+
+ADR 保持 Proposed。

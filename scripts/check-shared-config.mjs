@@ -198,6 +198,15 @@ assert.ok(
   "完整质量链必须包含 MQTT 本机预检替身测试",
 );
 assert.equal(
+  scripts["test:mqtt:docker:session"],
+  "node --test scripts/docker-mqtt-lab-session.cases.mjs",
+  "MQTT 实验会话测试入口不正确",
+);
+assert.ok(
+  scripts.ready?.includes("pnpm run test:mqtt:docker:session &&"),
+  "完整质量链必须包含 MQTT 实验会话测试",
+);
+assert.equal(
   scripts["docker:mqtt:lab:preflight"],
   "node scripts/docker-mqtt-lab-preflight.mjs",
   "MQTT 本机只读预检入口不正确",
