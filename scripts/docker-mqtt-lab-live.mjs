@@ -1,5 +1,13 @@
 import { createHash } from "node:crypto";
-import { existsSync, lstatSync, mkdtempSync, readFileSync, rmdirSync, unlinkSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  lstatSync,
+  mkdtempSync,
+  readFileSync,
+  rmdirSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import process from "node:process";
@@ -24,12 +32,24 @@ function requireEvidence(condition, message) {
 }
 
 export function assertMqttLiveConfirmation(args, platform = process.platform) {
-  requireEvidence(platform === "win32" && isDeepStrictEqual(args, ["--confirm-mqtt-session"]), "仅允许 Windows 本机显式单次确认");
+  requireEvidence(
+    platform === "win32" && isDeepStrictEqual(args, ["--confirm-mqtt-session"]),
+    "仅允许 Windows 本机显式单次确认",
+  );
 }
 
 /** 只接受本次已评审的实验镜像，不把局部来源核验当作生产构建证明。 */
 export function assertMqttLiveImage(evidence) {
-  requireEvidence(evidence?.riskAccepted === true && evidence.localIdentityVerified === true && evidence.localImageId === MQTT_LAB_ACCEPTED_IMAGE && evidence.riskAcceptanceImageId === MQTT_LAB_ACCEPTED_IMAGE && evidence.configuredPlatformManifest === MANIFEST && evidence.platform === "linux/amd64" && evidence.startupAdmitted === false, "镜像风险接受或身份不一致");
+  requireEvidence(
+    evidence?.riskAccepted === true &&
+      evidence.localIdentityVerified === true &&
+      evidence.localImageId === MQTT_LAB_ACCEPTED_IMAGE &&
+      evidence.riskAcceptanceImageId === MQTT_LAB_ACCEPTED_IMAGE &&
+      evidence.configuredPlatformManifest === MANIFEST &&
+      evidence.platform === "linux/amd64" &&
+      evidence.startupAdmitted === false,
+    "镜像风险接受或身份不一致",
+  );
 }
 
 function sameIdentity(left, right) {
@@ -88,7 +108,11 @@ function createEvidenceLease() {
 
 function writeOverride(lease) {
   const path = lease.createPath("compose.live.json");
-  writeFileSync(path, JSON.stringify({ services: { "mqtt-broker": { entrypoint: MQTT_LAB_BROKER_ENTRY } } }) + "\n", { flag: "wx", mode: 0o600 });
+  writeFileSync(
+    path,
+    JSON.stringify({ services: { "mqtt-broker": { entrypoint: MQTT_LAB_BROKER_ENTRY } } }) + "\n",
+    { flag: "wx", mode: 0o600 },
+  );
   lease.capture(path);
   return path;
 }
@@ -106,7 +130,12 @@ function verifyBrokerFiles(run, lease, id) {
     }
     requireEvidence(!result?.error && result?.status === 0, "Broker 配置取证失败");
     const info = lease.capture(path);
-    requireEvidence(info.size > 0n && info.size <= 65536n && createHash("sha256").update(readFileSync(path)).digest("hex") === expected, "Broker 配置内容与已评审源码不一致");
+    requireEvidence(
+      info.size > 0n &&
+        info.size <= 65536n &&
+        createHash("sha256").update(readFileSync(path)).digest("hex") === expected,
+      "Broker 配置内容与已评审源码不一致",
+    );
   }
 }
 
@@ -132,19 +161,30 @@ export function createMqttLivePort(run, deps) {
     requireEvidence(admitted && !lease, "隔离资源准备未获准或重复进入");
     lease = createEvidenceLease();
     const overridePath = writeOverride(lease);
-    preparation = deps.createPreparation(run, {
-      preflight,
-      validateConfig: (output, project, files) => deps.validateConfig(output, project, files, true),
-      verifyPrepared: (ownership) => {
-        const candidate = deps.createRuntime(run, ownership, true);
-        const result = candidate.verifyPrepared();
-        requireEvidence(isDeepStrictEqual(result, { verified: true, runningServices: [] }), "停止态隔离未确认");
-        verifyBrokerFiles(run, lease, ownership.containers["mqtt-broker"].id);
-        requireEvidence(isDeepStrictEqual(candidate.verifyPrepared(), result), "配置取证后停止态隔离变化");
-        runtime = candidate;
-        return result;
+    preparation = deps.createPreparation(
+      run,
+      {
+        preflight,
+        validateConfig: (output, project, files) =>
+          deps.validateConfig(output, project, files, true),
+        verifyPrepared: (ownership) => {
+          const candidate = deps.createRuntime(run, ownership, true);
+          const result = candidate.verifyPrepared();
+          requireEvidence(
+            isDeepStrictEqual(result, { verified: true, runningServices: [] }),
+            "停止态隔离未确认",
+          );
+          verifyBrokerFiles(run, lease, ownership.containers["mqtt-broker"].id);
+          requireEvidence(
+            isDeepStrictEqual(candidate.verifyPrepared(), result),
+            "配置取证后停止态隔离变化",
+          );
+          runtime = candidate;
+          return result;
+        },
       },
-    }, overridePath);
+      overridePath,
+    );
     const result = preparation.prepareAndVerifyIsolation(paths);
     prepared = true;
     return result;
@@ -175,14 +215,21 @@ export function createMqttLivePort(run, deps) {
     const gateway = runtime.waitForExit("gateway");
     const stdout = runtime.readLogs("gateway");
     const publisher = runtime.stopPublisher();
-    return { gateway: { ...gateway, stdout }, publisher, brokerRunning: isDeepStrictEqual(runtime.runningServices(), BROKER_ONLY) };
+    return {
+      gateway: { ...gateway, stdout },
+      publisher,
+      brokerRunning: isDeepStrictEqual(runtime.runningServices(), BROKER_ONLY),
+    };
   };
   const cleanupOwnedResources = () => {
     let failed = false;
     for (const port of [runtime, preparation]) {
       if (!port) continue;
       try {
-        requireEvidence(isDeepStrictEqual(port.cleanupOwnedResources(), EMPTY), "Docker 资源回收未确认");
+        requireEvidence(
+          isDeepStrictEqual(port.cleanupOwnedResources(), EMPTY),
+          "Docker 资源回收未确认",
+        );
       } catch {
         failed = true;
       }
@@ -195,7 +242,16 @@ export function createMqttLivePort(run, deps) {
     requireEvidence(!failed, "会话资源或证据回收未确认");
     return { ...EMPTY };
   };
-  return Object.freeze({ assertAdmission, preflight, prepareAndVerifyIsolation, startBroker, runAcl, retireAcl, runAcquisition, cleanupOwnedResources });
+  return Object.freeze({
+    assertAdmission,
+    preflight,
+    prepareAndVerifyIsolation,
+    startBroker,
+    runAcl,
+    retireAcl,
+    runAcquisition,
+    cleanupOwnedResources,
+  });
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -203,17 +259,43 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     assertMqttLiveConfirmation(process.argv.slice(2));
     const { createLocalDockerRunner } = await import("./docker-opcua-lab.mjs");
     const { reviewLocalMqttBrokerAdmission } = await import("./docker-mqtt-lab-admission.mjs");
-    const { preflightMqttLab, validateMqttPreflightConfig } = await import("./docker-mqtt-lab-preflight.mjs");
+    const { preflightMqttLab, validateMqttPreflightConfig } =
+      await import("./docker-mqtt-lab-preflight.mjs");
     const { createMqttLabPreparation } = await import("./docker-mqtt-lab-prepare.mjs");
     const { createMqttDockerRuntime } = await import("./docker-mqtt-lab-runtime.mjs");
     const { runMqttLabSession } = await import("./docker-mqtt-lab-session.mjs");
     const { run } = createLocalDockerRunner();
-    const port = createMqttLivePort(run, { review: reviewLocalMqttBrokerAdmission, preflight: preflightMqttLab, validateConfig: validateMqttPreflightConfig, createPreparation: createMqttLabPreparation, createRuntime: createMqttDockerRuntime });
+    const port = createMqttLivePort(run, {
+      review: reviewLocalMqttBrokerAdmission,
+      preflight: preflightMqttLab,
+      validateConfig: validateMqttPreflightConfig,
+      createPreparation: createMqttLabPreparation,
+      createRuntime: createMqttDockerRuntime,
+    });
     const result = await runMqttLabSession(port);
-    process.stdout.write(JSON.stringify({ ...result, brokerImageId: MQTT_LAB_ACCEPTED_IMAGE, brokerFilesVerified: 3, aclVerified: true, brokerStarted: true, startupAdmitted: true, nonProductionOnly: true }) + "\n");
+    process.stdout.write(
+      JSON.stringify({
+        ...result,
+        brokerImageId: MQTT_LAB_ACCEPTED_IMAGE,
+        brokerFilesVerified: 3,
+        aclVerified: true,
+        brokerStarted: true,
+        startupAdmitted: true,
+        nonProductionOnly: true,
+      }) + "\n",
+    );
   } catch (error) {
-    const messages = error instanceof AggregateError ? error.errors.map((item) => item instanceof Error ? item.message : "MQTT 实验会话未通过") : [];
-    process.stderr.write((error instanceof LiveError ? error.message : messages.length ? messages.join("；") : "MQTT 真实实验未完成。") + "\n");
+    const messages =
+      error instanceof AggregateError
+        ? error.errors.map((item) => (item instanceof Error ? item.message : "MQTT 实验会话未通过"))
+        : [];
+    process.stderr.write(
+      (error instanceof LiveError
+        ? error.message
+        : messages.length
+          ? messages.join("；")
+          : "MQTT 真实实验未完成。") + "\n",
+    );
     process.exitCode = 1;
   }
 }

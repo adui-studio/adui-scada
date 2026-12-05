@@ -34,7 +34,10 @@ function fixture(admittedBroker = false) {
   for (const [index, name] of services.entries()) {
     const id = (index + 1).toString().repeat(64);
     const broker = name === "mqtt-broker";
-    const imageId = broker && admittedBroker ? ACCEPTED_RISK_IMAGE_ID : "sha256:" + (index + 5).toString().repeat(64);
+    const imageId =
+      broker && admittedBroker
+        ? ACCEPTED_RISK_IMAGE_ID
+        : "sha256:" + (index + 5).toString().repeat(64);
     const entrypoint = broker
       ? admittedBroker
         ? MQTT_BROKER_ENTRYPOINT
@@ -154,7 +157,15 @@ function fixture(admittedBroker = false) {
       assert.ok(name);
       setState(name, action === "start" ? "running" : "exited");
     } else if (action === "exec") {
-      assert.deepEqual(args.slice(0, 7), ["container", "exec", "--user", "1883:1883", ownership.containers["mqtt-broker"].id, "/bin/sh", "-c"]);
+      assert.deepEqual(args.slice(0, 7), [
+        "container",
+        "exec",
+        "--user",
+        "1883:1883",
+        ownership.containers["mqtt-broker"].id,
+        "/bin/sh",
+        "-c",
+      ]);
       assert.equal(timeout, 3000);
       if (options.readyFailure) return { status: 2, stdout: "" };
     } else if (action === "rm") {
@@ -334,7 +345,10 @@ void test("MQTT Docker 资源枚举顺序变化不影响核验且拒绝同数量
 void test("MQTT Docker 默认模式禁止启动且真实模式拒绝未接受镜像", () => {
   const f = fixture();
   assert.throws(() => f.runtime.startService("mqtt-broker"), /尚未准入/u);
-  assert.throws(() => createMqttDockerRuntime((...args) => f.run(...args), f.ownership, true), /镜像未接受/u);
+  assert.throws(
+    () => createMqttDockerRuntime((...args) => f.run(...args), f.ownership, true),
+    /镜像未接受/u,
+  );
   assert.equal(f.calls.length, 0);
 });
 

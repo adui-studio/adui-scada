@@ -204,9 +204,10 @@ export function createMqttDockerRuntime(run, ownership, admittedBroker = false) 
     requireEvidence(
       broker
         ? isDeepStrictEqual(c.Entrypoint, admittedBroker ? MQTT_BROKER_ENTRYPOINT : REFUSAL) &&
-          empty(c.Cmd) &&
-          (!admittedBroker ||
-            (isDeepStrictEqual(image.Config?.Entrypoint, MQTT_BROKER_ENTRYPOINT) && empty(image.Config?.Cmd)))
+            empty(c.Cmd) &&
+            (!admittedBroker ||
+              (isDeepStrictEqual(image.Config?.Entrypoint, MQTT_BROKER_ENTRYPOINT) &&
+                empty(image.Config?.Cmd)))
         : isDeepStrictEqual(c.Entrypoint, image.Config?.Entrypoint) &&
             isDeepStrictEqual(c.Cmd, image.Config?.Cmd),
       "容器入口或命令未获准",
@@ -391,7 +392,8 @@ export function createMqttDockerRuntime(run, ownership, admittedBroker = false) 
     verifyIsolation(service, started);
     requireEvidence(
       (started.State?.Status === "running" ||
-        ((service === "acl-probe" || service === "gateway") && started.State?.Status === "exited")) &&
+        ((service === "acl-probe" || service === "gateway") &&
+          started.State?.Status === "exited")) &&
         started.State.Running === (started.State.Status === "running") &&
         started.State.OOMKilled === false,
       "容器启动结果未确认",
@@ -453,7 +455,10 @@ export function createMqttDockerRuntime(run, ownership, admittedBroker = false) 
             exited.State?.Status === "exited" && exited.State.Running === false,
             "容器停止未确认",
           );
-          if (service === "mqtt-broker" && (exited.State.ExitCode !== 0 || exited.State.OOMKilled !== false)) {
+          if (
+            service === "mqtt-broker" &&
+            (exited.State.ExitCode !== 0 || exited.State.OOMKilled !== false)
+          ) {
             failed = true;
           }
         }

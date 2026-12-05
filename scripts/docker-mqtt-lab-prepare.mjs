@@ -90,7 +90,8 @@ function createEnvLease(files) {
 export function createMqttLabPreparation(run, checks, overridePath = undefined) {
   requireEvidence(
     overridePath === undefined ||
-      (typeof overridePath === "string" && (isAbsolute(overridePath) || win32.isAbsolute(overridePath))),
+      (typeof overridePath === "string" &&
+        (isAbsolute(overridePath) || win32.isAbsolute(overridePath))),
     "会话覆盖路径无效",
   );
   const project = PROJECT + "-" + randomBytes(16).toString("hex");
@@ -231,7 +232,9 @@ export function createMqttLabPreparation(run, checks, overridePath = undefined) 
         "本地镜像身份或平台无效",
       );
       requireEvidence(
-        overridePath === undefined || service !== "mqtt-broker" || value.Id === ACCEPTED_RISK_IMAGE_ID,
+        overridePath === undefined ||
+          service !== "mqtt-broker" ||
+          value.Id === ACCEPTED_RISK_IMAGE_ID,
         "真实会话 Broker 镜像不在已接受范围",
       );
       images.set(service, value.Id);

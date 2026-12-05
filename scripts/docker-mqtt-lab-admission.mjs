@@ -13,7 +13,10 @@ const LOCAL_IMAGE = "adui-scada-mqtt-lab/broker:local";
 export const ACCEPTED_RISK_IMAGE_ID =
   "sha256:f1aaf11dabef92f8719302e4fedfff6eb85a497ef98740638f87ddf9e2323b42";
 const DIGEST = /^sha256:[0-9a-f]{64}$/u;
-export const MQTT_BROKER_ENTRYPOINT = Object.freeze(["/bin/sh", "/mosquitto/config/scada-mqtt-start.sh"]);
+export const MQTT_BROKER_ENTRYPOINT = Object.freeze([
+  "/bin/sh",
+  "/mosquitto/config/scada-mqtt-start.sh",
+]);
 const BLOCKERS = Object.freeze([
   "LOCAL_BUILD_PROVENANCE_UNVERIFIED",
   "SBOM_LICENSE_REVIEW_MISSING",

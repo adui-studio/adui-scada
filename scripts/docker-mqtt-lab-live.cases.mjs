@@ -3,14 +3,19 @@ import { copyFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { test } from "node:test";
 import { ACCEPTED_RISK_IMAGE_ID, MQTT_BROKER_ENTRYPOINT } from "./docker-mqtt-lab-admission.mjs";
-import { assertMqttLiveConfirmation, assertMqttLiveImage, createMqttLivePort } from "./docker-mqtt-lab-live.mjs";
+import {
+  assertMqttLiveConfirmation,
+  assertMqttLiveImage,
+  createMqttLivePort,
+} from "./docker-mqtt-lab-live.mjs";
 
 const evidence = {
   riskAccepted: true,
   localIdentityVerified: true,
   localImageId: ACCEPTED_RISK_IMAGE_ID,
   riskAcceptanceImageId: ACCEPTED_RISK_IMAGE_ID,
-  configuredPlatformManifest: "sha256:339bc867f81aff6a22c106563858b2b52612b38e4aa783d8a8e018202168d984",
+  configuredPlatformManifest:
+    "sha256:339bc867f81aff6a22c106563858b2b52612b38e4aa783d8a8e018202168d984",
   platform: "linux/amd64",
   startupAdmitted: false,
 };
@@ -33,28 +38,81 @@ function fixture(options = {}) {
     calls.push("复制:" + name);
     copied.push(args[3]);
     if (options.tamper === name) writeFileSync(args[3], "测试篡改", { flag: "wx" });
-    else copyFileSync(new URL("../deploy/docker/mqtt-broker/" + (name === "scada-mqtt-start.sh" ? "start.sh" : name === "scada-mqtt.conf" ? "mosquitto.conf" : name), import.meta.url), args[3]);
+    else
+      copyFileSync(
+        new URL(
+          "../deploy/docker/mqtt-broker/" +
+            (name === "scada-mqtt-start.sh"
+              ? "start.sh"
+              : name === "scada-mqtt.conf"
+                ? "mosquitto.conf"
+                : name),
+          import.meta.url,
+        ),
+        args[3],
+      );
     return { status: 0 };
   };
   const runtime = {
-    verifyPrepared: () => { calls.push("核验停止态"); return prepared; },
-    startService: (name) => { calls.push("启动:" + name); running.push(name); },
-    waitBrokerReady: () => { calls.push("就绪"); return Promise.resolve(); },
+    verifyPrepared: () => {
+      calls.push("核验停止态");
+      return prepared;
+    },
+    startService: (name) => {
+      calls.push("启动:" + name);
+      running.push(name);
+    },
+    waitBrokerReady: () => {
+      calls.push("就绪");
+      return Promise.resolve();
+    },
     runningServices: () => [...running],
-    waitForExit: (name) => { calls.push("等待:" + name); running = running.filter((item) => item !== name); return { exitCode: 0, oomKilled: false }; },
-    readLogs: (name) => { calls.push("证据:" + name); return "测试证据"; },
-    retireAcl: () => { calls.push("回收ACL"); },
-    stopPublisher: () => { calls.push("停止发布端"); running = running.filter((item) => item !== "mqtt-publisher"); return { exitCode: 0, oomKilled: false }; },
-    cleanupOwnedResources: () => { calls.push("运行回收"); if (options.cleanupFailure) throw new Error("测试回收故障"); return empty; },
+    waitForExit: (name) => {
+      calls.push("等待:" + name);
+      running = running.filter((item) => item !== name);
+      return { exitCode: 0, oomKilled: false };
+    },
+    readLogs: (name) => {
+      calls.push("证据:" + name);
+      return "测试证据";
+    },
+    retireAcl: () => {
+      calls.push("回收ACL");
+    },
+    stopPublisher: () => {
+      calls.push("停止发布端");
+      running = running.filter((item) => item !== "mqtt-publisher");
+      return { exitCode: 0, oomKilled: false };
+    },
+    cleanupOwnedResources: () => {
+      calls.push("运行回收");
+      if (options.cleanupFailure) throw new Error("测试回收故障");
+      return empty;
+    },
   };
   const deps = {
-    review: () => { calls.push("准入"); return { ...evidence, ...options.evidence }; },
-    preflight: () => { calls.push("预检"); return "测试预检"; },
-    validateConfig: (_output, _project, _files, admitted) => { assert.equal(admitted, true); calls.push("配置核验"); },
-    createRuntime: (_run, ownership, admitted) => { assert.equal(admitted, true); assert.equal(ownership.containers["mqtt-broker"].id, id); return runtime; },
+    review: () => {
+      calls.push("准入");
+      return { ...evidence, ...options.evidence };
+    },
+    preflight: () => {
+      calls.push("预检");
+      return "测试预检";
+    },
+    validateConfig: (_output, _project, _files, admitted) => {
+      assert.equal(admitted, true);
+      calls.push("配置核验");
+    },
+    createRuntime: (_run, ownership, admitted) => {
+      assert.equal(admitted, true);
+      assert.equal(ownership.containers["mqtt-broker"].id, id);
+      return runtime;
+    },
     createPreparation: (_run, checks, overridePath) => {
       override = overridePath;
-      assert.deepEqual(JSON.parse(readFileSync(overridePath, "utf8")), { services: { "mqtt-broker": { entrypoint: MQTT_BROKER_ENTRYPOINT } } });
+      assert.deepEqual(JSON.parse(readFileSync(overridePath, "utf8")), {
+        services: { "mqtt-broker": { entrypoint: MQTT_BROKER_ENTRYPOINT } },
+      });
       return {
         prepareAndVerifyIsolation: (actualPaths) => {
           assert.deepEqual(actualPaths, paths);
@@ -62,7 +120,10 @@ function fixture(options = {}) {
           checks.validateConfig("测试配置", "测试项目", {});
           return checks.verifyPrepared({ containers: { "mqtt-broker": { id } } });
         },
-        cleanupOwnedResources: () => { calls.push("准备回收"); return empty; },
+        cleanupOwnedResources: () => {
+          calls.push("准备回收");
+          return empty;
+        },
       };
     },
   };
@@ -72,11 +133,21 @@ function fixture(options = {}) {
 
 void test("MQTT 真实会话仅接受 Windows 唯一显式确认及固定镜像风险记录", () => {
   assert.doesNotThrow(() => assertMqttLiveConfirmation(["--confirm-mqtt-session"], "win32"));
-  for (const [args, platform] of [[[], "win32"], [["--confirm-mqtt-session", "--extra"], "win32"], [["--confirm-mqtt-session"], "linux"]]) {
+  for (const [args, platform] of [
+    [[], "win32"],
+    [["--confirm-mqtt-session", "--extra"], "win32"],
+    [["--confirm-mqtt-session"], "linux"],
+  ]) {
     assert.throws(() => assertMqttLiveConfirmation(args, platform), /显式单次确认/u);
   }
   assert.doesNotThrow(() => assertMqttLiveImage(evidence));
-  for (const changed of [{ riskAccepted: false }, { localIdentityVerified: false }, { localImageId: "sha256:" + "b".repeat(64) }, { configuredPlatformManifest: "sha256:" + "c".repeat(64) }, { startupAdmitted: true }]) {
+  for (const changed of [
+    { riskAccepted: false },
+    { localIdentityVerified: false },
+    { localImageId: "sha256:" + "b".repeat(64) },
+    { configuredPlatformManifest: "sha256:" + "c".repeat(64) },
+    { startupAdmitted: true },
+  ]) {
     assert.throws(() => assertMqttLiveImage({ ...evidence, ...changed }), /身份不一致/u);
   }
 });
@@ -93,10 +164,17 @@ void test("MQTT 真实会话先取证三个配置再启动、验证 ACL、采集
   assert.throws(f.port.runAcquisition, /ACL 尚未/u);
   assert.equal(f.port.runAcl().stdout, "测试证据");
   assert.deepEqual(f.port.retireAcl(), { probeRemoved: true, runningServices: ["mqtt-broker"] });
-  assert.deepEqual(f.port.runAcquisition(), { gateway: { exitCode: 0, oomKilled: false, stdout: "测试证据" }, publisher: { exitCode: 0, oomKilled: false }, brokerRunning: true });
+  assert.deepEqual(f.port.runAcquisition(), {
+    gateway: { exitCode: 0, oomKilled: false, stdout: "测试证据" },
+    publisher: { exitCode: 0, oomKilled: false },
+    brokerRunning: true,
+  });
   assert.deepEqual(f.port.cleanupOwnedResources(), empty);
   assert.equal(existsSync(dirname(f.override())), false);
-  assert.deepEqual(f.calls.filter((item) => item.startsWith("启动:")), ["启动:mqtt-broker", "启动:acl-probe", "启动:mqtt-publisher", "启动:gateway"]);
+  assert.deepEqual(
+    f.calls.filter((item) => item.startsWith("启动:")),
+    ["启动:mqtt-broker", "启动:acl-probe", "启动:mqtt-publisher", "启动:gateway"],
+  );
   assert.ok(f.calls.indexOf("回收ACL") < f.calls.indexOf("启动:mqtt-publisher"));
   assert.ok(f.calls.indexOf("运行回收") < f.calls.indexOf("准备回收"));
 });
