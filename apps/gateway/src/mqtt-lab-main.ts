@@ -66,7 +66,8 @@ try {
   );
   if (interrupted) host.stop();
   const results = await host.run();
-  const result = results.length === 1 && results[0]?.sourceId === "mqtt" ? results[0].result : undefined;
+  const result =
+    results.length === 1 && results[0]?.sourceId === "mqtt" ? results[0].result : undefined;
   if (result?.quarantined) {
     process.stderr.write("MQTT Gateway 存在未确认资源，实验进程将隔离退出。\n");
     process.exit(1);

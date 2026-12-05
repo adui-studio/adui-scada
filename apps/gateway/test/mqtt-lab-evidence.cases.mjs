@@ -40,7 +40,10 @@ void test("MQTT 实验任意首相位均须连续交付十八批和三类质量"
       const frame = createMqttLabFrame(publisherId, start + sequence - 1);
       const samples = gate.accept(MQTT_LAB_TOPIC, Buffer.from(JSON.stringify(frame)), 1, false);
       assert.ok(samples);
-      assert.deepEqual(samples.map((sample) => sample.tagId), MQTT_LAB_TAG_IDS);
+      assert.deepEqual(
+        samples.map((sample) => sample.tagId),
+        MQTT_LAB_TAG_IDS,
+      );
       evidence.accept({ ...batch(sequence), samples });
     }
     assert.deepEqual(evidence.finish(result, false), {
