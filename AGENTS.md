@@ -167,3 +167,11 @@ E-216 保持开放；两项覆盖仅为候选，未执行修复后实际安装�
 维护者 Windows 在 108af302 基础上使用 pnpm 12.23.0 正式重生锁文件（11 行新增、41 行删除）、通过供应链策略与冻结安装；`pnpm -r why tar` 仅解析 tar 8.1.2，真实归档专项 2/2（1119.3938ms），生产及全量审计均无已知漏洞。依赖目录 17 个清单/58 项 Catalog、共享配置 11 个消费端、中文文案 513 个文件、Prisma 8 离线契约生成（存储指纹不变，databaseAccessed=false）、CLI 4/4、Vite+ 482 个受检文件零警告错误、NestJS 构建、107 份 Markdown 与 Git 差异检查通过。维护者提交 70e74dfb3db8d6289592756ef732abf20e2636c9；按维护者授权，PR #270 已 Squash 合入 `feat/a9-multiprotocol-runner`（282aa65f815471f85d1f21efaf7a53ca3ccf08b8），合并树与验收 HEAD 一致。E-216 在上述范围内关闭；认证 S3、真实原生二进制加载和 Docker 过滤安装仍未实测，精确补丁继续保留并跟踪上游。
 
 A9-06b1 新增固定 MQTT 5 遥测帧、独立 QoS 1 非 retained 发布端和 Mosquitto Broker 配置候选；仅使用固定本机/容器端点和实验身份，帧最大 2048 字节，连接/发布/关闭各 3 秒门限，单会话串行、断线停止，不自动重连。Broker 固定官方 2.1.4-alpine 多架构摘要，UID/GID 1883，口令仅由后续 Runner 生成并使用固定只读 secret 文件；启动强制 `/tmp`、`/mosquitto/data`、`/mosquitto/log` 为 tmpfs，禁止匿名、retained、持久化及跨角色 Topic 权限。未启用 Compose、Runner 或 Gateway MQTT Driver，未连接真实设备。镜像安全扫描/处置、容器启动及真实 MQTT 发布/订阅与 ACL 验收未完成，禁止将静态配置当作协议安全证据。
+
+### 2026-12-05 · A9-06b1 增量验收警告及 E-217 修正候选
+
+维护者 Windows 在 PR #271 初始 HEAD e06fed32 执行 MQTT fixture 4/4（78.0713ms）、共享配置 11 个 TSConfig 消费端、中文文案 518 个文件、文档 107 份及 Git 差异检查均通过；Vite+ 486 个受检文件，0 错误但 1 条 eslint(no-unsafe-finally) 警告，格式化完成，提交 2f119b25d01764de2a92dad826ab965b33c119b3 包含两份 MQTT fixture 与 REQUIREMENTS 格式修改。命令退出码 0 不能视为零警告验收通过。
+
+E-217（E-087/E-107/E-152 同类复发）：原 publisher.mjs 在 finally 内抛出关闭异常，可能覆盖原始发布故障。保留原公开入口、固定 profile、MQTT 配置、遥测帧、序号与三秒门限，分离内部 publisher-session.mjs 以便在无网络环境测试实际生命周期；分别记录运行、关闭、强制释放的固定中文脱敏故障，先尝试关闭和必要的强制销毁，finally 只移除事件与取消监听，最后在普通控制流抛出单项故障或按发生顺序聚合为 AggregateError；主动停止且关闭正常时不报错。不得通过关闭 Lint 规则消除警告，不回显第三方原始异常。
+
+协作容器 Node.js 22.16.0：候选 publisher.mjs、publisher-session.mjs、publisher.cases.mjs 与既有 fixture.mjs 的本地 Git Blob SHA 分别为 8ea4ac03a50aa317857cdc192b6a1cc365a592fe、d594e81428f9b1fe24bdc7415ac0f7db96ef7331、11083847b00f0c3675c0c993587135e495a82bb1、f45797c63d226f6db8b7670ec8e4957a5be963f3，与远端候选一致。三份修改或新增代码 node --check 通过；实际执行 node --test apps/mqtt-simulator/test/publisher.cases.mjs，8/8、0 失败/取消/跳过，总计 3064.129316ms，包含等待连接取消、发布取消、断开、发布失败、单独关闭失败、双重失败、三重失败及关闭挂起 3000ms 门限，逐项检查关闭调用和监听移除。新增 test:mqtt:publisher 接入 ready 与共享配置。替身不建立真实 MQTT 连接，未运行固定 pnpm/Vite+ 或真实 Broker，E-217 待维护者 Windows 复验；不修改依赖或锁文件，不合并 PR #271，不接入真实设备及生产。

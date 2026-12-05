@@ -3822,3 +3822,7 @@ E-216 保持开放；两项覆盖仅为候选，未执行修复后实际安装�
 继续 MQTT：固定六步完整帧，四个实验 Tag，单会话正安全序号，源时间 null；独立发布端 MQTT 5、QoS 1、非 retained、串行等待确认、无自动重连，固定 local/docker profile。Broker 候选使用 Mosquitto 2.1.4-alpine 官方摘要，非 root，双实验角色，固定 secret、tmpfs、禁止匿名及持久化。本批为 A9-06b1 候选，不是 MQTT 真实协议验收。Broker 镜像安全扫描/风险处置、实际启动、MQTT 5 发布订阅、ACL 拒绝和三容器编排均未执行；不接入生产，不修改 main、不连接真实设备、不开放设备写入或可信上行。
 
 协作容器 Node 22.16.0 中，按 Git Blob SHA 逐一核对候选文件后，执行 `node --test apps/mqtt-simulator/test/fixture.cases.mjs`，4/4 通过（18 帧/72 样本、质量/类型/空源时间、非法输入及固定连接配置、Broker 静态权限与 tmpfs 约束）。发布端与入口 `node --check`、Broker 启动脚本 `sh -n` 均通过。容器无固定 pnpm、Vite+、Docker；未实际加载 MQTT.js 或启动 Broker。
+
+### 2026-12-05 · A9-06b1 发布端生命周期修正
+
+维护者 Windows 执行初始 MQTT 模拟帧及静态配置 4/4，配置、中文、文档和 Git 差异检查通过；Vite+ 486 个受检文件、0 错误、1 条 no-unsafe-finally 警告，格式提交为 2f119b25。E-217 仍阻塞零警告验收。现修正内部会话控制流，保留运行、关闭和强制释放各阶段的脱敏诊断，不在 finally 抛出异常；新增发布端生命周期回归 8/8 已在协作容器 Node 22.16.0 通过。固定 MQTT 端点、依赖、Topic、QoS、遥测帧及安全边界不变，未执行真实 MQTT 或 Broker。PR #271 保持 Draft，待维护者零警告复验与明确合并授权。
