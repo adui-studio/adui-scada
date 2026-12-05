@@ -2536,3 +2536,10 @@ A9-06b1 已由维护者 Windows 复验关闭：模拟帧 4/4、发布生命周�
 - `scripts/docker-multiprotocol-lab-stopped.mjs`：联合停止态准备、隔离配置及实际资源身份核验、占位与精确回收，不启动容器。
 - `scripts/docker-multiprotocol-lab-stopped.cases.mjs`：九项 Node 替身回归，纳入 `test:multiprotocol:docker:stopped` 与 ready。
 - `docker:multiprotocol:lab:stopped`：独立显式确认的本机停止态入口，正式实机验收待完成。
+
+## 2026-12-05 · A9-06e2 验收关闭与 A9-06e3a 联合 ACL 单次实验候选
+
+- `scripts/docker-multiprotocol-lab-stopped.mjs`：保留停止态入口，新增内部固定 ACL 单次执行、运行角色和网络成员复核及精确回收；只有独立 ACL 装配才能启用固定两角色。
+- `scripts/docker-multiprotocol-lab-stopped.cases.mjs`：原九项及新增九项 ACL 替身，继续使用 `test:multiprotocol:docker:stopped`。
+- `scripts/docker-multiprotocol-lab-acl.mjs`：独立 Windows 显式确认、真实 NTFS 凭据及 ACL 单次入口 `docker:multiprotocol:lab:acl`。
+- `scripts/docker-mqtt-lab-live.mjs`：导出既有证据文件租约及三份 Broker 配置校验函数，原 MQTT 行为不变。

@@ -57,7 +57,7 @@ function sameIdentity(left, right) {
 }
 
 /** 非秘密临时覆盖文件和三份镜像配置证据，按身份精确回收。 */
-function createEvidenceLease() {
+export function createEvidenceLease() {
   const directory = mkdtempSync(join(tmpdir(), "adui-scada-mqtt-live-"));
   const original = lstatSync(directory, { bigint: true });
   const owned = new Map();
@@ -118,7 +118,7 @@ function writeOverride(lease) {
 }
 
 /** 仅从已核验的停止态 Broker 复制固定非秘密文件，不执行镜像内程序。 */
-function verifyBrokerFiles(run, lease, id) {
+export function verifyBrokerFiles(run, lease, id) {
   requireEvidence(typeof id === "string" && /^[0-9a-f]{64}$/u.test(id), "Broker 容器身份无效");
   for (const [name, expected] of FILES) {
     const path = lease.createPath(name);

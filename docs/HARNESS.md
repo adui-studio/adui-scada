@@ -6606,3 +6606,9 @@ Windows 增量：`git pull --ff-only` 后运行 `pnpm run test:multiprotocol:doc
 `test:multiprotocol:docker:stopped` 纳入 ready，仅使用替身；实际停止态入口须独立确认。
 
 Windows 增量：同步后执行 `pnpm run test:multiprotocol:docker:stopped && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`；预期九项替身通过、零警告零错误。之后确认原六镜像仍在本机、无实验残留，独立执行 `pnpm run docker:multiprotocol:lab:stopped --confirm-multiprotocol-stopped`，预期 MULTIPROTOCOL_STOPPED_PASS、serviceCount=6、networkCount=3、forwardingDisabledInConfig=true、brokerStarted=false、startupAdmitted=false、resourcesReclaimed=true、placeholdersReclaimed=true，退出 0。失败保留固定阶段诊断，禁止自动重试、强制清理或 Compose up。真实三协议运行、ACL 与故障隔离另行验收。
+
+## 2026-12-05 · A9-06e2 验收关闭与 A9-06e3a 联合 ACL 单次实验候选
+
+原 `test:multiprotocol:docker:stopped` 已覆盖联合停止态与 ACL 替身，共 18 项；ready 继续仅执行无 Docker 替身。独立真实 ACL CLI 不进入 ready。
+
+Windows 增量：同步后执行 `pnpm run test:multiprotocol:docker:stopped && pnpm run test:mqtt:docker:live && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`，预期联合 18/18、MQTT live 5/5、Vite+ 零警告错误。随后独立执行 `pnpm run docker:multiprotocol:lab:acl --confirm-multiprotocol-acl`，预期 MULTIPROTOCOL_ACL_PASS、serviceCount=6、networkCount=3、brokerFilesVerified=3、aclVerified=true、aclEvidence（授权交付 1、越权交付 0）、probeRemoved=true、brokerExitCode=0、brokerStarted=true、startupAdmitted=true、acquisitionStarted=false、gatewayStarted=false、forwardingDisabledInConfig=true、runningGatewayForwardingVerified=false、resourcesReclaimed=true、secretsReclaimed=true、nonProductionOnly=true，退出 0。使用先前已构建的六镜像；不重复镜像构建或风险扫描，不直接 Compose up，不自动重试或强制清理。仅在本机新实验资源范围执行，不连接实际设备或生产环境。实际 ACL 通过后再开发同会话完整三协议采集和运行中的 Gateway 转发/故障隔离核验。

@@ -361,6 +361,15 @@ assert.ok(
   "实际三协议联合停止态验收必须显式执行",
 );
 assert.equal(
+  scripts["docker:multiprotocol:lab:acl"],
+  "node scripts/docker-multiprotocol-lab-acl.mjs",
+  "三协议联合实际 ACL 验收入口不正确",
+);
+assert.ok(
+  !scripts.ready?.includes("docker:multiprotocol:lab:acl"),
+  "实际三协议联合 ACL 验收必须显式执行",
+);
+assert.equal(
   scripts["docker:mqtt:lab:stopped"],
   "node scripts/docker-mqtt-lab-stopped.mjs",
   "MQTT Docker 停止态实际验收入口不正确",
