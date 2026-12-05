@@ -8,7 +8,11 @@ import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual } from "node:util";
 import { ACCEPTED_RISK_IMAGE_ID, MQTT_BROKER_ENTRYPOINT } from "./docker-mqtt-lab-admission.mjs";
 import { validateMqttAclEvidence } from "./docker-mqtt-evidence.mjs";
-import { assertMqttLiveImage, createEvidenceLease, verifyBrokerFiles } from "./docker-mqtt-lab-live.mjs";
+import {
+  assertMqttLiveImage,
+  createEvidenceLease,
+  verifyBrokerFiles,
+} from "./docker-mqtt-lab-live.mjs";
 
 const PROJECT = "adui-scada-multiprotocol-lab";
 const NETWORKS = ["opcua-lab", "modbus-lab", "mqtt-lab"];
@@ -207,10 +211,14 @@ function verifyContainer(role, value, image, project, networkIds, files, allowed
   );
   requireEvidence(
     c?.User === (broker ? "1883:1883" : "1000:1000") &&
-      equal(c.Entrypoint, acl && ACL_ROLES.includes(role) ? ACL_OVERRIDE.services[role].entrypoint : REFUSAL) &&
+      equal(
+        c.Entrypoint,
+        acl && ACL_ROLES.includes(role) ? ACL_OVERRIDE.services[role].entrypoint : REFUSAL,
+      ) &&
       (acl && role === "acl-probe" ? equal(c.Cmd, ACL_COMMAND) : empty(c.Cmd)) &&
       equal(c.Env, image.Config?.Env) &&
-      (!acl || !ACL_ROLES.includes(role) ||
+      (!acl ||
+        !ACL_ROLES.includes(role) ||
         (equal(image.Config?.Entrypoint, ACL_OVERRIDE.services[role].entrypoint) &&
           (broker ? empty(image.Config?.Cmd) : equal(image.Config?.Cmd, ACL_COMMAND)))),
     "入口、用户或环境不一致",
@@ -260,7 +268,9 @@ function verifyContainer(role, value, image, project, networkIds, files, allowed
       sameSet(Object.keys(attached), names) &&
       expected.networks.every((name) => {
         const actualId = attached[project + "_" + name]?.NetworkID;
-        return actualId === networkIds.get(name) || (value.State.Running === false && actualId === "");
+        return (
+          actualId === networkIds.get(name) || (value.State.Running === false && actualId === "")
+        );
       }),
     "容器网络身份不一致",
   );
@@ -435,7 +445,9 @@ function runMultiprotocolLabCheck(run, deps, acl) {
       "multiprotocol",
     ];
     stage = "规范化配置";
-    const validateConfig = acl ? validateMultiprotocolAclConfig : validateMultiprotocolStoppedConfig;
+    const validateConfig = acl
+      ? validateMultiprotocolAclConfig
+      : validateMultiprotocolStoppedConfig;
     validateConfig(
       checked([
         ...compose,
@@ -494,7 +506,10 @@ function runMultiprotocolLabCheck(run, deps, acl) {
         const verifySnapshot = (states) => {
           const active = [...containers].filter(([role]) => !retired.has(role));
           requireEvidence(
-            sameSet(list("container", label), active.map(([, ids]) => ids[0])) &&
+            sameSet(
+              list("container", label),
+              active.map(([, ids]) => ids[0]),
+            ) &&
               sameSet(list("network", label), [...networkIds.values()]) &&
               list("volume", label).length === 0,
             "阶段资源集合不一致",
@@ -504,8 +519,14 @@ function runMultiprotocolLabCheck(run, deps, acl) {
             const value = inspect("container", ids[0]);
             requireEvidence(ownedContainer(value, role), "容器归属变化");
             verifyContainer(
-              role, value, inspect("image", images[role]), project, networkIds, files,
-              states[role] ?? ["created"], acl,
+              role,
+              value,
+              inspect("image", images[role]),
+              project,
+              networkIds,
+              files,
+              states[role] ?? ["created"],
+              acl,
             );
             if (value.State.Running) running.push(role);
           }
@@ -523,7 +544,8 @@ function runMultiprotocolLabCheck(run, deps, acl) {
                 value.Attachable === false &&
                 value.EnableIPv6 === false &&
                 actualMembers.every((member) => members.includes(member)) &&
-                running.filter((role) => ROLES[role].networks.includes(name))
+                running
+                  .filter((role) => ROLES[role].networks.includes(name))
                   .every((role) => actualMembers.includes(containers.get(role)[0])),
               "网络隔离不一致",
             );
@@ -543,7 +565,13 @@ function runMultiprotocolLabCheck(run, deps, acl) {
           verifySnapshot(brokerOnly);
           // 仅在本次 Broker 内以固定非特权用户查询监听状态，不访问口令或发布报文。
           checked([
-            "container", "exec", "--user", "1883:1883", brokerId, "/bin/sh", "-c",
+            "container",
+            "exec",
+            "--user",
+            "1883:1883",
+            brokerId,
+            "/bin/sh",
+            "-c",
             "for i in $(seq 1 20); do awk '$2 ~ /:075B$/ && $4 == \"0A\" {found=1} END {exit !found}' /proc/net/tcp && exit 0; sleep 0.5; done; exit 1",
           ]);
           verifySnapshot(brokerOnly);
@@ -556,7 +584,9 @@ function runMultiprotocolLabCheck(run, deps, acl) {
           const exited = inspect("container", probeId);
           requireEvidence(
             ownedContainer(exited, "acl-probe") &&
-              waitCode === "0" && exited.State.ExitCode === 0 && exited.State.OOMKilled === false,
+              waitCode === "0" &&
+              exited.State.ExitCode === 0 &&
+              exited.State.OOMKilled === false,
             "ACL 退出证据不一致",
           );
           stage = "ACL 日志核验";
@@ -602,19 +632,24 @@ function runMultiprotocolLabCheck(run, deps, acl) {
               checked(["container", "stop", "--time", "10", id]);
               value = inspect(kind, id);
               requireEvidence(
-                ownedContainer(value, name) && value.State?.Status === "exited" &&
+                ownedContainer(value, name) &&
+                  value.State?.Status === "exited" &&
                   value.State.Running === false,
                 "启动容器停止未确认",
               );
             }
-            if (name === "mqtt-broker" && value.State?.Status === "exited" &&
-                (value.State.ExitCode !== 0 || value.State.OOMKilled !== false)) {
+            if (
+              name === "mqtt-broker" &&
+              value.State?.Status === "exited" &&
+              (value.State.ExitCode !== 0 || value.State.OOMKilled !== false)
+            ) {
               failures.push("Broker 退出异常");
             }
           }
           requireEvidence(
             kind === "container"
-              ? ownedContainer(value, name) && value.State?.Running === false &&
+              ? ownedContainer(value, name) &&
+                  value.State?.Running === false &&
                   (value.State.Status === "created" ||
                     (acl && started.has(name) && value.State.Status === "exited"))
               : ownedNetwork(value, name) && Object.keys(value.Containers ?? {}).length === 0,

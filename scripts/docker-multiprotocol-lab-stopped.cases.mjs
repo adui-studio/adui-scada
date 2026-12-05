@@ -145,15 +145,25 @@ const admission = {
   localIdentityVerified: true,
   localImageId: ACCEPTED_RISK_IMAGE_ID,
   riskAcceptanceImageId: ACCEPTED_RISK_IMAGE_ID,
-  configuredPlatformManifest: "sha256:339bc867f81aff6a22c106563858b2b52612b38e4aa783d8a8e018202168d984",
+  configuredPlatformManifest:
+    "sha256:339bc867f81aff6a22c106563858b2b52612b38e4aa783d8a8e018202168d984",
   platform: "linux/amd64",
   startupAdmitted: false,
 };
 const aclSummary = {
-  status: "PASS", anonymous: 134, wrongPassword: 135, gatewaySubscribe: 1,
-  publisherSubscribe: 1, wildcardSubscribe: 1, gatewayPublish: 135,
-  publisherOtherTopic: 135, authorizedPublish: 0, authorizedDeliveries: 1,
-  unauthorizedDeliveries: 0, observationMs: 1000, cleanup: "CLOSED",
+  status: "PASS",
+  anonymous: 134,
+  wrongPassword: 135,
+  gatewaySubscribe: 1,
+  publisherSubscribe: 1,
+  wildcardSubscribe: 1,
+  gatewayPublish: 135,
+  publisherOtherTopic: 135,
+  authorizedPublish: 0,
+  authorizedDeliveries: 1,
+  unauthorizedDeliveries: 0,
+  observationMs: 1000,
+  cleanup: "CLOSED",
 };
 const proof = {
   status: "MULTIPROTOCOL_PREFLIGHT_PASS",
@@ -330,10 +340,18 @@ function fixture(options = {}) {
       if (kind === "image") {
         const role = Object.keys(expectedImages).find((key) => expectedImages[key] === id);
         const override = options.acl ? aclOverride.services[role] : undefined;
-        return success(JSON.stringify([{
-          Id: id,
-          Config: { Env: ["PATH=/usr/bin"], Entrypoint: override?.entrypoint, Cmd: override?.command ?? null },
-        }]));
+        return success(
+          JSON.stringify([
+            {
+              Id: id,
+              Config: {
+                Env: ["PATH=/usr/bin"],
+                Entrypoint: override?.entrypoint,
+                Cmd: override?.command ?? null,
+              },
+            },
+          ]),
+        );
       }
       assert.ok(store.has(id), "仅检查存在的实验对象");
       return success(JSON.stringify([store.get(id)]));
@@ -355,12 +373,18 @@ function fixture(options = {}) {
         if (options.tamper === filename) {
           writeFileSync(path, "测试篡改", { flag: "wx" });
         } else {
-          copyFileSync(new URL("../deploy/docker/mqtt-broker/" + names[filename], import.meta.url), path);
+          copyFileSync(
+            new URL("../deploy/docker/mqtt-broker/" + names[filename], import.meta.url),
+            path,
+          );
         }
         return success();
       }
       if (action === "start") {
-        assert.ok([brokerContainerId, probeContainerId].includes(id), "只有 Broker 和 ACL 探针允许启动");
+        assert.ok(
+          [brokerContainerId, probeContainerId].includes(id),
+          "只有 Broker 和 ACL 探针允许启动",
+        );
         const value = containers.get(id);
         assert.equal(value.State.Status, "created");
         value.State.Status = "running";
@@ -382,7 +406,15 @@ function fixture(options = {}) {
         return options.failStart === id ? { status: 1, stdout: "不应输出的启动异常" } : success();
       }
       if (action === "exec") {
-        assert.deepEqual(args.slice(0, 7), ["container", "exec", "--user", "1883:1883", brokerContainerId, "/bin/sh", "-c"]);
+        assert.deepEqual(args.slice(0, 7), [
+          "container",
+          "exec",
+          "--user",
+          "1883:1883",
+          brokerContainerId,
+          "/bin/sh",
+          "-c",
+        ]);
         assert.match(args[7], /\/proc\/net\/tcp/u);
         assert.equal(args.length, 8);
         assert.equal(containers.get(brokerContainerId).State.Running, true);
@@ -390,12 +422,20 @@ function fixture(options = {}) {
       }
       if (action === "wait" || action === "stop") {
         const target = action === "wait" ? id : args.at(-1);
-        assert.ok(action === "wait" ? target === probeContainerId : [brokerContainerId, probeContainerId].includes(target));
-        if (action === "stop") assert.deepEqual(args.slice(0, 4), ["container", "stop", "--time", "10"]);
-        if (options.failStop === target && action === "stop") return { status: 1, stdout: "不应输出的停止异常" };
+        assert.ok(
+          action === "wait"
+            ? target === probeContainerId
+            : [brokerContainerId, probeContainerId].includes(target),
+        );
+        if (action === "stop")
+          assert.deepEqual(args.slice(0, 4), ["container", "stop", "--time", "10"]);
+        if (options.failStop === target && action === "stop")
+          return { status: 1, stdout: "不应输出的停止异常" };
         const value = containers.get(target);
         value.State = {
-          Status: "exited", Running: false, OOMKilled: false,
+          Status: "exited",
+          Running: false,
+          OOMKilled: false,
           ExitCode: target === brokerContainerId ? (options.brokerExitCode ?? 0) : 0,
         };
         delete networkObjects.get(brokerNetworkId).Containers[target];
@@ -405,10 +445,13 @@ function fixture(options = {}) {
       if (action === "logs") {
         assert.equal(id, probeContainerId);
         assert.equal(containers.get(id).State.Status, "exited");
-        return success(JSON.stringify({
-          mode: "SIMULATION", transport: "MQTT",
-          aclVerification: { ...aclSummary, ...options.aclSummary },
-        }) + "\n");
+        return success(
+          JSON.stringify({
+            mode: "SIMULATION",
+            transport: "MQTT",
+            aclVerification: { ...aclSummary, ...options.aclSummary },
+          }) + "\n",
+        );
       }
     }
     assert.equal(action, "rm", "禁止未获准启动、强制清理或其他 Docker 命令");
@@ -617,18 +660,41 @@ void test("删除失败继续独立回收且诊断不泄露原始异常", () => 
 });
 
 void test("联合 ACL 必须独立 Windows 显式确认且只允许两角色固定入口", () => {
-  assert.doesNotThrow(() => assertMultiprotocolAclConfirmation(["--confirm-multiprotocol-acl"], "win32"));
-  for (const args of [[], ["--confirm-multiprotocol-stopped"], ["--confirm-multiprotocol-acl", "--run"]]) {
+  assert.doesNotThrow(() =>
+    assertMultiprotocolAclConfirmation(["--confirm-multiprotocol-acl"], "win32"),
+  );
+  for (const args of [
+    [],
+    ["--confirm-multiprotocol-stopped"],
+    ["--confirm-multiprotocol-acl", "--run"],
+  ]) {
     assert.throws(() => assertMultiprotocolAclConfirmation(args, "win32"), /显式确认/u);
   }
-  assert.throws(() => assertMultiprotocolAclConfirmation(["--confirm-multiprotocol-acl"], "linux"), /显式确认/u);
-  const validate = (model) => validateMultiprotocolAclConfig(JSON.stringify(model), fixedProject, files, validateMultiprotocolPreflightConfig);
+  assert.throws(
+    () => assertMultiprotocolAclConfirmation(["--confirm-multiprotocol-acl"], "linux"),
+    /显式确认/u,
+  );
+  const validate = (model) =>
+    validateMultiprotocolAclConfig(
+      JSON.stringify(model),
+      fixedProject,
+      files,
+      validateMultiprotocolPreflightConfig,
+    );
   assert.doesNotThrow(() => validate(aclModel(fixedProject)));
   for (const mutate of [
-    (model) => { model.services.gateway.entrypoint = ["node"]; },
-    (model) => { model.services["acl-probe"].command = ["node", "other.mjs"]; },
-    (model) => { model.services["mqtt-broker"].command = ["extra"]; },
-    (model) => { model.services["mqtt-publisher"].networks["opcua-lab"] = null; },
+    (model) => {
+      model.services.gateway.entrypoint = ["node"];
+    },
+    (model) => {
+      model.services["acl-probe"].command = ["node", "other.mjs"];
+    },
+    (model) => {
+      model.services["mqtt-broker"].command = ["extra"];
+    },
+    (model) => {
+      model.services["mqtt-publisher"].networks["opcua-lab"] = null;
+    },
   ]) {
     const model = aclModel(fixedProject);
     mutate(model);
@@ -641,29 +707,50 @@ void test("联合 ACL 固定镜像取证后只启动 Broker 和探针并先移�
     const f = fixture({ acl: true, fastExit });
     const result = runMultiprotocolAclCheck(f.run, f.deps);
     assert.deepEqual(result, {
-      status: "MULTIPROTOCOL_ACL_PASS", serviceCount: 6, networkCount: 3,
-      brokerFilesVerified: 3, aclVerified: true, aclEvidence: aclSummary, probeRemoved: true,
+      status: "MULTIPROTOCOL_ACL_PASS",
+      serviceCount: 6,
+      networkCount: 3,
+      brokerFilesVerified: 3,
+      aclVerified: true,
+      aclEvidence: aclSummary,
+      probeRemoved: true,
       brokerExitCode: 0,
-      brokerStarted: true, startupAdmitted: true, acquisitionStarted: false,
-      gatewayStarted: false, forwardingDisabledInConfig: true,
-      runningGatewayForwardingVerified: false, resourcesReclaimed: true,
-      secretsReclaimed: true, nonProductionOnly: true,
+      brokerStarted: true,
+      startupAdmitted: true,
+      acquisitionStarted: false,
+      gatewayStarted: false,
+      forwardingDisabledInConfig: true,
+      runningGatewayForwardingVerified: false,
+      resourcesReclaimed: true,
+      secretsReclaimed: true,
+      nonProductionOnly: true,
     });
-    const operations = f.calls.filter((args) => ["cp", "start", "exec", "wait", "logs", "stop", "rm"].includes(args[1]));
-    assert.deepEqual(operations.filter((args) => args[1] === "start").map((args) => args[2]), [brokerContainerId, probeContainerId]);
+    const operations = f.calls.filter((args) =>
+      ["cp", "start", "exec", "wait", "logs", "stop", "rm"].includes(args[1]),
+    );
+    assert.deepEqual(
+      operations.filter((args) => args[1] === "start").map((args) => args[2]),
+      [brokerContainerId, probeContainerId],
+    );
     assert.equal(operations.filter((args) => args[1] === "cp").length, 3);
-    assert.ok(operations.findIndex((args) => args[1] === "cp") < operations.findIndex((args) => args[1] === "start"));
-    assert.ok(operations.findIndex((args) => args[1] === "logs") < operations.findIndex((args) => args[1] === "rm" && args[2] === probeContainerId));
-    assert.ok(operations.findIndex((args) => args[1] === "rm" && args[2] === probeContainerId) < operations.findIndex((args) => args[1] === "stop"));
+    assert.ok(
+      operations.findIndex((args) => args[1] === "cp") <
+        operations.findIndex((args) => args[1] === "start"),
+    );
+    assert.ok(
+      operations.findIndex((args) => args[1] === "logs") <
+        operations.findIndex((args) => args[1] === "rm" && args[2] === probeContainerId),
+    );
+    assert.ok(
+      operations.findIndex((args) => args[1] === "rm" && args[2] === probeContainerId) <
+        operations.findIndex((args) => args[1] === "stop"),
+    );
     assertReclaimed(f);
   }
 });
 
 void test("联合 ACL 准入风险或 Broker 镜像漂移不得创建凭据与资源", () => {
-  for (const options of [
-    { admission: { riskAccepted: false } },
-    { proof: { images } },
-  ]) {
+  for (const options of [{ admission: { riskAccepted: false } }, { proof: { images } }]) {
     const f = fixture({ acl: true, ...options });
     assert.throws(() => runMultiprotocolAclCheck(f.run, f.deps), /风险准入|只读预检/u);
     assert.equal(f.calls.length, 0);
@@ -679,14 +766,13 @@ void test("联合 ACL 固定 Broker 配置哈希失败不得启动任何容器",
 });
 
 void test("联合 ACL 运行时串网、Broker 未就绪及启动结果不确认均阻断探针", () => {
-  for (const options of [
-    { drift: true },
-    { notReady: true },
-    { failStart: brokerContainerId },
-  ]) {
+  for (const options of [{ drift: true }, { notReady: true }, { failStart: brokerContainerId }]) {
     const f = fixture({ acl: true, ...options });
     assert.throws(() => runMultiprotocolAclCheck(f.run, f.deps), /Broker 启动与就绪/u);
-    assert.deepEqual(f.calls.filter((args) => args[1] === "start").map((args) => args[2]), [brokerContainerId]);
+    assert.deepEqual(
+      f.calls.filter((args) => args[1] === "start").map((args) => args[2]),
+      [brokerContainerId],
+    );
     assert.ok(f.calls.some((args) => args[1] === "stop" && args.at(-1) === brokerContainerId));
     assert.equal(f.containers.size, 0);
     assert.equal(f.leaseReleased(), 1);
@@ -695,10 +781,7 @@ void test("联合 ACL 运行时串网、Broker 未就绪及启动结果不确认
 });
 
 void test("联合 ACL 不接受退出码漂移或越权消息交付", () => {
-  for (const options of [
-    { exitMismatch: true },
-    { aclSummary: { unauthorizedDeliveries: 1 } },
-  ]) {
+  for (const options of [{ exitMismatch: true }, { aclSummary: { unauthorizedDeliveries: 1 } }]) {
     const f = fixture({ acl: true, ...options });
     assert.throws(() => runMultiprotocolAclCheck(f.run, f.deps), /ACL 探针|ACL 日志核验/u);
     assertReclaimed(f);
@@ -709,14 +792,19 @@ void test("联合 ACL 仅停止本次获准尝试启动的角色且保留未知�
   const f = fixture({ acl: true, unexpected: true });
   assert.throws(() => runMultiprotocolAclCheck(f.run, f.deps), /Broker 启动与就绪/u);
   assert.ok(f.containers.has("6".repeat(64)));
-  assert.ok(!f.calls.some((args) => ["stop", "rm"].includes(args[1]) && args.at(-1) === "6".repeat(64)));
+  assert.ok(
+    !f.calls.some((args) => ["stop", "rm"].includes(args[1]) && args.at(-1) === "6".repeat(64)),
+  );
   assert.equal(f.leaseReleased(), 1);
   assert.ok([...f.envPaths, ...f.evidencePaths].every((path) => !existsSync(path)));
 });
 
 void test("联合 ACL 回收失败不得报告成功且不回显原始停止异常", () => {
   const f = fixture({ acl: true, failStop: brokerContainerId });
-  assert.throws(() => runMultiprotocolAclCheck(f.run, f.deps), (error) => /资源回收：mqtt-broker/u.test(error.message) && !error.message.includes("不应输出"));
+  assert.throws(
+    () => runMultiprotocolAclCheck(f.run, f.deps),
+    (error) => /资源回收：mqtt-broker/u.test(error.message) && !error.message.includes("不应输出"),
+  );
   assert.ok(f.containers.has(brokerContainerId));
   assert.ok(!f.calls.some((args) => args[1] === "rm" && args[2] === brokerContainerId));
   assert.equal(f.leaseReleased(), 1);
