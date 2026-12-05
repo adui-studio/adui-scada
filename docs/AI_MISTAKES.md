@@ -1965,3 +1965,11 @@
 - **最小修复**：使用固定上游声明及运行时共同提供的 default 构造器，并使用 InstanceType 推导实例，不使用 any、双重断言或调整 TSConfig。通过类型化属性描述符保存原型方法，以实际接收者调用并保留 finally 恢复；额外断言两个来源均被执行。保留所有只读、资源回收及负向测试门禁。
 - **局部验证边界**：协作容器 Node 22.16.0 与 TypeScript 5.8.3 使用等价最小 CommonJS 导出和声明夹具复现旧 TS2709/TS2351，新构造类型通过 NodeNext 类型检查及真实 Node 构造探针；独立原型描述符、接收者及恢复探针 2/2 通过。未使用项目固定 TypeScript 6、pnpm 12.23.0 或 Vite+，未运行完整 Gateway 或真实 Modbus TCP。远端仅整理直接修改文件的明显格式，余下格式以维护者实际 vp check --fix 结果为准；不得宣称全仓格式通过。
 - **防复发**：新增 CommonJS 包前同时核对固定发布版本 package.json、运行时导出、声明及项目 NodeNext 配置；使用真实固定版本进行类型和运行时探针，不以其他模块解析方式替代。原型方法测试需显式保留接收者及恢复。阶段验收前必须执行实际 Vite+ 格式与零警告检查，不把格式化完成等同于检查通过。E-212 待 Windows 复验。
+
+> 2026-12-05 · E-212 Windows 复验关闭：维护者从 0a577882 快进至 b04c22ae，vp check --fix 和 ready 中的正式 vp check 均报告 481 个受检文件零警告、Lint、TypeScript 错误；正式检查 658 个文件格式正确，Web、Server、Gateway TypeScript 均通过。维护者随后在 8db99f21 提交并推送 10 个文件的格式及正式锁文件更新。远端核验两个 Modbus importer 均为 8.0.25，serialport optional override 存在，串口依赖图已经移除。E-212 的格式及类型检查阻塞关闭，不代表真实协议或完整 ready 通过。
+
+### E-213 · 隔离网关 NestJS 装配单测超时（PR #269，原因待诊断）
+
+- **维护者 Windows 实测**：b04c22ae 对应本地格式化及锁文件工作区中，Vitest 5.1.1 全量 84 个测试文件、999 项测试，83 文件及 998 项通过；apps/server/src/gateway-lab/local-gateway-lab.module.spec.ts 唯一用例超出默认 5000ms 限制，日志显示用例耗时 11244ms，全量耗时 23.91s。ready 因此退出 1，后续 Gateway、Modbus、Docker 等专项未执行。
+- **事实边界**：远端 8db99f21 与 PR #269 基准 fb3b18de 的该测试、模块、接收器以及根 Vitest 配置 Blob 完全一致。模块仅注册固定接收器，不启动采集进程或外部连接。现有超时堆栈指向测试入口，没有 compile、init、close 各阶段耗时，不能确定并行资源争用、生命周期等待或其他原因；不能认定为 Modbus Driver 缺陷，也不能认定为偶发而关闭。
+- **诊断与防复发**：保留原 5000ms 默认超时、所有断言和全量 ready 门禁；先使用 vp test run apps/server/src/gateway-lab/local-gateway-lab.module.spec.ts 独立复验。若独立仍失败，保留完整日志并定位 compile/init/close；若独立通过，仍须执行完整 ready 检查并行条件下是否复现。不得先行提高超时、加入重试、跳过测试或修改接收器安全语义。本轮仅补录证据，不宣告修复；E-213 待复验。

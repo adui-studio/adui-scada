@@ -6024,3 +6024,15 @@ if ($LASTEXITCODE -ne 0) { throw "Modbus Docker internal 实验失败，保留�
 Docker 验收必须得到 18 批、72 个 Tag 样本、GOOD/UNCERTAIN/BAD 液位质量覆盖、sourceTimestamp 全为 null、Gateway/Simulator 正常退出以及容器/网络回收证据。任何一项未核验均不得标记 A9-05 通过。本实验不连接真实 PLC/DCS，不开放设备写入，不构成生产准入。
 
 2026-12-05 首轮 Windows 已通过正式锁文件生成、冻结安装、供应链检查及 deps:check；ready 在旧 test:gateway 断言阻塞（E-211）。修复后优先运行 config:check，再运行完整 ready。若本地锁文件及依赖安装未改变，无需重复生成或安装；保留并审阅本地 pnpm-lock.yaml 差异，确认 Modbus 两个 importer 及 serialport 可选依赖移除范围，提交正式生成的锁文件。真实 Docker 须在质量门禁通过、锁文件一致后执行。
+
+2026-12-05 第三轮 Windows：E-211/E-212 已关闭；8db99f21 已包含维护者正式生成的锁文件和格式化结果，远端确认串口依赖图移除。ready 在既有 NestJS 隔离网关装配测试超时处退出 1（E-213，998/999）。先独立执行以下诊断，再执行完整 ready；不得以独立通过替代全量并行验收，不改变默认超时或添加自动重试。
+
+```powershell
+vp test run apps/server/src/gateway-lab/local-gateway-lab.module.spec.ts
+if ($LASTEXITCODE -ne 0) { throw "隔离网关模块定向复验失败" }
+
+pnpm run ready
+if ($LASTEXITCODE -ne 0) { throw "完整工程质量链失败" }
+```
+
+如果定向复验失败，保留日志并定位模块 compile、init、close 阶段；如果定向通过但全量仍超时，保留全量并行复现证据。全部质量链通过之后再执行既有 Modbus Docker 状态及实验命令。

@@ -19,7 +19,7 @@ Modbus TCP 本身不定义统一的 Tag 名称、工程地址映射、采样质�
 
 本阶段只调用 TCP API，不启用 RTU/串口能力。库同时提供写操作 API，因此 Gateway 适配器必须封装为只读驱动，不向外暴露客户端实例或任何写函数；模拟器必须显式为写功能码返回 Modbus Illegal Function 异常，不能仅省略写处理器而让请求悬挂。
 
-根 Catalog、Gateway 与独立模拟器 Manifest 已声明 modbus-serial@8.0.25；当前分支的 pnpm-lock.yaml 已包含两个 importer 和该版本解析，但仍包含其 optional serialport@13 原生依赖图。A9-05 仅使用 TCP，因此在根 pnpm-workspace.yaml 增加针对 modbus-serial@8.0.25 的 serialport optional override，并移除不再需要的原生构建许可。该覆盖改变依赖图，必须由维护者使用 pnpm 12.23.0 重新生成锁文件；禁止手工编辑 pnpm-lock.yaml。
+根 Catalog、Gateway 与独立模拟器 Manifest 已声明 modbus-serial@8.0.25。A9-05 仅使用 TCP，因此在根 pnpm-workspace.yaml 增加针对 modbus-serial@8.0.25 的 serialport optional override，并移除不再需要的原生构建许可。维护者已用 pnpm 12.23.0 正式生成锁文件并推送 8db99f21；远端核验两个 importer 保留 8.0.25，override 已写入，serialport 及 @serialport 原生依赖图已移除。禁止手工编辑 pnpm-lock.yaml。
 
 ### 固定连接配置
 
@@ -57,7 +57,7 @@ Modbus TCP 本身不定义统一的 Tag 名称、工程地址映射、采样质�
 - 固定版本 ServerTCP 对不匹配 Unit ID 的请求直接忽略，不发送异常响应；真实客户端表现为 ETIMEDOUT。验收按该上游实现契约检查，不误报为异常码 02。
 - scripts/docker-modbus-lab.mjs：复用 OPC UA 实验的本机 Docker Desktop 连接白名单；只在独立 internal 网络启动模拟器和一次性 Gateway，证据通过后才清理容器与网络。
 
-上述源码、Node 协议用例及 Docker 静态门禁属于候选实现。2026-12-05 维护者 Windows 在 73b5dbb4 完成锁文件生成、冻结安装及 deps:check；本地锁文件差异待审阅提交。ready 因共享配置旧断言失败（E-211）；维护者在 0a577882 已通过独立及 ready 内 config:check，旧断言阻塞关闭。随后 ready 在 11 文件格式门禁失败；vp check --fix 完成格式化但仍有 TS2709、TS2351 与两条警告（E-212）。修复候选使用固定 CommonJS default 构造器和 InstanceType，并保留现有只读及异常隔离契约。Windows Gateway、完整 Vite+、ready、真实 TCP 与 Docker 仍待复验；本地锁文件和格式化差异尚待审阅提交。没有现场设备验收结果。ADR 状态继续保持 Proposed。
+上述源码、Node 协议用例及 Docker 静态门禁属于候选实现。2026-12-05 维护者 Windows 在 73b5dbb4 完成锁文件生成、冻结安装及 deps:check；本地锁文件差异待审阅提交。ready 因共享配置旧断言失败（E-211）；维护者在 0a577882 已通过独立及 ready 内 config:check，旧断言阻塞关闭。随后 ready 在 11 文件格式门禁失败；vp check --fix 完成格式化但仍有 TS2709、TS2351 与两条警告（E-212）。修复候选使用固定 CommonJS default 构造器和 InstanceType，并保留现有只读及异常隔离契约。维护者随后在 b04c22ae 对应工作区通过正式 Vite+（658 个格式文件、481 个受检文件零警告错误）及 Web/Server/Gateway 类型检查，E-212 关闭；8db99f21 已提交正式锁文件及格式化结果。完整 ready 在既有 NestJS 隔离网关装配单测超时处退出 1（998/999，E-213）；先独立复验，不放宽默认超时。Gateway 测试、真实 TCP 与 Docker 仍待验收。没有现场设备验收结果。ADR 状态继续保持 Proposed。
 
 ## 安全边界
 

@@ -6442,3 +6442,11 @@ PR #269 分支已新增 Modbus TCP 固定 Driver、独立 ServerTCP 模拟器、
 维护者从 73b5dbb4 快进到 0a577882。独立及 ready 内 config:check 均通过（11 个 TSConfig 消费端），E-211 旧断言阻塞关闭。依赖目录 16 个清单/57 项 Catalog、环境及 LF、中文 512 个文件、中文检查回归 2/2、Prisma 8 离线生成（未访问数据库）、专项 37/37、CLI 4/4 与 Core Node 构建已通过。
 
 ready 在 vp check 的 11 个格式问题处退出 1。维护者随后执行 vp check --fix，格式化完成，但 481 个受检文件报告两个 TypeScript 错误（TS2709、TS2351）及两条警告（no-redundant-type-constituents、unbound-method），完整质量链未通过。修复候选采用 modbus-serial@8.0.25 的 default 构造器及 InstanceType、类型化原型属性描述符和显式接收者调用，保留原测试及安全边界。协作环境仅执行等价最小 NodeNext/Node 构造探针和原型调用恢复探针，非项目固定工具链验收。未执行真实 Modbus TCP、Docker、完整 ready；本地格式化与正式生成锁文件仍需审阅提交，远端未手工修改锁文件。PR #269 保持 Draft。
+
+### 2026-12-05 · A9-05 第三轮 Windows 验收（E-212 关闭，E-213 待诊断）
+
+维护者从 0a577882 快进至 b04c22ae，vp check --fix 481 个受检文件零警告、Lint、类型错误；随后 pnpm 12.23.0 安装 16 个 workspace，锁文件供应链策略通过，无新增安装包。ready 中依赖目录 16 个清单/57 项 Catalog、共享配置 11 个消费端、环境/LF、中文 512 个文件、中文检查回归 2/2、Prisma 8 离线生成（未访问数据库）、专项 37/37、CLI 4/4、Core 构建均通过。正式 vp check 658 个文件格式正确、481 个受检文件零警告错误；Web、Server、Gateway 类型检查通过，E-212 的格式和类型阻塞关闭。
+
+Vitest 5.1.1 全量 84 个文件：83 通过、1 失败；999 项：998 通过、1 失败。唯一失败为隔离网关 NestJS 模块装配及关闭撤销接收测试，默认 5000ms 超时，用例报告耗时 11244ms，全量 23.91s，ready 退出码 1。后续 Gateway、真实 Modbus TCP、Docker 静态/实际实验、E2E、文档及最终构建未运行。没有阶段计时证明超时根因；不提高超时或跳过测试，先单独复验该用例，再进行完整 ready。
+
+维护者随后将格式化结果及正式生成的 pnpm-lock.yaml 一并提交并推送至 8db99f21，共 10 个文件、63 行新增、263 行删除。锁文件自身新增 1 行、删除 183 行；远端两个 Modbus importer 均解析为 8.0.25，新增 serialport optional override，旧 serialport 和 @serialport 原生依赖图已不存在，仅保留该 override 文字；Modbus 运行时快照仅依赖 debug。提交中没有改动失败测试、NestJS 模块、接收器或根 Vitest 配置。上述全量日志发生于提交前本地工作区，不冒称 8db99f21 或后续文档提交再次执行了 ready。PR #269 保持 Draft，未合并；ADR-0078 保持 Proposed。

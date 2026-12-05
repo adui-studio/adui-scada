@@ -3774,3 +3774,7 @@ PR #269 继续保持 Draft、Assignee adui-dev，不合并 PR #268、不修改 m
 ## 2026-12-05 · A9-05 第二轮 Windows 验收与 E-212 修复候选
 
 维护者在 0a577882 通过独立及 ready 内共享配置检查，E-211 旧断言阻塞关闭；ready 在 Vite+ 11 文件格式门禁失败，随后 vp check --fix 完成格式化但有 TS2709、TS2351 和两条类型感知 Lint 警告。已准备固定 modbus-serial@8.0.25 CommonJS default 构造器的 NodeNext 类型修复，以及 Host 回归的原型方法接收者修复；局部等价夹具探针通过，不替代固定工具链复验。依赖、锁文件、Core 采集契约、固定只读功能码及隔离边界不变。正式锁文件与本地格式化差异待审阅提交；真实 TCP、Gateway、完整 ready 与 Docker 18 批/72 样本仍未验收。PR #269 保持 Draft、Assignee adui-dev，不合并，不修改 main。ADR-0078 保持 Proposed。
+
+## 2026-12-05 · A9-05 第三轮 Windows 验收
+
+维护者在 b04c22ae 对应本地工作区通过 Vite+ 658 个格式文件/481 个受检文件零警告错误、Web/Server/Gateway 类型检查，E-212 关闭。随后提交并推送 8db99f21 的格式及正式锁文件更新，远端确认 Gateway/Simulator 均为 modbus-serial@8.0.25，serialport optional override 已写入，原生串口依赖图已移除。Vitest 5.1.1 全量 998/999，唯一失败为既有 NestJS 隔离网关装配与关闭撤销接收测试的 5000ms 超时（E-213）。超时根因尚未定位，保留原测试超时与门禁，先独立复验再执行完整 ready。Gateway、真实 Modbus TCP、Docker internal 18 批/72 样本仍未验收；不进入 A9-06，不开放设备写入或生产上行。PR #269 保持 Draft、Assignee adui-dev，不合并，不修改 main；ADR-0078 保持 Proposed。
