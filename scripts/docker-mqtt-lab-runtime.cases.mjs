@@ -41,7 +41,12 @@ function fixture() {
     const env = ["PATH=/usr/bin"];
     images.set(imageId, { Id: imageId, Config: { Env: env, Entrypoint: entrypoint, Cmd: cmd } });
     ownership.containers[name] = { id, imageId };
-    const names = name === "gateway" ? [gateway] : name === "mqtt-publisher" ? [publisher] : [publisher, gateway];
+    const names =
+      name === "gateway"
+        ? [gateway]
+        : name === "mqtt-publisher"
+          ? [publisher]
+          : [publisher, gateway];
     containers.set(id, {
       Id: id,
       Image: imageId,
@@ -83,7 +88,8 @@ function fixture() {
       Mounts: names.map((secret) => ({
         Type: "bind",
         Destination: "/run/secrets/" + secret,
-        Source: "/run/desktop/mnt/host/c/Temp/mqtt/" + (secret === publisher ? "publisher" : "gateway"),
+        Source:
+          "/run/desktop/mnt/host/c/Temp/mqtt/" + (secret === publisher ? "publisher" : "gateway"),
         RW: false,
       })),
       NetworkSettings: { Networks: { [networkName]: { NetworkID: "" } } },
@@ -91,11 +97,23 @@ function fixture() {
     });
   }
   const calls = [];
-  const options = { networkPresent: true, volumes: [], waitCode: "0", logs: "证据\n", keep: false, fail: false };
+  const options = {
+    networkPresent: true,
+    volumes: [],
+    waitCode: "0",
+    logs: "证据\n",
+    keep: false,
+    fail: false,
+  };
   const get = (name) => containers.get(ownership.containers[name].id);
   const setState = (name, status, exitCode = 0, oomKilled = false) => {
     const value = get(name);
-    value.State = { Status: status, Running: status === "running", ExitCode: exitCode, OOMKilled: oomKilled };
+    value.State = {
+      Status: status,
+      Running: status === "running",
+      ExitCode: exitCode,
+      OOMKilled: oomKilled,
+    };
     value.NetworkSettings.Networks[networkName].NetworkID = networkId;
     if (status === "running") network.Containers[value.Id] = {};
     else delete network.Containers[value.Id];
@@ -107,10 +125,20 @@ function fixture() {
     const id = args.at(-1);
     let stdout = "";
     if (action === "ls") {
-      const values = kind === "container" ? [...containers.keys()] : kind === "network" ? (options.networkPresent ? [networkId] : []) : options.volumes;
-      stdout = (id.startsWith("id=") ? values.filter((value) => value === id.slice(3)) : values).join("\n");
+      const values =
+        kind === "container"
+          ? [...containers.keys()]
+          : kind === "network"
+            ? options.networkPresent
+              ? [networkId]
+              : []
+            : options.volumes;
+      stdout = (
+        id.startsWith("id=") ? values.filter((value) => value === id.slice(3)) : values
+      ).join("\n");
     } else if (action === "inspect") {
-      const value = kind === "container" ? containers.get(id) : kind === "network" ? network : images.get(id);
+      const value =
+        kind === "container" ? containers.get(id) : kind === "network" ? network : images.get(id);
       assert.ok(value);
       stdout = JSON.stringify([value]);
     } else if (action === "wait") {
@@ -136,12 +164,20 @@ function fixture() {
 void test("MQTT Docker 准备核验只允许停止状态四服务及固定秘密挂载", () => {
   const f = fixture();
   assert.deepEqual(f.runtime.verifyPrepared(), { verified: true, runningServices: [] });
-  assert.ok(f.calls.every(({ args, showOutput, timeout }) => ["ls", "inspect"].includes(args[1]) && !showOutput && timeout === 30000));
+  assert.ok(
+    f.calls.every(
+      ({ args, showOutput, timeout }) =>
+        ["ls", "inspect"].includes(args[1]) && !showOutput && timeout === 30000,
+    ),
+  );
 });
 
 void test("MQTT Docker 拒绝无效项目与重复容器身份", () => {
   const f = fixture();
-  assert.throws(() => createMqttDockerRuntime(f.run, { ...f.ownership, project: "default" }), /项目身份无效/u);
+  assert.throws(
+    () => createMqttDockerRuntime(f.run, { ...f.ownership, project: "default" }),
+    /项目身份无效/u,
+  );
   f.ownership.containers.gateway = f.ownership.containers["acl-probe"];
   assert.throws(() => createMqttDockerRuntime(f.run, f.ownership), /容器身份重复/u);
   assert.equal(f.calls.length, 0);
@@ -164,9 +200,15 @@ void test("MQTT Docker 固定拒绝 Broker 入口被替换", () => {
 
 void test("MQTT Docker 拒绝跨角色秘密和额外挂载及写权限", () => {
   for (const change of [
-    (value) => { value.Mounts[0].Source = paths.publisher; },
-    (value) => { value.Mounts[0].RW = true; },
-    (value) => { value.Mounts.push({ Type: "volume", Destination: "/extra" }); },
+    (value) => {
+      value.Mounts[0].Source = paths.publisher;
+    },
+    (value) => {
+      value.Mounts[0].RW = true;
+    },
+    (value) => {
+      value.Mounts.push({ Type: "volume", Destination: "/extra" });
+    },
   ]) {
     const f = fixture();
     change(f.get("gateway"));
@@ -220,7 +262,13 @@ void test("MQTT Docker 仅停止指定发布端且核验探针移除", () => {
   f.setState("gateway", "exited");
   f.setState("mqtt-publisher", "running");
   assert.deepEqual(f.runtime.stopPublisher(), { exitCode: 0, oomKilled: false });
-  assert.deepEqual(f.calls.find(({ args }) => args[1] === "stop")?.args, ["container", "stop", "--time", "10", f.get("mqtt-publisher").Id]);
+  assert.deepEqual(f.calls.find(({ args }) => args[1] === "stop")?.args, [
+    "container",
+    "stop",
+    "--time",
+    "10",
+    f.get("mqtt-publisher").Id,
+  ]);
   f.setState("acl-probe", "exited");
   f.runtime.retireAcl();
   assert.deepEqual(f.runtime.runningServices(), []);
@@ -237,7 +285,11 @@ void test("MQTT Docker 精确清理幂等且保留未知容器与卷", () => {
   assert.throws(g.runtime.cleanupOwnedResources, /资源回收未确认/u);
   assert.equal(g.containers.has(unknown), true);
   assert.deepEqual(g.options.volumes, ["unknown-volume"]);
-  assert.ok(g.calls.filter(({ args }) => args[1] === "rm").every(({ args }) => args.at(-1) !== unknown && args[0] !== "volume"));
+  assert.ok(
+    g.calls
+      .filter(({ args }) => args[1] === "rm")
+      .every(({ args }) => args.at(-1) !== unknown && args[0] !== "volume"),
+  );
 });
 
 void test("MQTT Docker 删除未确认、归属漂移与命令超时不得报告成功", () => {

@@ -75,10 +75,10 @@ void test("MQTT 停止态资源与占位文件回收失败均不得报告通过"
   const f = fixture({ remaining: { ...empty, containers: 1 }, releaseFailure: true });
   await assert.rejects(f.execute(), (error) => {
     assert.ok(error instanceof AggregateError);
-    assert.deepEqual(error.errors.map((failure) => failure.message), [
-      "MQTT Docker 停止态资源回收未确认",
-      "MQTT Docker 停止态占位文件回收未确认",
-    ]);
+    assert.deepEqual(
+      error.errors.map((failure) => failure.message),
+      ["MQTT Docker 停止态资源回收未确认", "MQTT Docker 停止态占位文件回收未确认"],
+    );
     return true;
   });
   assert.deepEqual(f.calls, ["文件", "准备", "资源回收", "文件回收"]);

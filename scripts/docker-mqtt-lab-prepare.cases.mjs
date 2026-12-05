@@ -21,11 +21,13 @@ function fixture(options = {}) {
     Image: imageId,
     Name: "/" + project + "-" + service + "-1",
     State: { Status: "created", Running: false },
-    Config: { Labels: {
-      "com.docker.compose.project": project,
-      "com.docker.compose.service": service,
-      "com.docker.compose.oneoff": "False",
-    } },
+    Config: {
+      Labels: {
+        "com.docker.compose.project": project,
+        "com.docker.compose.service": service,
+        "com.docker.compose.oneoff": "False",
+      },
+    },
   });
   const run = (args, showOutput, timeout) => {
     calls.push({ args, showOutput, timeout });
@@ -37,31 +39,54 @@ function fixture(options = {}) {
       envPath = args[args.indexOf("--env-file") + 1];
       if (args.includes("config")) {
         assert.ok(existsSync(envPath));
-        assert.equal(readFileSync(envPath, "utf8"),
+        assert.equal(
+          readFileSync(envPath, "utf8"),
           "SCADA_MQTT_LAB_PUBLISHER_SECRET_FILE='C:/Temp/mqtt/publisher'\n" +
-          "SCADA_MQTT_LAB_GATEWAY_SECRET_FILE='C:/Temp/mqtt/gateway'\n");
+            "SCADA_MQTT_LAB_GATEWAY_SECRET_FILE='C:/Temp/mqtt/gateway'\n",
+        );
         stdout = "规范化模型";
       } else {
-        assert.deepEqual(args.slice(-5), ["create", "--no-build", "--pull", "never", "--no-recreate"]);
+        assert.deepEqual(args.slice(-5), [
+          "create",
+          "--no-build",
+          "--pull",
+          "never",
+          "--no-recreate",
+        ]);
         assert.equal(timeout, 120000);
-        networks.set(networkId, { Id: networkId, Name: project + "_mqtt-lab", Containers: {}, Labels: {
-          "com.docker.compose.project": project,
-          "com.docker.compose.network": "mqtt-lab",
-        } });
+        networks.set(networkId, {
+          Id: networkId,
+          Name: project + "_mqtt-lab",
+          Containers: {},
+          Labels: {
+            "com.docker.compose.project": project,
+            "com.docker.compose.network": "mqtt-lab",
+          },
+        });
         for (const [index, service] of services.slice(0, options.partial ? 2 : 4).entries()) {
           const value = resource(service, index);
           containers.set(value.Id, value);
         }
         if (options.unknown) containers.set(unknownId, { Id: unknownId, Config: { Labels: {} } });
-        if (options.partial) return { status: null, error: new Error("原始故障不得回显"), stdout: "" };
+        if (options.partial)
+          return { status: null, error: new Error("原始故障不得回显"), stdout: "" };
       }
     } else if (action === "inspect") {
-      const value = kind === "image" ? { Id: imageId, Os: "linux", Architecture: options.arch ?? "amd64" }
-        : kind === "container" ? containers.get(last) : networks.get(last);
+      const value =
+        kind === "image"
+          ? { Id: imageId, Os: "linux", Architecture: options.arch ?? "amd64" }
+          : kind === "container"
+            ? containers.get(last)
+            : networks.get(last);
       assert.ok(value);
       stdout = JSON.stringify([value]);
     } else if (action === "ls") {
-      let ids = kind === "container" ? [...containers.keys()] : kind === "network" ? [...networks.keys()] : [];
+      let ids =
+        kind === "container"
+          ? [...containers.keys()]
+          : kind === "network"
+            ? [...networks.keys()]
+            : [];
       if (last.startsWith("id=")) ids = ids.filter((id) => id === last.slice(3));
       if (options.collision && last.startsWith("name=")) ids = [unknownId];
       stdout = ids.join("\n");
@@ -72,13 +97,21 @@ function fixture(options = {}) {
     return { status: 0, stdout };
   };
   const checks = {
-    preflight: () => ({ status: "PREFLIGHT_PASS", serviceCount: 4, residualResources: false,
-      brokerStarted: false, startupAdmitted: false, ...options.preflight }),
+    preflight: () => ({
+      status: "PREFLIGHT_PASS",
+      serviceCount: 4,
+      residualResources: false,
+      brokerStarted: false,
+      startupAdmitted: false,
+      ...options.preflight,
+    }),
     validateConfig: (output, name, files) => {
       assert.equal(output, "规范化模型");
       assert.equal(name, project);
-      assert.deepEqual(files, { scada_mqtt_publisher_password: "C:/Temp/mqtt/publisher",
-        scada_mqtt_gateway_password: "C:/Temp/mqtt/gateway" });
+      assert.deepEqual(files, {
+        scada_mqtt_publisher_password: "C:/Temp/mqtt/publisher",
+        scada_mqtt_gateway_password: "C:/Temp/mqtt/gateway",
+      });
       if (options.invalidConfig) throw new Error("模型不符合固定契约");
     },
     verifyPrepared: (ownership) => {
@@ -90,13 +123,22 @@ function fixture(options = {}) {
       return { verified: true, runningServices: [] };
     },
   };
-  return { port: createMqttLabPreparation(run, checks), calls, containers, networks,
-    envPath: () => envPath, project: () => project };
+  return {
+    port: createMqttLabPreparation(run, checks),
+    calls,
+    containers,
+    networks,
+    envPath: () => envPath,
+    project: () => project,
+  };
 }
 
 void test("MQTT Docker 停止态准备使用独立项目与本地镜像，回收环境文件及资源", () => {
   const f = fixture();
-  assert.deepEqual(f.port.prepareAndVerifyIsolation(paths), { verified: true, runningServices: [] });
+  assert.deepEqual(f.port.prepareAndVerifyIsolation(paths), {
+    verified: true,
+    runningServices: [],
+  });
   assert.match(f.project(), /^adui-scada-mqtt-lab-[a-f0-9]{32}$/u);
   assert.equal(f.containers.size, 4);
   assert.throws(() => f.port.prepareAndVerifyIsolation(paths), /不得重复准备/u);
@@ -105,11 +147,17 @@ void test("MQTT Docker 停止态准备使用独立项目与本地镜像，回收
   assert.equal(f.containers.size + f.networks.size, 0);
   assert.equal(existsSync(f.envPath()), false);
   assert.ok(f.calls.every(({ showOutput }) => showOutput === false));
-  assert.ok(f.calls.every(({ args }) => !["start", "run", "up", "build", "pull", "down"].includes(args[1])));
+  assert.ok(
+    f.calls.every(({ args }) => !["start", "run", "up", "build", "pull", "down"].includes(args[1])),
+  );
 });
 
 void test("MQTT Docker 预检拒绝、名称冲突及错误镜像平台均不创建", () => {
-  for (const options of [{ preflight: { residualResources: true } }, { collision: true }, { arch: "arm64" }]) {
+  for (const options of [
+    { preflight: { residualResources: true } },
+    { collision: true },
+    { arch: "arm64" },
+  ]) {
     const f = fixture(options);
     assert.throws(() => f.port.prepareAndVerifyIsolation(paths));
     assert.deepEqual(f.port.cleanupOwnedResources(), empty);
@@ -127,7 +175,10 @@ void test("MQTT Docker 配置拒绝回收独立环境文件但不清理 Docker",
 
 void test("MQTT Docker 拒绝可能破坏环境文件语法的路径", () => {
   const f = fixture();
-  assert.throws(() => f.port.prepareAndVerifyIsolation({ ...paths, publisher: "/tmp/'invalid" }), /秘密路径无效/u);
+  assert.throws(
+    () => f.port.prepareAndVerifyIsolation({ ...paths, publisher: "/tmp/'invalid" }),
+    /秘密路径无效/u,
+  );
   assert.equal(f.calls.length, 0);
 });
 

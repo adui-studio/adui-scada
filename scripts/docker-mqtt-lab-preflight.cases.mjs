@@ -341,14 +341,29 @@ void test("MQTT 独立准备模型拒绝错误项目身份、秘密集合及路�
   const model = canonicalFixture();
   const sessionProject = project + "-" + "a".repeat(32);
   const files = { [publisher]: "C:/Temp/mqtt/publisher", [gateway]: "C:/Temp/mqtt/gateway" };
-  assert.throws(() => validateMqttPreflightConfig(JSON.stringify(model), "other", files), /独立会话项目/u);
-  assert.throws(() => validateMqttPreflightConfig(JSON.stringify(model), sessionProject, { [publisher]: files[publisher] }), /秘密文件集合/u);
-  assert.throws(() => validateMqttPreflightConfig(JSON.stringify(model), project, files), /占位秘密文件/u);
+  assert.throws(
+    () => validateMqttPreflightConfig(JSON.stringify(model), "other", files),
+    /独立会话项目/u,
+  );
+  assert.throws(
+    () =>
+      validateMqttPreflightConfig(JSON.stringify(model), sessionProject, {
+        [publisher]: files[publisher],
+      }),
+    /秘密文件集合/u,
+  );
+  assert.throws(
+    () => validateMqttPreflightConfig(JSON.stringify(model), project, files),
+    /占位秘密文件/u,
+  );
   model.name = sessionProject;
   model.networks["mqtt-lab"].name = sessionProject + "_mqtt-lab";
   for (const secret of [publisher, gateway]) {
     model.secrets[secret] = { name: sessionProject + "_" + secret, file: files[secret] };
   }
   model.secrets[gateway].file = files[publisher];
-  assert.throws(() => validateMqttPreflightConfig(JSON.stringify(model), sessionProject, files), /占位秘密文件/u);
+  assert.throws(
+    () => validateMqttPreflightConfig(JSON.stringify(model), sessionProject, files),
+    /占位秘密文件/u,
+  );
 });

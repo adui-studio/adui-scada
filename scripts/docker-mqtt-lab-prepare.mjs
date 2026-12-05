@@ -44,14 +44,22 @@ function createEnvLease(files) {
   try {
     writeFileSync(
       path,
-      "SCADA_MQTT_LAB_PUBLISHER_SECRET_FILE='" + files[PUBLISHER] + "'\n" +
-        "SCADA_MQTT_LAB_GATEWAY_SECRET_FILE='" + files[GATEWAY] + "'\n",
+      "SCADA_MQTT_LAB_PUBLISHER_SECRET_FILE='" +
+        files[PUBLISHER] +
+        "'\n" +
+        "SCADA_MQTT_LAB_GATEWAY_SECRET_FILE='" +
+        files[GATEWAY] +
+        "'\n",
       { flag: "wx", mode: 0o600 },
     );
     fileIdentity = lstatSync(path, { bigint: true });
   } catch {
     // 无法确认已创建文件的身份时保留现场，不递归删除。
-    try { rmdirSync(directory); } catch { /* 保留未确认目录。 */ }
+    try {
+      rmdirSync(directory);
+    } catch {
+      /* 保留未确认目录。 */
+    }
     throw new Error("MQTT Docker 准备环境文件创建未确认");
   }
   const release = () => {
@@ -59,8 +67,12 @@ function createEnvLease(files) {
     const dir = lstatSync(directory, { bigint: true });
     const file = lstatSync(path, { bigint: true });
     requireEvidence(
-      dir.isDirectory() && dir.dev === dirIdentity.dev && dir.ino === dirIdentity.ino &&
-        file.isFile() && file.dev === fileIdentity.dev && file.ino === fileIdentity.ino,
+      dir.isDirectory() &&
+        dir.dev === dirIdentity.dev &&
+        dir.ino === dirIdentity.ino &&
+        file.isFile() &&
+        file.dev === fileIdentity.dev &&
+        file.ino === fileIdentity.ino,
       "环境文件身份变化，禁止删除",
     );
     unlinkSync(path);
@@ -84,11 +96,15 @@ export function createMqttLabPreparation(run, checks) {
 
   function checked(args, timeout = 30000) {
     let result;
-    try { result = run(args, false, timeout); } catch {
+    try {
+      result = run(args, false, timeout);
+    } catch {
       throw new Error("MQTT Docker 准备命令未确认完成");
     }
     requireEvidence(
-      !result?.error && result?.status === 0 && typeof result.stdout === "string" &&
+      !result?.error &&
+        result?.status === 0 &&
+        typeof result.stdout === "string" &&
         Buffer.byteLength(result.stdout) <= 1024 * 1024,
       "命令未确认完成",
     );
@@ -97,8 +113,13 @@ export function createMqttLabPreparation(run, checks) {
 
   function list(kind, filter) {
     const text = checked([
-      kind, "ls", ...(kind === "container" ? ["--all"] : []), "--quiet",
-      ...(kind === "volume" ? [] : ["--no-trunc"]), "--filter", filter,
+      kind,
+      "ls",
+      ...(kind === "container" ? ["--all"] : []),
+      "--quiet",
+      ...(kind === "volume" ? [] : ["--no-trunc"]),
+      "--filter",
+      filter,
     ]).trim();
     const ids = text ? text.split(/\r?\n/u) : [];
     requireEvidence(
@@ -110,7 +131,9 @@ export function createMqttLabPreparation(run, checks) {
 
   function inspect(kind, id) {
     let value;
-    try { value = JSON.parse(checked([kind, "inspect", id])); } catch {
+    try {
+      value = JSON.parse(checked([kind, "inspect", id]));
+    } catch {
       throw new Error("MQTT Docker 准备对象检查失败");
     }
     requireEvidence(Array.isArray(value) && value.length === 1 && value[0], "对象证据无效");
@@ -127,17 +150,23 @@ export function createMqttLabPreparation(run, checks) {
 
   function containerOwned(value, id, service) {
     const labels = value.Config?.Labels;
-    return value.Id === id && value.Image === images.get(service) &&
+    return (
+      value.Id === id &&
+      value.Image === images.get(service) &&
       value.Name === "/" + project + "-" + service + "-1" &&
       labels?.["com.docker.compose.project"] === project &&
       labels?.["com.docker.compose.service"] === service &&
-      labels?.["com.docker.compose.oneoff"] === "False";
+      labels?.["com.docker.compose.oneoff"] === "False"
+    );
   }
 
   function networkOwned(value, id) {
-    return value.Id === id && value.Name === networkName &&
+    return (
+      value.Id === id &&
+      value.Name === networkName &&
       value.Labels?.["com.docker.compose.project"] === project &&
-      value.Labels?.["com.docker.compose.network"] === "mqtt-lab";
+      value.Labels?.["com.docker.compose.network"] === "mqtt-lab"
+    );
   }
 
   // 仅在本次随机项目的空基线和创建尝试后发现一次资源；未知、重复对象不进入台账。
@@ -152,11 +181,16 @@ export function createMqttLabPreparation(run, checks) {
       matches.push(id);
       containers.set(service, matches);
     }
-    const networks = list("network", label).filter((id) => networkOwned(inspect("network", id), id));
+    const networks = list("network", label).filter((id) =>
+      networkOwned(inspect("network", id), id),
+    );
     if (networks.length === 1) networkId = networks[0];
     return {
-      containers: Object.fromEntries([...containers].filter(([, ids]) => ids.length === 1)
-        .map(([service, ids]) => [service, { id: ids[0], imageId: images.get(service) }])),
+      containers: Object.fromEntries(
+        [...containers]
+          .filter(([, ids]) => ids.length === 1)
+          .map(([service, ids]) => [service, { id: ids[0], imageId: images.get(service) }]),
+      ),
       networkId,
     };
   }
@@ -165,27 +199,60 @@ export function createMqttLabPreparation(run, checks) {
     requireEvidence(!entered, "会话不得重复准备");
     entered = true;
     requireEvidence(isDeepStrictEqual(checks.preflight(), PREFLIGHT), "只读预检未通过");
-    const files = { [PUBLISHER]: secretPath(paths.publisher), [GATEWAY]: secretPath(paths.gateway) };
+    const files = {
+      [PUBLISHER]: secretPath(paths.publisher),
+      [GATEWAY]: secretPath(paths.gateway),
+    };
     requireEvidence(files[PUBLISHER] !== files[GATEWAY], "秘密文件不得相同");
     assertEmpty();
     for (const service of SERVICES) {
-      const target = service === "mqtt-broker" ? "broker" : service === "mqtt-publisher" ? "publisher" : service;
+      const target =
+        service === "mqtt-broker" ? "broker" : service === "mqtt-publisher" ? "publisher" : service;
       const value = inspect("image", PROJECT + "/" + target + ":local");
-      requireEvidence(typeof value.Id === "string" && IMAGE_ID.test(value.Id) &&
-        value.Os === "linux" && value.Architecture === "amd64", "本地镜像身份或平台无效");
+      requireEvidence(
+        typeof value.Id === "string" &&
+          IMAGE_ID.test(value.Id) &&
+          value.Os === "linux" &&
+          value.Architecture === "amd64",
+        "本地镜像身份或平台无效",
+      );
       images.set(service, value.Id);
     }
     envLease = createEnvLease(files);
-    const args = ["compose", "--project-name", project, "--env-file", envLease.path,
-      "--file", "deploy/docker/compose.mqtt-lab.yaml", "--profile", "mqtt-acl", "--profile", "mqtt-acquisition"];
-    checks.validateConfig(checked([...args, "config", "--format", "json", "--no-path-resolution", "--no-env-resolution"]), project, files);
+    const args = [
+      "compose",
+      "--project-name",
+      project,
+      "--env-file",
+      envLease.path,
+      "--file",
+      "deploy/docker/compose.mqtt-lab.yaml",
+      "--profile",
+      "mqtt-acl",
+      "--profile",
+      "mqtt-acquisition",
+    ];
+    checks.validateConfig(
+      checked([
+        ...args,
+        "config",
+        "--format",
+        "json",
+        "--no-path-resolution",
+        "--no-env-resolution",
+      ]),
+      project,
+      files,
+    );
     assertEmpty();
     createAttempted = true;
     checked([...args, "create", "--no-build", "--pull", "never", "--no-recreate"], 120000);
     createConfirmed = true;
     ledger = discover();
-    requireEvidence(Object.keys(ledger.containers).length === SERVICES.length && ledger.networkId,
-      "创建资源身份不完整");
+    requireEvidence(
+      Object.keys(ledger.containers).length === SERVICES.length && ledger.networkId,
+      "创建资源身份不完整",
+    );
     const preparation = Object.freeze({ project, ...ledger, paths: Object.freeze({ ...paths }) });
     return checks.verifyPrepared(preparation);
   }
@@ -199,24 +266,39 @@ export function createMqttLabPreparation(run, checks) {
           try {
             if (list("container", "id=" + entry.id).length === 0) continue;
             const value = inspect("container", entry.id);
-            requireEvidence(containerOwned(value, entry.id, service) && value.State?.Status === "created" &&
-              value.State.Running === false, "容器归属或停止状态未确认");
+            requireEvidence(
+              containerOwned(value, entry.id, service) &&
+                value.State?.Status === "created" &&
+                value.State.Running === false,
+              "容器归属或停止状态未确认",
+            );
             checked(["container", "rm", entry.id]);
             requireEvidence(list("container", "id=" + entry.id).length === 0, "容器移除未确认");
-          } catch { failed = true; }
+          } catch {
+            failed = true;
+          }
         }
         if (ledger.networkId && list("network", "id=" + ledger.networkId).length) {
           const value = inspect("network", ledger.networkId);
-          requireEvidence(networkOwned(value, ledger.networkId) &&
-            Object.keys(value.Containers ?? {}).length === 0, "网络归属或连接未确认");
+          requireEvidence(
+            networkOwned(value, ledger.networkId) &&
+              Object.keys(value.Containers ?? {}).length === 0,
+            "网络归属或连接未确认",
+          );
           checked(["network", "rm", ledger.networkId]);
           requireEvidence(list("network", "id=" + ledger.networkId).length === 0, "网络移除未确认");
         }
         assertEmpty();
-      } catch { failed = true; }
+      } catch {
+        failed = true;
+      }
     }
     if (envLease) {
-      try { envLease.release(); } catch { failed = true; }
+      try {
+        envLease.release();
+      } catch {
+        failed = true;
+      }
     }
     requireEvidence(!failed, "资源回收未确认");
     return Object.freeze({ ...EMPTY });
@@ -228,7 +310,8 @@ export function createMqttLabPreparation(run, checks) {
 /** 实际端口复用本机连接、严格 Compose 配置及运行时核验；当前不接入启动 CLI。 */
 export async function createLocalMqttLabPreparation() {
   const { createLocalDockerRunner } = await import("./docker-opcua-lab.mjs");
-  const { preflightMqttLab, validateMqttPreflightConfig } = await import("./docker-mqtt-lab-preflight.mjs");
+  const { preflightMqttLab, validateMqttPreflightConfig } =
+    await import("./docker-mqtt-lab-preflight.mjs");
   const { createMqttDockerRuntime } = await import("./docker-mqtt-lab-runtime.mjs");
   const { run } = createLocalDockerRunner();
   return createMqttLabPreparation(run, {

@@ -115,7 +115,11 @@ export function validateMqttPreflightConfig(output, project = PROJECT, secretFil
       true,
       "独立会话项目",
     );
-    requireEqual(Object.keys(object(secretFiles)).sort(), Object.keys(SECRET_FILES).sort(), "秘密文件集合");
+    requireEqual(
+      Object.keys(object(secretFiles)).sort(),
+      Object.keys(SECRET_FILES).sort(),
+      "秘密文件集合",
+    );
     requireEqual(
       Object.values(secretFiles).every((file) => typeof file === "string" && file.length > 0) &&
         secretFiles[PUBLISHER] !== secretFiles[GATEWAY],

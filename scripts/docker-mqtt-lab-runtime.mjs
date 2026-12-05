@@ -116,7 +116,10 @@ export function createMqttDockerRuntime(run, ownership) {
     } catch {
       throw new Error("MQTT Docker 对象检查失败");
     }
-    requireEvidence(Array.isArray(value) && value.length === 1 && value[0]?.Id === id, "对象身份不一致");
+    requireEvidence(
+      Array.isArray(value) && value.length === 1 && value[0]?.Id === id,
+      "对象身份不一致",
+    );
     return value[0];
   }
 
@@ -185,7 +188,7 @@ export function createMqttDockerRuntime(run, ownership) {
       broker
         ? isDeepStrictEqual(c.Entrypoint, REFUSAL) && empty(c.Cmd)
         : isDeepStrictEqual(c.Entrypoint, image.Config?.Entrypoint) &&
-          isDeepStrictEqual(c.Cmd, image.Config?.Cmd),
+            isDeepStrictEqual(c.Cmd, image.Config?.Cmd),
       "容器入口或命令未获准",
     );
     requireEvidence(
@@ -308,7 +311,10 @@ export function createMqttDockerRuntime(run, ownership) {
     requireEvidence(["running", "exited"].includes(value.State?.Status), "容器尚未启动");
     const code = checked(["container", "wait", value.Id], EXIT_TIMEOUT).trim();
     const evidence = exitEvidence(service);
-    requireEvidence(/^(?:0|[1-9][0-9]{0,2})$/u.test(code) && Number(code) === evidence.exitCode, "容器等待与退出证据不一致");
+    requireEvidence(
+      /^(?:0|[1-9][0-9]{0,2})$/u.test(code) && Number(code) === evidence.exitCode,
+      "容器等待与退出证据不一致",
+    );
     return evidence;
   }
 
