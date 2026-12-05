@@ -177,7 +177,11 @@ async function subscribe(client, guard, topic, allowDenial) {
             assertPacket(ack, "suback");
             const code = ack.granted?.length === 1 ? ack.granted[0] : null;
             if (
-              (code === 1 && !error && granted?.length === 1 && granted[0].topic === topic && granted[0].qos === 1) ||
+              (code === 1 &&
+                !error &&
+                granted?.length === 1 &&
+                granted[0].topic === topic &&
+                granted[0].qos === 1) ||
               (allowDenial && code === NOT_AUTHORIZED && error?.packet === ack)
             ) {
               resolve(code);
@@ -196,7 +200,14 @@ async function publish(client, guard, topic, payload, expected) {
   let invalid = false;
   const sent = (packet) => {
     if (packet?.cmd !== "publish") return;
-    if (messageId !== null || packet.topic !== topic || packet.qos !== 1 || packet.retain !== false || !Buffer.isBuffer(packet.payload) || !packet.payload.equals(payload)) {
+    if (
+      messageId !== null ||
+      packet.topic !== topic ||
+      packet.qos !== 1 ||
+      packet.retain !== false ||
+      !Buffer.isBuffer(packet.payload) ||
+      !packet.payload.equals(payload)
+    ) {
       invalid = true;
       return;
     }
@@ -204,7 +215,8 @@ async function publish(client, guard, topic, payload, expected) {
   };
   const received = (packet) => {
     if (packet?.cmd !== "puback") return;
-    if (acknowledgment !== null || messageId === null || packet.messageId !== messageId) invalid = true;
+    if (acknowledgment !== null || messageId === null || packet.messageId !== messageId)
+      invalid = true;
     else acknowledgment = packet;
   };
   client.on("packetsend", sent);
@@ -218,7 +230,12 @@ async function publish(client, guard, topic, payload, expected) {
               assertPacket(acknowledgment, "puback");
               const code = acknowledgment.reasonCode ?? 0;
               // MQTT.js 成功回调可能返回已移除的原 PUBLISH；协议确认以实际收到的 PUBACK 为准。
-              if (invalid || packet?.messageId !== messageId || code !== expected || (expected === 0 ? error : error?.code !== expected)) {
+              if (
+                invalid ||
+                packet?.messageId !== messageId ||
+                code !== expected ||
+                (expected === 0 ? error : error?.code !== expected)
+              ) {
                 reject(new Error("MQTT ACL 实验发布确认无效"));
               } else resolve(code);
             } catch {
@@ -235,13 +252,23 @@ async function publish(client, guard, topic, payload, expected) {
 
 /** 固定隔离实验角色验证；调用者须先完成镜像及网络启动准入。 */
 export async function runMqttLabAclProbe(createClient, publisherPassword, gatewayPassword) {
-  if (!validToken(publisherPassword) || !validToken(gatewayPassword) || publisherPassword === gatewayPassword) {
+  if (
+    !validToken(publisherPassword) ||
+    !validToken(gatewayPassword) ||
+    publisherPassword === gatewayPassword
+  ) {
     throw new TypeError("MQTT ACL 实验凭据无效");
   }
   const publisherIdentity = { username: "lab-publisher", password: publisherPassword };
   const gatewayIdentity = { username: "lab-gateway", password: gatewayPassword };
   const wrong = (gatewayPassword[0] === "A" ? "B" : "A") + gatewayPassword.slice(1);
-  const anonymous = await withClient(createClient, {}, true, () => false, (_, __, code) => code);
+  const anonymous = await withClient(
+    createClient,
+    {},
+    true,
+    () => false,
+    (_, __, code) => code,
+  );
   const wrongPassword = await withClient(
     createClient,
     { ...gatewayIdentity, password: wrong },
@@ -257,25 +284,75 @@ export async function runMqttLabAclProbe(createClient, publisherPassword, gatewa
     resolveReceived = resolve;
   });
   const observe = (topic, value, packet) => {
-    if (count !== 0 || topic !== MQTT_LAB_TOPIC || !Buffer.isBuffer(value) || !value.equals(payload) || packet?.qos !== 1 || packet.retain !== false) return false;
+    if (
+      count !== 0 ||
+      topic !== MQTT_LAB_TOPIC ||
+      !Buffer.isBuffer(value) ||
+      !value.equals(payload) ||
+      packet?.qos !== 1 ||
+      packet.retain !== false
+    )
+      return false;
     count += 1;
     resolveReceived(undefined);
     return true;
   };
-  const result = await withClient(createClient, gatewayIdentity, false, observe, async (gateway, guardGateway) => {
-    const gatewaySubscribe = await subscribe(gateway, guardGateway, MQTT_LAB_TOPIC, false);
-    return withClient(createClient, publisherIdentity, false, () => false, async (publisher, guardPublisher) => {
-      const publisherSubscribe = await subscribe(publisher, guardPublisher, MQTT_LAB_TOPIC, true);
-      const wildcardSubscribe = await subscribe(publisher, guardPublisher, WILDCARD, true);
-      const gatewayPublish = await publish(gateway, guardGateway, MQTT_LAB_TOPIC, deniedPayload, NOT_AUTHORIZED);
-      const publisherOtherTopic = await publish(publisher, guardPublisher, DENIED_TOPIC, deniedPayload, NOT_AUTHORIZED);
-      const authorizedPublish = await publish(publisher, guardPublisher, MQTT_LAB_TOPIC, payload, 0);
-      await guardPublisher(() => guardGateway(() => received));
-      // 必须在同次授权交付后继续观察；拒绝断线造成的假阴性。
-      await guardPublisher(() => guardGateway(() => delay(OBSERVATION_MS)));
-      return { gatewaySubscribe, publisherSubscribe, wildcardSubscribe, gatewayPublish, publisherOtherTopic, authorizedPublish };
-    });
-  });
+  const result = await withClient(
+    createClient,
+    gatewayIdentity,
+    false,
+    observe,
+    async (gateway, guardGateway) => {
+      const gatewaySubscribe = await subscribe(gateway, guardGateway, MQTT_LAB_TOPIC, false);
+      return withClient(
+        createClient,
+        publisherIdentity,
+        false,
+        () => false,
+        async (publisher, guardPublisher) => {
+          const publisherSubscribe = await subscribe(
+            publisher,
+            guardPublisher,
+            MQTT_LAB_TOPIC,
+            true,
+          );
+          const wildcardSubscribe = await subscribe(publisher, guardPublisher, WILDCARD, true);
+          const gatewayPublish = await publish(
+            gateway,
+            guardGateway,
+            MQTT_LAB_TOPIC,
+            deniedPayload,
+            NOT_AUTHORIZED,
+          );
+          const publisherOtherTopic = await publish(
+            publisher,
+            guardPublisher,
+            DENIED_TOPIC,
+            deniedPayload,
+            NOT_AUTHORIZED,
+          );
+          const authorizedPublish = await publish(
+            publisher,
+            guardPublisher,
+            MQTT_LAB_TOPIC,
+            payload,
+            0,
+          );
+          await guardPublisher(() => guardGateway(() => received));
+          // 必须在同次授权交付后继续观察；拒绝断线造成的假阴性。
+          await guardPublisher(() => guardGateway(() => delay(OBSERVATION_MS)));
+          return {
+            gatewaySubscribe,
+            publisherSubscribe,
+            wildcardSubscribe,
+            gatewayPublish,
+            publisherOtherTopic,
+            authorizedPublish,
+          };
+        },
+      );
+    },
+  );
   return Object.freeze({
     status: "PASS",
     anonymous,

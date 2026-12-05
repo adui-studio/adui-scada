@@ -6,8 +6,9 @@ const MAX_LOG_BYTES = 64 * 1024;
 const MAX_LINE_BYTES = 4096;
 const SESSION_ID = /^mqtt-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
 const FIXTURE_SESSION = "12345678-1234-4123-8123-123456789abc";
-const CYCLE = Array.from({ length: 6 }, (_, index) =>
-  createMqttLabFrame(FIXTURE_SESSION, index + 1).samples,
+const CYCLE = Array.from(
+  { length: 6 },
+  (_, index) => createMqttLabFrame(FIXTURE_SESSION, index + 1).samples,
 );
 const QUALITIES = ["BAD", "GOOD", "UNCERTAIN"];
 
@@ -157,9 +158,19 @@ export function validateMqttAclEvidence(output) {
   const summary = record.aclVerification;
   if (
     !hasFields(summary, [
-      "status", "anonymous", "wrongPassword", "gatewaySubscribe", "publisherSubscribe",
-      "wildcardSubscribe", "gatewayPublish", "publisherOtherTopic", "authorizedPublish",
-      "authorizedDeliveries", "unauthorizedDeliveries", "observationMs", "cleanup",
+      "status",
+      "anonymous",
+      "wrongPassword",
+      "gatewaySubscribe",
+      "publisherSubscribe",
+      "wildcardSubscribe",
+      "gatewayPublish",
+      "publisherOtherTopic",
+      "authorizedPublish",
+      "authorizedDeliveries",
+      "unauthorizedDeliveries",
+      "observationMs",
+      "cleanup",
     ]) ||
     summary.status !== "PASS" ||
     ![134, 135].includes(summary.anonymous) ||

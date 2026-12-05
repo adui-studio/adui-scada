@@ -29,7 +29,12 @@ function fixture(overrides = {}) {
       const allowed =
         (options.username === "lab-publisher" && options.password === publisherPassword) ||
         (options.username === "lab-gateway" && options.password === gatewayPassword);
-      const reason = allowed || overrides.acceptInvalid || (options.username === "lab-gateway" && overrides.acceptWrongPassword) ? 0 : 135;
+      const reason =
+        allowed ||
+        overrides.acceptInvalid ||
+        (options.username === "lab-gateway" && overrides.acceptWrongPassword)
+          ? 0
+          : 135;
       if (!allowed && overrides.noAuthAck) {
         client.emit("error", new Error("模拟连接失败"));
         return;
@@ -66,7 +71,9 @@ function fixture(overrides = {}) {
       if (allowed || !overrides.noPublishAck) client.emit("packetreceive", ack);
       callback(error, code === 0 ? sent : ack);
       if (allowed && !overrides.noDelivery) {
-        const receiver = clients.find((item) => item.connected && item.options.username === "lab-gateway");
+        const receiver = clients.find(
+          (item) => item.connected && item.options.username === "lab-gateway",
+        );
         receiver.emit("message", topic, payload, { qos: 1, retain: false });
         if (overrides.leak) client.emit("message", topic, payload, { qos: 1, retain: false });
         if (overrides.disconnect) {
@@ -85,7 +92,11 @@ function fixture(overrides = {}) {
     clients.push(client);
     return client;
   };
-  return { clients, calls, run: () => runMqttLabAclProbe(makeClient, publisherPassword, gatewayPassword) };
+  return {
+    clients,
+    calls,
+    run: () => runMqttLabAclProbe(makeClient, publisherPassword, gatewayPassword),
+  };
 }
 
 function assertClosed(clients) {
@@ -116,11 +127,14 @@ void test("MQTT ACL 探针取得拒绝码、授权交付及同次零越权交付
   });
   assert.equal(f.clients.length, 4);
   assert.equal(new Set(f.clients.map((client) => client.options.clientId)).size, 4);
-  assert.deepEqual(f.calls.filter(([kind]) => kind === "publish"), [
-    ["publish", "lab-gateway", MQTT_LAB_TOPIC],
-    ["publish", "lab-publisher", deniedTopic],
-    ["publish", "lab-publisher", MQTT_LAB_TOPIC],
-  ]);
+  assert.deepEqual(
+    f.calls.filter(([kind]) => kind === "publish"),
+    [
+      ["publish", "lab-gateway", MQTT_LAB_TOPIC],
+      ["publish", "lab-publisher", deniedTopic],
+      ["publish", "lab-publisher", MQTT_LAB_TOPIC],
+    ],
+  );
   assertClosed(f.clients);
 });
 
@@ -134,7 +148,11 @@ void test("MQTT ACL 探针允许明确拒绝订阅但仍要求授权正向交付
 });
 
 void test("MQTT ACL 探针拒绝匿名成功及缺少认证拒绝报文", async () => {
-  for (const options of [{ acceptInvalid: true }, { noAuthAck: true }, { acceptWrongPassword: true }]) {
+  for (const options of [
+    { acceptInvalid: true },
+    { noAuthAck: true },
+    { acceptWrongPassword: true },
+  ]) {
     const f = fixture(options);
     await assert.rejects(f.run(), /未取得所需协议证据/u);
     assert.equal(f.clients.length, options.acceptWrongPassword ? 2 : 1);
@@ -143,7 +161,11 @@ void test("MQTT ACL 探针拒绝匿名成功及缺少认证拒绝报文", async 
 });
 
 void test("MQTT ACL 探针拒绝成功的越权发布及无实际 PUBACK 的拒绝", async () => {
-  for (const options of [{ allowDeniedPublish: true }, { noPublishAck: true }, { mismatchedAck: true }]) {
+  for (const options of [
+    { allowDeniedPublish: true },
+    { noPublishAck: true },
+    { mismatchedAck: true },
+  ]) {
     const f = fixture(options);
     await assert.rejects(f.run(), /未取得所需协议证据/u);
     assertClosed(f.clients);
@@ -173,7 +195,11 @@ void test("MQTT ACL 探针在凭据无效时不得创建连接", async () => {
     created += 1;
     assert.fail("非法凭据不得建立连接");
   };
-  for (const [publisher, gateway] of [["", gatewayPassword], [publisherPassword, publisherPassword], [publisherPassword, gatewayPassword + "\n"]]) {
+  for (const [publisher, gateway] of [
+    ["", gatewayPassword],
+    [publisherPassword, publisherPassword],
+    [publisherPassword, gatewayPassword + "\n"],
+  ]) {
     await assert.rejects(runMqttLabAclProbe(factory, publisher, gateway), /凭据无效/u);
   }
   assert.equal(created, 0);

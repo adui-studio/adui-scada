@@ -40,7 +40,11 @@ function log(input, separator = "\n") {
 
 void test("MQTT 外部证据独立复算任意首相位和十八批七十二样本", () => {
   for (let start = 1; start <= 6; start += 1) {
-    const expected = { readCount: 18, sampleCount: 72, levelQualities: ["BAD", "GOOD", "UNCERTAIN"] };
+    const expected = {
+      readCount: 18,
+      sampleCount: 72,
+      levelQualities: ["BAD", "GOOD", "UNCERTAIN"],
+    };
     assert.deepEqual(validateMqttGatewayEvidence(log(records(start))), expected);
     assert.deepEqual(validateMqttGatewayEvidence(log(records(start), "\r\n")), expected);
   }
@@ -152,7 +156,10 @@ function aclRecord(patch = {}) {
 }
 
 void test("MQTT 外部 ACL 证据接受明确拒绝和非授权过滤器零交付", () => {
-  for (const patch of [{}, { anonymous: 134, wrongPassword: 135, publisherSubscribe: 135, wildcardSubscribe: 1 }]) {
+  for (const patch of [
+    {},
+    { anonymous: 134, wrongPassword: 135, publisherSubscribe: 135, wildcardSubscribe: 1 },
+  ]) {
     const record = aclRecord(patch);
     assert.deepEqual(validateMqttAclEvidence(log([record])), record.aclVerification);
     assert.deepEqual(validateMqttAclEvidence(log([record], "\r\n")), record.aclVerification);
@@ -161,11 +168,20 @@ void test("MQTT 外部 ACL 证据接受明确拒绝和非授权过滤器零交�
 
 void test("MQTT 外部 ACL 证据拒绝虚假成功、错误拒绝码或缺少正向交付", () => {
   for (const patch of [
-    { status: "FAILED" }, { anonymous: 0 }, { wrongPassword: 128 },
-    { gatewaySubscribe: 0 }, { publisherSubscribe: 128 }, { wildcardSubscribe: 0 },
-    { gatewayPublish: 0 }, { publisherOtherTopic: 0 }, { authorizedPublish: 16 },
-    { authorizedDeliveries: 0 }, { unauthorizedDeliveries: 1 }, { observationMs: 999 },
-    { cleanup: "TIMEOUT" }, { extra: true },
+    { status: "FAILED" },
+    { anonymous: 0 },
+    { wrongPassword: 128 },
+    { gatewaySubscribe: 0 },
+    { publisherSubscribe: 128 },
+    { wildcardSubscribe: 0 },
+    { gatewayPublish: 0 },
+    { publisherOtherTopic: 0 },
+    { authorizedPublish: 16 },
+    { authorizedDeliveries: 0 },
+    { unauthorizedDeliveries: 1 },
+    { observationMs: 999 },
+    { cleanup: "TIMEOUT" },
+    { extra: true },
   ]) {
     assert.throws(() => validateMqttAclEvidence(log([aclRecord(patch)])), /固定拒绝码/u);
   }
@@ -177,7 +193,13 @@ void test("MQTT 外部 ACL 证据拒绝额外记录、重复键、缺失字段�
   const incomplete = aclRecord();
   delete incomplete.aclVerification.cleanup;
   for (const input of [
-    log([record, record]), valid + "\n", valid.replace('"status":"PASS"', '"status":"PASS","status":"PASS"'),
-    log([incomplete]), log([{ ...record, transport: "MODBUS_TCP" }]), "中".repeat(1500), null,
-  ]) assert.throws(() => validateMqttAclEvidence(input), /证据/u);
+    log([record, record]),
+    valid + "\n",
+    valid.replace('"status":"PASS"', '"status":"PASS","status":"PASS"'),
+    log([incomplete]),
+    log([{ ...record, transport: "MODBUS_TCP" }]),
+    "中".repeat(1500),
+    null,
+  ])
+    assert.throws(() => validateMqttAclEvidence(input), /证据/u);
 });
