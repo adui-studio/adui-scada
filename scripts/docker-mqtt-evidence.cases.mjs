@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createMqttLabFrame } from "../apps/mqtt-simulator/src/fixture.mjs";
-import { validateMqttGatewayEvidence } from "./docker-mqtt-evidence.mjs";
+import { validateMqttAclEvidence, validateMqttGatewayEvidence } from "./docker-mqtt-evidence.mjs";
 
 const id = "12345678-1234-4123-8123-123456789abc";
 const envelope = { mode: "SIMULATION", transport: "MQTT" };
@@ -127,4 +127,57 @@ void test("MQTT 外部证据拒绝超限、畸形 JSON、重复键及非紧凑�
   ]) {
     assert.throws(() => validateMqttGatewayEvidence(valid.replace(line, invalid)), /采集证据/u);
   }
+});
+
+function aclRecord(patch = {}) {
+  return {
+    ...envelope,
+    aclVerification: {
+      status: "PASS",
+      anonymous: 135,
+      wrongPassword: 134,
+      gatewaySubscribe: 1,
+      publisherSubscribe: 1,
+      wildcardSubscribe: 135,
+      gatewayPublish: 135,
+      publisherOtherTopic: 135,
+      authorizedPublish: 0,
+      authorizedDeliveries: 1,
+      unauthorizedDeliveries: 0,
+      observationMs: 1000,
+      cleanup: "CLOSED",
+      ...patch,
+    },
+  };
+}
+
+void test("MQTT 外部 ACL 证据接受明确拒绝和非授权过滤器零交付", () => {
+  for (const patch of [{}, { anonymous: 134, wrongPassword: 135, publisherSubscribe: 135, wildcardSubscribe: 1 }]) {
+    const record = aclRecord(patch);
+    assert.deepEqual(validateMqttAclEvidence(log([record])), record.aclVerification);
+    assert.deepEqual(validateMqttAclEvidence(log([record], "\r\n")), record.aclVerification);
+  }
+});
+
+void test("MQTT 外部 ACL 证据拒绝虚假成功、错误拒绝码或缺少正向交付", () => {
+  for (const patch of [
+    { status: "FAILED" }, { anonymous: 0 }, { wrongPassword: 128 },
+    { gatewaySubscribe: 0 }, { publisherSubscribe: 128 }, { wildcardSubscribe: 0 },
+    { gatewayPublish: 0 }, { publisherOtherTopic: 0 }, { authorizedPublish: 16 },
+    { authorizedDeliveries: 0 }, { unauthorizedDeliveries: 1 }, { observationMs: 999 },
+    { cleanup: "TIMEOUT" }, { extra: true },
+  ]) {
+    assert.throws(() => validateMqttAclEvidence(log([aclRecord(patch)])), /固定拒绝码/u);
+  }
+});
+
+void test("MQTT 外部 ACL 证据拒绝额外记录、重复键、缺失字段与超限", () => {
+  const record = aclRecord();
+  const valid = log([record]);
+  const incomplete = aclRecord();
+  delete incomplete.aclVerification.cleanup;
+  for (const input of [
+    log([record, record]), valid + "\n", valid.replace('"status":"PASS"', '"status":"PASS","status":"PASS"'),
+    log([incomplete]), log([{ ...record, transport: "MODBUS_TCP" }]), "中".repeat(1500), null,
+  ]) assert.throws(() => validateMqttAclEvidence(input), /证据/u);
 });

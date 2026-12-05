@@ -2438,3 +2438,13 @@ A9-06b1 已由维护者 Windows 复验关闭：模拟帧 4/4、发布生命周�
 - `apps/mqtt-simulator/test/acl-probe.cases.mjs`：7 项 SDK 替身与 Socket 对象生命周期测试，`test:mqtt:acl:probe` 纳入 ready。
 
 不新增真实 Broker 自动启动入口，不开放生产 Gateway Publish，真实协议、容器及 ACL 尚待独立验收。
+
+### A9-06d2b · MQTT 实验编排及 ACL SDK 入口
+
+- `deploy/docker/Dockerfile.mqtt-lab`：固定工具链、独立 publisher/acl-probe/gateway 镜像目标。
+- `deploy/docker/compose.mqtt-lab.yaml`、`deploy/docker/mqtt-lab.env`：独立 internal 网络、角色秘密文件、两阶段 profile、未获准 Broker 固定拒绝入口，无默认启动。
+- `apps/mqtt-simulator/src/acl-probe-main.mjs`：真实 MQTT.js SDK 固定入口，单条脱敏 ACL 证据输出。
+- `scripts/docker-mqtt-evidence.mjs` 及对应测试：增加独立 ACL 汇总验证，累计 9 项。
+- `scripts/docker-mqtt-lab-config.cases.mjs`：6 项编排静态测试，test:mqtt:docker:config 纳入 ready。
+
+受控本机 Runner、实际 Compose/inspect、秘密回收和真实 Broker 验收仍待后续。

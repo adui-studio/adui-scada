@@ -180,6 +180,15 @@ assert.ok(
   "完整质量链必须包含 MQTT ACL 探针替身测试",
 );
 assert.equal(
+  scripts["test:mqtt:docker:config"],
+  "node --test scripts/docker-mqtt-lab-config.cases.mjs",
+  "MQTT 隔离编排测试入口不正确",
+);
+assert.ok(
+  scripts.ready?.includes("pnpm run test:mqtt:docker:config &&"),
+  "完整质量链必须包含 MQTT 隔离编排静态测试",
+);
+assert.equal(
   scripts["docker:mqtt:image:review"],
   "node scripts/docker-mqtt-image-review.mjs",
   "MQTT 镜像真实审核入口不正确",

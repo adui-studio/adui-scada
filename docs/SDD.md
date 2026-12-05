@@ -1803,3 +1803,11 @@ A9-06c2 新增 MqttLabReceiveDriver，实现共享 ReadonlyGatewayDriver 生命�
 独立 ACL 探针仅由受控工厂和两角色独立实验口令装配，固定 docker 端点，拒绝代理和自动重连。匿名/错误口令以 CONNACK 134/135 为拒绝证据，授权连接核对 maximumQoS=1 与 retainAvailable=false。订阅授权 Topic 需 QoS 1；发布端固定 Topic 和通配过滤器接受 SUBACK 1 或明确拒绝 135，但必须在同次真实授权交付后保持连接并继续观察 1000ms，未授权接收为零。越权发布需与实际 PUBLISH 对应的 PUBACK 135，授权发布需 PUBACK 0 与唯一帧实际交付，不能以超时、SDK 回调或 SUBACK 替代权限证据。各操作及关闭设 3000ms 门限，关闭等待 SDK 与 Socket 双确认，任何异常不报告 PASS。
 
 探针未接入生产 Driver 或真实网络启动入口。能力声明仅为协商证据，retained/QoS 2 实际拒绝、隔离容器、启动准入及外部真实日志验收待后续。
+
+### A9-06d2b · MQTT 实验隔离编排及 ACL 证据
+
+A9-06d2b 新增 `deploy/docker/Dockerfile.mqtt-lab`，复用仓库现有固定 Node 24.18.0 build/runtime 索引与 pnpm 12.23.0，生产过滤、冻结安装、忽略安装脚本；独立 publisher、acl-probe、gateway 镜像目标，Gateway 目标不复制模拟器源码，不改依赖及锁文件。新增 `compose.mqtt-lab.yaml` 与无口令 `mqtt-lab.env`：固定项目、Linux AMD64、单 internal bridge、无宿主端口/任意卷/Docker Socket/宿主网络/生产环境配置，所有服务仅 profile 显式选择。Broker 与 ACL 探针属于 mqtt-acl 阶段；Broker、发布端、Gateway 属于 mqtt-acquisition 阶段，未来受控 Runner 必须先确认 Broker 就绪、完成 ACL 及退出证据，再开始持续采集，不能同时运行探针与采集。Broker UID/GID 1883，其余 1000，read_only、全部 capability drop、no-new-privileges、init、no restart、固定 pids/CPU/内存/停止预算、noexec/nosuid/nodev tmpfs；Broker /mosquitto/data 与 /mosquitto/log 额外 tmpfs 覆盖基础镜像 VOLUME。两份秘密文件路径由未来受控 Runner 单独提供，Compose 不接收口令环境变量；发布端仅挂发布秘密，Gateway 仅挂网关秘密，Broker 和单次探针需要两份。不得将 Compose file secrets 的 UID/GID/mode 语义推断为 Windows 实际可读性或隔离证据，待运行时 inspect 与权限复核。当前 22 项镜像风险无单次启动批准，候选 Compose 显式覆盖 Broker 入口为中文拒绝并退出 1；不提供 up/run 命令、不创建口令或资源，不修改原镜像 Dockerfile/扫描退出码。后续只能在独立风险准入后变更此入口，不能把 profile 或任意环境变量视为批准。
+
+新增 `apps/mqtt-simulator/src/acl-probe-main.mjs`：加载固定 MQTT.js 命名 connect，仅接受零额外参数与两份固定 secret 文件，通过已有探针执行独立 ACL 验证，成功仅输出单条 SIMULATION/MQTT/aclVerification 紧凑 JSON，失败固定中文且退出非零，不回显第三方异常或口令。扩展 `scripts/docker-mqtt-evidence.mjs` 的 validateMqttAclEvidence，严格校验单条、4KiB 总量、紧凑 JSON/重复键、外层和 13 个固定字段、匿名和错口令 134/135、Gateway SUBACK 1、发布端精确和通配订阅 1/135、两个越权 PUBACK 135、授权 PUBACK 0、1 次授权/0 次越权交付、1000ms 观察、CLOSED；只验证探针证据，不代替网络或运行时隔离实测。
+
+真实网络及运行时资源尚未验证，不能凭静态配置宣告通过。

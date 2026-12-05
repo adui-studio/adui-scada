@@ -6365,3 +6365,24 @@ if ($LASTEXITCODE -ne 0) { throw "MQTT 外部证据与 ACL 探针增量验收失
 ```
 
 核对 6/6、7/7，Vite+ 零警告、零错误。探针仅在测试内注入 SDK 替身，不加载真实 mqtt 依赖，不启动实验镜像，不重复安装依赖或扫描镜像。真实 ACL 与 Docker 隔离运行入口待后续独立验收，既有启动门禁保持不变。
+
+### A9-06d2b · MQTT 隔离编排累计增量验收
+
+A9-06d2a 已提交 80182df0，Windows 尚待验收；本批与其累计复验，不启动实验镜像。
+
+```powershell
+git pull --ff-only
+if ($LASTEXITCODE -ne 0) { throw "同步 MQTT 隔离编排候选失败" }
+pnpm run test:mqtt:logs &&
+pnpm run test:mqtt:acl:probe &&
+pnpm run test:mqtt:docker:config &&
+pnpm run config:check &&
+pnpm run messages:check &&
+vp check --fix &&
+pnpm run docs:check &&
+git diff --check
+if ($LASTEXITCODE -ne 0) { throw "MQTT 隔离编排增量验收失败" }
+git status --short
+```
+
+核对外部日志与 ACL 汇总 9/9、ACL 替身 7/7、编排静态 6/6，Vite+ 零警告零错误。无需重复安装依赖、生成锁文件或扫描 Broker。当前 Compose 固定拒绝 Broker 启动，不执行 docker compose up、真实 ACL 入口或任意启动覆盖；下一阶段受控 Runner 与真实运行证据独立验收。

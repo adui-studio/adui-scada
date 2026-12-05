@@ -139,3 +139,43 @@ export function validateMqttGatewayEvidence(output) {
     levelQualities: Object.freeze(levelQualities),
   });
 }
+
+/** 核对独立 ACL 探针末尾证据；不能代替真实 Broker 网络及容器检查。 */
+export function validateMqttAclEvidence(output) {
+  if (typeof output !== "string" || Buffer.byteLength(output) > MAX_LINE_BYTES) {
+    throw new TypeError("MQTT ACL 证据文本无效或超过字节上限");
+  }
+  const line = output.replace(/\r?\n$/u, "");
+  const record = parseLine(line);
+  if (
+    !hasFields(record, ["mode", "transport", "aclVerification"]) ||
+    record.mode !== "SIMULATION" ||
+    record.transport !== "MQTT"
+  ) {
+    throw new Error("MQTT ACL 证据外层无效");
+  }
+  const summary = record.aclVerification;
+  if (
+    !hasFields(summary, [
+      "status", "anonymous", "wrongPassword", "gatewaySubscribe", "publisherSubscribe",
+      "wildcardSubscribe", "gatewayPublish", "publisherOtherTopic", "authorizedPublish",
+      "authorizedDeliveries", "unauthorizedDeliveries", "observationMs", "cleanup",
+    ]) ||
+    summary.status !== "PASS" ||
+    ![134, 135].includes(summary.anonymous) ||
+    ![134, 135].includes(summary.wrongPassword) ||
+    summary.gatewaySubscribe !== 1 ||
+    ![1, 135].includes(summary.publisherSubscribe) ||
+    ![1, 135].includes(summary.wildcardSubscribe) ||
+    summary.gatewayPublish !== 135 ||
+    summary.publisherOtherTopic !== 135 ||
+    summary.authorizedPublish !== 0 ||
+    summary.authorizedDeliveries !== 1 ||
+    summary.unauthorizedDeliveries !== 0 ||
+    summary.observationMs !== 1000 ||
+    summary.cleanup !== "CLOSED"
+  ) {
+    throw new Error("MQTT ACL 证据与固定拒绝码、授权交付或关闭要求不一致");
+  }
+  return Object.freeze({ ...summary });
+}

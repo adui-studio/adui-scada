@@ -213,3 +213,9 @@ A9-06d1 新增固定 MQTT Tag 目录、18 批/72 样本逐批证据门禁和独�
 维护者 Windows 从 f3df7c7e 快进后通过采集证据 8/8、接收帧 9/9、正式 Gateway 类型、Vite+ 501 个受检文件零警告错误、中文文案 533 文件、109 份 Markdown、共享配置及 Git 差异检查；纯格式提交 6db17659 已推送。A9-06d1 增量门禁通过。
 
 A9-06d2a 增加独立 Gateway 日志逐批复核和固定 MQTT 实验 ACL 探针候选，分别新增 6 项及 7 项无网络测试，局部 13/13 通过。按固定上游 SDK 契约关联实际 PUBLISH/PUBACK，而非仅信任发布回调或 SUBACK；E-218 记录本地候选阶段纠正。探针尚未接入真实 SDK 启动入口或 Docker 运行编排；真实 retained/QoS 2 拒绝及 ACL/隔离验收待后续。参见 [ADR-0079](docs/adr/0079-mqtt-readonly-adapter-poc.md) 和 [验收](docs/VALIDATION.md)。不修改锁文件、现有 22 项实验镜像风险或启动门禁，不重复扫描，不启动 Broker；PR #272 维持 Draft、Assignee adui-dev。
+
+### 2026-12-05 · A9-06d2a 远端恢复与 A9-06d2b 候选
+
+上一轮对话中断后核对远端：A9-06d2a 提交 `80182df011601983c0ebcec53f3f1770c7ad0075` 已位于 PR #272，父提交 `6db1765920b6df84afda5fe55bcee5995c34ef72`，15 文件、847 行新增/1 行删除；PR 描述已更新、Assignee adui-dev、Draft，未合并。无需恢复或重复提交；维护者尚未提供该批正式 Windows 验收，保持候选状态。
+
+A9-06d2b 新增固定客户端镜像、独立 ACL/采集 profile、仅固定秘密文件的真实 SDK 探针入口及外部 ACL 证据复核。当前 Compose 固定拒绝 Broker 启动，不提供启动命令；22 项风险登记与生产准入不变。累计 22 项无网络局部回归通过，真实 Docker/ACL 未验收。详见 [ADR-0079](docs/adr/0079-mqtt-readonly-adapter-poc.md)、[验收](docs/VALIDATION.md)。

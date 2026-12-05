@@ -1,0 +1,123 @@
+# 非生产隔离编排候选。当前 Broker 固定拒绝启动，待独立风险准入及运行器。
+name: adui-scada-mqtt-lab
+
+services:
+  mqtt-broker:
+    profiles: ["mqtt-acl", "mqtt-acquisition"]
+    image: adui-scada-mqtt-lab/broker:local
+    platform: linux/amd64
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile.mqtt-broker-lab
+    # 当前 22 项风险尚未获得单次隔离运行授权，不能通过 Compose 直接启动 Broker。
+    entrypoint:
+      - /bin/sh
+      - -c
+      - "printf '%s\\n' 'MQTT 实验尚未取得启动准入。' >&2; exit 1"
+    user: "1883:1883"
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=16m,mode=1777
+      - /mosquitto/data:rw,noexec,nosuid,nodev,size=16m,mode=0700,uid=1883,gid=1883
+      - /mosquitto/log:rw,noexec,nosuid,nodev,size=16m,mode=0700,uid=1883,gid=1883
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 64
+    mem_limit: 128m
+    cpus: "0.5"
+    init: true
+    restart: "no"
+    stop_grace_period: 10s
+    secrets:
+      - scada_mqtt_publisher_password
+      - scada_mqtt_gateway_password
+    networks:
+      - mqtt-lab
+
+  acl-probe:
+    profiles: ["mqtt-acl"]
+    image: adui-scada-mqtt-lab/acl-probe:local
+    platform: linux/amd64
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile.mqtt-lab
+      target: acl-probe
+    user: "1000:1000"
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=64m,mode=1777
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 128
+    mem_limit: 512m
+    cpus: "1.0"
+    init: true
+    restart: "no"
+    stop_grace_period: 10s
+    secrets:
+      - scada_mqtt_publisher_password
+      - scada_mqtt_gateway_password
+    networks:
+      - mqtt-lab
+
+  mqtt-publisher:
+    profiles: ["mqtt-acquisition"]
+    image: adui-scada-mqtt-lab/publisher:local
+    platform: linux/amd64
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile.mqtt-lab
+      target: publisher
+    user: "1000:1000"
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=64m,mode=1777
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 128
+    mem_limit: 512m
+    cpus: "1.0"
+    init: true
+    restart: "no"
+    stop_grace_period: 10s
+    secrets:
+      - scada_mqtt_publisher_password
+    networks:
+      - mqtt-lab
+
+  gateway:
+    profiles: ["mqtt-acquisition"]
+    image: adui-scada-mqtt-lab/gateway:local
+    platform: linux/amd64
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile.mqtt-lab
+      target: gateway
+    user: "1000:1000"
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=64m,mode=1777
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 128
+    mem_limit: 512m
+    cpus: "1.0"
+    init: true
+    restart: "no"
+    stop_grace_period: 10s
+    secrets:
+      - scada_mqtt_gateway_password
+    networks:
+      - mqtt-lab
+
+networks:
+  mqtt-lab:
+    driver: bridge
+    internal: true
+
+# 仅允许后续受控 Runner 提供独立临时文件路径，不传递口令环境变量。
+secrets:
+  scada_mqtt_publisher_password:
+    file: ${SCADA_MQTT_LAB_PUBLISHER_SECRET_FILE:?缺少独立发布端实验秘密文件}
+  scada_mqtt_gateway_password:
+    file: ${SCADA_MQTT_LAB_GATEWAY_SECRET_FILE:?缺少独立网关实验秘密文件}
