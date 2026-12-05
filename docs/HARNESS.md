@@ -6193,3 +6193,48 @@ if ($LASTEXITCODE -ne 0) { throw "Git 差异检查失败" }
 ```
 
 预期两项真实归档测试通过、tar 仅解析 8.1.2、生产及全量审计均无已知漏洞；以上均需真实日志确认。当前只完成固定 Git 源码补丁行锚点及重建一致性检查，未用实际 npm 包、pnpm 12.23.0 或 Vite+ 复验。认证 S3 分支、原生二进制加载与 Docker 过滤安装仍待专项确认。E-216 不提前关闭，PR #270 保持 Draft，不修改 main 或生产安全边界。
+
+### A9-06b1 · MQTT 模拟帧与 Broker 静态候选
+
+A9-06a 已按维护者 Windows 实测关闭 E-216。当前不需要重复重生锁文件或完整归档审计；本批未修改依赖。切换至本批分支后执行：
+
+```powershell
+pnpm run test:mqtt:fixture
+if ($LASTEXITCODE -ne 0) { throw "MQTT 模拟帧专项失败" }
+pnpm run config:check
+if ($LASTEXITCODE -ne 0) { throw "共享配置检查失败" }
+pnpm run messages:check
+if ($LASTEXITCODE -ne 0) { throw "中文文案检查失败" }
+vp check --fix
+if ($LASTEXITCODE -ne 0) { throw "Vite+ 检查失败" }
+pnpm run docs:check
+if ($LASTEXITCODE -ne 0) { throw "文档检查失败" }
+git diff --check
+if ($LASTEXITCODE -ne 0) { throw "Git 差异检查失败" }
+```
+
+协作容器 Node 22.16.0 中，按 Git Blob SHA 逐一核对候选文件后，执行 `node --test apps/mqtt-simulator/test/fixture.cases.mjs`，4/4 通过（18 帧/72 样本、质量/类型/空源时间、非法输入及固定连接配置、Broker 静态权限与 tmpfs 约束）。发布端与入口 `node --check`、Broker 启动脚本 `sh -n` 均通过。容器无固定 pnpm、Vite+、Docker；未实际加载 MQTT.js 或启动 Broker。
+
+下一批先审阅固定镜像目标平台漏洞与许可，完成临时凭据生成、internal 网络、只读根文件系统、三个 tmpfs、无宿主端口及真实 ACL 负向用例；未取得证据前不得启动默认开发服务或对外暴露 Broker。本批为 A9-06b1 候选，不是 MQTT 真实协议验收。Broker 镜像安全扫描/风险处置、实际启动、MQTT 5 发布订阅、ACL 拒绝和三容器编排均未执行；不接入生产，不修改 main、不连接真实设备、不开放设备写入或可信上行。
+
+### A9-06b1 · E-217 发布端生命周期增量复验
+
+根目录新增 `pnpm run test:mqtt:publisher`，并入 ready 和共享配置门禁。测试使用事件及 Promise 替身执行实际会话实现，覆盖连接期间取消、发布期间取消、断开、发布失败、关闭失败、双重与三重故障、关闭挂起的 3000ms 门限，检查关闭调用和本会话监听清理。协作容器 Node 22.16.0 实测 8/8，尚未运行正式 Vite+ 或真实 MQTT。
+
+在已切换的 `feat/a9-mqtt-broker-publisher` 分支执行以下增量复验，不重生锁文件：
+
+```powershell
+git pull --ff-only
+if ($LASTEXITCODE -ne 0) { throw "同步 E-217 修复失败" }
+pnpm run test:mqtt:fixture &&
+pnpm run test:mqtt:publisher &&
+pnpm run config:check &&
+pnpm run messages:check &&
+vp check --fix &&
+pnpm run docs:check &&
+git diff --check
+if ($LASTEXITCODE -ne 0) { throw "MQTT 生命周期增量验收失败" }
+git status --short
+```
+
+必须同时核对 Vite+ 输出零警告、零错误（非仅退出码），模拟帧 4/4、生命周期 8/8，方可按明确授权关闭 E-217。

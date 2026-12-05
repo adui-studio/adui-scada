@@ -60,3 +60,15 @@ E-216 保持开放；两项覆盖仅为候选，未执行修复后实际安装�
 依据：[tar 8.1.2](https://github.com/isaacs/node-tar/releases/tag/v8.1.2)、[迁移文档](https://github.com/isaacs/node-tar/blob/v8.1.2/README.md#migration-from-version-7)、[node-pre-gyp 2.0.3 安装源码](https://github.com/mapbox/node-pre-gyp/blob/v2.0.3/lib/install.js)、[打包源码](https://github.com/mapbox/node-pre-gyp/blob/v2.0.3/lib/package.js)、[pnpm 补丁规范](https://pnpm.io/cli/patch)。
 
 当前补丁基于固定上游 Git Blob 51839cc88eb07eaf57b484f52032f65abe0a50f9 / 5a8a759affc327d8aa3db9bdbe2a19b004e14939 的精确行锚点生成，6 个修改块重建一致；协作容器无法解析 npm Registry 且无固定 pnpm，不声称已应用实际 npm 包补丁、完成真实归档、审计或 Vite+。保留维护者正式锁文件，由 pnpm 12.23.0 重新生成；新版本和补丁必须共同通过实际安装。S3 认证分支及真实原生二进制加载未实测。E-216 待完整安全复验，PR #270 Draft、Assignee adui-dev，暂不进入 A9-06b，不合并、不修改 main、不连接真实设备、不开放设备写入或生产可信上行。
+
+## 2026-12-05 · A9-06a 验收关闭与 A9-06b1 发布链候选
+
+维护者 Windows 正式复验：pnpm 12.23.0 锁文件生成和冻结安装、供应链检查通过，tar 仅 8.1.2，真实归档 2/2（1119.3938ms），生产与全量审计均无已知漏洞；17 个清单、58 项 Catalog、11 个 TSConfig 消费端、513 个中文文案检查文件、Prisma 离线契约生成（未访问数据库、存储指纹不变）、CLI 4/4、Vite+ 482 个受检文件零警告错误、NestJS 构建、107 份 Markdown 和 Git 差异检查通过。验收 HEAD 70e74dfb；维护者授权后 PR #270 Squash 合入多协议开发分支 282aa65f，文件树一致。E-216 在上述证据范围内关闭；S3 认证、真实原生二进制加载、Docker 过滤安装仍未实测。
+
+Broker 候选固定 `eclipse-mosquitto:2.1.4-alpine@sha256:fa12172a051310efe5bcb7a6a11b77bd5faacb82cbacd7742aa758bf024fd8e4`，采用官方密码与 ACL 文件插件、UID/GID 1883。固定两个实验角色 `lab-publisher`（只写固定遥测 Topic）和 `lab-gateway`（只读固定遥测 Topic）；口令由后续实验 Runner 生成独立的 32 字节随机值、以 43 字节 base64url 无换行形式通过固定只读 secret 文件传入。启动前强制 /tmp、/mosquitto/data、/mosquitto/log 为 tmpfs，拒绝持久化和匿名回退；不能使用裸 docker run 默认卷启动。镜像页面已有漏洞风险提示，尚未对固定摘要目标平台执行本地扫描与处置，禁止将 npm audit 结果推断为镜像安全。参考[官方镜像](https://hub.docker.com/_/eclipse-mosquitto)、[官方 ACL 插件](https://mosquitto.org/documentation/plugins/acl-file/)、[官方密码插件](https://mosquitto.org/documentation/plugins/password-file/)。
+
+协议候选固定 Topic `adui/lab/mqtt/telemetry/v1`、JSON version 1、规范 UUID v4 发布会话 ID、正安全整数 sequence、四项 samples；每项 tagId/value/quality/sourceTimestamp，sourceTimestamp 恒 null。固定布尔运行/报警与数值液位/压力，六步液位质量 GOOD、GOOD、UNCERTAIN、BAD、GOOD、GOOD；BAD 为 null。载荷最大 2048 字节，MQTT 5 QoS 1 非 retained，同一会话串行确认后等待 1000ms，连接/发布/关闭各 3 秒门限，取消或失败关闭，不自动重连、重订阅、补发或排队。后续 Driver 仍需独立证明拒绝写入、重复/乱序/缺口处理、会话切换及资源回收。
+
+协作容器 Node 22.16.0 中，按 Git Blob SHA 逐一核对候选文件后，执行 `node --test apps/mqtt-simulator/test/fixture.cases.mjs`，4/4 通过（18 帧/72 样本、质量/类型/空源时间、非法输入及固定连接配置、Broker 静态权限与 tmpfs 约束）。发布端与入口 `node --check`、Broker 启动脚本 `sh -n` 均通过。容器无固定 pnpm、Vite+、Docker；未实际加载 MQTT.js 或启动 Broker。
+
+本批为 A9-06b1 候选，不是 MQTT 真实协议验收。Broker 镜像安全扫描/风险处置、实际启动、MQTT 5 发布订阅、ACL 拒绝和三容器编排均未执行；不接入生产，不修改 main、不连接真实设备、不开放设备写入或可信上行。 ADR 保持 Proposed。

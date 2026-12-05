@@ -2370,3 +2370,18 @@ A9-04 候选不新增 Core、Runtime、NestJS 或数据库接口；Windows 和 D
 ## 2026-12-05 · A9-06a MQTT 候选入口
 
 A9-05 本机 Modbus 验收通过。新增 [ADR-0079](adr/0079-mqtt-readonly-adapter-poc.md)，根 Catalog、apps/gateway/package.json 与 apps/mqtt-simulator/package.json 声明 mqtt@5.17.0；发布端工作区仅有 Manifest，尚无运行入口。正式锁文件与安装待完成。
+
+## 2026-12-05 · A9-06b1 MQTT 独立模拟发布与 Broker 候选
+
+- `apps/mqtt-simulator/src/fixture.mjs`：固定 Topic、六步完整遥测帧、实验连接配置。
+- `apps/mqtt-simulator/src/publisher.mjs`、`publisher-main.mjs`：独立 MQTT 5 串行 QoS 1 发布生命周期及固定 secret 入口。
+- `deploy/docker/Dockerfile.mqtt-broker-lab`、`deploy/docker/mqtt-broker/`：固定摘要、非 root、密码插件、ACL、资源门限、tmpfs 启动约束。
+- `apps/mqtt-simulator/test/fixture.cases.mjs`：四项无网络模拟与静态配置测试；根 `test:mqtt:fixture` 并入 ready 与共享配置检查。
+
+本批为 A9-06b1 候选，不是 MQTT 真实协议验收。Broker 镜像安全扫描/风险处置、实际启动、MQTT 5 发布订阅、ACL 拒绝和三容器编排均未执行；不接入生产，不修改 main、不连接真实设备、不开放设备写入或可信上行。
+
+### A9-06b1 · E-217 生命周期修正
+
+- `apps/mqtt-simulator/src/publisher.mjs`：固定实验连接装配与会话委托，原公开入口保持不变。
+- `apps/mqtt-simulator/src/publisher-session.mjs`：串行发布、有界关闭、异常汇总及监听清理的内部实现。
+- `apps/mqtt-simulator/test/publisher.cases.mjs`：八项事件与 Promise 替身生命周期回归；根 `test:mqtt:publisher` 接入 ready 和共享配置检查。
