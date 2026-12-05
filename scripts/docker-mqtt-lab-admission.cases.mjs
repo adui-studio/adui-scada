@@ -12,8 +12,7 @@ import {
 } from "./docker-mqtt-image-review.mjs";
 
 const LOCAL_IMAGE = "adui-scada-mqtt-lab/broker:local";
-const IMAGE_ID =
-  "sha256:f1aaf11dabef92f8719302e4fedfff6eb85a497ef98740638f87ddf9e2323b42";
+const IMAGE_ID = "sha256:f1aaf11dabef92f8719302e4fedfff6eb85a497ef98740638f87ddf9e2323b42";
 const LAYER_ID = "sha256:" + "b".repeat(64);
 
 function fixture(
