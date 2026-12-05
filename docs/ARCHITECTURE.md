@@ -119,6 +119,7 @@ V0.1 不建立工业网络连接；模拟服务不可暴露到公网。演示的
 - [ADR-0076：Docker 隔离工业协议模拟实验环境](adr/0076-docker-protocol-simulator-lab.md) — Proposed
 - [ADR-0077：框架无关的多协议只读网关适配架构](adr/0077-multiprotocol-gateway-adapter-architecture.md) — Proposed
 - [ADR-0078：Modbus TCP 只读适配器 PoC](adr/0078-modbus-tcp-readonly-adapter-poc.md) — Proposed
+- [ADR-0079：MQTT 只读订阅适配器 PoC](adr/0079-mqtt-readonly-adapter-poc.md) — Proposed
 
 重大架构变更应新增 ADR，保留历史决策。
 
@@ -667,3 +668,7 @@ Driver 仅顺序读取 FC01–FC04，校验位响应填充、寄存器数量、U
 Docker 使用独立 internal 网络、两个非 root 容器、只读根文件系统、临时 /tmp、无宿主机端口/卷/Docker Socket。Runner 复用 OPC UA 实验的本机 Docker Desktop 连接白名单，先核验 18 批/72 样本、质量覆盖和 sourceTimestamp=null，再清理容器及网络；失败保留现场。
 
 当前为代码候选，Windows 冻结安装、真实本机 TCP、Gateway/Vite+、中文/文档及 Docker internal 实测均待维护者执行。ADR-0078 保持 Proposed；不接入 NestJS、数据库、Runtime 或可信上行，不连接真实 PLC/DCS，不开放设备写入。
+
+## 2026-12-05 · MQTT 候选架构
+
+A9-05 已完成 Modbus 本机非生产验收。MQTT 候选保持独立 Broker、发布端、Gateway，固定 Topic ACL、有限缓冲与共享 Runner/Host，Core、双端及生产安全边界不变。A9-06a 按 ADR-0079 声明固定 mqtt@5.17.0 候选；新增独立模拟发布端 Manifest，正式锁文件、冻结安装与供应链审阅待完成。尚无 Broker、发布程序或 MQTT Driver。联合模拟归 A9-06 后续子阶段；A9-07 按 ADR-0077 为生产可信身份及准入，另行授权。

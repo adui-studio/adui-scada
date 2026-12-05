@@ -3782,3 +3782,7 @@ PR #269 继续保持 Draft、Assignee adui-dev，不合并 PR #268、不修改 m
 ## 2026-12-05 · A9-05 第四轮 Windows 验收
 
 bc56e960 已通过 658 个格式文件/481 个受检文件零警告错误，Web/Server/Gateway 类型检查，Vitest 84/84 文件及 999/999，Gateway 85/87（2 个既有平台跳过），Modbus Driver 3/3，OPC UA fixture 7/7 与真实协议 1/1，Modbus fixture 2/2。E-213 原超时阻塞解除但瞬时根因未确定。独立 Modbus 协议测试超时及模拟器启动失败后长期挂起，维护者手动中断（E-214）；完整 ready 及 Docker 未通过验收。修复候选仅调整测试报文、连接与事务超时、资源清理，并增加拒绝与回收断言。保持锁文件、生产代码、固定只读功能码及非生产隔离不变。先复验独立协议，再执行完整质量链与 Docker，暂不进入 A9-06。PR #269 保持 Draft、Assignee adui-dev，未合并；ADR-0078 保持 Proposed。
+
+## 2026-12-05 · A9-05 完成，A9-06a 开始
+
+E-214 验收阻塞关闭；原失败的唯一根因仍未证实。经维护者同意，PR #269 已 Squash 合入 feat/a9-multiprotocol-runner 的 8c069b45f8f4d3473ab0723d268fe840bf51129e，文件树与验收 HEAD 完全一致。#268 仍 Draft，未合并 main，无额外远端 CI 证据。 完整 ready、Modbus 协议 3/3 两轮、999/999 单测、73/73 E2E、真实 Docker 18 批/72 样本及回收通过。A9-06a 按 ADR-0079 声明固定 mqtt@5.17.0 候选；新增独立模拟发布端 Manifest，正式锁文件、冻结安装与供应链审阅待完成。尚无 Broker、发布程序或 MQTT Driver。联合模拟归 A9-06 后续子阶段；A9-07 按 ADR-0077 为生产可信身份及准入，另行授权。 不改变生产安全边界。

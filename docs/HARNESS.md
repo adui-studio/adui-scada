@@ -6048,3 +6048,14 @@ if ($LASTEXITCODE -ne 0) { throw "完整工程质量链失败" }
 ```
 
 通过后执行既有 Modbus Docker 实验和资源回收检查，保留 18 批/72 样本等完整验收证据。
+
+## 2026-12-05 · A9-06a MQTT 依赖门禁
+
+先按仓库固定 pnpm 12.23.0 正式生成锁文件，不手工修改或放宽供应链策略；审阅锁文件后冻结安装、生产依赖审计、deps:check、config:check、vp check、docs:check 和 git diff --check。仅候选声明，不重复已验收的 Modbus Docker 或完整 ready；待 MQTT 实现和集成再执行适用门禁。
+
+```powershell
+pnpm install --lockfile-only --ignore-scripts
+if ($LASTEXITCODE -ne 0) { throw "MQTT 锁文件生成失败" }
+git diff --stat -- pnpm-lock.yaml
+git diff -- pnpm-lock.yaml
+```

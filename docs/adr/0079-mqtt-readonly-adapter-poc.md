@@ -1,0 +1,32 @@
+# ADR-0079：MQTT 只读订阅适配器 PoC
+
+- 状态：Proposed
+- 日期：2026-12-05
+- 阶段：A9-06
+- 关联需求：FR-003、FR-004、FR-009、FR-010、NFR-001、NFR-002、NFR-003、NFR-006
+- 关联：[ADR-0076](0076-docker-protocol-simulator-lab.md)、[ADR-0077](0077-multiprotocol-gateway-adapter-architecture.md)、[ADR-0078](0078-modbus-tcp-readonly-adapter-poc.md)
+
+## 依赖候选
+
+固定 mqtt@5.17.0（MQTT.js，MIT，自带 TypeScript 声明）。上游 2026-11-30 变更记录含报文解析、TLS 降级、消息标识与订阅确认修复。依据：[固定 Manifest](https://github.com/mqttjs/MQTT.js/blob/v5.17.0/package.json)、[npm](https://www.npmjs.com/package/mqtt/v/5.17.0)、[变更记录](https://github.com/mqttjs/MQTT.js/blob/v5.17.0/CHANGELOG.md)。先完成正式锁文件、冻结安装、供应链与传递许可证审阅，再验证固定版本 NodeNext 导入与运行时；不修改发布年龄、安装脚本许可、覆盖或锁文件安全规则。
+
+Broker 候选 Eclipse Mosquitto 官方镜像 2.1.4-alpine（MQTT 5）；在编排前独立核验固定 digest、许可证、漏洞、ACL 插件路径及非 root 运行能力，不能以 tag 替代 digest。依据：[官方镜像](https://hub.docker.com/_/eclipse-mosquitto)、[ACL 插件](https://mosquitto.org/documentation/plugins/acl-file/)。
+
+## 拓扑与只读边界
+
+独立 Broker、模拟发布端、Gateway 三角色，Docker internal 网络，无宿主端口、持久化卷、Docker Socket 或业务秘密；非 root、只读根文件系统、最小权限和资源预算。候选固定本机 127.0.0.1:18883 与 Docker mqtt-broker:1883；仅 local/docker profile，不接受任意 URL、Topic、凭据路径或插件。Broker 禁止匿名，两个独立实验身份使用临时生成且不提交、不回显的凭据；Gateway 只订阅固定遥测 Topic，禁止 Publish，发布端只向该 Topic 发布，不开放控制 Topic。必须真实验证 MQTT 5 Broker 拒绝及未授权消息未交付，不能把 SUBACK 或无 publish 调用作为充分 ACL 证据。实验明文仅限回环/internal 网络，不代表生产 TLS、身份或准入。
+
+## 消息与生命周期
+
+候选固定 Topic adui/lab/mqtt/telemetry/v1，完整四 Tag 帧 lab.mqtt.running、lab.mqtt.alarm、lab.mqtt.level、lab.mqtt.pressure；独立发布端使用确定性六步质量周期。版本化严格 UTF-8 JSON、发布会话、单调序号、固定字段和消息大小上限，拒绝重复键、非法数值与质量。BAD/null、UNCERTAIN 保留值；无可信源时间时 sourceTimestamp=null。采用 MQTT 5、QoS 1、clean session、非 retained；重复交付不得推进 freshness 或平台水位，乱序、缺口、发布端重启须明确失效与恢复策略，不能以 QoS 声称无丢失。拒绝 retained、跨 Topic 和畸形帧。
+
+复用 ReadonlyGatewayDriver connect/read/close 和共享 Runner/Host；read 等待此前未交付的完整合法帧，消费一次，不复用旧值。候选待消费缓冲容量 1，溢出失败关闭；按实际节奏及背压验证后确定。禁用 SDK 自动重连、自动重订阅及离线发送队列，共享 Runner 管理新会话和有限重连。取消、超时、迟到事件与关闭均有界，释放监听、等待者、计时器和 Socket；禁止对外暴露 SDK Client。SDK API 以固定源码与真实探针核验，不修改 Core、Runtime 或业务服务契约。
+
+## 阶段验收
+
+1. A9-06a：固定 Catalog 与 Gateway/独立模拟发布端 Manifest，正式锁文件、冻结安装、供应链与依赖目录检查。当前仅候选声明。
+2. A9-06b：确定性帧、独立 Broker/发布端、真实 ACL 拒绝与消息验证。
+3. A9-06c：静态 Registry、只读 Driver、有界缓冲、取消、重复、乱序、重连、资源回收与现有 Gateway 回归。
+4. A9-06d：真实三容器 internal 实验，至少 18 批/72 样本、三类质量、正常退出及资源回收，核验实际日志后清理。随后独立验证多协议联合模拟，不将单协议结果冒充联合验收。
+
+ADR-0077 的 A9-07 为生产可信身份及准入，须按 ADR-0075 独立授权。本阶段不接入真实 PLC/DCS、设备写入、NestJS、数据库或可信上行；不创建生产证书。

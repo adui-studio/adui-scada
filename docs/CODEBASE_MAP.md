@@ -2366,3 +2366,7 @@ A9-04 候选不新增 Core、Runtime、NestJS 或数据库接口；Windows 和 D
 | deploy/docker/Dockerfile.modbus-lab       | 固定摘要 Node 镜像与最小运行目标                                   |
 
 以上均为 A9-05 候选实现，未通过 Windows/Docker 验收前不得视为生产能力。
+
+## 2026-12-05 · A9-06a MQTT 候选入口
+
+A9-05 本机 Modbus 验收通过。新增 [ADR-0079](adr/0079-mqtt-readonly-adapter-poc.md)，根 Catalog、apps/gateway/package.json 与 apps/mqtt-simulator/package.json 声明 mqtt@5.17.0；发布端工作区仅有 Manifest，尚无运行入口。正式锁文件与安装待完成。

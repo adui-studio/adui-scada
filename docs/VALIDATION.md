@@ -6456,3 +6456,15 @@ Vitest 5.1.1 全量 84 个文件：83 通过、1 失败；999 项：998 通过�
 维护者快进至 bc56e960；原超时用例定向 1/1（193ms），全量同一用例 437ms，Vitest 84 文件/999 项全部通过，E-213 验收阻塞解除，具体瞬时超时根因未确定。正式 Vite+ 658 格式文件/481 受检零警告错误、Web/Server/Gateway TypeScript、依赖与共享配置、中文、Prisma 离线专项均通过。报警 Lab 5/5，Gateway 原生测试 87 项（85 通过、0 失败、2 跳过；Modbus Driver 3/3），OPC UA fixture 7/7、真实协议 1/1、Modbus fixture 2/2。
 
 独立 Modbus 协议首项 544.1112ms 报 TCP Connection Timed Out，第二项 2.5561ms 报模拟器启动失败；文件运行 858218ms 后被维护者中断，两项失败、一项取消。没有完成 ready、Docker 静态门禁、真实 Docker 及后续专项。本轮核对固定上游 v8.0.25，确认空 FC08 请求小于解析长度、提前设置事务超时会影响 Socket 超时，以及清理顺序风险；没有逐功能码失败证据或端口占用诊断，不能确认唯一根因。E-214 修复候选仅调整协议测试，保留异常码和读后状态检查，新增 FC43 拒绝、错误 ID 后正确 ID 恢复、异常后端口重用。Node 22.16.0 语法通过，真实回环 Socket 搭配替身客户端的生命周期探针 4/4；不是实际 Modbus 或正式工具链复验。PR #269 保持 Draft；ADR-0078 保持 Proposed。
+
+### 2026-12-05 · A9-05 最终 Windows 验收
+
+维护者 Windows 从 bc56e960 快进至 a08af853，Modbus 真实回环协议独立及 ready 内均 3/3（612.0363ms、634.8103ms），无失败、取消或跳过。Vite+ 658 格式文件、481 受检零警告错误，各端类型检查通过；Vitest 84 文件/999 项、Gateway 85 通过/2 个既有平台跳过、Modbus Driver 3/3、OPC UA fixture 7/7 与真实协议 1/1、Modbus fixture 2/2、Docker 静态 345/345、Server E2E 7 文件/73 项、Markdown 106 份、React/Vue/Server 构建、完整 ready 和 git diff --check 均通过。React 591.62 kB chunk 体积警告保留。
+
+Docker Engine 29.10.1 / Compose 5.8.1 真实 internal 实验：同一会话连续 1–18 批，首批 snapshot、后续 delta，72 个固定 Tag 样本全部 sourceTimestamp=null；液位 GOOD 13、UNCERTAIN 3、BAD 2，BAD/null。PASS 汇总、证据检查及两容器退出码 0 均通过。清理阶段出现 Docker Jobs 扩展管道关闭警告，但两个容器及网络确实移除，前后独立 status 均无容器、网络或卷。模拟器镜像 sha256:144df7a42f554559ce450cae8aeda9d79176ff1ec24672826b90eb7307efd8ea，Gateway 镜像 sha256:63c29ae56f934a99fe4caf200bacab932628226b24d0e13bc21b9da6ff794ec1。
+
+E-214 验收阻塞关闭；原失败的唯一根因仍未证实。经维护者同意，PR #269 已 Squash 合入 feat/a9-multiprotocol-runner 的 8c069b45f8f4d3473ab0723d268fe840bf51129e，文件树与验收 HEAD 完全一致。#268 仍 Draft，未合并 main，无额外远端 CI 证据。 仅本机非生产模拟专项通过，ADR-0078 保持 Proposed。
+
+### A9-06a 候选
+
+A9-06a 按 ADR-0079 声明固定 mqtt@5.17.0 候选；新增独立模拟发布端 Manifest，正式锁文件、冻结安装与供应链审阅待完成。尚无 Broker、发布程序或 MQTT Driver。联合模拟归 A9-06 后续子阶段；A9-07 按 ADR-0077 为生产可信身份及准入，另行授权。 固定上游 Manifest 与发行记录已核对；未运行新提交的 Vite+ 或依赖安装。

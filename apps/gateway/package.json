@@ -5,6 +5,7 @@
   "type": "module",
   "dependencies": {
     "modbus-serial": "catalog:",
+    "mqtt": "catalog:",
     "node-opcua-client": "catalog:"
   }
 }

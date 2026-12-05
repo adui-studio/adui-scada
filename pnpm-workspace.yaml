@@ -59,6 +59,7 @@ catalog:
   node-opcua-server: "2.189.0"
   node-opcua-client: "2.189.0"
   modbus-serial: "8.0.25"
+  mqtt: "5.17.0"
 overrides:
   "modbus-serial@8.0.25>serialport:optional": "-"
   "vite@*": "catalog:"

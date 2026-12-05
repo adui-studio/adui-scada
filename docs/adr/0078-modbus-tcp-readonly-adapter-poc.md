@@ -84,3 +84,11 @@ Gateway 仅允许 FC01、FC02、FC03、FC04。拒绝 FC05、FC06、FC15、FC16�
 ### 2026-12-05 · 第四轮 Windows 复验边界
 
 bc56e960 已取得 999/999 单测、Gateway 85/87（两项平台跳过）、Modbus Driver 3/3、OPC UA 真实协议 1/1 和 Modbus fixture 2/2 通过证据。独立 Modbus 协议测试超时及启动失败后被人工中断（E-214），完整 ready 与 Docker 未验收。测试修复候选使用完整 FC08 诊断请求和 FC43 拒绝验证，保留 FC05/06/15/16/22/23、非法地址及写后状态不变断言；分离连接及事务超时，客户端销毁后仍关闭模拟器，并验证正确 Unit ID 恢复、失败后端口重用。生产白名单、固定库版本及锁文件不变，待真实协议复验。
+
+## 2026-12-05 · A9-05 最终验收通过
+
+维护者 Windows 从 bc56e960 快进至 a08af853，Modbus 真实回环协议独立及 ready 内均 3/3（612.0363ms、634.8103ms），无失败、取消或跳过。Vite+ 658 格式文件、481 受检零警告错误，各端类型检查通过；Vitest 84 文件/999 项、Gateway 85 通过/2 个既有平台跳过、Modbus Driver 3/3、OPC UA fixture 7/7 与真实协议 1/1、Modbus fixture 2/2、Docker 静态 345/345、Server E2E 7 文件/73 项、Markdown 106 份、React/Vue/Server 构建、完整 ready 和 git diff --check 均通过。React 591.62 kB chunk 体积警告保留。
+
+Docker Engine 29.10.1 / Compose 5.8.1 真实 internal 实验：同一会话连续 1–18 批，首批 snapshot、后续 delta，72 个固定 Tag 样本全部 sourceTimestamp=null；液位 GOOD 13、UNCERTAIN 3、BAD 2，BAD/null。PASS 汇总、证据检查及两容器退出码 0 均通过。清理阶段出现 Docker Jobs 扩展管道关闭警告，但两个容器及网络确实移除，前后独立 status 均无容器、网络或卷。模拟器镜像 sha256:144df7a42f554559ce450cae8aeda9d79176ff1ec24672826b90eb7307efd8ea，Gateway 镜像 sha256:63c29ae56f934a99fe4caf200bacab932628226b24d0e13bc21b9da6ff794ec1。
+
+E-214 验收阻塞关闭；原失败的唯一根因仍未证实。经维护者同意，PR #269 已 Squash 合入 feat/a9-multiprotocol-runner 的 8c069b45f8f4d3473ab0723d268fe840bf51129e，文件树与验收 HEAD 完全一致。#268 仍 Draft，未合并 main，无额外远端 CI 证据。 本机非生产专项通过，不证明生产准入。ADR-0078 保持 Proposed。下一阶段见 [ADR-0079](0079-mqtt-readonly-adapter-poc.md)。

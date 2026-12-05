@@ -129,3 +129,7 @@ ScheduledGateway 保留 A8 SIMULATION 兼容入口。OPC UA Docker 实验入口�
 A9-05 已新增固定 Modbus TCP 只读 Driver、独立 ServerTCP 模拟器、本机协议测试与 Docker internal 双容器实验候选。只允许固定 local/docker profile、Unit ID 1 和 FC01–FC04；禁止设备写入、任意网络目标、生产上行及真实 PLC/DCS 连接。
 
 当前 pnpm-lock.yaml 已包含 modbus-serial importer，但仍保留 optional serialport 依赖图。根 workspace 已新增 optional override，维护者必须先用固定 pnpm 12.23.0 重新生成锁文件并执行 frozen install、deps:check，再执行 Windows Gateway、Vite+、中文/文档、真实 TCP 和 Docker 验收。未取得真实日志前不得标记 A9-05 通过。PR #269 保持 Draft、指派 adui-dev；不得合并 PR #268 或 main。
+
+### 2026-12-05 · A9-05 验收完成，A9-06a 候选
+
+E-214 验收阻塞关闭；原失败的唯一根因仍未证实。经维护者同意，PR #269 已 Squash 合入 feat/a9-multiprotocol-runner 的 8c069b45f8f4d3473ab0723d268fe840bf51129e，文件树与验收 HEAD 完全一致。#268 仍 Draft，未合并 main，无额外远端 CI 证据。 A9-06a 按 ADR-0079 声明固定 mqtt@5.17.0 候选；新增独立模拟发布端 Manifest，正式锁文件、冻结安装与供应链审阅待完成。尚无 Broker、发布程序或 MQTT Driver。联合模拟归 A9-06 后续子阶段；A9-07 按 ADR-0077 为生产可信身份及准入，另行授权。 详见 [ADR-0079](docs/adr/0079-mqtt-readonly-adapter-poc.md)。
