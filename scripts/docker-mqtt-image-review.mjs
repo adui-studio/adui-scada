@@ -69,7 +69,16 @@ export function reviewMqttBrokerImage(run) {
   checked(run, ["scout", "version"], "扫描器版本查询", true);
   // 保留扫描器原生报告，不筛除基础镜像、严重性或尚无修复版本的漏洞。
   const result = run(
-    ["scout", "cves", "--exit-code", "--format", "packages", "--platform", MQTT_BROKER_PLATFORM, SCAN_TARGET],
+    [
+      "scout",
+      "cves",
+      "--exit-code",
+      "--format",
+      "packages",
+      "--platform",
+      MQTT_BROKER_PLATFORM,
+      SCAN_TARGET,
+    ],
     true,
     300000,
   );
@@ -100,7 +109,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     process.stdout.write("扫描器未报告已知漏洞；仍需许可证、真实 ACL 与隔离运行验收。\n");
   } catch (error) {
     process.stderr.write(
-      error instanceof ImageReviewError ? error.message + "\n" : "MQTT Broker 镜像审核未完成，请检查本机 Docker Desktop。\n",
+      error instanceof ImageReviewError
+        ? error.message + "\n"
+        : "MQTT Broker 镜像审核未完成，请检查本机 Docker Desktop。\n",
     );
     process.exitCode = error instanceof ImageReviewError ? error.exitCode : 1;
   }

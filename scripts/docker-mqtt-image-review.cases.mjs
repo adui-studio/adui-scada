@@ -24,7 +24,12 @@ function index(manifests = [descriptor()]) {
   });
 }
 
-function createRunner({ architecture = "x86_64", raw = index(), versionStatus = 0, scan = { status: 0 } } = {}) {
+function createRunner({
+  architecture = "x86_64",
+  raw = index(),
+  versionStatus = 0,
+  scan = { status: 0 },
+} = {}) {
   const calls = [];
   const run = (args, showOutput, timeout) => {
     calls.push({ args, showOutput, timeout });
@@ -47,7 +52,13 @@ void test("MQTT 镜像审核与 Broker Dockerfile 使用同一固定索引摘要
 });
 
 void test("MQTT 镜像索引拒绝无效 JSON、非索引和错误平台", () => {
-  for (const raw of ["{", "null", "{}", index([]), index([{ ...descriptor(), platform: { os: "linux", architecture: "arm64" } }])]) {
+  for (const raw of [
+    "{",
+    "null",
+    "{}",
+    index([]),
+    index([{ ...descriptor(), platform: { os: "linux", architecture: "arm64" } }]),
+  ]) {
     assert.throws(() => validateMqttBrokerIndex(raw), /镜像索引|平台清单摘要/u);
   }
 });
@@ -79,7 +90,13 @@ void test("MQTT 镜像审核只扫描固定平台清单且不创建任何容器"
     { args: ["scout", "version"], showOutput: true, timeout: 30000 },
     {
       args: [
-        "scout", "cves", "--exit-code", "--format", "packages", "--platform", MQTT_BROKER_PLATFORM,
+        "scout",
+        "cves",
+        "--exit-code",
+        "--format",
+        "packages",
+        "--platform",
+        MQTT_BROKER_PLATFORM,
         "registry://docker.io/library/eclipse-mosquitto@" + MQTT_BROKER_MANIFEST,
       ],
       showOutput: true,
