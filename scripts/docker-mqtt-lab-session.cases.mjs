@@ -14,7 +14,7 @@ import test from "node:test";
 import { createMqttLabFrame } from "../apps/mqtt-simulator/src/fixture.mjs";
 import {
   createMqttLabMountProbeLease,
-  createMqttLabSecretLease,
+  createMqttLabGuardedSecretLease,
   runMqttLabSession,
 } from "./docker-mqtt-lab-session.mjs";
 
@@ -72,6 +72,15 @@ const gatewayLog =
     .map((record) => JSON.stringify(record))
     .join("\n") + "\n";
 
+// 真实 Windows ACL 由显式专项验收；常规会话测试不启动系统权限子进程。
+function createTestSecretLease() {
+  return createMqttLabGuardedSecretLease({
+    protectDirectory: () => undefined,
+    verifyFile: () => undefined,
+    assertComplete: () => undefined,
+  });
+}
+
 function fixture(overrides = {}) {
   const calls = [];
   let paths;
@@ -124,8 +133,8 @@ function assertFailures(expected) {
 }
 
 void test("MQTT 临时秘密按角色独立随机生成且仅回收本次目录", () => {
-  const first = createMqttLabSecretLease();
-  const second = createMqttLabSecretLease();
+  const first = createTestSecretLease();
+  const second = createTestSecretLease();
   try {
     assert.notEqual(dirname(first.paths.publisher), dirname(second.paths.publisher));
     const values = [
@@ -153,7 +162,7 @@ void test("MQTT 临时秘密按角色独立随机生成且仅回收本次目录"
 });
 
 void test("MQTT 秘密回收不递归删除目录内的未知文件", () => {
-  const lease = createMqttLabSecretLease();
+  const lease = createTestSecretLease();
   const dir = dirname(lease.paths.publisher);
   const extra = join(dir, "unexpected");
   try {
@@ -169,7 +178,7 @@ void test("MQTT 秘密回收不递归删除目录内的未知文件", () => {
 });
 
 void test("MQTT 秘密文件身份变化时不删除替换对象", () => {
-  const lease = createMqttLabSecretLease();
+  const lease = createTestSecretLease();
   const dir = dirname(lease.paths.publisher);
   const original = join(dir, "original");
   renameSync(lease.paths.publisher, original);
@@ -188,7 +197,7 @@ void test("MQTT 秘密文件身份变化时不删除替换对象", () => {
 
 void test("MQTT 会话严格先准入、预检、隔离、ACL 退出，再采集与回收", async () => {
   const f = fixture();
-  const result = await runMqttLabSession(f.port);
+  const result = await runMqttLabSession(f.port, createTestSecretLease);
   assert.deepEqual(result, {
     status: "SESSION_PASS",
     readCount: 18,
@@ -220,7 +229,7 @@ void test("MQTT 未准入或预检失败不得准备资源或清理已有项目"
     }),
     fixture({ preflight: () => ({ ...preflight, residualResources: true }) }),
   ]) {
-    await assert.rejects(runMqttLabSession(f.port), /会话未通过/u);
+    await assert.rejects(runMqttLabSession(f.port, createTestSecretLease), /会话未通过/u);
     assert.ok(f.calls.every((name) => name === "admission" || name === "preflight"));
     assert.equal(f.paths(), undefined);
   }
@@ -242,7 +251,7 @@ void test("MQTT 部分准备失败或隔离未确认时只执行本次资源回�
       },
     });
     await assert.rejects(
-      runMqttLabSession(f.port),
+      runMqttLabSession(f.port, createTestSecretLease),
       assertFailures(["MQTT 实验会话阶段失败：隔离资源准备"]),
     );
     assert.deepEqual(f.calls, ["admission", "preflight", "prepare", "cleanup"]);
@@ -276,7 +285,7 @@ void test("MQTT Broker 未就绪、ACL 失败或探针未退出不得采集", as
     assert.ok(typeof stage === "string", "MQTT 实验测试阶段必须为文本");
     const f = fixture(overrides);
     await assert.rejects(
-      runMqttLabSession(f.port),
+      runMqttLabSession(f.port, createTestSecretLease),
       assertFailures(["MQTT 实验会话阶段失败：" + stage]),
     );
     assert.equal(f.calls.includes("acquire"), false);
@@ -300,7 +309,7 @@ void test("MQTT 采集必须具有真实退出结果和完整逐批证据", asyn
   ]) {
     const f = fixture({ acquire: () => ({ ...valid, ...patch }) });
     await assert.rejects(
-      runMqttLabSession(f.port),
+      runMqttLabSession(f.port, createTestSecretLease),
       assertFailures(["MQTT 实验会话阶段失败：遥测采集"]),
     );
     assert.equal(f.calls.at(-1), "cleanup");
@@ -311,7 +320,7 @@ void test("MQTT 采集必须具有真实退出结果和完整逐批证据", asyn
 void test("MQTT 成功采集后资源回收未确认仍不得报告通过", async () => {
   const f = fixture({ cleanup: () => ({ containers: 1, networks: 0, volumes: 0 }) });
   await assert.rejects(
-    runMqttLabSession(f.port),
+    runMqttLabSession(f.port, createTestSecretLease),
     assertFailures(["MQTT 实验 Docker 资源回收未确认"]),
   );
   assertRemoved(f.paths());
@@ -327,7 +336,7 @@ void test("MQTT 原始故障与资源回收故障均保留固定脱敏诊断", a
     },
   });
   await assert.rejects(
-    runMqttLabSession(f.port),
+    runMqttLabSession(f.port, createTestSecretLease),
     assertFailures(["MQTT 实验会话阶段失败：ACL 探针", "MQTT 实验 Docker 资源回收未确认"]),
   );
   assertRemoved(f.paths());
@@ -347,4 +356,22 @@ void test("MQTT 停止态占位文件不能作为口令且使用独立租约", (
   }
   assertRemoved(lease.paths);
   lease.release();
+});
+
+void test("MQTT 会话必须在准入和预检之后创建凭据，权限失败不得操作 Docker 资源", async () => {
+  const rejected = fixture({ admission: () => false });
+  let leases = 0;
+  const failLease = () => {
+    leases += 1;
+    throw new Error("原始权限错误不得回显");
+  };
+  await assert.rejects(runMqttLabSession(rejected.port, failLease), /会话未通过/u);
+  assert.equal(leases, 0);
+  const f = fixture();
+  await assert.rejects(
+    runMqttLabSession(f.port, failLease),
+    assertFailures(["MQTT 实验会话阶段失败：临时凭据"]),
+  );
+  assert.equal(leases, 1);
+  assert.deepEqual(f.calls, ["admission", "preflight"]);
 });

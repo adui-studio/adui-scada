@@ -2487,3 +2487,9 @@ A9-06b1 已由维护者 Windows 复验关闭：模拟帧 4/4、发布生命周�
 - `scripts/docker-mqtt-lab-ntfs.mjs`：固定 Windows PowerShell 5.1 子进程，检查本机 NTFS、目录受保护 DACL 与两个角色空文件继承 ACL，独立占位验收入口，不连接 Docker。
 - `scripts/docker-mqtt-lab-ntfs.cases.mjs`：8 项回归，包含实际文件租约的先核验后写入与失败回收；test:mqtt:docker:ntfs 纳入 ready。
 - `scripts/docker-mqtt-lab-session.mjs`：共享租约增加可选占位权限核验端口；原真实随机口令路径尚未接入 Windows ACL，不作为实际启动许可。
+
+### MQTT 受保护随机凭据租约
+
+- `scripts/docker-mqtt-lab-ntfs-guard.mjs`：提取已验收的固定 Windows ACL 保护器，不包含 CLI 或 Docker 调用；原 ntfs 入口兼容导出。
+- `scripts/docker-mqtt-lab-session.mjs`：Windows 默认随机凭据强制权限 guard，双空文件完整权限核验后才写入；先关闭句柄再回收；测试工厂注入不得进入真实 Docker 装配。
+- `scripts/docker-mqtt-lab-secrets.mjs`：独立 Windows 随机凭据显式验收，仅格式、角色独立性和回收汇总；`scripts/docker-mqtt-lab-secrets.cases.mjs`：6 项回归，纳入 ready。

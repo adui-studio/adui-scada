@@ -11,8 +11,10 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import process from "node:process";
 import { isDeepStrictEqual } from "node:util";
 import { validateMqttAclEvidence, validateMqttGatewayEvidence } from "./docker-mqtt-evidence.mjs";
+import { createWindowsMqttNtfsGuard } from "./docker-mqtt-lab-ntfs-guard.mjs";
 
 const PREFLIGHT = Object.freeze({
   status: "PREFLIGHT_PASS",
@@ -37,7 +39,7 @@ function sameIdentity(left, right) {
 /**
  * 角色文件共享独占创建与身份回收，不公开任意值写入入口。
  * @param {() => { publisher: string, gateway: string }} createValues 固定角色内容生成器。
- * @param {{ protectDirectory: (path: string) => void, verifyFile: (path: string) => void }} [guard] 占位权限核验端口。
+ * @param {{ protectDirectory: (path: string) => void, verifyFile: (path: string) => void, assertComplete?: (paths: { publisher: string, gateway: string }) => void }} [guard] 权限核验端口。
  */
 function createMqttLabFileLease(createValues, guard) {
   let directory;
@@ -85,42 +87,61 @@ function createMqttLabFileLease(createValues, guard) {
     released = true;
   };
 
-  const create = (name, value) => {
+  const descriptors = new Set();
+  const assertDirectory = () => {
+    const current = lstatSync(directory, { bigint: true });
+    if (!current.isDirectory() || !sameIdentity(current, identity)) {
+      throw new MqttLabSessionError("MQTT 实验秘密目录身份已变化");
+    }
+  };
+  const assertFile = (path) => {
+    const original = files.get(path);
+    const current = lstatSync(path, { bigint: true });
+    if (!original || !current.isFile() || !sameIdentity(current, original)) {
+      throw new MqttLabSessionError("MQTT 实验秘密文件身份已变化");
+    }
+    if (current.size !== 0n) throw new MqttLabSessionError("MQTT 实验秘密文件必须为空");
+  };
+  const create = (name) => {
+    assertDirectory();
     const path = join(directory, name);
     const fd = openSync(path, "wx", 0o600);
-    try {
-      const fileIdentity = fstatSync(fd, { bigint: true });
-      files.set(path, fileIdentity);
-      if (guard) {
-        guard.verifyFile(path);
-        const current = lstatSync(path, { bigint: true });
-        if (!current.isFile() || !sameIdentity(current, fileIdentity)) {
-          throw new MqttLabSessionError("MQTT 实验秘密文件身份已变化");
-        }
-      }
-      writeFileSync(fd, value, "utf8");
-    } finally {
-      closeSync(fd);
-    }
-    return path;
+    descriptors.add(fd);
+    files.set(path, fstatSync(fd, { bigint: true }));
+    guard?.verifyFile(path);
+    assertFile(path);
+    return { path, fd };
   };
 
+  let paths;
+  let failed = false;
   try {
-    if (guard) {
-      guard.protectDirectory(directory);
-      const current = lstatSync(directory, { bigint: true });
-      if (!current.isDirectory() || !sameIdentity(current, identity)) {
-        throw new MqttLabSessionError("MQTT 实验秘密目录身份已变化");
-      }
-    }
+    guard?.protectDirectory(directory);
+    assertDirectory();
+    const publisherFile = create("scada_mqtt_publisher_password");
+    const gatewayFile = create("scada_mqtt_gateway_password");
+    paths = Object.freeze({ publisher: publisherFile.path, gateway: gatewayFile.path });
+    guard?.assertComplete?.(paths);
+    // 双角色空文件及目录身份均确认后才生成并写入口令，避免部分权限确认时泄露。
+    assertDirectory();
+    assertFile(paths.publisher);
+    assertFile(paths.gateway);
     const { publisher, gateway } = createValues();
     if (publisher === gateway) throw new MqttLabSessionError("MQTT 实验角色口令不得重复");
-    const paths = Object.freeze({
-      publisher: create("scada_mqtt_publisher_password", publisher),
-      gateway: create("scada_mqtt_gateway_password", gateway),
-    });
-    return Object.freeze({ paths, release });
+    writeFileSync(publisherFile.fd, publisher, "utf8");
+    writeFileSync(gatewayFile.fd, gateway, "utf8");
   } catch {
+    failed = true;
+  }
+  // Windows 必须先关闭全部句柄再尝试删除，关闭失败同样不得返回租约。
+  for (const fd of descriptors) {
+    try {
+      closeSync(fd);
+    } catch {
+      failed = true;
+    }
+  }
+  if (failed || !paths) {
     try {
       release();
     } catch {
@@ -128,14 +149,34 @@ function createMqttLabFileLease(createValues, guard) {
     }
     throw new MqttLabSessionError("MQTT 实验秘密文件创建失败");
   }
+  return Object.freeze({ paths, release });
 }
 
-/** 创建一次性秘密文件租约；只返回路径，不返回口令。没有 CLI 或启动权限。 */
-export function createMqttLabSecretLease() {
-  return createMqttLabFileLease(() => ({
+function randomRoleValues() {
+  return {
     publisher: randomBytes(32).toString("base64url"),
     gateway: randomBytes(32).toString("base64url"),
-  }));
+  };
+}
+
+/** 内部权限端口；仅供 Windows 默认租约及隔离回归装配，不接受调用方提供的口令。 */
+export function createMqttLabGuardedSecretLease(guard) {
+  if (
+    typeof guard?.protectDirectory !== "function" ||
+    typeof guard.verifyFile !== "function" ||
+    typeof guard.assertComplete !== "function"
+  ) {
+    throw new MqttLabSessionError("MQTT 实验秘密权限端口不完整");
+  }
+  return createMqttLabFileLease(randomRoleValues, guard);
+}
+
+/** 创建一次性秘密文件租约；Windows 强制 NTFS 权限保护，失败不降级。 */
+export function createMqttLabSecretLease() {
+  if (process.platform === "win32") {
+    return createMqttLabGuardedSecretLease(createWindowsMqttNtfsGuard());
+  }
+  return createMqttLabFileLease(randomRoleValues);
 }
 
 /**
@@ -155,8 +196,9 @@ export function createMqttLabMountProbeLease(guard) {
 /**
  * 独立实验会话核心。当前只供注入执行端口的测试，不装配真实 Docker 启动端口。
  * 执行端口须独立验证风险准入、实际容器身份及隔离、阶段退出和资源归属，并限制各阶段期限。
+ * 第二参数仅供无真实系统权限的回归；真实装配必须使用默认租约。
  */
-export async function runMqttLabSession(port) {
+export async function runMqttLabSession(port, createLease = createMqttLabSecretLease) {
   let stage = "风险准入";
   let lease;
   let prepareEntered = false;
@@ -168,7 +210,7 @@ export async function runMqttLabSession(port) {
     stage = "只读预检";
     requireEvidence(await port.preflight(), PREFLIGHT);
     stage = "临时凭据";
-    lease = createMqttLabSecretLease();
+    lease = createLease();
     stage = "隔离资源准备";
     prepareEntered = true;
     requireEvidence(await port.prepareAndVerifyIsolation(lease.paths), {

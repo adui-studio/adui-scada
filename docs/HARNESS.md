@@ -6520,3 +6520,21 @@ git diff --check
 ```
 
 预期会话 11/11、NTFS 8/8、停止态入口 8/8、零警告错误。通过后单独执行 `pnpm run docker:mqtt:lab:ntfs --confirm-ntfs-probe`，仅在 NTFS_PLACEHOLDER_PASS、directoryProtected=true、roleFilesVerified=2、placeholdersReclaimed=true、dockerAccessVerified=false、brokerStarted=false、startupAdmitted=false 且退出码 0 时通过主机占位 ACL 专项。失败保留固定脱敏诊断，不扩大权限、不自动重试、不生成真实口令。
+
+### A9-06d2c2 · Windows 真实随机凭据主机权限验收
+
+主机占位 ACL 已在 1bbe29cd 实机通过。本批不重建镜像、不启动容器；执行：
+
+```powershell
+pnpm run test:mqtt:docker:session &&
+pnpm run test:mqtt:docker:ntfs &&
+pnpm run test:mqtt:docker:secrets &&
+pnpm run test:mqtt:docker:stopped &&
+pnpm run config:check &&
+pnpm run messages:check &&
+vp check &&
+pnpm run docs:check &&
+git diff --check
+```
+
+预期会话 12/12、NTFS 8/8、随机凭据 6/6、停止态入口 8/8、零警告错误。通过后单独运行 `pnpm run docker:mqtt:lab:secrets --confirm-secret-probe`。仅在 NTFS_SECRET_PASS、directoryProtected=true、roleFilesVerified=2、credentialsDistinct=true、secretsReclaimed=true、dockerAccessVerified=false、brokerStarted=false、startupAdmitted=false 且退出码 0 时通过本机随机凭据专项。若失败保留脱敏诊断，不放宽 ACL、不启动 Broker。容器实际读取及单次风险准入仍须独立完成。
