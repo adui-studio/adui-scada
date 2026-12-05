@@ -15,14 +15,20 @@ const LOCAL_IMAGE = "adui-scada-mqtt-lab/broker:local";
 const IMAGE_ID = "sha256:" + "a".repeat(64);
 const LAYER_ID = "sha256:" + "b".repeat(64);
 
-function fixture(image = {
-  Id: IMAGE_ID,
-  Os: "linux",
-  Architecture: "amd64",
-  RepoTags: [LOCAL_IMAGE],
-  Config: { User: "1883:1883", Entrypoint: ["/bin/sh", "/mosquitto/config/scada-mqtt-start.sh"], Cmd: [] },
-  RootFS: { Type: "layers", Layers: [LAYER_ID] },
-}) {
+function fixture(
+  image = {
+    Id: IMAGE_ID,
+    Os: "linux",
+    Architecture: "amd64",
+    RepoTags: [LOCAL_IMAGE],
+    Config: {
+      User: "1883:1883",
+      Entrypoint: ["/bin/sh", "/mosquitto/config/scada-mqtt-start.sh"],
+      Cmd: [],
+    },
+    RootFS: { Type: "layers", Layers: [LAYER_ID] },
+  },
+) {
   const calls = [];
   const run = (args, showOutput, timeout) => {
     calls.push(args);
@@ -40,17 +46,28 @@ function isArchitectureQuery(args) {
 }
 
 void test("MQTT 准入核查只允许 Windows 唯一显式确认", () => {
-  assert.doesNotThrow(() => assertAdmissionReviewConfirmation(["--confirm-admission-review"], "win32"));
+  assert.doesNotThrow(() =>
+    assertAdmissionReviewConfirmation(["--confirm-admission-review"], "win32"),
+  );
   for (const args of [[], ["--confirm-admission-review", "--start"], ["--start"]]) {
-    assert.throws(() => assertAdmissionReviewConfirmation(args, "win32"), /必须在 Windows 显式确认/u);
+    assert.throws(
+      () => assertAdmissionReviewConfirmation(args, "win32"),
+      /必须在 Windows 显式确认/u,
+    );
   }
-  assert.throws(() => assertAdmissionReviewConfirmation(["--confirm-admission-review"], "linux"), /必须在 Windows 显式确认/u);
+  assert.throws(
+    () => assertAdmissionReviewConfirmation(["--confirm-admission-review"], "linux"),
+    /必须在 Windows 显式确认/u,
+  );
 });
 
 void test("MQTT 准入核查只读取本地镜像身份且固定拒绝已知风险", () => {
   const f = fixture();
   const result = reviewLocalMqttBrokerAdmission((...args) => f.run(...args));
-  assert.deepEqual(f.calls, [["info", "--format", "{{.Architecture}}"], ["image", "inspect", LOCAL_IMAGE]]);
+  assert.deepEqual(f.calls, [
+    ["info", "--format", "{{.Architecture}}"],
+    ["image", "inspect", LOCAL_IMAGE],
+  ]);
   assert.deepEqual(result, {
     status: "ADMISSION_BLOCKED",
     localImageId: IMAGE_ID,
@@ -78,10 +95,14 @@ void test("MQTT 准入核查只读取本地镜像身份且固定拒绝已知风�
 
 void test("MQTT 准入核查非 AMD64 引擎不得继续查询镜像", () => {
   let calls = 0;
-  assert.throws(() => reviewLocalMqttBrokerAdmission(() => {
-    calls++;
-    return { status: 0, stdout: "arm64" };
-  }), /仅允许 Linux AMD64/u);
+  assert.throws(
+    () =>
+      reviewLocalMqttBrokerAdmission(() => {
+        calls++;
+        return { status: 0, stdout: "arm64" };
+      }),
+    /仅允许 Linux AMD64/u,
+  );
   assert.equal(calls, 1);
 });
 
@@ -96,22 +117,36 @@ void test("MQTT 准入核查命令异常和超限输出拒绝且不回显原始�
       message: "MQTT Broker 准入核查引擎架构查询失败",
     });
   }
-  assert.throws(() => reviewLocalMqttBrokerAdmission(() => {
-    throw new Error("PRIVATE_DATA");
-  }), { message: "MQTT Broker 准入核查引擎架构查询失败" });
+  assert.throws(
+    () =>
+      reviewLocalMqttBrokerAdmission(() => {
+        throw new Error("PRIVATE_DATA");
+      }),
+    { message: "MQTT Broker 准入核查引擎架构查询失败" },
+  );
 });
 
 void test("MQTT 准入核查区分镜像查询失败与 JSON 及数量错误", () => {
   const cases = [
-    { reply: { status: 1, stdout: "PRIVATE_DATA" }, message: "MQTT Broker 准入核查本地镜像查询失败" },
-    { reply: { status: 0, stdout: "PRIVATE_DATA" }, message: "MQTT Broker 准入核查镜像证据格式无效" },
+    {
+      reply: { status: 1, stdout: "PRIVATE_DATA" },
+      message: "MQTT Broker 准入核查本地镜像查询失败",
+    },
+    {
+      reply: { status: 0, stdout: "PRIVATE_DATA" },
+      message: "MQTT Broker 准入核查镜像证据格式无效",
+    },
     { reply: { status: 0, stdout: "[]" }, message: "MQTT Broker 准入核查镜像证据数量无效" },
     { reply: { status: 0, stdout: "[{},{}]" }, message: "MQTT Broker 准入核查镜像证据数量无效" },
   ];
   for (const item of cases) {
-    assert.throws(() => reviewLocalMqttBrokerAdmission((args) =>
-      isArchitectureQuery(args) ? { status: 0, stdout: "amd64" } : item.reply,
-    ), { message: item.message });
+    assert.throws(
+      () =>
+        reviewLocalMqttBrokerAdmission((args) =>
+          isArchitectureQuery(args) ? { status: 0, stdout: "amd64" } : item.reply,
+        ),
+      { message: item.message },
+    );
   }
 });
 
@@ -129,7 +164,10 @@ void test("MQTT 准入核查拒绝错误镜像身份、入口、运行用户及�
     { ...image, RootFS: { Type: "layers", Layers: ["invalid"] } },
   ]) {
     const f = fixture(changed);
-    assert.throws(() => reviewLocalMqttBrokerAdmission((...args) => f.run(...args)), /本地镜像身份或配置不一致/u);
+    assert.throws(
+      () => reviewLocalMqttBrokerAdmission((...args) => f.run(...args)),
+      /本地镜像身份或配置不一致/u,
+    );
   }
 });
 

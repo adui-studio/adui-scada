@@ -60,10 +60,7 @@ export function reviewLocalMqttBrokerAdmission(run) {
   if (!["amd64", "x86_64"].includes(architecture)) {
     throw new MqttAdmissionError("MQTT Broker 准入核查仅允许 Linux AMD64 引擎");
   }
-  const raw = checked(
-    ["image", "inspect", LOCAL_IMAGE],
-    "MQTT Broker 准入核查本地镜像查询失败",
-  );
+  const raw = checked(["image", "inspect", LOCAL_IMAGE], "MQTT Broker 准入核查本地镜像查询失败");
   let images;
   try {
     images = JSON.parse(raw);
