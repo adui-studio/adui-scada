@@ -89,9 +89,16 @@ function fixture(options = {}) {
             : [];
       if (last.startsWith("id=")) ids = ids.filter((id) => id === last.slice(3));
       if (options.collision && last.startsWith("name=")) ids = [unknownId];
+      if (options.previous && last === "name=adui-scada-mqtt-lab") ids = [unknownId];
+      if (options.failResidual && kind === "volume" && options.failResidual()) {
+        return { status: 1, stdout: "原始查询故障" };
+      }
       stdout = ids.join("\n");
     } else if (action === "rm") {
       assert.notEqual(last, unknownId);
+      if (options.failRemove && kind === "container" && last === "1".repeat(64)) {
+        return { status: 1, stdout: "原始删除故障" };
+      }
       if (!options.keep) (kind === "container" ? containers : networks).delete(last);
     } else assert.fail("不允许的 Docker 命令");
     return { status: 0, stdout };
@@ -208,5 +215,43 @@ void test("MQTT Docker 删除返回成功但资源仍存在时拒绝回收通过
   f.port.prepareAndVerifyIsolation(paths);
   assert.throws(() => f.port.cleanupOwnedResources(), /资源回收未确认/u);
   assert.equal(f.containers.size, 4);
+  assert.equal(existsSync(f.envPath()), false);
+});
+
+void test("MQTT Docker 前次实验具名残留禁止新建且不接管清理", () => {
+  const f = fixture({ previous: true });
+  assert.throws(() => f.port.prepareAndVerifyIsolation(paths), /前次实验具名资源/u);
+  assert.equal(f.port.getPreparationStage(), "prior-resources");
+  assert.deepEqual(f.port.cleanupOwnedResources(), empty);
+  assert.equal(existsSync(f.envPath()), false);
+  assert.ok(f.calls.every(({ args }) => !args.includes("create") && args[1] !== "rm"));
+});
+
+void test("MQTT Docker 回收分别记录角色删除与残留查询失败并继续其他回收", () => {
+  let cleanup = false;
+  const f = fixture({ failRemove: true, failResidual: () => cleanup });
+  f.port.prepareAndVerifyIsolation(paths);
+  cleanup = true;
+  assert.throws(() => f.port.cleanupOwnedResources(), /资源回收未确认/u);
+  assert.deepEqual(f.port.getCleanupFailures(), [
+    "container-remove:mqtt-broker",
+    "residual-container",
+    "residual-volume",
+    "name-container",
+  ]);
+  assert.equal(f.containers.size, 1);
+  assert.equal(f.networks.size, 0);
+  assert.equal(existsSync(f.envPath()), false);
+  assert.ok(f.calls.every(({ args }) => !args.includes("--force")));
+});
+
+void test("MQTT Docker 删除结果未确认与实际残留分别记录", () => {
+  const f = fixture({ keep: true });
+  f.port.prepareAndVerifyIsolation(paths);
+  assert.throws(() => f.port.cleanupOwnedResources(), /资源回收未确认/u);
+  assert.ok(f.port.getCleanupFailures().includes("container-confirm:gateway"));
+  assert.ok(f.port.getCleanupFailures().includes("network-confirm"));
+  assert.ok(f.port.getCleanupFailures().includes("residual-container"));
+  assert.ok(f.port.getCleanupFailures().includes("residual-network"));
   assert.equal(existsSync(f.envPath()), false);
 });

@@ -26,6 +26,7 @@ function fixture(options = {}) {
   };
   const port = {
     getPreparationStage: () => options.stage,
+    getCleanupFailures: () => options.cleanupFailures,
     prepareAndVerifyIsolation: (actual) => {
       calls.push("准备");
       assert.deepEqual(actual, paths);
@@ -153,4 +154,29 @@ void test("MQTT 停止态诊断不回显未知阶段且保留多项回收失败"
     formatMqttStoppedFailure(new AggregateError([new Error("外部故障不得回显")])),
     "MQTT Docker 停止态验收未完成，请检查显式确认及本机 Docker。\n",
   );
+});
+
+void test("MQTT 停止态回收诊断仅输出固定阶段及角色", async () => {
+  const f = fixture({
+    remaining: { ...empty, networks: 1 },
+    cleanupFailures: [
+      "container-remove:gateway",
+      "network-confirm",
+      "environment",
+      "container-remove:未知角色",
+      "network-confirm:未知内容",
+      "任意路径不得回显",
+    ],
+  });
+  await assert.rejects(f.execute(), (error) => {
+    assert.equal(
+      formatMqttStoppedFailure(error),
+      "MQTT Docker 停止态验收未通过。\n" +
+        "MQTT Docker 停止态资源回收未确认\n" +
+        "MQTT Docker 停止态回收阶段：容器删除命令：gateway\n" +
+        "MQTT Docker 停止态回收阶段：网络删除后查询\n" +
+        "MQTT Docker 停止态回收阶段：临时环境文件回收\n",
+    );
+    return true;
+  });
 });

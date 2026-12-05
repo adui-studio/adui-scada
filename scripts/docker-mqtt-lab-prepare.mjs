@@ -90,6 +90,7 @@ export function createMqttLabPreparation(run, checks) {
   const images = new Map();
   let entered = false;
   let preparationStage = "preflight";
+  let cleanupFailures = [];
   let createAttempted = false;
   let createConfirmed = false;
   let envLease;
@@ -250,6 +251,11 @@ export function createMqttLabPreparation(run, checks) {
       project,
       files,
     );
+    // 上一次随机项目若仍有具名资源，禁止开始新的创建；只查询、不接管或删除。
+    preparationStage = "prior-resources";
+    for (const kind of ["container", "network", "volume"]) {
+      requireEvidence(list(kind, "name=" + PROJECT).length === 0, "存在前次实验具名资源");
+    }
     preparationStage = "baseline";
     assertEmpty();
     preparationStage = "create";
@@ -268,13 +274,25 @@ export function createMqttLabPreparation(run, checks) {
   }
 
   function cleanupOwnedResources() {
-    let failed = createAttempted && !createConfirmed;
+    cleanupFailures = [];
+    if (createAttempted && !createConfirmed) cleanupFailures.push("create-unconfirmed");
     if (createAttempted) {
       try {
         ledger ??= discover();
+      } catch {
+        cleanupFailures.push("ledger");
+      }
+      if (ledger) {
         for (const [service, entry] of Object.entries(ledger.containers)) {
+          let stage = "container-query";
           try {
-            if (list("container", "id=" + entry.id).length === 0) continue;
+            const present = list("container", "id=" + entry.id);
+            if (present.length === 0) continue;
+            stage = "container-identity";
+            requireEvidence(
+              isDeepStrictEqual(present, [entry.id]),
+              "容器查询身份不一致",
+            );
             const value = inspect("container", entry.id);
             requireEvidence(
               containerOwned(value, entry.id, service) &&
@@ -282,35 +300,61 @@ export function createMqttLabPreparation(run, checks) {
                 value.State.Running === false,
               "容器归属或停止状态未确认",
             );
+            stage = "container-remove";
             checked(["container", "rm", entry.id]);
+            stage = "container-confirm";
             requireEvidence(list("container", "id=" + entry.id).length === 0, "容器移除未确认");
           } catch {
-            failed = true;
+            cleanupFailures.push(stage + ":" + service);
           }
         }
-        if (ledger.networkId && list("network", "id=" + ledger.networkId).length) {
-          const value = inspect("network", ledger.networkId);
-          requireEvidence(
-            networkOwned(value, ledger.networkId) &&
-              Object.keys(value.Containers ?? {}).length === 0,
-            "网络归属或连接未确认",
-          );
-          checked(["network", "rm", ledger.networkId]);
-          requireEvidence(list("network", "id=" + ledger.networkId).length === 0, "网络移除未确认");
+        if (ledger.networkId) {
+          let stage = "network-query";
+          try {
+            const present = list("network", "id=" + ledger.networkId);
+            if (present.length > 0) {
+              stage = "network-identity";
+              requireEvidence(isDeepStrictEqual(present, [ledger.networkId]), "网络查询身份不一致");
+              const value = inspect("network", ledger.networkId);
+              requireEvidence(
+                networkOwned(value, ledger.networkId) &&
+                  Object.keys(value.Containers ?? {}).length === 0,
+                "网络归属或连接未确认",
+              );
+              stage = "network-remove";
+              checked(["network", "rm", ledger.networkId]);
+              stage = "network-confirm";
+              requireEvidence(list("network", "id=" + ledger.networkId).length === 0, "网络移除未确认");
+            }
+          } catch {
+            cleanupFailures.push(stage);
+          }
         }
-        assertEmpty();
-      } catch {
-        failed = true;
+      }
+      // 即使某个删除或查询失败，也独立复核其余残留和环境文件。
+      for (const kind of ["container", "network", "volume"]) {
+        try {
+          requireEvidence(list(kind, label).length === 0, "项目存在残留资源");
+        } catch {
+          cleanupFailures.push("residual-" + kind);
+        }
+      }
+      for (const [kind, name] of [["container", project], ["network", networkName]]) {
+        try {
+          requireEvidence(list(kind, "name=" + name).length === 0, "项目存在同名资源");
+        } catch {
+          cleanupFailures.push("name-" + kind);
+        }
       }
     }
     if (envLease) {
       try {
         envLease.release();
       } catch {
-        failed = true;
+        cleanupFailures.push("environment");
       }
     }
-    requireEvidence(!failed, "资源回收未确认");
+    requireEvidence(cleanupFailures.length === 0, "资源回收未确认");
     return Object.freeze({ ...EMPTY });
   }
 
@@ -318,6 +362,7 @@ export function createMqttLabPreparation(run, checks) {
     prepareAndVerifyIsolation,
     cleanupOwnedResources,
     getPreparationStage: () => preparationStage,
+    getCleanupFailures: () => Object.freeze([...cleanupFailures]),
   });
 }
 

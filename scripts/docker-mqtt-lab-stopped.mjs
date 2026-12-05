@@ -10,6 +10,7 @@ const STAGE_LABELS = new Map([
   ["preflight", "只读预检"],
   ["paths", "占位文件路径"],
   ["baseline", "项目残留及名称检查"],
+  ["prior-resources", "前次实验具名资源检查"],
   ["mqtt-broker", "本地镜像检查：broker"],
   ["acl-probe", "本地镜像检查：acl-probe"],
   ["mqtt-publisher", "本地镜像检查：publisher"],
@@ -20,6 +21,26 @@ const STAGE_LABELS = new Map([
   ["ledger", "资源身份台账"],
   ["isolation", "停止态隔离核验"],
 ]);
+
+const CLEANUP_LABELS = new Map([
+  ["create-unconfirmed", "资源创建结果未确认"],
+  ["ledger", "资源身份台账发现失败"],
+  ["container-query", "容器删除前查询"],
+  ["container-identity", "容器归属或停止状态核验"],
+  ["container-remove", "容器删除命令"],
+  ["container-confirm", "容器删除后查询"],
+  ["network-query", "网络删除前查询"],
+  ["network-identity", "网络归属或连接状态核验"],
+  ["network-remove", "网络删除命令"],
+  ["network-confirm", "网络删除后查询"],
+  ["residual-container", "项目标签容器残留检查"],
+  ["residual-network", "项目标签网络残留检查"],
+  ["residual-volume", "项目标签卷残留检查"],
+  ["name-container", "项目同名容器残留检查"],
+  ["name-network", "项目同名网络残留检查"],
+  ["environment", "临时环境文件回收"],
+]);
+const CLEANUP_ROLES = ["mqtt-broker", "acl-probe", "mqtt-publisher", "gateway"];
 
 class MqttStoppedCheckError extends AggregateError {
   constructor(messages) {
@@ -40,6 +61,30 @@ function describePreparationFailure(port) {
     // 诊断失败不得影响后续资源回收。
   }
   return label ? "MQTT Docker 停止态准备未通过：" + label : "MQTT Docker 停止态准备未通过";
+}
+
+/** 只接受固定清理阶段及容器角色；原始异常、任意值和路径均不输出。 */
+function describeCleanupFailures(port) {
+  const messages = [];
+  try {
+    const codes = port.getCleanupFailures?.();
+    if (!Array.isArray(codes)) return messages;
+    for (const code of codes) {
+      if (typeof code !== "string") continue;
+      const parts = code.split(":");
+      const [stage, role] = parts;
+      const label = CLEANUP_LABELS.get(stage);
+      if (!label) continue;
+      const containerStage = stage.startsWith("container-");
+      if (containerStage ? parts.length !== 2 || !CLEANUP_ROLES.includes(role) : parts.length !== 1) {
+        continue;
+      }
+      messages.push("MQTT Docker 停止态回收阶段：" + label + (containerStage ? "：" + role : ""));
+    }
+  } catch {
+    // 诊断不可用仍保留原回收失败。
+  }
+  return messages;
 }
 
 /** 仅输出本入口构造的固定诊断，不输出外部 AggregateError 内容。 */
@@ -79,7 +124,7 @@ export async function runMqttLabStoppedCheck(port, createLease) {
         throw new Error("MQTT Docker 停止态资源仍有残留");
       }
     } catch {
-      failures.push("MQTT Docker 停止态资源回收未确认");
+      failures.push("MQTT Docker 停止态资源回收未确认", ...describeCleanupFailures(port));
     }
   }
   if (lease) {

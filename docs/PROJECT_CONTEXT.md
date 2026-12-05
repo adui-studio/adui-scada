@@ -3968,3 +3968,13 @@ A9-06d2c2 新增 `scripts/docker-mqtt-lab-session.mjs`，将未来独立受控 D
 协作容器 Node.js 22.16.0 对三份与候选 Git Blob 完全一致的 MJS 执行 node --check，实际停止态入口测试 7/7（66.035669ms），无失败、取消、跳过；新增缺少镜像的真实准备端口替身组合及未知阶段/外部聚合错误脱敏用例。实际用上一批格式化前、断言相同的准备测试 Blob a0da10f639648adb485819d894cfc8be50f37790 对新准备源码回归 7/7（87.626742ms），未使用最新格式化版测试文件；未传确认参数 CLI 实际退出 1、stdout 0 字节。最终准备源码 6f7fceb80b3d27960fe552428c2895a1619cac36、入口 5c2fa1eee98a1630a3b60b8c129ff4a2f63f64f2、入口测试 eb5b473deb5b31ef4f2078076f36dc7f14d57812。协作环境没有固定 pnpm/Vite+ 或 Docker，最新 Windows 正式质量检查与真实停止态仍待复验。
 
 仅在维护者显式操作的本机 Docker Desktop Linux 引擎构建固定 Dockerfile 的四个 linux/amd64 实验镜像：adui-scada-mqtt-lab/broker:local 使用 deploy/docker/Dockerfile.mqtt-broker-lab；其余使用 deploy/docker/Dockerfile.mqtt-lab 的 acl-probe、publisher、gateway 目标。构建上下文为仓库根目录，基础镜像摘要、工具链及冻结安装约束不变；构建可能联网获取基础镜像与依赖，不启动实验服务，不等同镜像来源/安全准入。构建及四镜像检查通过后才单独执行 docker:mqtt:lab:stopped，仍要求 STOPPED_PREPARATION_PASS、brokerStarted=false、startupAdmitted=false、资源和占位文件回收确认。未启动 Broker，22 项风险登记及生产准入不变，PR #272 保持 Draft。
+
+### 2026-12-05 · A9-06d2c2 四镜像构建与停止态回收专项
+
+维护者从 090497b5 快进至 4f334d78，准备和停止态入口各 7/7；首次 vp check 仅有停止态入口格式问题，vp check --fix 后 517 个受检文件零警告错误，纯格式提交 0a8f14a050c16f76fc3da3106f3f4043c0989eca 已推送并核对一致。该 HEAD 再执行准备 7/7（88.047ms）、停止态入口 7/7（75.4538ms）、Vite+ 699 个文件格式正确、517 受检文件零警告/Lint/类型错误、中文 551 文件、Markdown 109 份、Git 差异检查均通过；累计六组不同专项 60 项通过，不重复要求其余已通过专项。
+
+维护者通过本机 Docker Desktop desktop-linux、固定 linux/amd64 Dockerfile 与冻结依赖图实际成功构建四镜像：broker（57.4s，列表 ID f1aaf11dabef）、acl-probe（73.6s，5f70a33b85b9）、publisher（18.9s，4effa00bc662）、gateway（42.2s，8f0752c6625f）。构建日志与本地镜像列表通过；未宣称完整镜像来源认证、风险关闭或启动准入，不要求重新构建或重复扫描。实际 docker:mqtt:lab:stopped --confirm-stopped-only 仅输出停止态资源回收未确认，退出 1；按现有控制流准备与隔离检查未报失败，占位文件回收未报失败，但 Docker 容器/网络/卷和临时环境文件均未取得独立零残留证据。没有原始错误或残留列表，不能断言实际回收失败的唯一原因。
+
+本批修复已确认的诊断及跨随机项目具名残留检查缺口（E-222）：新会话创建前查询实验名称范围内的容器、网络、卷，发现具名资源则停止，不接管或删除前次资源；保留原精确项目标签及名称检查。清理按本次完整 ID 查询结果、身份/停止状态、删除及删除后确认分别记固定阶段和角色；单个失败不阻止其余已知资源回收、独立残留检查和环境文件回收。未知对象保留，禁止强制删除，不使用全局 prune，不输出 Docker 原始输出、任意诊断内容或文件路径。诊断改进不等于真实回收根因修复，待维护者先查询实际残留再复验；有残留不得重跑或盲目清理。
+
+协作 Node.js 22.16.0 对四份最终 Git Blob 完全一致的 MJS 执行 node --check 全部通过，实际 node --test 同时运行准备与停止态入口两份仓库候选测试，18/18（111.139451ms），无失败、取消或跳过；准备 10 项、停止态入口 8 项，新增前次具名残留阻断、角色删除故障与独立残留查询、多项确认故障及固定诊断白名单。最终准备源码 c2f989350510d7ec613bfa0cd4a301b6e4b4a75a、准备测试 351289fcd99f6e43e110015bad28ae4fc8687cc0、停止态入口 b79cdad7120b383f134d695d34650f64a7666442、入口测试 bbb5b2ba43e93963af2b177f9032019c4eec1623。实测使用 Docker 替身和真实本机临时环境文件，非 Windows/Docker 实验。正式 Vite+、实际回收复验、NTFS ACL 和独立启动准入待完成；保留 Broker 固定拒绝、22 项风险登记及生产准入，PR #272 保持 Draft，不合并。
