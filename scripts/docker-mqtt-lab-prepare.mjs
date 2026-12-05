@@ -4,6 +4,7 @@ import { mkdtempSync, lstatSync, writeFileSync, unlinkSync, rmdirSync } from "no
 import { tmpdir } from "node:os";
 import { isAbsolute, join, win32 } from "node:path";
 import { isDeepStrictEqual } from "node:util";
+import { ACCEPTED_RISK_IMAGE_ID } from "./docker-mqtt-lab-admission.mjs";
 
 const SERVICES = ["mqtt-broker", "acl-probe", "mqtt-publisher", "gateway"];
 const PROJECT = "adui-scada-mqtt-lab";
@@ -82,8 +83,16 @@ function createEnvLease(files) {
   return { path, release };
 }
 
-/** 停止态准备端口；调用方必须另行取得准备授权。没有启动、构建或拉取入口。 */
-export function createMqttLabPreparation(run, checks) {
+/**
+ * 停止态准备端口；真实会话仅传入独立固定入口覆盖文件，仍不执行启动、构建或拉取。
+ * @param {string} [overridePath] 独立真实会话的临时覆盖文件。
+ */
+export function createMqttLabPreparation(run, checks, overridePath = undefined) {
+  requireEvidence(
+    overridePath === undefined ||
+      (typeof overridePath === "string" && (isAbsolute(overridePath) || win32.isAbsolute(overridePath))),
+    "会话覆盖路径无效",
+  );
   const project = PROJECT + "-" + randomBytes(16).toString("hex");
   const label = "label=com.docker.compose.project=" + project;
   const networkName = project + "_mqtt-lab";
@@ -221,6 +230,10 @@ export function createMqttLabPreparation(run, checks) {
           value.Architecture === "amd64",
         "本地镜像身份或平台无效",
       );
+      requireEvidence(
+        overridePath === undefined || service !== "mqtt-broker" || value.Id === ACCEPTED_RISK_IMAGE_ID,
+        "真实会话 Broker 镜像不在已接受范围",
+      );
       images.set(service, value.Id);
     }
     preparationStage = "environment";
@@ -233,6 +246,7 @@ export function createMqttLabPreparation(run, checks) {
       envLease.path,
       "--file",
       "deploy/docker/compose.mqtt-lab.yaml",
+      ...(overridePath === undefined ? [] : ["--file", overridePath]),
       "--profile",
       "mqtt-acl",
       "--profile",

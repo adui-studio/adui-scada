@@ -309,6 +309,21 @@ assert.equal(
 );
 assert.ok(!scripts.ready?.includes("docker:mqtt:lab:source"), "实际镜像取证必须显式执行");
 assert.equal(
+  scripts["test:mqtt:docker:live"],
+  "node --test scripts/docker-mqtt-lab-live.cases.mjs",
+  "MQTT 真实会话装配测试入口不正确",
+);
+assert.ok(
+  scripts.ready?.includes("pnpm run test:mqtt:docker:live &&"),
+  "完整质量链必须包含 MQTT 真实会话装配替身测试",
+);
+assert.equal(
+  scripts["docker:mqtt:lab:run"],
+  "node scripts/docker-mqtt-lab-live.mjs",
+  "MQTT 真实会话入口不正确",
+);
+assert.ok(!scripts.ready?.includes("docker:mqtt:lab:run"), "真实 MQTT 会话必须显式执行");
+assert.equal(
   scripts["docker:mqtt:lab:stopped"],
   "node scripts/docker-mqtt-lab-stopped.mjs",
   "MQTT Docker 停止态实际验收入口不正确",

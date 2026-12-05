@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual } from "node:util";
+import { MQTT_BROKER_ENTRYPOINT } from "./docker-mqtt-lab-admission.mjs";
 
 const PROJECT = "adui-scada-mqtt-lab";
 const NETWORK = "mqtt-lab";
@@ -63,7 +64,7 @@ function object(value) {
   return value;
 }
 
-function expectedService(name) {
+function expectedService(name, admittedBroker) {
   const broker = name === "mqtt-broker";
   const target = name === "mqtt-publisher" ? "publisher" : name;
   const secrets =
@@ -82,7 +83,7 @@ function expectedService(name) {
       ...(broker ? {} : { target }),
     },
     command: null,
-    entrypoint: broker ? REFUSAL : null,
+    entrypoint: broker ? (admittedBroker ? MQTT_BROKER_ENTRYPOINT : REFUSAL) : null,
     user: broker ? "1883:1883" : "1000:1000",
     read_only: true,
     tmpfs: broker
@@ -106,7 +107,14 @@ function expectedService(name) {
 }
 
 /** 验证实际 Compose 规范化模型，仅接受明确的等价默认表示，不放行未知字段。 */
-export function validateMqttPreflightConfig(output, project = PROJECT, secretFiles = SECRET_FILES) {
+export function validateMqttPreflightConfig(
+  output,
+  project = PROJECT,
+  secretFiles = SECRET_FILES,
+  admittedBroker = false,
+) {
+  requireEqual(typeof admittedBroker, "boolean", "真实会话入口模式");
+  if (admittedBroker) requireEqual(project !== PROJECT, true, "真实会话独立项目");
   if (project === PROJECT) {
     requireEqual(secretFiles, SECRET_FILES, "占位秘密文件");
   } else {
@@ -163,7 +171,7 @@ export function validateMqttPreflightConfig(output, project = PROJECT, secretFil
   );
   for (const serviceName of SERVICE_NAMES) {
     const service = object(services[serviceName]);
-    const expected = expectedService(serviceName);
+    const expected = expectedService(serviceName, admittedBroker);
     const actual = { ...service };
     // 兼容 Compose V2/V5 的空网络配置、默认命令以及字节值 JSON 表示。
     if (isDeepStrictEqual(actual.networks, { [NETWORK]: {} }))

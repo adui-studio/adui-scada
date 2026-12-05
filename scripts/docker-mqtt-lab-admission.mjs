@@ -10,10 +10,10 @@ import {
 } from "./docker-mqtt-image-review.mjs";
 
 const LOCAL_IMAGE = "adui-scada-mqtt-lab/broker:local";
-const ACCEPTED_RISK_IMAGE_ID =
+export const ACCEPTED_RISK_IMAGE_ID =
   "sha256:f1aaf11dabef92f8719302e4fedfff6eb85a497ef98740638f87ddf9e2323b42";
 const DIGEST = /^sha256:[0-9a-f]{64}$/u;
-const ENTRYPOINT = ["/bin/sh", "/mosquitto/config/scada-mqtt-start.sh"];
+export const MQTT_BROKER_ENTRYPOINT = Object.freeze(["/bin/sh", "/mosquitto/config/scada-mqtt-start.sh"]);
 const BLOCKERS = Object.freeze([
   "LOCAL_BUILD_PROVENANCE_UNVERIFIED",
   "SBOM_LICENSE_REVIEW_MISSING",
@@ -80,7 +80,7 @@ export function reviewLocalMqttBrokerAdmission(run) {
     !Array.isArray(image.RepoTags) ||
     !image.RepoTags.includes(LOCAL_IMAGE) ||
     image.Config?.User !== "1883:1883" ||
-    !isDeepStrictEqual(image.Config.Entrypoint, ENTRYPOINT) ||
+    !isDeepStrictEqual(image.Config.Entrypoint, MQTT_BROKER_ENTRYPOINT) ||
     !(image.Config.Cmd == null || isDeepStrictEqual(image.Config.Cmd, [])) ||
     image.RootFS?.Type !== "layers" ||
     !Array.isArray(image.RootFS.Layers) ||

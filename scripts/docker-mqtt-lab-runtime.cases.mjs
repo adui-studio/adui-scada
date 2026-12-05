@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createMqttDockerRuntime } from "./docker-mqtt-lab-runtime.mjs";
+import { ACCEPTED_RISK_IMAGE_ID, MQTT_BROKER_ENTRYPOINT } from "./docker-mqtt-lab-admission.mjs";
 
 const project = "adui-scada-mqtt-lab-" + "a".repeat(32);
 const networkId = "b".repeat(64);
@@ -12,7 +13,7 @@ const services = ["mqtt-broker", "acl-probe", "mqtt-publisher", "gateway"];
 const unknown = "f".repeat(64);
 
 /** 仅模拟 Docker 返回对象及副作用，不连接引擎。 */
-function fixture() {
+function fixture(admittedBroker = false) {
   const containers = new Map();
   const images = new Map();
   const network = {
@@ -32,10 +33,12 @@ function fixture() {
   const ownership = { project, networkId, paths, containers: {} };
   for (const [index, name] of services.entries()) {
     const id = (index + 1).toString().repeat(64);
-    const imageId = "sha256:" + (index + 5).toString().repeat(64);
     const broker = name === "mqtt-broker";
+    const imageId = broker && admittedBroker ? ACCEPTED_RISK_IMAGE_ID : "sha256:" + (index + 5).toString().repeat(64);
     const entrypoint = broker
-      ? ["/bin/sh", "-c", "printf '%s\\n' 'MQTT 实验尚未取得启动准入。' >&2; exit 1"]
+      ? admittedBroker
+        ? MQTT_BROKER_ENTRYPOINT
+        : ["/bin/sh", "-c", "printf '%s\\n' 'MQTT 实验尚未取得启动准入。' >&2; exit 1"]
       : ["docker-entrypoint.sh"];
     const cmd = broker ? [] : ["node", "fixture.mjs"];
     const env = ["PATH=/usr/bin"];
@@ -104,6 +107,7 @@ function fixture() {
     logs: "证据\n",
     keep: false,
     fail: false,
+    readyFailure: false,
   };
   const get = (name) => containers.get(ownership.containers[name].id);
   const setState = (name, status, exitCode = 0, oomKilled = false) => {
@@ -145,8 +149,14 @@ function fixture() {
       stdout = options.waitCode;
     } else if (action === "logs") {
       stdout = options.logs;
-    } else if (action === "stop") {
-      setState("mqtt-publisher", "exited");
+    } else if (action === "start" || action === "stop") {
+      const name = services.find((service) => ownership.containers[service].id === id);
+      assert.ok(name);
+      setState(name, action === "start" ? "running" : "exited");
+    } else if (action === "exec") {
+      assert.deepEqual(args.slice(0, 7), ["container", "exec", "--user", "1883:1883", ownership.containers["mqtt-broker"].id, "/bin/sh", "-c"]);
+      assert.equal(timeout, 3000);
+      if (options.readyFailure) return { status: 2, stdout: "" };
     } else if (action === "rm") {
       if (!options.keep) {
         if (kind === "container") {
@@ -157,7 +167,7 @@ function fixture() {
     } else assert.fail("执行了不允许的命令");
     return { status: 0, stdout };
   };
-  const runtime = createMqttDockerRuntime(run, ownership);
+  const runtime = createMqttDockerRuntime(run, ownership, admittedBroker);
   return { runtime, run, ownership, containers, calls, options, network, get, setState };
 }
 
@@ -319,4 +329,38 @@ void test("MQTT Docker 资源枚举顺序变化不影响核验且拒绝同数量
   f.containers.set(unknown, { Id: unknown });
   assert.throws(f.runtime.verifyPrepared, /准备资源集合不一致/u);
   assert.throws(f.runtime.runningServices, /运行资源集合不一致/u);
+});
+
+void test("MQTT Docker 默认模式禁止启动且真实模式拒绝未接受镜像", () => {
+  const f = fixture();
+  assert.throws(() => f.runtime.startService("mqtt-broker"), /尚未准入/u);
+  assert.throws(() => createMqttDockerRuntime((...args) => f.run(...args), f.ownership, true), /镜像未接受/u);
+  assert.equal(f.calls.length, 0);
+});
+
+void test("MQTT Docker 真实运行按角色顺序启动并确认正常停止回收", async () => {
+  const f = fixture(true);
+  f.runtime.verifyPrepared();
+  assert.throws(() => f.runtime.startService("gateway"), /顺序或隔离/u);
+  f.runtime.startService("mqtt-broker");
+  await f.runtime.waitBrokerReady();
+  assert.throws(() => f.runtime.startService("mqtt-publisher"), /顺序或隔离/u);
+  f.runtime.startService("acl-probe");
+  f.setState("acl-probe", "exited");
+  f.runtime.retireAcl();
+  f.runtime.startService("mqtt-publisher");
+  f.runtime.startService("gateway");
+  f.setState("gateway", "exited");
+  assert.deepEqual(f.runtime.stopPublisher(), { exitCode: 0, oomKilled: false });
+  assert.deepEqual(f.runtime.runningServices(), ["mqtt-broker"]);
+  assert.deepEqual(f.runtime.cleanupOwnedResources(), { containers: 0, networks: 0, volumes: 0 });
+  assert.ok(f.calls.every(({ args }) => !args.includes("--force")));
+});
+
+void test("MQTT Docker 真实 Broker 就绪查询失败不得继续通过", async () => {
+  const f = fixture(true);
+  f.runtime.startService("mqtt-broker");
+  f.options.readyFailure = true;
+  await assert.rejects(f.runtime.waitBrokerReady, /就绪查询失败/u);
+  assert.deepEqual(f.runtime.cleanupOwnedResources(), { containers: 0, networks: 0, volumes: 0 });
 });

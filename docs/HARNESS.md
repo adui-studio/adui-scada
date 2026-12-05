@@ -6584,3 +6584,9 @@ git status --short
 常规 ready 仅纳入替身测试，不隐式执行 Buildx、Scout 或实际 Docker 取证。
 
 Windows 增量：`git pull --ff-only` 后执行 `pnpm run test:mqtt:docker:source && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`。预期 4/4、零警告错误。随后独立执行 `pnpm run docker:mqtt:lab:source --confirm-source-evidence`，预期 `SOURCE_EVIDENCE_COLLECTED`、baseLayerPrefixVerified=true、additionalLayerCount=3、实际 packageCount、missingLicenseCount 和 packages、startupAdmitted=false，退出码 0。请保留完整 JSON 汇总以便实际许可证审阅；退出 1 时仅报告固定阶段，不放宽镜像范围或输出上限，不自动重试，不重复扫描 CVE。
+
+### 2026-12-05 · 来源取证关闭及真实 MQTT 单次隔离会话候选
+
+常规 ready 仅执行替身测试，真实会话独立显式确认，不自动启动 Docker。
+
+Windows 增量：`git pull --ff-only` 后执行 `pnpm run test:mqtt:docker:live && pnpm run test:mqtt:docker:runtime && pnpm run test:mqtt:docker:prepare && pnpm run test:mqtt:docker:preflight && pnpm run test:mqtt:docker:admission && pnpm run test:mqtt:docker:session && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`。全部通过且 Vite+ 零警告错误后，独立执行 `pnpm run docker:mqtt:lab:run --confirm-mqtt-session`。预期 SESSION_PASS、brokerFilesVerified=3、aclVerified=true、readCount=18、sampleCount=72、levelQualities 包含 BAD/GOOD/UNCERTAIN、resourcesReclaimed=true、secretsReclaimed=true、brokerStarted=true、startupAdmitted=true、nonProductionOnly=true、退出 0。预期不是已执行结果；失败不继续后续采集，不放宽安全配置、不自动重试，保留脱敏阶段诊断。不重新构建镜像或重复漏洞、NTFS、挂载、SBOM 实机专项。

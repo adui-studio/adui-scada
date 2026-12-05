@@ -2510,3 +2510,9 @@ A9-06b1 已由维护者 Windows 复验关闭：模拟帧 4/4、发布生命周�
 
 - `scripts/docker-mqtt-lab-evidence.mjs`：固定本地镜像来源层及 SPDX 许可证信息的独立只读取证，不启动 Broker。
 - `scripts/docker-mqtt-lab-evidence.cases.mjs`：四项 Node 原生命令替身回归；`test:mqtt:docker:source` 纳入 ready，实际入口 `docker:mqtt:lab:source` 单独执行。
+
+### 2026-12-05 · 来源取证关闭及真实 MQTT 单次隔离会话候选
+
+- `scripts/docker-mqtt-lab-live.mjs`：固定镜像单次真实实验装配、三个配置文件 SHA-256 核验、ACL 后采集及精确回收。
+- `scripts/docker-mqtt-lab-live.cases.mjs`：五项 Node 装配替身测试，纳入 ready；`docker:mqtt:lab:run` 独立执行。
+- 原 admission、preflight、prepare、runtime 复用固定镜像与受控入口，普通停止态仍拒绝启动。

@@ -3,7 +3,7 @@
 - 日期：2026-12-05
 - 阶段：A9-06b2a 审核机制实测；A9-06b2b 风险待处置；A9-06b2c 真实 ACL 待验收
 - 关联：[ADR-0079](adr/0079-mqtt-readonly-adapter-poc.md)、[工业安全准入](GATEWAY_RELEASE_ADMISSION_REVIEW.md)
-- 结论：当前固定本地实验镜像的 22 项登记风险已由维护者接受；不要求专项修复或重复扫描，实际启动仍须满足独立准入与隔离条件，生产安全门禁不变。
+- 结论：22 项固定本地实验镜像登记风险已接受，来源与 SPDX 取证已实际完成；仅固定镜像及显式单次隔离会话允许进入真实运行前置核验。生产及分发准入不变。
 
 ## 实测证据
 
@@ -82,3 +82,11 @@
 剩余来源和许可证证据一次集中取证：新增只读 `docker:mqtt:lab:source --confirm-source-evidence`，复用 Windows 本机 Docker Desktop 连接及既有准入身份核查，绑定已接受风险的实际本地 Image ID 与固定上游 Linux AMD64 平台清单。以 Buildx `imagetools inspect --format "{{json .Image}}"` 获取固定清单的公开镜像配置，核对实际本地 rootfs DiffID 完整基础层前缀及恰好三个附加层（与 Dockerfile 三次 COPY 结构一致）；不宣称已核对三层内容或取得签名构建证明。用 Docker Scout `sbom --format spdx --platform linux/amd64 local://<固定 Image ID>` 取得本地软件清单，不执行 cves、不构建、不拉取镜像、不创建或启动容器。输出 SBOM 原始 UTF-8 文本 SHA-256、SPDX 版本、包名/版本及声明和结论许可证，缺失与 NOASSERTION/NONE 不伪造许可证。仅输出受限字段，不输出完整 inspect、环境变量、文件路径或原始异常。固定上游注册表元数据查询需要网络；SBOM 本地镜像 ID 解析和实际 1 MiB 输出上限兼容性待实机。`SOURCE_EVIDENCE_COLLECTED` 退出 0 仅表示取证完成，不是完整构建来源或许可证审阅证明，仍保持 buildProvenanceVerified=false、sbomLicenseReviewed=false、scanPerformed=false、brokerStarted=false、startupAdmitted=false。下一步依据实际层证据、已知构建记录及 SPDX 清单集中评审，并进入受控 Broker 启动及真实 ACL，不为已接受漏洞重新开设专项。
 
 依据：[Docker Buildx 镜像配置查询](https://docs.docker.com/reference/cli/docker/buildx/imagetools/inspect/) 和 [Docker Scout SBOM](https://docs.docker.com/reference/cli/docker/scout/sbom/)。
+
+### 2026-12-05 · 来源取证关闭及真实 MQTT 单次隔离会话候选
+
+维护者 Windows 在 50977268 上实际镜像取证专项 4/4、共享配置 11 个 TSConfig 消费端、中文 562 文件、Vite+ 710 个格式文件及 528 个受检文件零警告/Lint/类型错误、109 份 Markdown 与 Git 差异通过；纯格式提交 0771aa88ab2ff03f71ca82404659dfa7f8333ed0 已推送且远端核对一致。真实 `docker:mqtt:lab:source --confirm-source-evidence` 输出 SOURCE_EVIDENCE_COLLECTED、基础层 3/3 一致、额外层 3、SPDX-2.3、53 条软件包记录（名称及版本去重 45）、3 条许可证声明缺失，退出码 0。固定本地镜像仍为 sha256:f1aaf11dabef92f8719302e4fedfff6eb85a497ef98740638f87ddf9e2323b42。取证并非完整签名构建证明；22 项已接受的非生产漏洞保持原决策，不重复扫描、修复或审批。
+
+对本机非生产、非分发实验审阅原 SPDX 清单：缺失项为自有实验镜像标识、tzdata 2026f-r0、mosquitto 2.1.4。自有镜像不是新的第三方软件包，仓库暂未选择项目许可证，不代替维护者选择。Alpine tzdata 公开包声明 Public-Domain；Mosquitto 上游项目公开声明 EPL-2.0 或 EDL-1.0（BSD-3-Clause），但未取得该固定版本完整随附许可文本。其余声明保留原样；GPL/LGPL/MPL 等对外分发义务、完整许可证文本和生产供应链审查留待独立发布准入。本机隔离实验不再因原清单的 NOASSERTION 字段本身重复取证。参考 [Alpine 软件包](https://pkgs.alpinelinux.org/packages?name=tzdata)、[Mosquitto 上游许可](https://github.com/eclipse-mosquitto/mosquitto/blob/master/LICENSE.txt)。此结论不改变生产发布门禁，不宣告完整分发合规。
+
+新增 `docker:mqtt:lab:run --confirm-mqtt-session`，仅 Windows 本机 Docker Desktop，单次明确调用且固定已接受的 Image ID、AMD64 清单；复用原会话核心、实际 NTFS 秘密租约、只读预检及独立随机项目资源准备/运行核验。原 Compose 文件及普通核查继续默认拒绝；新会话仅临时生成固定 Broker entrypoint JSON 覆盖，实际规范化模型除该固定入口外仍完全相等，创建前核对本地镜像 ID，创建后核对容器/网络/挂载/运行用户/资源预算/入口。停止态容器逐个复制三份固定非秘密配置并与本轮已审核仓库 Blob 的 SHA-256 对照，再次核验停止态；任何不一致禁止启动。按确切 ID 依次启动 Broker、固定 IPv4 监听就绪探针、真实 ACL 探针及退出移除、Publisher、Gateway；必须通过原 ACL 证据校验和十八批/72 个样本逐批外部校验；正常停止及精确回收本次资源和凭据，真实会话清理不使用强制移除。未改变镜像、Compose 原文件、依赖、锁文件、生产安全准入，不连接真实设备或开放设备写入。普通只读 admission 仍返回 ADMISSION_BLOCKED，不能用该核查或原 Compose 直接启动；仅此单次显式运行路径可在完成各项前置证据后启动。Ctrl+C 或宿主进程强制终止的实际回收尚未验收，残留需按现有精确资源规则处理，不自动接管或强制清理未知资源。

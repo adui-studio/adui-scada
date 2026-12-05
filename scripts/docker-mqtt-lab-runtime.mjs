@@ -1,6 +1,8 @@
 import { Buffer } from "node:buffer";
 import { isAbsolute, win32 } from "node:path";
 import { isDeepStrictEqual } from "node:util";
+import { setTimeout as delay } from "node:timers/promises";
+import { ACCEPTED_RISK_IMAGE_ID, MQTT_BROKER_ENTRYPOINT } from "./docker-mqtt-lab-admission.mjs";
 
 const SERVICES = ["mqtt-broker", "acl-probe", "mqtt-publisher", "gateway"];
 const PROJECT = /^adui-scada-mqtt-lab-[0-9a-f]{32}$/u;
@@ -61,8 +63,9 @@ function tmpfsFor(service) {
     : { "/tmp": "rw,noexec,nosuid,nodev,size=64m,mode=1777" };
 }
 
-/** 固定会话的实际 Docker 命令层；不创建资源、不批准启动、不提供启动命令。 */
-export function createMqttDockerRuntime(run, ownership) {
+/** 固定会话的实际 Docker 命令层；默认拒绝启动，真实会话仅接受已评审 Broker 身份。 */
+export function createMqttDockerRuntime(run, ownership, admittedBroker = false) {
+  requireEvidence(typeof admittedBroker === "boolean", "会话启动模式无效");
   const { project, networkId, containers, paths } = ownership;
   requireEvidence(typeof project === "string" && PROJECT.test(project), "会话项目身份无效");
   requireEvidence(typeof networkId === "string" && ID.test(networkId), "网络身份无效");
@@ -88,6 +91,10 @@ export function createMqttDockerRuntime(run, ownership) {
   requireEvidence(
     new Set([...owned.values()].map((entry) => entry.id)).size === SERVICES.length,
     "容器身份重复",
+  );
+  requireEvidence(
+    !admittedBroker || owned.get("mqtt-broker").imageId === ACCEPTED_RISK_IMAGE_ID,
+    "真实会话 Broker 镜像未接受",
   );
   const sources = Object.freeze({ [PUBLISHER]: paths.publisher, [GATEWAY]: paths.gateway });
   requireEvidence(
@@ -196,7 +203,10 @@ export function createMqttDockerRuntime(run, ownership) {
     requireEvidence(isDeepStrictEqual(c.Env, image.Config?.Env), "容器环境覆盖未获准");
     requireEvidence(
       broker
-        ? isDeepStrictEqual(c.Entrypoint, REFUSAL) && empty(c.Cmd)
+        ? isDeepStrictEqual(c.Entrypoint, admittedBroker ? MQTT_BROKER_ENTRYPOINT : REFUSAL) &&
+          empty(c.Cmd) &&
+          (!admittedBroker ||
+            (isDeepStrictEqual(image.Config?.Entrypoint, MQTT_BROKER_ENTRYPOINT) && empty(image.Config?.Cmd)))
         : isDeepStrictEqual(c.Entrypoint, image.Config?.Entrypoint) &&
             isDeepStrictEqual(c.Cmd, image.Config?.Cmd),
       "容器入口或命令未获准",
@@ -356,6 +366,76 @@ export function createMqttDockerRuntime(run, ownership) {
     retired.add("acl-probe");
   }
 
+  /** 单次会话只按固定角色顺序启动本次已核验的确切容器 ID。 */
+  function startService(service) {
+    requireEvidence(admittedBroker && SERVICES.includes(service), "容器启动尚未准入");
+    const before =
+      service === "mqtt-broker"
+        ? []
+        : service === "gateway"
+          ? ["mqtt-broker", "mqtt-publisher"]
+          : ["mqtt-broker"];
+    requireEvidence(
+      isDeepStrictEqual(runningServices(), before) &&
+        (!(service === "mqtt-publisher" || service === "gateway") || retired.has("acl-probe")),
+      "容器启动顺序或隔离不一致",
+    );
+    const value = container(service);
+    verifyIsolation(service, value);
+    requireEvidence(
+      value.State?.Status === "created" && value.State.Running === false,
+      "容器启动前状态无效",
+    );
+    checked(["container", "start", value.Id]);
+    const started = container(service);
+    verifyIsolation(service, started);
+    requireEvidence(
+      (started.State?.Status === "running" ||
+        ((service === "acl-probe" || service === "gateway") && started.State?.Status === "exited")) &&
+        started.State.Running === (started.State.Status === "running") &&
+        started.State.OOMKilled === false,
+      "容器启动结果未确认",
+    );
+  }
+
+  /** 固定 IPv4 监听就绪探针不发送协议报文、不读取凭据；随后必须通过真实 ACL。 */
+  async function waitBrokerReady() {
+    requireEvidence(admittedBroker, "Broker 就绪检查尚未准入");
+    for (let attempt = 0; attempt < 20; attempt += 1) {
+      requireEvidence(
+        isDeepStrictEqual(runningServices(), ["mqtt-broker"]),
+        "Broker 就绪阶段容器集合不一致",
+      );
+      const value = container("mqtt-broker");
+      let result;
+      try {
+        result = run(
+          [
+            "container",
+            "exec",
+            "--user",
+            "1883:1883",
+            value.Id,
+            "/bin/sh",
+            "-c",
+            "awk '$2 ~ /:075B$/ && $4 == \"0A\" {found=1} END {exit !found}' /proc/net/tcp",
+          ],
+          false,
+          3000,
+        );
+      } catch {
+        throw new Error("MQTT Docker Broker 就绪查询失败");
+      }
+      requireEvidence(
+        !result?.error && [0, 1].includes(result?.status) && result.stdout === "",
+        "Broker 就绪查询失败",
+      );
+      if (result.status === 0) return;
+      if (attempt < 19) await delay(500);
+    }
+    throw new Error("MQTT Docker Broker 监听未就绪");
+  }
+
   function cleanupOwnedResources() {
     const before = inventory();
     let failed = false;
@@ -366,7 +446,18 @@ export function createMqttDockerRuntime(run, ownership) {
           continue;
         }
         const value = container(service);
-        checked(["container", "rm", "--force", value.Id]);
+        if (admittedBroker && value.State?.Running === true) {
+          checked(["container", "stop", "--time", "10", value.Id]);
+          const exited = container(service);
+          requireEvidence(
+            exited.State?.Status === "exited" && exited.State.Running === false,
+            "容器停止未确认",
+          );
+          if (service === "mqtt-broker" && (exited.State.ExitCode !== 0 || exited.State.OOMKilled !== false)) {
+            failed = true;
+          }
+        }
+        checked(["container", "rm", ...(admittedBroker ? [] : ["--force"]), value.Id]);
         requireEvidence(ids("container", "id=" + value.Id).length === 0, "容器移除未确认");
         retired.add(service);
       } catch {
@@ -433,6 +524,8 @@ export function createMqttDockerRuntime(run, ownership) {
 
   return Object.freeze({
     verifyPrepared,
+    startService,
+    waitBrokerReady,
     runningServices,
     waitForExit,
     readLogs,
