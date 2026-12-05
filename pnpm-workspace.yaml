@@ -59,11 +59,18 @@ catalog:
   node-opcua-server: "2.189.0"
   node-opcua-client: "2.189.0"
   modbus-serial: "8.0.25"
+  mqtt: "5.17.0"
 overrides:
   "modbus-serial@8.0.25>serialport:optional": "-"
   "vite@*": "catalog:"
   "typescript@*": "catalog:"
   "vitest@*": "catalog:"
+  "ws@8": "8.23.1"
+  "cross-spawn@7": "7.1.2"
+  "minimatch@11": "11.0.10"
+  "@mapbox/node-pre-gyp@2.0.3>tar": "8.1.2"
+patchedDependencies:
+  "@mapbox/node-pre-gyp@2.0.3": patches/@mapbox__node-pre-gyp@2.0.3.patch
 peerDependencyRules:
   allowAny:
     - vite

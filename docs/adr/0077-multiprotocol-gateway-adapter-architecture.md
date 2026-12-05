@@ -161,3 +161,7 @@ Docker Engine 29.10.1 / Compose 5.8.1 实际构建双镜像并启动隔离 inter
 ## 2026-12-03 · A9-05 Modbus TCP PoC 决策入口
 
 A9-05 的协议特定决策单独记录在 [ADR-0078](0078-modbus-tcp-readonly-adapter-poc.md)。当前为 Proposed：固定依赖 modbus-serial@8.0.25、Unit ID 1、local/docker 两个固定 profile、FC01-04 只读白名单和模拟器写功能码拒绝。Catalog/Manifest 已添加，pnpm-lock.yaml 及 Windows 安装仍待维护者执行；不得把依赖声明视为协议实现或验收完成。
+
+## 2026-12-05 · A9-05 完成与 A9-06 入口
+
+E-214 验收阻塞关闭；原失败的唯一根因仍未证实。经维护者同意，PR #269 已 Squash 合入 feat/a9-multiprotocol-runner 的 8c069b45f8f4d3473ab0723d268fe840bf51129e，文件树与验收 HEAD 完全一致。#268 仍 Draft，未合并 main，无额外远端 CI 证据。 Modbus 本机非生产专项通过。A9-06a 按 ADR-0079 声明固定 mqtt@5.17.0 候选；新增独立模拟发布端 Manifest，正式锁文件、冻结安装与供应链审阅待完成。尚无 Broker、发布程序或 MQTT Driver。联合模拟归 A9-06 后续子阶段；A9-07 按 ADR-0077 为生产可信身份及准入，另行授权。 详见 [ADR-0079](0079-mqtt-readonly-adapter-poc.md)。

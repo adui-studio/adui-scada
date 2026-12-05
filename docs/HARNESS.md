@@ -6048,3 +6048,148 @@ if ($LASTEXITCODE -ne 0) { throw "完整工程质量链失败" }
 ```
 
 通过后执行既有 Modbus Docker 实验和资源回收检查，保留 18 批/72 样本等完整验收证据。
+
+## 2026-12-05 · A9-06a MQTT 依赖门禁
+
+先按仓库固定 pnpm 12.23.0 正式生成锁文件，不手工修改或放宽供应链策略；审阅锁文件后冻结安装、生产依赖审计、deps:check、config:check、vp check、docs:check 和 git diff --check。仅候选声明，不重复已验收的 Modbus Docker 或完整 ready；待 MQTT 实现和集成再执行适用门禁。
+
+```powershell
+pnpm install --lockfile-only --ignore-scripts
+if ($LASTEXITCODE -ne 0) { throw "MQTT 锁文件生成失败" }
+git diff --stat -- pnpm-lock.yaml
+git diff -- pnpm-lock.yaml
+```
+
+### E-215 · ws 安全覆盖后的依赖门禁
+
+维护者 Windows 使用 pnpm 12.23.0 正式生成锁文件，供应链策略检查 889/889，冻结安装成功；新增 32 个包，保留两项既有废弃依赖警告。随后 `pnpm audit --prod` 报告 1 个高危漏洞 GHSA-37g9-w4hg-h9qr（CVE-2026-140009），两条生产路径为 Gateway / MQTT Simulator → mqtt → ws，命令链中断。维护者另行执行 `vp check --fix`，481 个受检文件零警告、Lint、类型错误，将正式锁文件和 REQUIREMENTS 格式化提交并推送至 `4295c7857c6a1abba29773f47e7dce8b8122dca8`。本次日志未证明独立 deps:check、config:check、docs:check 或 git diff --check 已完成。
+
+远端锁文件确认 mqtt@5.17.0 及其他工具链路径解析为 ws@8.22.1。上游 MQTT.js 固定 Manifest 声明 ws 为 ^8.18.3；官方安全公告确认 8.x 修复下限为 8.23.0，ws 8.23.1 已于 2026-11-27 发布并包含后续补丁。根 workspace 新增 `"ws@8": "8.23.1"` 精确覆盖，范围限 8.x，不改变 MQTT Catalog、消费端 Manifest 或其他主版本；不新增审计忽略、不调整发布年龄、信任策略、构建许可。原锁文件保留，必须由维护者使用固定 pnpm 12.23.0 正式重生并审阅所有 ws 路径，确认旧受影响版本不再解析，再执行冻结安装、生产及全量审计、依赖与共享配置、Vite+、文档及 Git 差异门禁。覆盖项待上游安全依赖及锁文件收敛后再评估移除。
+
+使用固定 pnpm 正式更新锁文件，审阅差异后再执行以下命令。审计非零、受影响版本仍存在或任一检查失败均不得关闭 E-215。
+
+```powershell
+pnpm install --lockfile-only --ignore-scripts
+if ($LASTEXITCODE -ne 0) { throw "MQTT 安全锁文件生成失败" }
+git diff --stat -- pnpm-lock.yaml
+git diff -- pnpm-lock.yaml
+```
+
+```powershell
+pnpm install --frozen-lockfile
+if ($LASTEXITCODE -ne 0) { throw "冻结安装失败" }
+pnpm -r why ws
+if ($LASTEXITCODE -ne 0) { throw "ws 依赖路径检查失败" }
+pnpm audit --prod
+if ($LASTEXITCODE -ne 0) { throw "生产依赖安全审计未通过" }
+pnpm audit
+if ($LASTEXITCODE -ne 0) { throw "全量依赖安全审计未通过" }
+pnpm run deps:check
+if ($LASTEXITCODE -ne 0) { throw "依赖目录检查失败" }
+pnpm run config:check
+if ($LASTEXITCODE -ne 0) { throw "共享配置检查失败" }
+vp check --fix
+if ($LASTEXITCODE -ne 0) { throw "Vite+ 质量检查失败" }
+pnpm run docs:check
+if ($LASTEXITCODE -ne 0) { throw "文档检查失败" }
+git diff --check
+if ($LASTEXITCODE -ne 0) { throw "Git 差异检查失败" }
+```
+
+确认 Vite+ 零警告、旧 ws 8.22.1 不再出现在解析图，审阅并提交正式锁文件及本次相关格式差异。当前仅修复候选配置，未执行修复后真实安装、审计或正式 Vite+，E-215 待 Windows 复验；PR #270 保持 Draft、Assignee adui-dev，未授权合并。未实现 Broker、发布端或 Driver，暂不推进 A9-06b；不修改 main、不连接真实 PLC/DCS、不开放设备写入或生产可信上行。
+
+### E-216 · 同主版本安全覆盖与独立 tar 阻塞
+
+E-216：全量审计集中于 cross-spawn@7.0.6（3 项，修复下限 7.1.1）、minimatch@11.0.9（1 项，修复下限 11.0.10）及 tar@7.5.23（20 项，全部修复下限至少 8.0.2）。根 workspace 仅新增 `"cross-spawn@7": "7.1.2"` 与 `"minimatch@11": "11.0.10"` 固定同主版本覆盖，保留 ws 覆盖。cross-spawn 7.1.2 包含 7.1.1 安全修复及 Windows PATH 批处理回归修复，符合 execa 的 ^7.0.6；minimatch 11.0.10 为补丁版本，Nest CLI 原精确 11.0.9 也会受覆盖影响，须实际验证 CLI。正式锁文件保留由固定 pnpm 重生，不降低发布年龄、安装许可、审计或信任策略。
+
+tar 独立阻塞：远端解析链为 prisma@8.0.0-rc.35 → @prisma/compute-sdk@0.43.0 → @vercel/nft@1.11.12 → @mapbox/node-pre-gyp@2.0.3 → tar@7.5.23。已核对固定上游 node-pre-gyp Manifest（tar ^7.4.0）、install.js 的 Node 流 pipe/close/error 和 package.js 的 tar.create 回调；tar 8.1.2 的 CHANGELOG 明确移除 Node 流、回调，改用 Promise 与 Web Stream。已核查 node-pre-gyp 最新稳定 GitHub 发行仍为 2.0.3、其 master 2.0.4-pre.0 仍声明 tar 7，nft 最新 1.11.20 及主分支仍引用 node-pre-gyp 2.x（主分支 Manifest）。因此不得将 tar 7 强制覆盖为 8，不删除必要依赖或伪造安全审计结果。后续独立评审可兼容的上游版本或经过真实安装/归档回归的受控补丁，并验证 Prisma 离线生成、CLI、服务端构建与全量审计；本轮未解决 tar 风险。
+
+重新生成并审阅锁文件后先执行可独立完成的检查，再执行全量审计，避免已知 tar 阻塞掩盖其他门禁结果；任何全量审计失败仍是阶段阻塞。
+
+```powershell
+pnpm install --lockfile-only --ignore-scripts
+if ($LASTEXITCODE -ne 0) { throw "安全锁文件生成失败" }
+git diff --stat -- pnpm-lock.yaml
+git diff -- pnpm-lock.yaml
+```
+
+```powershell
+pnpm install --frozen-lockfile
+if ($LASTEXITCODE -ne 0) { throw "冻结安装失败" }
+foreach ($dependency in @("ws", "cross-spawn", "minimatch", "tar")) {
+    pnpm -r why $dependency
+    if ($LASTEXITCODE -ne 0) { throw "依赖路径检查失败：$dependency" }
+}
+pnpm audit --prod
+if ($LASTEXITCODE -ne 0) { throw "生产依赖安全审计未通过" }
+pnpm run deps:check
+if ($LASTEXITCODE -ne 0) { throw "依赖目录检查失败" }
+pnpm run config:check
+if ($LASTEXITCODE -ne 0) { throw "共享配置检查失败" }
+pnpm run db:generate
+if ($LASTEXITCODE -ne 0) { throw "Prisma 离线生成失败" }
+pnpm run test:prisma8:cli
+if ($LASTEXITCODE -ne 0) { throw "Prisma CLI 专项失败" }
+vp check --fix
+if ($LASTEXITCODE -ne 0) { throw "Vite+ 质量检查失败" }
+pnpm run build:server
+if ($LASTEXITCODE -ne 0) { throw "服务端构建失败" }
+pnpm run docs:check
+if ($LASTEXITCODE -ne 0) { throw "文档检查失败" }
+git diff --check
+if ($LASTEXITCODE -ne 0) { throw "Git 差异检查失败" }
+pnpm audit
+if ($LASTEXITCODE -ne 0) { throw "全量依赖安全审计未通过" }
+```
+
+确认 Vite+ 零警告，保留实际 audit 输出和锁文件差异；tar 未解决前不关闭 E-216。E-216 保持开放；两项覆盖仅为候选，未执行修复后实际安装或审计，不推断剩余漏洞数为实测。PR #270 保持 Draft、Assignee adui-dev，暂不进入 A9-06b，不修改 main、数据库、工业写入、真实设备或生产可信上行。
+
+### E-216 · tar 8 与 node-pre-gyp 精确补丁验收
+
+维护者 Windows 已在 b467b62a 对应工作区完成正式锁文件、冻结安装、生产审计、依赖及共享配置、Prisma 离线生成、CLI 4/4、Vite+ 481 文件零警告错误、服务端构建、107 份 Markdown 及 Git 差异检查；全量审计仅剩 tar 20 项（19 high、1 moderate）。正式锁文件已推送 490afb40。
+
+本轮固定 @mapbox/node-pre-gyp@2.0.3 的 tar 依赖边为 8.1.2，配套精确版本补丁，迁移安装流和打包回调，不单独强制升级 tar。新增 test:deps:archive，实际使用安装后的依赖链、临时文件及回环 HTTP 验证本地打包/安装、下载、坏归档拒绝与清理；不加载占位原生文件，不访问数据库或外部设备。新增专项已接入 ready。
+
+首先更新锁文件并审阅新增 override、patchedDependencies、补丁散列及 tar 解析图；不能手工编辑锁文件，也不能单独删除补丁以便安装成功。
+
+```powershell
+pnpm install --lockfile-only --ignore-scripts
+if ($LASTEXITCODE -ne 0) { throw "归档安全锁文件生成失败" }
+git diff --stat -- pnpm-lock.yaml
+git diff -- pnpm-lock.yaml
+```
+
+随后冻结安装并执行独立增量门禁：
+
+```powershell
+pnpm install --frozen-lockfile
+if ($LASTEXITCODE -ne 0) { throw "冻结安装失败" }
+pnpm -r why tar
+if ($LASTEXITCODE -ne 0) { throw "tar 依赖路径检查失败" }
+pnpm run test:deps:archive
+if ($LASTEXITCODE -ne 0) { throw "真实归档兼容专项失败" }
+pnpm audit --prod
+if ($LASTEXITCODE -ne 0) { throw "生产依赖安全审计未通过" }
+pnpm audit
+if ($LASTEXITCODE -ne 0) { throw "全量依赖安全审计未通过" }
+pnpm run deps:check
+if ($LASTEXITCODE -ne 0) { throw "依赖目录检查失败" }
+pnpm run config:check
+if ($LASTEXITCODE -ne 0) { throw "共享配置检查失败" }
+pnpm run messages:check
+if ($LASTEXITCODE -ne 0) { throw "中文文案检查失败" }
+pnpm run db:generate
+if ($LASTEXITCODE -ne 0) { throw "Prisma 离线生成失败" }
+pnpm run test:prisma8:cli
+if ($LASTEXITCODE -ne 0) { throw "Prisma CLI 专项失败" }
+vp check --fix
+if ($LASTEXITCODE -ne 0) { throw "Vite+ 检查失败" }
+pnpm run build:server
+if ($LASTEXITCODE -ne 0) { throw "服务端构建失败" }
+pnpm run docs:check
+if ($LASTEXITCODE -ne 0) { throw "文档检查失败" }
+git diff --check
+if ($LASTEXITCODE -ne 0) { throw "Git 差异检查失败" }
+```
+
+预期两项真实归档测试通过、tar 仅解析 8.1.2、生产及全量审计均无已知漏洞；以上均需真实日志确认。当前只完成固定 Git 源码补丁行锚点及重建一致性检查，未用实际 npm 包、pnpm 12.23.0 或 Vite+ 复验。认证 S3 分支、原生二进制加载与 Docker 过滤安装仍待专项确认。E-216 不提前关闭，PR #270 保持 Draft，不修改 main 或生产安全边界。

@@ -1,0 +1,62 @@
+# ADR-0079：MQTT 只读订阅适配器 PoC
+
+- 状态：Proposed
+- 日期：2026-12-05
+- 阶段：A9-06
+- 关联需求：FR-003、FR-004、FR-009、FR-010、NFR-001、NFR-002、NFR-003、NFR-006
+- 关联：[ADR-0076](0076-docker-protocol-simulator-lab.md)、[ADR-0077](0077-multiprotocol-gateway-adapter-architecture.md)、[ADR-0078](0078-modbus-tcp-readonly-adapter-poc.md)
+
+## 依赖候选
+
+固定 mqtt@5.17.0（MQTT.js，MIT，自带 TypeScript 声明）。上游 2026-11-30 变更记录含报文解析、TLS 降级、消息标识与订阅确认修复。依据：[固定 Manifest](https://github.com/mqttjs/MQTT.js/blob/v5.17.0/package.json)、[npm](https://www.npmjs.com/package/mqtt/v/5.17.0)、[变更记录](https://github.com/mqttjs/MQTT.js/blob/v5.17.0/CHANGELOG.md)。先完成正式锁文件、冻结安装、供应链与传递许可证审阅，再验证固定版本 NodeNext 导入与运行时；不修改发布年龄、安装脚本许可、覆盖或锁文件安全规则。
+
+Broker 候选 Eclipse Mosquitto 官方镜像 2.1.4-alpine（MQTT 5）；在编排前独立核验固定 digest、许可证、漏洞、ACL 插件路径及非 root 运行能力，不能以 tag 替代 digest。依据：[官方镜像](https://hub.docker.com/_/eclipse-mosquitto)、[ACL 插件](https://mosquitto.org/documentation/plugins/acl-file/)。
+
+## 拓扑与只读边界
+
+独立 Broker、模拟发布端、Gateway 三角色，Docker internal 网络，无宿主端口、持久化卷、Docker Socket 或业务秘密；非 root、只读根文件系统、最小权限和资源预算。候选固定本机 127.0.0.1:18883 与 Docker mqtt-broker:1883；仅 local/docker profile，不接受任意 URL、Topic、凭据路径或插件。Broker 禁止匿名，两个独立实验身份使用临时生成且不提交、不回显的凭据；Gateway 只订阅固定遥测 Topic，禁止 Publish，发布端只向该 Topic 发布，不开放控制 Topic。必须真实验证 MQTT 5 Broker 拒绝及未授权消息未交付，不能把 SUBACK 或无 publish 调用作为充分 ACL 证据。实验明文仅限回环/internal 网络，不代表生产 TLS、身份或准入。
+
+## 消息与生命周期
+
+候选固定 Topic adui/lab/mqtt/telemetry/v1，完整四 Tag 帧 lab.mqtt.running、lab.mqtt.alarm、lab.mqtt.level、lab.mqtt.pressure；独立发布端使用确定性六步质量周期。版本化严格 UTF-8 JSON、发布会话、单调序号、固定字段和消息大小上限，拒绝重复键、非法数值与质量。BAD/null、UNCERTAIN 保留值；无可信源时间时 sourceTimestamp=null。采用 MQTT 5、QoS 1、clean session、非 retained；重复交付不得推进 freshness 或平台水位，乱序、缺口、发布端重启须明确失效与恢复策略，不能以 QoS 声称无丢失。拒绝 retained、跨 Topic 和畸形帧。
+
+复用 ReadonlyGatewayDriver connect/read/close 和共享 Runner/Host；read 等待此前未交付的完整合法帧，消费一次，不复用旧值。候选待消费缓冲容量 1，溢出失败关闭；按实际节奏及背压验证后确定。禁用 SDK 自动重连、自动重订阅及离线发送队列，共享 Runner 管理新会话和有限重连。取消、超时、迟到事件与关闭均有界，释放监听、等待者、计时器和 Socket；禁止对外暴露 SDK Client。SDK API 以固定源码与真实探针核验，不修改 Core、Runtime 或业务服务契约。
+
+## 阶段验收
+
+1. A9-06a：固定 Catalog 与 Gateway/独立模拟发布端 Manifest，正式锁文件、冻结安装、供应链与依赖目录检查。当前已完成首轮锁文件与安装，安全审计命中 E-215；修复后验收待完成。
+2. A9-06b：确定性帧、独立 Broker/发布端、真实 ACL 拒绝与消息验证。
+3. A9-06c：静态 Registry、只读 Driver、有界缓冲、取消、重复、乱序、重连、资源回收与现有 Gateway 回归。
+4. A9-06d：真实三容器 internal 实验，至少 18 批/72 样本、三类质量、正常退出及资源回收，核验实际日志后清理。随后独立验证多协议联合模拟，不将单协议结果冒充联合验收。
+
+ADR-0077 的 A9-07 为生产可信身份及准入，须按 ADR-0075 独立授权。本阶段不接入真实 PLC/DCS、设备写入、NestJS、数据库或可信上行；不创建生产证书。
+
+## 2026-12-05 · 传递依赖安全覆盖（E-215）
+
+远端锁文件确认 mqtt@5.17.0 及其他工具链路径解析为 ws@8.22.1。上游 MQTT.js 固定 Manifest 声明 ws 为 ^8.18.3；官方安全公告确认 8.x 修复下限为 8.23.0，ws 8.23.1 已于 2026-11-27 发布并包含后续补丁。根 workspace 新增 `"ws@8": "8.23.1"` 精确覆盖，范围限 8.x，不改变 MQTT Catalog、消费端 Manifest 或其他主版本；不新增审计忽略、不调整发布年龄、信任策略、构建许可。原锁文件保留，必须由维护者使用固定 pnpm 12.23.0 正式重生并审阅所有 ws 路径，确认旧受影响版本不再解析，再执行冻结安装、生产及全量审计、依赖与共享配置、Vite+、文档及 Git 差异门禁。覆盖项待上游安全依赖及锁文件收敛后再评估移除。
+
+依据：[官方公告](https://github.com/advisories/GHSA-37g9-w4hg-h9qr)、[ws 8.23.1 固定发行记录](https://github.com/websockets/ws/releases/tag/8.23.1)。当前仅修复候选配置，未执行修复后真实安装、审计或正式 Vite+，E-215 待 Windows 复验；PR #270 保持 Draft、Assignee adui-dev，未授权合并。未实现 Broker、发布端或 Driver，暂不推进 A9-06b；不修改 main、不连接真实 PLC/DCS、不开放设备写入或生产可信上行。
+
+## 2026-12-05 · E-215 实测关闭与 E-216 工具链安全阻塞
+
+维护者 Windows 从 687039c3 快进后，pnpm 12.23.0 正式更新锁文件（23 行新增、22 行删除），供应链策略和冻结安装通过；pnpm -r why ws 显示仅 ws@8.23.1，生产依赖审计未发现已知漏洞。全量审计报告 24 项（1 critical、21 high、1 moderate、1 low），中断后续检查；维护者独立执行 vp check --fix，481 个受检文件零警告、Lint、类型错误，并推送仅含正式锁文件的 3086a75ab87726e30451e843393b2bad97b8a1d5。远端锁文件确认 ws@8.22.1 不再解析，E-215 的原 ws 漏洞关闭；A9-06a 全量门禁未通过，deps:check、config:check、docs:check 和 git diff --check 未取得本轮证据。
+
+E-216：全量审计集中于 cross-spawn@7.0.6（3 项，修复下限 7.1.1）、minimatch@11.0.9（1 项，修复下限 11.0.10）及 tar@7.5.23（20 项，全部修复下限至少 8.0.2）。根 workspace 仅新增 `"cross-spawn@7": "7.1.2"` 与 `"minimatch@11": "11.0.10"` 固定同主版本覆盖，保留 ws 覆盖。cross-spawn 7.1.2 包含 7.1.1 安全修复及 Windows PATH 批处理回归修复，符合 execa 的 ^7.0.6；minimatch 11.0.10 为补丁版本，Nest CLI 原精确 11.0.9 也会受覆盖影响，须实际验证 CLI。正式锁文件保留由固定 pnpm 重生，不降低发布年龄、安装许可、审计或信任策略。
+
+tar 独立阻塞：远端解析链为 prisma@8.0.0-rc.35 → @prisma/compute-sdk@0.43.0 → @vercel/nft@1.11.12 → @mapbox/node-pre-gyp@2.0.3 → tar@7.5.23。已核对固定上游 node-pre-gyp Manifest（tar ^7.4.0）、install.js 的 Node 流 pipe/close/error 和 package.js 的 tar.create 回调；tar 8.1.2 的 CHANGELOG 明确移除 Node 流、回调，改用 Promise 与 Web Stream。已核查 node-pre-gyp 最新稳定 GitHub 发行仍为 2.0.3、其 master 2.0.4-pre.0 仍声明 tar 7，nft 最新 1.11.20 及主分支仍引用 node-pre-gyp 2.x（主分支 Manifest）。因此不得将 tar 7 强制覆盖为 8，不删除必要依赖或伪造安全审计结果。后续独立评审可兼容的上游版本或经过真实安装/归档回归的受控补丁，并验证 Prisma 离线生成、CLI、服务端构建与全量审计；本轮未解决 tar 风险。
+
+依据：[cross-spawn 7.1.2](https://github.com/moxystudio/node-cross-spawn/releases/tag/v7.1.2)、[minimatch 公告](https://github.com/isaacs/minimatch/security/advisories/GHSA-3924-r96c-gp9w)、[tar 8 变更](https://github.com/isaacs/node-tar/blob/v8.1.2/CHANGELOG.md)、[node-pre-gyp 固定 Manifest](https://github.com/mapbox/node-pre-gyp/blob/v2.0.3/package.json)、[安装实现](https://github.com/mapbox/node-pre-gyp/blob/v2.0.3/lib/install.js)、[打包实现](https://github.com/mapbox/node-pre-gyp/blob/v2.0.3/lib/package.js)、[tar 安全公告](https://github.com/advisories/GHSA-7c32-79xj-j3jp)。
+
+E-216 保持开放；两项覆盖仅为候选，未执行修复后实际安装或审计，不推断剩余漏洞数为实测。PR #270 保持 Draft、Assignee adui-dev，暂不进入 A9-06b，不修改 main、数据库、工业写入、真实设备或生产可信上行。
+
+## 2026-12-05 · tar 8 精确依赖边及兼容补丁候选
+
+维护者 Windows 从 b467b62a 快进，pnpm 12.23.0 正式重生锁文件（12 行新增、10 行删除），供应链策略和冻结安装通过。递归依赖路径各仅一个版本：ws 8.23.1、cross-spawn 7.1.2、minimatch 11.0.10、tar 7.5.23；生产审计无已知漏洞。依赖目录 17 个清单/58 项 Catalog、共享配置 11 个消费端、Prisma 离线契约生成（存储指纹不变，databaseAccessed=false）、CLI 4/4、Vite+ 481 个受检文件零警告错误、NestJS 构建、107 份 Markdown、Git 差异均通过。全量审计仍有 tar 20 项（19 high、1 moderate），cross-spawn 与 minimatch 公告不再出现；维护者推送仅含正式锁文件的 490afb4050c920238e4273afe288c67fd78d12ae，远端解析图核对一致。
+
+在未找到兼容 tar 8 的 node-pre-gyp 正式版本时，选择受控临时补丁，而非无条件跨主版本覆盖。固定仅 @mapbox/node-pre-gyp@2.0.3 的 tar 边为 8.1.2（官方 2026-12-03 发行，Node >=22，项目固定 Node 24.18.0），不改变 Prisma、NestJS、MQTT 或数据库依赖版本。根 patchedDependencies 绑定精确 node-pre-gyp 2.0.3，补丁只迁移 lib/install.js、lib/package.js：本地/HTTP/认证 S3 输入流改用 tar 8 input 与 Promise，保留 strip:1、启用严格提取、finally 销毁输入，等待解包完成后回调；本地 file URL 使用 fileURLToPath，支持 Windows 路径及空格；打包移除旧回调参数，等待 tar.create Promise。原 testpackage.js 的 file 形式和 onentry 别名符合 tar 8 文档，保持不变。不修改默认路径安全规则，不启用 preservePaths、构建回退、依赖审计忽略或发布年龄豁免；补丁源代码许可证 BSD-3-Clause，随官方兼容版本到来重新审查并移除。
+
+新增 test:deps:archive，沿实际 Prisma/compute/nft/node-pre-gyp/tar 依赖解析路径核对精确版本，使用临时目录、文本占位 .node 文件（不加载或执行）、本地 file URL 与仅 127.0.0.1 动态端口 HTTP，验证实际 package/install、内容一致、坏归档拒绝与资源回收；子进程仅继承基础环境，不继承代理、数据库或凭据。并入 ready 及共享配置检查。Docker 现有安装阶段均 COPY . .，dockerignore 未排除该补丁，仍须在阶段集成时实际核对过滤安装和镜像构建。
+
+依据：[tar 8.1.2](https://github.com/isaacs/node-tar/releases/tag/v8.1.2)、[迁移文档](https://github.com/isaacs/node-tar/blob/v8.1.2/README.md#migration-from-version-7)、[node-pre-gyp 2.0.3 安装源码](https://github.com/mapbox/node-pre-gyp/blob/v2.0.3/lib/install.js)、[打包源码](https://github.com/mapbox/node-pre-gyp/blob/v2.0.3/lib/package.js)、[pnpm 补丁规范](https://pnpm.io/cli/patch)。
+
+当前补丁基于固定上游 Git Blob 51839cc88eb07eaf57b484f52032f65abe0a50f9 / 5a8a759affc327d8aa3db9bdbe2a19b004e14939 的精确行锚点生成，6 个修改块重建一致；协作容器无法解析 npm Registry 且无固定 pnpm，不声称已应用实际 npm 包补丁、完成真实归档、审计或 Vite+。保留维护者正式锁文件，由 pnpm 12.23.0 重新生成；新版本和补丁必须共同通过实际安装。S3 认证分支及真实原生二进制加载未实测。E-216 待完整安全复验，PR #270 Draft、Assignee adui-dev，暂不进入 A9-06b，不合并、不修改 main、不连接真实设备、不开放设备写入或生产可信上行。
