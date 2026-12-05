@@ -6678,3 +6678,25 @@ git status --short
 ```
 
 确认 9/9 和 Vite+ 零警告错误后，单独执行 `pnpm run docker:mqtt:lab:mount --confirm-mount-probe`。预期 DOCKER_MOUNT_PASS、probeCount=4、roleReadsVerified=6、clientImagesVerified=3、brokerUidSimulated=true、roleIsolationVerified=true、resourcesReclaimed=true、secretsReclaimed=true、brokerStarted=false、startupAdmitted=false，退出码 0。失败不得扩大 ACL、强制删除未知资源或自动重试。无需重建镜像、重复扫描或重跑已通过的 NTFS 实机专项。
+
+### 2026-12-05 · A9-06d2c2 容器挂载实机关闭与 Broker 独立准入核查
+
+维护者 Windows 从 15790b5e 快进至 08967140 后，实际挂载专项 9/9（324.2909ms），0 失败/取消/跳过；共享配置 11 个 TSConfig 消费端、中文 558 文件、Vite+ 706 个格式文件及 524 个受检文件零警告/Lint/类型错误、Markdown 109 份与 Git 差异检查通过。随后格式化提交 0f99c08cb0e9d109f87c74b6eaaf1d68c313ef8f 已推送且核对远端一致，仅涉及挂载源码及测试两文件。实际 docker:mqtt:lab:mount --confirm-mount-probe 输出 DOCKER_MOUNT_PASS、probeCount=4、roleReadsVerified=6、clientImagesVerified=3、brokerUidSimulated=true、roleIsolationVerified=true、resourcesReclaimed=true、secretsReclaimed=true、brokerStarted=false、startupAdmitted=false，退出码 0。关闭 A9-06d2c2 主机随机凭据及实际 Docker 挂载读取专项；Broker 身份模拟不是实际 Mosquitto 读取、风险准入或协议证据。无需重复前序专项。
+
+协作 Linux Node.js 22.16.0 实际恢复固定基准 image-review Blob ea036a405acd78ead03fe91f0b53ef6149f8e0cb，新准入模块 b52c5ff895acf527ff522e7f13a87ba1e6a46d57、测试 f72cf105e4895dc64114e0ffd02b777f20e0fe2f 均与本地 git hash-object 一致；两份新增 MJS node --check 通过，node --test scripts/docker-mqtt-lab-admission.cases.mjs 7/7（68.52144ms），0 失败/取消/跳过。覆盖显式确认、固定只读调用与阻断决策、架构错误、命令异常/超限与脱敏、解析/数量错误、镜像身份/配置/层证据错误、空命令表示及独立拒绝。Linux 无参数、确认参数、额外参数均实际退出 1、stdout 0 字节。以上为命令替身及本机 CLI 拒绝测试；未执行真实 Docker 或固定 pnpm/Vite+、全仓中文/共享配置/文档检查。Windows 实际本地镜像身份待核查；尚未获得单次风险授权、构建来源或许可证证据，不宣告启动门禁通过。PR #272 保持 Draft、不合并。
+
+```powershell
+git pull --ff-only
+if ($LASTEXITCODE -ne 0) { throw "同步 MQTT Broker 准入候选失败" }
+pnpm run test:mqtt:docker:admission &&
+pnpm run config:check &&
+pnpm run messages:check &&
+vp check --fix &&
+vp check &&
+pnpm run docs:check &&
+git diff --check
+if ($LASTEXITCODE -ne 0) { throw "MQTT Broker 准入增量验收失败" }
+git status --short
+```
+
+确认 7/7 与 Vite+ 零警告错误后，单独执行 `pnpm run docker:mqtt:lab:admission --confirm-admission-review`，紧接 `Write-Host "Broker 准入核查退出码：$LASTEXITCODE"`。预期 ADMISSION_BLOCKED、localIdentityVerified=true、实际 localImageId、registeredRiskCount=22、buildProvenanceVerified=false、sbomLicenseReviewed=false、scanPerformed=false、brokerStarted=false、startupAdmitted=false，退出码 2 是预期拒绝而非启动许可。退出码 1 表示身份取证未完成。不得修改镜像、伪造授权或绕过固定拒绝；不重建、不重复扫描或已通过的挂载/NTFS 专项。

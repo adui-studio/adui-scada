@@ -2499,3 +2499,9 @@ A9-06b1 已由维护者 Windows 复验关闭：模拟帧 4/4、发布生命周�
 - `scripts/docker-mqtt-lab-mount.mjs`：独立本机 Windows 容器挂载读取探针；四角色、六份文件读取、固定客户端镜像 ID、无网络、隔离核验、精确回收，不运行 Broker。
 - `scripts/docker-mqtt-lab-mount.cases.mjs`：9 项 Node 回归，含实际文件读取子进程；`test:mqtt:docker:mount` 纳入 ready。
 - `docker:mqtt:lab:mount`：独立真实 Docker 入口，必须显式确认，不纳入 ready。
+
+### 2026-12-05 · A9-06d2c2 容器挂载实机关闭与 Broker 独立准入核查
+
+- `scripts/docker-mqtt-lab-admission.mjs`：独立 Windows 本地 Broker Image ID 核查、固定阻断汇总及无参数拒绝函数，不接通启动。
+- `scripts/docker-mqtt-lab-admission.cases.mjs`：7 项 Node 原生回归；`test:mqtt:docker:admission` 纳入 ready。
+- `docker:mqtt:lab:admission`：独立真实只读核查，须显式确认；成功取得身份仍退出 2，禁止启动。

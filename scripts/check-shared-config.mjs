@@ -279,6 +279,21 @@ assert.equal(
 );
 assert.ok(!scripts.ready?.includes("docker:mqtt:lab:mount"), "真实容器挂载验收必须显式执行");
 assert.equal(
+  scripts["test:mqtt:docker:admission"],
+  "node --test scripts/docker-mqtt-lab-admission.cases.mjs",
+  "MQTT Broker 准入测试入口不正确",
+);
+assert.ok(
+  scripts.ready?.includes("pnpm run test:mqtt:docker:admission &&"),
+  "完整质量链必须包含 MQTT Broker 准入替身测试",
+);
+assert.equal(
+  scripts["docker:mqtt:lab:admission"],
+  "node scripts/docker-mqtt-lab-admission.mjs",
+  "MQTT Broker 实际准入核查入口不正确",
+);
+assert.ok(!scripts.ready?.includes("docker:mqtt:lab:admission"), "实际准入核查必须显式执行");
+assert.equal(
   scripts["docker:mqtt:lab:stopped"],
   "node scripts/docker-mqtt-lab-stopped.mjs",
   "MQTT Docker 停止态实际验收入口不正确",
