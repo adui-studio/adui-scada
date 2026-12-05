@@ -89,6 +89,7 @@ export function createMqttLabPreparation(run, checks) {
   const networkName = project + "_mqtt-lab";
   const images = new Map();
   let entered = false;
+  let preparationStage = "preflight";
   let createAttempted = false;
   let createConfirmed = false;
   let envLease;
@@ -199,13 +200,16 @@ export function createMqttLabPreparation(run, checks) {
     requireEvidence(!entered, "会话不得重复准备");
     entered = true;
     requireEvidence(isDeepStrictEqual(checks.preflight(), PREFLIGHT), "只读预检未通过");
+    preparationStage = "paths";
     const files = {
       [PUBLISHER]: secretPath(paths.publisher),
       [GATEWAY]: secretPath(paths.gateway),
     };
     requireEvidence(files[PUBLISHER] !== files[GATEWAY], "秘密文件不得相同");
+    preparationStage = "baseline";
     assertEmpty();
     for (const service of SERVICES) {
+      preparationStage = service;
       const target =
         service === "mqtt-broker" ? "broker" : service === "mqtt-publisher" ? "publisher" : service;
       const value = inspect("image", PROJECT + "/" + target + ":local");
@@ -218,6 +222,7 @@ export function createMqttLabPreparation(run, checks) {
       );
       images.set(service, value.Id);
     }
+    preparationStage = "environment";
     envLease = createEnvLease(files);
     const args = [
       "compose",
@@ -232,6 +237,7 @@ export function createMqttLabPreparation(run, checks) {
       "--profile",
       "mqtt-acquisition",
     ];
+    preparationStage = "config";
     checks.validateConfig(
       checked([
         ...args,
@@ -244,16 +250,20 @@ export function createMqttLabPreparation(run, checks) {
       project,
       files,
     );
+    preparationStage = "baseline";
     assertEmpty();
+    preparationStage = "create";
     createAttempted = true;
     checked([...args, "create", "--no-build", "--pull", "never", "--no-recreate"], 120000);
     createConfirmed = true;
+    preparationStage = "ledger";
     ledger = discover();
     requireEvidence(
       Object.keys(ledger.containers).length === SERVICES.length && ledger.networkId,
       "创建资源身份不完整",
     );
     const preparation = Object.freeze({ project, ...ledger, paths: Object.freeze({ ...paths }) });
+    preparationStage = "isolation";
     return checks.verifyPrepared(preparation);
   }
 
@@ -304,7 +314,11 @@ export function createMqttLabPreparation(run, checks) {
     return Object.freeze({ ...EMPTY });
   }
 
-  return Object.freeze({ prepareAndVerifyIsolation, cleanupOwnedResources });
+  return Object.freeze({
+    prepareAndVerifyIsolation,
+    cleanupOwnedResources,
+    getPreparationStage: () => preparationStage,
+  });
 }
 
 /** 实际端口复用本机连接、严格 Compose 配置及运行时核验；当前不接入启动 CLI。 */
