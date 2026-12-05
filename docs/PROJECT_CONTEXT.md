@@ -3826,3 +3826,13 @@ E-216 保持开放；两项覆盖仅为候选，未执行修复后实际安装�
 ### 2026-12-05 · A9-06b1 发布端生命周期修正
 
 维护者 Windows 执行初始 MQTT 模拟帧及静态配置 4/4，配置、中文、文档和 Git 差异检查通过；Vite+ 486 个受检文件、0 错误、1 条 no-unsafe-finally 警告，格式提交为 2f119b25。E-217 仍阻塞零警告验收。现修正内部会话控制流，保留运行、关闭和强制释放各阶段的脱敏诊断，不在 finally 抛出异常；新增发布端生命周期回归 8/8 已在协作容器 Node 22.16.0 通过。固定 MQTT 端点、依赖、Topic、QoS、遥测帧及安全边界不变，未执行真实 MQTT 或 Broker。PR #271 保持 Draft，待维护者零警告复验与明确合并授权。
+
+### 2026-12-05 · A9-06b1 验收完成与 A9-06b2a 镜像审核候选
+
+维护者 Windows 从 2f119b25 快进至 41d74350，MQTT fixture 4/4（75.3783ms）、发布端生命周期 8/8（3083.7367ms，其中关闭挂起门限 3001.9776ms）、共享配置 11 个 TSConfig 消费端、中文文案 520 个文件、Vite+ 488 个受检文件零警告错误、107 份 Markdown 与 Git 差异检查均通过。维护者最终提交 e07a8ad233cbfc9390abc2e6fd0a1c2b09dcef5f，仅发布端测试文件格式变化；按明确授权，PR #271 已 Squash 合入 feat/a9-multiprotocol-runner，提交 4ae4e2ca58ace37adacfe659142c7860ace67fe6，验收与合并文件树一致。E-217 关闭，A9-06b1 静态及替身生命周期验收完成；真实 MQTT、Broker 镜像风险、ACL 与容器尚未验收，PR #268 仍 Draft，main 未修改。
+
+A9-06b2a 先核查 Broker 镜像，不直接启动。保留 Mosquitto 2.1.4-alpine 固定索引 sha256:fa12172a051310efe5bcb7a6a11b77bd5faacb82cbacd7742aa758bf024fd8e4；本批仅 Linux AMD64，目标平台清单 sha256:339bc867f81aff6a22c106563858b2b52612b38e4aa783d8a8e018202168d984。Docker Hub 对该平台页面检索摘要显示 8 项高危、3 项中危提示，尚未取得逐项 CVE 与修复版本，不能替代真实扫描。复用现有 Windows 本机 Docker Desktop 连接预检；新增 docker:mqtt:image:review，先检查引擎架构及固定索引唯一平台摘要，再使用 Docker Scout registry:// 固定平台清单扫描，不设置严重性、仅已修复、忽略基础镜像或漏洞排除参数。扫描器退出 2 表示发现漏洞，其他非零、超时、架构或摘要不符均阻断；退出 0 仅记录扫描器未报告漏洞，不能自动批准启动。真实扫描单独执行，不进入 ready；不主动拉取至本地引擎、不构建、不创建容器或网络，扫描器可能联网读取公开镜像及缓存数据。镜像及锁文件均不改变。
+
+源码核对：Mosquitto v2.1.4 文件 ACL 插件 acl_check.c 对 MOSQ_ACL_SUBSCRIBE/UNSUBSCRIBE 返回成功，真正读写权限另行检查。因此 SUBACK 成功或失败本身都不能证明越权消息未交付；下一步须同时验证授权接收、越权发布拒绝及未授权接收窗口内零交付，禁止客户端任意订阅。若后续要求 Broker 层拒绝订阅过滤器本身，须另评审支持该能力的插件或配置，不能冒称现有 ACL 已实现。上游 LICENSE.txt 标注 EPL-2.0 OR BSD-3-Clause（EPL 2.0 或 EDL 1.0），仍需审阅目标镜像实际 SBOM、第三方组件许可证及漏洞处置。
+
+协作环境 Node 22.16.0 实际执行两份新增 MJS 的 node --check 及 node --test scripts/docker-mqtt-image-review.cases.mjs，8/8、0 失败/取消/跳过（64.536494ms）；本地脚本 Blob 23fb32750b4086d91fdcd84ff6afd43018e1a3ce、b8cbc1760ce0ba74736258431a7688c36e902bb5 与 GitHub 候选一致，原 Dockerfile Blob 12253972cc3ac180773a69bafa510672c77ab79c 一致。仅使用命令返回值替身测试，未执行真实 Docker、Scout、镜像构建、协议通信或 Windows Vite+。本批不修改 Broker 配置、依赖、数据库、工业写入或生产准入。

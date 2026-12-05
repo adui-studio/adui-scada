@@ -120,6 +120,24 @@ assert.ok(
   scripts.ready?.includes("pnpm run test:mqtt:publisher &&"),
   "完整质量链必须包含 MQTT 发布端生命周期测试",
 );
+assert.equal(
+  scripts["test:mqtt:image"],
+  "node --test scripts/docker-mqtt-image-review.cases.mjs",
+  "MQTT 镜像审核测试入口不正确",
+);
+assert.equal(
+  scripts["docker:mqtt:image:review"],
+  "node scripts/docker-mqtt-image-review.mjs",
+  "MQTT 镜像真实审核入口不正确",
+);
+assert.ok(
+  scripts.ready?.includes("pnpm run test:mqtt:image &&"),
+  "完整质量链必须包含 MQTT 镜像审核替身测试",
+);
+assert.ok(
+  !scripts.ready?.includes("docker:mqtt:image:review"),
+  "真实镜像审核必须显式执行，不能隐式联网或启动实验",
+);
 assert.ok(
   scripts.ready?.includes("pnpm run test:modbus:fixture &&"),
   "完整质量链必须包含 Modbus 模拟帧测试",

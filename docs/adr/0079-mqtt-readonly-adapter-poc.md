@@ -72,3 +72,13 @@ Broker 候选固定 `eclipse-mosquitto:2.1.4-alpine@sha256:fa12172a051310efe5bcb
 协作容器 Node 22.16.0 中，按 Git Blob SHA 逐一核对候选文件后，执行 `node --test apps/mqtt-simulator/test/fixture.cases.mjs`，4/4 通过（18 帧/72 样本、质量/类型/空源时间、非法输入及固定连接配置、Broker 静态权限与 tmpfs 约束）。发布端与入口 `node --check`、Broker 启动脚本 `sh -n` 均通过。容器无固定 pnpm、Vite+、Docker；未实际加载 MQTT.js 或启动 Broker。
 
 本批为 A9-06b1 候选，不是 MQTT 真实协议验收。Broker 镜像安全扫描/风险处置、实际启动、MQTT 5 发布订阅、ACL 拒绝和三容器编排均未执行；不接入生产，不修改 main、不连接真实设备、不开放设备写入或可信上行。 ADR 保持 Proposed。
+
+## 2026-12-05 · A9-06b1 验收与 A9-06b2a 固定镜像审核
+
+A9-06b1 已由维护者 Windows 复验关闭：模拟帧 4/4、发布生命周期 8/8、Vite+ 488 个受检文件零警告错误、中文 520 文件、文档 107 份及 Git 差异检查通过。PR #271 验收 HEAD e07a8ad2，授权 Squash 合入多协议分支 4ae4e2ca，合并树一致；E-217 关闭。A9-06b2a 仅准备固定镜像审核，未执行真实镜像扫描或启动。
+
+Broker 镜像仍为 `eclipse-mosquitto:2.1.4-alpine@sha256:fa12172a051310efe5bcb7a6a11b77bd5faacb82cbacd7742aa758bf024fd8e4`。本批限定 Linux AMD64 平台清单 `sha256:339bc867f81aff6a22c106563858b2b52612b38e4aa783d8a8e018202168d984`。核对 [Docker Hub 对应平台清单](https://hub.docker.com/layers/library/eclipse-mosquitto/2/images/sha256-339bc867f81aff6a22c106563858b2b52612b38e4aa783d8a8e018202168d984) 的检索摘要，显示 8 项高危和 3 项中危提示，但未取得逐项实时 CVE 与修复版本。新审核脚本复用 Windows 本机 Docker Desktop 连接预检，检查引擎架构、固定 OCI/Docker 索引的唯一目标平台摘要，调用 [Docker Scout cves](https://docs.docker.com/reference/cli/docker/scout/cves/) 针对 registry:// 固定平台清单扫描，不按严重性、已修复状态或基础镜像筛除漏洞。退出 2 明确阻断，扫描器缺失、超时或其他失败同样阻断；退出 0 仅表示扫描器未报告已知漏洞，不代表自动准入。扫描可能联网读取公开镜像及缓存数据，不主动拉取到本地引擎、不构建或创建容器。实际目标平台报告仍需逐项审阅，不设置自动豁免。
+
+固定版本 [acl_check.c](https://github.com/eclipse-mosquitto/mosquitto/blob/v2.1.4/plugins/acl-file/acl_check.c) 对订阅/取消订阅访问类型直接返回成功，实际消息读写权限另行核对。因此后续 MQTT ACL 验收必须同时取得授权订阅收到实际固定 Topic 遥测、越权发布被拒绝（不得以单纯超时代替明确的拒绝证据）、未授权订阅者在授权正向接收同时未获交付的证据；不能要求当前文件 ACL 插件必然返回拒绝 SUBACK，更不能把成功 SUBACK 当作授权消息可读的证明。客户端仍必须只订阅固定 Topic，不能把任意订阅开放为产品功能。若产品需 Broker 层强制拒绝任意订阅过滤器，另评审有此能力的策略或插件。上游 [LICENSE.txt](https://github.com/eclipse-mosquitto/mosquitto/blob/v2.1.4/LICENSE.txt) 标注 EPL-2.0 OR BSD-3-Clause（EPL 2.0 或 EDL 1.0）；目标镜像第三方软件许可证及实际 SBOM 仍待核查。
+
+新增 `test:mqtt:image` 接入 ready 与共享配置；仅命令结果替身的 8 项回归在协作 Node 22.16.0 实测 8/8、0 失败/取消/跳过，64.536494ms，新增源码与测试 node --check 通过且 Git Blob 一致。真正联网审核 `docker:mqtt:image:review` 不进入 ready，尚未在 Docker Desktop/Scout 实测。没有修改 npm 依赖、锁文件、Broker 配置、Core、数据库、生产准入或真实设备权限。 ADR 保持 Proposed。下一阶段须基于真实报告逐项处置镜像风险、复核镜像许可证，完成真实 MQTT ACL 与隔离资源回收专项；未取得证据前不开放 Broker、Gateway MQTT Driver 或生产可信上行。

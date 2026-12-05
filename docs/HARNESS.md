@@ -6238,3 +6238,30 @@ git status --short
 ```
 
 必须同时核对 Vite+ 输出零警告、零错误（非仅退出码），模拟帧 4/4、生命周期 8/8，方可按明确授权关闭 E-217。
+
+### A9-06b2a · MQTT 镜像审核增量门禁
+
+A9-06b1 已由维护者 Windows 复验关闭：模拟帧 4/4、发布生命周期 8/8、Vite+ 488 个受检文件零警告错误、中文 520 文件、文档 107 份及 Git 差异检查通过。PR #271 验收 HEAD e07a8ad2，授权 Squash 合入多协议分支 4ae4e2ca，合并树一致；E-217 关闭。A9-06b2a 仅准备固定镜像审核，未执行真实镜像扫描或启动。
+
+切换至本批分支后执行无网络替身专项和静态工程检查：
+
+```powershell
+pnpm run test:mqtt:image &&
+pnpm run config:check &&
+pnpm run messages:check &&
+vp check --fix &&
+pnpm run docs:check &&
+git diff --check
+if ($LASTEXITCODE -ne 0) { throw "MQTT 镜像审核增量验收失败" }
+git status --short
+```
+
+必须核对 Vite+ 零警告、零错误，替身专项 8/8。随后单独执行真实镜像审核（不启动 Broker）：
+
+```powershell
+pnpm run docker:mqtt:image:review
+$reviewExit = $LASTEXITCODE
+Write-Host "MQTT 镜像审核退出码：$reviewExit"
+```
+
+退出码 0 仅代表扫描器没有报告已知漏洞，仍须检查完整报告与许可证；2 表示发现已知漏洞，保留实际 CVE、组件版本与修复版本；其他失败则定位平台、摘要、Docker Scout 或网络问题，不允许绕过扫描或启动实验。若缺少 Docker Scout，先报告，不自动安装。日志仅共享镜像及漏洞相关证据，避免粘贴账户凭据。新增 `test:mqtt:image` 接入 ready 与共享配置；仅命令结果替身的 8 项回归在协作 Node 22.16.0 实测 8/8、0 失败/取消/跳过，64.536494ms，新增源码与测试 node --check 通过且 Git Blob 一致。真正联网审核 `docker:mqtt:image:review` 不进入 ready，尚未在 Docker Desktop/Scout 实测。没有修改 npm 依赖、锁文件、Broker 配置、Core、数据库、生产准入或真实设备权限。

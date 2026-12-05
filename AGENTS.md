@@ -175,3 +175,11 @@ A9-06b1 新增固定 MQTT 5 遥测帧、独立 QoS 1 非 retained 发布端和 M
 E-217（E-087/E-107/E-152 同类复发）：原 publisher.mjs 在 finally 内抛出关闭异常，可能覆盖原始发布故障。保留原公开入口、固定 profile、MQTT 配置、遥测帧、序号与三秒门限，分离内部 publisher-session.mjs 以便在无网络环境测试实际生命周期；分别记录运行、关闭、强制释放的固定中文脱敏故障，先尝试关闭和必要的强制销毁，finally 只移除事件与取消监听，最后在普通控制流抛出单项故障或按发生顺序聚合为 AggregateError；主动停止且关闭正常时不报错。不得通过关闭 Lint 规则消除警告，不回显第三方原始异常。
 
 协作容器 Node.js 22.16.0：候选 publisher.mjs、publisher-session.mjs、publisher.cases.mjs 与既有 fixture.mjs 的本地 Git Blob SHA 分别为 8ea4ac03a50aa317857cdc192b6a1cc365a592fe、d594e81428f9b1fe24bdc7415ac0f7db96ef7331、11083847b00f0c3675c0c993587135e495a82bb1、f45797c63d226f6db8b7670ec8e4957a5be963f3，与远端候选一致。三份修改或新增代码 node --check 通过；实际执行 node --test apps/mqtt-simulator/test/publisher.cases.mjs，8/8、0 失败/取消/跳过，总计 3064.129316ms，包含等待连接取消、发布取消、断开、发布失败、单独关闭失败、双重失败、三重失败及关闭挂起 3000ms 门限，逐项检查关闭调用和监听移除。新增 test:mqtt:publisher 接入 ready 与共享配置。替身不建立真实 MQTT 连接，未运行固定 pnpm/Vite+ 或真实 Broker，E-217 待维护者 Windows 复验；不修改依赖或锁文件，不合并 PR #271，不接入真实设备及生产。
+
+### 2026-12-05 · E-217 关闭与 A9-06b2a 镜像审核
+
+维护者 Windows 从 2f119b25 快进至 41d74350，MQTT fixture 4/4（75.3783ms）、发布端生命周期 8/8（3083.7367ms，其中关闭挂起门限 3001.9776ms）、共享配置 11 个 TSConfig 消费端、中文文案 520 个文件、Vite+ 488 个受检文件零警告错误、107 份 Markdown 与 Git 差异检查均通过。维护者最终提交 e07a8ad233cbfc9390abc2e6fd0a1c2b09dcef5f，仅发布端测试文件格式变化；按明确授权，PR #271 已 Squash 合入 feat/a9-multiprotocol-runner，提交 4ae4e2ca58ace37adacfe659142c7860ace67fe6，验收与合并文件树一致。E-217 关闭，A9-06b1 静态及替身生命周期验收完成；真实 MQTT、Broker 镜像风险、ACL 与容器尚未验收，PR #268 仍 Draft，main 未修改。
+
+A9-06b2a 先核查 Broker 镜像，不直接启动。保留 Mosquitto 2.1.4-alpine 固定索引 sha256:fa12172a051310efe5bcb7a6a11b77bd5faacb82cbacd7742aa758bf024fd8e4；本批仅 Linux AMD64，目标平台清单 sha256:339bc867f81aff6a22c106563858b2b52612b38e4aa783d8a8e018202168d984。Docker Hub 对该平台页面检索摘要显示 8 项高危、3 项中危提示，尚未取得逐项 CVE 与修复版本，不能替代真实扫描。复用现有 Windows 本机 Docker Desktop 连接预检；新增 docker:mqtt:image:review，先检查引擎架构及固定索引唯一平台摘要，再使用 Docker Scout registry:// 固定平台清单扫描，不设置严重性、仅已修复、忽略基础镜像或漏洞排除参数。扫描器退出 2 表示发现漏洞，其他非零、超时、架构或摘要不符均阻断；退出 0 仅记录扫描器未报告漏洞，不能自动批准启动。真实扫描单独执行，不进入 ready；不主动拉取至本地引擎、不构建、不创建容器或网络，扫描器可能联网读取公开镜像及缓存数据。镜像及锁文件均不改变。
+
+源码核对：Mosquitto v2.1.4 文件 ACL 插件 acl_check.c 对 MOSQ_ACL_SUBSCRIBE/UNSUBSCRIBE 返回成功，真正读写权限另行检查。因此 SUBACK 成功或失败本身都不能证明越权消息未交付；下一步须同时验证授权接收、越权发布拒绝及未授权接收窗口内零交付，禁止客户端任意订阅。若后续要求 Broker 层拒绝订阅过滤器本身，须另评审支持该能力的插件或配置，不能冒称现有 ACL 已实现。上游 LICENSE.txt 标注 EPL-2.0 OR BSD-3-Clause（EPL 2.0 或 EDL 1.0），仍需审阅目标镜像实际 SBOM、第三方组件许可证及漏洞处置。

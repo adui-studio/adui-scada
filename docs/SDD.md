@@ -1763,3 +1763,11 @@ A9-06b1 新增固定 MQTT 5 遥测帧、独立 QoS 1 非 retained 发布端和 M
 ### A9-06b1 · 发布端异常与清理顺序修正（E-217）
 
 固定端点和 MQTT.js 连接装配继续由 `publisher.mjs` 负责，内部 `publisher-session.mjs` 处理会话、串行发布和关闭。运行异常、关闭失败及强制释放失败分别记录固定中文脱敏诊断；关闭超时保持 3000ms，失败后尝试销毁输入输出流并移除本会话事件和取消监听。清理完成后在普通控制流抛出单项诊断，多个故障按发生顺序放入 `AggregateError`，不让关闭异常覆盖主故障，不回显第三方原始异常。主动停止仍正常结束，关闭失败则仍报告故障。公开实验入口、Topic、QoS、帧、凭据、安全边界不变。新增生命周期替身测试不等于真实 MQTT Socket 或 Broker 验收。
+
+### A9-06b2a · 固定镜像审核与真实 ACL 后续证据
+
+镜像审核只接收固定索引与 Linux AMD64 清单；先检查 Windows 本机 Docker Desktop 与平台，再执行只读 registry 扫描。扫描发现漏洞、缺少扫描器或查询失败时不得进入真实运行；无漏洞报告也不自动批准启动。
+
+固定版本 [acl_check.c](https://github.com/eclipse-mosquitto/mosquitto/blob/v2.1.4/plugins/acl-file/acl_check.c) 对订阅/取消订阅访问类型直接返回成功，实际消息读写权限另行核对。因此后续 MQTT ACL 验收必须同时取得授权订阅收到实际固定 Topic 遥测、越权发布被拒绝（不得以单纯超时代替明确的拒绝证据）、未授权订阅者在授权正向接收同时未获交付的证据；不能要求当前文件 ACL 插件必然返回拒绝 SUBACK，更不能把成功 SUBACK 当作授权消息可读的证明。客户端仍必须只订阅固定 Topic，不能把任意订阅开放为产品功能。若产品需 Broker 层强制拒绝任意订阅过滤器，另评审有此能力的策略或插件。上游 [LICENSE.txt](https://github.com/eclipse-mosquitto/mosquitto/blob/v2.1.4/LICENSE.txt) 标注 EPL-2.0 OR BSD-3-Clause（EPL 2.0 或 EDL 1.0）；目标镜像第三方软件许可证及实际 SBOM 仍待核查。
+
+后续实验至少覆盖匿名及错误口令拒绝、两角色授权连接、发布端 QoS 1 固定遥测正向交付、发布端其他 Topic 拒绝、Gateway 发布拒绝、发布端与越权订阅过滤器的数据不可达、retained 及 QoS 2 限制。负向接收须有同次授权正向交付及有界观察窗口；真实 Socket、身份临时凭据、internal 网络、三处 tmpfs 以及退出后资源核对独立验证。当前没有创建该真实协议入口，不能把设计用例当作实测。
