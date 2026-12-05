@@ -1789,3 +1789,9 @@ A9-06c2 新增 MqttLabReceiveDriver，实现共享 ReadonlyGatewayDriver 生命�
 固定 MQTT 5 local/docker 实验端点与独立实验身份，Registry 只接受 protocol/profile，独立口令由受控调用者传入。manualConnect 先装配监听再连接；成功且无旧会话的 CONNACK 后仅订阅固定 Topic，QoS 1 的单一授权与实际 SUBACK 同时一致才就绪。RAP=true 保留消息 retain 标志、RH=2 不要求已有保留消息；原帧与 FIFO 门禁继续处理提前消息、QoS、载荷、序号及年龄。禁用 SDK 自动重连、重订阅、离线 QoS 0 队列及 SOCKS 环境代理回退。关闭先撤销回调，再等待 SDK endAsync(true) 与 Node TCP Socket close；2500ms 内部关闭预算小于原 3000ms 驱动预算，失败尝试销毁但不确认清理成功。SDK Client 不对外暴露，不提供 Publish。
 
 真实 MQTT、ACL、固定秘密文件入口与 Docker 编排独立待 A9-06d，不修改 Core、Runner/Host 或生产安全门禁。
+
+### A9-06d1 · MQTT 实验采集入口及证据状态
+
+复用帧门禁的固定四项 Tag ID，新增布尔运行/报警与数值液位/压力目录，未明确的物理单位保留 null。单来源共享 Host 使用固定 docker profile、独立固定 secret 文件、零固定轮询间隔、4000ms 外层操作超时、500ms 取消宽限、18 批上限及零重试。独立证据门禁仅验证本模拟发布端的六步周期：任意首相位可建立基线，后续连续相位、四项固定 Tag 顺序、空源时间、精确值及三类质量必须一致；单一 mqtt-UUID v4 会话，首快照加连续增量，拒绝序号缺口、超量和错误样本。最终要求运行器实际交付与 18 批/72 样本一致、COMPLETED/CLOSED、无隔离、无重试、未中断才报告 PASS。实验入口逐条写 SIMULATION/MQTT JSON，未确认清理隔离退出。
+
+不把模拟周期限制推广至通用生产数据映射；本批没有真实 MQTT 网络、ACL 或容器运行证据。

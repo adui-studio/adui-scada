@@ -6326,3 +6326,23 @@ if ($LASTEXITCODE -ne 0) { throw "MQTT 订阅传输增量验收失败" }
 ```
 
 核对订阅传输 7/7、Registry 5/5、模拟帧 4/4 与 Vite+ 零警告零错误。无需重生锁文件或重复真实镜像扫描；真实 MQTT、ACL、Docker 和完整 ready 留待阶段集成。
+
+### A9-06d1 · MQTT 采集证据与共享运行器增量验收
+
+A9-06c3 已通过 Windows 增量验收。新增 `test:mqtt:evidence`，覆盖固定目录、逐批证据及真实共享 Core/Host/Runner 与 MQTT 接收驱动的传输替身集成，进入 ready。维护者同步现有 PR #272 分支后：
+
+```powershell
+git pull --ff-only
+if ($LASTEXITCODE -ne 0) { throw "同步 MQTT 采集证据候选失败" }
+pnpm run test:mqtt:evidence &&
+pnpm run test:mqtt:frame &&
+pnpm run config:check &&
+pnpm run messages:check &&
+pnpm run typecheck:gateway &&
+vp check --fix &&
+pnpm run docs:check &&
+git diff --check
+if ($LASTEXITCODE -ne 0) { throw "MQTT 采集证据增量验收失败" }
+```
+
+核对新增 8/8、接收帧 9/9 与 Vite+ 零警告零错误。不重复安装依赖、生成锁文件或扫描实验镜像。本批不直接运行 mqtt-lab-main.ts，不启动未获准的 Broker；后续独立 ACL、日志证据及 Docker 隔离验收入口另行实施。

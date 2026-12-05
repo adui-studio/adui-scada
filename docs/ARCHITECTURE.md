@@ -694,3 +694,7 @@ Broker 镜像仍为 `eclipse-mosquitto:2.1.4-alpine@sha256:fa12172a051310efe5bcb
 ## 2026-12-05 · A9-06c3 MQTT 静态适配器装配候选
 
 在既有静态 Registry 增加 MQTT 固定 local/docker profile，独立实验口令由受控装配调用方提供。内部 MQTT.js 单次订阅传输对接 MqttLabReceiveDriver，保留共享 ReadonlyGatewayDriver 与 Runner/Host，不改变 Core、Runtime 或业务服务。固定订阅、SDK 禁止自动重连与代理回退、双重关闭确认等细节见 [ADR-0079](adr/0079-mqtt-readonly-adapter-poc.md)。实际通信和 ACL 待 A9-06d；不开放任意网络目标、生产上行或设备写入。
+
+## 2026-12-05 · A9-06d1 MQTT 实验采集候选
+
+在现有 MQTT 静态 Registry 装配之上增加单来源实验入口、固定 Tag 目录与证据门禁，使用共享 Host/Runner 处理推送读取，不复制协议调度或修改 Core 公共契约。固定 18 批/72 样本、连续六步质量和值周期以及确认关闭均属模拟实验验收条件，不进入生产数据模型。入口使用固定 Docker profile 与独立秘密文件，仅输出 SIMULATION/MQTT JSON，不上行至业务服务；尚待独立 Docker 编排、实际 ACL、外部日志复核和启动准入。详见 [ADR-0079](adr/0079-mqtt-readonly-adapter-poc.md)。

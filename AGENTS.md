@@ -201,3 +201,9 @@ A9-06c2 新增 MqttLabReceiveDriver，实现共享 ReadonlyGatewayDriver 生命�
 维护者 Windows 从 9caf5e58 快进后通过 MQTT 接收帧 9/9、接收驱动 12/12、Gateway TypeScript、Vite+ 494 个受检文件零警告错误、中文 526 个文件、109 份 Markdown、共享配置及 Git 差异检查；随后纯格式修改 6555e533 已推送。A9-06c1/c2 增量门禁通过。
 
 A9-06c3 新增 MQTT.js 单次订阅传输与静态 Registry 工厂候选，按固定实验 profile、订阅确认、Socket 关闭双确认及代理禁用处理。7 项传输替身回归局部通过；正式 SDK、Registry、Vite+ 与真实协议待验收。详见 [ADR-0079](docs/adr/0079-mqtt-readonly-adapter-poc.md) 与 [验收](docs/VALIDATION.md)。不修改锁文件、生产准入或 Broker 风险登记，不重复扫描。PR #272 继续保持 Draft、Assignee adui-dev。
+
+### 2026-12-05 · A9-06c3 Windows 验收及 A9-06d1 候选
+
+维护者 Windows 从 a7dbedfb 快进后通过订阅传输 7/7、Registry 5/5、模拟帧 4/4、Gateway 正式类型检查、Vite+ 497 个受检文件零警告错误、中文文案 529 文件、109 份 Markdown、共享配置与 Git 差异检查；六文件格式提交 d58112c0 已推送。A9-06c3 增量门禁通过。
+
+A9-06d1 新增固定 MQTT Tag 目录、18 批/72 样本逐批证据门禁和独立 Docker profile 采集入口。8 项局部 Node 回归通过，其中实际共享 Core、Host、Runner、接收驱动经传输替身完成正常交付及序号缺口停止；不等于真实 MQTT、ACL、容器验收。参见 [ADR-0079](docs/adr/0079-mqtt-readonly-adapter-poc.md) 及 [验收](docs/VALIDATION.md)。不修改锁文件、生产准入、实验 Broker 风险登记或启动门禁。PR #272 维持 Draft、Assignee adui-dev。

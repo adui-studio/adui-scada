@@ -2419,3 +2419,13 @@ A9-06b1 已由维护者 Windows 复验关闭：模拟帧 4/4、发布生命周�
 - `apps/mqtt-simulator/src/fixture.mjs` 与 fixture 测试：显式禁用 SDK SOCKS 环境代理。
 
 实际 MQTT 通信、ACL 和三容器运行待 A9-06d，不扩大生产准入。
+
+### A9-06d1 · MQTT 实验采集与证据门禁
+
+- `apps/gateway/src/drivers/mqtt/mqtt-lab-frame.ts`：导出固定不可变 MQTT_LAB_TAG_IDS，复用既有帧校验。
+- `apps/gateway/src/drivers/mqtt/mqtt-lab-catalog.ts`：固定四 Tag 目录，不推断物理单位。
+- `apps/gateway/src/drivers/mqtt/mqtt-lab-evidence.ts`：逐批核对固定六步周期、单会话、连续快照/增量、18 批/72 样本和实际运行结果。
+- `apps/gateway/src/mqtt-lab-main.ts`：单来源共享 Host、固定 docker profile 与 secret 文件、独立 SIMULATION/MQTT JSON 输出入口。
+- `apps/gateway/test/mqtt-lab-evidence.cases.mjs`：8 项证据、目录及共享运行器传输替身测试；`test:mqtt:evidence` 纳入 ready。
+
+本入口尚未加入 Docker 运行编排，真实协议与 ACL 待独立验收。

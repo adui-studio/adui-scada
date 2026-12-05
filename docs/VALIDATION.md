@@ -6544,3 +6544,11 @@ A9-06b2a 先核查 Broker 镜像，不直接启动。保留 Mosquitto 2.1.4-alpi
 覆盖固定端点和身份、禁止自动重连与环境代理、QoS 1 SUBACK、提前消息元数据、异常 CONNACK/SUBACK、意外重连、旧会话失效、SDK 提前结束时等待 Socket close、幂等关闭及 2500ms 超时/强制释放。Registry 原测试入口保留，新增传输专项纳入 ready 及共享配置门禁。
 
 不新增依赖、不修改锁文件、Core、Runner/Host 公共契约、数据库、Broker 镜像及既有 22 项漏洞风险登记。不重复真实镜像扫描，不启用已知风险实验 Broker；A9-06d 真实协议、ACL、固定秘密文件入口及三容器隔离验收仍独立实施，A9-06e 三协议联合采集、A9-07 生产可信身份及准入待后续，不连接真实 PLC/DCS、不开放设备写入及生产上行。PR #272 保持 Draft、Assignee adui-dev，未授权合并。
+
+### 2026-12-05 · A9-06c3 Windows 验收及 A9-06d1 采集证据回归
+
+维护者 Windows 从 a7dbedfb 快进后完成 A9-06c3 增量验收：订阅传输 7/7（2636.9781ms）、Adapter Registry 5/5（1587.6726ms）、模拟帧 4/4（74.3742ms）；共享配置 11 个 TSConfig 消费端、中文文案 529 文件、正式 Gateway 类型检查、Vite+ 497 个受检文件零警告/Lint/类型错误、109 份 Markdown 及 Git 差异检查通过。随后六份文件格式化提交 `d58112c057063ff314956f41d764efbd1f3e3625` 已推送，远端 PR #272 HEAD 核对一致。A9-06c3 局部增量门禁通过，真实网络、ACL 和 Docker 尚未验收。
+
+协作容器 Node.js 22.16.0 实际运行 `node --experimental-strip-types --test apps/gateway/test/mqtt-lab-evidence.cases.mjs`：8/8、0 失败/取消/跳过（138.263431ms），四份 TypeScript 源与 MJS 测试语法检查退出 0。集成测试使用与基准 Git Blob 一致的真实 Core gateway-acquisition（1d4e02a15c885166884faffca9e99b6f41f7422c）、TagDefinitionCatalog（73789f9c765bd971244e9f5ba947ca2cb61fcb24）、Runner（bc5099b0c596ff7d78bbfc9b1dda767d0b5ec1af）、Host（eb3dd2355b8a2e47b5358bd4f4b17fe7a57e0df5）、接收驱动（3cdccaeddd025e29dd60dfe54e3bb613990a0f8a）及模拟发布 fixture（ac7baa4323b88569bade6acf6c534ad03f000d12），仅替换 MQTT 订阅传输，不伪造 Runner 成功；正常实际交付 18 批、关闭一次，发布缺口仅交付首批、READ_FAILED、关闭一次、零重试。所有候选源码与测试 Git Blob 已与本地测试字节核对一致。TypeScript 5.8.3 严格 NodeNext（含 noUncheckedIndexedAccess 和 exactOptionalPropertyTypes）用实际上述模块及 TagStore/Registry 最小声明夹具局部检查退出 0；不代表正式 Gateway TypeScript 6、Vite+、真实 MQTT.js 或 Docker。
+
+新增 test:mqtt:evidence 纳入 ready 和共享配置门禁；不增加依赖或重生锁文件，不修改 Core/Runner/Host 公共契约、不安排实验镜像漏洞重复扫描或第三方源码修复。当前未新增 Docker 运行编排、未启动 Broker，也未取得真实 ACL；A9-06d2 需准备独立 ACL 与隔离运行验证、外部逐条日志复核及固定镜像启动准入；保留既有 22 项风险登记和未经授权不得启动的门禁。PR #272 维持 Draft、Assignee adui-dev，未合并，不触碰真实 PLC/DCS、生产数据上行、设备写入。

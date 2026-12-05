@@ -153,6 +153,15 @@ assert.ok(
   "完整质量链必须包含 MQTT 订阅传输测试",
 );
 assert.equal(
+  scripts["test:mqtt:evidence"],
+  "node --test apps/gateway/test/mqtt-lab-evidence.cases.mjs",
+  "MQTT 采集证据测试入口不正确",
+);
+assert.ok(
+  scripts.ready?.includes("pnpm run test:mqtt:evidence &&"),
+  "完整质量链必须包含 MQTT 采集证据测试",
+);
+assert.equal(
   scripts["docker:mqtt:image:review"],
   "node scripts/docker-mqtt-image-review.mjs",
   "MQTT 镜像真实审核入口不正确",

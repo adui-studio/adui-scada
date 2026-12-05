@@ -4,7 +4,12 @@ import type { GatewayAcquisitionSample } from "../../../../../packages/core/src/
 export const MQTT_LAB_TOPIC = "adui/lab/mqtt/telemetry/v1";
 export const MQTT_LAB_MAX_PAYLOAD_BYTES = 2048;
 const SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
-const TAG_IDS = ["lab.mqtt.running", "lab.mqtt.alarm", "lab.mqtt.level", "lab.mqtt.pressure"];
+export const MQTT_LAB_TAG_IDS = Object.freeze([
+  "lab.mqtt.running",
+  "lab.mqtt.alarm",
+  "lab.mqtt.level",
+  "lab.mqtt.pressure",
+] as const);
 const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
 interface MqttLabFrame {
@@ -62,12 +67,12 @@ export function parseMqttLabFrame(
     !Number.isSafeInteger(sequence) ||
     sequence < 1 ||
     !Array.isArray(samples) ||
-    samples.length !== TAG_IDS.length
+    samples.length !== MQTT_LAB_TAG_IDS.length
   ) {
     invalidFrame();
   }
   const parsed: GatewayAcquisitionSample[] = [];
-  for (const [index, tagId] of TAG_IDS.entries()) {
+  for (const [index, tagId] of MQTT_LAB_TAG_IDS.entries()) {
     const sample: unknown = samples[index];
     if (!hasFields(sample, ["tagId", "value", "quality", "sourceTimestamp"])) invalidFrame();
     const { value, quality, sourceTimestamp } = sample;
