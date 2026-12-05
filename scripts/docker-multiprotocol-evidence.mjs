@@ -21,7 +21,9 @@ function requireEvidence(condition, stage) {
 
 function hasFields(value, fields) {
   return (
-    value !== null && typeof value === "object" && !Array.isArray(value) &&
+    value !== null &&
+    typeof value === "object" &&
+    !Array.isArray(value) &&
     Object.keys(value).length === fields.length &&
     fields.every((field) => Object.hasOwn(value, field))
   );
@@ -58,8 +60,13 @@ export function validateMultiprotocolGatewayEvidence(output) {
     const group = records.slice(offset, offset + GROUP_COUNT);
     for (const [position, record] of group.entries()) {
       requireEvidence(
-        hasFields(record, ["mode", "transport", position === BATCH_COUNT ? "verification" : "batch"]) &&
-          record.mode === "SIMULATION" && record.transport === transport,
+        hasFields(record, [
+          "mode",
+          "transport",
+          position === BATCH_COUNT ? "verification" : "batch",
+        ]) &&
+          record.mode === "SIMULATION" &&
+          record.transport === transport,
         "来源记录顺序或外层不一致：" + sourceId,
       );
     }
@@ -72,8 +79,10 @@ export function validateMultiprotocolGatewayEvidence(output) {
     const first = group[0].batch;
     const sessionId = first.sessionId;
     requireEvidence(
-      typeof sessionId === "string" && sessionId.startsWith(sourceId + "-") &&
-        UUID.test(sessionId.slice(sourceId.length + 1)) && !sessions.has(sessionId),
+      typeof sessionId === "string" &&
+        sessionId.startsWith(sourceId + "-") &&
+        UUID.test(sessionId.slice(sourceId.length + 1)) &&
+        !sessions.has(sessionId),
       "来源会话身份不一致",
     );
     sessions.add(sessionId);
@@ -89,7 +98,10 @@ export function validateMultiprotocolGatewayEvidence(output) {
     };
     const lifecycle = { runCode: "COMPLETED", cleanup: "CLOSED", quarantined: false, retries: 0 };
     requireEvidence(
-      isDeepStrictEqual(group[BATCH_COUNT].verification, sourceId === "mqtt" ? { ...summary, ...lifecycle } : summary),
+      isDeepStrictEqual(
+        group[BATCH_COUNT].verification,
+        sourceId === "mqtt" ? { ...summary, ...lifecycle } : summary,
+      ),
       "来源汇总不一致：" + sourceId,
     );
     sources.push(Object.freeze({ sourceId, ...summary, ...lifecycle }));
@@ -97,14 +109,22 @@ export function validateMultiprotocolGatewayEvidence(output) {
   const readCount = sources.reduce((sum, source) => sum + source.readCount, 0);
   const sampleCount = sources.reduce((sum, source) => sum + source.sampleCount, 0);
   const joint = {
-    status: "PASS", sourceCount: SOURCES.length, readCount, sampleCount,
-    quarantined: false, sources: Object.freeze(sources),
+    status: "PASS",
+    sourceCount: SOURCES.length,
+    readCount,
+    sampleCount,
+    quarantined: false,
+    sources: Object.freeze(sources),
   };
   const last = records.at(-1);
   requireEvidence(
-    readCount === 54 && sampleCount === 216 && tags.size === 12 && sessions.size === 3 &&
+    readCount === 54 &&
+      sampleCount === 216 &&
+      tags.size === 12 &&
+      sessions.size === 3 &&
       hasFields(last, ["mode", "transport", "verification"]) &&
-      last.mode === "SIMULATION" && last.transport === "MULTIPROTOCOL" &&
+      last.mode === "SIMULATION" &&
+      last.transport === "MULTIPROTOCOL" &&
       isDeepStrictEqual(last.verification, joint),
     "联合汇总、独立来源、Tag 数量或生命周期不一致",
   );
