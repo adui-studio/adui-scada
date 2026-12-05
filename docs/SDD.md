@@ -1753,3 +1753,9 @@ Driver 顺序读取 FC01 Coil 0、FC02 Discrete Input 0、FC03 Holding Register 
 新增本机真实协议测试覆盖 FC01–FC04、写入功能码拒绝、非法地址、状态不变、错误 Unit ID、质量码、取消与重新创建驱动。Docker 独立 Compose 只运行模拟器和一次性 Gateway，Gateway 固定执行 18 批、1100ms 间隔、72 个样本；证据检查通过后才清理容器及网络。
 
 本节描述的是候选源码与验收门禁，不是已通过的测试结果。Windows 锁文件重生、frozen install、真实 TCP、Vite+、中文/文档及 Docker internal 实验仍待维护者执行。ADR-0078 保持 Proposed；不修改 Core、Runtime、工程 Schema、NestJS、数据库或平台可信上行。
+
+## 2026-12-05 · A9-06b1 MQTT 遥测帧及发布生命周期候选
+
+固定 Topic `adui/lab/mqtt/telemetry/v1`，载荷 JSON 固定为 `version: 1`、`publisherSessionId`（规范小写 UUID v4）、`sequence`（从 1 开始的正安全整数）、`samples`（四项完整样本）。每项包含 `tagId`、`value`、`quality`、`sourceTimestamp`；源时间统一为 null，不伪造设备时间。固定 Tag 为 `lab.mqtt.running`、`lab.mqtt.alarm`、`lab.mqtt.level`、`lab.mqtt.pressure`，类型依次布尔、布尔、数值或 BAD 时 null、数值。六步液位质量周期 GOOD、GOOD、UNCERTAIN、BAD、GOOD、GOOD，按序号重复；同会话每次发布确认后递增序号并等待 1000ms，载荷上限 2048 字节，QoS 1、非 retained。订阅端后续必须处理会话变化、重复、乱序、缺口、非法数据与资源边界，不能把 QoS 1 当作恰好一次。
+
+A9-06b1 新增固定 MQTT 5 遥测帧、独立 QoS 1 非 retained 发布端和 Mosquitto Broker 配置候选；仅使用固定本机/容器端点和实验身份，帧最大 2048 字节，连接/发布/关闭各 3 秒门限，单会话串行、断线停止，不自动重连。Broker 固定官方 2.1.4-alpine 多架构摘要，UID/GID 1883，口令仅由后续 Runner 生成并使用固定只读 secret 文件；启动强制 `/tmp`、`/mosquitto/data`、`/mosquitto/log` 为 tmpfs，禁止匿名、retained、持久化及跨角色 Topic 权限。未启用 Compose、Runner 或 Gateway MQTT Driver，未连接真实设备。镜像安全扫描/处置、容器启动及真实 MQTT 发布/订阅与 ACL 验收未完成，禁止将静态配置当作协议安全证据。

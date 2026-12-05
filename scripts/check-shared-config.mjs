@@ -102,6 +102,15 @@ assert.equal(
   "node --test apps/modbus-simulator/test/protocol.cases.mjs",
   "Modbus 真实协议测试入口不正确",
 );
+assert.equal(
+  scripts["test:mqtt:fixture"],
+  "node --test apps/mqtt-simulator/test/fixture.cases.mjs",
+  "MQTT 模拟帧测试入口不正确",
+);
+assert.ok(
+  scripts.ready?.includes("pnpm run test:mqtt:fixture &&"),
+  "完整质量链必须包含 MQTT 模拟帧测试",
+);
 assert.ok(
   scripts.ready?.includes("pnpm run test:modbus:fixture &&"),
   "完整质量链必须包含 Modbus 模拟帧测试",
