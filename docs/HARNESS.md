@@ -6143,3 +6143,53 @@ if ($LASTEXITCODE -ne 0) { throw "全量依赖安全审计未通过" }
 ```
 
 确认 Vite+ 零警告，保留实际 audit 输出和锁文件差异；tar 未解决前不关闭 E-216。E-216 保持开放；两项覆盖仅为候选，未执行修复后实际安装或审计，不推断剩余漏洞数为实测。PR #270 保持 Draft、Assignee adui-dev，暂不进入 A9-06b，不修改 main、数据库、工业写入、真实设备或生产可信上行。
+
+### E-216 · tar 8 与 node-pre-gyp 精确补丁验收
+
+维护者 Windows 已在 b467b62a 对应工作区完成正式锁文件、冻结安装、生产审计、依赖及共享配置、Prisma 离线生成、CLI 4/4、Vite+ 481 文件零警告错误、服务端构建、107 份 Markdown 及 Git 差异检查；全量审计仅剩 tar 20 项（19 high、1 moderate）。正式锁文件已推送 490afb40。
+
+本轮固定 @mapbox/node-pre-gyp@2.0.3 的 tar 依赖边为 8.1.2，配套精确版本补丁，迁移安装流和打包回调，不单独强制升级 tar。新增 test:deps:archive，实际使用安装后的依赖链、临时文件及回环 HTTP 验证本地打包/安装、下载、坏归档拒绝与清理；不加载占位原生文件，不访问数据库或外部设备。新增专项已接入 ready。
+
+首先更新锁文件并审阅新增 override、patchedDependencies、补丁散列及 tar 解析图；不能手工编辑锁文件，也不能单独删除补丁以便安装成功。
+
+```powershell
+pnpm install --lockfile-only --ignore-scripts
+if ($LASTEXITCODE -ne 0) { throw "归档安全锁文件生成失败" }
+git diff --stat -- pnpm-lock.yaml
+git diff -- pnpm-lock.yaml
+```
+
+随后冻结安装并执行独立增量门禁：
+
+```powershell
+pnpm install --frozen-lockfile
+if ($LASTEXITCODE -ne 0) { throw "冻结安装失败" }
+pnpm -r why tar
+if ($LASTEXITCODE -ne 0) { throw "tar 依赖路径检查失败" }
+pnpm run test:deps:archive
+if ($LASTEXITCODE -ne 0) { throw "真实归档兼容专项失败" }
+pnpm audit --prod
+if ($LASTEXITCODE -ne 0) { throw "生产依赖安全审计未通过" }
+pnpm audit
+if ($LASTEXITCODE -ne 0) { throw "全量依赖安全审计未通过" }
+pnpm run deps:check
+if ($LASTEXITCODE -ne 0) { throw "依赖目录检查失败" }
+pnpm run config:check
+if ($LASTEXITCODE -ne 0) { throw "共享配置检查失败" }
+pnpm run messages:check
+if ($LASTEXITCODE -ne 0) { throw "中文文案检查失败" }
+pnpm run db:generate
+if ($LASTEXITCODE -ne 0) { throw "Prisma 离线生成失败" }
+pnpm run test:prisma8:cli
+if ($LASTEXITCODE -ne 0) { throw "Prisma CLI 专项失败" }
+vp check --fix
+if ($LASTEXITCODE -ne 0) { throw "Vite+ 检查失败" }
+pnpm run build:server
+if ($LASTEXITCODE -ne 0) { throw "服务端构建失败" }
+pnpm run docs:check
+if ($LASTEXITCODE -ne 0) { throw "文档检查失败" }
+git diff --check
+if ($LASTEXITCODE -ne 0) { throw "Git 差异检查失败" }
+```
+
+预期两项真实归档测试通过、tar 仅解析 8.1.2、生产及全量审计均无已知漏洞；以上均需真实日志确认。当前只完成固定 Git 源码补丁行锚点及重建一致性检查，未用实际 npm 包、pnpm 12.23.0 或 Vite+ 复验。认证 S3 分支、原生二进制加载与 Docker 过滤安装仍待专项确认。E-216 不提前关闭，PR #270 保持 Draft，不修改 main 或生产安全边界。

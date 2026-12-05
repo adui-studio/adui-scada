@@ -59,6 +59,11 @@ assert.equal(coreBuildConfig.extends, "./tsconfig.json", "Core Node 构建必须
 assert.equal(coreBuildConfig.compilerOptions?.rewriteRelativeImportExtensions, true);
 assert.equal(coreBuildConfig.compilerOptions?.noEmit, false);
 const scripts = json("package.json").scripts;
+assert.equal(scripts["test:deps:archive"], "node --test scripts/dependency-archive.cases.mjs");
+assert.ok(
+  scripts.ready?.includes("pnpm run test:deps:archive &&"),
+  "完整质量链必须包含依赖归档兼容性专项",
+);
 assert.ok(scripts.ready?.includes("pnpm run build:core && vp check"), "质量检查前必须构建 Core");
 // 本地合成网关暂由根目录管理，不增加工作区清单或独立依赖。
 assert.equal(scripts["lab:gateway"], "node apps/gateway/src/main.ts");
