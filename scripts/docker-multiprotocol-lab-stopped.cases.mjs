@@ -58,7 +58,7 @@ const roles = [
     project + "/gateway:local",
     networks,
     [gateway],
-    "apps/gateway/src/multiprotocol-lab-main.ts",
+    "apps/gateway/src/multiprotocol-lab-entry.sh",
   ],
 ];
 
@@ -175,8 +175,8 @@ const sessionOverride = {
     gateway: {
       entrypoint: aclEntry,
       command: [
-        "node",
-        "apps/gateway/src/multiprotocol-lab-main.ts",
+        "/bin/sh",
+        "apps/gateway/src/multiprotocol-lab-entry.sh",
         "--confirm-multiprotocol-lab",
       ],
     },
@@ -282,6 +282,7 @@ function fixture(options = {}) {
           User: service.user,
           Entrypoint: service.entrypoint,
           Cmd: service.command,
+          Tty: false,
           Env: ["PATH=/usr/bin"],
           Labels: {
             "com.docker.compose.project": name,
@@ -1077,4 +1078,25 @@ void test("联合采集分别诊断日志读取失败与行数异常，失败仍
     },
   );
   assertReclaimed(extra);
+});
+
+void test("联合采集拒绝 Gateway TTY 合并日志通道且禁止旧镜像入口", () => {
+  const model = aclModel(fixedProject, sessionOverride);
+  model.services.gateway.command = ["node", "apps/gateway/src/multiprotocol-lab-main.ts", "--confirm-multiprotocol-lab"];
+  assert.throws(
+    () => validateMultiprotocolAcquisitionConfig(
+      JSON.stringify(model), fixedProject, files, validateMultiprotocolPreflightConfig,
+    ),
+    /三协议联合/u,
+  );
+  const f = fixture({
+    acl: true,
+    session: true,
+    mutate: (containers) => {
+      containers.get(gatewayContainerId).Config.Tty = true;
+    },
+  });
+  assert.throws(() => runMultiprotocolAcquisitionCheck(f.run, f.deps), /停止态隔离核验/u);
+  assert.ok(!f.calls.some((args) => args.includes("start")));
+  assertReclaimed(f);
 });

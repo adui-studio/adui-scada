@@ -8,13 +8,13 @@ import { createMqttLabCatalog } from "./drivers/mqtt/mqtt-lab-catalog.ts";
 import { createMultiprotocolLab } from "./multiprotocol-lab.ts";
 import { createSyntheticGatewayCatalog } from "./synthetic-driver.ts";
 
-/** 单条完整写入，三来源停止后统一输出，不让并发回调交错写入。 */
+/** 通过固定启动脚本提供的 fd 3 写入完整证据；普通 stdout/stderr 不进入证据通道。 */
 async function writeRecord(line: string): Promise<void> {
   const bytes = Buffer.from(line + "\n", "utf8");
   let offset = 0;
   while (offset < bytes.length) {
     const count = await new Promise<number>((resolve, reject) => {
-      write(1, bytes, offset, bytes.length - offset, null, (error, written) => {
+      write(3, bytes, offset, bytes.length - offset, null, (error, written) => {
         if (error) reject(error);
         else resolve(written);
       });

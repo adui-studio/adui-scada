@@ -39,4 +39,4 @@ CMD ["node", "apps/gateway/src/mqtt-lab-main.ts"]
 
 # 联合 Gateway 复用固定 SDK、Core 和源码层，只替换内部实验入口。
 FROM gateway AS multiprotocol-gateway
-CMD ["node", "apps/gateway/src/multiprotocol-lab-main.ts", "--confirm-multiprotocol-lab"]
+CMD ["/bin/sh", "apps/gateway/src/multiprotocol-lab-entry.sh", "--confirm-multiprotocol-lab"]

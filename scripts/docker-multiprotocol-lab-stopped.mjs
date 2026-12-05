@@ -60,8 +60,8 @@ const ACQUISITION_OVERRIDE = {
     gateway: {
       entrypoint: ACL_ENTRY,
       command: [
-        "node",
-        "apps/gateway/src/multiprotocol-lab-main.ts",
+        "/bin/sh",
+        "apps/gateway/src/multiprotocol-lab-entry.sh",
         "--confirm-multiprotocol-lab",
       ],
     },
@@ -262,13 +262,14 @@ function verifyContainer(role, value, image, project, networkIds, files, allowed
   );
   requireEvidence(
     c?.User === (broker ? "1883:1883" : "1000:1000") &&
+      c.Tty === false &&
       equal(c.Entrypoint, entry?.entrypoint ?? REFUSAL) &&
       (entry?.command ? equal(c.Cmd, entry.command) : empty(c.Cmd)) &&
       equal(c.Env, image.Config?.Env) &&
       (!entry ||
         (equal(image.Config?.Entrypoint, entry.entrypoint) &&
           (entry.command ? equal(image.Config?.Cmd, entry.command) : empty(image.Config?.Cmd)))),
-    "入口、用户或环境不一致",
+    "入口、用户、TTY 或环境不一致",
   );
   requireEvidence(
     h?.ReadonlyRootfs === true &&

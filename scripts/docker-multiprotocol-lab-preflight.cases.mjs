@@ -47,7 +47,7 @@ const roles = [
     project + "/gateway:local",
     networks,
     [gateway],
-    "apps/gateway/src/multiprotocol-lab-main.ts",
+    "apps/gateway/src/multiprotocol-lab-entry.sh",
   ],
 ];
 
@@ -144,7 +144,7 @@ function fixtureRunner(options = {}) {
       Config: {
         User: index < 2 ? "node" : "1000:1000",
         Entrypoint: ["docker-entrypoint.sh"],
-        Cmd: ["node", role[4], ...(index === 5 ? ["--confirm-multiprotocol-lab"] : [])],
+        Cmd: index === 5 ? ["/bin/sh", role[4], "--confirm-multiprotocol-lab"] : ["node", role[4]],
         Volumes: null,
       },
     };
@@ -406,6 +406,9 @@ void test("三协议联合预检拒绝 Broker 风险范围变化及镜像配置�
       image.Config.Cmd = ["node", "apps/gateway/src/mqtt-lab-main.ts"];
     },
     (image) => {
+      image.Config.Cmd = ["node", "apps/gateway/src/multiprotocol-lab-main.ts", "--confirm-multiprotocol-lab"];
+    },
+    (image) => {
       image.Config.Volumes = { "/data": {} };
     },
     (image) => {
@@ -431,7 +434,7 @@ void test("三协议联合构建目标只复用 Gateway 生产依赖与固定占
   );
   assert.ok(
     dockerfile.endsWith(
-      'FROM gateway AS multiprotocol-gateway\nCMD ["node", "apps/gateway/src/multiprotocol-lab-main.ts", "--confirm-multiprotocol-lab"]\n',
+      'FROM gateway AS multiprotocol-gateway\nCMD ["/bin/sh", "apps/gateway/src/multiprotocol-lab-entry.sh", "--confirm-multiprotocol-lab"]\n',
     ),
   );
   const env = readFileSync(
@@ -445,4 +448,23 @@ void test("三协议联合构建目标只复用 Gateway 生产依赖与固定占
       "SCADA_MQTT_LAB_GATEWAY_SECRET_FILE=.local/multiprotocol-preflight/gateway-not-created",
     ],
   );
+});
+
+void test("联合 Gateway 固定启动脚本独占证据通道并保持进程退出语义", () => {
+  const launcher = readFileSync(
+    new URL("../apps/gateway/src/multiprotocol-lab-entry.sh", import.meta.url),
+    "utf8",
+  );
+  const main = readFileSync(
+    new URL("../apps/gateway/src/multiprotocol-lab-main.ts", import.meta.url),
+    "utf8",
+  );
+  assert.match(launcher, /if \[ "\$#" -ne 1 \] \|\| \[ "\$1" != "--confirm-multiprotocol-lab" \]/u);
+  assert.ok(
+    launcher.endsWith(
+      "exec node apps/gateway/src/multiprotocol-lab-main.ts --confirm-multiprotocol-lab 3>&1 1>&2\n",
+    ),
+  );
+  assert.match(main, /write\(3, bytes, offset, bytes\.length - offset, null,/u);
+  assert.doesNotMatch(main, /write\(1,/u);
 });

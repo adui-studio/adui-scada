@@ -2551,3 +2551,9 @@ A9-06b1 已由维护者 Windows 复验关闭：模拟帧 4/4、发布生命周�
 - `scripts/docker-multiprotocol-evidence.mjs`：严格复核三协议原始日志及联合汇总，复用单协议证据校验。
 - `scripts/docker-multiprotocol-evidence-fixture.mjs`：联合证据测试夹具。
 - `scripts/docker-multiprotocol-evidence.cases.mjs`：八项外部证据替身；联合生命周期候选累计 24 项。
+
+## 2026-12-05 · A9-06e3b E-224 关闭与 E-225 证据通道隔离候选
+
+- `apps/gateway/src/multiprotocol-lab-entry.sh`：联合 Gateway 固定 Linux 启动参数、POSIX 文件描述符隔离和 exec 信号/退出码语义。
+- `apps/gateway/src/multiprotocol-lab-main.ts`：经 fd 3 输出结构化证据；普通 stdout/stderr 为诊断流。
+- `deploy/docker/Dockerfile.mqtt-lab`、联合预检/生命周期脚本及测试：新固定镜像入口、非 TTY 容器身份核验和旧入口拒绝；其他协议镜像不变。
