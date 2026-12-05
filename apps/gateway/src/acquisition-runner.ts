@@ -186,6 +186,8 @@ export class GatewayAcquisitionRunner {
   private started = false;
   private delivered = 0;
   private retries = 0;
+  private cleanupState: GatewayRunResult["cleanup"] = "NOT_OPENED";
+  private cleanupQuarantined = false;
 
   constructor(
     options: GatewayAcquisitionRunnerOptions,
@@ -206,6 +208,8 @@ export class GatewayAcquisitionRunner {
     cleanup: GatewayRunResult["cleanup"],
     quarantined = false,
   ): GatewayRunResult {
+    this.cleanupState = cleanup;
+    this.cleanupQuarantined = quarantined;
     return Object.freeze({
       code,
       cleanup,
@@ -213,6 +217,15 @@ export class GatewayAcquisitionRunner {
       deliveredBatches: this.delivered,
       retries: this.retries,
     });
+  }
+
+  /** Host 捕获运行器边界之外的异常时，保守保留资源清理状态。 */
+  reportUnexpectedFailure(): GatewayRunResult {
+    this.controller.abort();
+    const cleanup = this.cleanupState;
+    const quarantined =
+      this.cleanupQuarantined || (cleanup !== "NOT_OPENED" && cleanup !== "CLOSED");
+    return this.result("INTERNAL_FAILED", cleanup, quarantined);
   }
 
   private operation<T>(fn: (signal: AbortSignal) => T | Promise<T>): Promise<OperationResult<T>> {
@@ -299,6 +312,8 @@ export class GatewayAcquisitionRunner {
       } catch {
         return this.result("DRIVER_CREATION_FAILED", "NOT_OPENED");
       }
+      this.cleanupState = "SKIPPED_PENDING";
+      this.cleanupQuarantined = true;
       let attempt: Attempt;
       try {
         attempt = await this.attempt(driver);
@@ -316,6 +331,8 @@ export class GatewayAcquisitionRunner {
       if (closed.kind !== "ok") {
         return this.result(attempt.code, closed.kind === "error" ? "FAILED" : "TIMEOUT", true);
       }
+      this.cleanupState = "CLOSED";
+      this.cleanupQuarantined = false;
       if (attempt.pending === "output") return this.result(attempt.code, "CLOSED", true);
       const retryable = [
         "CONNECT_FAILED",

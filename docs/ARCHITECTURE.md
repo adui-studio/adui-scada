@@ -118,6 +118,7 @@ V0.1 不建立工业网络连接；模拟服务不可暴露到公网。演示的
 - [ADR-0075：生产网关机器身份与可信上行](adr/0075-gateway-machine-identity-and-trusted-uplink.md) — Proposed
 - [ADR-0076：Docker 隔离工业协议模拟实验环境](adr/0076-docker-protocol-simulator-lab.md) — Proposed
 - [ADR-0077：框架无关的多协议只读网关适配架构](adr/0077-multiprotocol-gateway-adapter-architecture.md) — Proposed
+- [ADR-0078：Modbus TCP 只读适配器 PoC](adr/0078-modbus-tcp-readonly-adapter-poc.md) — Proposed
 
 重大架构变更应新增 ADR，保留历史决策。
 
@@ -645,7 +646,7 @@ A9-04 按 ADR-0077 在 apps/gateway 内实现三层候选结构：
 
 ScheduledGateway 作为兼容包装保留 A8 的 simulation 会话前缀、SIMULATION 外层记录、固定合成 Tag 目录、一次性运行和停止语义。OPC UA Docker 实验入口改由 Host + Runner + Registry 执行，仍使用固定 OPC UA profile、18 次读取、1100ms 间隔和原 SIMULATION / OPCUA 证据格式。
 
-本阶段不改变 Core 采集契约，不加入协议原生字段，不连接 NestJS、数据库或平台可信上行。来源标识仅用于实验会话隔离，不构成机器身份或授权。ADR-0077 保持 Proposed，A9-05 Modbus TCP 与 A9-06 MQTT 尚未实现。
+本阶段不改变 Core 采集契约，不加入协议原生字段，不连接 NestJS、数据库或平台可信上行。来源标识仅用于实验会话隔离，不构成机器身份或授权。ADR-0077 保持 Proposed；A9-05 Modbus TCP 已有候选实现但尚未完成 Windows 验收，A9-06 MQTT 尚未实现。
 
 ## 2026-12-03 · A9-04 Windows 首轮运行证据
 
@@ -654,3 +655,15 @@ ScheduledGateway 作为兼容包装保留 A8 的 simulation 会话前缀、SIMUL
 ## 2026-12-03 · A9-04 最新 Windows 质量门禁关闭
 
 维护者在 5909d499 对应工作区实测 Gateway 80/82（2 项跳过、0 失败）、Gateway TypeScript 通过、Vite+ 643 个文件格式正确且 469 个受检文件零警告/Lint/类型错误、105 份 Markdown 及 Git 差异检查通过。E-210 的 no-new-array 警告关闭。Docker 18 次读取/72 样本证据来自此前数组初始化修复前的 Windows 运行；最新提交只调整结果数组初始化和测试断言，本轮没有重跑 Docker。A9-04 核心与质量门禁通过，PR #268 保持 Draft。
+
+## 2026-12-03 · A9-05 Modbus TCP 只读适配器候选实现
+
+A9-05 复用 ADR-0077 的 Host / Runner / Registry，不修改 Core 采集契约。Registry 新增固定 Modbus local / docker profile；Driver 只连接 127.0.0.1:1502 或 Docker 服务名 modbus-simulator:1502，Unit ID 固定 1，不接受任意网络目标。
+
+Driver 仅顺序读取 FC01–FC04，校验位响应填充、寄存器数量、UInt16 范围、质量码和固定实验量程；四个区域全部成功后才返回四项样本。液位原始值 0–1000 按 0.1 缩放，压力原始值 0–10000 按 0.01 缩放；液位质量由实验 Holding Register 1 映射，BAD 输出 null，所有 sourceTimestamp 固定 null。顺序读取避免同一客户端请求交错，完整样本只在所有读取成功后交付。
+
+独立 apps/modbus-simulator 提供固定 ServerTCP：FC05/06/15/16 显式返回 Illegal Function；FC22/23 与其他未授权功能码由上游默认拒绝分支处理；非法地址返回 Illegal Data Address。固定版本 ServerTCP 忽略错误 Unit ID，不发送响应，客户端表现为超时。
+
+Docker 使用独立 internal 网络、两个非 root 容器、只读根文件系统、临时 /tmp、无宿主机端口/卷/Docker Socket。Runner 复用 OPC UA 实验的本机 Docker Desktop 连接白名单，先核验 18 批/72 样本、质量覆盖和 sourceTimestamp=null，再清理容器及网络；失败保留现场。
+
+当前为代码候选，Windows 冻结安装、真实本机 TCP、Gateway/Vite+、中文/文档及 Docker internal 实测均待维护者执行。ADR-0078 保持 Proposed；不接入 NestJS、数据库、Runtime 或可信上行，不连接真实 PLC/DCS，不开放设备写入。

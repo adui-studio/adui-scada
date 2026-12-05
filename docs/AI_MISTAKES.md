@@ -1947,3 +1947,39 @@
 - **证据**：维护者 2026-12-03 上传的 Windows 日志、A9-04 分支 feat/a9-multiprotocol-runner、apps/gateway/src/acquisition-host.ts、apps/gateway/test/acquisition-host.cases.mjs、docs/VALIDATION.md。
 
 > 2026-12-03 · E-210 Windows 复验关闭：维护者在 5909d499 对应的 Windows 工作区实际运行 Gateway 82 项（80 通过、2 跳过、0 失败）、Gateway TypeScript 检查、Vite+（643 个文件格式正确、469 个受检文件零警告/Lint/类型错误）、docs:check（105 份 Markdown）及 git diff --check，全部退出码为 0。此前 unicorn(no-new-array) 警告已关闭；两个跳过项分别为 Windows 信号退出与周期 freshness，不能计入通过。格式化未产生工作区差异，工作区干净，无需额外格式提交。此前 Docker 18 次读取/72 样本证据仍来自数组初始化修复前的 Windows 运行记录，本轮未在 5909d499 重跑 Docker；E-210 仅为 Lint 警告修复，不将历史 Docker 证据冒充最新提交复验。
+
+### E-211 · Gateway 测试入口扩展后共享配置断言未同步（PR #269，待 Windows 复验）
+
+- **维护者 Windows 实测（2026-12-05）**：首次仅 fetch，实际 HEAD 为 526445d3，不能视为 A9-05 复验。随后 git pull --ff-only 快进至 73b5dbb4；pnpm 12.23.0 正式生成锁文件及 frozen install 均成功，供应链检查通过，安装新增 1 个包、移除 19 个包，依赖目录检查为 16 个清单、57 项 Catalog。ready 在 scripts/check-shared-config.mjs:74 的 test:gateway 精确比较处失败，退出码 1；git diff --check 通过。后续真实 TCP、Gateway、Vite+、文档、Docker 均未执行。
+- **根因**：A9-04 增加 acquisition-runner、acquisition-host、adapter-registry 三个测试文件，A9-05 再加入 modbus-driver 测试文件，根 package.json 已更新，但共享配置检查器仍要求旧的五个测试文件，导致受检入口与断言漂移。
+- **最小修复（b9cb7b5d）**：同步 test:gateway 的九个测试文件及原 Core 构建前置命令，保持严格全字符串比较；新增 Modbus fixture/protocol 命令精确断言，以及 ready 内两项专项、Docker 测试入口和 ready 内 Docker 测试的存在断言。Docker 测试文件按完整参数检查，避免仅匹配相似路径。未改变协议实现、业务逻辑、实际执行脚本、依赖或安全边界。
+- **局部验证**：协作容器 Node.js 22.16.0 使用实际 Gateway 命令、Modbus 命令和相关 ready/Docker 子链夹具执行旧断言及新断言片段，17/17 通过，零失败、零跳过；覆盖旧断言拒绝、完整入口通过、逐个删除九个 Gateway 测试文件、删除两项 Modbus 入口或 ready 调用、Docker 路径遗漏/相似路径、ready 遗漏 Docker。独立探针语法检查通过。另按远端 package.json 核对所有实际断言目标。容器无法解析 GitHub 域名，未安装固定 pnpm/Vite+，未执行完整 config:check 或 Windows ready。
+- **防复发**：修改 package.json 测试脚本时必须同步搜索 scripts/check-shared-config.mjs 中的精确断言及 ready 专项调用，先执行 config:check，再执行完整质量链；新增测试不得通过删减原有断言绕过。锁文件须审阅本地正式生成的差异并提交，不得将包数量变化直接当作串口依赖图已核验。E-211 尚待最新提交 Windows 复验关闭。
+
+> 2026-12-05 · E-211 共享配置专项复验：维护者 Windows 从 73b5dbb4 快进到 0a577882 后，独立 config:check 和 ready 内 config:check 均通过，11 个 TSConfig 消费端，依赖目录仍为 16 个清单、57 项 Catalog。E-211 的旧断言阻塞已关闭；完整 ready 因后续格式和类型问题未通过，详见 E-212。
+
+### E-212 · Modbus CommonJS 导入与 NodeNext 类型不匹配、测试原型方法警告及累计格式问题（PR #269）
+
+- **Windows 实测**：0a577882 上共享配置、依赖、环境、中文（512 个文件）、中文检查回归 2/2、Prisma 8 离线生成、专项 37/37、CLI 4/4 以及 Core Node 构建均通过；ready 在 Vite+ 格式检查处退出 1，共 11 个文件。随后 vp check --fix 完成格式化，481 个受检文件出现 TS2709、TS2351 两个错误，以及 no-redundant-type-constituents、unbound-method 两个警告。后续 Gateway 类型检查、真实协议、Docker 及完整 ready 未执行完成。
+- **根因**：固定 modbus-serial@8.0.25 的 CommonJS 入口实际同时设置 module.exports 构造器和 default 别名，但声明入口为 export default ModbusRTU；NodeNext 将 ESM 默认导入解析为模块命名空间类型，直接作为类类型或 new 表达式产生错误。异常隔离测试直接提取 Runner.prototype.run 触发 unbound-method。累计候选未经过正式 Vite+ 格式检查。
+- **最小修复**：使用固定上游声明及运行时共同提供的 default 构造器，并使用 InstanceType 推导实例，不使用 any、双重断言或调整 TSConfig。通过类型化属性描述符保存原型方法，以实际接收者调用并保留 finally 恢复；额外断言两个来源均被执行。保留所有只读、资源回收及负向测试门禁。
+- **局部验证边界**：协作容器 Node 22.16.0 与 TypeScript 5.8.3 使用等价最小 CommonJS 导出和声明夹具复现旧 TS2709/TS2351，新构造类型通过 NodeNext 类型检查及真实 Node 构造探针；独立原型描述符、接收者及恢复探针 2/2 通过。未使用项目固定 TypeScript 6、pnpm 12.23.0 或 Vite+，未运行完整 Gateway 或真实 Modbus TCP。远端仅整理直接修改文件的明显格式，余下格式以维护者实际 vp check --fix 结果为准；不得宣称全仓格式通过。
+- **防复发**：新增 CommonJS 包前同时核对固定发布版本 package.json、运行时导出、声明及项目 NodeNext 配置；使用真实固定版本进行类型和运行时探针，不以其他模块解析方式替代。原型方法测试需显式保留接收者及恢复。阶段验收前必须执行实际 Vite+ 格式与零警告检查，不把格式化完成等同于检查通过。E-212 待 Windows 复验。
+
+> 2026-12-05 · E-212 Windows 复验关闭：维护者从 0a577882 快进至 b04c22ae，vp check --fix 和 ready 中的正式 vp check 均报告 481 个受检文件零警告、Lint、TypeScript 错误；正式检查 658 个文件格式正确，Web、Server、Gateway TypeScript 均通过。维护者随后在 8db99f21 提交并推送 10 个文件的格式及正式锁文件更新。远端核验两个 Modbus importer 均为 8.0.25，serialport optional override 存在，串口依赖图已经移除。E-212 的格式及类型检查阻塞关闭，不代表真实协议或完整 ready 通过。
+
+### E-213 · 隔离网关 NestJS 装配单测超时（PR #269，原因待诊断）
+
+- **维护者 Windows 实测**：b04c22ae 对应本地格式化及锁文件工作区中，Vitest 5.1.1 全量 84 个测试文件、999 项测试，83 文件及 998 项通过；apps/server/src/gateway-lab/local-gateway-lab.module.spec.ts 唯一用例超出默认 5000ms 限制，日志显示用例耗时 11244ms，全量耗时 23.91s。ready 因此退出 1，后续 Gateway、Modbus、Docker 等专项未执行。
+- **事实边界**：远端 8db99f21 与 PR #269 基准 fb3b18de 的该测试、模块、接收器以及根 Vitest 配置 Blob 完全一致。模块仅注册固定接收器，不启动采集进程或外部连接。现有超时堆栈指向测试入口，没有 compile、init、close 各阶段耗时，不能确定并行资源争用、生命周期等待或其他原因；不能认定为 Modbus Driver 缺陷，也不能认定为偶发而关闭。
+- **诊断与防复发**：保留原 5000ms 默认超时、所有断言和全量 ready 门禁；先使用 vp test run apps/server/src/gateway-lab/local-gateway-lab.module.spec.ts 独立复验。若独立仍失败，保留完整日志并定位 compile/init/close；若独立通过，仍须执行完整 ready 检查并行条件下是否复现。不得先行提高超时、加入重试、跳过测试或修改接收器安全语义。本轮仅补录证据，不宣告修复；E-213 待复验。
+
+> 2026-12-05 · E-213 验收阻塞关闭：维护者快进至 bc56e960 后，隔离网关模块定向测试 1/1、193ms；完整 Vitest 84/84 文件、999/999 测试通过，同一用例 437ms，未放宽 5000ms 超时或修改模块代码。原超时在本轮未复现，不能断言具体根因已确定。
+
+### E-214 · Modbus 协议负向测试报文过短及清理顺序导致挂起（PR #269，待 Windows 复验）
+
+- **Windows 实测**：bc56e960 的 ready 已通过 Vite+（658 个格式文件、481 个受检文件零警告错误）、各端类型检查、Vitest 999/999、报警 Lab 5/5、Gateway 原生测试 85 通过/2 跳过/0 失败（含 Modbus Driver 3/3）、OPC UA fixture 7/7、真实协议 1/1、Modbus fixture 2/2。Modbus 独立协议首项报 TCP Connection Timed Out，第二项报模拟器启动失败；文件持续约 858 秒后由维护者中断，报告两项失败、一项取消。未取得后续 ready 或 Docker 实测。
+- **已确认源码缺陷**：固定上游 v8.0.25 的 index.js 以 2 + data.length 构造自定义 RTU 请求，再附加两个 CRC 字节；servers/servertcp.js 拒绝小于六字节的内部请求。原 customFunction(8, []) 仅四字节，不能取得预期异常码 01。apis/connection.js 会将提前设置的事务超时复制到 TcpPort 的 Socket 超时；ports/tcpport.js 的 close 等待 Socket close 或 timeout 回调。测试 finally 若先等待 client.close 并失败或挂起，simulator.close 将被跳过。固定 index.js 的 destroy 会取消事务计时器、调用底层 destroy 并同步完成回调；ServerTCP.close 会销毁所有已接受的 Socket。未取得原失败的逐功能码日志，不能证明 FC08 或清理竞态是所有失败的唯一原因，第二项启动失败也未取得 EADDRINUSE 证据。
+- **最小修复**：仅修改独立协议测试，FC08 使用完整子功能 0 请求，增加 FC43 未授权设备标识读取的异常码 01 断言；原六项写入、四项非法地址和状态不变断言全部保留，逐项标注功能码。连接前仅设置 TCP 1500ms，连接后再设置原事务 500ms 或 150ms，避免两种超时竞争；统一 finally 嵌套 client.destroy 与 simulator.close，每个原生测试增加 10000ms 超时门禁（非全局 Vitest 超时修改）。错误 Unit ID 后同连接恢复正确 ID 并读成功；新增故意异常后的固定端口重新监听测试。不修改生产 Driver、模拟器、依赖、固定端口或安全契约。
+- **局部验证**：协作容器 Node 22.16.0 对候选协议文件 node --check 通过；抽取相同生命周期辅助函数，使用真实本机 TCP Server/Socket 及替身客户端的四项独立探针（正常、业务异常、销毁异常、连接异常后重新监听）4/4。容器无法解析 npm Registry，未安装 modbus-serial@8.0.25，未执行真实 Modbus 协议或正式 Vite+；四项探针不等同于仓库三项协议测试。待 Windows 定向、完整 ready 和真实 Docker 验收。
+- **防复发**：按固定上游版本检查报文最小长度、异常码、事务超时与 Socket 超时和关闭回调语义；测试失败后仍须确认每个资源回收，不得让先前清理失败阻断后续清理。不能接受超时替代异常码 01，也不能将测试超时门禁视为所有底层资源一定关闭的证明。

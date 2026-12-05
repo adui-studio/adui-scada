@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import { GatewayAcquisitionSession } from "../../../packages/core/src/gateway-acquisition.ts";
 import { GatewayAcquisitionHost } from "../src/acquisition-host.ts";
+import { GatewayAcquisitionRunner } from "../src/acquisition-runner.ts";
 import { createSyntheticGatewayCatalog, SyntheticGatewayDriver } from "../src/synthetic-driver.ts";
 
 const schedule = Object.freeze({
@@ -180,4 +181,45 @@ void test("停止未启动的主机不会创建任何驱动", async () => {
   assert.equal(results[0].result.code, "STOPPED");
   assert.equal(results[0].result.cleanup, "NOT_OPENED");
   assert.equal(created, 0);
+});
+
+void test("单个来源运行器意外拒绝不会终止其他来源的并行调度", async () => {
+  const descriptor = Object.getOwnPropertyDescriptors(GatewayAcquisitionRunner.prototype).run;
+  const originalRun = descriptor.value;
+  assert.ok(originalRun);
+  let runIndex = 0;
+  GatewayAcquisitionRunner.prototype.run = async function () {
+    const currentIndex = runIndex;
+    runIndex += 1;
+    const result = await originalRun.call(this);
+    if (currentIndex === 0) throw new Error("模拟运行器意外拒绝");
+    return result;
+  };
+
+  try {
+    const failed = source("unexpected-source");
+    const healthy = source("healthy-source");
+    const host = new GatewayAcquisitionHost([failed.definition, healthy.definition], 2);
+    const results = await host.run();
+
+    assert.deepEqual(
+      results.map(({ sourceId, result }) => [
+        sourceId,
+        result.code,
+        result.cleanup,
+        result.quarantined,
+      ]),
+      [
+        ["unexpected-source", "INTERNAL_FAILED", "CLOSED", false],
+        ["healthy-source", "COMPLETED", "CLOSED", false],
+      ],
+    );
+    assert.equal(runIndex, 2);
+    assert.equal(failed.records.length, 1);
+    assert.equal(healthy.records.length, 1);
+    assert.equal(results.length, 2);
+    assert.deepEqual(Object.keys(results), ["0", "1"]);
+  } finally {
+    GatewayAcquisitionRunner.prototype.run = originalRun;
+  }
 });

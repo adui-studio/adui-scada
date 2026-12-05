@@ -73,8 +73,43 @@ assert.equal(
 );
 assert.equal(
   scripts["test:gateway"],
-  "pnpm run build:core && node --test apps/gateway/test/synthetic-gateway.cases.mjs apps/gateway/test/scheduled-gateway.cases.mjs apps/server/test/gateway-lab-receiver.cases.mjs apps/server/test/gateway-lab-supervisor.cases.mjs packages/runtime/test/gateway-lab-runtime.cases.mjs",
+  [
+    "pnpm run build:core && node --test",
+    "apps/gateway/test/synthetic-gateway.cases.mjs",
+    "apps/gateway/test/scheduled-gateway.cases.mjs",
+    "apps/gateway/test/acquisition-runner.cases.mjs",
+    "apps/gateway/test/acquisition-host.cases.mjs",
+    "apps/gateway/test/adapter-registry.cases.mjs",
+    "apps/gateway/test/modbus-driver.cases.mjs",
+    "apps/server/test/gateway-lab-receiver.cases.mjs",
+    "apps/server/test/gateway-lab-supervisor.cases.mjs",
+    "packages/runtime/test/gateway-lab-runtime.cases.mjs",
+  ].join(" "),
+  "Gateway 测试必须覆盖全部规定的采集链路",
 );
+assert.equal(
+  scripts["test:modbus:fixture"],
+  "node --test apps/modbus-simulator/test/fixture.cases.mjs",
+  "Modbus 模拟帧测试入口不正确",
+);
+assert.equal(
+  scripts["test:modbus:protocol"],
+  "node --test apps/modbus-simulator/test/protocol.cases.mjs",
+  "Modbus 真实协议测试入口不正确",
+);
+assert.ok(
+  scripts.ready?.includes("pnpm run test:modbus:fixture &&"),
+  "完整质量链必须包含 Modbus 模拟帧测试",
+);
+assert.ok(
+  scripts.ready?.includes("pnpm run test:modbus:protocol &&"),
+  "完整质量链必须包含 Modbus 真实协议测试",
+);
+assert.ok(
+  scripts["test:docker"]?.split(" ").includes("scripts/docker-modbus-lab.cases.mjs"),
+  "Docker 测试必须包含 Modbus 隔离实验门禁",
+);
+assert.ok(scripts.ready?.includes("pnpm run test:docker &&"), "完整质量链必须包含 Docker 测试");
 assert.equal(scripts["lab:gateway:react"], "vp -C apps/web-react dev --mode gateway-lab");
 assert.equal(scripts["lab:gateway:vue"], "vp -C apps/web-vue dev --mode gateway-lab");
 assert.equal(

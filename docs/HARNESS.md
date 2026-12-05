@@ -5960,3 +5960,91 @@ Docker 使用 `pnpm run docker:opcua:lab`。Runner 按 Docker CLI 优先级读�
 - Git：git diff --check origin/feat/a9-opcua-simulator...HEAD 通过。
 - E-210：unicorn(no-new-array) 警告关闭。
 - Docker：18 次读取/72 样本的真实证据来自此前 Windows 运行；最新 5909d499 本轮未重跑 Docker。
+
+## 2026-12-03 · A9-05 Modbus TCP 候选实现验收
+
+本轮候选已加入固定 Modbus Driver、独立 ServerTCP 模拟器、真实 TCP 负向用例和 Docker internal 双容器 Runner。先在 Windows 维护者工作区完成锁文件更新；根配置已移除 modbus-serial@8.0.25 的 optional serialport 依赖，不能使用旧锁文件执行 frozen install。
+
+```powershell
+pnpm install --lockfile-only --ignore-scripts
+if ($LASTEXITCODE -ne 0) { throw "Modbus 锁文件重新生成失败" }
+
+pnpm install --frozen-lockfile
+if ($LASTEXITCODE -ne 0) { throw "冻结安装失败" }
+
+pnpm run deps:check
+if ($LASTEXITCODE -ne 0) { throw "依赖目录检查失败" }
+
+pnpm run config:check
+if ($LASTEXITCODE -ne 0) { throw "共享配置检查失败" }
+
+pnpm run typecheck:gateway
+if ($LASTEXITCODE -ne 0) { throw "Gateway 类型检查失败" }
+
+pnpm run test:gateway
+if ($LASTEXITCODE -ne 0) { throw "Gateway 测试失败" }
+
+pnpm run test:modbus:fixture
+if ($LASTEXITCODE -ne 0) { throw "Modbus 模拟帧测试失败" }
+
+pnpm run test:modbus:protocol
+if ($LASTEXITCODE -ne 0) { throw "Modbus TCP 真实协议测试失败" }
+
+pnpm run test:docker
+if ($LASTEXITCODE -ne 0) { throw "Docker 静态门禁失败" }
+
+vp check
+if ($LASTEXITCODE -ne 0) { throw "Vite+ 检查失败" }
+
+pnpm run messages:check
+if ($LASTEXITCODE -ne 0) { throw "中文文案检查失败" }
+
+pnpm run docs:check
+if ($LASTEXITCODE -ne 0) { throw "文档检查失败" }
+
+git diff --check
+if ($LASTEXITCODE -ne 0) { throw "Git 差异检查失败" }
+
+pnpm run ready
+if ($LASTEXITCODE -ne 0) { throw "完整工程质量链失败" }
+```
+
+全部静态和本机 TCP 门禁通过后，先查看隔离实验状态，再运行真实 Docker：
+
+```powershell
+pnpm run docker:modbus:lab:status
+if ($LASTEXITCODE -ne 0) { throw "Modbus Docker 状态检查失败" }
+
+pnpm run docker:modbus:lab
+if ($LASTEXITCODE -ne 0) { throw "Modbus Docker internal 实验失败，保留现场" }
+```
+
+失败时先使用 pnpm run docker:modbus:lab:logs 查看固定实验日志。只有确认项目名为 adui-scada-modbus-lab 且允许清理时，才显式运行 pnpm run docker:modbus:lab:down。Runner 成功时只清理本实验容器和网络，保留镜像，不创建持久化卷；失败时不会自动清理。
+
+Docker 验收必须得到 18 批、72 个 Tag 样本、GOOD/UNCERTAIN/BAD 液位质量覆盖、sourceTimestamp 全为 null、Gateway/Simulator 正常退出以及容器/网络回收证据。任何一项未核验均不得标记 A9-05 通过。本实验不连接真实 PLC/DCS，不开放设备写入，不构成生产准入。
+
+2026-12-05 首轮 Windows 已通过正式锁文件生成、冻结安装、供应链检查及 deps:check；ready 在旧 test:gateway 断言阻塞（E-211）。修复后优先运行 config:check，再运行完整 ready。若本地锁文件及依赖安装未改变，无需重复生成或安装；保留并审阅本地 pnpm-lock.yaml 差异，确认 Modbus 两个 importer 及 serialport 可选依赖移除范围，提交正式生成的锁文件。真实 Docker 须在质量门禁通过、锁文件一致后执行。
+
+2026-12-05 第三轮 Windows：E-211/E-212 已关闭；8db99f21 已包含维护者正式生成的锁文件和格式化结果，远端确认串口依赖图移除。ready 在既有 NestJS 隔离网关装配测试超时处退出 1（E-213，998/999）。先独立执行以下诊断，再执行完整 ready；不得以独立通过替代全量并行验收，不改变默认超时或添加自动重试。
+
+```powershell
+vp test run apps/server/src/gateway-lab/local-gateway-lab.module.spec.ts
+if ($LASTEXITCODE -ne 0) { throw "隔离网关模块定向复验失败" }
+
+pnpm run ready
+if ($LASTEXITCODE -ne 0) { throw "完整工程质量链失败" }
+```
+
+如果定向复验失败，保留日志并定位模块 compile、init、close 阶段；如果定向通过但全量仍超时，保留全量并行复现证据。全部质量链通过之后再执行既有 Modbus Docker 状态及实验命令。
+
+2026-12-05 第四轮 Windows 在 bc56e960 已通过 E-213 定向及全量复验，Vitest 999/999、Gateway 85/87（2 跳过）、OPC UA 真实协议、Modbus Driver 与 fixture 已通过。独立 Modbus 协议测试因超时、启动失败及进程挂起被人工中断（E-214）。更新候选后先确认固定回环端口 1502 没有残留监听，不自动终止未知进程；再执行以下专项，预期三项均通过且正常退出，之后继续完整 ready。不要以客户端超时替代异常码 01 或删除写入拒绝断言。
+
+```powershell
+pnpm run test:modbus:protocol
+if ($LASTEXITCODE -ne 0) { throw "Modbus TCP 协议复验失败" }
+
+pnpm run ready
+if ($LASTEXITCODE -ne 0) { throw "完整工程质量链失败" }
+```
+
+通过后执行既有 Modbus Docker 实验和资源回收检查，保留 18 批/72 样本等完整验收证据。

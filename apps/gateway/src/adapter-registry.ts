@@ -1,10 +1,12 @@
 import { createOpcUaLabGatewayDriver } from "./drivers/opcua/opcua-driver.ts";
+import { createModbusTcpGatewayDriver } from "./drivers/modbus/modbus-tcp-driver.ts";
 import { SyntheticGatewayDriver } from "./synthetic-driver.ts";
 import type { ReadonlyGatewayDriver } from "./readonly-driver.ts";
 
 export type GatewayAdapterConfiguration =
   | { readonly protocol: "synthetic" }
-  | { readonly protocol: "opcua"; readonly profile: "local" | "docker" };
+  | { readonly protocol: "opcua"; readonly profile: "local" | "docker" }
+  | { readonly protocol: "modbus"; readonly profile: "local" | "docker" };
 
 function invalidConfiguration(): never {
   throw new TypeError("网关适配器配置无效");
@@ -43,15 +45,29 @@ function parseConfiguration(input: unknown): GatewayAdapterConfiguration {
         return Object.freeze({ protocol: "opcua", profile });
       }
     }
+    if (
+      protocol === "modbus" &&
+      keys.length === 2 &&
+      keys.includes("protocol") &&
+      keys.includes("profile")
+    ) {
+      const profile = readOwnDataValue(input, "profile");
+      if (profile === "local" || profile === "docker") {
+        return Object.freeze({ protocol: "modbus", profile });
+      }
+    }
   } catch {
     return invalidConfiguration();
   }
   return invalidConfiguration();
 }
 
-/** 静态适配器装配；合成项仅用于本地兼容和测试，OPC UA 仅开放固定实验 profile。 */
+/** 静态适配器装配；工业协议仅开放仓库内固定实验 profile。 */
 export function createGatewayAdapter(input: unknown): ReadonlyGatewayDriver {
   const configuration = parseConfiguration(input);
   if (configuration.protocol === "synthetic") return new SyntheticGatewayDriver();
-  return createOpcUaLabGatewayDriver(configuration.profile);
+  if (configuration.protocol === "opcua") {
+    return createOpcUaLabGatewayDriver(configuration.profile);
+  }
+  return createModbusTcpGatewayDriver(configuration.profile);
 }

@@ -58,7 +58,9 @@ catalog:
   openid-client: "^6.9.1"
   node-opcua-server: "2.189.0"
   node-opcua-client: "2.189.0"
+  modbus-serial: "8.0.25"
 overrides:
+  "modbus-serial@8.0.25>serialport:optional": "-"
   "vite@*": "catalog:"
   "typescript@*": "catalog:"
   "vitest@*": "catalog:"

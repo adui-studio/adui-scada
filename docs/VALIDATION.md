@@ -6414,6 +6414,7 @@ A9-03 候选新增固定端点/NodeId 只读 Gateway Adapter、共享采集会�
 维护者执行 git pull --ff-only，从 a4282d84 快进至 5909d499，随后 vp check --fix 完成格式检查且报告 469 个受检文件零警告/Lint/类型错误；格式化未产生工作区差异，git add . 后提交提示无文件可提交，工作区保持干净。
 
 最新工作区实际执行结果：
+
 - pnpm run test:gateway：82 项，80 通过、0 失败、2 跳过。跳过项为 Windows 信号退出专项与周期 freshness 专项。
 - pnpm run typecheck:gateway：通过。
 - vp check：643 个文件格式正确；469 个受检文件零警告、Lint 和类型错误。
@@ -6421,3 +6422,37 @@ A9-03 候选新增固定端点/NodeId 只读 Gateway Adapter、共享采集会�
 - git diff --check origin/feat/a9-opcua-simulator...HEAD：通过。
 
 E-210 的 unicorn(no-new-array) 警告在 5909d499 最新工作区复验关闭。此轮没有重新执行 Docker OPC UA 实验；18 次读取/72 样本的真实 Docker 证据仍来自此前 A9-04 Windows 运行记录，且本次提交只调整结果数组初始化及测试断言。不得将其描述为 5909d499 上再次运行 Docker。PR #268 保持 Draft，未合并。
+
+### 2026-12-03 · A9-05 Modbus TCP 候选实现（待 Windows 验收）
+
+PR #269 分支已新增 Modbus TCP 固定 Driver、独立 ServerTCP 模拟器、FC01–FC04 读取、FC05/06/15/16/22/23 写入拒绝、非法地址、错误 Unit ID、质量码与取消用例；Gateway Registry 和 Host 异常隔离也已扩展。Docker internal 双容器 Compose、固定镜像和证据 Runner 已加入候选。
+
+当前 pnpm-lock.yaml 已有 modbus-serial@8.0.25 的两个 importer，但仍含 optional serialport@13 依赖图。根 workspace 已新增 optional override，必须由维护者使用 pnpm 12.23.0 重新生成锁文件，再执行 frozen install 与 deps:check。Windows Gateway、真实本机 TCP、Vite+、中文/文档及 Docker internal 运行尚无本轮执行日志，不得记为通过。
+
+目标验收命令见 [HARNESS](HARNESS.md) 的 A9-05 章节。PR #269 保持 Draft，ADR-0078 保持 Proposed；不接入真实 PLC/DCS、不开放写入或可信上行。
+
+### 2026-12-05 · A9-05 首轮 Windows 验收阻塞（E-211）
+
+2026-12-05 维护者 Windows 已在 73b5dbb4 工作区使用 pnpm 12.23.0 完成正式锁文件生成、冻结安装及供应链检查；依赖目录检查 16 个清单、57 项 Catalog 通过。安装新增 1 个包、移除 19 个包；两项废弃依赖警告暂不处理。本地锁文件差异未提供，尚待审阅并提交，不能据此认定 serialport 依赖图已全部移除。ready 在共享配置检查器的旧 test:gateway 断言处退出 1，git diff --check 通过；后续质量门禁和 Docker 未执行。
+
+首次仅 fetch 时的 526445d3 运行不计入 A9-05 最新候选验收。修复提交 b9cb7b5d 保留 Gateway 九个测试文件严格断言，新增 Modbus fixture/protocol、Docker 测试及 ready 调用门禁。协作容器 Node.js 22.16.0 独立断言片段探针 17/17、语法检查通过，使用 Gateway 完整命令及相关专项脚本子链夹具；另核对实际远端 package.json。未执行全仓 config:check、Vite+ 或 ready，E-211 待维护者 Windows 复验。PR #269 保持 Draft，未合并，ADR-0078 保持 Proposed。
+
+### 2026-12-05 · A9-05 第二轮 Windows 验收（E-211 关闭，E-212 待复验）
+
+维护者从 73b5dbb4 快进到 0a577882。独立及 ready 内 config:check 均通过（11 个 TSConfig 消费端），E-211 旧断言阻塞关闭。依赖目录 16 个清单/57 项 Catalog、环境及 LF、中文 512 个文件、中文检查回归 2/2、Prisma 8 离线生成（未访问数据库）、专项 37/37、CLI 4/4 与 Core Node 构建已通过。
+
+ready 在 vp check 的 11 个格式问题处退出 1。维护者随后执行 vp check --fix，格式化完成，但 481 个受检文件报告两个 TypeScript 错误（TS2709、TS2351）及两条警告（no-redundant-type-constituents、unbound-method），完整质量链未通过。修复候选采用 modbus-serial@8.0.25 的 default 构造器及 InstanceType、类型化原型属性描述符和显式接收者调用，保留原测试及安全边界。协作环境仅执行等价最小 NodeNext/Node 构造探针和原型调用恢复探针，非项目固定工具链验收。未执行真实 Modbus TCP、Docker、完整 ready；本地格式化与正式生成锁文件仍需审阅提交，远端未手工修改锁文件。PR #269 保持 Draft。
+
+### 2026-12-05 · A9-05 第三轮 Windows 验收（E-212 关闭，E-213 待诊断）
+
+维护者从 0a577882 快进至 b04c22ae，vp check --fix 481 个受检文件零警告、Lint、类型错误；随后 pnpm 12.23.0 安装 16 个 workspace，锁文件供应链策略通过，无新增安装包。ready 中依赖目录 16 个清单/57 项 Catalog、共享配置 11 个消费端、环境/LF、中文 512 个文件、中文检查回归 2/2、Prisma 8 离线生成（未访问数据库）、专项 37/37、CLI 4/4、Core 构建均通过。正式 vp check 658 个文件格式正确、481 个受检文件零警告错误；Web、Server、Gateway 类型检查通过，E-212 的格式和类型阻塞关闭。
+
+Vitest 5.1.1 全量 84 个文件：83 通过、1 失败；999 项：998 通过、1 失败。唯一失败为隔离网关 NestJS 模块装配及关闭撤销接收测试，默认 5000ms 超时，用例报告耗时 11244ms，全量 23.91s，ready 退出码 1。后续 Gateway、真实 Modbus TCP、Docker 静态/实际实验、E2E、文档及最终构建未运行。没有阶段计时证明超时根因；不提高超时或跳过测试，先单独复验该用例，再进行完整 ready。
+
+维护者随后将格式化结果及正式生成的 pnpm-lock.yaml 一并提交并推送至 8db99f21，共 10 个文件、63 行新增、263 行删除。锁文件自身新增 1 行、删除 183 行；远端两个 Modbus importer 均解析为 8.0.25，新增 serialport optional override，旧 serialport 和 @serialport 原生依赖图已不存在，仅保留该 override 文字；Modbus 运行时快照仅依赖 debug。提交中没有改动失败测试、NestJS 模块、接收器或根 Vitest 配置。上述全量日志发生于提交前本地工作区，不冒称 8db99f21 或后续文档提交再次执行了 ready。PR #269 保持 Draft，未合并；ADR-0078 保持 Proposed。
+
+### 2026-12-05 · A9-05 第四轮 Windows 验收（E-213 解除，E-214 待复验）
+
+维护者快进至 bc56e960；原超时用例定向 1/1（193ms），全量同一用例 437ms，Vitest 84 文件/999 项全部通过，E-213 验收阻塞解除，具体瞬时超时根因未确定。正式 Vite+ 658 格式文件/481 受检零警告错误、Web/Server/Gateway TypeScript、依赖与共享配置、中文、Prisma 离线专项均通过。报警 Lab 5/5，Gateway 原生测试 87 项（85 通过、0 失败、2 跳过；Modbus Driver 3/3），OPC UA fixture 7/7、真实协议 1/1、Modbus fixture 2/2。
+
+独立 Modbus 协议首项 544.1112ms 报 TCP Connection Timed Out，第二项 2.5561ms 报模拟器启动失败；文件运行 858218ms 后被维护者中断，两项失败、一项取消。没有完成 ready、Docker 静态门禁、真实 Docker 及后续专项。本轮核对固定上游 v8.0.25，确认空 FC08 请求小于解析长度、提前设置事务超时会影响 Socket 超时，以及清理顺序风险；没有逐功能码失败证据或端口占用诊断，不能确认唯一根因。E-214 修复候选仅调整协议测试，保留异常码和读后状态检查，新增 FC43 拒绝、错误 ID 后正确 ID 恢复、异常后端口重用。Node 22.16.0 语法通过，真实回环 Socket 搭配替身客户端的生命周期探针 4/4；不是实际 Modbus 或正式工具链复验。PR #269 保持 Draft；ADR-0078 保持 Proposed。

@@ -85,12 +85,26 @@ export class GatewayAcquisitionHost {
         nextIndex += 1;
         if (index >= this.runners.length) return;
         const source = this.runners[index]!;
-        const result = await source.runner.run();
+        let result: GatewayRunResult;
+        try {
+          result = await source.runner.run();
+        } catch {
+          result = source.runner.reportUnexpectedFailure();
+        }
         results[index] = Object.freeze({ sourceId: source.sourceId, result });
       }
     };
     const workerCount = Math.min(this.maxConcurrentSources, this.runners.length);
-    await Promise.all(Array.from({ length: workerCount }, () => worker()));
+    const workers = Array.from({ length: workerCount }, () => worker());
+    await Promise.allSettled(workers);
+    for (let index = 0; index < this.runners.length; index += 1) {
+      if (Object.hasOwn(results, String(index))) continue;
+      const source = this.runners[index]!;
+      results[index] = Object.freeze({
+        sourceId: source.sourceId,
+        result: source.runner.reportUnexpectedFailure(),
+      });
+    }
     return Object.freeze(results);
   }
 }

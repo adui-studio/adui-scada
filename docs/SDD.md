@@ -1728,7 +1728,7 @@ Docker 实验由独立 Compose 项目 `adui-scada-opcua-lab` 管理，只有 sim
 
 新增 GatewayAcquisitionHost 接收代码固定的来源描述，最多管理 16 个来源，并以并发预算控制同时运行数。构造时拒绝空集合、超限、非法并发预算及重复来源标识。来源通过有界 worker 独立执行，一个来源的无效批次或输出失败不会推进、重试或污染其他来源。Host 不提供动态注册、外部配置加载或平台网络上行。
 
-新增静态 Adapter Registry，严格只接收 synthetic 或 OPC UA local / docker 两种配置。配置必须是普通对象且只含允许的自有数据属性；未知协议、额外端点、NodeId、凭据、getter、继承字段和符号字段均 fail-closed。synthetic 仅用于 A8 兼容和本地测试；OPC UA 是当前唯一协议 Adapter。未来 Modbus TCP / MQTT 必须单独增加固定配置、只读适配器和专项负向测试。
+新增静态 Adapter Registry，严格只接收 synthetic 或 OPC UA local / docker 两种配置。配置必须是普通对象且只含允许的自有数据属性；未知协议、额外端点、NodeId、凭据、getter、继承字段和符号字段均 fail-closed。synthetic 仅用于 A8 兼容和本地测试；OPC UA 是当前唯一协议 Adapter。A9-05 已单独增加固定 Modbus TCP 配置、只读适配器和专项负向测试候选；MQTT 仍需独立 PoC。
 
 ScheduledGateway 改为 Runner 兼容包装，保留原有导出类型、SIMULATION 记录、simulation- 会话前缀、调度参数边界和重复运行错误。Docker OPC UA 实验入口通过单来源 Host 调用 Registry，sourceId 固定为 opcua，以保持 opcua-UUID 会话标识；保留 18 次/1100ms 采样、72 个样本、GOOD/UNCERTAIN/BAD 液位覆盖和原输出字段。
 
@@ -1741,3 +1741,15 @@ Windows 首轮实际通过 Gateway 80/82（另 2 项跳过）、Gateway 类型�
 ## 2026-12-03 · A9-04 Windows 质量门禁复验
 
 最新 Windows 工作区通过 Gateway 80/82（另 2 项跳过）、Gateway TypeScript、Vite+ 643 格式/469 受检零警告错误、Markdown 105 份及 Git 差异检查；E-210 的 no-new-array 警告关闭。Docker 18 次读取/72 样本的运行证据来自此前提交，本轮未在 5909d499 重跑 Docker。
+
+## 2026-12-03 · A9-05 Modbus TCP 只读适配器候选实现
+
+新增 apps/gateway/src/drivers/modbus/，包含固定地址/Tag 映射与本地实验 TagDefinitionCatalog。静态 Registry 仅接受 { protocol: "modbus", profile: "local" | "docker" }，其余 Host、端口、Unit ID、地址、凭据和附加字段均拒绝。Driver 私有持有 modbus-serial@8.0.25 Client，连接目标固定为 127.0.0.1:1502 或 modbus-simulator:1502，Unit ID=1。
+
+Driver 顺序读取 FC01 Coil 0、FC02 Discrete Input 0、FC03 Holding Register 0–1、FC04 Input Register 0。该版本客户端把一个位响应展开为 8 个布尔值，Driver 校验首位和其余填充位；寄存器必须精确匹配数量并符合 UInt16。液位寄存器 0 按 0.1 缩放，原始范围 0–1000；质量寄存器 1 的 0/1/2 映射 GOOD/UNCERTAIN/BAD，BAD 输出 null。压力寄存器按 0.01 缩放，原始范围 0–10000。所有样本 sourceTimestamp 固定 null；四次读取全部完成后才返回完整样本，不把部分数据交给 Core。
+
+新增 apps/modbus-simulator，使用固定 Unit ID 和端口运行独立 ServerTCP。FC05/06/15/16 通过 setter callback 显式返回异常码 01；FC22/23 和其他未授权功能码使用固定版本 ServerTCP 默认非法功能码响应；未映射地址返回异常码 02。ServerTCP 对错误 Unit ID 直接忽略报文，因此客户端超时是本库实际行为，不伪造异常响应。
+
+新增本机真实协议测试覆盖 FC01–FC04、写入功能码拒绝、非法地址、状态不变、错误 Unit ID、质量码、取消与重新创建驱动。Docker 独立 Compose 只运行模拟器和一次性 Gateway，Gateway 固定执行 18 批、1100ms 间隔、72 个样本；证据检查通过后才清理容器及网络。
+
+本节描述的是候选源码与验收门禁，不是已通过的测试结果。Windows 锁文件重生、frozen install、真实 TCP、Vite+、中文/文档及 Docker internal 实验仍待维护者执行。ADR-0078 保持 Proposed；不修改 Core、Runtime、工程 Schema、NestJS、数据库或平台可信上行。

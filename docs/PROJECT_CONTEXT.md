@@ -3756,3 +3756,29 @@ Registry 当前只装配 synthetic 兼容驱动和 OPC UA 固定 local / docker 
 ## 2026-12-03 · A9-04 最新 Windows 复验
 
 5909d499 对应 Windows 工作区已通过 Gateway 80/82（2 项跳过）、Gateway TypeScript、Vite+ 643 格式/469 受检零警告错误、105 份 Markdown 和 Git 差异检查。E-210 关闭。此前 Docker internal 实验 18 次只读读取、72 样本、质量覆盖与资源回收通过；最新数组初始化修复后没有重新运行 Docker，故保留该证据的历史提交边界。
+
+## 2026-12-03 · A9-05 Modbus TCP 只读适配器候选实现
+
+PR #269 的 feat/a9-modbus-tcp-adapter 分支已新增固定 Modbus TCP Driver、Tag 映射、独立 ServerTCP 模拟器、本机真实协议用例、Docker internal 双容器实验及 Gateway Host 意外拒绝隔离。仅允许固定 local/docker profile、Unit ID 1、FC01–FC04；所有 sourceTimestamp 固定 null；FC05/06/15/16/22/23 和其他未授权功能码拒绝。
+
+当前锁文件已有 modbus-serial@8.0.25 importer，但保留 optional serialport 原生依赖图。根 workspace 新增 optional override 后，必须由维护者 Windows 使用 pnpm 12.23.0 重生锁文件并执行 frozen install。Windows Gateway、Vite+、中文/文档、真实本机 TCP 和 Docker internal 18 批/72 样本均尚未取得本轮验收日志。
+
+PR #269 继续保持 Draft、Assignee adui-dev，不合并 PR #268、不修改 main。ADR-0078 保持 Proposed。没有连接真实 PLC/DCS，没有开放设备写入、NestJS 接入、数据库持久化或平台可信上行。
+
+## 2026-12-05 · A9-05 Windows 首轮验收与 E-211 修复
+
+2026-12-05 维护者 Windows 已在 73b5dbb4 工作区使用 pnpm 12.23.0 完成正式锁文件生成、冻结安装及供应链检查；依赖目录检查 16 个清单、57 项 Catalog 通过。安装新增 1 个包、移除 19 个包；两项废弃依赖警告暂不处理。本地锁文件差异未提供，尚待审阅并提交，不能据此认定 serialport 依赖图已全部移除。ready 在共享配置检查器的旧 test:gateway 断言处退出 1，git diff --check 通过；后续质量门禁和 Docker 未执行。
+
+共享配置修复提交 b9cb7b5d 同步 Gateway 测试入口及 Modbus 专项门禁，原业务、协议、依赖及安全边界不变。Node 22.16.0 局部断言探针 17/17 通过，完整 config:check 与 ready 待 Windows 复验；锁文件仍须审阅提交，真实 TCP 与 Docker internal 18 批/72 样本未验收。PR #269 保持 Draft，不合并、不修改 main。
+
+## 2026-12-05 · A9-05 第二轮 Windows 验收与 E-212 修复候选
+
+维护者在 0a577882 通过独立及 ready 内共享配置检查，E-211 旧断言阻塞关闭；ready 在 Vite+ 11 文件格式门禁失败，随后 vp check --fix 完成格式化但有 TS2709、TS2351 和两条类型感知 Lint 警告。已准备固定 modbus-serial@8.0.25 CommonJS default 构造器的 NodeNext 类型修复，以及 Host 回归的原型方法接收者修复；局部等价夹具探针通过，不替代固定工具链复验。依赖、锁文件、Core 采集契约、固定只读功能码及隔离边界不变。正式锁文件与本地格式化差异待审阅提交；真实 TCP、Gateway、完整 ready 与 Docker 18 批/72 样本仍未验收。PR #269 保持 Draft、Assignee adui-dev，不合并，不修改 main。ADR-0078 保持 Proposed。
+
+## 2026-12-05 · A9-05 第三轮 Windows 验收
+
+维护者在 b04c22ae 对应本地工作区通过 Vite+ 658 个格式文件/481 个受检文件零警告错误、Web/Server/Gateway 类型检查，E-212 关闭。随后提交并推送 8db99f21 的格式及正式锁文件更新，远端确认 Gateway/Simulator 均为 modbus-serial@8.0.25，serialport optional override 已写入，原生串口依赖图已移除。Vitest 5.1.1 全量 998/999，唯一失败为既有 NestJS 隔离网关装配与关闭撤销接收测试的 5000ms 超时（E-213）。超时根因尚未定位，保留原测试超时与门禁，先独立复验再执行完整 ready。Gateway、真实 Modbus TCP、Docker internal 18 批/72 样本仍未验收；不进入 A9-06，不开放设备写入或生产上行。PR #269 保持 Draft、Assignee adui-dev，不合并，不修改 main；ADR-0078 保持 Proposed。
+
+## 2026-12-05 · A9-05 第四轮 Windows 验收
+
+bc56e960 已通过 658 个格式文件/481 个受检文件零警告错误，Web/Server/Gateway 类型检查，Vitest 84/84 文件及 999/999，Gateway 85/87（2 个既有平台跳过），Modbus Driver 3/3，OPC UA fixture 7/7 与真实协议 1/1，Modbus fixture 2/2。E-213 原超时阻塞解除但瞬时根因未确定。独立 Modbus 协议测试超时及模拟器启动失败后长期挂起，维护者手动中断（E-214）；完整 ready 及 Docker 未通过验收。修复候选仅调整测试报文、连接与事务超时、资源清理，并增加拒绝与回收断言。保持锁文件、生产代码、固定只读功能码及非生产隔离不变。先复验独立协议，再执行完整质量链与 Docker，暂不进入 A9-06。PR #269 保持 Draft、Assignee adui-dev，未合并；ADR-0078 保持 Proposed。
