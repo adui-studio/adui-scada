@@ -1973,3 +1973,13 @@
 - **维护者 Windows 实测**：b04c22ae 对应本地格式化及锁文件工作区中，Vitest 5.1.1 全量 84 个测试文件、999 项测试，83 文件及 998 项通过；apps/server/src/gateway-lab/local-gateway-lab.module.spec.ts 唯一用例超出默认 5000ms 限制，日志显示用例耗时 11244ms，全量耗时 23.91s。ready 因此退出 1，后续 Gateway、Modbus、Docker 等专项未执行。
 - **事实边界**：远端 8db99f21 与 PR #269 基准 fb3b18de 的该测试、模块、接收器以及根 Vitest 配置 Blob 完全一致。模块仅注册固定接收器，不启动采集进程或外部连接。现有超时堆栈指向测试入口，没有 compile、init、close 各阶段耗时，不能确定并行资源争用、生命周期等待或其他原因；不能认定为 Modbus Driver 缺陷，也不能认定为偶发而关闭。
 - **诊断与防复发**：保留原 5000ms 默认超时、所有断言和全量 ready 门禁；先使用 vp test run apps/server/src/gateway-lab/local-gateway-lab.module.spec.ts 独立复验。若独立仍失败，保留完整日志并定位 compile/init/close；若独立通过，仍须执行完整 ready 检查并行条件下是否复现。不得先行提高超时、加入重试、跳过测试或修改接收器安全语义。本轮仅补录证据，不宣告修复；E-213 待复验。
+
+> 2026-12-05 · E-213 验收阻塞关闭：维护者快进至 bc56e960 后，隔离网关模块定向测试 1/1、193ms；完整 Vitest 84/84 文件、999/999 测试通过，同一用例 437ms，未放宽 5000ms 超时或修改模块代码。原超时在本轮未复现，不能断言具体根因已确定。
+
+### E-214 · Modbus 协议负向测试报文过短及清理顺序导致挂起（PR #269，待 Windows 复验）
+
+- **Windows 实测**：bc56e960 的 ready 已通过 Vite+（658 个格式文件、481 个受检文件零警告错误）、各端类型检查、Vitest 999/999、报警 Lab 5/5、Gateway 原生测试 85 通过/2 跳过/0 失败（含 Modbus Driver 3/3）、OPC UA fixture 7/7、真实协议 1/1、Modbus fixture 2/2。Modbus 独立协议首项报 TCP Connection Timed Out，第二项报模拟器启动失败；文件持续约 858 秒后由维护者中断，报告两项失败、一项取消。未取得后续 ready 或 Docker 实测。
+- **已确认源码缺陷**：固定上游 v8.0.25 的 index.js 以 2 + data.length 构造自定义 RTU 请求，再附加两个 CRC 字节；servers/servertcp.js 拒绝小于六字节的内部请求。原 customFunction(8, []) 仅四字节，不能取得预期异常码 01。apis/connection.js 会将提前设置的事务超时复制到 TcpPort 的 Socket 超时；ports/tcpport.js 的 close 等待 Socket close 或 timeout 回调。测试 finally 若先等待 client.close 并失败或挂起，simulator.close 将被跳过。固定 index.js 的 destroy 会取消事务计时器、调用底层 destroy 并同步完成回调；ServerTCP.close 会销毁所有已接受的 Socket。未取得原失败的逐功能码日志，不能证明 FC08 或清理竞态是所有失败的唯一原因，第二项启动失败也未取得 EADDRINUSE 证据。
+- **最小修复**：仅修改独立协议测试，FC08 使用完整子功能 0 请求，增加 FC43 未授权设备标识读取的异常码 01 断言；原六项写入、四项非法地址和状态不变断言全部保留，逐项标注功能码。连接前仅设置 TCP 1500ms，连接后再设置原事务 500ms 或 150ms，避免两种超时竞争；统一 finally 嵌套 client.destroy 与 simulator.close，每个原生测试增加 10000ms 超时门禁（非全局 Vitest 超时修改）。错误 Unit ID 后同连接恢复正确 ID 并读成功；新增故意异常后的固定端口重新监听测试。不修改生产 Driver、模拟器、依赖、固定端口或安全契约。
+- **局部验证**：协作容器 Node 22.16.0 对候选协议文件 node --check 通过；抽取相同生命周期辅助函数，使用真实本机 TCP Server/Socket 及替身客户端的四项独立探针（正常、业务异常、销毁异常、连接异常后重新监听）4/4。容器无法解析 npm Registry，未安装 modbus-serial@8.0.25，未执行真实 Modbus 协议或正式 Vite+；四项探针不等同于仓库三项协议测试。待 Windows 定向、完整 ready 和真实 Docker 验收。
+- **防复发**：按固定上游版本检查报文最小长度、异常码、事务超时与 Socket 超时和关闭回调语义；测试失败后仍须确认每个资源回收，不得让先前清理失败阻断后续清理。不能接受超时替代异常码 01，也不能将测试超时门禁视为所有底层资源一定关闭的证明。

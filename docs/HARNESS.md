@@ -6036,3 +6036,15 @@ if ($LASTEXITCODE -ne 0) { throw "完整工程质量链失败" }
 ```
 
 如果定向复验失败，保留日志并定位模块 compile、init、close 阶段；如果定向通过但全量仍超时，保留全量并行复现证据。全部质量链通过之后再执行既有 Modbus Docker 状态及实验命令。
+
+2026-12-05 第四轮 Windows 在 bc56e960 已通过 E-213 定向及全量复验，Vitest 999/999、Gateway 85/87（2 跳过）、OPC UA 真实协议、Modbus Driver 与 fixture 已通过。独立 Modbus 协议测试因超时、启动失败及进程挂起被人工中断（E-214）。更新候选后先确认固定回环端口 1502 没有残留监听，不自动终止未知进程；再执行以下专项，预期三项均通过且正常退出，之后继续完整 ready。不要以客户端超时替代异常码 01 或删除写入拒绝断言。
+
+```powershell
+pnpm run test:modbus:protocol
+if ($LASTEXITCODE -ne 0) { throw "Modbus TCP 协议复验失败" }
+
+pnpm run ready
+if ($LASTEXITCODE -ne 0) { throw "完整工程质量链失败" }
+```
+
+通过后执行既有 Modbus Docker 实验和资源回收检查，保留 18 批/72 样本等完整验收证据。

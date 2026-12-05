@@ -3778,3 +3778,7 @@ PR #269 继续保持 Draft、Assignee adui-dev，不合并 PR #268、不修改 m
 ## 2026-12-05 · A9-05 第三轮 Windows 验收
 
 维护者在 b04c22ae 对应本地工作区通过 Vite+ 658 个格式文件/481 个受检文件零警告错误、Web/Server/Gateway 类型检查，E-212 关闭。随后提交并推送 8db99f21 的格式及正式锁文件更新，远端确认 Gateway/Simulator 均为 modbus-serial@8.0.25，serialport optional override 已写入，原生串口依赖图已移除。Vitest 5.1.1 全量 998/999，唯一失败为既有 NestJS 隔离网关装配与关闭撤销接收测试的 5000ms 超时（E-213）。超时根因尚未定位，保留原测试超时与门禁，先独立复验再执行完整 ready。Gateway、真实 Modbus TCP、Docker internal 18 批/72 样本仍未验收；不进入 A9-06，不开放设备写入或生产上行。PR #269 保持 Draft、Assignee adui-dev，不合并，不修改 main；ADR-0078 保持 Proposed。
+
+## 2026-12-05 · A9-05 第四轮 Windows 验收
+
+bc56e960 已通过 658 个格式文件/481 个受检文件零警告错误，Web/Server/Gateway 类型检查，Vitest 84/84 文件及 999/999，Gateway 85/87（2 个既有平台跳过），Modbus Driver 3/3，OPC UA fixture 7/7 与真实协议 1/1，Modbus fixture 2/2。E-213 原超时阻塞解除但瞬时根因未确定。独立 Modbus 协议测试超时及模拟器启动失败后长期挂起，维护者手动中断（E-214）；完整 ready 及 Docker 未通过验收。修复候选仅调整测试报文、连接与事务超时、资源清理，并增加拒绝与回收断言。保持锁文件、生产代码、固定只读功能码及非生产隔离不变。先复验独立协议，再执行完整质量链与 Docker，暂不进入 A9-06。PR #269 保持 Draft、Assignee adui-dev，未合并；ADR-0078 保持 Proposed。

@@ -6450,3 +6450,9 @@ ready 在 vp check 的 11 个格式问题处退出 1。维护者随后执行 vp 
 Vitest 5.1.1 全量 84 个文件：83 通过、1 失败；999 项：998 通过、1 失败。唯一失败为隔离网关 NestJS 模块装配及关闭撤销接收测试，默认 5000ms 超时，用例报告耗时 11244ms，全量 23.91s，ready 退出码 1。后续 Gateway、真实 Modbus TCP、Docker 静态/实际实验、E2E、文档及最终构建未运行。没有阶段计时证明超时根因；不提高超时或跳过测试，先单独复验该用例，再进行完整 ready。
 
 维护者随后将格式化结果及正式生成的 pnpm-lock.yaml 一并提交并推送至 8db99f21，共 10 个文件、63 行新增、263 行删除。锁文件自身新增 1 行、删除 183 行；远端两个 Modbus importer 均解析为 8.0.25，新增 serialport optional override，旧 serialport 和 @serialport 原生依赖图已不存在，仅保留该 override 文字；Modbus 运行时快照仅依赖 debug。提交中没有改动失败测试、NestJS 模块、接收器或根 Vitest 配置。上述全量日志发生于提交前本地工作区，不冒称 8db99f21 或后续文档提交再次执行了 ready。PR #269 保持 Draft，未合并；ADR-0078 保持 Proposed。
+
+### 2026-12-05 · A9-05 第四轮 Windows 验收（E-213 解除，E-214 待复验）
+
+维护者快进至 bc56e960；原超时用例定向 1/1（193ms），全量同一用例 437ms，Vitest 84 文件/999 项全部通过，E-213 验收阻塞解除，具体瞬时超时根因未确定。正式 Vite+ 658 格式文件/481 受检零警告错误、Web/Server/Gateway TypeScript、依赖与共享配置、中文、Prisma 离线专项均通过。报警 Lab 5/5，Gateway 原生测试 87 项（85 通过、0 失败、2 跳过；Modbus Driver 3/3），OPC UA fixture 7/7、真实协议 1/1、Modbus fixture 2/2。
+
+独立 Modbus 协议首项 544.1112ms 报 TCP Connection Timed Out，第二项 2.5561ms 报模拟器启动失败；文件运行 858218ms 后被维护者中断，两项失败、一项取消。没有完成 ready、Docker 静态门禁、真实 Docker 及后续专项。本轮核对固定上游 v8.0.25，确认空 FC08 请求小于解析长度、提前设置事务超时会影响 Socket 超时，以及清理顺序风险；没有逐功能码失败证据或端口占用诊断，不能确认唯一根因。E-214 修复候选仅调整协议测试，保留异常码和读后状态检查，新增 FC43 拒绝、错误 ID 后正确 ID 恢复、异常后端口重用。Node 22.16.0 语法通过，真实回环 Socket 搭配替身客户端的生命周期探针 4/4；不是实际 Modbus 或正式工具链复验。PR #269 保持 Draft；ADR-0078 保持 Proposed。
