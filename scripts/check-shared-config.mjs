@@ -325,6 +325,24 @@ assert.equal(
 );
 assert.ok(!scripts.ready?.includes("docker:mqtt:lab:run"), "真实 MQTT 会话必须显式执行");
 assert.equal(
+  scripts["test:multiprotocol:docker:preflight"],
+  "node --test scripts/docker-multiprotocol-lab-preflight.cases.mjs",
+  "三协议联合预检测试入口不正确",
+);
+assert.ok(
+  scripts.ready?.includes("pnpm run test:multiprotocol:docker:preflight &&"),
+  "完整质量链必须包含三协议联合预检替身测试",
+);
+assert.equal(
+  scripts["docker:multiprotocol:lab:preflight"],
+  "node scripts/docker-multiprotocol-lab-preflight.mjs",
+  "三协议联合实际只读预检入口不正确",
+);
+assert.ok(
+  !scripts.ready?.includes("docker:multiprotocol:lab:preflight"),
+  "实际三协议联合预检必须显式执行",
+);
+assert.equal(
   scripts["docker:mqtt:lab:stopped"],
   "node scripts/docker-mqtt-lab-stopped.mjs",
   "MQTT Docker 停止态实际验收入口不正确",

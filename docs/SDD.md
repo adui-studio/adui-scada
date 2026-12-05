@@ -1835,3 +1835,9 @@ A9-06d2c2 新增 `scripts/docker-mqtt-lab-session.mjs`，将未来独立受控 D
 ### A9-06d2c2 · MQTT 停止态 Docker 准备端口
 
 `createLocalMqttLabPreparation` 装配本机 Docker、只读预检、严格规范化配置与运行时隔离核验。内部 `createMqttLabPreparation` 仅允许单次准备：固定项目只读预检通过后生成独立项目、检查空基线与固定 linux/amd64 本地镜像 ID，创建仅存秘密文件路径的独立临时环境文件，严格核验独立项目配置，再执行有 120 秒 CLI 门限的 `compose create --no-build --pull never --no-recreate`。创建后发现唯一对应资源，按实际 ID、名称、角色标签、镜像核验；完整台账交给既有运行时核验。若部分创建失败，只回收已确认停止态资源、空且归属确认的网络及自身环境文件；不强制删除、未知资源保留，创建未确认即使当次查询为空也不得报告成功。30/120 秒仅是单次 CLI 门限，不能证明 Engine 端停止或全局取消。暂不接通会话启动端口、Broker 风险准入或 CLI。
+
+### 2026-12-05 · A9-06e2 三协议联合隔离编排候选
+
+独立 `adui-scada-multiprotocol-lab` Compose 六服务三 internal bridge：OPC UA/Modbus 模拟器仅接自身网络；Broker、Publisher、ACL 探针仅接 MQTT 网络；唯一联合 Gateway 接三网，固定 IPv4/IPv6 转发配置为 0。所有角色固定拒绝入口、单一显式 profile、pull_policy=never、无 Compose build、宿主端口、任意卷、Docker Socket 或 host network，非 root、read_only、cap_drop ALL、no-new-privileges、init、no restart，固定 tmpfs 与资源预算。Broker 128MiB/0.5 CPU/64 PID，普通客户端 512MiB/1 CPU/128 PID，联合 Gateway 候选预算 1024MiB/2 CPU/192 PID。OPC UA/Modbus 不挂载秘密；MQTT 角色秘密沿用既有分配。仅追加 `multiprotocol-gateway` Dockerfile 目标，复用原 gateway 阶段，显式构建；原单协议 Compose、依赖和锁文件不变。
+
+实际只读预检仅允许 Windows 本机 Docker Desktop，复用固定 Broker 身份及已接受 22 项风险，核验 Linux AMD64、固定项目空基线、Compose 规范化 JSON 与六个不同本地镜像身份。预检成功不代表实际网络/sysctl 生效、镜像来源证明、真实运行授权或采集成功；不创建资源或秘密，不 build/pull/up/start，不自动清理或允许入口覆盖。真实联合运行仍须绑定精确镜像 ID，复核停止态配置、运行时隔离、ACL、采集外部证据、退出及精确回收；生产与分发门禁不变。

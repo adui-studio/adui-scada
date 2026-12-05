@@ -36,3 +36,7 @@ COPY --from=build --chown=node:node /workspace/apps/gateway/src/ /workspace/apps
 COPY --from=build --chown=node:node /workspace/packages/core/package.json /workspace/packages/core/package.json
 COPY --from=build --chown=node:node /workspace/packages/core/src/ /workspace/packages/core/src/
 CMD ["node", "apps/gateway/src/mqtt-lab-main.ts"]
+
+# 联合 Gateway 复用固定 SDK、Core 和源码层，只替换内部实验入口。
+FROM gateway AS multiprotocol-gateway
+CMD ["node", "apps/gateway/src/multiprotocol-lab-main.ts", "--confirm-multiprotocol-lab"]

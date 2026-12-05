@@ -1,0 +1,183 @@
+# 三协议联合隔离实验候选；所有角色默认拒绝运行，不自动构建或拉取镜像。
+name: adui-scada-multiprotocol-lab
+
+services:
+  opcua-simulator:
+    profiles: ["multiprotocol"]
+    image: adui-scada-opcua-lab/opcua-simulator:local
+    platform: linux/amd64
+    pull_policy: never
+    entrypoint:
+      - /bin/sh
+      - -c
+      - "printf '%s\\n' '三协议联合实验尚未取得运行准入。' >&2; exit 1"
+    user: "1000:1000"
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=64m,mode=1777
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 128
+    mem_limit: 512m
+    cpus: "1.0"
+    init: true
+    restart: "no"
+    stop_grace_period: 10s
+    networks:
+      - opcua-lab
+
+  modbus-simulator:
+    profiles: ["multiprotocol"]
+    image: adui-scada-modbus-lab/modbus-simulator:local
+    platform: linux/amd64
+    pull_policy: never
+    entrypoint:
+      - /bin/sh
+      - -c
+      - "printf '%s\\n' '三协议联合实验尚未取得运行准入。' >&2; exit 1"
+    user: "1000:1000"
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=64m,mode=1777
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 128
+    mem_limit: 512m
+    cpus: "1.0"
+    init: true
+    restart: "no"
+    stop_grace_period: 10s
+    networks:
+      - modbus-lab
+
+  mqtt-broker:
+    profiles: ["multiprotocol"]
+    image: adui-scada-mqtt-lab/broker:local
+    platform: linux/amd64
+    pull_policy: never
+    entrypoint:
+      - /bin/sh
+      - -c
+      - "printf '%s\\n' '三协议联合实验尚未取得运行准入。' >&2; exit 1"
+    user: "1883:1883"
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=16m,mode=1777
+      - /mosquitto/data:rw,noexec,nosuid,nodev,size=16m,mode=0700,uid=1883,gid=1883
+      - /mosquitto/log:rw,noexec,nosuid,nodev,size=16m,mode=0700,uid=1883,gid=1883
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 64
+    mem_limit: 128m
+    cpus: "0.5"
+    init: true
+    restart: "no"
+    stop_grace_period: 10s
+    secrets:
+      - scada_mqtt_publisher_password
+      - scada_mqtt_gateway_password
+    networks:
+      - mqtt-lab
+
+  acl-probe:
+    profiles: ["multiprotocol"]
+    image: adui-scada-mqtt-lab/acl-probe:local
+    platform: linux/amd64
+    pull_policy: never
+    entrypoint:
+      - /bin/sh
+      - -c
+      - "printf '%s\\n' '三协议联合实验尚未取得运行准入。' >&2; exit 1"
+    user: "1000:1000"
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=64m,mode=1777
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 128
+    mem_limit: 512m
+    cpus: "1.0"
+    init: true
+    restart: "no"
+    stop_grace_period: 10s
+    secrets:
+      - scada_mqtt_publisher_password
+      - scada_mqtt_gateway_password
+    networks:
+      - mqtt-lab
+
+  mqtt-publisher:
+    profiles: ["multiprotocol"]
+    image: adui-scada-mqtt-lab/publisher:local
+    platform: linux/amd64
+    pull_policy: never
+    entrypoint:
+      - /bin/sh
+      - -c
+      - "printf '%s\\n' '三协议联合实验尚未取得运行准入。' >&2; exit 1"
+    user: "1000:1000"
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=64m,mode=1777
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 128
+    mem_limit: 512m
+    cpus: "1.0"
+    init: true
+    restart: "no"
+    stop_grace_period: 10s
+    secrets:
+      - scada_mqtt_publisher_password
+    networks:
+      - mqtt-lab
+
+  gateway:
+    profiles: ["multiprotocol"]
+    image: adui-scada-multiprotocol-lab/gateway:local
+    platform: linux/amd64
+    pull_policy: never
+    entrypoint:
+      - /bin/sh
+      - -c
+      - "printf '%s\\n' '三协议联合实验尚未取得运行准入。' >&2; exit 1"
+    user: "1000:1000"
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=64m,mode=1777
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 192
+    mem_limit: 1024m
+    cpus: "2.0"
+    init: true
+    restart: "no"
+    stop_grace_period: 10s
+    secrets:
+      - scada_mqtt_gateway_password
+    # 统一网关连接三网，但不允许内核转发。
+    sysctls:
+      net.ipv4.ip_forward: "0"
+      net.ipv6.conf.all.forwarding: "0"
+    networks:
+      - opcua-lab
+      - modbus-lab
+      - mqtt-lab
+
+networks:
+  opcua-lab:
+    driver: bridge
+    internal: true
+  modbus-lab:
+    driver: bridge
+    internal: true
+  mqtt-lab:
+    driver: bridge
+    internal: true
+
+# 仅接收文件路径，真实凭据必须由后续受控会话提供。
+secrets:
+  scada_mqtt_publisher_password:
+    file: ${SCADA_MQTT_LAB_PUBLISHER_SECRET_FILE:?缺少独立发布端实验秘密文件}
+  scada_mqtt_gateway_password:
+    file: ${SCADA_MQTT_LAB_GATEWAY_SECRET_FILE:?缺少独立网关实验秘密文件}

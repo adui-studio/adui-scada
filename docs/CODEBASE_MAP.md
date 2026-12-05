@@ -2523,3 +2523,10 @@ A9-06b1 已由维护者 Windows 复验关闭：模拟帧 4/4、发布生命周�
 - `apps/gateway/src/multiprotocol-lab-main.ts`：后续受控 Linux Docker 联合实验入口候选，复用 Registry/Host；尚未接通联合 Docker 编排。
 - `apps/gateway/test/multiprotocol-lab.cases.mjs`：8 项替身与实际共享 Host 回归，纳入 `test:gateway` 及共享配置检查。
 - `scripts/docker-mqtt-lab-prepare.mjs`：E-223 删除可选参数冗余默认值，行为不变。
+
+### 2026-12-05 · A9-06e2 三协议联合隔离编排候选
+
+- `deploy/docker/compose.multiprotocol-lab.yaml`：六角色、三个 internal 网络、单联合 Gateway、固定拒绝入口及角色秘密映射。
+- `deploy/docker/multiprotocol-lab.preflight.env`：两个只读配置占位路径。
+- `deploy/docker/Dockerfile.mqtt-lab`：新增 `multiprotocol-gateway` 目标，继承 gateway，构建须显式指定目标。
+- `scripts/docker-multiprotocol-lab-preflight.mjs`：实际只读配置及六镜像身份核查；同名 `.cases.mjs`：10 项 Node 回归，纳入 ready。

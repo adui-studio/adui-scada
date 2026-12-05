@@ -724,3 +724,7 @@ Broker 镜像仍为 `eclipse-mosquitto:2.1.4-alpine@sha256:fa12172a051310efe5bcb
 ### A9-06d2c2 · MQTT 停止态资源准备候选
 
 停止态准备端口复用固定 Compose 契约、Windows 本机 Docker 连接限制和运行时 inspect 核验。每次生成独立随机项目名，先检查项目标签和名称冲突、固定四个本地镜像身份，再使用独立路径环境文件核验实际 Compose 模型；只允许 create，不提供 start、up、build、pull 或公开清理 CLI。创建后的容器及网络按名称、标签、完整 ID 和镜像身份形成仅本次台账；部分失败仅尝试删除已确认且从未启动的资源。不改变生产网关或 Broker 固定拒绝入口。
+
+### 2026-12-05 · A9-06e2 三协议联合隔离编排候选
+
+六服务三 internal bridge，唯一联合 Gateway 连接三个网络并配置禁止 IPv4/IPv6 转发；普通 Compose 保留全部固定拒绝入口。复用既有五个本地镜像，仅新建联合 Gateway 目标；实际只读预检确认规范化模型及本地镜像身份，不作为真实启动或生产准入。详见 [ADR-0077](adr/0077-multiprotocol-gateway-adapter-architecture.md)。
