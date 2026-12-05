@@ -210,3 +210,11 @@ ADR 保持 Proposed。
 ### 2026-12-05 · A9-06d2c2 停止态准备端口候选
 
 继续使用现有固定 Compose 文件，不复制或放宽隔离参数。新增内部准备端口：独立 128 位随机项目名、空项目标签与名称冲突检查、固定本地四镜像 linux/amd64 完整 ID 检查、只含角色秘密路径的临时环境文件；规范化配置仅允许独立项目资源名称及角色文件路径变化，固定服务契约及 Broker 拒绝入口仍严格比对。采用 [Compose create 官方参数](https://docs.docker.com/reference/cli/docker/compose/create/) `--no-build --pull never --no-recreate`，120 秒单次 CLI 门限。创建后由本次空基线、随机项目、完整 ID、预期名称、角色标签、预检镜像 ID 发现资源台账；复用实际运行时 inspect。台账不对外接收，部分失败回收仅限已确认 created 且未运行容器、归属确认且无连接的网络；不自动删除未知、运行中容器、卷或镜像。创建失败或超时后即使当次资源查询为空仍不报告回收通过，不保证 Engine 端晚到操作已终止。独立环境文件仅保存路径，按身份逐个移除；不写根 .env，未确认身份时保留现场。仅已验证的 Node 替身流程，实际 Compose、镜像构建来源、Windows 权限、挂载及运行时仍待验收。不提供真实启动入口，不连接设备，不改变 Broker 22 项风险及生产准入，ADR 保持 Proposed。
+
+### 2026-12-05 · A9-06d2c2 显式停止态实际验收入口
+
+新增 `docker:mqtt:lab:stopped`，必须且仅接受 `--confirm-stopped-only`。复用现有 Windows 本机 Docker 连接、只读预检、停止态资源准备及精确回收；依赖预先存在的四个固定本地镜像，不自动构建、拉取或启动。以两个含非法口令字符且长度不符的固定占位内容复用角色文件租约，不生成真实凭据，不改变原随机口令生成契约。准备失败仍尝试回收本次资源及占位文件；仅准备及两类回收证据均通过才输出 STOPPED_PREPARATION_PASS，brokerStarted 与 startupAdmitted 均为 false。真实命令不进入 ready，替身测试进入 ready；本入口不是协议验收或风险准入。
+
+协作环境 Node.js 22.16.0 实际执行停止态入口替身 5/5、无失败/跳过（71.956101ms），两份新 MJS 语法检查通过，未传确认参数实际退出 1；新入口源码 Git Blob 91cf9c4fc098317fe6be878ebe3136d8328e2584、测试 efa8670a1bd1902628fff8bf901dad6c2f70b888 与本地测试字节一致。新增占位租约用例及改动后的完整会话回归、正式 Vite+、Windows ACL、Docker 实际创建和 inspect 尚未执行。协作容器无 Docker/pnpm，不能将替身结果当作真实隔离或镜像来源证明。保留 Broker 固定拒绝、22 项风险登记及生产准入。PR #272 保持 Draft、不合并。
+
+ADR 保持 Proposed。

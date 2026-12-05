@@ -2475,3 +2475,9 @@ A9-06b1 已由维护者 Windows 复验关闭：模拟帧 4/4、发布生命周�
 - `scripts/docker-mqtt-lab-prepare.mjs`：独立随机 Compose 项目、仅本地镜像停止态创建、实际归属发现、部分创建回收与临时路径配置回收；仅内部候选端口。
 - `scripts/docker-mqtt-lab-prepare.cases.mjs`：7 项 Node 原生替身测试，`test:mqtt:docker:prepare` 纳入 ready。
 - `scripts/docker-mqtt-lab-preflight.mjs`：保留固定占位预检，同时严格核验独立项目和本次秘密文件路径；新增两项规范化模型测试候选。
+
+### MQTT 停止态验收入口
+
+- `scripts/docker-mqtt-lab-stopped.mjs`：仅允许显式停止态确认，装配已有停止态准备与回收；不创建真实凭据、不启动容器。
+- `scripts/docker-mqtt-lab-stopped.cases.mjs`：五项替身回归，`test:mqtt:docker:stopped` 纳入 ready。
+- `scripts/docker-mqtt-lab-session.mjs`：共享角色文件租约，新增固定非法口令占位租约；完整会话仍使用独立随机口令。

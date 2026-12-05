@@ -34,8 +34,8 @@ function sameIdentity(left, right) {
   return left.dev === right.dev && left.ino === right.ino;
 }
 
-/** 创建一次性秘密文件租约；只返回路径，不返回口令。没有 CLI 或启动权限。 */
-export function createMqttLabSecretLease() {
+/** 角色文件共享独占创建与身份回收，不公开任意值写入入口。 */
+function createMqttLabFileLease(createValues) {
   let directory;
   let identity;
   try {
@@ -94,8 +94,7 @@ export function createMqttLabSecretLease() {
   };
 
   try {
-    const publisher = randomBytes(32).toString("base64url");
-    const gateway = randomBytes(32).toString("base64url");
+    const { publisher, gateway } = createValues();
     if (publisher === gateway) throw new MqttLabSessionError("MQTT 实验角色口令不得重复");
     const paths = Object.freeze({
       publisher: create("scada_mqtt_publisher_password", publisher),
@@ -110,6 +109,22 @@ export function createMqttLabSecretLease() {
     }
     throw new MqttLabSessionError("MQTT 实验秘密文件创建失败");
   }
+}
+
+/** 创建一次性秘密文件租约；只返回路径，不返回口令。没有 CLI 或启动权限。 */
+export function createMqttLabSecretLease() {
+  return createMqttLabFileLease(() => ({
+    publisher: randomBytes(32).toString("base64url"),
+    gateway: randomBytes(32).toString("base64url"),
+  }));
+}
+
+/** 停止态验收使用不可作为 MQTT 口令的固定占位内容，不创建真实凭据。 */
+export function createMqttLabMountProbeLease() {
+  return createMqttLabFileLease(() => ({
+    publisher: "INVALID_MQTT_MOUNT_PROBE_PUBLISHER!",
+    gateway: "INVALID_MQTT_MOUNT_PROBE_GATEWAY!",
+  }));
 }
 
 /**

@@ -6606,3 +6606,9 @@ A9-06b2a 先核查 Broker 镜像，不直接启动。保留 Mosquitto 2.1.4-alpi
 ### 2026-12-05 · A9-06d2c2 停止态准备局部回归
 
 协作环境 Node.js 22.16.0 实际执行 `node --test scripts/docker-mqtt-lab-prepare.cases.mjs`，7/7、0 失败/取消/跳过（80.743728ms）；两份新 MJS `node --check` 通过。源码 Git Blob `3fac27be94a7c0ef0e01e651fe10a950b59c54d3`、测试 `a0da10f639648adb485819d894cfc8be50f37790` 与本地实测文件一致。实际创建、读取及回收临时路径环境文件；Docker 命令、只读预检、规范化配置验证及运行时核验使用替身。覆盖独立项目、本地镜像、前置失败、配置拒绝、路径语法、部分创建失败、未知/运行中资源保留、删除后残留拒绝。新增两项独立项目规范化预检测试尚待实测，不能宣称 13/13 通过。未安装 Docker、固定 pnpm 或 Vite+，未实际创建容器或网络、未验证 Windows 文件 ACL、镜像来源或真实挂载。新增脚本加入 ready 和共享配置；实际创建与 Broker 启动不加入 ready。现有 22 项风险登记与启动拒绝不变，未合并 PR #272。
+
+### 2026-12-05 · A9-06d2c2 显式停止态实际验收入口
+
+新增 `docker:mqtt:lab:stopped`，必须且仅接受 `--confirm-stopped-only`。复用现有 Windows 本机 Docker 连接、只读预检、停止态资源准备及精确回收；依赖预先存在的四个固定本地镜像，不自动构建、拉取或启动。以两个含非法口令字符且长度不符的固定占位内容复用角色文件租约，不生成真实凭据，不改变原随机口令生成契约。准备失败仍尝试回收本次资源及占位文件；仅准备及两类回收证据均通过才输出 STOPPED_PREPARATION_PASS，brokerStarted 与 startupAdmitted 均为 false。真实命令不进入 ready，替身测试进入 ready；本入口不是协议验收或风险准入。
+
+协作环境 Node.js 22.16.0 实际执行停止态入口替身 5/5、无失败/跳过（71.956101ms），两份新 MJS 语法检查通过，未传确认参数实际退出 1；新入口源码 Git Blob 91cf9c4fc098317fe6be878ebe3136d8328e2584、测试 efa8670a1bd1902628fff8bf901dad6c2f70b888 与本地测试字节一致。新增占位租约用例及改动后的完整会话回归、正式 Vite+、Windows ACL、Docker 实际创建和 inspect 尚未执行。协作容器无 Docker/pnpm，不能将替身结果当作真实隔离或镜像来源证明。保留 Broker 固定拒绝、22 项风险登记及生产准入。PR #272 保持 Draft、不合并。

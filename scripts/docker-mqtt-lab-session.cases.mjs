@@ -12,7 +12,11 @@ import { dirname, join } from "node:path";
 import process from "node:process";
 import test from "node:test";
 import { createMqttLabFrame } from "../apps/mqtt-simulator/src/fixture.mjs";
-import { createMqttLabSecretLease, runMqttLabSession } from "./docker-mqtt-lab-session.mjs";
+import {
+  createMqttLabMountProbeLease,
+  createMqttLabSecretLease,
+  runMqttLabSession,
+} from "./docker-mqtt-lab-session.mjs";
 
 const preflight = {
   status: "PREFLIGHT_PASS",
@@ -327,4 +331,20 @@ void test("MQTT 原始故障与资源回收故障均保留固定脱敏诊断", a
     assertFailures(["MQTT 实验会话阶段失败：ACL 探针", "MQTT 实验 Docker 资源回收未确认"]),
   );
   assertRemoved(f.paths());
+});
+
+void test("MQTT 停止态占位文件不能作为口令且使用独立租约", () => {
+  const lease = createMqttLabMountProbeLease();
+  try {
+    const publisher = readFileSync(lease.paths.publisher, "utf8");
+    const gateway = readFileSync(lease.paths.gateway, "utf8");
+    assert.equal(publisher, "INVALID_MQTT_MOUNT_PROBE_PUBLISHER!");
+    assert.equal(gateway, "INVALID_MQTT_MOUNT_PROBE_GATEWAY!");
+    assert.ok(!/^[A-Za-z0-9_-]{43}$/u.test(publisher));
+    assert.ok(!/^[A-Za-z0-9_-]{43}$/u.test(gateway));
+  } finally {
+    lease.release();
+  }
+  assertRemoved(lease.paths);
+  lease.release();
 });

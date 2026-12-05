@@ -225,6 +225,24 @@ assert.ok(
   "完整质量链必须包含 MQTT Docker 停止态准备测试",
 );
 assert.equal(
+  scripts["test:mqtt:docker:stopped"],
+  "node --test scripts/docker-mqtt-lab-stopped.cases.mjs",
+  "MQTT Docker 停止态验收测试入口不正确",
+);
+assert.ok(
+  scripts.ready?.includes("pnpm run test:mqtt:docker:stopped &&"),
+  "完整质量链必须包含 MQTT Docker 停止态验收替身测试",
+);
+assert.equal(
+  scripts["docker:mqtt:lab:stopped"],
+  "node scripts/docker-mqtt-lab-stopped.mjs",
+  "MQTT Docker 停止态实际验收入口不正确",
+);
+assert.ok(
+  !scripts.ready?.includes("docker:mqtt:lab:stopped"),
+  "真实停止态 Docker 验收必须显式执行",
+);
+assert.equal(
   scripts["docker:mqtt:lab:preflight"],
   "node scripts/docker-mqtt-lab-preflight.mjs",
   "MQTT 本机只读预检入口不正确",
