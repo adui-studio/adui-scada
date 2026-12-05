@@ -123,7 +123,13 @@ export function createWindowsMqttNtfsGuard({
   run = spawnSync,
 } = {}) {
   requireEvidence(platform === "win32" && validPath(systemRoot), "仅允许 Windows 本机权限探针");
-  const executable = win32.join(systemRoot, "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
+  const executable = win32.join(
+    systemRoot,
+    "System32",
+    "WindowsPowerShell",
+    "v1.0",
+    "powershell.exe",
+  );
   const encoded = Buffer.from(ACL_SCRIPT, "utf16le").toString("base64");
   let directory;
   let stage = "directory";

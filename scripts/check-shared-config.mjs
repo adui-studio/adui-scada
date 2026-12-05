@@ -247,10 +247,7 @@ assert.equal(
   "node scripts/docker-mqtt-lab-ntfs.mjs",
   "MQTT NTFS 实际占位验收入口不正确",
 );
-assert.ok(
-  !scripts.ready?.includes("docker:mqtt:lab:ntfs"),
-  "真实 NTFS 占位验收必须显式执行",
-);
+assert.ok(!scripts.ready?.includes("docker:mqtt:lab:ntfs"), "真实 NTFS 占位验收必须显式执行");
 assert.equal(
   scripts["docker:mqtt:lab:stopped"],
   "node scripts/docker-mqtt-lab-stopped.mjs",

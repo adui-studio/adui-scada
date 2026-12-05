@@ -73,11 +73,20 @@ void test("MQTT NTFS 仅以固定无 shell 子进程接收路径并验证双角�
   assert.equal(f.calls.length, 3);
   assert.deepEqual(
     f.calls.map(({ options }) => options.input),
-    ["directory\n" + directory + "\n", "file\n" + paths.publisher + "\n", "file\n" + paths.gateway + "\n"],
+    [
+      "directory\n" + directory + "\n",
+      "file\n" + paths.publisher + "\n",
+      "file\n" + paths.gateway + "\n",
+    ],
   );
   for (const { exe, args, options } of f.calls) {
     assert.equal(exe, "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe");
-    assert.deepEqual(args.slice(0, 4), ["-NoLogo", "-NoProfile", "-NonInteractive", "-EncodedCommand"]);
+    assert.deepEqual(args.slice(0, 4), [
+      "-NoLogo",
+      "-NoProfile",
+      "-NonInteractive",
+      "-EncodedCommand",
+    ]);
     const program = Buffer.from(args[4], "base64").toString("utf16le");
     assert.match(program, /SetAccessRuleProtection\(\$true, \$false\)/u);
     assert.match(program, /GetAccessRules\(\$true, \$true, \$sidType\)/u);
@@ -139,13 +148,14 @@ void test("MQTT NTFS 缺失权限证据仍回收且保留独立回收故障", ()
   const f = fixture();
   let reclaimed = false;
   assert.throws(
-    () => runMqttLabNtfsProbe(f.guard, () => ({
-      paths,
-      release: () => {
-        reclaimed = true;
-        throw new Error("原始回收故障");
-      },
-    })),
+    () =>
+      runMqttLabNtfsProbe(f.guard, () => ({
+        paths,
+        release: () => {
+          reclaimed = true;
+          throw new Error("原始回收故障");
+        },
+      })),
     (error) => {
       const message = formatNtfsProbeFailure(error);
       assert.match(message, /双角色权限证据/u);
@@ -156,7 +166,9 @@ void test("MQTT NTFS 缺失权限证据仍回收且保留独立回收故障", ()
   );
   assert.equal(reclaimed, true);
   assert.equal(f.calls.length, 0);
-  assert.ok(!formatNtfsProbeFailure(new AggregateError([new Error("不得回显")])).includes("不得回显"));
+  assert.ok(
+    !formatNtfsProbeFailure(new AggregateError([new Error("不得回显")])).includes("不得回显"),
+  );
 });
 
 void test("MQTT NTFS 占位租约实际先保护空目录再核验零字节文件", () => {
@@ -175,7 +187,10 @@ void test("MQTT NTFS 占位租约实际先保护空目录再核验零字节文�
   });
   try {
     assert.deepEqual(verified, ["scada_mqtt_publisher_password", "scada_mqtt_gateway_password"]);
-    assert.equal(readFileSync(lease.paths.publisher, "utf8"), "INVALID_MQTT_MOUNT_PROBE_PUBLISHER!");
+    assert.equal(
+      readFileSync(lease.paths.publisher, "utf8"),
+      "INVALID_MQTT_MOUNT_PROBE_PUBLISHER!",
+    );
     assert.equal(readFileSync(lease.paths.gateway, "utf8"), "INVALID_MQTT_MOUNT_PROBE_GATEWAY!");
   } finally {
     lease.release();
@@ -187,17 +202,18 @@ void test("MQTT NTFS 占位租约实际核验失败回收已创建角色文件�
   let directory;
   let checked = 0;
   assert.throws(
-    () => createMqttLabMountProbeLease({
-      protectDirectory: (path) => {
-        directory = path;
-        assert.deepEqual(readdirSync(path), []);
-      },
-      verifyFile: (path) => {
-        assert.equal(statSync(path).size, 0);
-        checked += 1;
-        if (checked === 2) throw new Error("原始权限故障不得回显");
-      },
-    }),
+    () =>
+      createMqttLabMountProbeLease({
+        protectDirectory: (path) => {
+          directory = path;
+          assert.deepEqual(readdirSync(path), []);
+        },
+        verifyFile: (path) => {
+          assert.equal(statSync(path).size, 0);
+          checked += 1;
+          if (checked === 2) throw new Error("原始权限故障不得回显");
+        },
+      }),
     /秘密文件创建失败/u,
   );
   assert.equal(checked, 2);
