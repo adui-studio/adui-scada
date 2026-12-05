@@ -3770,3 +3770,7 @@ PR #269 继续保持 Draft、Assignee adui-dev，不合并 PR #268、不修改 m
 2026-12-05 维护者 Windows 已在 73b5dbb4 工作区使用 pnpm 12.23.0 完成正式锁文件生成、冻结安装及供应链检查；依赖目录检查 16 个清单、57 项 Catalog 通过。安装新增 1 个包、移除 19 个包；两项废弃依赖警告暂不处理。本地锁文件差异未提供，尚待审阅并提交，不能据此认定 serialport 依赖图已全部移除。ready 在共享配置检查器的旧 test:gateway 断言处退出 1，git diff --check 通过；后续质量门禁和 Docker 未执行。
 
 共享配置修复提交 b9cb7b5d 同步 Gateway 测试入口及 Modbus 专项门禁，原业务、协议、依赖及安全边界不变。Node 22.16.0 局部断言探针 17/17 通过，完整 config:check 与 ready 待 Windows 复验；锁文件仍须审阅提交，真实 TCP 与 Docker internal 18 批/72 样本未验收。PR #269 保持 Draft，不合并、不修改 main。
+
+## 2026-12-05 · A9-05 第二轮 Windows 验收与 E-212 修复候选
+
+维护者在 0a577882 通过独立及 ready 内共享配置检查，E-211 旧断言阻塞关闭；ready 在 Vite+ 11 文件格式门禁失败，随后 vp check --fix 完成格式化但有 TS2709、TS2351 和两条类型感知 Lint 警告。已准备固定 modbus-serial@8.0.25 CommonJS default 构造器的 NodeNext 类型修复，以及 Host 回归的原型方法接收者修复；局部等价夹具探针通过，不替代固定工具链复验。依赖、锁文件、Core 采集契约、固定只读功能码及隔离边界不变。正式锁文件与本地格式化差异待审阅提交；真实 TCP、Gateway、完整 ready 与 Docker 18 批/72 样本仍未验收。PR #269 保持 Draft、Assignee adui-dev，不合并，不修改 main。ADR-0078 保持 Proposed。

@@ -1955,3 +1955,13 @@
 - **最小修复（b9cb7b5d）**：同步 test:gateway 的九个测试文件及原 Core 构建前置命令，保持严格全字符串比较；新增 Modbus fixture/protocol 命令精确断言，以及 ready 内两项专项、Docker 测试入口和 ready 内 Docker 测试的存在断言。Docker 测试文件按完整参数检查，避免仅匹配相似路径。未改变协议实现、业务逻辑、实际执行脚本、依赖或安全边界。
 - **局部验证**：协作容器 Node.js 22.16.0 使用实际 Gateway 命令、Modbus 命令和相关 ready/Docker 子链夹具执行旧断言及新断言片段，17/17 通过，零失败、零跳过；覆盖旧断言拒绝、完整入口通过、逐个删除九个 Gateway 测试文件、删除两项 Modbus 入口或 ready 调用、Docker 路径遗漏/相似路径、ready 遗漏 Docker。独立探针语法检查通过。另按远端 package.json 核对所有实际断言目标。容器无法解析 GitHub 域名，未安装固定 pnpm/Vite+，未执行完整 config:check 或 Windows ready。
 - **防复发**：修改 package.json 测试脚本时必须同步搜索 scripts/check-shared-config.mjs 中的精确断言及 ready 专项调用，先执行 config:check，再执行完整质量链；新增测试不得通过删减原有断言绕过。锁文件须审阅本地正式生成的差异并提交，不得将包数量变化直接当作串口依赖图已核验。E-211 尚待最新提交 Windows 复验关闭。
+
+> 2026-12-05 · E-211 共享配置专项复验：维护者 Windows 从 73b5dbb4 快进到 0a577882 后，独立 config:check 和 ready 内 config:check 均通过，11 个 TSConfig 消费端，依赖目录仍为 16 个清单、57 项 Catalog。E-211 的旧断言阻塞已关闭；完整 ready 因后续格式和类型问题未通过，详见 E-212。
+
+### E-212 · Modbus CommonJS 导入与 NodeNext 类型不匹配、测试原型方法警告及累计格式问题（PR #269）
+
+- **Windows 实测**：0a577882 上共享配置、依赖、环境、中文（512 个文件）、中文检查回归 2/2、Prisma 8 离线生成、专项 37/37、CLI 4/4 以及 Core Node 构建均通过；ready 在 Vite+ 格式检查处退出 1，共 11 个文件。随后 vp check --fix 完成格式化，481 个受检文件出现 TS2709、TS2351 两个错误，以及 no-redundant-type-constituents、unbound-method 两个警告。后续 Gateway 类型检查、真实协议、Docker 及完整 ready 未执行完成。
+- **根因**：固定 modbus-serial@8.0.25 的 CommonJS 入口实际同时设置 module.exports 构造器和 default 别名，但声明入口为 export default ModbusRTU；NodeNext 将 ESM 默认导入解析为模块命名空间类型，直接作为类类型或 new 表达式产生错误。异常隔离测试直接提取 Runner.prototype.run 触发 unbound-method。累计候选未经过正式 Vite+ 格式检查。
+- **最小修复**：使用固定上游声明及运行时共同提供的 default 构造器，并使用 InstanceType 推导实例，不使用 any、双重断言或调整 TSConfig。通过类型化属性描述符保存原型方法，以实际接收者调用并保留 finally 恢复；额外断言两个来源均被执行。保留所有只读、资源回收及负向测试门禁。
+- **局部验证边界**：协作容器 Node 22.16.0 与 TypeScript 5.8.3 使用等价最小 CommonJS 导出和声明夹具复现旧 TS2709/TS2351，新构造类型通过 NodeNext 类型检查及真实 Node 构造探针；独立原型描述符、接收者及恢复探针 2/2 通过。未使用项目固定 TypeScript 6、pnpm 12.23.0 或 Vite+，未运行完整 Gateway 或真实 Modbus TCP。远端仅整理直接修改文件的明显格式，余下格式以维护者实际 vp check --fix 结果为准；不得宣称全仓格式通过。
+- **防复发**：新增 CommonJS 包前同时核对固定发布版本 package.json、运行时导出、声明及项目 NodeNext 配置；使用真实固定版本进行类型和运行时探针，不以其他模块解析方式替代。原型方法测试需显式保留接收者及恢复。阶段验收前必须执行实际 Vite+ 格式与零警告检查，不把格式化完成等同于检查通过。E-212 待 Windows 复验。

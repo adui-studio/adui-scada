@@ -57,7 +57,7 @@ Modbus TCP 本身不定义统一的 Tag 名称、工程地址映射、采样质�
 - 固定版本 ServerTCP 对不匹配 Unit ID 的请求直接忽略，不发送异常响应；真实客户端表现为 ETIMEDOUT。验收按该上游实现契约检查，不误报为异常码 02。
 - scripts/docker-modbus-lab.mjs：复用 OPC UA 实验的本机 Docker Desktop 连接白名单；只在独立 internal 网络启动模拟器和一次性 Gateway，证据通过后才清理容器与网络。
 
-上述源码、Node 协议用例及 Docker 静态门禁属于候选实现。2026-12-05 维护者 Windows 在 73b5dbb4 完成锁文件生成、冻结安装及 deps:check；本地锁文件差异待审阅提交。ready 因共享配置旧断言失败（E-211），修复后 config:check、Vite+、真实 TCP 及 Docker 仍待复验。没有现场设备验收结果。ADR 状态继续保持 Proposed。
+上述源码、Node 协议用例及 Docker 静态门禁属于候选实现。2026-12-05 维护者 Windows 在 73b5dbb4 完成锁文件生成、冻结安装及 deps:check；本地锁文件差异待审阅提交。ready 因共享配置旧断言失败（E-211）；维护者在 0a577882 已通过独立及 ready 内 config:check，旧断言阻塞关闭。随后 ready 在 11 文件格式门禁失败；vp check --fix 完成格式化但仍有 TS2709、TS2351 与两条警告（E-212）。修复候选使用固定 CommonJS default 构造器和 InstanceType，并保留现有只读及异常隔离契约。Windows Gateway、完整 Vite+、ready、真实 TCP 与 Docker 仍待复验；本地锁文件和格式化差异尚待审阅提交。没有现场设备验收结果。ADR 状态继续保持 Proposed。
 
 ## 安全边界
 

@@ -183,14 +183,15 @@ void test("停止未启动的主机不会创建任何驱动", async () => {
   assert.equal(created, 0);
 });
 
-
 void test("单个来源运行器意外拒绝不会终止其他来源的并行调度", async () => {
-  const originalRun = GatewayAcquisitionRunner.prototype.run;
+  const descriptor = Object.getOwnPropertyDescriptors(GatewayAcquisitionRunner.prototype).run;
+  const originalRun = descriptor.value;
+  assert.ok(originalRun);
   let runIndex = 0;
   GatewayAcquisitionRunner.prototype.run = async function () {
     const currentIndex = runIndex;
     runIndex += 1;
-    const result = await Reflect.apply(originalRun, this, []);
+    const result = await originalRun.call(this);
     if (currentIndex === 0) throw new Error("模拟运行器意外拒绝");
     return result;
   };
@@ -198,10 +199,7 @@ void test("单个来源运行器意外拒绝不会终止其他来源的并行调
   try {
     const failed = source("unexpected-source");
     const healthy = source("healthy-source");
-    const host = new GatewayAcquisitionHost(
-      [failed.definition, healthy.definition],
-      2,
-    );
+    const host = new GatewayAcquisitionHost([failed.definition, healthy.definition], 2);
     const results = await host.run();
 
     assert.deepEqual(
@@ -216,6 +214,7 @@ void test("单个来源运行器意外拒绝不会终止其他来源的并行调
         ["healthy-source", "COMPLETED", "CLOSED", false],
       ],
     );
+    assert.equal(runIndex, 2);
     assert.equal(failed.records.length, 1);
     assert.equal(healthy.records.length, 1);
     assert.equal(results.length, 2);

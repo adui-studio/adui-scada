@@ -6436,3 +6436,9 @@ PR #269 分支已新增 Modbus TCP 固定 Driver、独立 ServerTCP 模拟器、
 2026-12-05 维护者 Windows 已在 73b5dbb4 工作区使用 pnpm 12.23.0 完成正式锁文件生成、冻结安装及供应链检查；依赖目录检查 16 个清单、57 项 Catalog 通过。安装新增 1 个包、移除 19 个包；两项废弃依赖警告暂不处理。本地锁文件差异未提供，尚待审阅并提交，不能据此认定 serialport 依赖图已全部移除。ready 在共享配置检查器的旧 test:gateway 断言处退出 1，git diff --check 通过；后续质量门禁和 Docker 未执行。
 
 首次仅 fetch 时的 526445d3 运行不计入 A9-05 最新候选验收。修复提交 b9cb7b5d 保留 Gateway 九个测试文件严格断言，新增 Modbus fixture/protocol、Docker 测试及 ready 调用门禁。协作容器 Node.js 22.16.0 独立断言片段探针 17/17、语法检查通过，使用 Gateway 完整命令及相关专项脚本子链夹具；另核对实际远端 package.json。未执行全仓 config:check、Vite+ 或 ready，E-211 待维护者 Windows 复验。PR #269 保持 Draft，未合并，ADR-0078 保持 Proposed。
+
+### 2026-12-05 · A9-05 第二轮 Windows 验收（E-211 关闭，E-212 待复验）
+
+维护者从 73b5dbb4 快进到 0a577882。独立及 ready 内 config:check 均通过（11 个 TSConfig 消费端），E-211 旧断言阻塞关闭。依赖目录 16 个清单/57 项 Catalog、环境及 LF、中文 512 个文件、中文检查回归 2/2、Prisma 8 离线生成（未访问数据库）、专项 37/37、CLI 4/4 与 Core Node 构建已通过。
+
+ready 在 vp check 的 11 个格式问题处退出 1。维护者随后执行 vp check --fix，格式化完成，但 481 个受检文件报告两个 TypeScript 错误（TS2709、TS2351）及两条警告（no-redundant-type-constituents、unbound-method），完整质量链未通过。修复候选采用 modbus-serial@8.0.25 的 default 构造器及 InstanceType、类型化原型属性描述符和显式接收者调用，保留原测试及安全边界。协作环境仅执行等价最小 NodeNext/Node 构造探针和原型调用恢复探针，非项目固定工具链验收。未执行真实 Modbus TCP、Docker、完整 ready；本地格式化与正式生成锁文件仍需审阅提交，远端未手工修改锁文件。PR #269 保持 Draft。

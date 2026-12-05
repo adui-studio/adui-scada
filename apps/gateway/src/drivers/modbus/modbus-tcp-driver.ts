@@ -1,4 +1,4 @@
-import ModbusRTU from "modbus-serial";
+import modbusSerial from "modbus-serial";
 import type {
   GatewayAcquisitionQuality,
   GatewayAcquisitionSample,
@@ -10,6 +10,9 @@ import {
   MODBUS_TCP_PORT,
   MODBUS_UNIT_ID,
 } from "./modbus-bindings.ts";
+
+// 固定版本 CommonJS 同时导出构造器及其 default 别名，NodeNext 使用声明中的 default 类型。
+const ModbusRTU = modbusSerial.default;
 
 const CLIENT_TIMEOUT_MS = 1500;
 const LEVEL_RAW_MAX = 1000;
@@ -66,7 +69,12 @@ function withAbort<T>(operation: Promise<T>, signal: AbortSignal): Promise<T> {
 
 /** modbus-serial 将单个 Coil/Discrete Input 响应展开为完整的 8 位数据字节。 */
 function readSingleBit(result: ModbusDataResult): boolean {
-  if (!result || typeof result !== "object" || !Array.isArray(result.data) || result.data.length !== 8) {
+  if (
+    !result ||
+    typeof result !== "object" ||
+    !Array.isArray(result.data) ||
+    result.data.length !== 8
+  ) {
     throw new TypeError("Modbus TCP 位读取响应长度无效");
   }
   for (let index = 0; index < 8; index += 1) {
@@ -121,7 +129,7 @@ export function createModbusTcpGatewayDriver(profile: unknown): ReadonlyGatewayD
   const endpoint = ENDPOINTS[profile];
 
   let state: DriverState = "NEW";
-  let client: ModbusRTU | null = null;
+  let client: InstanceType<typeof ModbusRTU> | null = null;
   let destroying: Promise<void> | null = null;
   let closing: Promise<void> | null = null;
 
@@ -203,10 +211,7 @@ export function createModbusTcpGatewayDriver(profile: unknown): ReadonlyGatewayD
         // 单连接顺序读取；只有四个区域全部成功后才返回完整 Tag 样本。
         const coils = readSingleBit(
           await withAbort(
-            current.readCoils(
-              MODBUS_READ_PLAN.coils.address,
-              MODBUS_READ_PLAN.coils.quantity,
-            ),
+            current.readCoils(MODBUS_READ_PLAN.coils.address, MODBUS_READ_PLAN.coils.quantity),
             signal,
           ),
         );
