@@ -165,3 +165,7 @@ A9-05 的协议特定决策单独记录在 [ADR-0078](0078-modbus-tcp-readonly-a
 ## 2026-12-05 · A9-05 完成与 A9-06 入口
 
 E-214 验收阻塞关闭；原失败的唯一根因仍未证实。经维护者同意，PR #269 已 Squash 合入 feat/a9-multiprotocol-runner 的 8c069b45f8f4d3473ab0723d268fe840bf51129e，文件树与验收 HEAD 完全一致。#268 仍 Draft，未合并 main，无额外远端 CI 证据。 Modbus 本机非生产专项通过。A9-06a 按 ADR-0079 声明固定 mqtt@5.17.0 候选；新增独立模拟发布端 Manifest，正式锁文件、冻结安装与供应链审阅待完成。尚无 Broker、发布程序或 MQTT Driver。联合模拟归 A9-06 后续子阶段；A9-07 按 ADR-0077 为生产可信身份及准入，另行授权。 详见 [ADR-0079](0079-mqtt-readonly-adapter-poc.md)。
+
+## 2026-12-05 · 协议扩展候选
+
+依维护者提供的 Voltrus SCADA 对照扩展长期路线，详见 [工业协议接入路线](../GATEWAY_PROTOCOL_ROADMAP.md)。现有 A9-07 生产可信身份阶段编号和独立授权不变；先完成三协议闭环，再逐项评审 SDK、协议安全、模拟器和真实设备。TypeScript 共享 Host/Runner 与静态 Registry 继续复用，不新增空驱动、通用写入或动态插件。

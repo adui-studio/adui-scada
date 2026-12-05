@@ -126,6 +126,15 @@ assert.equal(
   "MQTT 镜像审核测试入口不正确",
 );
 assert.equal(
+  scripts["test:mqtt:frame"],
+  "node --test apps/gateway/test/mqtt-lab-frame.cases.mjs",
+  "MQTT 接收帧测试入口不正确",
+);
+assert.ok(
+  scripts.ready?.includes("pnpm run test:mqtt:frame &&"),
+  "完整质量链必须包含 MQTT 接收帧测试",
+);
+assert.equal(
   scripts["docker:mqtt:image:review"],
   "node scripts/docker-mqtt-image-review.mjs",
   "MQTT 镜像真实审核入口不正确",

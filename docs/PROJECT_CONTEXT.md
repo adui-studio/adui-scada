@@ -3836,3 +3836,13 @@ A9-06b2a 先核查 Broker 镜像，不直接启动。保留 Mosquitto 2.1.4-alpi
 源码核对：Mosquitto v2.1.4 文件 ACL 插件 acl_check.c 对 MOSQ_ACL_SUBSCRIBE/UNSUBSCRIBE 返回成功，真正读写权限另行检查。因此 SUBACK 成功或失败本身都不能证明越权消息未交付；下一步须同时验证授权接收、越权发布拒绝及未授权接收窗口内零交付，禁止客户端任意订阅。若后续要求 Broker 层拒绝订阅过滤器本身，须另评审支持该能力的插件或配置，不能冒称现有 ACL 已实现。上游 LICENSE.txt 标注 EPL-2.0 OR BSD-3-Clause（EPL 2.0 或 EDL 1.0），仍需审阅目标镜像实际 SBOM、第三方组件许可证及漏洞处置。
 
 协作环境 Node 22.16.0 实际执行两份新增 MJS 的 node --check 及 node --test scripts/docker-mqtt-image-review.cases.mjs，8/8、0 失败/取消/跳过（64.536494ms）；本地脚本 Blob 23fb32750b4086d91fdcd84ff6afd43018e1a3ce、b8cbc1760ce0ba74736258431a7688c36e902bb5 与 GitHub 候选一致，原 Dockerfile Blob 12253972cc3ac180773a69bafa510672c77ab79c 一致。仅使用命令返回值替身测试，未执行真实 Docker、Scout、镜像构建、协议通信或 Windows Vite+。本批不修改 Broker 配置、依赖、数据库、工业写入或生产准入。
+
+### 2026-12-05 · A9-06b2a 实测与 A9-06c1 候选
+
+维护者 Windows 在 963738ef 对应格式化工作区实测镜像替身 8/8（72.6313ms）、共享配置 11 个消费端、中文 522 文件、Vite+ 490 个受检文件零警告错误、文档 107 份及 Git 差异检查；Docker Scout v1.28.0 对固定 AMD64 清单报告 22 项（14 high、7 medium、1 unspecified），退出码 2。审核机制验证通过，但镜像安全未通过，禁止启动。
+
+按维护者要求，实验 Broker 与生产 Gateway 安全准入分离，现有镜像和扫描退出码保持不变；无网络驱动开发不再等待第三方镜像漏洞清零。新增接收帧解析及单连接水位门禁，尚未接入 SDK、Registry 或实际 Socket。真实 ACL、许可证、容器及生产准入独立待验收。
+
+长期协议覆盖按 [工业协议接入路线](GATEWAY_PROTOCOL_ROADMAP.md) 规划；Voltrus v0.54.0 仅作功能与架构参考，不复制 AGPL 实现。详见 [镜像风险评审](MQTT_LAB_IMAGE_RISK_REVIEW.md)。PR #272 保持 Draft，不合并 main 或上游 PR #268。
+
+协作容器 Node.js 22.16.0 使用实际模拟发布端 fixture 执行 `node --experimental-strip-types --test apps/gateway/test/mqtt-lab-frame.cases.mjs`：9/9、0 失败/取消/跳过，229.498663ms；新增源码及测试语法检查通过。源码 Blob 2ec3b2fd2960cbe20a864dd279b010e6d0cd87a3、测试 Blob 1e85fabe0f7123a5403c07a613a1537868087138、既有 fixture Blob f45797c63d226f6db8b7670ec8e4957a5be963f3 与远端一致。TypeScript 5.8.3 最小契约类型夹具局部检查通过，不代表正式 Gateway TypeScript 6、Vite+ 或 Windows 全仓检查通过。协作容器无固定 pnpm/Vite+/Docker 且无法直接访问 GitHub 域名；未执行真实 MQTT、正式 docs:check、config:check 或 ready。

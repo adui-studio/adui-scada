@@ -2392,3 +2392,11 @@ A9-05 本机 Modbus 验收通过。新增 [ADR-0079](adr/0079-mqtt-readonly-adap
 - `scripts/docker-mqtt-image-review.cases.mjs`：八项替身回归；`test:mqtt:image` 纳入 ready；`docker:mqtt:image:review` 仅维护者显式执行。
 
 A9-06b1 已由维护者 Windows 复验关闭：模拟帧 4/4、发布生命周期 8/8、Vite+ 488 个受检文件零警告错误、中文 520 文件、文档 107 份及 Git 差异检查通过。PR #271 验收 HEAD e07a8ad2，授权 Squash 合入多协议分支 4ae4e2ca，合并树一致；E-217 关闭。A9-06b2a 仅准备固定镜像审核，未执行真实镜像扫描或启动。
+
+### A9-06c1 · MQTT 接收候选
+
+- `apps/gateway/src/drivers/mqtt/mqtt-lab-frame.ts`：固定实验消息元数据、载荷、Tag 与单连接序号门禁；无 SDK 或网络调用。
+- `apps/gateway/test/mqtt-lab-frame.cases.mjs`：与现有模拟帧对照及负向、水位、实例隔离测试；`test:mqtt:frame` 接入 ready 与共享配置。
+- [实验镜像风险评审](MQTT_LAB_IMAGE_RISK_REVIEW.md)、[工业协议接入路线](GATEWAY_PROTOCOL_ROADMAP.md)：真实扫描证据、隔离边界和后续协议候选。
+
+未注册完整 MQTT Driver，不改变镜像或既有协议。

@@ -183,3 +183,9 @@ E-217（E-087/E-107/E-152 同类复发）：原 publisher.mjs 在 finally 内抛
 A9-06b2a 先核查 Broker 镜像，不直接启动。保留 Mosquitto 2.1.4-alpine 固定索引 sha256:fa12172a051310efe5bcb7a6a11b77bd5faacb82cbacd7742aa758bf024fd8e4；本批仅 Linux AMD64，目标平台清单 sha256:339bc867f81aff6a22c106563858b2b52612b38e4aa783d8a8e018202168d984。Docker Hub 对该平台页面检索摘要显示 8 项高危、3 项中危提示，尚未取得逐项 CVE 与修复版本，不能替代真实扫描。复用现有 Windows 本机 Docker Desktop 连接预检；新增 docker:mqtt:image:review，先检查引擎架构及固定索引唯一平台摘要，再使用 Docker Scout registry:// 固定平台清单扫描，不设置严重性、仅已修复、忽略基础镜像或漏洞排除参数。扫描器退出 2 表示发现漏洞，其他非零、超时、架构或摘要不符均阻断；退出 0 仅记录扫描器未报告漏洞，不能自动批准启动。真实扫描单独执行，不进入 ready；不主动拉取至本地引擎、不构建、不创建容器或网络，扫描器可能联网读取公开镜像及缓存数据。镜像及锁文件均不改变。
 
 源码核对：Mosquitto v2.1.4 文件 ACL 插件 acl_check.c 对 MOSQ_ACL_SUBSCRIBE/UNSUBSCRIBE 返回成功，真正读写权限另行检查。因此 SUBACK 成功或失败本身都不能证明越权消息未交付；下一步须同时验证授权接收、越权发布拒绝及未授权接收窗口内零交付，禁止客户端任意订阅。若后续要求 Broker 层拒绝订阅过滤器本身，须另评审支持该能力的插件或配置，不能冒称现有 ACL 已实现。上游 LICENSE.txt 标注 EPL-2.0 OR BSD-3-Clause（EPL 2.0 或 EDL 1.0），仍需审阅目标镜像实际 SBOM、第三方组件许可证及漏洞处置。
+
+### 2026-12-05 · A9-06b2a 实测与 A9-06c1 研发调整
+
+维护者 Windows 在 963738ef 对应格式化工作区实测镜像替身 8/8（72.6313ms）、共享配置 11 个消费端、中文 522 文件、Vite+ 490 个受检文件零警告错误、文档 107 份及 Git 差异检查；Docker Scout v1.28.0 对固定 AMD64 清单报告 22 项（14 high、7 medium、1 unspecified），退出码 2。审核机制验证通过，但镜像安全未通过，禁止启动。
+
+实验 Broker 与生产 Gateway 安全准入分离；无网络驱动开发不再等待第三方镜像漏洞清零，现有镜像及扫描退出码不变。新增接收帧解析与单连接水位门禁，未接入 SDK、Registry 或实际 Socket。真实 ACL、许可证、容器及生产准入独立待验收。 详见 [镜像风险评审](docs/MQTT_LAB_IMAGE_RISK_REVIEW.md) 与 [工业协议接入路线](docs/GATEWAY_PROTOCOL_ROADMAP.md)。未来协议候选包括 S7、EtherNet/IP、Modbus RTU、SNMP v3 及行业协议，未实现；不得复制竞品 AGPL 实现。PR #272 维持 Draft，Assignee adui-dev；不触碰真实设备、生产准入或 main。

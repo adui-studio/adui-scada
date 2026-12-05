@@ -686,3 +686,7 @@ A9-06b1 已由维护者 Windows 复验关闭：模拟帧 4/4、发布生命周�
 Broker 镜像仍为 `eclipse-mosquitto:2.1.4-alpine@sha256:fa12172a051310efe5bcb7a6a11b77bd5faacb82cbacd7742aa758bf024fd8e4`。本批限定 Linux AMD64 平台清单 `sha256:339bc867f81aff6a22c106563858b2b52612b38e4aa783d8a8e018202168d984`。核对 [Docker Hub 对应平台清单](https://hub.docker.com/layers/library/eclipse-mosquitto/2/images/sha256-339bc867f81aff6a22c106563858b2b52612b38e4aa783d8a8e018202168d984) 的检索摘要，显示 8 项高危和 3 项中危提示，但未取得逐项实时 CVE 与修复版本。新审核脚本复用 Windows 本机 Docker Desktop 连接预检，检查引擎架构、固定 OCI/Docker 索引的唯一目标平台摘要，调用 [Docker Scout cves](https://docs.docker.com/reference/cli/docker/scout/cves/) 针对 registry:// 固定平台清单扫描，不按严重性、已修复状态或基础镜像筛除漏洞。退出 2 明确阻断，扫描器缺失、超时或其他失败同样阻断；退出 0 仅表示扫描器未报告已知漏洞，不代表自动准入。扫描可能联网读取公开镜像及缓存数据，不主动拉取到本地引擎、不构建或创建容器。实际目标平台报告仍需逐项审阅，不设置自动豁免。
 
 固定版本 [acl_check.c](https://github.com/eclipse-mosquitto/mosquitto/blob/v2.1.4/plugins/acl-file/acl_check.c) 对订阅/取消订阅访问类型直接返回成功，实际消息读写权限另行核对。因此后续 MQTT ACL 验收必须同时取得授权订阅收到实际固定 Topic 遥测、越权发布被拒绝（不得以单纯超时代替明确的拒绝证据）、未授权订阅者在授权正向接收同时未获交付的证据；不能要求当前文件 ACL 插件必然返回拒绝 SUBACK，更不能把成功 SUBACK 当作授权消息可读的证明。客户端仍必须只订阅固定 Topic，不能把任意订阅开放为产品功能。若产品需 Broker 层强制拒绝任意订阅过滤器，另评审有此能力的策略或插件。上游 [LICENSE.txt](https://github.com/eclipse-mosquitto/mosquitto/blob/v2.1.4/LICENSE.txt) 标注 EPL-2.0 OR BSD-3-Clause（EPL 2.0 或 EDL 1.0）；目标镜像第三方软件许可证及实际 SBOM 仍待核查。
+
+## 2026-12-05 · 多协议路线与实验 Broker 解耦
+
+长期协议候选见 [工业协议接入路线](GATEWAY_PROTOCOL_ROADMAP.md)。维持静态 Registry、协议驱动与共享 Host/Runner；不改变 Core/Runtime/Server。Gateway 仅作为 MQTT 外部 Broker 订阅客户端，实验镜像不是生产部署依赖。本次保留扫描阻断，实验与生产分离，见 [风险评审](MQTT_LAB_IMAGE_RISK_REVIEW.md)。接收契约候选先脱离网络测试；真实连接、缓冲及统一调度仍未完成。

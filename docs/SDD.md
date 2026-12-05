@@ -1771,3 +1771,9 @@ A9-06b1 新增固定 MQTT 5 遥测帧、独立 QoS 1 非 retained 发布端和 M
 固定版本 [acl_check.c](https://github.com/eclipse-mosquitto/mosquitto/blob/v2.1.4/plugins/acl-file/acl_check.c) 对订阅/取消订阅访问类型直接返回成功，实际消息读写权限另行核对。因此后续 MQTT ACL 验收必须同时取得授权订阅收到实际固定 Topic 遥测、越权发布被拒绝（不得以单纯超时代替明确的拒绝证据）、未授权订阅者在授权正向接收同时未获交付的证据；不能要求当前文件 ACL 插件必然返回拒绝 SUBACK，更不能把成功 SUBACK 当作授权消息可读的证明。客户端仍必须只订阅固定 Topic，不能把任意订阅开放为产品功能。若产品需 Broker 层强制拒绝任意订阅过滤器，另评审有此能力的策略或插件。上游 [LICENSE.txt](https://github.com/eclipse-mosquitto/mosquitto/blob/v2.1.4/LICENSE.txt) 标注 EPL-2.0 OR BSD-3-Clause（EPL 2.0 或 EDL 1.0）；目标镜像第三方软件许可证及实际 SBOM 仍待核查。
 
 后续实验至少覆盖匿名及错误口令拒绝、两角色授权连接、发布端 QoS 1 固定遥测正向交付、发布端其他 Topic 拒绝、Gateway 发布拒绝、发布端与越权订阅过滤器的数据不可达、retained 及 QoS 2 限制。负向接收须有同次授权正向交付及有界观察窗口；真实 Socket、身份临时凭据、internal 网络、三处 tmpfs 以及退出后资源核对独立验证。当前没有创建该真实协议入口，不能把设计用例当作实测。
+
+### A9-06c1 · MQTT 无网络接收帧及会话门禁
+
+接收固定 Topic、QoS 1、非 retained、1–2048 字节严格 UTF-8，紧凑 JSON 必须经 JSON.stringify 往返一致，以拒绝重复键及非固定编码；仅适用于自有实验发布端，不推广为生产 MQTT 通用 JSON 规则。严格核对 version、UUID v4、正安全整数 sequence、四项固定顺序 Tag、布尔/有限数值、GOOD/UNCERTAIN 非空、BAD/null 和空源时间，不允许额外字段。每个接收实例仅保存最后一个合法帧；首帧允许订阅中途建立基线，同会话连续序号才交付，内容相同的最近序号重复返回 null，不推进 freshness；冲突重复、乱序、缺口、发布会话变化或畸形报文使实例永久失效，上层必须关闭旧连接并新建实例。实际缓冲、取消、关闭及 Runner 适配待下一批，不能把该门禁当成完整 MQTT Driver。
+
+按维护者要求，实验 Broker 与生产 Gateway 安全准入分离，现有镜像和扫描退出码保持不变；无网络驱动开发不再等待第三方镜像漏洞清零。新增接收帧解析及单连接水位门禁，尚未接入 SDK、Registry 或实际 Socket。真实 ACL、许可证、容器及生产准入独立待验收。

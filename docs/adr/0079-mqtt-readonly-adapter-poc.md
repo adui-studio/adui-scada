@@ -82,3 +82,13 @@ Broker 镜像仍为 `eclipse-mosquitto:2.1.4-alpine@sha256:fa12172a051310efe5bcb
 固定版本 [acl_check.c](https://github.com/eclipse-mosquitto/mosquitto/blob/v2.1.4/plugins/acl-file/acl_check.c) 对订阅/取消订阅访问类型直接返回成功，实际消息读写权限另行核对。因此后续 MQTT ACL 验收必须同时取得授权订阅收到实际固定 Topic 遥测、越权发布被拒绝（不得以单纯超时代替明确的拒绝证据）、未授权订阅者在授权正向接收同时未获交付的证据；不能要求当前文件 ACL 插件必然返回拒绝 SUBACK，更不能把成功 SUBACK 当作授权消息可读的证明。客户端仍必须只订阅固定 Topic，不能把任意订阅开放为产品功能。若产品需 Broker 层强制拒绝任意订阅过滤器，另评审有此能力的策略或插件。上游 [LICENSE.txt](https://github.com/eclipse-mosquitto/mosquitto/blob/v2.1.4/LICENSE.txt) 标注 EPL-2.0 OR BSD-3-Clause（EPL 2.0 或 EDL 1.0）；目标镜像第三方软件许可证及实际 SBOM 仍待核查。
 
 新增 `test:mqtt:image` 接入 ready 与共享配置；仅命令结果替身的 8 项回归在协作 Node 22.16.0 实测 8/8、0 失败/取消/跳过，64.536494ms，新增源码与测试 node --check 通过且 Git Blob 一致。真正联网审核 `docker:mqtt:image:review` 不进入 ready，尚未在 Docker Desktop/Scout 实测。没有修改 npm 依赖、锁文件、Broker 配置、Core、数据库、生产准入或真实设备权限。 ADR 保持 Proposed。下一阶段须基于真实报告逐项处置镜像风险、复核镜像许可证，完成真实 MQTT ACL 与隔离资源回收专项；未取得证据前不开放 Broker、Gateway MQTT Driver 或生产可信上行。
+
+## 2026-12-05 · 实测镜像风险与驱动研发解耦
+
+维护者 Windows 实测镜像专项 8/8、Vite+ 490 个受检文件零警告错误、中文 522 文件及文档 107 份。Docker Scout v1.28.0 对固定 AMD64 清单报告 22 项（14 high、7 medium、1 unspecified），退出码 2。审核机制验证通过，但镜像安全未通过，禁止启动。
+
+按维护者要求，实验 Broker 与生产 Gateway 安全准入分离，镜像及扫描退出码不变。无网络 Driver 开发不再等待实验镜像漏洞清零；以本段更新前序研发安排，不放宽真实启动门禁。详见 [镜像风险评审](../MQTT_LAB_IMAGE_RISK_REVIEW.md)。
+
+A9-06c1 新增固定实验接收帧解析与单连接水位门禁：固定 Topic、QoS 1、非 retained、严格 UTF-8、1–2048 字节、紧凑 JSON 往返一致以拒绝重复键及替代编码，仅适用自有模拟发布端。核对 version、UUID v4、正安全整数 sequence、四项固定顺序 Tag、布尔/有限数值、GOOD/UNCERTAIN 非空、BAD/null、空源时间，拒绝额外字段。首个合法完整帧允许订阅中途建立基线；同发布会话连续序号交付，最近相同序号且内容一致返回 null，不推进 freshness；冲突、乱序、缺口、会话变化、畸形输入使旧实例永久失效。后续须由驱动关闭连接并重建实例；真实连接、队列、取消、关闭及 Runner 适配待实现。
+
+本批无网络 Node 22.16.0 实测 9/9、229.498663ms；未执行正式 Windows Vite+、完整类型检查、真实 MQTT/ACL 或容器。ADR 保持 Proposed。

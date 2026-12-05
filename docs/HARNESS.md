@@ -6265,3 +6265,23 @@ Write-Host "MQTT 镜像审核退出码：$reviewExit"
 ```
 
 退出码 0 仅代表扫描器没有报告已知漏洞，仍须检查完整报告与许可证；2 表示发现已知漏洞，保留实际 CVE、组件版本与修复版本；其他失败则定位平台、摘要、Docker Scout 或网络问题，不允许绕过扫描或启动实验。若缺少 Docker Scout，先报告，不自动安装。日志仅共享镜像及漏洞相关证据，避免粘贴账户凭据。新增 `test:mqtt:image` 接入 ready 与共享配置；仅命令结果替身的 8 项回归在协作 Node 22.16.0 实测 8/8、0 失败/取消/跳过，64.536494ms，新增源码与测试 node --check 通过且 Git Blob 一致。真正联网审核 `docker:mqtt:image:review` 不进入 ready，尚未在 Docker Desktop/Scout 实测。没有修改 npm 依赖、锁文件、Broker 配置、Core、数据库、生产准入或真实设备权限。
+
+### A9-06c1 · 无网络接收帧增量验收
+
+固定镜像实测退出 2 已留档于 [镜像风险评审](MQTT_LAB_IMAGE_RISK_REVIEW.md)，本批不重复真实扫描、不启动 Broker、不重生锁文件。维护者快进现有 PR #272 分支后执行：
+
+```powershell
+git pull --ff-only
+if ($LASTEXITCODE -ne 0) { throw "同步 MQTT 接收候选失败" }
+pnpm run test:mqtt:frame &&
+pnpm run config:check &&
+pnpm run messages:check &&
+pnpm run typecheck:gateway &&
+vp check --fix &&
+pnpm run docs:check &&
+git diff --check
+if ($LASTEXITCODE -ne 0) { throw "MQTT 接收帧增量验收失败" }
+git status --short
+```
+
+核对接收帧 9/9 及 Vite+ 零警告、零错误；正式检查前不得宣告候选验收。真实 ACL 与真实 Broker 不在本次命令内。
