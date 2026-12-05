@@ -262,10 +262,7 @@ assert.equal(
   "node scripts/docker-mqtt-lab-secrets.mjs",
   "MQTT Windows 随机凭据实际验收入口不正确",
 );
-assert.ok(
-  !scripts.ready?.includes("docker:mqtt:lab:secrets"),
-  "真实随机凭据权限验收必须显式执行",
-);
+assert.ok(!scripts.ready?.includes("docker:mqtt:lab:secrets"), "真实随机凭据权限验收必须显式执行");
 assert.equal(
   scripts["docker:mqtt:lab:stopped"],
   "node scripts/docker-mqtt-lab-stopped.mjs",
