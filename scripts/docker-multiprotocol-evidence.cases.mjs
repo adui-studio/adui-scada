@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { validateMultiprotocolGatewayEvidence } from "./docker-multiprotocol-evidence.mjs";
+import { formatMultiprotocolEvidenceFailure, validateMultiprotocolGatewayEvidence } from "./docker-multiprotocol-evidence.mjs";
 import {
   createMultiprotocolEvidenceRecords,
   serializeMultiprotocolEvidence,
@@ -122,5 +122,53 @@ void test("联合外部证据拒绝来源汇总及联合汇总中的伪造完成
     const records = fresh();
     Object.assign(records[57].verification.sources[1], patch);
     assert.throws(() => validate(records), /联合汇总/u);
+  }
+});
+
+void test("联合证据日志行数诊断只输出计数，不泄露额外日志正文", () => {
+  const log = serializeMultiprotocolEvidence(fresh());
+  const sensitive = "测试秘密内容";
+  assert.throws(
+    () => validateMultiprotocolGatewayEvidence(sensitive + "\n\n" + log),
+    (error) => {
+      const diagnostic = formatMultiprotocolEvidenceFailure(error);
+      assert.match(diagnostic, /预期 58 行，实际 60 行；对象前缀 58，空行 1，其他 1/u);
+      assert.ok(!diagnostic.includes(sensitive));
+      return true;
+    },
+  );
+  assert.throws(
+    () => validateMultiprotocolGatewayEvidence(serializeMultiprotocolEvidence(fresh().slice(0, -1))),
+    (error) => /预期 58 行，实际 57 行；对象前缀 57，空行 0，其他 0/u.test(formatMultiprotocolEvidenceFailure(error)),
+  );
+});
+
+void test("联合证据格式与单协议拒绝保留固定位置及具体原因", () => {
+  const log = serializeMultiprotocolEvidence(fresh());
+  const lines = log.split("\n");
+  lines[5] = "测试秘密内容";
+  assert.throws(
+    () => validateMultiprotocolGatewayEvidence(lines.join("\n")),
+    (error) => {
+      const diagnostic = formatMultiprotocolEvidenceFailure(error);
+      assert.match(diagnostic, /无效 JSON（第 6 行）/u);
+      assert.ok(!diagnostic.includes("测试秘密内容"));
+      return true;
+    },
+  );
+  const opcua = fresh();
+  opcua[1].batch.samples[0].sourceTimestamp = opcua[0].batch.samples[0].sourceTimestamp;
+  assert.throws(() => validate(opcua), /单协议复核：opcua：Gateway 设备源时间未随连续采样递增/u);
+  const modbus = fresh();
+  modbus[19].batch.samples[0].sourceTimestamp = "2026-12-05T00:00:00.000Z";
+  assert.throws(() => validate(modbus), /单协议复核：modbus：Modbus TCP Tag、质量或空源时间/u);
+  const mqtt = fresh();
+  mqtt[39].batch.samples = mqtt[40].batch.samples;
+  assert.throws(() => validate(mqtt), /单协议复核：mqtt：MQTT 采集证据样本或六步周期不一致/u);
+});
+
+void test("联合证据诊断拒绝普通异常冒充可信诊断", () => {
+  for (const error of [new Error("三协议联合采集证据未通过：测试秘密内容"), "测试秘密内容", null]) {
+    assert.equal(formatMultiprotocolEvidenceFailure(error), "三协议联合采集证据未通过：未知校验异常");
   }
 });

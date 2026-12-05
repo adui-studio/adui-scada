@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual } from "node:util";
 import { ACCEPTED_RISK_IMAGE_ID, MQTT_BROKER_ENTRYPOINT } from "./docker-mqtt-lab-admission.mjs";
 import { validateMqttAclEvidence } from "./docker-mqtt-evidence.mjs";
-import { validateMultiprotocolGatewayEvidence } from "./docker-multiprotocol-evidence.mjs";
+import { formatMultiprotocolEvidenceFailure, validateMultiprotocolGatewayEvidence } from "./docker-multiprotocol-evidence.mjs";
 import {
   assertMqttLiveImage,
   createEvidenceLease,
@@ -709,10 +709,16 @@ function runMultiprotocolLabCheck(run, deps, mode) {
                 gatewayExited.State.OOMKilled === false,
               "联合 Gateway 正常退出未确认",
             );
+            stage = "联合采集日志读取";
+            const gatewayLogs = checked(["container", "logs", gatewayId]);
             stage = "联合采集日志复核";
-            acquisitionEvidence = validateMultiprotocolGatewayEvidence(
-              checked(["container", "logs", gatewayId]),
-            );
+            try {
+              acquisitionEvidence = validateMultiprotocolGatewayEvidence(gatewayLogs);
+            } catch (error) {
+              stage += "：" + formatMultiprotocolEvidenceFailure(error);
+              throw error;
+            }
+            stage = "联合采集日志后资源复核";
             verifySnapshot(states);
             for (const role of ["mqtt-publisher", "modbus-simulator", "opcua-simulator"]) {
               stage = "联合采集正常退出：" + role;

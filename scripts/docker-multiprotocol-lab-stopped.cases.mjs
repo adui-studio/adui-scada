@@ -540,9 +540,10 @@ function fixture(options = {}) {
       if (action === "logs") {
         if (options.session && id === gatewayContainerId) {
           assert.equal(containers.get(id).State.Status, "exited");
+          if (options.gatewayLogsFailed) return { status: 1, stdout: "测试秘密内容" };
           const records = createMultiprotocolEvidenceRecords();
           if (options.invalidJoint) records.pop();
-          return success(serializeMultiprotocolEvidence(records));
+          return success((options.extraGatewayLog ?? "") + serializeMultiprotocolEvidence(records));
         }
         assert.equal(id, probeContainerId);
         assert.equal(containers.get(id).State.Status, "exited");
@@ -1052,4 +1053,28 @@ void test("真实联合采集必须复核正常退出和完整五十四批证据
     );
     assertReclaimed(f);
   }
+});
+
+void test("联合采集分别诊断日志读取失败与行数异常，失败仍精确回收且不泄露日志", () => {
+  const unreadable = fixture({ acl: true, session: true, gatewayLogsFailed: true });
+  assert.throws(
+    () => runMultiprotocolAcquisitionCheck(unreadable.run, unreadable.deps),
+    (error) => {
+      assert.match(error.message, /联合采集日志读取/u);
+      assert.doesNotMatch(error.message, /联合采集日志复核|测试秘密内容/u);
+      return true;
+    },
+  );
+  assertReclaimed(unreadable);
+  const extra = fixture({ acl: true, session: true, extraGatewayLog: "测试秘密内容\n" });
+  assert.throws(
+    () => runMultiprotocolAcquisitionCheck(extra.run, extra.deps),
+    (error) => {
+      assert.match(error.message, /联合采集日志复核：三协议联合采集证据未通过/u);
+      assert.match(error.message, /预期 58 行，实际 59 行；对象前缀 58，空行 0，其他 1/u);
+      assert.doesNotMatch(error.message, /测试秘密内容/u);
+      return true;
+    },
+  );
+  assertReclaimed(extra);
 });
