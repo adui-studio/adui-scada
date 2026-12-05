@@ -406,7 +406,11 @@ void test("三协议联合预检拒绝 Broker 风险范围变化及镜像配置�
       image.Config.Cmd = ["node", "apps/gateway/src/mqtt-lab-main.ts"];
     },
     (image) => {
-      image.Config.Cmd = ["node", "apps/gateway/src/multiprotocol-lab-main.ts", "--confirm-multiprotocol-lab"];
+      image.Config.Cmd = [
+        "node",
+        "apps/gateway/src/multiprotocol-lab-main.ts",
+        "--confirm-multiprotocol-lab",
+      ];
     },
     (image) => {
       image.Config.Volumes = { "/data": {} };

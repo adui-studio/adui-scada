@@ -57,7 +57,11 @@ const ROLES = [
     image: PROJECT + "/gateway:local",
     networks: NETWORKS,
     secrets: [GATEWAY],
-    command: ["/bin/sh", "apps/gateway/src/multiprotocol-lab-entry.sh", "--confirm-multiprotocol-lab"],
+    command: [
+      "/bin/sh",
+      "apps/gateway/src/multiprotocol-lab-entry.sh",
+      "--confirm-multiprotocol-lab",
+    ],
   },
 ];
 

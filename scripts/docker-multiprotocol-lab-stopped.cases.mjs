@@ -1082,11 +1082,19 @@ void test("联合采集分别诊断日志读取失败与行数异常，失败仍
 
 void test("联合采集拒绝 Gateway TTY 合并日志通道且禁止旧镜像入口", () => {
   const model = aclModel(fixedProject, sessionOverride);
-  model.services.gateway.command = ["node", "apps/gateway/src/multiprotocol-lab-main.ts", "--confirm-multiprotocol-lab"];
+  model.services.gateway.command = [
+    "node",
+    "apps/gateway/src/multiprotocol-lab-main.ts",
+    "--confirm-multiprotocol-lab",
+  ];
   assert.throws(
-    () => validateMultiprotocolAcquisitionConfig(
-      JSON.stringify(model), fixedProject, files, validateMultiprotocolPreflightConfig,
-    ),
+    () =>
+      validateMultiprotocolAcquisitionConfig(
+        JSON.stringify(model),
+        fixedProject,
+        files,
+        validateMultiprotocolPreflightConfig,
+      ),
     /三协议联合/u,
   );
   const f = fixture({
