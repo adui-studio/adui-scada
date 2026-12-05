@@ -2481,3 +2481,9 @@ A9-06b1 已由维护者 Windows 复验关闭：模拟帧 4/4、发布生命周�
 - `scripts/docker-mqtt-lab-stopped.mjs`：仅允许显式停止态确认，装配已有停止态准备与回收；不创建真实凭据、不启动容器。
 - `scripts/docker-mqtt-lab-stopped.cases.mjs`：五项替身回归，`test:mqtt:docker:stopped` 纳入 ready。
 - `scripts/docker-mqtt-lab-session.mjs`：共享角色文件租约，新增固定非法口令占位租约；完整会话仍使用独立随机口令。
+
+### MQTT Windows NTFS 占位权限专项
+
+- `scripts/docker-mqtt-lab-ntfs.mjs`：固定 Windows PowerShell 5.1 子进程，检查本机 NTFS、目录受保护 DACL 与两个角色空文件继承 ACL，独立占位验收入口，不连接 Docker。
+- `scripts/docker-mqtt-lab-ntfs.cases.mjs`：8 项回归，包含实际文件租约的先核验后写入与失败回收；test:mqtt:docker:ntfs 纳入 ready。
+- `scripts/docker-mqtt-lab-session.mjs`：共享租约增加可选占位权限核验端口；原真实随机口令路径尚未接入 Windows ACL，不作为实际启动许可。

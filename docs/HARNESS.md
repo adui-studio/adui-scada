@@ -6503,3 +6503,20 @@ git diff --check
 ```
 
 预期预检 13 项、会话 10 项、运行时 12 项、准备 7 项、外部日志 9 项，正式 Vite+ 必须确认零警告零错误。实际停止态创建、Windows NTFS ACL、Docker Desktop 挂载与运行时兼容、镜像来源、独立风险授权均另行验收；本批不执行真实创建或启动命令。不得以测试替身或 CLI 超时推断真实隔离或资源回收通过。
+
+### A9-06d2c2 · Windows NTFS 占位权限专项
+
+此前真实停止态 Docker 创建、隔离及回收已通过（cdaae5c4）。本批只验证新占位权限机制，不重建镜像、不重复扫描、不启动任何容器。维护者先执行：
+
+```powershell
+pnpm run test:mqtt:docker:session &&
+pnpm run test:mqtt:docker:ntfs &&
+pnpm run test:mqtt:docker:stopped &&
+pnpm run config:check &&
+pnpm run messages:check &&
+vp check &&
+pnpm run docs:check &&
+git diff --check
+```
+
+预期会话 11/11、NTFS 8/8、停止态入口 8/8、零警告错误。通过后单独执行 `pnpm run docker:mqtt:lab:ntfs --confirm-ntfs-probe`，仅在 NTFS_PLACEHOLDER_PASS、directoryProtected=true、roleFilesVerified=2、placeholdersReclaimed=true、dockerAccessVerified=false、brokerStarted=false、startupAdmitted=false 且退出码 0 时通过主机占位 ACL 专项。失败保留固定脱敏诊断，不扩大权限、不自动重试、不生成真实口令。

@@ -250,3 +250,13 @@ ADR 保持 Proposed。
 协作 Node.js 22.16.0 对四份最终 Git Blob 完全一致的 MJS 执行 node --check 全部通过，实际 node --test 同时运行准备与停止态入口两份仓库候选测试，18/18（111.139451ms），无失败、取消或跳过；准备 10 项、停止态入口 8 项，新增前次具名残留阻断、角色删除故障与独立残留查询、多项确认故障及固定诊断白名单。最终准备源码 c2f989350510d7ec613bfa0cd4a301b6e4b4a75a、准备测试 351289fcd99f6e43e110015bad28ae4fc8687cc0、停止态入口 b79cdad7120b383f134d695d34650f64a7666442、入口测试 bbb5b2ba43e93963af2b177f9032019c4eec1623。实测使用 Docker 替身和真实本机临时环境文件，非 Windows/Docker 实验。正式 Vite+、实际回收复验、NTFS ACL 和独立启动准入待完成；保留 Broker 固定拒绝、22 项风险登记及生产准入，PR #272 保持 Draft，不合并。
 
 ADR 保持 Proposed。
+
+### 2026-12-05 · A9-06d2c2 真实停止态验收通过；Windows NTFS 占位权限候选
+
+维护者从 0a8f14a0 快进至 d9f0ca10，实测准备 10/10（91.5607ms）、停止态入口 8/8（75.7775ms），无失败、取消、跳过；Vite+ 两轮零警告/Lint/类型错误（699 格式文件、517 受检文件），中文文案 551、Markdown 109 份、Git 差异检查通过。维护者随后推送仅格式化两份脚本的 cdaae5c471b6421433b4a11adf9d9e0f61aa2f56，远端 PR #272 HEAD 核对一致。累计六组不同专项 64 项通过。维护者确认本机 desktop-linux 命名管道，实验具名容器、网络、卷残留分别为零；实际执行 docker:mqtt:lab:stopped --confirm-stopped-only 输出 STOPPED_PREPARATION_PASS、serviceCount=4、brokerStarted=false、startupAdmitted=false、resourcesReclaimed=true、placeholdersReclaimed=true，退出码 0。关闭 E-222 的本机停止态验收阻塞；原失败的唯一根因仍未取得，不把停止态 inspect 或文件挂载存在当作实际容器读取、MQTT ACL 或启动准入证据。不重复构建四个已验收构建的本地镜像，不重复扫描既有 22 项非生产风险。
+
+下一批新增独立 Windows NTFS 占位权限入口 docker:mqtt:lab:ntfs，必须且仅接受 --confirm-ntfs-probe，不接触 Docker、不生成真实 MQTT 口令、不进入 ready。候选只对本次新建空临时目录调用系统自带 Windows PowerShell 5.1/.NET 文件系统 ACL API；拒绝非 Windows、非本机固定 NTFS 卷及重解析路径。受保护目录 DACL 仅允许当前用户与 LocalSystem 两个 SID 的 FullControl 及子对象继承；角色文件需继承相同两条规则、所有者为当前用户、无额外 ACE，先核验空文件再写固定无效口令占位内容。保留原独占创建、文件/目录身份核验、逐文件回收和禁止递归删除。固定子进程程序使用绝对系统路径、无 shell、无 Profile、15 秒期限、4 KiB 输出门限；路径仅经标准输入，拒绝原始异常、额外输出、SID 和路径回显。若任一阶段或回收失败，返回非零及固定脱敏阶段诊断。该严格 ACL 方案为本批非生产探针设计，不声称抵御管理员、同一用户或系统权限，不修改现有随机口令租约调用契约；必须先实机验证再接入实际随机凭据路径。仍需单独验证 Docker Desktop 挂载及容器角色读取权限、独立启动风险准入。无 Broker 启动或生产权限变更。
+
+协作 Linux Node.js 22.16.0 实测：恢复 session、evidence、fixture 基准 Blob 与远端一致；三份最终 MJS node --check 通过，新增 test:mqtt:docker:ntfs 共 8/8（71.460558ms），0 失败/取消/跳过，含六项子进程与流程替身回归及两项实际本机临时文件创建/回收回归（空目录先保护、零字节文件先核验、第二角色核验失败回收）。未传确认参数和 Linux 传确认参数分别实际退出 1。最终源码 Blob 82a74d420bc387afb2490d6e72d59b34b529c605、测试 455d3b9595efc898b97c88fbc82e6d5cb4396931、共享租约 2b97ceed79154e4a9162193b6a34c4f9db88ce01 与实测文件完全一致。未运行 Windows PowerShell/NTFS ACL、完整原会话及停止态回归、正式 pnpm/Vite+、真实 Docker；候选不代表实际 NTFS 已验收。新增替身测试命令纳入 ready 与共享配置检查，真实权限入口只允许显式独立执行。PR #272 保持 Draft、不合并。
+
+ADR 保持 Proposed。

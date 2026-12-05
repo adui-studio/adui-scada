@@ -34,8 +34,12 @@ function sameIdentity(left, right) {
   return left.dev === right.dev && left.ino === right.ino;
 }
 
-/** 角色文件共享独占创建与身份回收，不公开任意值写入入口。 */
-function createMqttLabFileLease(createValues) {
+/**
+ * 角色文件共享独占创建与身份回收，不公开任意值写入入口。
+ * @param {() => { publisher: string, gateway: string }} createValues 固定角色内容生成器。
+ * @param {{ protectDirectory: (path: string) => void, verifyFile: (path: string) => void }} [guard] 占位权限核验端口。
+ */
+function createMqttLabFileLease(createValues, guard) {
   let directory;
   let identity;
   try {
@@ -85,7 +89,15 @@ function createMqttLabFileLease(createValues) {
     const path = join(directory, name);
     const fd = openSync(path, "wx", 0o600);
     try {
-      files.set(path, fstatSync(fd, { bigint: true }));
+      const fileIdentity = fstatSync(fd, { bigint: true });
+      files.set(path, fileIdentity);
+      if (guard) {
+        guard.verifyFile(path);
+        const current = lstatSync(path, { bigint: true });
+        if (!current.isFile() || !sameIdentity(current, fileIdentity)) {
+          throw new MqttLabSessionError("MQTT 实验秘密文件身份已变化");
+        }
+      }
       writeFileSync(fd, value, "utf8");
     } finally {
       closeSync(fd);
@@ -94,6 +106,13 @@ function createMqttLabFileLease(createValues) {
   };
 
   try {
+    if (guard) {
+      guard.protectDirectory(directory);
+      const current = lstatSync(directory, { bigint: true });
+      if (!current.isDirectory() || !sameIdentity(current, identity)) {
+        throw new MqttLabSessionError("MQTT 实验秘密目录身份已变化");
+      }
+    }
     const { publisher, gateway } = createValues();
     if (publisher === gateway) throw new MqttLabSessionError("MQTT 实验角色口令不得重复");
     const paths = Object.freeze({
@@ -119,12 +138,18 @@ export function createMqttLabSecretLease() {
   }));
 }
 
-/** 停止态验收使用不可作为 MQTT 口令的固定占位内容，不创建真实凭据。 */
-export function createMqttLabMountProbeLease() {
-  return createMqttLabFileLease(() => ({
-    publisher: "INVALID_MQTT_MOUNT_PROBE_PUBLISHER!",
-    gateway: "INVALID_MQTT_MOUNT_PROBE_GATEWAY!",
-  }));
+/**
+ * 停止态验收使用不可作为 MQTT 口令的固定占位内容，不创建真实凭据。
+ * @param {{ protectDirectory: (path: string) => void, verifyFile: (path: string) => void }} [guard] 显式占位权限核验端口。
+ */
+export function createMqttLabMountProbeLease(guard) {
+  return createMqttLabFileLease(
+    () => ({
+      publisher: "INVALID_MQTT_MOUNT_PROBE_PUBLISHER!",
+      gateway: "INVALID_MQTT_MOUNT_PROBE_GATEWAY!",
+    }),
+    guard,
+  );
 }
 
 /**
