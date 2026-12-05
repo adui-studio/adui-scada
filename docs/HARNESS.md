@@ -6590,3 +6590,7 @@ Windows 增量：`git pull --ff-only` 后执行 `pnpm run test:mqtt:docker:sourc
 常规 ready 仅执行替身测试，真实会话独立显式确认，不自动启动 Docker。
 
 Windows 增量：`git pull --ff-only` 后执行 `pnpm run test:mqtt:docker:live && pnpm run test:mqtt:docker:runtime && pnpm run test:mqtt:docker:prepare && pnpm run test:mqtt:docker:preflight && pnpm run test:mqtt:docker:admission && pnpm run test:mqtt:docker:session && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`。全部通过且 Vite+ 零警告错误后，独立执行 `pnpm run docker:mqtt:lab:run --confirm-mqtt-session`。预期 SESSION_PASS、brokerFilesVerified=3、aclVerified=true、readCount=18、sampleCount=72、levelQualities 包含 BAD/GOOD/UNCERTAIN、resourcesReclaimed=true、secretsReclaimed=true、brokerStarted=true、startupAdmitted=true、nonProductionOnly=true、退出 0。预期不是已执行结果；失败不继续后续采集，不放宽安全配置、不自动重试，保留脱敏阶段诊断。不重新构建镜像或重复漏洞、NTFS、挂载、SBOM 实机专项。
+
+### 2026-12-05 · A9-06d3 真实 MQTT 联调通过与 A9-06e 联合采集候选
+
+Windows 增量：先 `git pull --ff-only`，再执行 `pnpm run test:mqtt:docker:prepare && pnpm run test:gateway && pnpm run typecheck:gateway && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`。检查联合采集新增八项、prepare 十项及现有 Gateway 全部适用测试结果、Vite+ 零警告错误。无需重复已成功的 MQTT Docker 实机会话、SBOM、漏洞、NTFS、挂载专项。联合编排尚未接通，不直接运行候选主程序。

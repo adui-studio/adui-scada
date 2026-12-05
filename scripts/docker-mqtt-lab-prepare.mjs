@@ -87,7 +87,7 @@ function createEnvLease(files) {
  * 停止态准备端口；真实会话仅传入独立固定入口覆盖文件，仍不执行启动、构建或拉取。
  * @param {string} [overridePath] 独立真实会话的临时覆盖文件。
  */
-export function createMqttLabPreparation(run, checks, overridePath = undefined) {
+export function createMqttLabPreparation(run, checks, overridePath) {
   requireEvidence(
     overridePath === undefined ||
       (typeof overridePath === "string" &&

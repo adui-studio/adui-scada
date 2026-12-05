@@ -90,3 +90,7 @@
 对本机非生产、非分发实验审阅原 SPDX 清单：缺失项为自有实验镜像标识、tzdata 2026f-r0、mosquitto 2.1.4。自有镜像不是新的第三方软件包，仓库暂未选择项目许可证，不代替维护者选择。Alpine tzdata 公开包声明 Public-Domain；Mosquitto 上游项目公开声明 EPL-2.0 或 EDL-1.0（BSD-3-Clause），但未取得该固定版本完整随附许可文本。其余声明保留原样；GPL/LGPL/MPL 等对外分发义务、完整许可证文本和生产供应链审查留待独立发布准入。本机隔离实验不再因原清单的 NOASSERTION 字段本身重复取证。参考 [Alpine 软件包](https://pkgs.alpinelinux.org/packages?name=tzdata)、[Mosquitto 上游许可](https://github.com/eclipse-mosquitto/mosquitto/blob/master/LICENSE.txt)。此结论不改变生产发布门禁，不宣告完整分发合规。
 
 新增 `docker:mqtt:lab:run --confirm-mqtt-session`，仅 Windows 本机 Docker Desktop，单次明确调用且固定已接受的 Image ID、AMD64 清单；复用原会话核心、实际 NTFS 秘密租约、只读预检及独立随机项目资源准备/运行核验。原 Compose 文件及普通核查继续默认拒绝；新会话仅临时生成固定 Broker entrypoint JSON 覆盖，实际规范化模型除该固定入口外仍完全相等，创建前核对本地镜像 ID，创建后核对容器/网络/挂载/运行用户/资源预算/入口。停止态容器逐个复制三份固定非秘密配置并与本轮已审核仓库 Blob 的 SHA-256 对照，再次核验停止态；任何不一致禁止启动。按确切 ID 依次启动 Broker、固定 IPv4 监听就绪探针、真实 ACL 探针及退出移除、Publisher、Gateway；必须通过原 ACL 证据校验和十八批/72 个样本逐批外部校验；正常停止及精确回收本次资源和凭据，真实会话清理不使用强制移除。未改变镜像、Compose 原文件、依赖、锁文件、生产安全准入，不连接真实设备或开放设备写入。普通只读 admission 仍返回 ADMISSION_BLOCKED，不能用该核查或原 Compose 直接启动；仅此单次显式运行路径可在完成各项前置证据后启动。Ctrl+C 或宿主进程强制终止的实际回收尚未验收，残留需按现有精确资源规则处理，不自动接管或强制清理未知资源。
+
+### 2026-12-05 · A9-06d3 真实 MQTT 联调通过与 A9-06e 联合采集候选
+
+维护者在 5ba457db7978cb109353eb219369d4fe7ac18c17 上实际执行固定隔离会话，取得 SESSION_PASS、三份 Broker 配置证据、真实 ACL 通过、18 批/72 样本、三种液位质量、资源和凭据回收，退出 0。固定接受的 Broker Image ID 未变化，22 项非生产风险继续按原决策管理，不重复修复、扫描或审批。不将本机真实实验成功视为生产启动、对外分发、完整构建来源证明或现场准入。三协议联合装配候选尚未接通真实联合 Docker 编排，仍须独立验证该编排的隔离、ACL、退出及回收。

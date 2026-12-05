@@ -169,3 +169,9 @@ E-214 验收阻塞关闭；原失败的唯一根因仍未证实。经维护者�
 ## 2026-12-05 · 协议扩展候选
 
 依维护者提供的 Voltrus SCADA 对照扩展长期路线，详见 [工业协议接入路线](../GATEWAY_PROTOCOL_ROADMAP.md)。现有 A9-07 生产可信身份阶段编号和独立授权不变；先完成三协议闭环，再逐项评审 SDK、协议安全、模拟器和真实设备。TypeScript 共享 Host/Runner 与静态 Registry 继续复用，不新增空驱动、通用写入或动态插件。
+
+### 2026-12-05 · A9-06d3 真实 MQTT 联调通过与 A9-06e 联合采集候选
+
+A9-06e 首批新增 `multiprotocol-lab.ts`、`multiprotocol-lab-main.ts`，在同一个 GatewayAcquisitionHost 中固定并发 3 个来源（opcua、modbus、mqtt），复用现有只读 Adapter Registry、Tag 目录与共享 Runner。每来源独立会话、固定四个 Tag、18 批，OPC UA/Modbus 轮询间隔 1100ms、操作超时 7000ms，MQTT 推送等待、操作超时 4000ms，取消宽限 500ms，重试次数 0。逐批核验会话前缀/UUID、连续序列、首批快照、Tag 顺序与类型、质量、OPC UA 单调源时间、Modbus 空源时间和数值范围、MQTT 原六步证据。每来源最多保留 18 条、单条最多 4096 字节，全部来源完成并正常关闭后才按来源输出 54 批及三个兼容旧格式的来源汇总，再输出 MULTIPROTOCOL 联合汇总。目标为 54 批、216 个样本、12 个唯一 Tag，三个来源均覆盖三种液位质量，禁止部分成功冒充整体成功。失败保留各来源汇总，未确认资源时隔离进程退出。新增 Linux 容器入口候选固定参数、MQTT 秘密文件及 Docker profile；未接通真实联合启动命令、镜像或 Compose，不改变依赖、锁文件、设备写入或生产准入。下一批再设计受控联合网络、镜像构建、ACL 复用、外部逐批证据复核及联合回收。
+
+协作 Linux Node 22.16.0 使用实际固定仓库 Host、Runner、Core、Tag 目录、MQTT 证据模块执行 `node --experimental-strip-types --test apps/gateway/test/multiprotocol-lab.cases.mjs`，中断后复跑 8/8、零失败、取消、跳过（413.654026ms），两个 TS 文件与一个 MJS 测试语法检查通过。六项证据/装配回归及两项实际共享 Host 回归均使用驱动替身，不访问真实 SDK、Broker 或网络；后两项覆盖三来源并发连接及单来源故障不阻断其他来源。测试核验 54 批、216 个样本、57 条来源记录及错误场景。最终三份新增文件 Git Blob 与实际测试字节一致：装配 65e3c6a144c1bf7369bcfe59e64454f38d56b8a5、入口 6e75aa64afcddfeb5b83df37d6f76fa27705cc5c、测试 8220f37c867e5694f5fd55237097b917c011a5cf。新测试纳入 test:gateway 与共享配置精确断言。协作环境没有固定 pnpm/Vite+/完整 SDK/Docker，未执行正式类型检查、完整 Gateway 回归、Windows 零警告门禁或真实联合实验；prepare 单行修改后专项待复验。

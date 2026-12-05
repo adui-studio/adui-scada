@@ -2073,3 +2073,10 @@
 - **验证**：协作 Node 22.16.0 实际四份候选 MJS node --check 通过，准备及停止态测试合计 18/18（111.139451ms），最终 Git Blob 与实测字节一致，详见 VALIDATION。Windows 最新正式质量检查及真实 Docker 回收待复验；E-222 不关闭，不启动 Broker、不合并。
 
 > **2026-12-05 · E-222 Windows 复验关闭**：维护者在 d9f0ca10 格式化工作区实测准备 10/10（91.5607ms）、停止态入口 8/8（75.7775ms）、Vite+ 699 格式文件/517 受检零警告错误、中文 551、文档 109 份及 Git 差异通过；纯格式提交 cdaae5c471b6421433b4a11adf9d9e0f61aa2f56 已推送，远端核对一致。该提交真实实验前具名容器、网络、卷均零残留，停止态运行输出 STOPPED_PREPARATION_PASS、四服务、brokerStarted=false、startupAdmitted=false、resourcesReclaimed=true、placeholdersReclaimed=true，退出码 0。关闭 E-222 的真实停止态回收阻塞，原失败的唯一根因仍未知；不将该证据视为 Windows NTFS 权限、实际容器文件读取、MQTT ACL 或启动准入通过。
+
+### E-223 · MQTT 准备可选参数重复赋值触发 Vite+ 警告（PR #272，待 Windows 复验）
+
+- **现象**：维护者在 45d7318b 上六组专项 64/64 通过；Vite+ 530 个受检文件零错误，但 `scripts/docker-mqtt-lab-prepare.mjs` 第 90 行有 typescript(no-useless-default-assignment) 一条警告，格式提交 5ba457db 已推送。实机 MQTT SESSION_PASS 退出 0 不代表零警告。
+- **原因与最小修复**：可选 JSDoc 参数 overridePath 本已允许 undefined，重复默认赋值无效；与 E-149、E-158 同类。只删除 `= undefined`，保留可选 JSDoc、所有调用及运行分支。不改安全门禁、不关闭规则。
+- **防复发**：编写或修改 JavaScript 可选参数时以现有 JSDoc 与签名为准，禁止添加冗余 undefined 默认值；Vite+ 输出须核对警告数而非仅退出码。
+- **验证状态**：本轮候选修复待维护者运行 prepare 10 项回归和 Windows Vite+ 零警告复验。真实 MQTT 会话验收已通过，不要求仅为此单行等价修改重复启动。

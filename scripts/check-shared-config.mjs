@@ -84,6 +84,7 @@ assert.equal(
     "apps/gateway/test/scheduled-gateway.cases.mjs",
     "apps/gateway/test/acquisition-runner.cases.mjs",
     "apps/gateway/test/acquisition-host.cases.mjs",
+    "apps/gateway/test/multiprotocol-lab.cases.mjs",
     "apps/gateway/test/adapter-registry.cases.mjs",
     "apps/gateway/test/modbus-driver.cases.mjs",
     "apps/server/test/gateway-lab-receiver.cases.mjs",

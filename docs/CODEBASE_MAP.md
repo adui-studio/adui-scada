@@ -2516,3 +2516,10 @@ A9-06b1 已由维护者 Windows 复验关闭：模拟帧 4/4、发布生命周�
 - `scripts/docker-mqtt-lab-live.mjs`：固定镜像单次真实实验装配、三个配置文件 SHA-256 核验、ACL 后采集及精确回收。
 - `scripts/docker-mqtt-lab-live.cases.mjs`：五项 Node 装配替身测试，纳入 ready；`docker:mqtt:lab:run` 独立执行。
 - 原 admission、preflight、prepare、runtime 复用固定镜像与受控入口，普通停止态仍拒绝启动。
+
+### 2026-12-05 · A9-06d3 真实 MQTT 联调通过与 A9-06e 联合采集候选
+
+- `apps/gateway/src/multiprotocol-lab.ts`：固定三来源装配、独立有界采集证据与联合汇总。
+- `apps/gateway/src/multiprotocol-lab-main.ts`：后续受控 Linux Docker 联合实验入口候选，复用 Registry/Host；尚未接通联合 Docker 编排。
+- `apps/gateway/test/multiprotocol-lab.cases.mjs`：8 项替身与实际共享 Host 回归，纳入 `test:gateway` 及共享配置检查。
+- `scripts/docker-mqtt-lab-prepare.mjs`：E-223 删除可选参数冗余默认值，行为不变。
