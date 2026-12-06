@@ -24,10 +24,21 @@ async function writeRecord(line: string): Promise<void> {
   }
 }
 
+const confirmation = process.argv[2];
+const faultSource =
+  confirmation === "--confirm-multiprotocol-fault-opcua"
+    ? "opcua"
+    : confirmation === "--confirm-multiprotocol-fault-modbus"
+      ? "modbus"
+      : confirmation === "--confirm-multiprotocol-fault-mqtt"
+        ? "mqtt"
+        : undefined;
+
 let host: GatewayAcquisitionHost | null = null;
 let interrupted = false;
 const stop = (): void => {
   interrupted = true;
+  if (faultSource !== undefined) process.exitCode = 2;
   host?.stop();
 };
 process.once("SIGINT", stop);
@@ -38,7 +49,7 @@ try {
   if (
     process.platform !== "linux" ||
     process.argv.length !== 3 ||
-    process.argv[2] !== "--confirm-multiprotocol-lab"
+    (confirmation !== "--confirm-multiprotocol-lab" && faultSource === undefined)
   ) {
     throw new Error("三协议实验 Gateway 仅接受固定 Linux 实验入口");
   }
@@ -58,21 +69,34 @@ try {
   host = new GatewayAcquisitionHost(lab.sources, 3);
   if (interrupted) host.stop();
   const results = await host.run();
-  const { records, verification } = lab.finish(results, interrupted);
+  const { records, verification, faultRecords } = lab.finish(results, interrupted, faultSource);
   if (verification.quarantined) {
     process.stderr.write("三协议实验存在未确认资源，隔离进程将退出。\n");
-    process.exit(1);
+    process.exit(faultSource === undefined ? 1 : 2);
   }
-  for (const line of records) await writeRecord(line);
-  // 输出期间的取消也不得报告成功。
-  if (interrupted) throw new Error("三协议实验输出已取消");
-  await writeRecord(
-    JSON.stringify({ mode: "SIMULATION", transport: "MULTIPROTOCOL", verification }),
-  );
-  if (verification.status !== "PASS" || interrupted) process.exitCode = 1;
+  if (faultSource !== undefined) {
+    // 仅经完整独立故障契约验证后输出；退出 1 表示采集失败，退出 2 表示专项异常。
+    if (faultRecords.length !== 39 || interrupted) {
+      throw new Error("三协议连接故障未取得完整独立证据");
+    }
+    for (const line of faultRecords) {
+      if (interrupted) throw new Error("三协议实验输出已取消");
+      await writeRecord(line);
+    }
+    if (interrupted) throw new Error("三协议实验输出已取消");
+    process.exitCode = 1;
+  } else {
+    for (const line of records) await writeRecord(line);
+    // 输出期间的取消也不得报告成功。
+    if (interrupted) throw new Error("三协议实验输出已取消");
+    await writeRecord(
+      JSON.stringify({ mode: "SIMULATION", transport: "MULTIPROTOCOL", verification }),
+    );
+    if (verification.status !== "PASS" || interrupted) process.exitCode = 1;
+  }
 } catch {
   process.stderr.write("三协议实验 Gateway 未通过。\n");
-  process.exitCode = 1;
+  process.exitCode = faultSource === undefined ? 1 : 2;
 } finally {
   process.off("SIGINT", stop);
   process.off("SIGTERM", stop);

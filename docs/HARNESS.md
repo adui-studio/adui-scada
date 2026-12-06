@@ -6630,3 +6630,13 @@ Windows 增量：同步后执行 `pnpm run test:multiprotocol:docker:preflight &
 原 Gateway 联合装配定向扩展至 12 项，联合外部证据扩展至 16 项，继续纳入原质量链。此批仅定向检查，不重新执行正常 Docker 会话或启动故障实验。
 
 Windows 增量：同步后执行 `pnpm run build:core && node --test apps/gateway/test/multiprotocol-lab.cases.mjs && pnpm run test:multiprotocol:docker:evidence && pnpm run typecheck:gateway && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`，预期 12/12、16/16、零警告错误。此批不重复构建镜像或实际正常采集，不执行故障注入；下批接入实际故障会话时将按最新镜像重新构建并进行联合故障实验。PR #272 保持 Draft，Assignee adui-dev，不合并。
+
+## 2026-12-07 · A9-06e3c1 验收关闭与 A9-06e3c2 连接故障会话候选
+
+维护者 Windows 从 f05fd92e 快进至 622df4e0：Gateway 联合装配 12/12（291.1659ms）、外部证据 16/16（224.5747ms），累计 28/28，零失败、取消、跳过。Core 构建、Gateway 类型、中文 577 文件、Vite+ 725 个格式文件及 542 个受检文件零警告错误、109 份 Markdown、Git 差异通过。七文件格式提交 b9a8a020b95ef10c186dad374e6d372ac743413f 已推送并核实。A9-06e3c1 按增量证据关闭，不代表真实故障注入已通过。
+
+协作环境 Linux Node 22.16.0 无法解析 github.com，不能克隆完整仓库，无 Docker/Vite+。实际还原并核实候选 Shell Git Blob a3661ecc701fa7783d9a6e45c0fdcdb52019e2ee、TypeScript 入口 Git Blob 24df4177bc006b2faec84444d0ec64cb8666055f；`/bin/sh -n`、`node --experimental-strip-types --check` 均通过。Shell 使用模拟 Node 入口，实际验证四个固定参数及三种非法参数、fd 3 日志隔离和退出码 7/7（302.679132ms）；实际候选 TypeScript 入口使用 Host、Lab、Registry、目录及秘密文件读取替身，验证正常 58 行退出 0、三种预期故障各 39 行退出 1、证据不足/隔离/取消退出 2，7/7（1401.31199ms）。E-226 配置断言片段旧缺陷复现与新门禁 4/4（57.688775ms）。局部合计 18/18、零失败、取消、跳过。未运行真实协议、真实凭据、完整仓库生命周期、正式类型检查或 Vite+；新增四项仓库生命周期测试（预计 30 项，涵盖配置漂移、活动网络成员残留等）仍待 Windows 验收。
+
+Windows 增量：同步后执行 `pnpm run build:core && pnpm run test:multiprotocol:docker:preflight && pnpm run test:multiprotocol:docker:stopped && pnpm run test:multiprotocol:docker:evidence && pnpm run typecheck:gateway && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`。预期 11/11、30/30、16/16，零警告零错误。仅重新构建联合 Gateway：`docker build --platform linux/amd64 --file deploy/docker/Dockerfile.mqtt-lab --target multiprotocol-gateway --tag adui-scada-multiprotocol-lab/gateway:local .`；确认固定本机 Docker Desktop Linux 上下文和无残留后，分别显式执行 `pnpm run docker:multiprotocol:lab:fault --confirm-multiprotocol-fault-opcua`、`pnpm run docker:multiprotocol:lab:fault --confirm-multiprotocol-fault-modbus`、`pnpm run docker:multiprotocol:lab:fault --confirm-multiprotocol-fault-mqtt`；每次退出 0 且独立 ACL/故障动作/39 行/36/144/8/2/预期 Gateway 退出 1/回收均确认才继续下次。任何失败保留固定脱敏诊断并停止，不自动重试或强制清理。PR #272 保持 Draft、Assignee adui-dev，不合并。
+
+现有 ready 只执行替身，真实故障入口独立显式确认，不进入 ready。

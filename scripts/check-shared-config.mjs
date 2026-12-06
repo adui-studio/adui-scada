@@ -388,6 +388,15 @@ assert.ok(
   "实际三协议联合采集必须显式执行",
 );
 assert.equal(
+  scripts["docker:multiprotocol:lab:fault"],
+  "node scripts/docker-multiprotocol-lab-fault.mjs",
+  "三协议连接故障实际验收入口不正确",
+);
+assert.ok(
+  !scripts.ready?.includes("docker:multiprotocol:lab:fault"),
+  "真实三协议连接故障验收必须独立显式执行",
+);
+assert.equal(
   scripts["docker:mqtt:lab:stopped"],
   "node scripts/docker-mqtt-lab-stopped.mjs",
   "MQTT Docker 停止态实际验收入口不正确",

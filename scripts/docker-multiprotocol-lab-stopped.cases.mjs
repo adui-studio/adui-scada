@@ -5,6 +5,8 @@ import { test } from "node:test";
 import {
   assertMultiprotocolAclConfirmation,
   assertMultiprotocolAcquisitionConfirmation,
+  assertMultiprotocolConnectionFaultConfirmation,
+  runMultiprotocolConnectionFaultCheck,
   runMultiprotocolAcquisitionCheck,
   validateMultiprotocolAcquisitionConfig,
   assertMultiprotocolStoppedConfirmation,
@@ -16,6 +18,7 @@ import {
 import { validateMultiprotocolPreflightConfig } from "./docker-multiprotocol-lab-preflight.mjs";
 import {
   createMultiprotocolEvidenceRecords,
+  createMultiprotocolFaultEvidenceRecords,
   serializeMultiprotocolEvidence,
 } from "./docker-multiprotocol-evidence-fixture.mjs";
 
@@ -247,7 +250,23 @@ function fixture(options = {}) {
   const envPaths = [];
   const evidencePaths = [];
   const expectedImages = options.acl ? admittedImages : images;
-  const expectedOverride = options.session ? sessionOverride : aclOverride;
+  const expectedOverride = options.faultSource
+    ? {
+        services: {
+          ...sessionOverride.services,
+          gateway: {
+            entrypoint: aclEntry,
+            command: [
+              "/bin/sh",
+              "apps/gateway/src/multiprotocol-lab-entry.sh",
+              "--confirm-multiprotocol-fault-" + options.faultSource,
+            ],
+          },
+        },
+      }
+    : options.session
+      ? sessionOverride
+      : aclOverride;
   let leaseReleased = 0;
   let name;
   const networkIds = Object.fromEntries(
@@ -383,7 +402,11 @@ function fixture(options = {}) {
     if (action === "inspect") {
       if (kind === "image") {
         const role = Object.keys(expectedImages).find((key) => expectedImages[key] === id);
-        const override = options.acl ? expectedOverride.services[role] : undefined;
+        const override = options.acl
+          ? role === "gateway" && options.session
+            ? sessionOverride.services.gateway
+            : expectedOverride.services[role]
+          : undefined;
         return success(
           JSON.stringify([
             {
@@ -522,19 +545,25 @@ function fixture(options = {}) {
           Running: false,
           OOMKilled: false,
           ExitCode:
-            target === brokerContainerId
-              ? (options.brokerExitCode ?? 0)
-              : target === publisherContainerId
-                ? (options.publisherExitCode ?? 0)
-                : 0,
+            target === gatewayContainerId
+              ? (options.gatewayExitCode ?? (options.faultSource ? 1 : 0))
+              : target === brokerContainerId
+                ? (options.brokerExitCode ?? 0)
+                : target === publisherContainerId
+                  ? (options.publisherExitCode ?? 0)
+                  : options.failedFaultStop === target
+                    ? 137
+                    : 0,
         };
-        for (const network of networkObjects.values()) delete network.Containers[target];
+        for (const network of networkObjects.values()) {
+          if (options.staleFaultMember !== target) delete network.Containers[target];
+        }
         if (target === brokerContainerId && options.brokerGone) containers.delete(target);
         return success(
           action === "wait"
             ? options.exitMismatch || (target === gatewayContainerId && options.gatewayExitMismatch)
-              ? "1\n"
-              : "0\n"
+              ? (value.State.ExitCode === 0 ? "1\n" : "0\n")
+              : value.State.ExitCode.toString() + "\n"
             : "",
         );
       }
@@ -542,7 +571,9 @@ function fixture(options = {}) {
         if (options.session && id === gatewayContainerId) {
           assert.equal(containers.get(id).State.Status, "exited");
           if (options.gatewayLogsFailed) return { status: 1, stdout: "测试秘密内容" };
-          const records = createMultiprotocolEvidenceRecords();
+          const records = options.faultSource && !options.normalLog
+            ? createMultiprotocolFaultEvidenceRecords(options.faultLogSource ?? options.faultSource)
+            : createMultiprotocolEvidenceRecords();
           if (options.invalidJoint) records.pop();
           return success((options.extraGatewayLog ?? "") + serializeMultiprotocolEvidence(records));
         }
@@ -561,6 +592,9 @@ function fixture(options = {}) {
     assert.equal(args.length, 3);
     if (options.failRemove === id) return { status: 1, stdout: "不应输出的回收异常" };
     assert.ok(store.delete(id));
+    if (kind === "container" && options.staleFaultMember === id) {
+      for (const network of networkObjects.values()) delete network.Containers[id];
+    }
     return success();
   };
   const deps = {
@@ -1107,4 +1141,99 @@ void test("联合采集拒绝 Gateway TTY 合并日志通道且禁止旧镜像�
   assert.throws(() => runMultiprotocolAcquisitionCheck(f.run, f.deps), /停止态隔离核验/u);
   assert.ok(!f.calls.some((args) => args.includes("start")));
   assertReclaimed(f);
+});
+
+void test("连接故障入口仅接受三个固定 Windows 显式确认", () => {
+  for (const source of ["opcua", "modbus", "mqtt"]) {
+    assert.equal(
+      assertMultiprotocolConnectionFaultConfirmation(["--confirm-multiprotocol-fault-" + source], "win32"),
+      source,
+    );
+  }
+  for (const args of [[], ["--confirm-multiprotocol-session"], ["--confirm-multiprotocol-fault-unknown"], ["--confirm-multiprotocol-fault-opcua", "extra"]]) {
+    assert.throws(() => assertMultiprotocolConnectionFaultConfirmation(args, "win32"), /显式确认/u);
+  }
+  assert.throws(() => assertMultiprotocolConnectionFaultConfirmation(["--confirm-multiprotocol-fault-mqtt"], "linux"), /显式确认/u);
+  const f = fixture({ acl: true, session: true });
+  assert.throws(() => runMultiprotocolConnectionFaultCheck(f.run, f.deps, "unknown"), /固定来源/u);
+  assert.equal(f.calls.length, 0);
+  const drift = fixture({
+    acl: true,
+    session: true,
+    faultSource: "opcua",
+    config: (model) => {
+      model.services.gateway.command = sessionOverride.services.gateway.command;
+    },
+  });
+  assert.throws(
+    () => runMultiprotocolConnectionFaultCheck(drift.run, drift.deps, "opcua"),
+    /规范化配置/u,
+  );
+  assert.ok(!drift.calls.some((args) => args.includes("create")));
+  assertReclaimed(drift);
+});
+
+void test("连接故障逐个停止已就绪的固定角色，再启动 Gateway 并独立核验两健康来源", () => {
+  const targets = [
+    { source: "opcua", id: opcuaContainerId, role: "opcua-simulator" },
+    { source: "modbus", id: modbusContainerId, role: "modbus-simulator" },
+    { source: "mqtt", id: brokerContainerId, role: "mqtt-broker" },
+  ];
+  for (const { source, id, role } of targets) {
+    const f = fixture({ acl: true, session: true, faultSource: source });
+    const result = runMultiprotocolConnectionFaultCheck(f.run, f.deps, source);
+    assert.equal(result.status, "MULTIPROTOCOL_CONNECT_FAULT_PASS");
+    assert.equal(result.gatewayExitCode, 1);
+    assert.equal(result.aclVerified, true);
+    assert.equal(result.probeRemoved, true);
+    assert.equal(result.runningGatewayForwardingVerified, true);
+    assert.equal(result.runningNetworkMembershipVerified, true);
+    assert.deepEqual(result.faultAction, { sourceId: source, role, action: "STOP_BEFORE_GATEWAY", exitCode: 0 });
+    assert.equal(result.faultEvidence.status, "FAILED");
+    assert.equal(result.faultEvidence.faultSourceId, source);
+    assert.equal(result.faultEvidence.readCount, 36);
+    assert.equal(result.faultEvidence.sampleCount, 144);
+    assert.equal(result.faultEvidence.tagCount, 8);
+    assert.equal(result.faultEvidence.sessionCount, 2);
+    assert.equal(Object.hasOwn(result, "acquisitionEvidence"), false);
+    const stopped = f.calls.findIndex((args) => args[1] === "stop" && args.at(-1) === id);
+    const started = f.calls.findIndex((args) => args[1] === "start" && args[2] === id);
+    const gatewayStarted = f.calls.findIndex((args) => args[1] === "start" && args[2] === gatewayContainerId);
+    const probeRemoved = f.calls.findIndex((args) => args[1] === "rm" && args[2] === probeContainerId);
+    assert.ok(started >= 0 && probeRemoved >= 0 && stopped > started && stopped > probeRemoved && gatewayStarted > stopped);
+    assert.equal(f.calls.filter((args) => args[1] === "stop" && args.at(-1) === id).length, 1);
+    assert.equal(result.mqttPublisherStarted, source !== "mqtt");
+    assert.equal(result.simulatorExitCodes.mqttPublisher, source === "mqtt" ? null : 0);
+    assert.equal(f.calls.some((args) => args[1] === "start" && args[2] === publisherContainerId), source !== "mqtt");
+    assertReclaimed(f);
+  }
+});
+
+void test("连接故障拒绝 ACL 失败、故障角色异常退出和活动网络成员残留，不启动 Gateway", () => {
+  for (const options of [
+    { aclSummary: { unauthorizedDeliveries: 1 } },
+    { failedFaultStop: opcuaContainerId },
+    { staleFaultMember: opcuaContainerId },
+    { simulatorNotReady: opcuaContainerId },
+  ]) {
+    const f = fixture({ acl: true, session: true, faultSource: "opcua", ...options });
+    assert.throws(() => runMultiprotocolConnectionFaultCheck(f.run, f.deps, "opcua"), /三协议连接故障/u);
+    assert.ok(!f.calls.some((args) => args[1] === "start" && args[2] === gatewayContainerId));
+    assertReclaimed(f);
+  }
+});
+
+void test("连接故障拒绝 Gateway 成功或异常退出、正常日志及错源故障日志", () => {
+  for (const options of [
+    { gatewayExitCode: 0 },
+    { gatewayExitCode: 2 },
+    { gatewayExitMismatch: true },
+    { normalLog: true },
+    { faultLogSource: "mqtt" },
+    { invalidJoint: true },
+  ]) {
+    const f = fixture({ acl: true, session: true, faultSource: "modbus", ...options });
+    assert.throws(() => runMultiprotocolConnectionFaultCheck(f.run, f.deps, "modbus"), /联合 Gateway 预期故障退出|联合采集日志复核/u);
+    assertReclaimed(f);
+  }
 });

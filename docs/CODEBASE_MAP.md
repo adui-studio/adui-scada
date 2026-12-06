@@ -2563,3 +2563,13 @@ A9-06b1 已由维护者 Windows 复验关闭：模拟帧 4/4、发布生命周�
 - `apps/gateway/src/multiprotocol-lab.ts`：正常 58 行输出保持，新增内部预期连接故障来源和独立 39 行故障记录。
 - `scripts/docker-multiprotocol-evidence.mjs`：共用健康来源逐批校验及独立连接故障契约复核。
 - `apps/gateway/test/multiprotocol-lab.cases.mjs` 与 `scripts/docker-multiprotocol-evidence.cases.mjs`：候选累计 12 项、16 项；原测试命令不变，未开放故障实机入口。
+
+## 2026-12-07 · A9-06e3c1 验收关闭与 A9-06e3c2 连接故障会话候选
+
+维护者 Windows 从 f05fd92e 快进至 622df4e0：Gateway 联合装配 12/12（291.1659ms）、外部证据 16/16（224.5747ms），累计 28/28，零失败、取消、跳过。Core 构建、Gateway 类型、中文 577 文件、Vite+ 725 个格式文件及 542 个受检文件零警告错误、109 份 Markdown、Git 差异通过。七文件格式提交 b9a8a020b95ef10c186dad374e6d372ac743413f 已推送并核实。A9-06e3c1 按增量证据关闭，不代表真实故障注入已通过。
+
+- `scripts/docker-multiprotocol-lab-fault.mjs`：独立固定故障入口。
+- `scripts/docker-multiprotocol-lab-stopped.mjs`：同会话 ACL、指定角色停止与退出、独立故障证据及精确回收。
+- `apps/gateway/src/multiprotocol-lab-entry.sh`、`multiprotocol-lab-main.ts`：固定四种确认参数、故障 fd 3 输出和退出语义。
+- 联合预检及生命周期 `.cases.mjs`：静态入口更新与四项候选回归；证据测试夹具复用。
+- `scripts/check-shared-config.mjs`：独立故障实际入口与 ready 隔离门禁。

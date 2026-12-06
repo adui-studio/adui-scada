@@ -463,10 +463,15 @@ void test("联合 Gateway 固定启动脚本独占证据通道并保持进程退
     new URL("../apps/gateway/src/multiprotocol-lab-main.ts", import.meta.url),
     "utf8",
   );
-  assert.match(launcher, /if \[ "\$#" -ne 1 \] \|\| \[ "\$1" != "--confirm-multiprotocol-lab" \]/u);
+  assert.match(launcher, /if \[ "\$#" -ne 1 \]/u);
+  assert.ok(
+    launcher.includes(
+      "--confirm-multiprotocol-lab|--confirm-multiprotocol-fault-opcua|--confirm-multiprotocol-fault-modbus|--confirm-multiprotocol-fault-mqtt) ;;",
+    ),
+  );
   assert.ok(
     launcher.endsWith(
-      "exec node apps/gateway/src/multiprotocol-lab-main.ts --confirm-multiprotocol-lab 3>&1 1>&2\n",
+      'exec node apps/gateway/src/multiprotocol-lab-main.ts "$1" 3>&1 1>&2\n',
     ),
   );
   assert.match(main, /write\(3, bytes, offset, bytes\.length - offset, null,/u);

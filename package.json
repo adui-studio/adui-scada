@@ -216,6 +216,7 @@
     "docker:multiprotocol:lab:stopped": "node scripts/docker-multiprotocol-lab-stopped.mjs",
     "docker:multiprotocol:lab:acl": "node scripts/docker-multiprotocol-lab-acl.mjs",
     "docker:multiprotocol:lab:run": "node scripts/docker-multiprotocol-lab-run.mjs",
+    "docker:multiprotocol:lab:fault": "node scripts/docker-multiprotocol-lab-fault.mjs",
     "docker:mqtt:lab:ntfs": "node scripts/docker-mqtt-lab-ntfs.mjs",
     "docker:mqtt:lab:stopped": "node scripts/docker-mqtt-lab-stopped.mjs",
     "docker:mqtt:lab:preflight": "node scripts/docker-mqtt-lab-preflight.mjs",

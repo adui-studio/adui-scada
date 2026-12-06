@@ -11,6 +11,7 @@ import { validateMqttAclEvidence } from "./docker-mqtt-evidence.mjs";
 import {
   formatMultiprotocolEvidenceFailure,
   validateMultiprotocolGatewayEvidence,
+  validateMultiprotocolFaultEvidence,
 } from "./docker-multiprotocol-evidence.mjs";
 import {
   assertMqttLiveImage,
@@ -67,6 +68,36 @@ const ACQUISITION_OVERRIDE = {
     },
   },
 };
+function faultRoleForSource(source) {
+  switch (source) {
+    case "opcua":
+      return "opcua-simulator";
+    case "modbus":
+      return "modbus-simulator";
+    case "mqtt":
+      return "mqtt-broker";
+    default:
+      throw new StoppedError("三协议连接故障必须指定固定来源");
+  }
+}
+
+function createFaultOverride(source) {
+  faultRoleForSource(source);
+  return {
+    services: {
+      ...ACQUISITION_OVERRIDE.services,
+      gateway: {
+        entrypoint: ACL_ENTRY,
+        command: [
+          "/bin/sh",
+          "apps/gateway/src/multiprotocol-lab-entry.sh",
+          "--confirm-multiprotocol-fault-" + source,
+        ],
+      },
+    },
+  };
+}
+
 const SIMULATOR_PORTS = { "opcua-simulator": "12E8", "modbus-simulator": "05DE" };
 // 只查询本容器监听表，不连接设备或网络目标；端口来自固定角色白名单。
 const LISTEN_SCRIPT =
@@ -132,6 +163,24 @@ export function assertMultiprotocolAcquisitionConfirmation(args, platform = proc
     platform === "win32" && equal(args, ["--confirm-multiprotocol-session"]),
     "联合采集仅允许 Windows 本机显式确认",
   );
+}
+
+/** 独立故障入口只接受 Windows 及三个固定确认参数之一。 */
+export function assertMultiprotocolConnectionFaultConfirmation(args, platform = process.platform) {
+  requireEvidence(
+    platform === "win32" && args.length === 1,
+    "连接故障仅允许 Windows 本机显式确认",
+  );
+  switch (args[0]) {
+    case "--confirm-multiprotocol-fault-opcua":
+      return "opcua";
+    case "--confirm-multiprotocol-fault-modbus":
+      return "modbus";
+    case "--confirm-multiprotocol-fault-mqtt":
+      return "mqtt";
+    default:
+      throw new StoppedError("三协议连接故障必须指定固定显式确认");
+  }
 }
 
 /** 只允许固定 Broker 和 ACL 探针入口；其余配置仍由原拒绝态校验器完整核验。 */
@@ -268,7 +317,12 @@ function verifyContainer(role, value, image, project, networkIds, files, allowed
       equal(c.Env, image.Config?.Env) &&
       (!entry ||
         (equal(image.Config?.Entrypoint, entry.entrypoint) &&
-          (entry.command ? equal(image.Config?.Cmd, entry.command) : empty(image.Config?.Cmd)))),
+          (entry.command
+            ? equal(
+                image.Config?.Cmd,
+                gateway ? ACQUISITION_OVERRIDE.services.gateway.command : entry.command,
+              )
+            : empty(image.Config?.Cmd)))),
     "入口、用户、TTY 或环境不一致",
   );
   requireEvidence(
@@ -350,17 +404,23 @@ function verifyContainer(role, value, image, project, networkIds, files, allowed
 
 /** 原停止态入口保持拒绝态；不能通过其参数启用 ACL 启动。 */
 export function runMultiprotocolStoppedCheck(run, deps) {
-  return runMultiprotocolLabCheck(run, deps, "stopped");
+  return runMultiprotocolLabCheck(run, deps, "stopped", null);
 }
 
 /** 独立 ACL 单次会话仅允许固定两角色，采集角色保持拒绝入口。 */
 export function runMultiprotocolAclCheck(run, deps) {
-  return runMultiprotocolLabCheck(run, deps, "acl");
+  return runMultiprotocolLabCheck(run, deps, "acl", null);
 }
 
 /** 同一会话先完成真实 ACL，之后才允许四个采集角色启动。 */
 export function runMultiprotocolAcquisitionCheck(run, deps) {
-  return runMultiprotocolLabCheck(run, deps, "acquisition");
+  return runMultiprotocolLabCheck(run, deps, "acquisition", null);
+}
+
+/** 固定故障来源独立执行；普通采集入口不能选择故障模式。 */
+export function runMultiprotocolConnectionFaultCheck(run, deps, source) {
+  faultRoleForSource(source);
+  return runMultiprotocolLabCheck(run, deps, "fault", source);
 }
 
 /** 仅返回由本模块生成的固定阶段诊断，拒绝第三方原始错误。 */
@@ -368,10 +428,18 @@ export function formatMultiprotocolAclFailure(error) {
   return (error instanceof StoppedError ? error.message : "三协议联合 ACL 未完成。") + "\n";
 }
 
-function runMultiprotocolLabCheck(run, deps, mode) {
+function runMultiprotocolLabCheck(run, deps, mode, faultSource) {
   const acl = mode !== "stopped";
-  const acquisition = mode === "acquisition";
-  const override = acquisition ? ACQUISITION_OVERRIDE : acl ? ACL_OVERRIDE : undefined;
+  const faultMode = mode === "fault";
+  const acquisition = mode === "acquisition" || faultMode;
+  const faultRole = faultMode ? faultRoleForSource(faultSource) : undefined;
+  const override = faultMode
+    ? createFaultOverride(faultSource)
+    : acquisition
+      ? ACQUISITION_OVERRIDE
+      : acl
+        ? ACL_OVERRIDE
+        : undefined;
   const project = PROJECT + "-" + randomBytes(16).toString("hex");
   const label = "label=com.docker.compose.project=" + project;
   const containers = new Map();
@@ -383,6 +451,7 @@ function runMultiprotocolLabCheck(run, deps, mode) {
   let evidenceLease;
   let aclEvidence;
   let acquisitionEvidence;
+  let faultAction;
   let files;
   let attempted = false;
   let stage = acl ? "风险准入" : "只读预检";
@@ -502,24 +571,24 @@ function runMultiprotocolLabCheck(run, deps, mode) {
       "multiprotocol",
     ];
     stage = "规范化配置";
-    const validateConfig = acquisition
-      ? validateMultiprotocolAcquisitionConfig
-      : acl
-        ? validateMultiprotocolAclConfig
-        : validateMultiprotocolStoppedConfig;
-    validateConfig(
-      checked([
-        ...compose,
-        "config",
-        "--format",
-        "json",
-        "--no-path-resolution",
-        "--no-env-resolution",
-      ]),
-      project,
-      files,
-      deps.validateFixed,
-    );
+    const normalized = checked([
+      ...compose,
+      "config",
+      "--format",
+      "json",
+      "--no-path-resolution",
+      "--no-env-resolution",
+    ]);
+    if (faultMode) {
+      validateAdmittedConfig(normalized, project, files, deps.validateFixed, override);
+    } else {
+      const validateConfig = acquisition
+        ? validateMultiprotocolAcquisitionConfig
+        : acl
+          ? validateMultiprotocolAclConfig
+          : validateMultiprotocolStoppedConfig;
+      validateConfig(normalized, project, files, deps.validateFixed);
+    }
     stage = "创建前残留";
     assertEmpty(PROJECT);
     stage = "停止态创建";
@@ -587,6 +656,9 @@ function runMultiprotocolLabCheck(run, deps, mode) {
               states[role] ?? ["created"],
               override,
             );
+            if (faultAction && role === faultRole) {
+              requireEvidence(value.State.ExitCode === 0, "故障角色退出码变化");
+            }
             if (value.State.Running) running.push(role);
           }
           for (const [name, id] of networkIds) {
@@ -595,6 +667,12 @@ function runMultiprotocolLabCheck(run, deps, mode) {
               .filter(([role]) => ROLES[role].networks.includes(name))
               .map(([, ids]) => ids[0]);
             const actualMembers = Object.keys(value.Containers ?? {});
+            if (faultAction && faultRole !== undefined) {
+              requireEvidence(
+                !actualMembers.includes(containers.get(faultRole)[0]),
+                "故障角色仍具有活动网络成员身份",
+              );
+            }
             requireEvidence(
               ownedNetwork(value, name) &&
                 value.Driver === "bridge" &&
@@ -659,6 +737,35 @@ function runMultiprotocolLabCheck(run, deps, mode) {
           const states = { ...brokerOnly };
           if (acquisition) {
             for (const role of ACQUISITION_ROLES) {
+              // MQTT Broker 故障场景保持发布端未启动，禁止将发布端异常当作连接故障。
+              if (faultSource === "mqtt" && role === "mqtt-publisher") continue;
+              if (role === "gateway" && faultRole !== undefined) {
+                stage = "连接故障动作：" + faultRole;
+                verifySnapshot(states);
+                const faultId = containers.get(faultRole)[0];
+                requireEvidence(
+                  started.has(faultRole) && states[faultRole]?.includes("running"),
+                  "故障角色尚未完成启动与就绪",
+                );
+                checked(["container", "stop", "--time", "10", faultId]);
+                states[faultRole] = ["exited"];
+                const stopped = inspect("container", faultId);
+                requireEvidence(
+                  ownedContainer(stopped, faultRole) &&
+                    stopped.State?.Status === "exited" &&
+                    stopped.State.Running === false &&
+                    stopped.State.ExitCode === 0 &&
+                    stopped.State.OOMKilled === false,
+                  "故障角色停止及正常退出未确认",
+                );
+                faultAction = Object.freeze({
+                  sourceId: faultSource,
+                  role: faultRole,
+                  action: "STOP_BEFORE_GATEWAY",
+                  exitCode: 0,
+                });
+                verifySnapshot(states);
+              }
               stage = "联合采集启动：" + role;
               verifySnapshot(states);
               const id = containers.get(role)[0];
@@ -699,25 +806,30 @@ function runMultiprotocolLabCheck(run, deps, mode) {
             ]);
             requireEvidence(/^0\r?\n0\r?\n$/u.test(forwarding), "运行中 Gateway 转发未禁用");
             verifySnapshot(states);
-            stage = "联合 Gateway 正常退出";
+            stage = faultMode ? "联合 Gateway 预期故障退出" : "联合 Gateway 正常退出";
             const code = checked(["container", "wait", gatewayId], 180000).trim();
             states.gateway = ["exited"];
             verifySnapshot(states);
             const gatewayExited = inspect("container", gatewayId);
             requireEvidence(
               ownedContainer(gatewayExited, "gateway") &&
-                code === "0" &&
+                code === (faultMode ? "1" : "0") &&
                 gatewayExited.State?.Status === "exited" &&
                 gatewayExited.State.Running === false &&
-                gatewayExited.State.ExitCode === 0 &&
+                gatewayExited.State.ExitCode === (faultMode ? 1 : 0) &&
                 gatewayExited.State.OOMKilled === false,
-              "联合 Gateway 正常退出未确认",
+              "联合 Gateway 退出未确认",
             );
             stage = "联合采集日志读取";
             const gatewayLogs = checked(["container", "logs", gatewayId]);
             stage = "联合采集日志复核";
             try {
-              acquisitionEvidence = validateMultiprotocolGatewayEvidence(gatewayLogs);
+              if (faultMode) {
+                requireEvidence(faultAction !== undefined, "缺少独立故障动作证据");
+                acquisitionEvidence = validateMultiprotocolFaultEvidence(gatewayLogs, faultSource);
+              } else {
+                acquisitionEvidence = validateMultiprotocolGatewayEvidence(gatewayLogs);
+              }
             } catch (error) {
               stage += "：" + formatMultiprotocolEvidenceFailure(error);
               throw error;
@@ -725,6 +837,7 @@ function runMultiprotocolLabCheck(run, deps, mode) {
             stage = "联合采集日志后资源复核";
             verifySnapshot(states);
             for (const role of ["mqtt-publisher", "modbus-simulator", "opcua-simulator"]) {
+              if (role === faultRole || (faultSource === "mqtt" && role === "mqtt-publisher")) continue;
               stage = "联合采集正常退出：" + role;
               const id = containers.get(role)[0];
               verifySnapshot(states);
@@ -744,8 +857,10 @@ function runMultiprotocolLabCheck(run, deps, mode) {
           }
           stage = "Broker 正常退出";
           verifySnapshot(states);
-          checked(["container", "stop", "--time", "10", brokerId]);
-          states["mqtt-broker"] = ["exited"];
+          if (faultRole !== "mqtt-broker") {
+            checked(["container", "stop", "--time", "10", brokerId]);
+            states["mqtt-broker"] = ["exited"];
+          }
           verifySnapshot(states);
           const brokerExited = inspect("container", brokerId);
           requireEvidence(
@@ -847,16 +962,18 @@ function runMultiprotocolLabCheck(run, deps, mode) {
     }
   }
   if (failures.length > 0) {
-    const prefix = acquisition
-      ? "三协议联合采集："
-      : acl
-        ? "三协议联合 ACL："
-        : "三协议联合停止态：";
+    const prefix = faultMode
+      ? "三协议连接故障："
+      : acquisition
+        ? "三协议联合采集："
+        : acl
+          ? "三协议联合 ACL："
+          : "三协议联合停止态：";
     throw new StoppedError(prefix + failures.join("；"));
   }
   if (acquisition) {
     return Object.freeze({
-      status: "MULTIPROTOCOL_SESSION_PASS",
+      status: faultMode ? "MULTIPROTOCOL_CONNECT_FAULT_PASS" : "MULTIPROTOCOL_SESSION_PASS",
       serviceCount: 6,
       networkCount: 3,
       brokerFilesVerified: 3,
@@ -864,8 +981,8 @@ function runMultiprotocolLabCheck(run, deps, mode) {
       aclEvidence,
       probeRemoved: true,
       brokerExitCode: 0,
-      gatewayExitCode: 0,
-      simulatorExitCodes: { opcua: 0, modbus: 0, mqttPublisher: 0 },
+      gatewayExitCode: faultMode ? 1 : 0,
+      simulatorExitCodes: { opcua: 0, modbus: 0, mqttPublisher: faultSource === "mqtt" ? null : 0 },
       brokerStarted: true,
       startupAdmitted: true,
       acquisitionStarted: true,
@@ -873,7 +990,13 @@ function runMultiprotocolLabCheck(run, deps, mode) {
       forwardingDisabledInConfig: true,
       runningGatewayForwardingVerified: true,
       runningNetworkMembershipVerified: true,
-      acquisitionEvidence,
+      ...(faultMode
+        ? {
+            faultAction,
+            faultEvidence: acquisitionEvidence,
+            mqttPublisherStarted: faultSource !== "mqtt",
+          }
+        : { acquisitionEvidence }),
       resourcesReclaimed: true,
       secretsReclaimed: true,
       nonProductionOnly: true,

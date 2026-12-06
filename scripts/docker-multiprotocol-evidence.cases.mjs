@@ -7,6 +7,7 @@ import {
 } from "./docker-multiprotocol-evidence.mjs";
 import {
   createMultiprotocolEvidenceRecords,
+  createMultiprotocolFaultEvidenceRecords as faultFixture,
   serializeMultiprotocolEvidence,
 } from "./docker-multiprotocol-evidence-fixture.mjs";
 
@@ -185,31 +186,6 @@ void test("联合证据诊断拒绝普通异常冒充可信诊断", () => {
 });
 
 const faultIds = ["opcua", "modbus", "mqtt"];
-
-function faultFixture(id, code = "CONNECT_FAILED") {
-  // 独立从固定正常夹具移除故障来源，不调用被测联合校验器。
-  const records = fresh();
-  const index = faultIds.indexOf(id);
-  records.splice(index * 19, 19);
-  const last = records.at(-1);
-  last.transport = "MULTIPROTOCOL_FAULT";
-  Object.assign(last.verification, {
-    status: "FAILED",
-    readCount: 36,
-    sampleCount: 144,
-    faultContractVersion: 1,
-    scenario: "CONNECT_FAILURE",
-    faultSourceId: id,
-  });
-  Object.assign(last.verification.sources[index], {
-    status: "FAILED",
-    readCount: 0,
-    sampleCount: 0,
-    levelQualities: [],
-    runCode: code,
-  });
-  return records;
-}
 
 const validateFault = (records, id) =>
   validateMultiprotocolFaultEvidence(serializeMultiprotocolEvidence(records), id);
