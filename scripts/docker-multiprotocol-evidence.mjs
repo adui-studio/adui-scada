@@ -249,17 +249,19 @@ export function validateMultiprotocolFaultEvidence(output, expectedFaultSource) 
         runCode === "CONNECT_FAILED" || runCode === "CONNECT_TIMEOUT",
         "故障来源必须在连接阶段失败",
       );
-      sources.push(Object.freeze({
-        sourceId: source.sourceId,
-        status: "FAILED",
-        readCount: 0,
-        sampleCount: 0,
-        levelQualities: [],
-        runCode,
-        cleanup: "CLOSED",
-        quarantined: false,
-        retries: 0,
-      }));
+      sources.push(
+        Object.freeze({
+          sourceId: source.sourceId,
+          status: "FAILED",
+          readCount: 0,
+          sampleCount: 0,
+          levelQualities: [],
+          runCode,
+          cleanup: "CLOSED",
+          quarantined: false,
+          retries: 0,
+        }),
+      );
     } else {
       sources.push(validateSourceGroup(lines, records, offset, source, sessions, tags));
       offset += GROUP_COUNT;

@@ -335,7 +335,10 @@ void test("联合 Host：单来源无效批次不阻止另外两来源完成", a
 function connectionFailureResults(sourceId, patch) {
   return successfulResults().map((item) =>
     item.sourceId === sourceId
-      ? { ...item, result: { ...item.result, code: "CONNECT_FAILED", deliveredBatches: 0, ...patch } }
+      ? {
+          ...item,
+          result: { ...item.result, code: "CONNECT_FAILED", deliveredBatches: 0, ...patch },
+        }
       : item,
   );
 }
@@ -360,18 +363,31 @@ function assertFaultEvidence(result, sourceId, code) {
   });
   const failed = result.verification.sources.find((source) => source.sourceId === sourceId);
   assert.deepEqual(failed, {
-    sourceId, status: "FAILED", readCount: 0, sampleCount: 0, levelQualities: [],
-    runCode: code, cleanup: "CLOSED", quarantined: false, retries: 0,
+    sourceId,
+    status: "FAILED",
+    readCount: 0,
+    sampleCount: 0,
+    levelQualities: [],
+    runCode: code,
+    cleanup: "CLOSED",
+    quarantined: false,
+    retries: 0,
   });
   const healthy = ids.filter((id) => id !== sourceId);
   const batches = records.filter((record) => Object.hasOwn(record, "batch"));
   assert.equal(batches.length, 36);
   for (const id of healthy) {
     const group = batches.filter((record) => record.batch.sessionId.startsWith(id + "-"));
-    assert.deepEqual(group.map((record) => record.batch.batchSequence), Array.from({ length: 18 }, (_, i) => i + 1));
+    assert.deepEqual(
+      group.map((record) => record.batch.batchSequence),
+      Array.from({ length: 18 }, (_, i) => i + 1),
+    );
     assert.equal(new Set(group.map((record) => record.batch.sessionId)).size, 1);
     for (const record of group) {
-      assert.deepEqual(record.batch.samples.map((sample) => sample.tagId), tags[id]);
+      assert.deepEqual(
+        record.batch.samples.map((sample) => sample.tagId),
+        tags[id],
+      );
     }
   }
 }
@@ -387,7 +403,12 @@ void test("连接故障证据：三个固定来源均可独立失败且健康来
 });
 
 void test("连接故障证据：未指定、指定错误来源、取消或无故障不得产生专项证据", async () => {
-  for (const [expected, interrupted] of [[undefined, false], ["opcua", false], ["modbus", true], ["unknown", false]]) {
+  for (const [expected, interrupted] of [
+    [undefined, false],
+    ["opcua", false],
+    ["modbus", true],
+    ["unknown", false],
+  ]) {
     const lab = fixture();
     await fill(lab, "modbus");
     const result = lab.finish(connectionFailureResults("modbus"), interrupted, expected);
@@ -402,18 +423,28 @@ void test("连接故障证据：未指定、指定错误来源、取消或无故
 
 void test("连接故障证据：不接受读失败、资源未关闭、重试、隔离或虚报批次", async () => {
   for (const patch of [
-    { code: "READ_FAILED" }, { code: "DRIVER_CREATION_FAILED" },
-    { cleanup: "NOT_OPENED" }, { cleanup: "FAILED" }, { quarantined: true },
-    { retries: 1 }, { deliveredBatches: 1 },
+    { code: "READ_FAILED" },
+    { code: "DRIVER_CREATION_FAILED" },
+    { cleanup: "NOT_OPENED" },
+    { cleanup: "FAILED" },
+    { quarantined: true },
+    { retries: 1 },
+    { deliveredBatches: 1 },
   ]) {
     const lab = fixture();
     await fill(lab, "modbus");
-    assert.deepEqual(lab.finish(connectionFailureResults("modbus", patch), false, "modbus").faultRecords, []);
+    assert.deepEqual(
+      lab.finish(connectionFailureResults("modbus", patch), false, "modbus").faultRecords,
+      [],
+    );
   }
   const partial = fixture();
   await fill(partial, "modbus");
   await partial.sources[1].emit(batch("modbus", 0), signal);
-  assert.deepEqual(partial.finish(connectionFailureResults("modbus"), false, "modbus").faultRecords, []);
+  assert.deepEqual(
+    partial.finish(connectionFailureResults("modbus"), false, "modbus").faultRecords,
+    [],
+  );
   const multiple = fixture();
   await fill(multiple, "modbus");
   const results = connectionFailureResults("modbus");

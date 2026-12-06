@@ -194,16 +194,25 @@ function faultFixture(id, code = "CONNECT_FAILED") {
   const last = records.at(-1);
   last.transport = "MULTIPROTOCOL_FAULT";
   Object.assign(last.verification, {
-    status: "FAILED", readCount: 36, sampleCount: 144,
-    faultContractVersion: 1, scenario: "CONNECT_FAILURE", faultSourceId: id,
+    status: "FAILED",
+    readCount: 36,
+    sampleCount: 144,
+    faultContractVersion: 1,
+    scenario: "CONNECT_FAILURE",
+    faultSourceId: id,
   });
   Object.assign(last.verification.sources[index], {
-    status: "FAILED", readCount: 0, sampleCount: 0, levelQualities: [], runCode: code,
+    status: "FAILED",
+    readCount: 0,
+    sampleCount: 0,
+    levelQualities: [],
+    runCode: code,
   });
   return records;
 }
 
-const validateFault = (records, id) => validateMultiprotocolFaultEvidence(serializeMultiprotocolEvidence(records), id);
+const validateFault = (records, id) =>
+  validateMultiprotocolFaultEvidence(serializeMultiprotocolEvidence(records), id);
 
 void test("连接故障外部证据：逐个指定来源复核两个健康来源三十六批及一百四十四样本", () => {
   for (const id of faultIds) {
@@ -211,7 +220,10 @@ void test("连接故障外部证据：逐个指定来源复核两个健康来源
       const records = faultFixture(id, code);
       const expected = { ...records.at(-1).verification, tagCount: 8, sessionCount: 2 };
       assert.deepEqual(validateFault(records, id), expected);
-      assert.deepEqual(validateMultiprotocolFaultEvidence(serializeMultiprotocolEvidence(records, "\r\n"), id), expected);
+      assert.deepEqual(
+        validateMultiprotocolFaultEvidence(serializeMultiprotocolEvidence(records, "\r\n"), id),
+        expected,
+      );
     }
   }
 });
@@ -227,13 +239,18 @@ void test("连接故障外部证据：正常及故障契约互相拒绝且必须
 
 void test("连接故障外部证据：拒绝缺行、额外行、未知日志及健康来源错序", () => {
   const records = faultFixture("modbus");
-  for (const value of [records.slice(1), [...records, records[0]], [records.at(-1)],
-    [...records.slice(19, 38), ...records.slice(0, 19), records.at(-1)]]) {
+  for (const value of [
+    records.slice(1),
+    [...records, records[0]],
+    [records.at(-1)],
+    [...records.slice(19, 38), ...records.slice(0, 19), records.at(-1)],
+  ]) {
     assert.throws(() => validateFault(value, "modbus"), /三协议联合采集证据/u);
   }
   const log = serializeMultiprotocolEvidence(records);
   assert.throws(
-    () => validateMultiprotocolFaultEvidence(log.replace(log.split("\n")[0], "测试秘密内容"), "modbus"),
+    () =>
+      validateMultiprotocolFaultEvidence(log.replace(log.split("\n")[0], "测试秘密内容"), "modbus"),
     (error) => {
       assert.match(formatMultiprotocolEvidenceFailure(error), /无效 JSON/u);
       assert.doesNotMatch(formatMultiprotocolEvidenceFailure(error), /测试秘密内容/u);
@@ -258,17 +275,29 @@ void test("连接故障外部证据：健康来源仍逐批使用原单协议校
 
 void test("连接故障外部证据：拒绝故障阶段、退出状态、计数、来源及额外字段漂移", () => {
   for (const patch of [
-    { status: "PASS" }, { readCount: 1 }, { sampleCount: 4 }, { levelQualities: ["GOOD"] },
-    { runCode: "READ_FAILED" }, { cleanup: "TIMEOUT" }, { quarantined: true }, { retries: 1 },
-    { sourceId: "mqtt" }, { extra: true },
+    { status: "PASS" },
+    { readCount: 1 },
+    { sampleCount: 4 },
+    { levelQualities: ["GOOD"] },
+    { runCode: "READ_FAILED" },
+    { cleanup: "TIMEOUT" },
+    { quarantined: true },
+    { retries: 1 },
+    { sourceId: "mqtt" },
+    { extra: true },
   ]) {
     const records = faultFixture("modbus");
     Object.assign(records.at(-1).verification.sources[1], patch);
     assert.throws(() => validateFault(records, "modbus"), /三协议联合采集证据/u);
   }
   for (const patch of [
-    { status: "PASS" }, { readCount: 54 }, { sampleCount: 216 }, { quarantined: true },
-    { faultContractVersion: 2 }, { scenario: "READ_FAILURE" }, { faultSourceId: "mqtt" },
+    { status: "PASS" },
+    { readCount: 54 },
+    { sampleCount: 216 },
+    { quarantined: true },
+    { faultContractVersion: 2 },
+    { scenario: "READ_FAILURE" },
+    { faultSourceId: "mqtt" },
     { extra: true },
   ]) {
     const records = faultFixture("modbus");

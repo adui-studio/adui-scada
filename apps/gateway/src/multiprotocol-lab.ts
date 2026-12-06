@@ -253,7 +253,9 @@ export function createMultiprotocolLab(
       faultResult.cleanup === "CLOSED" &&
       faultResult.quarantined === false &&
       faultResult.retries === 0 &&
-      summaries.every((summary, index) => summary.status === (index === faultIndex ? "FAILED" : "PASS")) &&
+      summaries.every(
+        (summary, index) => summary.status === (index === faultIndex ? "FAILED" : "PASS"),
+      ) &&
       verification.readCount === 36 &&
       verification.sampleCount === 144;
     const faultRecords = faultEligible
