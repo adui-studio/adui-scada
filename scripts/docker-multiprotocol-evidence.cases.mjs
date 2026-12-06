@@ -3,6 +3,7 @@ import { test } from "node:test";
 import {
   formatMultiprotocolEvidenceFailure,
   validateMultiprotocolGatewayEvidence,
+  validateMultiprotocolFaultEvidence,
 } from "./docker-multiprotocol-evidence.mjs";
 import {
   createMultiprotocolEvidenceRecords,
@@ -180,5 +181,98 @@ void test("联合证据诊断拒绝普通异常冒充可信诊断", () => {
       formatMultiprotocolEvidenceFailure(error),
       "三协议联合采集证据未通过：未知校验异常",
     );
+  }
+});
+
+const faultIds = ["opcua", "modbus", "mqtt"];
+
+function faultFixture(id, code = "CONNECT_FAILED") {
+  // 独立从固定正常夹具移除故障来源，不调用被测联合校验器。
+  const records = fresh();
+  const index = faultIds.indexOf(id);
+  records.splice(index * 19, 19);
+  const last = records.at(-1);
+  last.transport = "MULTIPROTOCOL_FAULT";
+  Object.assign(last.verification, {
+    status: "FAILED", readCount: 36, sampleCount: 144,
+    faultContractVersion: 1, scenario: "CONNECT_FAILURE", faultSourceId: id,
+  });
+  Object.assign(last.verification.sources[index], {
+    status: "FAILED", readCount: 0, sampleCount: 0, levelQualities: [], runCode: code,
+  });
+  return records;
+}
+
+const validateFault = (records, id) => validateMultiprotocolFaultEvidence(serializeMultiprotocolEvidence(records), id);
+
+void test("连接故障外部证据：逐个指定来源复核两个健康来源三十六批及一百四十四样本", () => {
+  for (const id of faultIds) {
+    for (const code of ["CONNECT_FAILED", "CONNECT_TIMEOUT"]) {
+      const records = faultFixture(id, code);
+      const expected = { ...records.at(-1).verification, tagCount: 8, sessionCount: 2 };
+      assert.deepEqual(validateFault(records, id), expected);
+      assert.deepEqual(validateMultiprotocolFaultEvidence(serializeMultiprotocolEvidence(records, "\r\n"), id), expected);
+    }
+  }
+});
+
+void test("连接故障外部证据：正常及故障契约互相拒绝且必须独立指定预期来源", () => {
+  const records = faultFixture("modbus");
+  assert.throws(() => validate(records), /预期 58 行/u);
+  assert.throws(() => validateFault(fresh(), "modbus"), /三十九行/u);
+  for (const id of [undefined, "unknown", "opcua", "mqtt"]) {
+    assert.throws(() => validateFault(records, id), /三协议联合采集证据/u);
+  }
+});
+
+void test("连接故障外部证据：拒绝缺行、额外行、未知日志及健康来源错序", () => {
+  const records = faultFixture("modbus");
+  for (const value of [records.slice(1), [...records, records[0]], [records.at(-1)],
+    [...records.slice(19, 38), ...records.slice(0, 19), records.at(-1)]]) {
+    assert.throws(() => validateFault(value, "modbus"), /三协议联合采集证据/u);
+  }
+  const log = serializeMultiprotocolEvidence(records);
+  assert.throws(
+    () => validateMultiprotocolFaultEvidence(log.replace(log.split("\n")[0], "测试秘密内容"), "modbus"),
+    (error) => {
+      assert.match(formatMultiprotocolEvidenceFailure(error), /无效 JSON/u);
+      assert.doesNotMatch(formatMultiprotocolEvidenceFailure(error), /测试秘密内容/u);
+      return true;
+    },
+  );
+});
+
+void test("连接故障外部证据：健康来源仍逐批使用原单协议校验规则", () => {
+  for (const id of faultIds) {
+    const records = faultFixture(id);
+    records[1].batch.batchSequence = 1;
+    assert.throws(() => validateFault(records, id), /单协议复核/u);
+    const other = faultFixture(id);
+    other[0].batch.samples[0].tagId = "unknown-tag";
+    assert.throws(() => validateFault(other, id), /单协议复核/u);
+    const summary = faultFixture(id);
+    summary[18].verification.sampleCount = 71;
+    assert.throws(() => validateFault(summary, id), /单协议复核|来源汇总/u);
+  }
+});
+
+void test("连接故障外部证据：拒绝故障阶段、退出状态、计数、来源及额外字段漂移", () => {
+  for (const patch of [
+    { status: "PASS" }, { readCount: 1 }, { sampleCount: 4 }, { levelQualities: ["GOOD"] },
+    { runCode: "READ_FAILED" }, { cleanup: "TIMEOUT" }, { quarantined: true }, { retries: 1 },
+    { sourceId: "mqtt" }, { extra: true },
+  ]) {
+    const records = faultFixture("modbus");
+    Object.assign(records.at(-1).verification.sources[1], patch);
+    assert.throws(() => validateFault(records, "modbus"), /三协议联合采集证据/u);
+  }
+  for (const patch of [
+    { status: "PASS" }, { readCount: 54 }, { sampleCount: 216 }, { quarantined: true },
+    { faultContractVersion: 2 }, { scenario: "READ_FAILURE" }, { faultSourceId: "mqtt" },
+    { extra: true },
+  ]) {
+    const records = faultFixture("modbus");
+    Object.assign(records.at(-1).verification, patch);
+    assert.throws(() => validateFault(records, "modbus"), /故障汇总/u);
   }
 });

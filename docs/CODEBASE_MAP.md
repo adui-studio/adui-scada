@@ -2557,3 +2557,9 @@ A9-06b1 已由维护者 Windows 复验关闭：模拟帧 4/4、发布生命周�
 - `apps/gateway/src/multiprotocol-lab-entry.sh`：联合 Gateway 固定 Linux 启动参数、POSIX 文件描述符隔离和 exec 信号/退出码语义。
 - `apps/gateway/src/multiprotocol-lab-main.ts`：经 fd 3 输出结构化证据；普通 stdout/stderr 为诊断流。
 - `deploy/docker/Dockerfile.mqtt-lab`、联合预检/生命周期脚本及测试：新固定镜像入口、非 TTY 容器身份核验和旧入口拒绝；其他协议镜像不变。
+
+## 2026-12-07 · A9-06e3b 实机验收关闭与 A9-06e3c1 独立连接故障证据候选
+
+- `apps/gateway/src/multiprotocol-lab.ts`：正常 58 行输出保持，新增内部预期连接故障来源和独立 39 行故障记录。
+- `scripts/docker-multiprotocol-evidence.mjs`：共用健康来源逐批校验及独立连接故障契约复核。
+- `apps/gateway/test/multiprotocol-lab.cases.mjs` 与 `scripts/docker-multiprotocol-evidence.cases.mjs`：候选累计 12 项、16 项；原测试命令不变，未开放故障实机入口。

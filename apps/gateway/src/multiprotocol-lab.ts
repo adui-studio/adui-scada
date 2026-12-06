@@ -172,7 +172,11 @@ export function createMultiprotocolLab(
     }),
   );
 
-  function finish(results: readonly GatewayAcquisitionHostResult[], interrupted: boolean) {
+  function finish(
+    results: readonly GatewayAcquisitionHostResult[],
+    interrupted: boolean,
+    expectedFaultSource?: MultiprotocolLabSourceId,
+  ) {
     if (finished) throw new Error("三协议实验不得重复完成");
     finished = true;
     const validResults =
@@ -222,16 +226,55 @@ export function createMultiprotocolLab(
       });
     });
     const passed = summaries.every((summary) => summary.status === "PASS");
+    const verification = Object.freeze({
+      status: passed ? "PASS" : "FAILED",
+      sourceCount: states.length,
+      readCount: summaries.reduce((sum, item) => sum + item.readCount, 0),
+      sampleCount: summaries.reduce((sum, item) => sum + item.sampleCount, 0),
+      quarantined: !validResults || results.some((item) => item.result.quarantined),
+      sources: Object.freeze(summaries),
+    });
+    // 故障证据仅供独立显式专项使用；正常入口仍不会输出部分成功记录。
+    const faultIndex = states.findIndex((state) => state.sourceId === expectedFaultSource);
+    const faultSummary = summaries[faultIndex];
+    const faultResult = validResults ? results[faultIndex]?.result : undefined;
+    const faultEligible =
+      !interrupted &&
+      validResults &&
+      !verification.quarantined &&
+      faultIndex >= 0 &&
+      states[faultIndex]?.failed === false &&
+      faultSummary?.status === "FAILED" &&
+      faultSummary.readCount === 0 &&
+      faultSummary.sampleCount === 0 &&
+      faultSummary.levelQualities.length === 0 &&
+      (faultResult?.code === "CONNECT_FAILED" || faultResult?.code === "CONNECT_TIMEOUT") &&
+      faultResult.deliveredBatches === 0 &&
+      faultResult.cleanup === "CLOSED" &&
+      faultResult.quarantined === false &&
+      faultResult.retries === 0 &&
+      summaries.every((summary, index) => summary.status === (index === faultIndex ? "FAILED" : "PASS")) &&
+      verification.readCount === 36 &&
+      verification.sampleCount === 144;
+    const faultRecords = faultEligible
+      ? [
+          ...records,
+          encodeRecord({
+            mode: "SIMULATION",
+            transport: "MULTIPROTOCOL_FAULT",
+            verification: {
+              ...verification,
+              faultContractVersion: 1,
+              scenario: "CONNECT_FAILURE",
+              faultSourceId: expectedFaultSource,
+            },
+          }),
+        ]
+      : [];
     return Object.freeze({
       records: Object.freeze(passed ? records : []),
-      verification: Object.freeze({
-        status: passed ? "PASS" : "FAILED",
-        sourceCount: states.length,
-        readCount: summaries.reduce((sum, item) => sum + item.readCount, 0),
-        sampleCount: summaries.reduce((sum, item) => sum + item.sampleCount, 0),
-        quarantined: !validResults || results.some((item) => item.result.quarantined),
-        sources: Object.freeze(summaries),
-      }),
+      verification,
+      faultRecords: Object.freeze(faultRecords),
     });
   }
   return Object.freeze({ sources, finish });

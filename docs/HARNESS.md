@@ -6624,3 +6624,9 @@ Windows 增量：同步后执行 `pnpm run test:multiprotocol:docker:evidence &&
 联合预检扩展至 11 项、联合生命周期扩展至 26 项、外部证据仍为 11 项，均纳入原 ready。实际联合 Gateway 独立镜像必须按新 CMD 重建；真实验收入口及安全门禁不变。
 
 Windows 增量：同步后执行 `pnpm run test:multiprotocol:docker:preflight && pnpm run test:multiprotocol:docker:stopped && pnpm run test:multiprotocol:docker:evidence && pnpm run typecheck:gateway && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`，预期 11/11、26/26、11/11 与零警告错误。本轮必须且仅重新构建联合 Gateway：`docker build --platform linux/amd64 --file deploy/docker/Dockerfile.mqtt-lab --target multiprotocol-gateway --tag adui-scada-multiprotocol-lab/gateway:local .`，确认构建成功，原五个镜像继续复用，不重新扫描或修改 Broker 风险接受。确认无残留后执行原 `pnpm run docker:multiprotocol:lab:run --confirm-multiprotocol-session`，它必须在同一会话重新完成全部 ACL、运行中网络及转发、完整 58 条证据和资源回收。仅 MULTIPROTOCOL_SESSION_PASS、54/216/12/3、各正常退出码及进程退出 0 才关闭 A9-06e3b/E-225；失败保留固定脱敏诊断，不自动重试或强制清理。PR #272 保持 Draft、Assignee adui-dev、不合并。
+
+## 2026-12-07 · A9-06e3b 实机验收关闭与 A9-06e3c1 独立连接故障证据候选
+
+原 Gateway 联合装配定向扩展至 12 项，联合外部证据扩展至 16 项，继续纳入原质量链。此批仅定向检查，不重新执行正常 Docker 会话或启动故障实验。
+
+Windows 增量：同步后执行 `pnpm run build:core && node --test apps/gateway/test/multiprotocol-lab.cases.mjs && pnpm run test:multiprotocol:docker:evidence && pnpm run typecheck:gateway && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`，预期 12/12、16/16、零警告错误。此批不重复构建镜像或实际正常采集，不执行故障注入；下批接入实际故障会话时将按最新镜像重新构建并进行联合故障实验。PR #272 保持 Draft，Assignee adui-dev，不合并。

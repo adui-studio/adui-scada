@@ -94,6 +94,65 @@ function parseLine(line, index) {
   return record;
 }
 
+/** 正常与故障证据共用完整健康来源复核，不为故障专项降低单协议断言。 */
+function validateSourceGroup(lines, records, offset, source, sessions, tags) {
+  const { sourceId, transport, validate } = source;
+  const group = records.slice(offset, offset + GROUP_COUNT);
+  for (const [position, record] of group.entries()) {
+    requireEvidence(
+      hasFields(record, [
+        "mode",
+        "transport",
+        position === BATCH_COUNT ? "verification" : "batch",
+      ]) &&
+        record.mode === "SIMULATION" &&
+        record.transport === transport,
+      "来源记录顺序或外层不一致：" + sourceId + "（来源内第 " + (position + 1) + " 行）",
+    );
+  }
+  let evidence;
+  try {
+    evidence = validate(lines.slice(offset, offset + GROUP_COUNT).join("\n"));
+  } catch (error) {
+    const detail =
+      error instanceof Error && SOURCE_FAILURES[sourceId].has(error.message)
+        ? error.message
+        : "未知单协议校验异常";
+    throw new MultiprotocolEvidenceError(
+      "三协议联合采集证据未通过：单协议复核：" + sourceId + "：" + detail,
+    );
+  }
+  const first = group[0].batch;
+  const sessionId = first.sessionId;
+  requireEvidence(
+    typeof sessionId === "string" &&
+      sessionId.startsWith(sourceId + "-") &&
+      UUID.test(sessionId.slice(sourceId.length + 1)) &&
+      !sessions.has(sessionId),
+    "来源会话身份不一致",
+  );
+  sessions.add(sessionId);
+  for (const sample of first.samples) {
+    requireEvidence(!tags.has(sample.tagId), "跨来源或重复 Tag");
+    tags.add(sample.tagId);
+  }
+  const summary = {
+    status: "PASS",
+    readCount: evidence.readCount,
+    sampleCount: evidence.sampleCount,
+    levelQualities: evidence.levelQualities,
+  };
+  const lifecycle = { runCode: "COMPLETED", cleanup: "CLOSED", quarantined: false, retries: 0 };
+  requireEvidence(
+    isDeepStrictEqual(
+      group[BATCH_COUNT].verification,
+      sourceId === "mqtt" ? { ...summary, ...lifecycle } : summary,
+    ),
+    "来源汇总不一致：" + sourceId,
+  );
+  return Object.freeze({ sourceId, ...summary, ...lifecycle });
+}
+
 /** 外部严格复核全部原始批次；复用单协议校验器，不信任 Gateway 自报的联合 PASS。 */
 export function validateMultiprotocolGatewayEvidence(output) {
   requireEvidence(
@@ -125,62 +184,7 @@ export function validateMultiprotocolGatewayEvidence(output) {
   const tags = new Set();
   const sources = [];
   for (const [index, source] of SOURCES.entries()) {
-    const { sourceId, transport, validate } = source;
-    const offset = index * GROUP_COUNT;
-    const group = records.slice(offset, offset + GROUP_COUNT);
-    for (const [position, record] of group.entries()) {
-      requireEvidence(
-        hasFields(record, [
-          "mode",
-          "transport",
-          position === BATCH_COUNT ? "verification" : "batch",
-        ]) &&
-          record.mode === "SIMULATION" &&
-          record.transport === transport,
-        "来源记录顺序或外层不一致：" + sourceId + "（来源内第 " + (position + 1) + " 行）",
-      );
-    }
-    let evidence;
-    try {
-      evidence = validate(lines.slice(offset, offset + GROUP_COUNT).join("\n"));
-    } catch (error) {
-      const detail =
-        error instanceof Error && SOURCE_FAILURES[sourceId].has(error.message)
-          ? error.message
-          : "未知单协议校验异常";
-      throw new MultiprotocolEvidenceError(
-        "三协议联合采集证据未通过：单协议复核：" + sourceId + "：" + detail,
-      );
-    }
-    const first = group[0].batch;
-    const sessionId = first.sessionId;
-    requireEvidence(
-      typeof sessionId === "string" &&
-        sessionId.startsWith(sourceId + "-") &&
-        UUID.test(sessionId.slice(sourceId.length + 1)) &&
-        !sessions.has(sessionId),
-      "来源会话身份不一致",
-    );
-    sessions.add(sessionId);
-    for (const sample of first.samples) {
-      requireEvidence(!tags.has(sample.tagId), "跨来源或重复 Tag");
-      tags.add(sample.tagId);
-    }
-    const summary = {
-      status: "PASS",
-      readCount: evidence.readCount,
-      sampleCount: evidence.sampleCount,
-      levelQualities: evidence.levelQualities,
-    };
-    const lifecycle = { runCode: "COMPLETED", cleanup: "CLOSED", quarantined: false, retries: 0 };
-    requireEvidence(
-      isDeepStrictEqual(
-        group[BATCH_COUNT].verification,
-        sourceId === "mqtt" ? { ...summary, ...lifecycle } : summary,
-      ),
-      "来源汇总不一致：" + sourceId,
-    );
-    sources.push(Object.freeze({ sourceId, ...summary, ...lifecycle }));
+    sources.push(validateSourceGroup(lines, records, index * GROUP_COUNT, source, sessions, tags));
   }
   const readCount = sources.reduce((sum, source) => sum + source.readCount, 0);
   const sampleCount = sources.reduce((sum, source) => sum + source.sampleCount, 0);
@@ -205,4 +209,81 @@ export function validateMultiprotocolGatewayEvidence(output) {
     "联合汇总、独立来源、Tag 数量或生命周期不一致",
   );
   return Object.freeze({ ...joint, tagCount: tags.size, sessionCount: sessions.size });
+}
+
+/**
+ * 独立连接故障证据：指定来源零批失败，另外两来源必须完整通过原单协议契约。
+ * 仅验证证据内容；真实故障动作、进程退出与资源归属由后续宿主会话独立验证。
+ */
+export function validateMultiprotocolFaultEvidence(output, expectedFaultSource) {
+  requireEvidence(
+    SOURCES.some((source) => source.sourceId === expectedFaultSource),
+    "故障专项必须指定固定来源",
+  );
+  const expectedCount = 2 * GROUP_COUNT + 1;
+  requireEvidence(
+    typeof output === "string" && Buffer.byteLength(output) <= expectedCount * (MAX_LINE_BYTES + 2),
+    "故障证据文本无效或超过字节上限",
+  );
+  const lines = output.split(/\r?\n/u);
+  if (lines.at(-1) === "") lines.pop();
+  requireEvidence(lines.length === expectedCount, "故障证据必须恰有三十九行");
+  const records = lines.map(parseLine);
+  const last = records.at(-1);
+  requireEvidence(
+    hasFields(last, ["mode", "transport", "verification"]) &&
+      last.mode === "SIMULATION" &&
+      last.transport === "MULTIPROTOCOL_FAULT" &&
+      Array.isArray(last.verification?.sources) &&
+      last.verification.sources.length === SOURCES.length,
+    "故障证据末尾汇总不一致",
+  );
+  const sessions = new Set();
+  const tags = new Set();
+  const sources = [];
+  let offset = 0;
+  for (const [index, source] of SOURCES.entries()) {
+    if (source.sourceId === expectedFaultSource) {
+      const runCode = last.verification.sources[index]?.runCode;
+      requireEvidence(
+        runCode === "CONNECT_FAILED" || runCode === "CONNECT_TIMEOUT",
+        "故障来源必须在连接阶段失败",
+      );
+      sources.push(Object.freeze({
+        sourceId: source.sourceId,
+        status: "FAILED",
+        readCount: 0,
+        sampleCount: 0,
+        levelQualities: [],
+        runCode,
+        cleanup: "CLOSED",
+        quarantined: false,
+        retries: 0,
+      }));
+    } else {
+      sources.push(validateSourceGroup(lines, records, offset, source, sessions, tags));
+      offset += GROUP_COUNT;
+    }
+  }
+  const verification = {
+    status: "FAILED",
+    sourceCount: SOURCES.length,
+    readCount: sources.reduce((sum, source) => sum + source.readCount, 0),
+    sampleCount: sources.reduce((sum, source) => sum + source.sampleCount, 0),
+    quarantined: false,
+    sources: Object.freeze(sources),
+    faultContractVersion: 1,
+    scenario: "CONNECT_FAILURE",
+    faultSourceId: expectedFaultSource,
+  };
+  requireEvidence(
+    offset === expectedCount - 1 &&
+      verification.readCount === 36 &&
+      verification.sampleCount === 144 &&
+      tags.size === 8 &&
+      sessions.size === 2 &&
+      isDeepStrictEqual(last.verification, verification),
+    "故障汇总、独立健康来源或生命周期不一致",
+  );
+  return Object.freeze({ ...verification, tagCount: tags.size, sessionCount: sessions.size });
 }
