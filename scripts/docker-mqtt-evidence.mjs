@@ -54,19 +54,32 @@ function parseLine(line) {
 
 /** 独立复算发布端夹具周期及 Gateway 日志；不依赖 Gateway 内部 PASS 判定。 */
 export function validateMqttGatewayEvidence(output) {
+  return validateMqttGatewayEvidenceInternal(output, false);
+}
+
+/** 仅复核实际中途读故障前缀，不允许以部分批次报告正常采集。 */
+export function validateMqttReadPrefix(output) {
+  return validateMqttGatewayEvidenceInternal(output, true);
+}
+
+function validateMqttGatewayEvidenceInternal(output, prefixOnly) {
   if (typeof output !== "string" || Buffer.byteLength(output) > MAX_LOG_BYTES) {
     throw new TypeError("MQTT 采集证据文本无效或超过字节上限");
   }
   const lines = output.split(/\r?\n/u);
   if (lines.at(-1) === "") lines.pop();
-  if (lines.length !== BATCH_COUNT + 1) {
+  if (prefixOnly) {
+    if (lines.length < 1 || lines.length >= BATCH_COUNT)
+      throw new Error("MQTT 中途读故障前缀必须包含一至十七批");
+  } else if (lines.length !== BATCH_COUNT + 1) {
     throw new Error("MQTT 采集证据必须包含十八批及唯一末尾汇总");
   }
   let sessionId = null;
   let firstPhase = -1;
   let sampleCount = 0;
   const qualities = new Set();
-  for (let index = 0; index < BATCH_COUNT; index += 1) {
+  const batchCount = prefixOnly ? lines.length : BATCH_COUNT;
+  for (let index = 0; index < batchCount; index += 1) {
     const record = parseLine(lines[index]);
     if (
       !hasFields(record, ["mode", "transport", "batch"]) ||
@@ -98,6 +111,13 @@ export function validateMqttGatewayEvidence(output) {
     sampleCount += batch.samples.length;
     qualities.add(batch.samples[2].quality);
   }
+  const levelQualities = QUALITIES.filter((quality) => qualities.has(quality));
+  if (prefixOnly)
+    return Object.freeze({
+      readCount: batchCount,
+      sampleCount,
+      levelQualities: Object.freeze(levelQualities),
+    });
   const record = parseLine(lines[BATCH_COUNT]);
   if (
     !hasFields(record, ["mode", "transport", "verification"]) ||
@@ -107,7 +127,6 @@ export function validateMqttGatewayEvidence(output) {
     throw new Error("MQTT 采集证据末尾汇总外层无效");
   }
   const summary = record.verification;
-  const levelQualities = QUALITIES.filter((quality) => qualities.has(quality));
   if (
     !hasFields(summary, [
       "status",

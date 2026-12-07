@@ -261,7 +261,7 @@ void test("三协议证据：记录数、字节预算、取消与完成后写入
   assert.throws(() => finished.sources[1].emit(batch("modbus", 0), signal), /固定契约/u);
 });
 
-async function runWithHost(failModbus, faultSource) {
+async function runWithHost(failModbus, faultSource, readFaultAfter) {
   // 实际共享 Host 与三个实际 Tag 目录，驱动替身只提供固定样本，不连接任何网络。
   const opened = new Set();
   const closed = new Set();
@@ -282,9 +282,12 @@ async function runWithHost(failModbus, faultSource) {
           opened.add(sourceId);
           if (opened.size === 3) release();
           await barrier;
-          if (sourceId === faultSource) throw new Error("测试连接故障");
+          if (sourceId === faultSource && readFaultAfter === undefined)
+            throw new Error("测试连接故障");
         },
         read: () => {
+          if (sourceId === faultSource && index === readFaultAfter)
+            return Promise.reject(new Error("测试中途读故障"));
           const current = samples(sourceId, index);
           index += 1;
           if (failModbus && sourceId === "modbus" && index === 2) current[0].tagId = "unknown-tag";
@@ -311,7 +314,12 @@ async function runWithHost(failModbus, faultSource) {
   const results = await host.run();
   assert.equal(opened.size, 3);
   assert.equal(closed.size, 3);
-  return lab.finish(results, false, faultSource);
+  return lab.finish(
+    results,
+    false,
+    faultSource,
+    readFaultAfter === undefined ? "CONNECT_FAILURE" : "READ_FAILURE",
+  );
 }
 
 void test("联合 Host：三来源同时连接且独立完成共享采集契约", async () => {
@@ -455,5 +463,104 @@ void test("连接故障证据：不接受读失败、资源未关闭、重试、
 void test("联合 Host：逐个来源真实运行器连接失败不阻断其余两个来源", async () => {
   for (const id of ids) {
     assertFaultEvidence(await runWithHost(false, id), id, "CONNECT_FAILED");
+  }
+});
+
+async function readFaultFixture(id, count) {
+  const lab = fixture();
+  await fill(lab, id);
+  const source = lab.sources.find((item) => item.sourceId === id);
+  assert.ok(source);
+  for (let index = 0; index < count; index += 1) await source.emit(batch(id, index), signal);
+  return lab;
+}
+
+function readFailureResults(id, count, patch) {
+  return connectionFailureResults(id, {
+    code: "READ_FAILED",
+    deliveredBatches: count,
+    ...patch,
+  });
+}
+
+function assertReadFaultEvidence(result, id, count, code) {
+  assert.deepEqual(result.records, []);
+  assert.equal(result.verification.status, "FAILED");
+  assert.equal(result.verification.readCount, 36 + count);
+  assert.equal(result.verification.sampleCount, 144 + count * 4);
+  assert.equal(result.faultRecords.length, 40 + count);
+  const records = result.faultRecords.map((line) => JSON.parse(line));
+  const failed = result.verification.sources.find((source) => source.sourceId === id);
+  assert.equal(failed.runCode, code);
+  assert.equal(failed.readCount, count);
+  assert.equal(failed.sampleCount, count * 4);
+  assert.equal(failed.cleanup, "CLOSED");
+  assert.equal(failed.quarantined, false);
+  assert.equal(failed.retries, 0);
+  const start = ids.indexOf(id) * 19;
+  assert.deepEqual(
+    records.slice(start, start + count).map((record) => record.batch.batchSequence),
+    Array.from({ length: count }, (_, index) => index + 1),
+  );
+  assert.deepEqual(records[start + count].verification, failed);
+  assert.deepEqual(records.at(-1).verification, {
+    ...result.verification,
+    faultContractVersion: 1,
+    scenario: "READ_FAILURE",
+    faultSourceId: id,
+  });
+}
+
+void test("中途读故障证据：三个来源保留一至十七批实际前缀且健康来源完整", async () => {
+  for (const id of ids) {
+    for (const count of [1, 6, 17]) {
+      for (const code of ["READ_FAILED", "READ_TIMEOUT"]) {
+        const lab = await readFaultFixture(id, count);
+        const result = lab.finish(readFailureResults(id, count, { code }), false, id, "READ_FAILURE");
+        assertReadFaultEvidence(result, id, count, code);
+      }
+    }
+  }
+});
+
+void test("中途读故障证据：拒绝零批、完整批、错源、连接故障、虚报、取消及关闭漂移", async () => {
+  for (const count of [0, 18]) {
+    const lab = await readFaultFixture("modbus", count);
+    assert.deepEqual(lab.finish(readFailureResults("modbus", count), false, "modbus", "READ_FAILURE").faultRecords, []);
+  }
+  for (const patch of [
+    { code: "CONNECT_FAILED" },
+    { code: "INVALID_BATCH" },
+    { deliveredBatches: 2 },
+    { cleanup: "TIMEOUT" },
+    { quarantined: true },
+    { retries: 1 },
+  ]) {
+    const lab = await readFaultFixture("modbus", 1);
+    assert.deepEqual(lab.finish(readFailureResults("modbus", 1, patch), false, "modbus", "READ_FAILURE").faultRecords, []);
+  }
+  for (const [expected, interrupted, scenario] of [
+    ["opcua", false, "READ_FAILURE"],
+    ["modbus", true, "READ_FAILURE"],
+    ["modbus", false, "CONNECT_FAILURE"],
+  ]) {
+    const lab = await readFaultFixture("modbus", 1);
+    assert.deepEqual(lab.finish(readFailureResults("modbus", 1), interrupted, expected, scenario).faultRecords, []);
+  }
+});
+
+void test("中途读故障证据：拒绝非法采样锁定及第二个来源失败", async () => {
+  const invalid = await readFaultFixture("mqtt", 1);
+  assert.throws(() => invalid.sources[2].emit(batch("mqtt", 2), signal), /固定契约/u);
+  assert.deepEqual(invalid.finish(readFailureResults("mqtt", 1), false, "mqtt", "READ_FAILURE").faultRecords, []);
+  const multiple = await readFaultFixture("modbus", 1);
+  const results = readFailureResults("modbus", 1);
+  results[0].result.code = "READ_FAILED";
+  assert.deepEqual(multiple.finish(results, false, "modbus", "READ_FAILURE").faultRecords, []);
+});
+
+void test("联合 Host：三个来源中途读失败不阻断其余两来源完成", async () => {
+  for (const id of ids) {
+    assertReadFaultEvidence(await runWithHost(false, id, 6), id, 6, "READ_FAILED");
   }
 });

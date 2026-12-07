@@ -176,6 +176,7 @@ export function createMultiprotocolLab(
     results: readonly GatewayAcquisitionHostResult[],
     interrupted: boolean,
     expectedFaultSource?: MultiprotocolLabSourceId,
+    expectedFaultScenario: "CONNECT_FAILURE" | "READ_FAILURE" = "CONNECT_FAILURE",
   ) {
     if (finished) throw new Error("三协议实验不得重复完成");
     finished = true;
@@ -239,6 +240,7 @@ export function createMultiprotocolLab(
     const faultSummary = summaries[faultIndex];
     const faultResult = validResults ? results[faultIndex]?.result : undefined;
     const faultEligible =
+      expectedFaultScenario === "CONNECT_FAILURE" &&
       !interrupted &&
       validResults &&
       !verification.quarantined &&
@@ -258,7 +260,7 @@ export function createMultiprotocolLab(
       ) &&
       verification.readCount === 36 &&
       verification.sampleCount === 144;
-    const faultRecords = faultEligible
+    let faultRecords = faultEligible
       ? [
           ...records,
           encodeRecord({
@@ -273,6 +275,52 @@ export function createMultiprotocolLab(
           }),
         ]
       : [];
+    // 中途读故障保留真实前缀，不允许把零批连接故障或完整采集冒充断线。
+    const faultState = states[faultIndex];
+    if (
+      expectedFaultScenario === "READ_FAILURE" &&
+      !interrupted &&
+      validResults &&
+      !verification.quarantined &&
+      faultState !== undefined &&
+      !faultState.failed &&
+      faultSummary?.status === "FAILED" &&
+      faultSummary.readCount > 0 &&
+      faultSummary.readCount < BATCH_COUNT &&
+      faultSummary.sampleCount === faultSummary.readCount * 4 &&
+      (faultResult?.code === "READ_FAILED" || faultResult?.code === "READ_TIMEOUT") &&
+      faultResult.deliveredBatches === faultSummary.readCount &&
+      faultResult.cleanup === "CLOSED" &&
+      faultResult.quarantined === false &&
+      faultResult.retries === 0 &&
+      summaries.every(
+        (summary, index) => summary.status === (index === faultIndex ? "FAILED" : "PASS"),
+      ) &&
+      verification.readCount === 36 + faultSummary.readCount &&
+      verification.sampleCount === 144 + faultSummary.sampleCount
+    ) {
+      const groupStart = faultIndex * (BATCH_COUNT + 1);
+      faultRecords = [
+        ...records.slice(0, groupStart),
+        ...faultState.records,
+        encodeRecord({
+          mode: "SIMULATION",
+          transport: TRANSPORTS[faultState.sourceId],
+          verification: faultSummary,
+        }),
+        ...records.slice(groupStart),
+        encodeRecord({
+          mode: "SIMULATION",
+          transport: "MULTIPROTOCOL_FAULT",
+          verification: {
+            ...verification,
+            faultContractVersion: 1,
+            scenario: "READ_FAILURE",
+            faultSourceId: expectedFaultSource,
+          },
+        }),
+      ];
+    }
     return Object.freeze({
       records: Object.freeze(passed ? records : []),
       verification,

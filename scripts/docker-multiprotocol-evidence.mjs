@@ -1,17 +1,17 @@
 import { Buffer } from "node:buffer";
 import { isDeepStrictEqual } from "node:util";
-import { validateGatewayEvidence } from "./docker-opcua-lab.mjs";
-import { validateModbusEvidence } from "./docker-modbus-lab.mjs";
-import { validateMqttGatewayEvidence } from "./docker-mqtt-evidence.mjs";
+import { validateGatewayEvidence, validateGatewayReadPrefix } from "./docker-opcua-lab.mjs";
+import { validateModbusEvidence, validateModbusReadPrefix } from "./docker-modbus-lab.mjs";
+import { validateMqttGatewayEvidence, validateMqttReadPrefix } from "./docker-mqtt-evidence.mjs";
 
 const BATCH_COUNT = 18;
 const GROUP_COUNT = BATCH_COUNT + 1;
 const MAX_LINE_BYTES = 4096;
 const RECORD_COUNT = 3 * GROUP_COUNT + 1;
 const SOURCES = [
-  { sourceId: "opcua", transport: "OPCUA", validate: validateGatewayEvidence },
-  { sourceId: "modbus", transport: "MODBUS_TCP", validate: validateModbusEvidence },
-  { sourceId: "mqtt", transport: "MQTT", validate: validateMqttGatewayEvidence },
+  { sourceId: "opcua", transport: "OPCUA", validate: validateGatewayEvidence, validatePrefix: validateGatewayReadPrefix },
+  { sourceId: "modbus", transport: "MODBUS_TCP", validate: validateModbusEvidence, validatePrefix: validateModbusReadPrefix },
+  { sourceId: "mqtt", transport: "MQTT", validate: validateMqttGatewayEvidence, validatePrefix: validateMqttReadPrefix },
 ];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
 
@@ -94,6 +94,23 @@ function parseLine(line, index) {
   return record;
 }
 
+/** 共用固定来源会话和 Tag 隔离核验。 */
+function registerSourceIdentity(first, sourceId, sessions, tags) {
+  const sessionId = first.sessionId;
+  requireEvidence(
+    typeof sessionId === "string" &&
+      sessionId.startsWith(sourceId + "-") &&
+      UUID.test(sessionId.slice(sourceId.length + 1)) &&
+      !sessions.has(sessionId),
+    "来源会话身份不一致",
+  );
+  sessions.add(sessionId);
+  for (const sample of first.samples) {
+    requireEvidence(!tags.has(sample.tagId), "跨来源或重复 Tag");
+    tags.add(sample.tagId);
+  }
+}
+
 /** 正常与故障证据共用完整健康来源复核，不为故障专项降低单协议断言。 */
 function validateSourceGroup(lines, records, offset, source, sessions, tags) {
   const { sourceId, transport, validate } = source;
@@ -122,20 +139,7 @@ function validateSourceGroup(lines, records, offset, source, sessions, tags) {
       "三协议联合采集证据未通过：单协议复核：" + sourceId + "：" + detail,
     );
   }
-  const first = group[0].batch;
-  const sessionId = first.sessionId;
-  requireEvidence(
-    typeof sessionId === "string" &&
-      sessionId.startsWith(sourceId + "-") &&
-      UUID.test(sessionId.slice(sourceId.length + 1)) &&
-      !sessions.has(sessionId),
-    "来源会话身份不一致",
-  );
-  sessions.add(sessionId);
-  for (const sample of first.samples) {
-    requireEvidence(!tags.has(sample.tagId), "跨来源或重复 Tag");
-    tags.add(sample.tagId);
-  }
+  registerSourceIdentity(group[0].batch, sourceId, sessions, tags);
   const summary = {
     status: "PASS",
     readCount: evidence.readCount,
@@ -286,6 +290,107 @@ export function validateMultiprotocolFaultEvidence(output, expectedFaultSource) 
       sessions.size === 2 &&
       isDeepStrictEqual(last.verification, verification),
     "故障汇总、独立健康来源或生命周期不一致",
+  );
+  return Object.freeze({ ...verification, tagCount: tags.size, sessionCount: sessions.size });
+}
+
+/**
+ * 复核中途读故障的真实前缀与两个完整健康来源。
+ * 仅证明日志内容；宿主仍须独立证明故障动作发生在已确认采样之后。
+ */
+export function validateMultiprotocolReadFaultEvidence(output, expectedFaultSource) {
+  requireEvidence(
+    SOURCES.some((source) => source.sourceId === expectedFaultSource),
+    "中途读故障专项必须指定固定来源",
+  );
+  requireEvidence(
+    typeof output === "string" && Buffer.byteLength(output) <= (RECORD_COUNT - 1) * (MAX_LINE_BYTES + 2),
+    "中途读故障证据文本无效或超过字节上限",
+  );
+  const lines = output.split(/\r?\n/u);
+  if (lines.at(-1) === "") lines.pop();
+  const partialCount = lines.length - (2 * GROUP_COUNT + 2);
+  requireEvidence(partialCount >= 1 && partialCount < BATCH_COUNT, "中途读故障必须包含一至十七批前缀");
+  const records = lines.map(parseLine);
+  const last = records.at(-1);
+  requireEvidence(
+    hasFields(last, ["mode", "transport", "verification"]) &&
+      last.mode === "SIMULATION" &&
+      last.transport === "MULTIPROTOCOL_FAULT" &&
+      Array.isArray(last.verification?.sources) &&
+      last.verification.sources.length === SOURCES.length,
+    "中途读故障末尾汇总不一致",
+  );
+  const sessions = new Set();
+  const tags = new Set();
+  const sources = [];
+  let offset = 0;
+  for (const [index, source] of SOURCES.entries()) {
+    if (source.sourceId !== expectedFaultSource) {
+      sources.push(validateSourceGroup(lines, records, offset, source, sessions, tags));
+      offset += GROUP_COUNT;
+      continue;
+    }
+    const group = records.slice(offset, offset + partialCount + 1);
+    for (const [position, record] of group.entries()) {
+      requireEvidence(
+        hasFields(record, ["mode", "transport", position === partialCount ? "verification" : "batch"]) &&
+          record.mode === "SIMULATION" &&
+          record.transport === source.transport,
+        "中途读故障来源前缀顺序或外层不一致",
+      );
+    }
+    let evidence;
+    try {
+      evidence = source.validatePrefix(lines.slice(offset, offset + partialCount).join("\n"));
+    } catch {
+      throw new MultiprotocolEvidenceError("三协议联合采集证据未通过：中途读故障单协议前缀：" + source.sourceId);
+    }
+    registerSourceIdentity(group[0].batch, source.sourceId, sessions, tags);
+    const runCode = last.verification.sources[index]?.runCode;
+    requireEvidence(
+      runCode === "READ_FAILED" || runCode === "READ_TIMEOUT",
+      "中途读故障来源必须在读取阶段失败",
+    );
+    const summary = Object.freeze({
+      sourceId: source.sourceId,
+      status: "FAILED",
+      readCount: evidence.readCount,
+      sampleCount: evidence.sampleCount,
+      levelQualities: evidence.levelQualities,
+      runCode,
+      cleanup: "CLOSED",
+      quarantined: false,
+      retries: 0,
+    });
+    requireEvidence(
+      summary.readCount === partialCount &&
+        summary.sampleCount === partialCount * 4 &&
+        isDeepStrictEqual(group[partialCount].verification, summary),
+      "中途读故障来源汇总与前缀不一致",
+    );
+    sources.push(summary);
+    offset += partialCount + 1;
+  }
+  const verification = {
+    status: "FAILED",
+    sourceCount: SOURCES.length,
+    readCount: sources.reduce((sum, source) => sum + source.readCount, 0),
+    sampleCount: sources.reduce((sum, source) => sum + source.sampleCount, 0),
+    quarantined: false,
+    sources: Object.freeze(sources),
+    faultContractVersion: 1,
+    scenario: "READ_FAILURE",
+    faultSourceId: expectedFaultSource,
+  };
+  requireEvidence(
+    offset === records.length - 1 &&
+      verification.readCount === 36 + partialCount &&
+      verification.sampleCount === 144 + partialCount * 4 &&
+      tags.size === 12 &&
+      sessions.size === 3 &&
+      isDeepStrictEqual(last.verification, verification),
+    "中途读故障汇总、来源、Tag 或生命周期不一致",
   );
   return Object.freeze({ ...verification, tagCount: tags.size, sessionCount: sessions.size });
 }

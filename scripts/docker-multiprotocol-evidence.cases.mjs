@@ -4,10 +4,12 @@ import {
   formatMultiprotocolEvidenceFailure,
   validateMultiprotocolGatewayEvidence,
   validateMultiprotocolFaultEvidence,
+  validateMultiprotocolReadFaultEvidence,
 } from "./docker-multiprotocol-evidence.mjs";
 import {
   createMultiprotocolEvidenceRecords,
   createMultiprotocolFaultEvidenceRecords as faultFixture,
+  createMultiprotocolReadFaultEvidenceRecords as readFaultFixture,
   serializeMultiprotocolEvidence,
 } from "./docker-multiprotocol-evidence-fixture.mjs";
 
@@ -280,4 +282,95 @@ void test("连接故障外部证据：拒绝故障阶段、退出状态、计数
     Object.assign(records.at(-1).verification, patch);
     assert.throws(() => validateFault(records, "modbus"), /故障汇总/u);
   }
+});
+
+const validateReadFault = (records, id) =>
+  validateMultiprotocolReadFaultEvidence(serializeMultiprotocolEvidence(records), id);
+
+void test("中途读故障外部证据：逐来源复核真实前缀及两个完整健康来源", () => {
+  for (const id of faultIds) {
+    for (const count of [1, 6, 17]) {
+      for (const code of ["READ_FAILED", "READ_TIMEOUT"]) {
+        const records = readFaultFixture(id, count, code);
+        assert.deepEqual(validateReadFault(records, id), {
+          ...records.at(-1).verification,
+          tagCount: 12,
+          sessionCount: 3,
+        });
+      }
+    }
+  }
+});
+
+void test("中途读故障外部证据：三个契约相互拒绝且不得自行选择故障来源", () => {
+  const records = readFaultFixture("modbus", 6);
+  assert.throws(() => validate(records), /三协议联合采集证据/u);
+  assert.throws(() => validateFault(records, "modbus"), /三十九行/u);
+  assert.throws(() => validateReadFault(fresh(), "modbus"), /一至十七批/u);
+  assert.throws(() => validateReadFault(faultFixture("modbus"), "modbus"), /一至十七批/u);
+  for (const id of [undefined, "unknown", "opcua", "mqtt"])
+    assert.throws(() => validateReadFault(records, id), /三协议联合采集证据/u);
+});
+
+void test("中途读故障外部证据：故障前缀仍拒绝源时间、值域、周期及身份漂移", () => {
+  const opcua = readFaultFixture("opcua", 6);
+  opcua[1].batch.samples[0].sourceTimestamp = opcua[0].batch.samples[0].sourceTimestamp;
+  assert.throws(() => validateReadFault(opcua, "opcua"), /单协议前缀/u);
+  const modbus = readFaultFixture("modbus", 6);
+  modbus[19].batch.samples[3].value = 101;
+  assert.throws(() => validateReadFault(modbus, "modbus"), /单协议前缀/u);
+  const mqtt = readFaultFixture("mqtt", 6);
+  mqtt[39].batch.samples = mqtt[40].batch.samples;
+  assert.throws(() => validateReadFault(mqtt, "mqtt"), /单协议前缀/u);
+  for (const id of faultIds) {
+    const start = faultIds.indexOf(id) * 19;
+    const records = readFaultFixture(id, 6);
+    records[start + 1].batch.batchSequence = 1;
+    assert.throws(() => validateReadFault(records, id), /单协议前缀/u);
+    const cross = readFaultFixture(id, 6);
+    cross[start].batch.samples[0].tagId = "unknown-tag";
+    assert.throws(() => validateReadFault(cross, id), /单协议前缀/u);
+  }
+});
+
+void test("中途读故障外部证据：拒绝缺行、额外行、错误阶段、关闭及汇总伪造", () => {
+  const records = readFaultFixture("modbus", 6);
+  for (const changed of [records.slice(1), [...records, records[0]], [records.at(-1)]])
+    assert.throws(() => validateReadFault(changed, "modbus"), /三协议联合采集证据/u);
+  for (const patch of [
+    { runCode: "CONNECT_FAILED" },
+    { status: "PASS" },
+    { readCount: 7 },
+    { sampleCount: 28 },
+    { cleanup: "FAILED" },
+    { quarantined: true },
+    { retries: 1 },
+    { levelQualities: ["GOOD"] },
+    { extra: true },
+  ]) {
+    const changed = readFaultFixture("modbus", 6);
+    Object.assign(changed[25].verification, patch);
+    Object.assign(changed.at(-1).verification.sources[1], patch);
+    assert.throws(() => validateReadFault(changed, "modbus"), /三协议联合采集证据/u);
+  }
+  for (const patch of [
+    { status: "PASS" },
+    { scenario: "CONNECT_FAILURE" },
+    { faultSourceId: "mqtt" },
+    { faultContractVersion: 2 },
+    { readCount: 41 },
+  ]) {
+    const changed = readFaultFixture("modbus", 6);
+    Object.assign(changed.at(-1).verification, patch);
+    assert.throws(() => validateReadFault(changed, "modbus"), /三协议联合采集证据/u);
+  }
+});
+
+void test("中途读故障外部证据：健康来源仍执行原十八批完整核验", () => {
+  const records = readFaultFixture("modbus", 6);
+  records[1].batch.batchSequence = 1;
+  assert.throws(() => validateReadFault(records, "modbus"), /单协议复核：opcua/u);
+  const summary = readFaultFixture("modbus", 6);
+  summary[18].verification.sampleCount = 71;
+  assert.throws(() => validateReadFault(summary, "modbus"), /单协议复核|来源汇总/u);
 });

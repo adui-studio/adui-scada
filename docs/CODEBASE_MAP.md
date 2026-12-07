@@ -2573,3 +2573,12 @@ A9-06b1 已由维护者 Windows 复验关闭：模拟帧 4/4、发布生命周�
 - `apps/gateway/src/multiprotocol-lab-entry.sh`、`multiprotocol-lab-main.ts`：固定四种确认参数、故障 fd 3 输出和退出语义。
 - 联合预检及生命周期 `.cases.mjs`：静态入口更新与四项候选回归；证据测试夹具复用。
 - `scripts/check-shared-config.mjs`：独立故障实际入口与 ready 隔离门禁。
+
+## 2026-12-07 · A9-06e3c2 实机关闭与 A9-06e3c3a 中途读故障证据候选
+
+维护者 Windows 从 b9a8a020 快进至 37bc8299：联合预检 11/11、生命周期 30/30、外部证据 16/16，累计 57/57，零失败、取消、跳过；Core 构建、Gateway 类型、共享配置 11 个 TSConfig 消费端、中文 578 文件、Vite+ 726 个格式文件/543 个受检文件零警告错误、Markdown 109 份、Git 差异检查通过。四文件格式提交 d6e433189d89eed524ade137fc0633393ff68b2b 已推送并核对远端。固定目标联合 Gateway 镜像实际重新构建成功（22/22，59.7 秒），其余镜像复用。OPC UA、Modbus TCP、MQTT 三次连接故障实验分别返回 MULTIPROTOCOL_CONNECT_FAULT_PASS，宿主退出 0、Gateway 退出 1、故障来源 CONNECT_FAILED 且零批，其余两来源各 18 批/72 样本；每次 36 批/144 样本/8 Tag/2 会话，同次 ACL、探针移除、运行时隔离及转发、故障服务正常停止、资源/秘密回收均确认。MQTT 发布端未启动、退出码 null。A9-06e3c2 与 E-226 的正式配置检查待复验项按证据关闭；未独立重跑 E-226 非法配置变体，不将配置正常通过等同于新的负向测试。
+
+- `apps/gateway/src/multiprotocol-lab.ts`：内部显式 READ_FAILURE 场景与部分来源证据。
+- `scripts/docker-opcua-lab.mjs`、`scripts/docker-modbus-lab.mjs`、`scripts/docker-mqtt-evidence.mjs`：复用原单协议规则，增加独立前缀校验入口。
+- `scripts/docker-multiprotocol-evidence.mjs`：独立中途读故障联合复核。
+- `apps/gateway/test/multiprotocol-lab.cases.mjs`、`scripts/docker-multiprotocol-evidence.cases.mjs`：累计 16 与 21 项候选回归；真实中途断线 CLI 未接通。

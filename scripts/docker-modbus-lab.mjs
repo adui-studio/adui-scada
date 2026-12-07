@@ -54,9 +54,22 @@ function compareStringCodeUnits(left, right) {
 
 /** 严格核对 18 批 Modbus TCP 真实回环响应及统一采集批次，不接受源时间伪造。 */
 export function validateModbusEvidence(output) {
+  return validateModbusEvidenceInternal(output, false);
+}
+
+/** 仅复核一至十七个实际批次，不返回完整采集成功结论。 */
+export function validateModbusReadPrefix(output) {
+  return validateModbusEvidenceInternal(output, true);
+}
+
+function validateModbusEvidenceInternal(output, prefixOnly) {
   if (typeof output !== "string") throw new TypeError("Modbus TCP 采样证据必须为文本");
   const records = [];
-  for (const line of output.split(/\r?\n/u)) {
+  const lines = output.split(/\r?\n/u);
+  if (prefixOnly && lines.at(-1) === "") lines.pop();
+  for (const line of lines) {
+    if (prefixOnly && (!line.startsWith("{") || line !== line.trim()))
+      throw new DockerLabError("中途读故障前缀包含未知或非紧凑记录");
     const value = line.trim();
     if (!value.startsWith("{")) continue;
     let record;
@@ -65,6 +78,21 @@ export function validateModbusEvidence(output) {
     } catch {
       throw new DockerLabError("Modbus TCP Gateway 日志包含无效 JSON 记录");
     }
+    if (
+      prefixOnly &&
+      (record === null ||
+        typeof record !== "object" ||
+        Array.isArray(record) ||
+        JSON.stringify(record) !== line ||
+        Object.keys(record).length !== 3 ||
+        record.mode !== "SIMULATION" ||
+        record.transport !== "MODBUS_TCP" ||
+        !Object.hasOwn(record, "batch") ||
+        !record.batch ||
+        typeof record.batch !== "object" ||
+        Array.isArray(record.batch))
+    )
+      throw new DockerLabError("中途读故障前缀外层不符合固定契约");
     if (
       record &&
       typeof record === "object" &&
@@ -79,7 +107,15 @@ export function validateModbusEvidence(output) {
   const summaries = records.filter(
     (record) => record.verification && typeof record.verification === "object",
   );
-  if (
+  if (prefixOnly) {
+    if (
+      batches.length < 1 ||
+      batches.length >= EXPECTED_BATCH_COUNT ||
+      records.length !== batches.length ||
+      summaries.length !== 0
+    )
+      throw new DockerLabError("中途读故障前缀必须包含一至十七批");
+  } else if (
     records.length !== EXPECTED_BATCH_COUNT + 1 ||
     batches.length !== EXPECTED_BATCH_COUNT ||
     summaries.length !== 1
@@ -159,6 +195,12 @@ export function validateModbusEvidence(output) {
   }
 
   const observed = [...observedQualities].sort(compareStringCodeUnits);
+  if (prefixOnly)
+    return Object.freeze({
+      readCount: batches.length,
+      sampleCount,
+      levelQualities: Object.freeze(observed),
+    });
   if (
     observed.length !== EXPECTED_LEVEL_QUALITIES.length ||
     observed.some((quality, index) => quality !== EXPECTED_LEVEL_QUALITIES[index])

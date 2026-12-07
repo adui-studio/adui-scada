@@ -104,3 +104,34 @@ export function createMultiprotocolFaultEvidenceRecords(id, code = "CONNECT_FAIL
   });
   return records;
 }
+
+/** 独立构造中途读故障夹具，保留实际前缀并复算液位质量。 */
+export function createMultiprotocolReadFaultEvidenceRecords(sourceId, count, code = "READ_FAILED") {
+  const records = createMultiprotocolEvidenceRecords();
+  const index = sourceIds.indexOf(sourceId);
+  const start = index * 19;
+  const prefix = records.slice(start, start + count);
+  const levelQualities = ["BAD", "GOOD", "UNCERTAIN"].filter((quality) =>
+    prefix.some((record) => record.batch.samples[index === 0 ? 0 : 2].quality === quality),
+  );
+  records.splice(start + count, 18 - count);
+  const last = records.at(-1);
+  last.transport = "MULTIPROTOCOL_FAULT";
+  const summary = Object.assign(last.verification.sources[index], {
+    status: "FAILED",
+    readCount: count,
+    sampleCount: count * 4,
+    levelQualities,
+    runCode: code,
+  });
+  records[start + count].verification = { ...summary };
+  Object.assign(last.verification, {
+    status: "FAILED",
+    readCount: 36 + count,
+    sampleCount: 144 + count * 4,
+    faultContractVersion: 1,
+    scenario: "READ_FAILURE",
+    faultSourceId: sourceId,
+  });
+  return records;
+}
