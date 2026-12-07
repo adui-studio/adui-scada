@@ -807,3 +807,7 @@ A9-07b 离线纯策略已通过 Windows 正式质量门禁。[ADR-0080](adr/0080
 ### A9-07c2 独立离线可信采集契约候选（2026-12-07）
 
 按 [ADR-0080](adr/0080-gateway-trust-postgresql-transaction.md) 将十个候选表的 PSL 片段、中文注释及审核清单独立于已验收十二表原生 Contract。候选仅在 Git 忽略目录组合发射，原运行时、存储标记、首次安装及 B4 角色保持不变。活动所有权唯一键跨映射版本，历史身份及回执不能删除重用；当前映射、挑战消费、代次、成功审计、Tag 类型、有效质量等跨表语义仍须权威事务证明。离线职责预览不授予权限；真实 PostgreSQL 对象、标记变更、事务仓储及 mTLS 独立验收，不进入正式 Runtime。
+
+## A9-12 固定设备实验模板与 Sparkplug B 离线适配
+
+Gateway 新增静态版本化实验模板目录，以现有 Adapter Registry 配置联合既有 TagDefinitionCatalog 生成只读冻结快照。模板不创建连接或持久化业务模型，不在 Core、Vue、React 或 NestJS 新建原生地址契约。Sparkplug B 仅 offline，复用共享只读生命周期；详细范围、未实现的 MQTT 与生产能力见 [ADR-0077](adr/0077-multiprotocol-gateway-adapter-architecture.md)。

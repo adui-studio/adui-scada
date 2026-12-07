@@ -91,6 +91,7 @@ assert.equal(
     "apps/gateway/test/telemetry-lab.cases.mjs",
     "apps/gateway/test/peripheral-lab.cases.mjs",
     "apps/gateway/test/power-lab.cases.mjs",
+    "apps/gateway/test/sparkplug-lab.cases.mjs",
     "apps/server/test/gateway-lab-receiver.cases.mjs",
     "apps/server/test/gateway-lab-supervisor.cases.mjs",
     "packages/runtime/test/gateway-lab-runtime.cases.mjs",
@@ -478,6 +479,7 @@ assert.equal(
   "node --test apps/gateway/test/peripheral-lab.cases.mjs",
 );
 assert.equal(scripts["test:gateway:power"], "node --test apps/gateway/test/power-lab.cases.mjs");
+assert.equal(scripts["test:gateway:sparkplug"], "node --test apps/gateway/test/sparkplug-lab.cases.mjs");
 assert.equal(scripts["typecheck:gateway"], "tsc -p apps/gateway/tsconfig.json");
 assert.ok(scripts.ready?.includes("pnpm run typecheck:gateway &&"));
 assert.ok(scripts.ready?.includes("pnpm run test:gateway &&"));

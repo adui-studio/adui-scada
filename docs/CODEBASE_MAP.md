@@ -2691,3 +2691,12 @@ A9-06b1 已由维护者 Windows 复验关闭：模拟帧 4/4、发布生命周�
 - [power-lab.cases.mjs](../apps/gateway/test/power-lab.cases.mjs)：35 项实际回环/离线专项，纳入 test:gateway 和独立 test:gateway:power；Registry 新增一项配置、目录和独立离线会话回归。
 
 现有三协议 Docker 装配、正式服务、数据库和生产门禁不变。
+
+## A9-12 · Sparkplug B 离线采集与固定设备实验模板
+
+- [sparkplug-lab-frame.ts](../apps/gateway/src/drivers/sparkplug-lab/sparkplug-lab-frame.ts)：有界固定 Protobuf 解码、出生/死亡/别名与连续序号门禁。
+- [sparkplug-lab-driver.ts](../apps/gateway/src/drivers/sparkplug-lab/sparkplug-lab-driver.ts)：固定离线消息与共享只读采集生命周期。
+- [device-lab-templates.ts](../apps/gateway/src/device-lab-templates.ts)：15 个固定版本模板、复用既有 Tag 目录、冻结元数据，不建立连接。
+- [sparkplug-lab.cases.mjs](../apps/gateway/test/sparkplug-lab.cases.mjs)：22 项离线专项，纳入 test:gateway 与独立 test:gateway:sparkplug；Registry 文件新增 4 项装配、模板与四来源 Host 回归。
+
+不改变 Core、双端、正式服务及生产门禁。

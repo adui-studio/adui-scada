@@ -1917,3 +1917,7 @@ Core 新增 evaluateGatewayAcquisitionBatch，复用原 GatewayAcquisitionSessio
 ## 2026-12-07 · A9-07b 正式验收关闭与 A9-07c1 持久化事务设计
 
 A9-07b 57/57 正式通过。[ADR-0080](adr/0080-gateway-trust-postgresql-transaction.md) 明确拟议逻辑实体、复合引用、不可变工程版本和 Tag 类型证明、全局唯一连接/会话/挑战、活动所有权及独立平台序列。权威围栏行为第一锁，按工程、登记、映射/所有权、挑战/会话、回执、投影、审计固定顺序；确认提交才返回成功。安全失效另行 CAS，拒绝不推进成功水位；未知 COMMIT 结果须确认前一事务结束后核对回执及审计，旧会话不自动恢复。本批无物理表、SQL、角色或事务仓储；采用原生增量评审，不用既有首次初始化入口。
+
+## A9-12 固定离线 Sparkplug B 状态机及模板查询
+
+SparkplugLabFrameGate 顺序 NEW→NODE→DEVICE，错误或匹配死亡进入不可复活 CLOSED；仅固定 NBIRTH、DBIRTH、DDATA、NDEATH、DDEATH，严格校验字节、标识、时间、序号和类型。未匹配 bdSeq 的合法死亡通知无样本、不刷新数据水位，已建立设备匹配死亡输出 BAD/null，正常离线样本源时间为空。固定 Driver 读取 64 次上限。getGatewayLabTemplate 只接受版本化字符串白名单；listGatewayLabTemplates 返回独立冻结列表，内含 experimental/readOnly、固定配置与原目录 Tag 快照，无副作用。未变更公共采集接口；详见 [ADR-0077](adr/0077-multiprotocol-gateway-adapter-architecture.md)。
