@@ -2621,3 +2621,7 @@ A9-06b1 已由维护者 Windows 复验关闭：模拟帧 4/4、发布生命周�
 - [离线可信策略](../apps/server/src/gateway-trust/gateway-trust-policy.ts)：登记状态迁移、映射版本替换、活动所有权唯一性、挑战签发候选、会话 fencing 与整批无副作用接收决策；无模块、控制器、数据库或网络接线。
 - [可信策略单测](../apps/server/src/gateway-trust/gateway-trust-policy.spec.ts)：30 项候选 Vitest 用例，根 Vite+ 与 Server 既有测试匹配规则可发现；不新增依赖或脚本。
 - [既有采集回归](../packages/core/test/gateway-acquisition.test.ts)：27 项保持不变，正式回归与 Server 类型检查待维护者运行。
+
+## 2026-12-07 · A9-07b 正式验收关闭与 A9-07c1 持久化事务设计
+
+本批仅新增 [ADR-0080](adr/0080-gateway-trust-postgresql-transaction.md) 与验收/防复发文档。[离线可信策略](../apps/server/src/gateway-trust/gateway-trust-policy.ts) 与 [Core 决策](../packages/core/src/gateway-acquisition.ts) 正式测试 30/30 和 27/27 通过。下一批依 [原生 Contract](../apps/server/prisma/contract.prisma)、[事务边界](../apps/server/src/database/prisma8-read-transaction.ts) 和 [B4 固定例程](../apps/server/src/database/prisma8-b4-routines.ts) 评审增量实现；本批不新增源码、模块、路由、Schema、SQL 或执行脚本。

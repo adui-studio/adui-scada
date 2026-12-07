@@ -6862,3 +6862,9 @@ A9-07a 仅细化可信上行 Proposed 设计：登记、可信连接身份、服
 本批新增 30 项服务端用例，既有 Core 27 项未改。协作环境从最终候选 Git Blob 取回 Core 0c33e4ada553c1d6d49c2851e964ae545597681a、Server bff35304be5f144275ff02b1585c6589572a7d58、Server 测试 ae679b3d6b5ff5521c6e59dcfb96557d734f47e7 和原 Core 测试、Tag 目录，剥离类型声明后在隔离 JavaScript 环境实际执行独立等值/异常断言：Server 30/30、Core 27/27，累计 57/57，零失败。局部执行没有使用真实 Vitest/TypeScript 6/Vite+，不能替代正式工具链。容器实际 Node 22.16.0、TypeScript 5.8.3；GitHub 域名解析失败，无固定 pnpm/vp。实际 TypeScript 5.8.3 小型探针确认 Array.isArray 对 readonly 数组的元素类型收窄问题，候选已避免。尚未实际执行完整仓库构建、正式类型检查、Vite+、messages:check、docs:check 或 Docker；不报未执行项通过。
 
 维护者增量验收须构建 Core 后运行 57 项正式测试并确认零失败/跳过，执行 Server 类型检查、中文、Vite+ 零警告、Markdown 和 Git 差异门禁。命令见 [HARNESS](HARNESS.md)。不需要因本批重新构建 Docker 镜像、重跑三协议真实实验或执行完整 ready。A9-07c 真实数据库回滚、并发撤销/换会话、唯一约束、启动互斥和未知提交对账仍待设计批准和验收。
+
+## 2026-12-07 · A9-07b 正式验收关闭与 A9-07c1 持久化事务设计
+
+维护者 Windows 首次快进至 721965ef 后，vp check --fix 在 Server 新增 Core 导出处报告 TS2724（552 个受检文件，1 错误、0 警告），因命令顺序先检查后构建而中断。调整为先 build:core、再 vp check --fix、再 build:core 后，正式 Vitest 5.1.1 共 57/57（Core 27、Server 30，1.41s）；Server 类型检查通过，Prisma 8 原生发射 FRESH_RUNTIME_CONTRACT_EMITTED，databaseAccessed=false，存储指纹 9ab29293ba3d8ce61b05d057a1bfe85acd0b730793971d16dfaa199d4a514436，12 表/85 字段/36 CHECK/20 非主键索引/13 外键/119 注释不变。中文 587 个文件、Vite+ 735 个格式文件及 552 个受检文件零警告/Lint/类型错误、Markdown 109 份和 Git 差异检查通过，增量退出码 0。维护者随后正常 Hook 提交五文件格式调整 82e334b9289abc5aad9e6e716d0a14ec6a496c56 并推送；已核实远端 HEAD、父提交与五文件范围。测试日志来自提交前格式化工作区，不另称提交后独立 CI。E-229 和 A9-07b 离线专项按证据关闭。
+
+A9-07c1 仅文档及新增 [ADR-0080](adr/0080-gateway-trust-postgresql-transaction.md)：持久模型、唯一活动所有权、启动围栏、固定锁序、原子投影/水位/回执/审计、未知提交隔离对账均为提案。尚未修改 PSL、运行时、角色、数据库或镜像；未执行真实数据库操作、增量发射或并发专项。候选远端仅做静态核查，完整 Windows 文档检查待执行，不重复已通过的 57 项测试。

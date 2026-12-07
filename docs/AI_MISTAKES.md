@@ -2124,3 +2124,10 @@
 - **实际验证与防复发**：协作 Node 22.16.0 从候选精确恢复 spawnDocker（FNV-1a 1b452167），实际 spawnSync 调用独立临时假 Docker 进程，stdout 与 stderr 独立返回；与候选动作接线探针累计 4/4（87.541219ms）。正式 Windows Runner 及 MQTT 实机仍待验收。扩展调用契约前须检查底层返回字段而非只检查子进程选项；测试须覆盖真实进程返回形状，不以替身自行提供的字段代替。
 
 > **2026-12-07 · E-228 正式 Windows 与 MQTT 实机复验关闭**：维护者 Windows 从 fa9ff5b0 快进至 5ec7df02：联合生命周期 36/36、外部证据 26/26、预检 11/11、OPC UA 与 Modbus Runner 共 25/25，累计 98/98，零失败、取消、跳过；共享配置 11 个 TSConfig 消费端、中文 582 文件、Vite+ 730 个格式文件及 547 个受检文件零警告/Lint/类型错误、Markdown 109 份及 Git 差异检查通过。三文件纯格式提交 5e1534126d41ac1a2ed39af091b30cfd199ccba9 已推送并核对远端。联合 Gateway 镜像实际重建 22/22、62.5 秒。三次真实中途断线均 MULTIPROTOCOL_READ_FAULT_PASS，故障来源分别 OPC UA、Modbus TCP、MQTT 各 2 批/8 样本、READ_FAILED、CLOSED、零重试，另外两个健康来源各 18 批/72 样本；每次 38 批/152 样本/12 Tag/3 会话，健康来源各保守确认动作后继续读取 14、14、13 批（按三个实验顺序）。Gateway 退出 1、Broker 退出 0、MQTT 故障场景发布端自行退出 1 且诊断验证通过，其余发布端退出 0；同会话 ACL、探针移除、运行转发及网络隔离、资源与秘密回收均确认。三场景链最终退出 0。A9-06e3c3b2 与 E-228 正式关闭，不等于生产准入。 本轮复审移除测试夹具重构后的废弃全局网络 ID；没有新的已确认实机或正式质量门禁失败。
+
+### E-229 · 新增共享 Core 导出后先检查再构建导致 TS2724（PR #272，已关闭）
+
+- **现象**：维护者 Windows 快进至 721965ef，按 Agent 给出的增量命令先执行 vp check --fix；Server 的 evaluateGatewayAcquisitionBatch 导入报 TS2724，552 个受检文件 1 错误、0 警告，退出 1，后续命令未执行。
+- **根因与修复**：Core Node 条件导出解析 dist/index.d.ts 与 dist/index.js，新函数已在 src/index.ts 正确导出；原命令把 build:core 放在跨工作区类型检查之后，旧构建产物未包含新增导出。改为先 build:core，再 vp check --fix，格式化后再次 build:core，然后正式定向测试、Server 类型、中文、Vite+、文档和 Git 差异检查。不修改 exports、业务函数、依赖或类型规则。
+- **实际复验**：正式 Vitest 5.1.1 共 57/57（Core 27、Server 30），Server 类型及原生离线发射通过，databaseAccessed=false，原指纹不变；中文 587 个文件、735 个格式文件/552 个受检文件零警告错误、109 份 Markdown、Git 差异检查均通过，退出码 0。维护者正常 Hook 提交五文件格式调整 82e334b9289abc5aad9e6e716d0a14ec6a496c56 并推送，已核实远端父提交与范围。
+- **防复发**：共享 Core 公共导出、类型或 Node 条件导出消费者变更时，核对 package.json 实际路径；跨工作区 vp check、Server/Gateway typecheck 或 Node 测试前先构建 Core，遵循 ready 顺序。格式化改变共享源码时再更新构建产物。命令链失败即停止，不能报告未执行测试通过。修正 HARNESS，保留失败证据。

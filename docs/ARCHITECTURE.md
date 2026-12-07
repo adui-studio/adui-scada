@@ -120,6 +120,7 @@ V0.1 不建立工业网络连接；模拟服务不可暴露到公网。演示的
 - [ADR-0077：框架无关的多协议只读网关适配架构](adr/0077-multiprotocol-gateway-adapter-architecture.md) — Proposed
 - [ADR-0078：Modbus TCP 只读适配器 PoC](adr/0078-modbus-tcp-readonly-adapter-poc.md) — Proposed
 - [ADR-0079：MQTT 只读订阅适配器 PoC](adr/0079-mqtt-readonly-adapter-poc.md) — Proposed
+- [ADR-0080：可信采集 PostgreSQL 权威事务与持久化 fencing](adr/0080-gateway-trust-postgresql-transaction.md) — Proposed
 
 重大架构变更应新增 ADR，保留历史决策。
 
@@ -798,3 +799,7 @@ A9-07a 仅细化可信上行 Proposed 设计：登记、可信连接身份、服
 ## 2026-12-07 · A9-07b 离线机器身份与可信批次决策候选
 
 新增仅服务端使用的离线机器身份/授权策略（未注册 NestJS 模块或控制器）；权威输入由未来可信连接边界及事务仓储提供。共享 Core 只提取纯采集批次决策，不承担机器认证、租户授权或持久化。既有 Gateway/实验接收继续使用原本地会话语义；不向前端暴露可信接入策略，不更改协议驱动、Runtime、Schema、数据库、Docker 或正式发布门禁。后续必须以 PostgreSQL 唯一约束、锁内复核、原子投影/水位/审计和启动 fencing 替代离线快照夹具。
+
+## 2026-12-07 · A9-07b 正式验收关闭与 A9-07c1 持久化事务设计
+
+A9-07b 离线纯策略已通过 Windows 正式质量门禁。[ADR-0080](adr/0080-gateway-trust-postgresql-transaction.md) 提议 Server 单写入实例的持久权威围栏行，锁内统一复核登记、映射、挑战、会话和投影；数据库唯一约束阻止同租户工程 Tag 的多活动来源。投影、水位、成功回执和必要审计同事务，未知提交隔离对账、不重放成功事件。候选复用 Prisma 8 ReadCommitted 前后边界及 B4 最小权限模式，Gateway 不访问数据库，Core 不引入 NestJS/ORM；正式 Runtime、OIDC、历史、报警及发布不接线。粗粒度锁仅用于隔离实验，不声称生产容量或 HA。

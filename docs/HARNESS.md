@@ -6683,6 +6683,7 @@ A9-06e3c4 Windows 76/76、真实双会话恢复通过，详见 [VALIDATION](VALI
 
 ```powershell
 git pull --ff-only &&
+pnpm run build:core &&
 vp check --fix &&
 pnpm run build:core &&
 vp test run packages/core/test/gateway-acquisition.test.ts apps/server/src/gateway-trust/gateway-trust-policy.spec.ts &&
@@ -6698,3 +6699,7 @@ if ($LASTEXITCODE -ne 0) {
 ```
 
 预期正式定向测试 57 项（Core 27、Server 30），零失败、零取消、零跳过，Vite+ 零警告和错误。未取得实际 Windows 日志前保持待验收；不重复运行 A9-06 三协议 Docker。
+
+## 2026-12-07 · A9-07b 正式验收关闭与 A9-07c1 持久化事务设计
+
+E-229 已复验关闭。共享 Core 新导出必须先构建再跨工作区检查，前面的 A9-07b 增量命令已修正；维护者完整正式门禁退出 0。A9-07c1 仅 Markdown 变更，执行 `git pull --ff-only && pnpm run docs:check && git diff --check` 即可，预期 110 份文档。后续 c2 离线发射及 c3 隔离 DDL 分别设计安全入口和独立验收，不直接复制首次安装或旧迁移命令。见 [ADR-0080](adr/0080-gateway-trust-postgresql-transaction.md)。

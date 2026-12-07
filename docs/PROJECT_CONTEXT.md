@@ -4178,3 +4178,9 @@ A9-07a 仅细化可信上行 Proposed 设计：登记、可信连接身份、服
 维护者已通过 A9-07a 文档增量验收并明确批准 A9-07b。继续 PR #272 的 feat/a9-mqtt-image-review 分支。A9-07b 候选新增离线服务端登记生命周期、映射版本替换、唯一活动 Tag 所有者、连接绑定/挑战消费/启动与登记代次 fencing；Core 提取共享纯批次决策，原本地会话兼容。新增 30 项服务端专项，既有 Core 27 项保持不变。协作环境读取最终候选源码 Blob，去除 TypeScript 类型声明后在隔离 JavaScript 环境用独立断言实际执行 30/30 与 27/27，合计 57/57；该结果不代表正式 Vitest、TypeScript 6 或 Vite+ 通过。协作容器无法解析 GitHub，缺少固定工具链，正式 Core 构建、服务端类型、Windows 专项、中文/格式/文档门禁待验收。TypeScript 5.8.3 局部类型探针确认 Array.isArray 对只读数组的元素类型收窄为 any，候选使用返回 boolean 的数组形状检查保留已声明元素类型；不是已确认的正式 Lint 故障。
 
 ADR-0075/0077 保持 Proposed。未连接实际设备、不创建证书/密钥、数据库对象、监听或生产上行，不开放写入、正式发布/回滚。PR #272 保持 Draft、Assignee adui-dev；A9-07b 完整验收后再评审 A9-07c PostgreSQL 事务及权限。
+
+## 2026-12-07 · A9-07b 正式验收关闭与 A9-07c1 持久化事务设计
+
+维护者 Windows 首次快进至 721965ef 后，vp check --fix 在 Server 新增 Core 导出处报告 TS2724（552 个受检文件，1 错误、0 警告），因命令顺序先检查后构建而中断。调整为先 build:core、再 vp check --fix、再 build:core 后，正式 Vitest 5.1.1 共 57/57（Core 27、Server 30，1.41s）；Server 类型检查通过，Prisma 8 原生发射 FRESH_RUNTIME_CONTRACT_EMITTED，databaseAccessed=false，存储指纹 9ab29293ba3d8ce61b05d057a1bfe85acd0b730793971d16dfaa199d4a514436，12 表/85 字段/36 CHECK/20 非主键索引/13 外键/119 注释不变。中文 587 个文件、Vite+ 735 个格式文件及 552 个受检文件零警告/Lint/类型错误、Markdown 109 份和 Git 差异检查通过，增量退出码 0。维护者随后正常 Hook 提交五文件格式调整 82e334b9289abc5aad9e6e716d0a14ec6a496c56 并推送；已核实远端 HEAD、父提交与五文件范围。测试日志来自提交前格式化工作区，不另称提交后独立 CI。E-229 和 A9-07b 离线专项按证据关闭。
+
+维护者同意继续 A9-07c。新增独立 [ADR-0080](adr/0080-gateway-trust-postgresql-transaction.md)，保持 Proposed；拆分 c1 设计、c2 离线 Contract/权限预览、c3 隔离 PostgreSQL 对象/ACL、c4 权威事务仓储、c5 并发/重启/未知提交专项。本批仅 c1 设计与防复发文档；Schema/权限实现范围和实际数据库操作分别确认。保持 ADR-0073 原生路线，不恢复旧迁移、不重复初始化业务库；实验机器身份未认证，正式发布/回滚固定拒绝。PR #272 保持 Draft、Assignee adui-dev，未合并。
