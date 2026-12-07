@@ -41,7 +41,11 @@ export function readMmsLabResponse(response: Buffer, invokeId: number): number {
   checkInvokeId(invokeId);
   const expected = Buffer.from("a10e020101a409a107870508", "hex");
   expected[4] = invokeId;
-  if (!Buffer.isBuffer(response) || response.length !== 16 || !response.subarray(0, 12).equals(expected)) {
+  if (
+    !Buffer.isBuffer(response) ||
+    response.length !== 16 ||
+    !response.subarray(0, 12).equals(expected)
+  ) {
     throw new Error("MMS 固定实验响应调用标识或 PDU 无效");
   }
   const value = response.readFloatBE(12);
@@ -80,7 +84,12 @@ export function createIec61850LabGatewayDriver(profile: unknown): ReadonlyGatewa
         const value = readMmsLabResponse(response, invokeId);
         count = invokeId;
         return Object.freeze([
-          Object.freeze({ tagId: IEC61850_LAB_TAG_ID, value, quality: "GOOD" as const, sourceTimestamp: null }),
+          Object.freeze({
+            tagId: IEC61850_LAB_TAG_ID,
+            value,
+            quality: "GOOD" as const,
+            sourceTimestamp: null,
+          }),
         ]);
       } catch (error) {
         state = "CLOSED";

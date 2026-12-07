@@ -153,7 +153,12 @@ export function createIec104LabGatewayDriver(profile: unknown): ReadonlyGatewayD
         }
         count += 1;
         return Object.freeze([
-          Object.freeze({ tagId: IEC104_LAB_TAG_ID, value, quality: "GOOD" as const, sourceTimestamp: null }),
+          Object.freeze({
+            tagId: IEC104_LAB_TAG_ID,
+            value,
+            quality: "GOOD" as const,
+            sourceTimestamp: null,
+          }),
         ]);
       } catch (error) {
         await close();

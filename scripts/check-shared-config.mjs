@@ -477,10 +477,7 @@ assert.equal(
   scripts["test:gateway:peripheral"],
   "node --test apps/gateway/test/peripheral-lab.cases.mjs",
 );
-assert.equal(
-  scripts["test:gateway:power"],
-  "node --test apps/gateway/test/power-lab.cases.mjs",
-);
+assert.equal(scripts["test:gateway:power"], "node --test apps/gateway/test/power-lab.cases.mjs");
 assert.equal(scripts["typecheck:gateway"], "tsc -p apps/gateway/tsconfig.json");
 assert.ok(scripts.ready?.includes("pnpm run typecheck:gateway &&"));
 assert.ok(scripts.ready?.includes("pnpm run test:gateway &&"));

@@ -386,7 +386,9 @@ void test("IEC 104 与 IEC 61850 严格区分回环和离线实验，目录保�
         await second.connect(signal);
         const firstSample = await first.read(signal);
         assert.deepEqual(firstSample, await second.read(signal));
-        assert.deepEqual(firstSample, [{ tagId, value: 25.5, quality: "GOOD", sourceTimestamp: null }]);
+        assert.deepEqual(firstSample, [
+          { tagId, value: 25.5, quality: "GOOD", sourceTimestamp: null },
+        ]);
         assert.equal((await first.read(signal))[0].value, 26.5);
       }
     } finally {
