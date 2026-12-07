@@ -273,3 +273,11 @@ A9-14b2 首批增加固定本机 Sparkplug Edge 发布端与固定发行包字�
 维护者 Windows 在 PR #282 完成来源 6/6、RBAC 4/4，零失败、取消、跳过；共享配置 11 个 TSConfig 消费端、中文 631 文件、Vite+ 782 个格式文件/596 个受检文件零警告、Lint 与类型错误、111 份 Markdown 及 Git 差异检查通过。两份实际官方 ZIP 合计 108580531 字节，真实入口返回 SPARKPLUG_BROKER_SOURCE_VERIFIED，两个长度与 ADR-0081 固定 SHA-256 完全一致，artifactBytesVerified=true，imageSecurityVerified、extensionCompatibilityVerified、startupAdmitted、brokerStarted 均 false。四文件格式提交 e9450ae74b199be33af3042a2c949a16347357cf 经审核仅排版，明确授权后 PR #282 Squash 合入 main 87f85b627f1acdd0fc7a622dc8fe989025e82d9c，验收与合并文件树 1d26ce6ec2d13c110be45939f7f9fe2aaaf2a27f 一致。实际来源完整性专项关闭，后续复用原 ZIP。
 
 新增独立 Broker ZIP 布局、固定上游 Temurin 21 基线索引/平台清单和 Scout 扫描审核、未接线的受限配置候选；详见 [ADR-0081](docs/adr/0081-sparkplug-independent-broker-lab.md) 与 [验收](docs/VALIDATION.md)。局部 Node 15/15，真实布局/镜像扫描待维护者完成。禁止默认 allow-all、JMX、WebSocket、宿主端口或生产启动，旧 Mosquitto 风险接受不迁移。
+
+## 2026-12-07 · A9-14b2 归档与 JRE 实测、非生产漏洞治理边界
+
+维护者明确要求“不覆盖生产部署的漏洞，不用修复”。仅限明确不进入生产部署、发布制品、正式构建/依赖链且不危及开发主机、正式凭据及其他环境的第三方实验组件，保留风险登记并暂缓专项修复，不追求漏洞清零、不对同一固定历史报告重复扫描，不阻塞独立功能研发。当前固定 JRE 风险不宣称已修复、不可利用或已批准真实运行；保留 JRE_SCAN_FINDINGS 及原退出码 2。实际组合镜像、SBOM/许可、独立隔离和单次启动授权另行验证，生产安全及工业只读门禁不变。
+
+仓库核对：当前 Server/Web/Demo Dockerfile、基础及业务 Compose 无 HiveMQ/Temurin 直接装配引用；但根 .dockerignore 未排除 .artifacts/，Server/Web 构建阶段存在 COPY . .。后续必须补齐实验归档构建上下文排除并复核发布/CI 输入；不能仅凭 Git 忽略宣布生产隔离通过。此为生产相关边界待办，不属于实验漏洞暂缓修复。
+
+详见 [Sparkplug 实验 JRE 风险登记](docs/SPARKPLUG_LAB_IMAGE_RISK_REVIEW.md) 与 [ADR-0081](docs/adr/0081-sparkplug-independent-broker-lab.md)。

@@ -253,3 +253,11 @@ A9-14b2 尚未整体完成；下一批集中完成实际归档读取、镜像及
 根据固定上游 [config.xsd](https://github.com/hivemq/hivemq-community-edition/blob/fcc2244fa3ee9c96dc1c57bda2679328a47756e0/src/main/resources/config.xsd) 新增未接线的 sparkplug-broker-config.xml：仅一个 1883/TCP 实验监听，禁止 retained、通配、共享订阅及 Topic Alias，session expiry 上限 0、内存持久化、8 连接、16 队列、4096 字节报文、接收最大值 4、QoS 上限 1，禁用匿名用量统计。具体数值为非生产候选，尚待实际 Schema/解析与协议验收；0.0.0.0 仅允许未来已核验 internal 网络中使用，绝不发布宿主端口。固定上游 run.sh 默认启用无认证 JMX，OCI 构建还声明 HIVEMQ_ALLOW_ALL_CLIENTS=true、WebSocket 8000 和数据/日志 VOLUME；不得直接采用默认启动或镜像配置，后续明确禁用 JMX、排除 allow-all 与示例凭据、验证临时写入和实际运行边界。当前没有 Dockerfile 或 Compose 启动入口。
 
 下一步根据真实 ZIP 目录与 JRE 扫描结果确定固定基础镜像并构建只读候选、验证实际 SBOM/许可证及运行隔离，SP-B01～08 仍未执行。不得提前启动。A9-07 独立推进。
+
+## 2026-12-07 · A9-14b2 归档与 JRE 实测、非生产漏洞治理边界
+
+PR #283 Windows 专项 15/15、零警告及 111 份 Markdown 通过，真实归档布局（49/7 项）和固定 Linux AMD64 JRE 平台身份取证通过。实际 Docker Scout 报告 260 项漏洞，退出 2。维护者明确要求“不覆盖生产部署的漏洞，不用修复”。仅限明确不进入生产部署、发布制品、正式构建/依赖链且不危及开发主机、正式凭据及其他环境的第三方实验组件，保留风险登记并暂缓专项修复，不追求漏洞清零、不对同一固定历史报告重复扫描，不阻塞独立功能研发。当前固定 JRE 风险不宣称已修复、不可利用或已批准真实运行；保留 JRE_SCAN_FINDINGS 及原退出码 2。实际组合镜像、SBOM/许可、独立隔离和单次启动授权另行验证，生产安全及工业只读门禁不变。
+
+仓库核对：当前 Server/Web/Demo Dockerfile、基础及业务 Compose 无 HiveMQ/Temurin 直接装配引用；但根 .dockerignore 未排除 .artifacts/，Server/Web 构建阶段存在 COPY . .。后续必须补齐实验归档构建上下文排除并复核发布/CI 输入；不能仅凭 Git 忽略宣布生产隔离通过。此为生产相关边界待办，不属于实验漏洞暂缓修复。
+
+下一批聚焦固定内容装配、XSD、SBOM/许可和独立网络；不围绕本次实验 JRE 发现重复修复与扫描。详见 [风险登记](SPARKPLUG_LAB_IMAGE_RISK_REVIEW.md)。SP-B01～08 未关闭，A9-07 独立推进。
