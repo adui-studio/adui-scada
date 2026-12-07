@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { freshStorageHash } from "./prisma8-fresh-install.mjs";
 import {
   composeGatewayTrustContract,
+  gatewayTrustEmitFailure,
   gatewayTrustPermissionPreview,
   reviewGatewayTrustComments,
   reviewGatewayTrustSource,
@@ -225,4 +226,72 @@ void test("权限仅为非登录职责预览，不授予运行时直接表权或
     () => gatewayTrustPermissionPreview({ ...inventory, scada_projects: {} }),
     /对象范围/u,
   );
+});
+
+void test("发射失败报告准确保留固定阶段、系统码及去重官方诊断码", () => {
+  const error = Object.assign(new Error("第三方异常原文"), { code: "ENOENT" });
+  assert.deepEqual(
+    gatewayTrustEmitFailure("BASELINE_JSON", error, [
+      "PSL.VALIDATION_FAILED",
+      "CONFIG.CONTRACT_MISSING",
+      "PSL.VALIDATION_FAILED",
+    ]),
+    {
+      status: "GATEWAY_TRUST_CONTRACT_EMIT_FAILED",
+      stage: "BASELINE_JSON",
+      reasonCode: null,
+      systemCode: "ENOENT",
+      officialDiagnosticCodes: ["CONFIG.CONTRACT_MISSING", "PSL.VALIDATION_FAILED"],
+      databaseAccessed: false,
+      databaseWriteAdmitted: false,
+    },
+  );
+});
+
+void test("发射失败报告不泄露异常正文、未知阶段、任意系统码或第三方原文", () => {
+  const secret = "postgresql://example:fixture-secret@127.0.0.1/example";
+  const error = Object.assign(new Error(secret), { code: secret });
+  const result = gatewayTrustEmitFailure(secret, error, [secret, "PSL.VALIDATION_FAILED"]);
+  assert.equal(result.stage, "UNKNOWN");
+  assert.equal(result.systemCode, null);
+  assert.equal(result.reasonCode, null);
+  assert.deepEqual(result.officialDiagnosticCodes, ["PSL.VALIDATION_FAILED"]);
+  assert.equal(JSON.stringify(result).includes(secret), false);
+});
+
+void test("基准与候选各发射阶段均可区分且保持写入拒绝", () => {
+  for (const stage of [
+    "BASELINE_SOURCE",
+    "CLI_RESOLUTION",
+    "ARTIFACT_DIRECTORY",
+    "BASELINE_PREPARE",
+    "BASELINE_EMIT",
+    "BASELINE_SOURCE_RECHECK",
+    "BASELINE_JSON",
+    "BASELINE_DECLARATION",
+    "BASELINE_REVIEW",
+    "CANDIDATE_PREPARE",
+    "CANDIDATE_EMIT",
+    "CANDIDATE_SOURCE_RECHECK",
+    "CANDIDATE_JSON",
+    "CANDIDATE_DECLARATION",
+    "CANDIDATE_REVIEW",
+    "SOURCE_RECHECK",
+    "REPORT_WRITE",
+  ]) {
+    const result = gatewayTrustEmitFailure(stage, new Error("受控故障"));
+    assert.equal(result.stage, stage);
+    assert.equal(result.databaseAccessed, false);
+    assert.equal(result.databaseWriteAdmitted, false);
+    assert.deepEqual(result.officialDiagnosticCodes, []);
+  }
+});
+
+void test("固定审核失败原因可定位但任意异常消息不回显", () => {
+  const result = gatewayTrustEmitFailure("BASELINE_SOURCE", new Error("现有十二表契约源指纹不一致"));
+  assert.equal(result.reasonCode, "BASELINE_SOURCE_HASH_MISMATCH");
+  const changed = gatewayTrustEmitFailure("CANDIDATE_REVIEW", new Error("可信采集候选修改了既有存储对象"));
+  assert.equal(changed.reasonCode, "EXISTING_STORAGE_CHANGED");
+  const unknown = gatewayTrustEmitFailure("SOURCE_REVIEW", new Error("任意外部错误"));
+  assert.equal(unknown.reasonCode, null);
 });

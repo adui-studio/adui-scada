@@ -4190,3 +4190,7 @@ ADR-0075/0077 保持 Proposed。未连接实际设备、不创建证书/密钥�
 维护者 Windows 从 82e334b9 快进至 8bfda2bc，文档 110 份及 Git 差异检查通过、退出码 0，Vite+ 552 个受检文件零警告和错误；ADR 格式提交 2b5be452370588759271a9049b4dcfb8dfebcc5b 已推送且核实。A9-07c1 文档验收关闭，继续 A9-07c2，不批准真实数据库操作。
 
 A9-07c2 候选独立于既有十二表 Contract：十表、88 字段、46 CHECK、22 非主键索引、12 外键、130 中文注释，均为源码统计。独立审核清单、原表存储比较、声明哈希和无授权职责预览；新增专项纳入 ready，实际候选发射独立显式执行。15 项协作 JS 适配断言通过（使用候选 Git Blob 原文，Node 断言、深比较及 JSON 克隆为适配替身），正式 Node/Vite+/Prisma 发射和原生语义复核待 Windows 验收。参见 [ADR-0080](adr/0080-gateway-trust-postgresql-transaction.md) 与 [验收](VALIDATION.md)。不改变现有正式运行时指纹、角色或数据库，未授权 c3 真实 DDL，不合并 PR #272。
+
+## 2026-12-07 · A9-07c2 首次 Windows 增量验收失败
+
+维护者 15/15 正式 Node 专项、原正式 Prisma 8 发射、中文 591、Markdown 110 通过；Vite+ 556 个受检文件两条警告，候选独立发射退出 1。五文件格式提交 5ad02c1c228158840e8b426557524a152436e110 已推送。E-230 修正两条警告对应源码，新增固定阶段与脱敏原因/系统/官方诊断码，协作 JS 适配回归 19/19，非正式 Node/Vite+/Prisma。真实发射根因仍待 Windows 诊断确认，详见 [错误复盘](AI_MISTAKES.md) 与 [验收](VALIDATION.md)。原正式 PSL、角色、数据库及生产门禁不变，A9-07c2 未关闭，PR #272 保持 Draft、Assignee adui-dev。

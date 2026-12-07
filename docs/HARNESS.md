@@ -6728,3 +6728,26 @@ Write-Host "A9-07c2 增量验收退出码：$LASTEXITCODE"
 ```
 
 预期正式原生发射保持 FRESH_RUNTIME_CONTRACT_EMITTED 和原存储指纹、12 表/85 字段/36 CHECK/20 非主键索引/13 外键/119 注释；专项 15/15、Vite+ 零警告错误、110 份 Markdown，候选发射 GATEWAY_TRUST_CONTRACT_EMITTED，databaseAccessed=false、databaseWriteAdmitted=false，新增 10 表/88 字段/46 CHECK/22 非主键索引/12 外键及 130 注释（候选源码核对值），原表结构完全一致，候选存储指纹不同。报告 nativeSemanticReviewRequired=true，必须结合完整 baseline/candidate JSON 和声明审阅实际列、主键、索引、外键及约束语义，不能以脚本退出码取代该评审。角色预览空授权数组，实际角色和数据库无变化。候选目录位于本地 Git 忽略的 .artifacts；只提交受审阅的格式修改，不提交生成物。真实数据库操作仍须另行批准。
+
+## 2026-12-07 · E-230 离线候选发射失败复验
+
+维护者已在 9af6d352 格式化工作区完成 Core 构建、原正式 Prisma 8 生成、15 项正式 Node 专项和共享配置等，但 Vite+ 两条警告且候选发射退出 1；基准为 5ad02c1c。本次仅修改候选审核器、发射脚本及专项测试，未变更 Core、正式 Prisma 8 或候选 PSL，不重复已通过的 Core 构建、原生运行时发射或真实协议实验。Windows 增量：
+
+```powershell
+git pull --ff-only &&
+vp check --fix &&
+vp check &&
+pnpm run test:gateway:trust:contract &&
+pnpm run config:check &&
+pnpm run messages:check &&
+pnpm run docs:check &&
+git diff --check &&
+pnpm run db:prisma8:gateway:emit
+
+if ($LASTEXITCODE -ne 0) {
+    throw "E-230 可信采集离线发射复验失败"
+}
+Write-Host "A9-07c2 增量复验退出码：$LASTEXITCODE"
+```
+
+要求 Vite+ 零警告错误，正式专项 19/19，Markdown 110 份，候选发射 GATEWAY_TRUST_CONTRACT_EMITTED、databaseAccessed=false、databaseWriteAdmitted=false；成功后还须核对真实候选原生约束语义。若仍失败，报告 GATEWAY_TRUST_CONTRACT_EMIT_FAILED 的 stage、reasonCode、systemCode、officialDiagnosticCodes；不复制原始第三方日志或凭据、不删除现场生成物、不自动重复初始化或迁移。E-230 和 c2 仍待实际通过。

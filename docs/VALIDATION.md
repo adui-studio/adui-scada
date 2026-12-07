@@ -6874,3 +6874,9 @@ A9-07c1 仅文档及新增 [ADR-0080](adr/0080-gateway-trust-postgresql-transact
 维护者 Windows 在 8bfda2bc 快进后通过 110 份 Markdown、Git 差异检查，增量退出码 0；vp check --fix 552 个受检文件零警告/Lint/类型错误。仅 ADR 格式化提交 2b5be452370588759271a9049b4dcfb8dfebcc5b 已推送，远端核对一致。A9-07c1 关闭，ADR-0080 保持 Proposed。
 
 本批新增独立十表增量源及审核清单、130 中文注释、离线配置与发射入口。实际从候选 Blob 原文统计 10 表/88 字段/46 CHECK/22 非主键索引/12 外键；协作 JS 执行 15/15 局部断言，包含所有权唯一键、证书唯一性、版本复合外键、约束文本、中文注释、原表漂移及拟议权限。执行环境对 Node assert、深比较、结构克隆和文件读取作适配；结构替身不是实际 Prisma 发射，未运行原生 Node 测试入口、正式 Vite+ 或数据库。原正式契约源与初始注释未修改。Windows 验收命令见 [HARNESS](HARNESS.md)：必须完成正式 15 项测试、原有原生发射及候选独立发射；候选报告应为 GATEWAY_TRUST_CONTRACT_EMITTED、databaseAccessed=false、databaseWriteAdmitted=false，原存储指纹不变、独立候选指纹不同且完整发射 JSON 可审查。对象名称和数量比较不能替代原生键列、外键、CHECK 语义和权限验证，待实际报告审阅才关闭 c2。c3 真实 DDL、角色和标记变动仍需独立明确授权。
+
+## 2026-12-07 · A9-07c2 首次正式增量验收失败及 E-230 修正候选
+
+维护者 Windows 从 2b5be452 快进至 9af6d352：Core 构建、正式原生发射 FRESH_RUNTIME_CONTRACT_EMITTED（databaseAccessed=false，原存储指纹及 12 表/85 字段/36 CHECK/20 非主键索引/13 外键/119 注释不变）、正式 Node 专项 15/15（94.024ms，零失败/取消/跳过）、共享配置 11、中文 591、Markdown 110、Git 差异检查通过。Vite+ 741 格式文件通过，556 个受检文件零错误但两条警告，独立候选发射只有通用失败文案，退出 1；整体验收未通过。五文件格式提交 5ad02c1c228158840e8b426557524a152436e110 已推送并核实远端。
+
+E-230 修正多余正则转义、显式确定性排序与脱敏阶段诊断；官方固定 CLI 增加其已文档化的全局 --json 标志，保持原有离线约束，返回 GATEWAY_TRUST_CONTRACT_EMIT_FAILED 及固定 stage、reasonCode、systemCode、officialDiagnosticCodes，不回显原始异常。实际协作 JS 适配断言 19/19、发射源码静态阶段覆盖 20/20；未执行正式 Node/Vite+/Prisma。已重新计算远端正式 PSL 和初始 SQL 源指纹与现有固定值一致，未取得 Windows 原生失败阶段，发射根因尚未确认。按 [HARNESS](HARNESS.md) 增量复验，要求零警告、19/19 与实际候选发射；若失败保留脱敏报告并停止。A9-07c2 与 E-230 保持待验收；不进入真实 DDL。

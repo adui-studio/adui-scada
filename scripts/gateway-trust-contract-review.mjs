@@ -1,6 +1,11 @@
 import { isDeepStrictEqual } from "node:util";
 import { freshStorageHash } from "./prisma8-fresh-install.mjs";
 
+/** 按固定字符串顺序比较，避免环境区域设置改变审核清单顺序。 */
+function compareNames(left, right) {
+  return left < right ? -1 : left > right ? 1 : 0;
+}
+
 function requireCondition(condition, message) {
   if (!condition) throw new Error(message);
 }
@@ -36,7 +41,7 @@ export function reviewGatewayTrustSource(fragment, inventory) {
     const foreignKeyDefinitions = Object.fromEntries(
       [
         ...body.matchAll(
-          /(\w+) (\w+) @relation\(fields: \[([^\]]+)\], references: \[([^\]]+)\], onDelete: (\w+), onUpdate: (\w+), map: "([^"]+)", index: ([^\)]+)\)/gu,
+          /(\w+) (\w+) @relation\(fields: \[([^\]]+)\], references: \[([^\]]+)\], onDelete: (\w+), onUpdate: (\w+), map: "([^"]+)", index: ([^)]+)\)/gu,
         ),
       ].map((entry) => [
         entry[7],
@@ -64,7 +69,7 @@ export function reviewGatewayTrustSource(fragment, inventory) {
     );
     const columns = Object.entries(columnDefinitions)
       .map(([field, definition]) => definition.match(/@map\("([^"]+)"\)/u)?.[1] ?? field)
-      .sort();
+      .sort(compareNames);
     requireCondition(
       (body.match(/^  @@id\(/gmu) ?? []).length === 1 &&
         (body.match(/^  @@index\(/gmu) ?? []).length === Object.keys(indexDefinitions).length &&
@@ -88,9 +93,9 @@ export function reviewGatewayTrustSource(fragment, inventory) {
     tables[table] = {
       columns,
       primaryKey: pk[2],
-      indexes: Object.keys(indexDefinitions).sort(),
-      foreignKeys: Object.keys(foreignKeyDefinitions).sort(),
-      checks: Object.keys(checkDefinitions).sort(),
+      indexes: Object.keys(indexDefinitions).sort(compareNames),
+      foreignKeys: Object.keys(foreignKeyDefinitions).sort(compareNames),
+      checks: Object.keys(checkDefinitions).sort(compareNames),
       model,
       primaryKeyFields: pk[1].split(", "),
       indexDefinitions,
@@ -132,7 +137,7 @@ export function reviewGatewayTrustSource(fragment, inventory) {
 
 /** 固定职责预览，不是授权 SQL，不表示有效权限或实际角色已经存在。 */
 export function gatewayTrustPermissionPreview(inventory) {
-  const tables = Object.keys(inventory).sort();
+  const tables = Object.keys(inventory).sort(compareNames);
   requireCondition(
     tables.length === 10 && tables.every((name) => /^scada_gateway_[a-z_]+$/u.test(name)),
     "可信采集角色预览对象范围无效",
@@ -191,7 +196,7 @@ export function reviewGatewayTrustStorage(baseline, candidate, inventory) {
   );
   const oldTables = original.public.entries.table;
   const newTables = next.public.entries.table;
-  const expectedNames = Object.keys(inventory).sort();
+  const expectedNames = Object.keys(inventory).sort(compareNames);
   requireCondition(
     Object.keys(oldTables).length === 12 &&
       expectedNames.length === 10 &&
@@ -199,8 +204,8 @@ export function reviewGatewayTrustStorage(baseline, candidate, inventory) {
         (name) => name.startsWith("scada_gateway_") && !Object.hasOwn(oldTables, name),
       ) &&
       isDeepStrictEqual(
-        Object.keys(newTables).sort(),
-        [...Object.keys(oldTables), ...expectedNames].sort(),
+        Object.keys(newTables).sort(compareNames),
+        [...Object.keys(oldTables), ...expectedNames].sort(compareNames),
       ),
     "可信采集新增表清单不一致",
   );
@@ -211,10 +216,10 @@ export function reviewGatewayTrustStorage(baseline, candidate, inventory) {
   for (const [name, expected] of Object.entries(inventory)) {
     const table = newTables[name];
     requireCondition(
-      isDeepStrictEqual(Object.keys(table.columns).sort(), expected.columns) &&
+      isDeepStrictEqual(Object.keys(table.columns).sort(compareNames), expected.columns) &&
         table.primaryKey.name === expected.primaryKey &&
-        isDeepStrictEqual(table.indexes.map((index) => index.name).sort(), expected.indexes) &&
-        isDeepStrictEqual(table.foreignKeys.map((key) => key.name).sort(), expected.foreignKeys) &&
+        isDeepStrictEqual(table.indexes.map((index) => index.name).sort(compareNames), expected.indexes) &&
+        isDeepStrictEqual(table.foreignKeys.map((key) => key.name).sort(compareNames), expected.foreignKeys) &&
         table.checks.length === expected.checks.length,
       "可信采集新增表字段、主键、索引、外键或约束数量不一致",
     );
@@ -252,4 +257,93 @@ export function reviewGatewayTrustComments(text, inventory) {
   }
   requireCondition(expected.size === 0, "可信采集中文注释覆盖不完整");
   return count;
+}
+
+const emitStages = new Set([
+  "ARGUMENTS",
+  "BASELINE_SOURCE",
+  "CANDIDATE_SOURCE",
+  "SOURCE_REVIEW",
+  "CLI_RESOLUTION",
+  "ARTIFACT_DIRECTORY",
+  "BASELINE_PREPARE",
+  "BASELINE_EMIT",
+  "BASELINE_SOURCE_RECHECK",
+  "BASELINE_JSON",
+  "BASELINE_DECLARATION",
+  "BASELINE_REVIEW",
+  "CANDIDATE_PREPARE",
+  "CANDIDATE_EMIT",
+  "CANDIDATE_SOURCE_RECHECK",
+  "CANDIDATE_JSON",
+  "CANDIDATE_DECLARATION",
+  "CANDIDATE_REVIEW",
+  "SOURCE_RECHECK",
+  "REPORT_WRITE",
+]);
+const emitSystemCodes = new Set([
+  "ENOENT",
+  "ENOTDIR",
+  "EEXIST",
+  "EACCES",
+  "EPERM",
+  "EBUSY",
+  "ELOOP",
+  "ENOSPC",
+  "ENAMETOOLONG",
+  "ETIMEDOUT",
+  "ENOBUFS",
+  "EINVAL",
+  "EIO",
+  "UNKNOWN",
+]);
+
+const emitReasonCodes = new Map([
+  ["可信采集契约入口不接受额外参数", "ARGUMENTS_REJECTED"],
+  ["可信采集契约文件不能包含链接", "PATH_IDENTITY_MISMATCH"],
+  ["可信采集契约必须为非空 UTF-8", "INVALID_SOURCE_ENCODING"],
+  ["现有十二表契约源指纹不一致", "BASELINE_SOURCE_HASH_MISMATCH"],
+  ["可信采集契约源不符合十二表基准与十表增量", "SOURCE_COMPOSITION_MISMATCH"],
+  ["可信采集增量源与审核清单或固定唯一键不一致", "SOURCE_INVENTORY_MISMATCH"],
+  ["可信采集候选模型重复或缺少表名", "SOURCE_MODEL_MISMATCH"],
+  ["可信采集候选缺少显式主键", "SOURCE_PRIMARY_KEY_MISSING"],
+  ["可信采集候选存在未识别或重复的约束定义", "SOURCE_CONSTRAINT_MISMATCH"],
+  ["可信采集候选字段或关系存在重复或无法识别的定义", "SOURCE_FIELD_MISMATCH"],
+  ["可信采集字段或关系缺少中文注释", "SOURCE_COMMENT_MISSING"],
+  ["可信采集角色预览对象范围无效", "PERMISSION_PREVIEW_SCOPE_MISMATCH"],
+  ["可信采集中文注释必须为固定单行语句", "COMMENT_SYNTAX_MISMATCH"],
+  ["可信采集中文注释重复、缺少中文或超出新增对象", "COMMENT_OBJECT_MISMATCH"],
+  ["可信采集中文注释覆盖不完整", "COMMENT_COVERAGE_MISMATCH"],
+  ["原生工具链文件不存在或包含链接", "CLI_PATH_IDENTITY_MISMATCH"],
+  ["原生工具链文件必须为非空 UTF-8 原文", "CLI_MANIFEST_ENCODING_MISMATCH"],
+  ["原生工具链必须使用已经验收的固定 Prisma 8 版本", "CLI_VERSION_MISMATCH"],
+  ["固定 Prisma 8 CLI 入口无效", "CLI_ENTRY_INVALID"],
+  ["固定 Prisma 8 CLI 入口不在包内", "CLI_ENTRY_OUTSIDE_PACKAGE"],
+  ["可信采集离线目录不能包含链接", "ARTIFACT_PATH_IDENTITY_MISMATCH"],
+  ["可信采集固定 Prisma 8 离线发射失败", "CLI_EMIT_FAILED"],
+  ["官方发射改写了候选契约源", "EMITTED_SOURCE_CHANGED"],
+  ["契约声明与 JSON 哈希标识不一致", "DECLARATION_HASH_MISMATCH"],
+  ["全新原生契约存储标识或表清单不一致", "BASELINE_STORAGE_MISMATCH"],
+  ["全新原生契约结构或初始中文注释指纹不一致", "BASELINE_STRUCTURE_MISMATCH"],
+  ["可信采集离线契约目标或存储标识不一致", "CANDIDATE_STORAGE_MISMATCH"],
+  ["可信采集新增表清单不一致", "CANDIDATE_TABLE_SET_MISMATCH"],
+  ["可信采集候选修改了既有存储对象", "EXISTING_STORAGE_CHANGED"],
+  ["可信采集新增表字段、主键、索引、外键或约束数量不一致", "CANDIDATE_OBJECT_MISMATCH"],
+  ["离线发射期间受 Git 管理的契约原文发生变化", "REPOSITORY_SOURCE_CHANGED"],
+]);
+
+/** 只允许固定阶段、原因码、系统码与机器诊断码；不返回异常正文、路径、环境或子进程原文。 */
+export function gatewayTrustEmitFailure(stage, error, diagnostics = []) {
+  const code = error instanceof Error && "code" in error ? error.code : undefined;
+  return {
+    status: "GATEWAY_TRUST_CONTRACT_EMIT_FAILED",
+    stage: emitStages.has(stage) ? stage : "UNKNOWN",
+    reasonCode: error instanceof Error ? (emitReasonCodes.get(error.message) ?? null) : null,
+    systemCode: typeof code === "string" && emitSystemCodes.has(code) ? code : null,
+    officialDiagnosticCodes: Array.from(
+      new Set(diagnostics.filter((item) => typeof item === "string" && /^[A-Z][A-Z0-9_]{0,40}\.[A-Z][A-Z0-9_]{0,80}$/u.test(item))),
+    ).sort(compareNames),
+    databaseAccessed: false,
+    databaseWriteAdmitted: false,
+  };
 }
