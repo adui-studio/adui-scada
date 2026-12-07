@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { createGatewayAdapter } from "../src/adapter-registry.ts";
 import { MqttLabReceiveDriver } from "../src/drivers/mqtt/mqtt-lab-receive-driver.ts";
 import { SyntheticGatewayDriver } from "../src/synthetic-driver.ts";
+import { createPlcLabCatalog } from "../src/drivers/plc-lab/plc-lab-catalog.ts";
 
 void test("静态注册表拒绝未知协议、额外字段和任意网络目标", () => {
   assert.throws(() => createGatewayAdapter({ protocol: "unknown" }), /网关适配器配置无效/);
@@ -140,4 +141,47 @@ void test("MQTT 注册表只接受固定 profile 与独立实验口令，不接�
   });
   assert.throws(() => createGatewayAdapter(accessor, password), /网关适配器配置无效/u);
   assert.equal(accessed, 0);
+});
+
+void test("S7 与 EtherNet/IP 注册只接受固定本机实验，目录保持协议间隔离", async () => {
+  for (const protocol of ["s7", "enip"]) {
+    const first = createGatewayAdapter({ protocol, profile: "local" });
+    const second = createGatewayAdapter({ protocol, profile: "local" });
+    assert.notEqual(first, second);
+    assert.deepEqual(Object.keys(first).sort((a, b) => a.localeCompare(b)), [
+      "close",
+      "connect",
+      "read",
+    ]);
+    const tags = createPlcLabCatalog(protocol).snapshot();
+    assert.equal(tags.length, 1);
+    assert.equal(tags[0].tagId, `lab.${protocol}.level`);
+    assert.equal(tags[0].dataType, "number");
+    assert.equal(tags[0].unit, "%");
+    await first.close();
+    await second.close();
+    for (const input of [
+      { protocol, profile: "docker" },
+      { protocol, profile: "local", host: "192.0.2.10" },
+      { protocol, profile: "local", port: 102 },
+      { protocol, profile: "local", address: "未授权地址" },
+    ]) {
+      assert.throws(() => createGatewayAdapter(input), /网关适配器配置无效/u);
+    }
+    assert.throws(
+      () => createGatewayAdapter({ protocol, profile: "local" }, "无效凭据"),
+      /网关适配器配置无效/u,
+    );
+    let accessed = false;
+    const accessor = Object.defineProperty({ protocol }, "profile", {
+      enumerable: true,
+      get() {
+        accessed = true;
+        return "local";
+      },
+    });
+    assert.throws(() => createGatewayAdapter(accessor), /网关适配器配置无效/u);
+    assert.equal(accessed, false);
+  }
+  assert.throws(() => createPlcLabCatalog("unknown"), /目录协议无效/u);
 });
