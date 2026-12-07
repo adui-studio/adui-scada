@@ -261,3 +261,9 @@ E-219：核实 Compose 默认秘密 target 规则，复现旧校验拒绝，候�
 A9-14b2 首批增加固定本机 Sparkplug Edge 发布端与固定发行包字节核验。复用 MQTT.js 5.17.0，无新依赖。固定 127.0.0.1:18884、独立 lab-sparkplug-edge、43 字符凭据、MQTT 5 clean、session expiry 0、手动连接、禁止代理及重连；固定 Protobuf 金样 NBIRTH/DBIRTH/DDATA 三次 QoS 0 非 retained 发布，液位 21/22、bdSeq=7，CONNECT 注册匹配 NDEATH 的 QoS 1 非 retained Will，不主动发布 NDEATH。出生及增量分别等待可信调用方观察屏障，每次操作限 3000ms；正常/Will 模式分别非强制/强制结束，确认 SDK 结束及真实 Socket close 后才成功，运行与清理异常分别脱敏。published=3 不单独证明 Broker 交付，willVerified 始终 false。固定 bdSeq 仅适用于独立清洁实验，不证明跨会话防重放；动态 bdSeq 与真实观察器待开发。固定发行包校验仅接收调用方已读入的 Buffer，核对角色、长度、SHA-256；两包合计 108,580,531 字节。双包全部通过只证明本次所见字节，后续须绑定同一不可变内容；不下载、解压、执行或接受文件路径，startupAdmitted 始终 false。
 
 参见 [ADR-0081](docs/adr/0081-sparkplug-independent-broker-lab.md) 与 [验收](docs/VALIDATION.md)。本批局部 14/14，正式质量及 Broker 安全仍待核验，禁止启动。
+
+## 2026-12-07 · A9-14b2 首批验收及固定发行包本地取证与 RBAC 候选
+
+维护者 Windows 在 PR #281 实际完成 Edge 10/10、归档 4/4，均零失败、取消、跳过；共享配置 11 个 TSConfig 消费端、中文文案 627 个文件、Vite+ 778 个格式文件及 592 个受检文件零警告/Lint/类型错误、111 份 Markdown 和 Git 差异检查通过。维护者格式提交 000644b7529a892dcaa5a7aa7824ab65d711ac31 三文件差异已审核；明确授权后 PR #281 Squash 合入 main 06ded5a3a05866d485a42c90be85f307997b5089，文件树 dbba4b3574d6328ec45e9229bff4b829d965159e 与验收提交一致。仅关闭首批发布生命周期及归档负向门禁，不重复既有专项。
+
+下一批固定本地发行包只读取证与 RBAC 内存候选已新增，详见 [ADR-0081](docs/adr/0081-sparkplug-independent-broker-lab.md) 与 [验收](docs/VALIDATION.md)；10/10 局部原生测试不等于真实 Broker 安全。实际来源、镜像及扩展兼容和运行时 ACL/Will 尚待取证，禁止启动或扩大旧风险准入。

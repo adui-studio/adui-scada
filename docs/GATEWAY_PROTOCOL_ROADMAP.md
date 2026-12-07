@@ -233,3 +233,11 @@ A9-14b1 优先评审 HiveMQ CE 2026.5 与 File RBAC Extension 4.6.20（均 Apach
 A9-14b2 首批增加固定本机 Sparkplug Edge 发布端与固定发行包字节核验。复用 MQTT.js 5.17.0，无新依赖。固定 127.0.0.1:18884、独立 lab-sparkplug-edge、43 字符凭据、MQTT 5 clean、session expiry 0、手动连接、禁止代理及重连；固定 Protobuf 金样 NBIRTH/DBIRTH/DDATA 三次 QoS 0 非 retained 发布，液位 21/22、bdSeq=7，CONNECT 注册匹配 NDEATH 的 QoS 1 非 retained Will，不主动发布 NDEATH。出生及增量分别等待可信调用方观察屏障，每次操作限 3000ms；正常/Will 模式分别非强制/强制结束，确认 SDK 结束及真实 Socket close 后才成功，运行与清理异常分别脱敏。published=3 不单独证明 Broker 交付，willVerified 始终 false。固定 bdSeq 仅适用于独立清洁实验，不证明跨会话防重放；动态 bdSeq 与真实观察器待开发。固定发行包校验仅接收调用方已读入的 Buffer，核对角色、长度、SHA-256；两包合计 108,580,531 字节。双包全部通过只证明本次所见字节，后续须绑定同一不可变内容；不下载、解压、执行或接受文件路径，startupAdmitted 始终 false。
 
 A9-14b2 尚未整体完成；下一批集中完成实际归档读取、镜像及扩展取证、受控网络装配和权限门禁，之后实际互操作。按 [ADR-0081](adr/0081-sparkplug-independent-broker-lab.md) 保持八项验收。
+
+## 2026-12-07 · A9-14b2 首批验收及固定发行包本地取证与 RBAC 候选
+
+维护者 Windows 在 PR #281 实际完成 Edge 10/10、归档 4/4，均零失败、取消、跳过；共享配置 11 个 TSConfig 消费端、中文文案 627 个文件、Vite+ 778 个格式文件及 592 个受检文件零警告/Lint/类型错误、111 份 Markdown 和 Git 差异检查通过。维护者格式提交 000644b7529a892dcaa5a7aa7824ab65d711ac31 三文件差异已审核；明确授权后 PR #281 Squash 合入 main 06ded5a3a05866d485a42c90be85f307997b5089，文件树 dbba4b3574d6328ec45e9229bff4b829d965159e 与验收提交一致。仅关闭首批发布生命周期及归档负向门禁，不重复既有专项。
+
+本批在固定 `.artifacts/sparkplug-broker` 增加实际本地 ZIP 取证入口；显式确认、不接受路径或版本参数、不自动下载，拒绝目录/链接/联接/硬链接及长度漂移，有界读取前后复核文件身份、关闭描述符后复用已验收 SHA-256 门禁。双包匹配仅证明本次读取字节，后续使用必须重新绑定同一不可变内容；不宣称路径并发攻击完全不可行。RBAC 内存候选按固定 File RBAC 4.6.20 的 Permission、ExtensionConfig、CredentialsValidator、CredentialsHasher、Hashing 及 FileAuthAuthenticator 源码生成两个独立角色和十条精确权限；Gateway 五主题仅 SUBSCRIBE/ONE/NOT_SHARED，Edge 仅 PUBLISH，NDEATH 为 ONE、其余 ZERO，全部非 retained；固定 HASHED 与 next-extension-instead-of-fail=false，无默认示例身份、任意主题、控制写入或共享凭据。规范 43 字符 Base64URL 密码由后续受控会话生成，内存候选使用原始 UTF-8 字节、32 字节独立随机盐、210000 次 PBKDF2-HMAC-SHA512、64 字节摘要的上游三段式；迭代数为本项目候选选择，实际 Java 兼容和认证性能待验证。不打印或持久化明文或哈希，不创建秘密文件，不启动 Broker。
+
+实际发行包正向取证、固定 JRE 与 OCI 镜像供应链、受控网络和运行时权限及 SP-B01～08 仍待完成；A9-14b2 未整体关闭。A9-07 独立推进。

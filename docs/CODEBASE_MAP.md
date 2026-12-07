@@ -2728,3 +2728,12 @@ Registry 与设备模板新增独立固定 broker-local，原 offline、三协�
 - [sparkplug-broker-artifacts.cases.mjs](../scripts/sparkplug-broker-artifacts.cases.mjs)：4 项元数据和负向归档测试。
 
 两个测试入口纳入 ready；原 Gateway、Core、双端、Docker 和数据库均未修改。
+
+## 2026-12-07 · Sparkplug 独立 Broker 本地取证与 RBAC
+
+- [sparkplug-broker-source.mjs](../scripts/sparkplug-broker-source.mjs)：固定本地归档目录、文件身份复核、有界读取及双包 SHA-256 取证；不启动或解压。
+- [sparkplug-broker-source.cases.mjs](../scripts/sparkplug-broker-source.cases.mjs)：六项本地文件及命令边界回归。
+- [sparkplug-broker-rbac.mjs](../scripts/sparkplug-broker-rbac.mjs)：两身份、十条精确权限、独立随机盐与哈希认证内存 XML 候选。
+- [sparkplug-broker-rbac.cases.mjs](../scripts/sparkplug-broker-rbac.cases.mjs)：四项权限、哈希与凭据约束回归；不启动 Java 或 Broker。
+
+实际镜像安全及扩展加载、隔离网络与真实 MQTT 互操作尚待验证。
