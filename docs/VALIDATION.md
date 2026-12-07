@@ -6994,3 +6994,9 @@ Windows 集中增量：`pnpm run test:gateway && pnpm run typecheck:gateway && p
 本轮是 Sparkplug B 的 MQTT 传输候选，不是完整 Sparkplug 3.0 Host 实现或成熟第三方设备互操作验收；固定 TCP 报文对端不是通用 Broker，不验证实际 Broker ACL、Will 自动发布、STATE、第三方 Edge Node 或 TLS。现有 Mosquitto 实验镜像已登记的 22 项风险不改变、未启动该镜像；独立安全 Broker 的实际运行、身份隔离、控制消息拒绝及真实 Edge Node 互操作留待专项。Modbus RTU 真实串口、SNMPv3 网络、IEC 61850 MMS 关联及其他厂商设备互操作仍待 A9-14 后续。无新增第三方依赖及锁文件、无真实设备/生产权限、无 Core Schema、数据库或双端 UI 改动。
 
 Windows 集中增量：`pnpm run test:gateway && pnpm run test:mqtt:receive && pnpm run test:mqtt:subscription && pnpm run typecheck:gateway && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`。新增 11 项归入既有 Gateway 第一组（原 254 项 +11），第二组扩展实验 17 项保持串行；预计 282 项（280 通过、2 个既有平台跳过、0 失败），实际日志为准。另两项既有 MQTT 受影响测试入口预计 12/12 与 7/7，必须实际运行。仅定向排查使用 `pnpm run test:gateway:sparkplug:mqtt`，无需重复执行已有扩展实验或旧 Docker 专项，也无需重装依赖或数据库迁移。固定 TCP 18884 占用时停止并报告，不结束其他进程。
+
+## 2026-12-07 · A9-14a 正式验收关闭与 A9-14b1 独立 Broker 设计
+
+维护者 Windows 在 PR #279 完成 Gateway 第一组 263/265（2 个既有平台专项跳过）、扩展专项 17/17，累计 280/282、0 失败/取消；新增 Sparkplug MQTT 专项 11/11（含两项真实 MQTT.js/TCP），原 MQTT 接收 12/12、订阅 7/7，Gateway TypeScript、共享配置 11 个消费端、中文文案 622 文件、Vite+ 772 个格式文件/587 个受检文件零警告/Lint/类型错误、110 份 Markdown 和 Git 差异检查通过。维护者格式提交 f4f323808e34888fbaa260866a05e9c0a996580b 七文件排版差异经审查未发现逻辑或断言变化；明确授权后 PR #279 Squash 合入 main d860b665b4794f0e8561458ce7d49778f3b14210，文件树 556a350c4a88847362b2d6a7815d48b8a5ae7b14 与验收 HEAD 完全一致。A9-14a 固定回环接收实验关闭，不代表实际第三方 Broker、Will、ACL、Edge Node 或生产采集通过。
+
+A9-14b1 仅文档。GitHub 官方 Release API 返回 CE 2026.5、RBAC 4.6.20 两个正式发行的 zip 名称、字节长度、SHA-256 元数据与 UTC 发布时间；固定源码中的 Apache-2.0 LICENSE、构建配置及 SDK 4.52.0/4.4.0 已核对。具体证据、权限矩阵及 SP-B01～08 见 [ADR-0081](adr/0081-sparkplug-independent-broker-lab.md)。未下载归档、未执行 Java、Docker、SBOM、安全扫描、真实 ACL/Will 或任何正式工具链；文档增量等待维护者执行 pnpm run docs:check、vp check 和 git diff --check。无运行代码变更，不重复 A9-14a 已验收 Gateway 回归；生产准入与旧镜像风险边界不变。
