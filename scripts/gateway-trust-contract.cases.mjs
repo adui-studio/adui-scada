@@ -291,9 +291,15 @@ void test("基准与候选各发射阶段均可区分且保持写入拒绝", () 
 });
 
 void test("固定审核失败原因可定位但任意异常消息不回显", () => {
-  const result = gatewayTrustEmitFailure("BASELINE_SOURCE", new Error("现有十二表契约源指纹不一致"));
+  const result = gatewayTrustEmitFailure(
+    "BASELINE_SOURCE",
+    new Error("现有十二表契约源指纹不一致"),
+  );
   assert.equal(result.reasonCode, "BASELINE_SOURCE_HASH_MISMATCH");
-  const changed = gatewayTrustEmitFailure("CANDIDATE_REVIEW", new Error("可信采集候选修改了既有存储对象"));
+  const changed = gatewayTrustEmitFailure(
+    "CANDIDATE_REVIEW",
+    new Error("可信采集候选修改了既有存储对象"),
+  );
   assert.equal(changed.reasonCode, "EXISTING_STORAGE_CHANGED");
   const unknown = gatewayTrustEmitFailure("SOURCE_REVIEW", new Error("任意外部错误"));
   assert.equal(unknown.reasonCode, null);
@@ -303,9 +309,15 @@ void test("固定 RC25 零 CHECK 表可省略字段且仍保留严格对象审�
   const { baseline, candidate, tables } = fixture();
   const ownership = tables.scada_gateway_ownership;
   assert.equal(Object.hasOwn(ownership, "checks"), false);
-  assert.equal(reviewGatewayTrustStorage(baseline, candidate, inventory).nativeSemanticReviewRequired, true);
+  assert.equal(
+    reviewGatewayTrustStorage(baseline, candidate, inventory).nativeSemanticReviewRequired,
+    true,
+  );
   ownership.checks = [];
-  assert.equal(reviewGatewayTrustStorage(baseline, candidate, inventory).nativeSemanticReviewRequired, true);
+  assert.equal(
+    reviewGatewayTrustStorage(baseline, candidate, inventory).nativeSemanticReviewRequired,
+    true,
+  );
 });
 
 void test("拒绝缺失必需 CHECK、畸形数组和同数量不同名称的约束", () => {
@@ -330,17 +342,24 @@ void test("拒绝缺失必需 CHECK、畸形数组和同数量不同名称的约
 
 void test("零约束兼容不允许缺失必需索引、外键或主键结构", () => {
   for (const mutate of [
-    (table) => { delete table.indexes; },
-    (table) => { delete table.foreignKeys; },
-    (table) => { delete table.primaryKey; },
-    (table) => { table.columns = null; },
-    (table) => { table.indexes = [null]; },
+    (table) => {
+      delete table.indexes;
+    },
+    (table) => {
+      delete table.foreignKeys;
+    },
+    (table) => {
+      delete table.primaryKey;
+    },
+    (table) => {
+      table.columns = null;
+    },
+    (table) => {
+      table.indexes = [null];
+    },
   ]) {
     const { baseline, candidate, tables } = fixture();
     mutate(tables.scada_gateway_ownership);
-    assert.throws(
-      () => reviewGatewayTrustStorage(baseline, candidate, inventory),
-      /约束数量/u,
-    );
+    assert.throws(() => reviewGatewayTrustStorage(baseline, candidate, inventory), /约束数量/u);
   }
 });

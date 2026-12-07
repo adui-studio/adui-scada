@@ -82,7 +82,14 @@ try {
     officialDiagnosticCodes = [];
     const result = spawnSync(
       process.execPath,
-      [cli, "contract", "emit", "--json", "--config", join(server, "prisma8-gateway-trust.config.ts")],
+      [
+        cli,
+        "contract",
+        "emit",
+        "--json",
+        "--config",
+        join(server, "prisma8-gateway-trust.config.ts"),
+      ],
       {
         cwd: root,
         env: {

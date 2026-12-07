@@ -359,7 +359,12 @@ export function gatewayTrustEmitFailure(stage, error, diagnostics = []) {
     reasonCode: error instanceof Error ? (emitReasonCodes.get(error.message) ?? null) : null,
     systemCode: typeof code === "string" && emitSystemCodes.has(code) ? code : null,
     officialDiagnosticCodes: Array.from(
-      new Set(diagnostics.filter((item) => typeof item === "string" && /^[A-Z][A-Z0-9_]{0,40}\.[A-Z][A-Z0-9_]{0,80}$/u.test(item))),
+      new Set(
+        diagnostics.filter(
+          (item) =>
+            typeof item === "string" && /^[A-Z][A-Z0-9_]{0,40}\.[A-Z][A-Z0-9_]{0,80}$/u.test(item),
+        ),
+      ),
     ).sort(compareNames),
     databaseAccessed: false,
     databaseWriteAdmitted: false,
