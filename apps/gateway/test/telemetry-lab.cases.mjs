@@ -106,26 +106,29 @@ async function withSimulator(protocol, scenario, run) {
       invalid = true;
     }
   }
-  const tcp = protocol === "dnp3" ? createServer((socket) => {
-    sockets.add(socket);
-    socket.on("error", () => undefined);
-    socket.on("close", () => sockets.delete(socket));
-    let buffered = Buffer.alloc(0);
-    socket.on("data", (chunk) => {
-      if (buffered.length + chunk.length > 20) {
-        invalid = true;
-        socket.destroy();
-        return;
-      }
-      buffered = Buffer.concat([buffered, chunk]);
-      if (buffered.length === 20) {
-        handle(buffered, (response) => {
-          if (!socket.destroyed) socket.write(response);
-        });
-        buffered = Buffer.alloc(0);
-      }
-    });
-  }) : undefined;
+  const tcp =
+    protocol === "dnp3"
+      ? createServer((socket) => {
+          sockets.add(socket);
+          socket.on("error", () => undefined);
+          socket.on("close", () => sockets.delete(socket));
+          let buffered = Buffer.alloc(0);
+          socket.on("data", (chunk) => {
+            if (buffered.length + chunk.length > 20) {
+              invalid = true;
+              socket.destroy();
+              return;
+            }
+            buffered = Buffer.concat([buffered, chunk]);
+            if (buffered.length === 20) {
+              handle(buffered, (response) => {
+                if (!socket.destroyed) socket.write(response);
+              });
+              buffered = Buffer.alloc(0);
+            }
+          });
+        })
+      : undefined;
   const udp = protocol === "bacnet" ? createSocket("udp4") : undefined;
   udp?.on("message", (request, peer) => {
     handle(request, (response) => udp.send(response, peer.port, peer.address));
@@ -160,7 +163,9 @@ for (const protocol of ["dnp3", "bacnet"]) {
         await driver.connect(signal);
         const first = await driver.read(signal);
         const second = await driver.read(signal);
-        assert.deepEqual(first, [{ tagId: `lab.${protocol}.level`, value: 25, quality: "GOOD", sourceTimestamp: null }]);
+        assert.deepEqual(first, [
+          { tagId: `lab.${protocol}.level`, value: 25, quality: "GOOD", sourceTimestamp: null },
+        ]);
         assert.equal(second[0].value, 35);
         assert.equal(requestCount(), 2);
         assert.ok(Object.isFrozen(first));
@@ -172,7 +177,10 @@ for (const protocol of ["dnp3", "bacnet"]) {
       await assert.rejects(() => driver.read(signal), /读取状态无效/u);
     });
   });
-  const scenarios = protocol === "dnp3" ? ["identity", "status", "quality", "range", "address", "crc", "header-crc", "oversize"] : ["identity", "status", "range", "address", "nan", "length", "oversize"];
+  const scenarios =
+    protocol === "dnp3"
+      ? ["identity", "status", "quality", "range", "address", "crc", "header-crc", "oversize"]
+      : ["identity", "status", "range", "address", "nan", "length", "oversize"];
   for (const scenario of scenarios) {
     void test(`${protocol} 拒绝异常响应：${scenario}`, async () => {
       await withSimulator(protocol, scenario, async ({ requestCount }) => {
@@ -264,7 +272,10 @@ for (const protocol of ["dnp3", "bacnet"]) {
     await driver.close();
     await assert.rejects(() => driver.connect(new AbortController().signal), /连接状态无效/u);
     assert.throws(() => createTelemetryLabGatewayDriver(protocol, "docker"), /配置无效/u);
-    assert.throws(() => createTelemetryLabGatewayDriver(protocol, { host: "127.0.0.1" }), /配置无效/u);
+    assert.throws(
+      () => createTelemetryLabGatewayDriver(protocol, { host: "127.0.0.1" }),
+      /配置无效/u,
+    );
   });
 }
 void test("未知协议不得创建实验驱动", () => {

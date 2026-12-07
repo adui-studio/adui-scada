@@ -218,8 +218,15 @@ export function createTelemetryLabGatewayDriver(
         if (sequence >= limit) throw new Error("遥测固定实验会话序号耗尽");
         const request = protocol === "dnp3" ? dnp3Request(sequence) : bacnetRequest(sequence);
         const response = await transport.exchange(request, protocol === "dnp3" ? 27 : 23, signal);
-        const value = protocol === "dnp3" ? dnp3Value(response, sequence) : bacnetValue(response, sequence);
-        if (state !== "OPEN" || signal.aborted || !Number.isFinite(value) || value < 0 || value > 100) {
+        const value =
+          protocol === "dnp3" ? dnp3Value(response, sequence) : bacnetValue(response, sequence);
+        if (
+          state !== "OPEN" ||
+          signal.aborted ||
+          !Number.isFinite(value) ||
+          value < 0 ||
+          value > 100
+        ) {
           return invalidResponse();
         }
         sequence += 1;
