@@ -6703,3 +6703,28 @@ if ($LASTEXITCODE -ne 0) {
 ## 2026-12-07 · A9-07b 正式验收关闭与 A9-07c1 持久化事务设计
 
 E-229 已复验关闭。共享 Core 新导出必须先构建再跨工作区检查，前面的 A9-07b 增量命令已修正；维护者完整正式门禁退出 0。A9-07c1 仅 Markdown 变更，执行 `git pull --ff-only && pnpm run docs:check && git diff --check` 即可，预期 110 份文档。后续 c2 离线发射及 c3 隔离 DDL 分别设计安全入口和独立验收，不直接复制首次安装或旧迁移命令。见 [ADR-0080](adr/0080-gateway-trust-postgresql-transaction.md)。
+
+## 2026-12-07 · A9-07c2 离线增量契约候选
+
+先前 c1 文档与 Vite+ 门禁已关闭，基准为 2b5be452。仅新增离线候选 PSL、注释、审核清单、测试及配置；不需要重复三协议实验、不连接数据库、不重新初始化、不执行迁移。固定 Windows 工具链验收：
+
+```powershell
+git pull --ff-only &&
+pnpm run build:core &&
+pnpm run db:generate &&
+pnpm run test:gateway:trust:contract &&
+pnpm run config:check &&
+pnpm run messages:check &&
+vp check --fix &&
+vp check &&
+pnpm run docs:check &&
+git diff --check &&
+pnpm run db:prisma8:gateway:emit
+
+if ($LASTEXITCODE -ne 0) {
+    throw "可信采集离线增量契约验收失败"
+}
+Write-Host "A9-07c2 增量验收退出码：$LASTEXITCODE"
+```
+
+预期正式原生发射保持 FRESH_RUNTIME_CONTRACT_EMITTED 和原存储指纹、12 表/85 字段/36 CHECK/20 非主键索引/13 外键/119 注释；专项 15/15、Vite+ 零警告错误、110 份 Markdown，候选发射 GATEWAY_TRUST_CONTRACT_EMITTED，databaseAccessed=false、databaseWriteAdmitted=false，新增 10 表/88 字段/46 CHECK/22 非主键索引/12 外键及 130 注释（候选源码核对值），原表结构完全一致，候选存储指纹不同。报告 nativeSemanticReviewRequired=true，必须结合完整 baseline/candidate JSON 和声明审阅实际列、主键、索引、外键及约束语义，不能以脚本退出码取代该评审。角色预览空授权数组，实际角色和数据库无变化。候选目录位于本地 Git 忽略的 .artifacts；只提交受审阅的格式修改，不提交生成物。真实数据库操作仍须另行批准。

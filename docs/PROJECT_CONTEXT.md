@@ -4184,3 +4184,9 @@ ADR-0075/0077 保持 Proposed。未连接实际设备、不创建证书/密钥�
 维护者 Windows 首次快进至 721965ef 后，vp check --fix 在 Server 新增 Core 导出处报告 TS2724（552 个受检文件，1 错误、0 警告），因命令顺序先检查后构建而中断。调整为先 build:core、再 vp check --fix、再 build:core 后，正式 Vitest 5.1.1 共 57/57（Core 27、Server 30，1.41s）；Server 类型检查通过，Prisma 8 原生发射 FRESH_RUNTIME_CONTRACT_EMITTED，databaseAccessed=false，存储指纹 9ab29293ba3d8ce61b05d057a1bfe85acd0b730793971d16dfaa199d4a514436，12 表/85 字段/36 CHECK/20 非主键索引/13 外键/119 注释不变。中文 587 个文件、Vite+ 735 个格式文件及 552 个受检文件零警告/Lint/类型错误、Markdown 109 份和 Git 差异检查通过，增量退出码 0。维护者随后正常 Hook 提交五文件格式调整 82e334b9289abc5aad9e6e716d0a14ec6a496c56 并推送；已核实远端 HEAD、父提交与五文件范围。测试日志来自提交前格式化工作区，不另称提交后独立 CI。E-229 和 A9-07b 离线专项按证据关闭。
 
 维护者同意继续 A9-07c。新增独立 [ADR-0080](adr/0080-gateway-trust-postgresql-transaction.md)，保持 Proposed；拆分 c1 设计、c2 离线 Contract/权限预览、c3 隔离 PostgreSQL 对象/ACL、c4 权威事务仓储、c5 并发/重启/未知提交专项。本批仅 c1 设计与防复发文档；Schema/权限实现范围和实际数据库操作分别确认。保持 ADR-0073 原生路线，不恢复旧迁移、不重复初始化业务库；实验机器身份未认证，正式发布/回滚固定拒绝。PR #272 保持 Draft、Assignee adui-dev，未合并。
+
+## 2026-12-07 · A9-07c1 验收关闭及 A9-07c2 离线增量候选
+
+维护者 Windows 从 82e334b9 快进至 8bfda2bc，文档 110 份及 Git 差异检查通过、退出码 0，Vite+ 552 个受检文件零警告和错误；ADR 格式提交 2b5be452370588759271a9049b4dcfb8dfebcc5b 已推送且核实。A9-07c1 文档验收关闭，继续 A9-07c2，不批准真实数据库操作。
+
+A9-07c2 候选独立于既有十二表 Contract：十表、88 字段、46 CHECK、22 非主键索引、12 外键、130 中文注释，均为源码统计。独立审核清单、原表存储比较、声明哈希和无授权职责预览；新增专项纳入 ready，实际候选发射独立显式执行。15 项协作 JS 适配断言通过（使用候选 Git Blob 原文，Node 断言、深比较及 JSON 克隆为适配替身），正式 Node/Vite+/Prisma 发射和原生语义复核待 Windows 验收。参见 [ADR-0080](adr/0080-gateway-trust-postgresql-transaction.md) 与 [验收](VALIDATION.md)。不改变现有正式运行时指纹、角色或数据库，未授权 c3 真实 DDL，不合并 PR #272。

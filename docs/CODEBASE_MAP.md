@@ -2625,3 +2625,14 @@ A9-06b1 已由维护者 Windows 复验关闭：模拟帧 4/4、发布生命周�
 ## 2026-12-07 · A9-07b 正式验收关闭与 A9-07c1 持久化事务设计
 
 本批仅新增 [ADR-0080](adr/0080-gateway-trust-postgresql-transaction.md) 与验收/防复发文档。[离线可信策略](../apps/server/src/gateway-trust/gateway-trust-policy.ts) 与 [Core 决策](../packages/core/src/gateway-acquisition.ts) 正式测试 30/30 和 27/27 通过。下一批依 [原生 Contract](../apps/server/prisma/contract.prisma)、[事务边界](../apps/server/src/database/prisma8-read-transaction.ts) 和 [B4 固定例程](../apps/server/src/database/prisma8-b4-routines.ts) 评审增量实现；本批不新增源码、模块、路由、Schema、SQL 或执行脚本。
+
+### A9-07c2 · 可信采集离线增量契约候选（2026-12-07）
+
+- [gateway-trust.prisma](../apps/server/prisma/gateway-trust.prisma)：十类增量 PSL 源；非独立安装契约。
+- [gateway-trust-inventory.json](../apps/server/prisma/gateway-trust-inventory.json)：候选字段、主键、索引、外键与 CHECK 源审核清单。
+- [gateway-trust-comments.sql](../apps/server/prisma/gateway-trust-comments.sql)：130 条仅供审查的新增对象中文注释。
+- [prisma8-gateway-trust.config.ts](../apps/server/prisma8-gateway-trust.config.ts)：隔离离线发射配置，不读取数据库连接。
+- [gateway-trust-contract-review.mjs](../scripts/gateway-trust-contract-review.mjs) 与 [gateway-trust-contract.cases.mjs](../scripts/gateway-trust-contract.cases.mjs)：源码、原生结构替身及权限职责预览校验。
+- [emit-gateway-trust-contract.mjs](../scripts/emit-gateway-trust-contract.mjs)：独立固定 CLI 发射、原表结构比较与报告，无 DDL/DML/角色执行入口。
+
+候选声明与 JSON 只写本地 .artifacts 独立目录；原正式运行时生成路径不变。Windows 实际官方发射和语义差异仍待验收。

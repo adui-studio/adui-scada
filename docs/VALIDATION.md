@@ -6868,3 +6868,9 @@ A9-07a 仅细化可信上行 Proposed 设计：登记、可信连接身份、服
 维护者 Windows 首次快进至 721965ef 后，vp check --fix 在 Server 新增 Core 导出处报告 TS2724（552 个受检文件，1 错误、0 警告），因命令顺序先检查后构建而中断。调整为先 build:core、再 vp check --fix、再 build:core 后，正式 Vitest 5.1.1 共 57/57（Core 27、Server 30，1.41s）；Server 类型检查通过，Prisma 8 原生发射 FRESH_RUNTIME_CONTRACT_EMITTED，databaseAccessed=false，存储指纹 9ab29293ba3d8ce61b05d057a1bfe85acd0b730793971d16dfaa199d4a514436，12 表/85 字段/36 CHECK/20 非主键索引/13 外键/119 注释不变。中文 587 个文件、Vite+ 735 个格式文件及 552 个受检文件零警告/Lint/类型错误、Markdown 109 份和 Git 差异检查通过，增量退出码 0。维护者随后正常 Hook 提交五文件格式调整 82e334b9289abc5aad9e6e716d0a14ec6a496c56 并推送；已核实远端 HEAD、父提交与五文件范围。测试日志来自提交前格式化工作区，不另称提交后独立 CI。E-229 和 A9-07b 离线专项按证据关闭。
 
 A9-07c1 仅文档及新增 [ADR-0080](adr/0080-gateway-trust-postgresql-transaction.md)：持久模型、唯一活动所有权、启动围栏、固定锁序、原子投影/水位/回执/审计、未知提交隔离对账均为提案。尚未修改 PSL、运行时、角色、数据库或镜像；未执行真实数据库操作、增量发射或并发专项。候选远端仅做静态核查，完整 Windows 文档检查待执行，不重复已通过的 57 项测试。
+
+## 2026-12-07 · A9-07c1 关闭及 A9-07c2 离线增量契约候选
+
+维护者 Windows 在 8bfda2bc 快进后通过 110 份 Markdown、Git 差异检查，增量退出码 0；vp check --fix 552 个受检文件零警告/Lint/类型错误。仅 ADR 格式化提交 2b5be452370588759271a9049b4dcfb8dfebcc5b 已推送，远端核对一致。A9-07c1 关闭，ADR-0080 保持 Proposed。
+
+本批新增独立十表增量源及审核清单、130 中文注释、离线配置与发射入口。实际从候选 Blob 原文统计 10 表/88 字段/46 CHECK/22 非主键索引/12 外键；协作 JS 执行 15/15 局部断言，包含所有权唯一键、证书唯一性、版本复合外键、约束文本、中文注释、原表漂移及拟议权限。执行环境对 Node assert、深比较、结构克隆和文件读取作适配；结构替身不是实际 Prisma 发射，未运行原生 Node 测试入口、正式 Vite+ 或数据库。原正式契约源与初始注释未修改。Windows 验收命令见 [HARNESS](HARNESS.md)：必须完成正式 15 项测试、原有原生发射及候选独立发射；候选报告应为 GATEWAY_TRUST_CONTRACT_EMITTED、databaseAccessed=false、databaseWriteAdmitted=false，原存储指纹不变、独立候选指纹不同且完整发射 JSON 可审查。对象名称和数量比较不能替代原生键列、外键、CHECK 语义和权限验证，待实际报告审阅才关闭 c2。c3 真实 DDL、角色和标记变动仍需独立明确授权。
