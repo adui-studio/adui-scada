@@ -6866,3 +6866,9 @@ Windows 集中增量：`pnpm run test:gateway && pnpm run typecheck:gateway && p
 Windows 集中增量：`pnpm run test:gateway && pnpm run typecheck:gateway && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`。原 228 项，新增 22 个独立离线专项及 4 个 Registry/模板/Host 回归，预期 254 项（252 通过、2 既有平台跳过、0 失败），以实测为准。无需重装依赖、迁移数据库或重复既有 Docker 专项。
 
 独立定向排查可用 test:gateway:sparkplug，综合 test:gateway 已包含该文件。离线门禁与模板回归不建立 Broker 或现场网络连接。
+
+## 2026-12-07 · A9-13 扩展协议联合增量验收
+
+Windows 集中增量：`pnpm run test:gateway && pnpm run typecheck:gateway && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`。test:gateway 原 254 项完成并退出 0 后串行启动扩展专项 17 项，避免同端口测试文件并行争抢；预期两个汇总分别 252/254（2 个既有跳过）及 17/17，合计 269/271、零失败，以正式日志为准。独立排查 `pnpm run test:gateway:expanded`；手工独立模拟器可运行 `node apps/gateway/lab/expanded-lab-simulator.mjs --confirm-expanded-lab normal`，30 秒自动结束；不得与 Gateway 综合测试同时运行。无需重新安装依赖、迁移数据库或重复既有 Docker 专项。
+
+固定回环端口：S7 15102/TCP、EtherNet/IP 44819/TCP、DNP3 22001/TCP、BACnet/IP 47818/UDP、IEC 104 12404/TCP。占用时停止实验并报告，不清理未知进程；只管理本测试创建的子进程。

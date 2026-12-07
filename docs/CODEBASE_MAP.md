@@ -2700,3 +2700,11 @@ A9-06b1 已由维护者 Windows 复验关闭：模拟帧 4/4、发布生命周�
 - [sparkplug-lab.cases.mjs](../apps/gateway/test/sparkplug-lab.cases.mjs)：22 项离线专项，纳入 test:gateway 与独立 test:gateway:sparkplug；Registry 文件新增 4 项装配、模板与四来源 Host 回归。
 
 不改变 Core、双端、正式服务及生产门禁。
+
+## A9-13 · 固定回环模拟器及九来源联合采集候选
+
+- [expanded-lab-simulator.mjs](../apps/gateway/lab/expanded-lab-simulator.mjs)：独立有限 Node 进程、五协议固定报文及单来源旧响应重放；仅本机回环，不导入被测驱动。
+- [expanded-lab.cases.mjs](../apps/gateway/test/expanded-lab.cases.mjs)：11 项实际进程/驱动测试及 6 项完整 Host/Registry/模板集成候选，核对报文步骤、来源隔离、退出与端口重新绑定。
+- 根 test:gateway 串行追加 test:gateway:expanded 对应专项，防止与原单协议测试端口冲突；同步共享配置精确断言。
+
+原有三协议 Docker 与正式业务装配、数据库、生产门禁不变。
