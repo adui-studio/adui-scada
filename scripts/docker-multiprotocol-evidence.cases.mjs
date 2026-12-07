@@ -1,4 +1,8 @@
 import assert from "node:assert/strict";
+import {
+  validateMultiprotocolProgressPrefix,
+  validateMultiprotocolReadFaultTimeline,
+} from "./docker-multiprotocol-progress.mjs";
 import { test } from "node:test";
 import {
   formatMultiprotocolEvidenceFailure,
@@ -373,4 +377,139 @@ void test("中途读故障外部证据：健康来源仍执行原十八批完整
   const summary = readFaultFixture("modbus", 6);
   summary[18].verification.sampleCount = 71;
   assert.throws(() => validateReadFault(summary, "modbus"), /单协议复核|来源汇总/u);
+});
+
+const progressIds = ["opcua", "modbus", "mqtt"];
+const progressTransports = ["OPCUA", "MODBUS_TCP", "MQTT"];
+const actionMarker = Object.freeze({
+  mode: "SIMULATION",
+  transport: "MULTIPROTOCOL_PROGRESS",
+  event: "HOST_ACTION_ACK",
+});
+
+function timelineFixture(id = "modbus", lateSource = null) {
+  const final = readFaultFixture(id, 6);
+  const groups = progressIds.map((sourceId, index) =>
+    final
+      .filter((record) => record.transport === progressTransports[index] && Object.hasOwn(record, "batch"))
+      .map((record) => ({
+        mode: "SIMULATION",
+        transport: "MULTIPROTOCOL_PROGRESS",
+        sourceId,
+        batch: structuredClone(record.batch),
+      })),
+  );
+  const before = groups.flatMap((group) => group.slice(0, 2));
+  const middle = groups.flatMap((group, index) =>
+    progressIds[index] === lateSource ? group.slice(2, -1) : [],
+  );
+  const after = groups.flatMap((group, index) =>
+    progressIds[index] === lateSource ? group.slice(-1) : group.slice(2),
+  );
+  return { before, middle, after, final };
+}
+
+function validateTimeline(fixture, id = "modbus") {
+  return validateMultiprotocolReadFaultTimeline(
+    serializeMultiprotocolEvidence(fixture.before),
+    serializeMultiprotocolEvidence([
+      ...fixture.before,
+      ...fixture.middle,
+      actionMarker,
+      ...fixture.after,
+      ...fixture.final,
+    ]),
+    id,
+  );
+}
+
+void test("运行中外部证据：三来源前缀须独立确认，空日志与未齐来源不得注入", () => {
+  assert.equal(validateMultiprotocolProgressPrefix("").ready, false);
+  const fixture = timelineFixture();
+  assert.equal(
+    validateMultiprotocolProgressPrefix(serializeMultiprotocolEvidence(fixture.before.slice(0, 2))).ready,
+    false,
+  );
+  const proof = validateMultiprotocolProgressPrefix(serializeMultiprotocolEvidence(fixture.before));
+  assert.equal(proof.ready, true);
+  assert.deepEqual(proof.sources.map((source) => source.readCount), [2, 2, 2]);
+  assert.throws(
+    () => validateMultiprotocolProgressPrefix(serializeMultiprotocolEvidence([...fixture.before, actionMarker])),
+    /动作前/u,
+  );
+});
+
+void test("运行中外部证据：三个故障来源分别验证动作前快照、完整终态及健康来源后续读取", () => {
+  for (const id of progressIds) {
+    const result = validateTimeline(timelineFixture(id), id);
+    assert.equal(result.actionMarkerVerified, true);
+    assert.equal(result.faultEvidence.status, "FAILED");
+    assert.equal(result.faultEvidence.readCount, 42);
+    assert.deepEqual(
+      result.afterSources.map((source) => source.confirmedLaterReadCount),
+      progressIds.map((source) => (source === id ? 0 : 15)),
+    );
+  }
+});
+
+void test("运行中外部证据：健康来源仅有一条标记后批次不能证明后续读取", () => {
+  for (const source of ["opcua", "mqtt"]) {
+    assert.throws(() => validateTimeline(timelineFixture("modbus", source)), /缺少连续采集证据/u);
+  }
+});
+
+void test("运行中外部证据：拒绝缺失、提前、重复动作标记及动作前日志漂移", () => {
+  const fixture = timelineFixture();
+  const before = serializeMultiprotocolEvidence(fixture.before);
+  const logs = [...fixture.before, ...fixture.after, ...fixture.final];
+  for (const changed of [
+    logs,
+    [actionMarker, ...logs],
+    [...fixture.before, actionMarker, actionMarker, ...fixture.after, ...fixture.final],
+  ]) {
+    assert.throws(
+      () => validateMultiprotocolReadFaultTimeline(before, serializeMultiprotocolEvidence(changed), "modbus"),
+      /三协议运行中证据/u,
+    );
+  }
+  const changed = structuredClone(fixture);
+  changed.after[0].batch.samples[0].value = 999;
+  assert.throws(() => validateTimeline(changed), /实时批次与终态批次/u);
+  const wrongBefore = structuredClone(fixture.before);
+  wrongBefore[0].batch.samples[2].value = "旧会话状态";
+  assert.throws(
+    () => validateMultiprotocolReadFaultTimeline(
+      serializeMultiprotocolEvidence(wrongBefore),
+      serializeMultiprotocolEvidence([...fixture.before, actionMarker, ...fixture.after, ...fixture.final]),
+      "modbus",
+    ),
+    /快照发生漂移/u,
+  );
+});
+
+void test("运行中外部证据：前缀拒绝错源、序号异常、超窗、额外日志及重复键", () => {
+  const fixture = timelineFixture();
+  const unknown = structuredClone(fixture.before);
+  unknown[0].sourceId = "unknown";
+  assert.throws(
+    () => validateMultiprotocolProgressPrefix(serializeMultiprotocolEvidence(unknown)),
+    /来源或批次/u,
+  );
+  const sequence = structuredClone(fixture.before);
+  sequence[1].batch.batchSequence = 1;
+  assert.throws(
+    () => validateMultiprotocolProgressPrefix(serializeMultiprotocolEvidence(sequence)),
+    /单协议前缀/u,
+  );
+  const tooLate = [...fixture.before, ...fixture.after.filter((record) => record.sourceId === "opcua")];
+  assert.throws(
+    () => validateMultiprotocolProgressPrefix(serializeMultiprotocolEvidence(tooLate)),
+    /注入窗口/u,
+  );
+  const output = serializeMultiprotocolEvidence(fixture.before);
+  assert.throws(() => validateMultiprotocolProgressPrefix(output + "额外日志\n"), /无效 JSON/u);
+  assert.throws(
+    () => validateMultiprotocolProgressPrefix(output.replace('"mode":"SIMULATION"', '"mode":"SIMULATION","mode":"SIMULATION"')),
+    /重复键/u,
+  );
 });

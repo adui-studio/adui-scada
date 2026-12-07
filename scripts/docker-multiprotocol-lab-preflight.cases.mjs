@@ -472,6 +472,13 @@ void test("联合 Gateway 固定启动脚本独占证据通道并保持进程退
   assert.ok(
     launcher.endsWith('exec node apps/gateway/src/multiprotocol-lab-main.ts "$1" 3>&1 1>&2\n'),
   );
+  assert.ok(
+    launcher.includes(
+      "--confirm-multiprotocol-read-fault-opcua|--confirm-multiprotocol-read-fault-modbus|--confirm-multiprotocol-read-fault-mqtt) ;;",
+    ),
+  );
+  assert.ok(main.includes('process.on("SIGUSR2", acknowledgeHostAction)'));
+  assert.ok(main.includes('process.off("SIGUSR2", acknowledgeHostAction)'));
   assert.match(main, /write\(3, bytes, offset, bytes\.length - offset, null,/u);
   assert.doesNotMatch(main, /write\(1,/u);
 });

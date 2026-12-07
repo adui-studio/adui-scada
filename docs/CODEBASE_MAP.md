@@ -2582,3 +2582,12 @@ A9-06b1 已由维护者 Windows 复验关闭：模拟帧 4/4、发布生命周�
 - `scripts/docker-opcua-lab.mjs`、`scripts/docker-modbus-lab.mjs`、`scripts/docker-mqtt-evidence.mjs`：复用原单协议规则，增加独立前缀校验入口。
 - `scripts/docker-multiprotocol-evidence.mjs`：独立中途读故障联合复核。
 - `apps/gateway/test/multiprotocol-lab.cases.mjs`、`scripts/docker-multiprotocol-evidence.cases.mjs`：累计 16 与 21 项候选回归；真实中途断线 CLI 未接通。
+
+## 2026-12-07 · A9-06e3c3a 验收关闭与 A9-06e3c3b1 运行中时序证据候选
+
+维护者 Windows 从 d6e43318 快进至 ff73ca18：Gateway 联合装配 16/16（184.1727ms）、联合外部证据 21/21（184.1798ms）、MQTT 外部证据 9/9（78.6775ms），累计 46/46，零失败、取消、跳过；Core 构建、Gateway 正式 TypeScript、中文 578 个文件、Vite+ 726 个格式文件及 543 个受检文件零警告/Lint/类型错误、Markdown 109 份和 Git 差异检查通过。两文件纯格式提交 ecce8dc1048c3be368c3d30f12404fc543e0b82f 已推送并核对远端。A9-06e3c3a 正式验收关闭；本轮无真实中途断线实验。
+
+- `apps/gateway/src/multiprotocol-lab-progress.ts`：有限串行实时证据写入器。
+- `apps/gateway/src/multiprotocol-lab-main.ts`、`multiprotocol-lab-entry.sh`：内部固定读故障参数、SIGUSR2 单次通知、实时及独立终态分流。
+- `scripts/docker-multiprotocol-progress.mjs`：独立动作前前缀及动作后时序证据复核。
+- `apps/gateway/test/multiprotocol-lab.cases.mjs`、`scripts/docker-multiprotocol-evidence.cases.mjs`：累计 21 与 26 项；既有预检 11 项扩展固定入口断言。真实宿主启动入口未接通。

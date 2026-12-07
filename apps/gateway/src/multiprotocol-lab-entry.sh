@@ -8,6 +8,7 @@ if [ "$#" -ne 1 ]; then
 fi
 case "$1" in
   --confirm-multiprotocol-lab|--confirm-multiprotocol-fault-opcua|--confirm-multiprotocol-fault-modbus|--confirm-multiprotocol-fault-mqtt) ;;
+  --confirm-multiprotocol-read-fault-opcua|--confirm-multiprotocol-read-fault-modbus|--confirm-multiprotocol-read-fault-mqtt) ;;
   *) printf '%s\n' '三协议实验 Gateway 启动参数无效。' >&2; exit 1 ;;
 esac
 

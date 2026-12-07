@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createMultiprotocolLab } from "../src/multiprotocol-lab.ts";
+import { createMultiprotocolProgressWriter } from "../src/multiprotocol-lab-progress.ts";
 import { GatewayAcquisitionHost } from "../src/acquisition-host.ts";
 import { createSyntheticGatewayCatalog } from "../src/synthetic-driver.ts";
 import { createModbusLabCatalog } from "../src/drivers/modbus/modbus-lab-catalog.ts";
@@ -581,4 +582,92 @@ void test("联合 Host：三个来源中途读失败不阻断其余两来源完�
   for (const id of ids) {
     assertReadFaultEvidence(await runWithHost(false, id, 6), id, 6, "READ_FAILED");
   }
+});
+
+const progressSignal = new AbortController().signal;
+const progressBatch = batch("opcua", 0);
+
+void test("运行中证据：并发写入与动作通知严格串行且无交错", async () => {
+  const lines = [];
+  let busy = false;
+  const writer = createMultiprotocolProgressWriter(async (line) => {
+    assert.equal(busy, false);
+    busy = true;
+    await Promise.resolve();
+    lines.push(JSON.parse(line));
+    busy = false;
+  });
+  await Promise.all([
+    writer.batch("opcua", progressBatch, progressSignal),
+    writer.batch("modbus", progressBatch, progressSignal),
+    writer.mark(),
+    writer.batch("mqtt", progressBatch, progressSignal),
+  ]);
+  await writer.seal();
+  assert.deepEqual(
+    lines.map((line) => line.sourceId ?? line.event),
+    ["opcua", "modbus", "HOST_ACTION_ACK", "mqtt"],
+  );
+  await assert.rejects(writer.batch("mqtt", progressBatch, progressSignal), /证据通道/u);
+});
+
+void test("运行中证据：缺少动作通知或重复通知不得完成", async () => {
+  const missing = createMultiprotocolProgressWriter(() => Promise.resolve());
+  await assert.rejects(missing.seal(), /证据通道/u);
+  const repeated = createMultiprotocolProgressWriter(() => Promise.resolve());
+  await repeated.mark();
+  await assert.rejects(repeated.mark(), /证据通道/u);
+  await assert.rejects(repeated.seal(), /证据通道/u);
+});
+
+void test("运行中证据：写入失败锁定通道且后续不再写入", async () => {
+  const calls = [];
+  const writer = createMultiprotocolProgressWriter((line) => {
+    calls.push(line);
+    return Promise.reject(new Error("测试证据写入失败"));
+  });
+  const results = await Promise.allSettled([
+    writer.batch("opcua", progressBatch, progressSignal),
+    writer.batch("modbus", progressBatch, progressSignal),
+    writer.mark(),
+  ]);
+  assert.ok(results.every((result) => result.status === "rejected"));
+  assert.equal(calls.length, 1);
+  await assert.rejects(writer.seal(), /证据通道/u);
+});
+
+void test("运行中证据：取消、超量队列、未知来源及超长记录均拒绝", async () => {
+  const controller = new AbortController();
+  controller.abort();
+  const cancelled = createMultiprotocolProgressWriter(() => Promise.resolve());
+  await assert.rejects(cancelled.batch("opcua", progressBatch, controller.signal), /证据通道/u);
+  const invalid = createMultiprotocolProgressWriter(() => Promise.resolve());
+  await assert.rejects(invalid.batch("unknown", progressBatch, progressSignal), /证据通道/u);
+  const oversized = createMultiprotocolProgressWriter(() => Promise.resolve());
+  const largeBatch = batch("opcua", 0);
+  largeBatch.samples[2].value = "中".repeat(4096);
+  await assert.rejects(oversized.batch("opcua", largeBatch, progressSignal), /证据通道/u);
+  const limited = createMultiprotocolProgressWriter(() => Promise.resolve());
+  const pending = await Promise.allSettled([
+    limited.batch("opcua", progressBatch, progressSignal),
+    limited.batch("modbus", progressBatch, progressSignal),
+    limited.batch("mqtt", progressBatch, progressSignal),
+    limited.mark(),
+    limited.batch("opcua", progressBatch, progressSignal),
+  ]);
+  assert.ok(pending.every((result) => result.status === "rejected"));
+  await assert.rejects(limited.seal(), /证据通道/u);
+});
+
+void test("运行中证据：全局批次数量有限且取消中的写入不能完成", async () => {
+  const limited = createMultiprotocolProgressWriter(() => Promise.resolve());
+  for (let index = 0; index < 54; index += 1)
+    await limited.batch("opcua", progressBatch, progressSignal);
+  await assert.rejects(limited.batch("opcua", progressBatch, progressSignal), /证据通道/u);
+  const controller = new AbortController();
+  const cancelled = createMultiprotocolProgressWriter(() => {
+    controller.abort();
+    return Promise.resolve();
+  });
+  await assert.rejects(cancelled.batch("mqtt", progressBatch, controller.signal), /证据通道/u);
 });

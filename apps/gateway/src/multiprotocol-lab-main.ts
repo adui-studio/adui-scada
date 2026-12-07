@@ -6,6 +6,7 @@ import { createGatewayAdapter } from "./adapter-registry.ts";
 import { createModbusLabCatalog } from "./drivers/modbus/modbus-lab-catalog.ts";
 import { createMqttLabCatalog } from "./drivers/mqtt/mqtt-lab-catalog.ts";
 import { createMultiprotocolLab } from "./multiprotocol-lab.ts";
+import { createMultiprotocolProgressWriter } from "./multiprotocol-lab-progress.ts";
 import { createSyntheticGatewayCatalog } from "./synthetic-driver.ts";
 
 /** 通过固定启动脚本提供的 fd 3 写入完整证据；普通 stdout/stderr 不进入证据通道。 */
@@ -25,7 +26,7 @@ async function writeRecord(line: string): Promise<void> {
 }
 
 const confirmation = process.argv[2];
-const faultSource =
+const connectionFaultSource =
   confirmation === "--confirm-multiprotocol-fault-opcua"
     ? "opcua"
     : confirmation === "--confirm-multiprotocol-fault-modbus"
@@ -33,6 +34,18 @@ const faultSource =
       : confirmation === "--confirm-multiprotocol-fault-mqtt"
         ? "mqtt"
         : undefined;
+
+const readFaultSource =
+  confirmation === "--confirm-multiprotocol-read-fault-opcua"
+    ? "opcua"
+    : confirmation === "--confirm-multiprotocol-read-fault-modbus"
+      ? "modbus"
+      : confirmation === "--confirm-multiprotocol-read-fault-mqtt"
+        ? "mqtt"
+        : undefined;
+const faultSource = connectionFaultSource ?? readFaultSource;
+const progress = readFaultSource === undefined ? null : createMultiprotocolProgressWriter(writeRecord);
+let acceptingHostAction = false;
 
 let host: GatewayAcquisitionHost | null = null;
 let interrupted = false;
@@ -43,6 +56,14 @@ const stop = (): void => {
 };
 process.once("SIGINT", stop);
 process.once("SIGTERM", stop);
+const acknowledgeHostAction = (): void => {
+  if (!progress || !acceptingHostAction || interrupted) {
+    stop();
+    return;
+  }
+  void progress.mark().catch(stop);
+};
+if (progress) process.on("SIGUSR2", acknowledgeHostAction);
 
 try {
   // 仅供后续受控 Docker 联合编排调用；显式参数不是网络隔离或启动授权证明。
@@ -66,19 +87,40 @@ try {
         ? createGatewayAdapter({ protocol: sourceId, profile: "docker" }, password)
         : createGatewayAdapter({ protocol: sourceId, profile: "docker" }),
   );
-  host = new GatewayAcquisitionHost(lab.sources, 3);
+  // 仅专项入口实时输出；原正常及连接故障记录数和顺序不变。
+  const sources = progress
+    ? lab.sources.map((source) => ({
+        ...source,
+        emit: async (batch: Parameters<typeof source.emit>[0], signal: AbortSignal) => {
+          await source.emit(batch, signal);
+          await progress.batch(source.sourceId, batch, signal);
+        },
+      }))
+    : lab.sources;
+  host = new GatewayAcquisitionHost(sources, 3);
   if (interrupted) host.stop();
+  acceptingHostAction = true;
   const results = await host.run();
-  const { records, verification, faultRecords } = lab.finish(results, interrupted, faultSource);
+  acceptingHostAction = false;
+  const { records, verification, faultRecords } = lab.finish(
+    results,
+    interrupted,
+    faultSource,
+    progress ? "READ_FAILURE" : "CONNECT_FAILURE",
+  );
   if (verification.quarantined) {
     process.stderr.write("三协议实验存在未确认资源，隔离进程将退出。\n");
     process.exit(faultSource === undefined ? 1 : 2);
   }
   if (faultSource !== undefined) {
     // 仅经完整独立故障契约验证后输出；退出 1 表示采集失败，退出 2 表示专项异常。
-    if (faultRecords.length !== 39 || interrupted) {
-      throw new Error("三协议连接故障未取得完整独立证据");
+    const expectedLength = progress
+      ? faultRecords.length >= 41 && faultRecords.length <= 57
+      : faultRecords.length === 39;
+    if (!expectedLength || interrupted) {
+      throw new Error("三协议故障未取得完整独立证据");
     }
+    if (progress) await progress.seal();
     for (const line of faultRecords) {
       if (interrupted) throw new Error("三协议实验输出已取消");
       await writeRecord(line);
@@ -100,4 +142,5 @@ try {
 } finally {
   process.off("SIGINT", stop);
   process.off("SIGTERM", stop);
+  if (progress) process.off("SIGUSR2", acknowledgeHostAction);
 }
