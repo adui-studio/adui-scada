@@ -225,3 +225,11 @@ A9-14 后续优先取得独立安全 Broker 与实际 Sparkplug Edge Node 的互
 维护者 Windows 在 PR #279 完成 Gateway 第一组 263/265（2 个既有平台专项跳过）、扩展专项 17/17，累计 280/282、0 失败/取消；新增 Sparkplug MQTT 专项 11/11（含两项真实 MQTT.js/TCP），原 MQTT 接收 12/12、订阅 7/7，Gateway TypeScript、共享配置 11 个消费端、中文文案 622 文件、Vite+ 772 个格式文件/587 个受检文件零警告/Lint/类型错误、110 份 Markdown 和 Git 差异检查通过。维护者格式提交 f4f323808e34888fbaa260866a05e9c0a996580b 七文件排版差异经审查未发现逻辑或断言变化；明确授权后 PR #279 Squash 合入 main d860b665b4794f0e8561458ce7d49778f3b14210，文件树 556a350c4a88847362b2d6a7815d48b8a5ae7b14 与验收 HEAD 完全一致。A9-14a 固定回环接收实验关闭，不代表实际第三方 Broker、Will、ACL、Edge Node 或生产采集通过。
 
 A9-14b1 优先评审 HiveMQ CE 2026.5 与 File RBAC Extension 4.6.20（均 Apache-2.0），固定发行摘要与源码已核对；实际归档、JRE/镜像安全、扩展兼容及互操作待验收。详见 [ADR-0081](adr/0081-sparkplug-independent-broker-lab.md)。A9-14b2 集中实现固定 Edge Node、独立 Broker 装配、授权及 Will 专项；A9-14b3 取得显式启动授权后运行八组真实证据，随后推进 Modbus RTU 真实串口、SNMPv3 网络及 MMS 关联。A9-07 生产可信事务独立推进。无新增依赖、实际启动或设备权限变更。
+
+## 2026-12-07 · A9-14b1 验收关闭与 A9-14b2 发布及归档门禁候选
+
+维护者 Windows 在 PR #280 实际完成 Vite+ 773 个格式文件/587 个受检文件零警告、Lint 与类型错误、111 份 Markdown 及 Git 差异检查。远端 80e06341 仅 ADR-0081 三个表格排版调整；经明确授权 Squash 合入 main 897e553a，文件树 7ea44adbc173f85ee630ccb67b467086de2531d8 与验收提交完全一致。A9-14b1 文档与选型阶段关闭，ADR 保持 Proposed。
+
+A9-14b2 首批增加固定本机 Sparkplug Edge 发布端与固定发行包字节核验。复用 MQTT.js 5.17.0，无新依赖。固定 127.0.0.1:18884、独立 lab-sparkplug-edge、43 字符凭据、MQTT 5 clean、session expiry 0、手动连接、禁止代理及重连；固定 Protobuf 金样 NBIRTH/DBIRTH/DDATA 三次 QoS 0 非 retained 发布，液位 21/22、bdSeq=7，CONNECT 注册匹配 NDEATH 的 QoS 1 非 retained Will，不主动发布 NDEATH。出生及增量分别等待可信调用方观察屏障，每次操作限 3000ms；正常/Will 模式分别非强制/强制结束，确认 SDK 结束及真实 Socket close 后才成功，运行与清理异常分别脱敏。published=3 不单独证明 Broker 交付，willVerified 始终 false。固定 bdSeq 仅适用于独立清洁实验，不证明跨会话防重放；动态 bdSeq 与真实观察器待开发。固定发行包校验仅接收调用方已读入的 Buffer，核对角色、长度、SHA-256；两包合计 108,580,531 字节。双包全部通过只证明本次所见字节，后续须绑定同一不可变内容；不下载、解压、执行或接受文件路径，startupAdmitted 始终 false。
+
+A9-14b2 尚未整体完成；下一批集中完成实际归档读取、镜像及扩展取证、受控网络装配和权限门禁，之后实际互操作。按 [ADR-0081](adr/0081-sparkplug-independent-broker-lab.md) 保持八项验收。

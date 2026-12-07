@@ -129,6 +129,24 @@ assert.ok(
   "完整质量链必须包含 MQTT 发布端生命周期测试",
 );
 assert.equal(
+  scripts["test:sparkplug:edge"],
+  "node --test apps/mqtt-simulator/test/sparkplug-edge-session.cases.mjs",
+  "Sparkplug 发布端测试入口不正确",
+);
+assert.equal(
+  scripts["test:sparkplug:broker:artifacts"],
+  "node --test scripts/sparkplug-broker-artifacts.cases.mjs",
+  "Sparkplug 发行包测试入口不正确",
+);
+assert.ok(
+  scripts.ready?.includes("pnpm run test:sparkplug:edge &&"),
+  "完整质量链必须包含 Sparkplug 发布端测试",
+);
+assert.ok(
+  scripts.ready?.includes("pnpm run test:sparkplug:broker:artifacts &&"),
+  "完整质量链必须包含 Sparkplug 发行包测试",
+);
+assert.equal(
   scripts["test:mqtt:image"],
   "node --test scripts/docker-mqtt-image-review.cases.mjs",
   "MQTT 镜像审核测试入口不正确",
