@@ -219,3 +219,9 @@ A9-14a 以仓库已锁定 MQTT.js 5.17.0 为实际传输 SDK，新增 Sparkplug 
 本轮是 Sparkplug B 的 MQTT 传输候选，不是完整 Sparkplug 3.0 Host 实现或成熟第三方设备互操作验收；固定 TCP 报文对端不是通用 Broker，不验证实际 Broker ACL、Will 自动发布、STATE、第三方 Edge Node 或 TLS。现有 Mosquitto 实验镜像已登记的 22 项风险不改变、未启动该镜像；独立安全 Broker 的实际运行、身份隔离、控制消息拒绝及真实 Edge Node 互操作留待专项。Modbus RTU 真实串口、SNMPv3 网络、IEC 61850 MMS 关联及其他厂商设备互操作仍待 A9-14 后续。无新增第三方依赖及锁文件、无真实设备/生产权限、无 Core Schema、数据库或双端 UI 改动。
 
 A9-14 后续优先取得独立安全 Broker 与实际 Sparkplug Edge Node 的互操作证据、真实串口/网络 SNMPv3 和 MMS 关联，按固定版本审查供应链、许可与只读权限；不把新增 profile 或固定对端当作真实设备准入。A9-07 生产可信事务独立推进。
+
+## 2026-12-07 · A9-14a 正式验收关闭与 A9-14b1 独立 Broker 设计
+
+维护者 Windows 在 PR #279 完成 Gateway 第一组 263/265（2 个既有平台专项跳过）、扩展专项 17/17，累计 280/282、0 失败/取消；新增 Sparkplug MQTT 专项 11/11（含两项真实 MQTT.js/TCP），原 MQTT 接收 12/12、订阅 7/7，Gateway TypeScript、共享配置 11 个消费端、中文文案 622 文件、Vite+ 772 个格式文件/587 个受检文件零警告/Lint/类型错误、110 份 Markdown 和 Git 差异检查通过。维护者格式提交 f4f323808e34888fbaa260866a05e9c0a996580b 七文件排版差异经审查未发现逻辑或断言变化；明确授权后 PR #279 Squash 合入 main d860b665b4794f0e8561458ce7d49778f3b14210，文件树 556a350c4a88847362b2d6a7815d48b8a5ae7b14 与验收 HEAD 完全一致。A9-14a 固定回环接收实验关闭，不代表实际第三方 Broker、Will、ACL、Edge Node 或生产采集通过。
+
+A9-14b1 优先评审 HiveMQ CE 2026.5 与 File RBAC Extension 4.6.20（均 Apache-2.0），固定发行摘要与源码已核对；实际归档、JRE/镜像安全、扩展兼容及互操作待验收。详见 [ADR-0081](adr/0081-sparkplug-independent-broker-lab.md)。A9-14b2 集中实现固定 Edge Node、独立 Broker 装配、授权及 Will 专项；A9-14b3 取得显式启动授权后运行八组真实证据，随后推进 Modbus RTU 真实串口、SNMPv3 网络及 MMS 关联。A9-07 生产可信事务独立推进。无新增依赖、实际启动或设备权限变更。

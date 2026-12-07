@@ -811,3 +811,7 @@ A9-07b 离线纯策略已通过 Windows 正式质量门禁。[ADR-0080](adr/0080
 ## A9-12 固定设备实验模板与 Sparkplug B 离线适配
 
 Gateway 新增静态版本化实验模板目录，以现有 Adapter Registry 配置联合既有 TagDefinitionCatalog 生成只读冻结快照。模板不创建连接或持久化业务模型，不在 Core、Vue、React 或 NestJS 新建原生地址契约。Sparkplug B 仅 offline，复用共享只读生命周期；详细范围、未实现的 MQTT 与生产能力见 [ADR-0077](adr/0077-multiprotocol-gateway-adapter-architecture.md)。
+
+## A9-14a 验收关闭与 A9-14b1 独立 Broker 设计（2026-12-07）
+
+A9-14a 固定回环 Sparkplug MQTT 接收已在 Windows 正式验收并合入 main。按 [ADR-0081](adr/0081-sparkplug-independent-broker-lab.md) 评审独立 HiveMQ CE 2026.5 + File RBAC Extension 4.6.20；拟采用专用 internal 网络、精确五主题权限、独立 Edge/只读 Gateway 及短命授权探针。保留 broker-local，固定 broker-docker 仅为待实现实验设计；不嵌入 Broker 或 Java 到生产 Gateway，不改变共享 Core、服务端、数据库及双端接口。实际归档、镜像、安全、扩展兼容及 Will 互操作未验收。
