@@ -174,6 +174,24 @@ assert.ok(
   "真实发行包取证不得进入默认质量链",
 );
 assert.equal(
+  scripts["test:sparkplug:broker:review"],
+  "node --test scripts/sparkplug-broker-review.cases.mjs",
+  "Sparkplug 归档和 JRE 审核测试入口不正确",
+);
+assert.equal(
+  scripts["sparkplug:broker:review"],
+  "node scripts/sparkplug-broker-review.mjs",
+  "Sparkplug 真实审核入口不正确",
+);
+assert.ok(
+  scripts.ready?.includes("pnpm run test:sparkplug:broker:review &&"),
+  "完整质量链必须包含 Sparkplug 归档与 JRE 审核测试",
+);
+assert.ok(
+  !scripts.ready?.includes("pnpm run sparkplug:broker:review"),
+  "真实归档与 JRE 审核不得进入默认质量链",
+);
+assert.equal(
   scripts["test:mqtt:image"],
   "node --test scripts/docker-mqtt-image-review.cases.mjs",
   "MQTT 镜像审核测试入口不正确",

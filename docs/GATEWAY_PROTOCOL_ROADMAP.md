@@ -241,3 +241,23 @@ A9-14b2 尚未整体完成；下一批集中完成实际归档读取、镜像及
 本批在固定 `.artifacts/sparkplug-broker` 增加实际本地 ZIP 取证入口；显式确认、不接受路径或版本参数、不自动下载，拒绝目录/链接/联接/硬链接及长度漂移，有界读取前后复核文件身份、关闭描述符后复用已验收 SHA-256 门禁。双包匹配仅证明本次读取字节，后续使用必须重新绑定同一不可变内容；不宣称路径并发攻击完全不可行。RBAC 内存候选按固定 File RBAC 4.6.20 的 Permission、ExtensionConfig、CredentialsValidator、CredentialsHasher、Hashing 及 FileAuthAuthenticator 源码生成两个独立角色和十条精确权限；Gateway 五主题仅 SUBSCRIBE/ONE/NOT_SHARED，Edge 仅 PUBLISH，NDEATH 为 ONE、其余 ZERO，全部非 retained；固定 HASHED 与 next-extension-instead-of-fail=false，无默认示例身份、任意主题、控制写入或共享凭据。规范 43 字符 Base64URL 密码由后续受控会话生成，内存候选使用原始 UTF-8 字节、32 字节独立随机盐、210000 次 PBKDF2-HMAC-SHA512、64 字节摘要的上游三段式；迭代数为本项目候选选择，实际 Java 兼容和认证性能待验证。不打印或持久化明文或哈希，不创建秘密文件，不启动 Broker。
 
 实际发行包正向取证、固定 JRE 与 OCI 镜像供应链、受控网络和运行时权限及 SP-B01～08 仍待完成；A9-14b2 未整体关闭。A9-07 独立推进。
+
+## 2026-12-07 · A9-14b2 实际来源验收与独立 Broker 镜像审核候选
+
+维护者 Windows 在 PR #282 完成来源 6/6、RBAC 4/4，零失败、取消、跳过；共享配置 11 个 TSConfig 消费端、中文 631 文件、Vite+ 782 个格式文件/596 个受检文件零警告、Lint 与类型错误、111 份 Markdown 及 Git 差异检查通过。两份实际官方 ZIP 合计 108580531 字节，真实入口返回 SPARKPLUG_BROKER_SOURCE_VERIFIED，两个长度与 ADR-0081 固定 SHA-256 完全一致，artifactBytesVerified=true，imageSecurityVerified、extensionCompatibilityVerified、startupAdmitted、brokerStarted 均 false。四文件格式提交 e9450ae74b199be33af3042a2c949a16347357cf 经审核仅排版，明确授权后 PR #282 Squash 合入 main 87f85b627f1acdd0fc7a622dc8fe989025e82d9c，验收与合并文件树 1d26ce6ec2d13c110be45939f7f9fe2aaaf2a27f 一致。实际来源完整性专项关闭，后续复用原 ZIP。
+
+本批继续实现只读 ZIP 布局与基础 JRE 取证。复用同次真实归档读取、长度及 SHA-256 校验后的缓冲区，不再次按路径读取内容；新增仅适用于固定 Gradle 发行的有界中央目录与本地头审核，拒绝多卷、ZIP64、归档注释、加密、路径穿越、链接类型、大小写重复、文件/目录冲突、越界、重叠记录及异常膨胀声明。记录 Broker/RBAC 条目数、目录投影 SHA-256、JAR 路径、SBOM 路径及扩展根；核对固定关键文件，默认 allow-all 扩展及示例凭据必须排除。该审核只比较目录与本地头，未解压或校验全部载荷 CRC，不是通用安全解包器，也不证明 SBOM 完整或后续使用字节不变。实际固定 ZIP 内部形状尚待本机核验。
+
+固定上游 [gradle/oci.versions.toml](https://github.com/hivemq/hivemq-community-edition/blob/fcc2244fa3ee9c96dc1c57bda2679328a47756e0/gradle/oci.versions.toml) 声明 docker.io/library/eclipse-temurin:21-jre-noble@sha256:d093fd300f28471656f523ae8ea59860c29d437a82f5cfba02a102d1b316f6b4。仅用作官方构建基线，不代表最新或安全选择。复用现有 Windows 本机 Docker Desktop 连接门禁；按原始索引 SHA-256、唯一 Linux AMD64 描述符、平台清单原字节长度与 SHA-256 核对，输出平台及 config 摘要和层数；随后 Docker Scout 对该平台固定摘要扫描，不过滤严重性或未修复漏洞，发现漏洞退出 2，扫描失败退出 1，零发现仍不授予启动。只查询/扫描注册表，不拉取到本机引擎、不创建镜像或容器；扫描器自身可能下载层到缓存。
+
+根据固定上游 [config.xsd](https://github.com/hivemq/hivemq-community-edition/blob/fcc2244fa3ee9c96dc1c57bda2679328a47756e0/src/main/resources/config.xsd) 新增未接线的 sparkplug-broker-config.xml：仅一个 1883/TCP 实验监听，禁止 retained、通配、共享订阅及 Topic Alias，session expiry 上限 0、内存持久化、8 连接、16 队列、4096 字节报文、接收最大值 4、QoS 上限 1，禁用匿名用量统计。具体数值为非生产候选，尚待实际 Schema/解析与协议验收；0.0.0.0 仅允许未来已核验 internal 网络中使用，绝不发布宿主端口。固定上游 run.sh 默认启用无认证 JMX，OCI 构建还声明 HIVEMQ_ALLOW_ALL_CLIENTS=true、WebSocket 8000 和数据/日志 VOLUME；不得直接采用默认启动或镜像配置，后续明确禁用 JMX、排除 allow-all 与示例凭据、验证临时写入和实际运行边界。当前没有 Dockerfile 或 Compose 启动入口。
+
+下一步根据真实 ZIP 目录与 JRE 扫描结果确定固定基础镜像并构建只读候选、验证实际 SBOM/许可证及运行隔离，SP-B01～08 仍未执行。不得提前启动。A9-07 独立推进。
+
+## 2026-12-07 · A9-14b2 归档与 JRE 实测、非生产漏洞治理边界
+
+PR #283 Windows 专项 15/15、零警告及 111 份 Markdown 通过，真实归档布局（49/7 项）和固定 Linux AMD64 JRE 平台身份取证通过。实际 Docker Scout 报告 260 项漏洞，退出 2。维护者明确要求“不覆盖生产部署的漏洞，不用修复”。仅限明确不进入生产部署、发布制品、正式构建/依赖链且不危及开发主机、正式凭据及其他环境的第三方实验组件，保留风险登记并暂缓专项修复，不追求漏洞清零、不对同一固定历史报告重复扫描，不阻塞独立功能研发。当前固定 JRE 风险不宣称已修复、不可利用或已批准真实运行；保留 JRE_SCAN_FINDINGS 及原退出码 2。实际组合镜像、SBOM/许可、独立隔离和单次启动授权另行验证，生产安全及工业只读门禁不变。
+
+仓库核对：当前 Server/Web/Demo Dockerfile、基础及业务 Compose 无 HiveMQ/Temurin 直接装配引用；但根 .dockerignore 未排除 .artifacts/，Server/Web 构建阶段存在 COPY . .。后续必须补齐实验归档构建上下文排除并复核发布/CI 输入；不能仅凭 Git 忽略宣布生产隔离通过。此为生产相关边界待办，不属于实验漏洞暂缓修复。
+
+下一批聚焦固定内容装配、XSD、SBOM/许可和独立网络；不围绕本次实验 JRE 发现重复修复与扫描。详见 [风险登记](SPARKPLUG_LAB_IMAGE_RISK_REVIEW.md)。SP-B01～08 未关闭，A9-07 独立推进。

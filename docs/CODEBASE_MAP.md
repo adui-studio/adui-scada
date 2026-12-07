@@ -2737,3 +2737,13 @@ Registry 与设备模板新增独立固定 broker-local，原 offline、三协�
 - [sparkplug-broker-rbac.cases.mjs](../scripts/sparkplug-broker-rbac.cases.mjs)：四项权限、哈希与凭据约束回归；不启动 Java 或 Broker。
 
 实际镜像安全及扩展加载、隔离网络与真实 MQTT 互操作尚待验证。
+
+## 2026-12-07 · A9-14b2 实际来源验收与独立 Broker 镜像审核候选
+
+- [sparkplug-broker-layout.mjs](../scripts/sparkplug-broker-layout.mjs)：有界 ZIP 目录/本地头和固定关键路径审核，不解压。
+- [sparkplug-broker-jre.mjs](../scripts/sparkplug-broker-jre.mjs)：固定 Temurin 21 基线索引、平台清单与 Scout 取证。
+- [sparkplug-broker-review.mjs](../scripts/sparkplug-broker-review.mjs)：两个唯一确认的只读入口。
+- [sparkplug-broker-review.cases.mjs](../scripts/sparkplug-broker-review.cases.mjs)：9 项归档、镜像证据、配置候选回归。
+- [sparkplug-broker-config.xml](../deploy/docker/sparkplug-broker-config.xml)：未接线的单监听与有限资源 XML 候选。
+
+来源模块复用同次已校验缓冲区，原真实来源报告契约不变；无启动命令。

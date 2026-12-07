@@ -6888,3 +6888,9 @@ Windows 集中增量：`pnpm run test:sparkplug:edge && pnpm run test:sparkplug:
 Windows 集中增量：`pnpm run test:sparkplug:broker:source && pnpm run test:sparkplug:broker:rbac && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`。预期本地来源 6/6、RBAC 4/4；以实际日志为准。两项测试纳入 ready，真实归档核验不进入 ready。
 
 质量通过后，将 ADR-0081 固定的两个官方 ZIP 保存到 Git 忽略的普通目录 `.artifacts/sparkplug-broker`，保留精确文件名，不覆盖已有文件、不解压、不使用链接或联接。显式执行 `pnpm run sparkplug:broker:source --confirm-verify-sparkplug-archives`。成功仅为 SPARKPLUG_BROKER_SOURCE_VERIFIED、artifactBytesVerified=true；imageSecurityVerified、extensionCompatibilityVerified、startupAdmitted、brokerStarted 均 false。失败保留原件及诊断，不启动 Broker。
+
+## 2026-12-07 · A9-14b2 实际来源验收与独立 Broker 镜像审核候选
+
+Windows 集中增量：`pnpm run test:sparkplug:broker:source && pnpm run test:sparkplug:broker:review && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`，预期 6/6 与 9/9。新增回归纳入 ready；两个真实审核动作均不得进入 ready。质量通过后复用已有 ZIP，运行 `pnpm run sparkplug:broker:review --confirm-review-sparkplug-archives`，期望 SPARKPLUG_ARCHIVE_LAYOUT_REVIEWED；独立执行 `pnpm run sparkplug:broker:review --confirm-review-sparkplug-jre`，记录 SPARKPLUG_JRE_PLATFORM_VERIFIED 及完整扫描报告和退出码。两项独立报告，任一拒绝保留现场，不自动重试、换镜像、解包或启动。若扫描发现漏洞，保持拒绝并评审固定替代基线。
+
+归档审核同次重算两个摘要，仅读取 ZIP 目录和本地头。JRE 扫描基线来自固定上游构建配置；任何结果 imageSecurityVerified/startupAdmitted/brokerStarted 均 false。无需重下载 ZIP 或重复无关已通过的 Gateway/Docker 专项。
