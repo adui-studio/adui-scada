@@ -88,7 +88,10 @@ export function runMultiprotocolReadFaultAction({
   running(role, faultId);
   if (mqtt) running("mqtt-publisher", publisherId);
   const before = readLogs(COMMAND_MS);
-  requireEvidence(validateSnapshot(before, observed, validatePrefix).ready === true, "动作前采样未确认");
+  requireEvidence(
+    validateSnapshot(before, observed, validatePrefix).ready === true,
+    "动作前采样未确认",
+  );
 
   // 唯一故障动作；不重试，不以命令返回成功代替正常停止和网络退出证据。
   checked(["container", "stop", "--time", "10", faultId], 15000);

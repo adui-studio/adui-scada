@@ -96,7 +96,8 @@ function createFaultOverride(source, readFault) {
         command: [
           "/bin/sh",
           "apps/gateway/src/multiprotocol-lab-entry.sh",
-          (readFault ? "--confirm-multiprotocol-read-fault-" : "--confirm-multiprotocol-fault-") + source,
+          (readFault ? "--confirm-multiprotocol-read-fault-" : "--confirm-multiprotocol-fault-") +
+            source,
         ],
       },
     },
@@ -847,7 +848,10 @@ function runMultiprotocolLabCheck(run, deps, mode, faultSource) {
             if (readFaultMode) {
               stage = "中途故障动作与运行中采样确认";
               const faultId = containers.get(faultRole)[0];
-              requireEvidence(started.has(faultRole) && started.has("gateway"), "故障动作角色尚未启动");
+              requireEvidence(
+                started.has(faultRole) && started.has("gateway"),
+                "故障动作角色尚未启动",
+              );
               const result = runMultiprotocolReadFaultAction({
                 sourceId: faultSource,
                 gatewayId,
@@ -917,11 +921,16 @@ function runMultiprotocolLabCheck(run, deps, mode, faultSource) {
             try {
               if (readFaultMode) {
                 requireEvidence(
-                  faultAction !== undefined && beforeFaultLogs !== undefined &&
+                  faultAction !== undefined &&
+                    beforeFaultLogs !== undefined &&
                     (faultSource !== "mqtt" || mqttPublisherFailureVerified),
                   "缺少中途故障动作或发布端证据",
                 );
-                const timeline = validateMultiprotocolReadFaultTimeline(beforeFaultLogs, gatewayLogs, faultSource);
+                const timeline = validateMultiprotocolReadFaultTimeline(
+                  beforeFaultLogs,
+                  gatewayLogs,
+                  faultSource,
+                );
                 acquisitionEvidence = timeline.faultEvidence;
                 faultTimeline = Object.freeze({
                   beforeSources: timeline.beforeSources,
@@ -935,9 +944,11 @@ function runMultiprotocolLabCheck(run, deps, mode, faultSource) {
                 acquisitionEvidence = validateMultiprotocolGatewayEvidence(gatewayLogs);
               }
             } catch (error) {
-              stage += "：" + (readFaultMode
-                ? "中途故障时序或终态证据未通过"
-                : formatMultiprotocolEvidenceFailure(error));
+              stage +=
+                "：" +
+                (readFaultMode
+                  ? "中途故障时序或终态证据未通过"
+                  : formatMultiprotocolEvidenceFailure(error));
               throw error;
             }
             stage = "联合采集日志后资源复核";
@@ -1077,11 +1088,11 @@ function runMultiprotocolLabCheck(run, deps, mode, faultSource) {
       ? "三协议中途故障："
       : faultMode
         ? "三协议连接故障："
-      : acquisition
-        ? "三协议联合采集："
-        : acl
-          ? "三协议联合 ACL："
-          : "三协议联合停止态：";
+        : acquisition
+          ? "三协议联合采集："
+          : acl
+            ? "三协议联合 ACL："
+            : "三协议联合停止态：";
     throw new StoppedError(prefix + failures.join("；"));
   }
   if (acquisition) {
@@ -1102,9 +1113,12 @@ function runMultiprotocolLabCheck(run, deps, mode, faultSource) {
       simulatorExitCodes: {
         opcua: 0,
         modbus: 0,
-        mqttPublisher: connectionFaultMode && faultSource === "mqtt"
-          ? null
-          : mqttPublisherFailureVerified ? 1 : 0,
+        mqttPublisher:
+          connectionFaultMode && faultSource === "mqtt"
+            ? null
+            : mqttPublisherFailureVerified
+              ? 1
+              : 0,
       },
       brokerStarted: true,
       startupAdmitted: true,
