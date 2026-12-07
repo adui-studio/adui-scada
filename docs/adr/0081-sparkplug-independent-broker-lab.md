@@ -15,10 +15,10 @@ FR-003/004/007/009/010、NFR-001/002/003/005/006 继续仅按非生产实验范�
 
 固定候选依据 2026-12-07 查询的 GitHub 官方 Release API 与固定版本源码，不使用浮动版本。
 
-| 组件 | 固定版本 | Git 提交 | 官方发行时间（UTC） |
-| --- | --- | --- | --- |
-| HiveMQ CE | 2026.5 | fcc2244fa3ee9c96dc1c57bda2679328a47756e0 | 2026-05-27 19:54:39 |
-| File RBAC Extension | 4.6.20 | 7d52639009d67abb65149aac3643872bbae69d88 | 2026-12-02 14:17:57 |
+| 组件                | 固定版本 | Git 提交                                 | 官方发行时间（UTC） |
+| ------------------- | -------- | ---------------------------------------- | ------------------- |
+| HiveMQ CE           | 2026.5   | fcc2244fa3ee9c96dc1c57bda2679328a47756e0 | 2026-05-27 19:54:39 |
+| File RBAC Extension | 4.6.20   | 7d52639009d67abb65149aac3643872bbae69d88 | 2026-12-02 14:17:57 |
 
 - [HiveMQ CE 固定发行](https://github.com/hivemq/hivemq-community-edition/releases/tag/2026.5)：hivemq-ce-2026.5.zip，99,875,335 字节；发行元数据 SHA-256：`fd005e535eca0baffb085e11b1512885d06ce00786f961701c76449816f7dec5`。
 - [File RBAC 固定发行](https://github.com/hivemq/hivemq-file-rbac-extension/releases/tag/4.6.20)：hivemq-file-rbac-extension-4.6.20.zip，8,705,196 字节；发行元数据 SHA-256：`339f5a7372c3c127687be715fb4937fa6548e9f6f286b569795420e2e57738f7`。
@@ -33,11 +33,11 @@ FR-003/004/007/009/010、NFR-001/002/003/005/006 继续仅按非生产实验范�
 
 角色仅允许以下精确主题；前缀均为 spBv1.0/ADuiLab，禁止通配、共享订阅、跨组及系统主题权限。
 
-| 角色 | 允许操作 | 精确主题后缀 |
-| --- | --- | --- |
-| lab-sparkplug-gateway | 只订阅 | NBIRTH/Node、DBIRTH/Node/Device、DDATA/Node/Device、NDEATH/Node、DDEATH/Node/Device |
-| lab-sparkplug-edge | 只发布 | NBIRTH/Node、DBIRTH/Node/Device、DDATA/Node/Device、NDEATH/Node、DDEATH/Node/Device |
-| 一次性授权探针 | 仅专项最小权限 | 单独批准的固定负向/正向探针主题，不进入常驻会话 |
+| 角色                  | 允许操作       | 精确主题后缀                                                                        |
+| --------------------- | -------------- | ----------------------------------------------------------------------------------- |
+| lab-sparkplug-gateway | 只订阅         | NBIRTH/Node、DBIRTH/Node/Device、DDATA/Node/Device、NDEATH/Node、DDEATH/Node/Device |
+| lab-sparkplug-edge    | 只发布         | NBIRTH/Node、DBIRTH/Node/Device、DDATA/Node/Device、NDEATH/Node、DDEATH/Node/Device |
+| 一次性授权探针        | 仅专项最小权限 | 单独批准的固定负向/正向探针主题，不进入常驻会话                                     |
 
 Gateway 请求五主题 QoS 1 并保留发布元数据，普通出生、数据及设备死亡消息仅接受 QoS 0、非 retained；节点死亡仅 QoS 1、非 retained。Edge 不订阅 NCMD、DCMD、STATE；Gateway 不发布任何消息（协议级 PUBACK、PINGREQ、DISCONNECT 不属于工业写入）。MQTT 5 clean start、session expiry 0、禁止自动重连和旧会话恢复。Broker 禁止匿名、默认允许、默认示例身份、明文凭据持久化、外部管理接口、WebSocket、桥接、持久化队列及外部转发；配置须明确限制并发、包长、队列、连接、内存和运行时间，具体配置项以固定版本实际 Schema/源码为准。
 
@@ -47,16 +47,16 @@ Gateway 请求五主题 QoS 1 并保留发布元数据，普通出生、数据�
 
 依据 [Sparkplug 规范](https://sparkplug.eclipse.org/specification/) 的节点死亡 Will 关联原则，Edge 独立注册 NDEATH Will：匹配 NBIRTH 的 bdSeq、QoS 1、retain=false、无序列号；正常出生/增量沿当前固定 Protobuf 子集，不宣称完整规范或第三方厂商认证。模拟 Edge 使用独立金样/发布路径，不调用接收门禁生成期望结果。Will 试验必须由 Broker 因 Edge TCP 异常关闭实际产生，不允许测试主动发布 NDEATH 冒充 Will。
 
-| 编号 | 必须取得的独立证据 |
-| --- | --- |
-| SP-B01 | 镜像及归档精确身份、扩展成功加载、匿名/错误密码/缺失扩展失败关闭 |
-| SP-B02 | 五个授权订阅逐项 SUBACK=1，合法出生/增量交付，Gateway 输出独立完整快照与增量 |
-| SP-B03 | Gateway 对合法数据、NCMD、DCMD 的发布均拒绝；Edge 的越权主题、控制主题及订阅拒绝；同时观察实际越权零交付 |
-| SP-B04 | 精确拒绝通配、共享订阅、跨组、retained 和不允许 QoS；区分 Broker 拒绝与应用门禁拒绝 |
+| 编号   | 必须取得的独立证据                                                                                                                       |
+| ------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| SP-B01 | 镜像及归档精确身份、扩展成功加载、匿名/错误密码/缺失扩展失败关闭                                                                         |
+| SP-B02 | 五个授权订阅逐项 SUBACK=1，合法出生/增量交付，Gateway 输出独立完整快照与增量                                                             |
+| SP-B03 | Gateway 对合法数据、NCMD、DCMD 的发布均拒绝；Edge 的越权主题、控制主题及订阅拒绝；同时观察实际越权零交付                                 |
+| SP-B04 | 精确拒绝通配、共享订阅、跨组、retained 和不允许 QoS；区分 Broker 拒绝与应用门禁拒绝                                                      |
 | SP-B05 | Edge 正常 DISCONNECT 不产生 Will；另一个独立会话异常断开触发 Broker 实际 NDEATH，核验 QoS、retain、bdSeq、唯一 BAD/null 及旧正常缓存清除 |
-| SP-B06 | 过期 bdSeq 死亡不推进数据水位；匹配死亡终止会话；新会话须使用新驱动及完整出生，不复活旧实例 |
-| SP-B07 | Broker 断线、超时及部分授权拒绝不交付旧正常值；资源确认关闭；无隐式重连 |
-| SP-B08 | 同会话精确容器/网络/秘密台账、运行态隔离与实际回收；任何未确认关闭、残留或日志证据不完整均失败 |
+| SP-B06 | 过期 bdSeq 死亡不推进数据水位；匹配死亡终止会话；新会话须使用新驱动及完整出生，不复活旧实例                                              |
+| SP-B07 | Broker 断线、超时及部分授权拒绝不交付旧正常值；资源确认关闭；无隐式重连                                                                  |
+| SP-B08 | 同会话精确容器/网络/秘密台账、运行态隔离与实际回收；任何未确认关闭、残留或日志证据不完整均失败                                           |
 
 SP-B03/04 的负向发布与订阅仅使用隔离实验探针，不提供公开任意地址命令。对于 QoS 0 无 PUBACK 的场景使用受控观察窗口和同会话正向交付对照；零交付证据不能只依据发布回调。SP-B05 应以独立进程退出/Socket 关闭与 Broker 转发消息的时序为证据，不能用手工调用 Gateway 门禁代替；已交付正常样本不可追溯撤回。平台 STALE、SSE、报警、历史趋势与可信事务仍分别验收。
 
