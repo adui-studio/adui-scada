@@ -206,3 +206,10 @@ A9-07c2 先离线发射增量 Contract、声明、中文注释和权限预览，
 固定 ORM RC25 上游 issue-planner.ts 的 buildCreateTableCallsFromNode 将新增表的列、主键、CHECK 内联到 CreateTableCall，索引与外键分别生成。结合 op-factory-call.ts、operations/indexes.ts、operations/constraints.ts 及 index-ddl-rendering.test.ts，按已审阅候选存储定义独立建立预期增量操作清单：十张表、22 个索引、12 个外键对应预期 44 个操作（仍须实际规划产物证实）。仅审核显式十二表到二十二表的增量边，不改变仅供装配的空库基线边。
 
 审核器拒绝非 public、既有对象漂移、未知或重复操作、遗漏、操作目标与身份不符、违反建表及目标唯一索引依赖、额外执行步骤和执行参数。严格比较索引 DDL 的唯一性、有序物理列和外键 DDL 的两侧表列、更新删除动作；建表仅核验固定入口与单语句外形，未完成 88 列、10 主键、46 CHECK 的 SQL 正文审核。前后检查仅核验步骤形状，不证明其查询或期望语义，migration.ts 仍须独立审查，不运行生成源码。deltaScope 记录范围、已核对索引及外键 SQL 数量，并保留 tableDdlReviewRequired 和 prePostcheckReviewRequired。原 packageSemanticReviewRequired、plannerOutputReviewRequired、planAdmitted=false 及两项数据库门禁不变。真实固定 CLI 输出未取得，遇到不符应保留证据，不自动放宽或执行迁移。ADR 保持 Proposed。
+
+### 11.6 A9-07c3b1 正式离线规划及范围验收
+
+维护者 Windows 实际运行通过 17/17、Vite+ 748/563 零警告错误、110 份文档及实际固定 CLI 规划，退出码 0。目录 gateway-trust-plan-vnYGIk：基线 46 操作、候选增量 44 操作，增量范围十表、22 索引、12 外键。原生起止指纹保持第十一节批准值；packageFingerprint 为 2f0d0855be29560bf8875c6c3c418e8b2de51743d5dab6377e2355738cff109e，已从控制台报告独立复算一致。该证据不等于原始包语义终审。原始 ops.json、manifest、migration.ts、配对快照及官方输出尚未收到，完整建表正文、检查查询、源码和警告审阅合并为下一次集中审核。
+
+维护者授权将已验收的离线候选源码纳入主线，不授权执行基线、增量迁移或任何真实数据库变更。保留 packageSemanticReviewRequired=true、plannerOutputReviewRequired=true、tableDdlReviewRequired=true、prePostcheckReviewRequired=true、planAdmitted=false 和两项数据库门禁，后续隔离 Lab 与生产许可仍独立。ADR 保持 Proposed。
+

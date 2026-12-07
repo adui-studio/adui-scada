@@ -6914,3 +6914,14 @@ E-231 核对 Prisma ORM 固定 RC25 上游提交 e023771490d318a8586017871db80d4
 ## 2026-12-07 · A9-07c3b1 增量操作范围及 SQL 候选验证
 
 协作 JS 环境使用新增审核函数原文和深比较/断言适配运行五组回归，5/5 通过，覆盖正常范围、数量相等的重复与替换、原表漂移、索引列与唯一性、外键动作及列顺序、依赖顺序、额外步骤与参数及伪装建表。未运行 Node 原生文件级测试、正式 Vite+ 或固定 CLI，新增仓库 Node 回归五项待 Windows 执行；累计预期 17 项。测试是手工构造操作夹具，不是实际 Prisma 规划包。44 个操作是固定源码推导预期，非实际生成物统计。建表 SQL 正文、前后检查查询、完整 migration.ts 和官方输出仍待实际产物复审。数据库访问和写入均未开放。
+
+## 2026-12-07 · A9-07c3b1 Windows 正式增量与原生规划实测
+
+维护者提供 1023c273 拉取后的实际 Windows 日志：Node 专项 17/17（169.4742ms），零失败、取消、跳过；共享配置 11 个 TSConfig 消费端，中文 598 个文件；vp check --fix 与 vp check 均为 563 个受检文件零警告/Lint/类型错误，最终 748 个文件格式正确；Markdown 110 份、Git 差异检查通过，累计命令退出码 0。未获得格式化后工作区独立 Git 状态，不把日志扩展为额外提交的完整质量链证明。
+
+同次固定原生规划实际成功（退出码 0），目录 gateway-trust-plan-vnYGIk。基线 20261207T0344_gateway_trust_baseline 共 46 操作，增量 20261207T0344_gateway_trust_delta 共 44 操作；deltaScope 的 tableCount=10、operationCount=44、indexSqlCount=22、foreignKeySqlCount=12，与预期相符。inputFingerprint=288c53747887a12eabfda0feca711c990fe440853d7aa3519b7c0a85bdb6db43，增量 migrationHash=d3b67f7a26e2d0855cb9ec169f46a0c7fb39e23cb29689586571db9f00da44d6，packageFingerprint=2f0d0855be29560bf8875c6c3c418e8b2de51743d5dab6377e2355738cff109e。协作 Python 标准库按生成器字段顺序从维护者控制台报告独立复算 packageFingerprint，完全一致；未取得原始包字节，不将报告摘要自洽性当作实际文件或完整 SQL 语义审核。
+
+nativePlannerInvoked=true、planGenerated=true、packageSemanticReviewRequired=true、plannerOutputReviewRequired=true、tableDdlReviewRequired=true、prePostcheckReviewRequired=true、planAdmitted=false、databaseAccessed=false、databaseWriteAdmitted=false。输入、生成及对象范围专项通过，完整语义审批仍待实际生成物；不重复已通过的测试或重新生成同一包，不提供数据库执行许可。
+
+维护者授权集中合并已验收的非生产代码。PR #263、#264、#267、#268 已分别合入 main，合并提交为 32998527、70fc4373、88efbb50、0f61746a；四次合并文件树均与对应远端验收分支完全一致。#272 离线候选代码合并与数据库操作准入明确分离，尚未完成的真实事务、安全及生产专项照常保留。
+

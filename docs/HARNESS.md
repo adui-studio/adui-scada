@@ -6844,3 +6844,10 @@ Write-Host "A9-07c3b1 离线迁移包生成验收退出码：$LASTEXITCODE"
 ## 2026-12-07 · A9-07c3b1 增量操作范围复审
 
 沿用上一节增量命令，无需重跑 A9-07c2 已通过的原生发射；test:gateway:trust:plan 累计预期 17/17，零失败、取消、跳过，vp check 零警告零错误。随后显式执行同一离线规划入口。若实际生成成功，增量边 deltaScope 预期 tableCount=10、operationCount=44、indexSqlCount=22、foreignKeySqlCount=12，tableDdlReviewRequired=true、prePostcheckReviewRequired=true；生成报告仍为 planAdmitted=false、databaseAccessed=false、databaseWriteAdmitted=false。提交同次两条边 manifest/ops/source、配对快照及原始官方输出和 plan-review.json，供建表正文、前后检查和 TypeScript 独立终审。若固定 CLI 或范围审核失败，提供固定阶段和原因码，保留生成物，不执行数据库操作。
+
+## 2026-12-07 · 集中验收与离线产物一次性复核
+
+维护者已在 1023c273 对应拉取后工作区通过 17/17、零警告错误、110 份文档及真实原生规划，退出码均为 0。不得再次要求执行相同输入预检、重新发射、重新规划或旧协议专项。下一次仅需取得 gateway-trust-plan-vnYGIk 内同次计划报告、两个官方输出和 migrations 全部包及快照，集中完成独立语义审核；不包含环境文件、凭据或无关目录。实际包未经完整复核仍不能执行。后续把同一目标的代码、回归及文档合并成可验收批次，仅对真正受目标、权限和不可逆操作约束的安全边界单独设门禁。
+
+合并已验收源码不等同生产发布或数据库准入；应由 Agent 在已有证据下直接核对 PR 依赖、提交及合并结果，不要求维护者重复机械 Git 检查。无未合并独有修改、无开放 PR 引用且已证明进入保留主线的历史分支可清理；存在独有提交、开放依赖、保护规则或证据不全则保留。
+
