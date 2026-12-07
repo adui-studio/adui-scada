@@ -516,7 +516,12 @@ void test("中途读故障证据：三个来源保留一至十七批实际前缀
     for (const count of [1, 6, 17]) {
       for (const code of ["READ_FAILED", "READ_TIMEOUT"]) {
         const lab = await readFaultFixture(id, count);
-        const result = lab.finish(readFailureResults(id, count, { code }), false, id, "READ_FAILURE");
+        const result = lab.finish(
+          readFailureResults(id, count, { code }),
+          false,
+          id,
+          "READ_FAILURE",
+        );
         assertReadFaultEvidence(result, id, count, code);
       }
     }
@@ -526,7 +531,10 @@ void test("中途读故障证据：三个来源保留一至十七批实际前缀
 void test("中途读故障证据：拒绝零批、完整批、错源、连接故障、虚报、取消及关闭漂移", async () => {
   for (const count of [0, 18]) {
     const lab = await readFaultFixture("modbus", count);
-    assert.deepEqual(lab.finish(readFailureResults("modbus", count), false, "modbus", "READ_FAILURE").faultRecords, []);
+    assert.deepEqual(
+      lab.finish(readFailureResults("modbus", count), false, "modbus", "READ_FAILURE").faultRecords,
+      [],
+    );
   }
   for (const patch of [
     { code: "CONNECT_FAILED" },
@@ -537,7 +545,11 @@ void test("中途读故障证据：拒绝零批、完整批、错源、连接故
     { retries: 1 },
   ]) {
     const lab = await readFaultFixture("modbus", 1);
-    assert.deepEqual(lab.finish(readFailureResults("modbus", 1, patch), false, "modbus", "READ_FAILURE").faultRecords, []);
+    assert.deepEqual(
+      lab.finish(readFailureResults("modbus", 1, patch), false, "modbus", "READ_FAILURE")
+        .faultRecords,
+      [],
+    );
   }
   for (const [expected, interrupted, scenario] of [
     ["opcua", false, "READ_FAILURE"],
@@ -545,14 +557,20 @@ void test("中途读故障证据：拒绝零批、完整批、错源、连接故
     ["modbus", false, "CONNECT_FAILURE"],
   ]) {
     const lab = await readFaultFixture("modbus", 1);
-    assert.deepEqual(lab.finish(readFailureResults("modbus", 1), interrupted, expected, scenario).faultRecords, []);
+    assert.deepEqual(
+      lab.finish(readFailureResults("modbus", 1), interrupted, expected, scenario).faultRecords,
+      [],
+    );
   }
 });
 
 void test("中途读故障证据：拒绝非法采样锁定及第二个来源失败", async () => {
   const invalid = await readFaultFixture("mqtt", 1);
   assert.throws(() => invalid.sources[2].emit(batch("mqtt", 2), signal), /固定契约/u);
-  assert.deepEqual(invalid.finish(readFailureResults("mqtt", 1), false, "mqtt", "READ_FAILURE").faultRecords, []);
+  assert.deepEqual(
+    invalid.finish(readFailureResults("mqtt", 1), false, "mqtt", "READ_FAILURE").faultRecords,
+    [],
+  );
   const multiple = await readFaultFixture("modbus", 1);
   const results = readFailureResults("modbus", 1);
   results[0].result.code = "READ_FAILED";

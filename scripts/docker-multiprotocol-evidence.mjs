@@ -9,9 +9,24 @@ const GROUP_COUNT = BATCH_COUNT + 1;
 const MAX_LINE_BYTES = 4096;
 const RECORD_COUNT = 3 * GROUP_COUNT + 1;
 const SOURCES = [
-  { sourceId: "opcua", transport: "OPCUA", validate: validateGatewayEvidence, validatePrefix: validateGatewayReadPrefix },
-  { sourceId: "modbus", transport: "MODBUS_TCP", validate: validateModbusEvidence, validatePrefix: validateModbusReadPrefix },
-  { sourceId: "mqtt", transport: "MQTT", validate: validateMqttGatewayEvidence, validatePrefix: validateMqttReadPrefix },
+  {
+    sourceId: "opcua",
+    transport: "OPCUA",
+    validate: validateGatewayEvidence,
+    validatePrefix: validateGatewayReadPrefix,
+  },
+  {
+    sourceId: "modbus",
+    transport: "MODBUS_TCP",
+    validate: validateModbusEvidence,
+    validatePrefix: validateModbusReadPrefix,
+  },
+  {
+    sourceId: "mqtt",
+    transport: "MQTT",
+    validate: validateMqttGatewayEvidence,
+    validatePrefix: validateMqttReadPrefix,
+  },
 ];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
 
@@ -304,13 +319,17 @@ export function validateMultiprotocolReadFaultEvidence(output, expectedFaultSour
     "中途读故障专项必须指定固定来源",
   );
   requireEvidence(
-    typeof output === "string" && Buffer.byteLength(output) <= (RECORD_COUNT - 1) * (MAX_LINE_BYTES + 2),
+    typeof output === "string" &&
+      Buffer.byteLength(output) <= (RECORD_COUNT - 1) * (MAX_LINE_BYTES + 2),
     "中途读故障证据文本无效或超过字节上限",
   );
   const lines = output.split(/\r?\n/u);
   if (lines.at(-1) === "") lines.pop();
   const partialCount = lines.length - (2 * GROUP_COUNT + 2);
-  requireEvidence(partialCount >= 1 && partialCount < BATCH_COUNT, "中途读故障必须包含一至十七批前缀");
+  requireEvidence(
+    partialCount >= 1 && partialCount < BATCH_COUNT,
+    "中途读故障必须包含一至十七批前缀",
+  );
   const records = lines.map(parseLine);
   const last = records.at(-1);
   requireEvidence(
@@ -334,7 +353,11 @@ export function validateMultiprotocolReadFaultEvidence(output, expectedFaultSour
     const group = records.slice(offset, offset + partialCount + 1);
     for (const [position, record] of group.entries()) {
       requireEvidence(
-        hasFields(record, ["mode", "transport", position === partialCount ? "verification" : "batch"]) &&
+        hasFields(record, [
+          "mode",
+          "transport",
+          position === partialCount ? "verification" : "batch",
+        ]) &&
           record.mode === "SIMULATION" &&
           record.transport === source.transport,
         "中途读故障来源前缀顺序或外层不一致",
@@ -344,7 +367,9 @@ export function validateMultiprotocolReadFaultEvidence(output, expectedFaultSour
     try {
       evidence = source.validatePrefix(lines.slice(offset, offset + partialCount).join("\n"));
     } catch {
-      throw new MultiprotocolEvidenceError("三协议联合采集证据未通过：中途读故障单协议前缀：" + source.sourceId);
+      throw new MultiprotocolEvidenceError(
+        "三协议联合采集证据未通过：中途读故障单协议前缀：" + source.sourceId,
+      );
     }
     registerSourceIdentity(group[0].batch, source.sourceId, sessions, tags);
     const runCode = last.verification.sources[index]?.runCode;
