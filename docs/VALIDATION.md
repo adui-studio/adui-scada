@@ -6910,3 +6910,7 @@ E-231 核对 Prisma ORM 固定 RC25 上游提交 e023771490d318a8586017871db80d4
 已复核固定 ORM RC25 的起点解析、配置 migrations.dir、迁移包 manifest/ops、快照格式及原生双部分哈希算法。协作 Node.js 22.16.0 实际执行 node --test scripts/gateway-trust-plan-review.cases.mjs scripts/gateway-trust-plan-package.cases.mjs：12/12（148.300084ms），零失败/取消/跳过。原 8 项输入回归保留，新 4 项覆盖有序操作哈希、起止指纹、篡改、重算哈希后的非新增/数据/空操作拒绝、独立迁移图、快照漂移、额外文件、placeholder 及 ref 拒绝。使用 Node 原生断言、文件系统及人工迁移包替身，不等于官方规划通过。三份变更 MJS 语法检查通过；配置源码经 module stdin 语法检查（Node 22 普通 --check 不接受 .ts），未做 TypeScript 类型检查。五份候选代码 Git Blob 与局部实测/语法检查原文一致。
 
 协作环境无固定 Prisma CLI/pnpm/Vite+，外部 npm Registry/GitHub DNS 不可用；不宣称实际规划、声明文件检查、Windows 完整质量链或 PostgreSQL 事务已完成。原实际三份已审阅 JSON 字节指纹再次一致。新增 CLI 在固定版本 --help 后生成独立本地基线与增量边，实际 ops.json、migration.ts、配对快照和官方输出须由维护者本机生成并再审查，详见 [HARNESS](HARNESS.md) 与 [ADR-0080](adr/0080-gateway-trust-postgresql-transaction.md)。未执行真实 DDL/DML、ACL、签名、marker 更新或数据库访问。
+
+## 2026-12-07 · A9-07c3b1 增量操作范围及 SQL 候选验证
+
+协作 JS 环境使用新增审核函数原文和深比较/断言适配运行五组回归，5/5 通过，覆盖正常范围、数量相等的重复与替换、原表漂移、索引列与唯一性、外键动作及列顺序、依赖顺序、额外步骤与参数及伪装建表。未运行 Node 原生文件级测试、正式 Vite+ 或固定 CLI，新增仓库 Node 回归五项待 Windows 执行；累计预期 17 项。测试是手工构造操作夹具，不是实际 Prisma 规划包。44 个操作是固定源码推导预期，非实际生成物统计。建表 SQL 正文、前后检查查询、完整 migration.ts 和官方输出仍待实际产物复审。数据库访问和写入均未开放。

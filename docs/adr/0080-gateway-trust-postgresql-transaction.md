@@ -200,3 +200,9 @@ A9-07c2 先离线发射增量 Contract、声明、中文注释和权限预览，
 操作类别和源码文本检查不能证明 SQL 操作本身只涉及批准新增对象；本批不独立解析原生 ops 内目标、SQL 参数、pre/postcheck、依赖顺序或官方警告。生成报告 GATEWAY_TRUST_PLAN_PACKAGES_GENERATED 必须同时保留 packageSemanticReviewRequired=true、plannerOutputReviewRequired=true、planAdmitted=false、databaseAccessed=false、databaseWriteAdmitted=false。包指纹绑定本轮原始内容（含原生时间戳及输出），不声称不同规划轮次的逻辑指纹必然相同。待实际生成两条边后独立审查增量包全部操作及完整 10/88/10/22/12/46 范围；如果固定版本不支持或形状不符则停止并保留脱敏证据，不放宽约束。c3b2 真实目录、c3c/c3d DDL/ACL 仍不开放。
 
 协作 Node 22.16.0 实际专项 12/12（148.300084ms），既有 8 项加迁移包/图 4 项；使用真实 Node 临时文件和人工迁移包替身，不是官方规划器结果。MJS 语法检查及配置 JS 源语法检查通过（Node 22.16.0 不直接支持该 .ts 的普通 --check，改用 module stdin 检查同一源码，非 TypeScript 类型检查）。无固定 CLI、pnpm 或 Vite+，网络无法解析 npm Registry/GitHub；Windows 正式检查、原始声明及官方实际迁移包待验收。ADR 保持 Proposed。
+
+### 11.5 A9-07c3b1 第三批：增量操作对象与索引、外键 SQL 门禁
+
+固定 ORM RC25 上游 issue-planner.ts 的 buildCreateTableCallsFromNode 将新增表的列、主键、CHECK 内联到 CreateTableCall，索引与外键分别生成。结合 op-factory-call.ts、operations/indexes.ts、operations/constraints.ts 及 index-ddl-rendering.test.ts，按已审阅候选存储定义独立建立预期增量操作清单：十张表、22 个索引、12 个外键对应预期 44 个操作（仍须实际规划产物证实）。仅审核显式十二表到二十二表的增量边，不改变仅供装配的空库基线边。
+
+审核器拒绝非 public、既有对象漂移、未知或重复操作、遗漏、操作目标与身份不符、违反建表及目标唯一索引依赖、额外执行步骤和执行参数。严格比较索引 DDL 的唯一性、有序物理列和外键 DDL 的两侧表列、更新删除动作；建表仅核验固定入口与单语句外形，未完成 88 列、10 主键、46 CHECK 的 SQL 正文审核。前后检查仅核验步骤形状，不证明其查询或期望语义，migration.ts 仍须独立审查，不运行生成源码。deltaScope 记录范围、已核对索引及外键 SQL 数量，并保留 tableDdlReviewRequired 和 prePostcheckReviewRequired。原 packageSemanticReviewRequired、plannerOutputReviewRequired、planAdmitted=false 及两项数据库门禁不变。真实固定 CLI 输出未取得，遇到不符应保留证据，不自动放宽或执行迁移。ADR 保持 Proposed。

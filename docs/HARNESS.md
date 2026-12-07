@@ -6840,3 +6840,7 @@ Write-Host "A9-07c3b1 离线迁移包生成验收退出码：$LASTEXITCODE"
 ```
 
 预期 Node 12/12、Vite+ 零警告错误、110 份 Markdown，固定 CLI 生成 GATEWAY_TRUST_PLAN_PACKAGES_GENERATED，nativePlannerInvoked=true、planGenerated=true、packageSemanticReviewRequired=true、plannerOutputReviewRequired=true、planAdmitted=false、databaseAccessed=false、databaseWriteAdmitted=false。两条本地迁移边分别为 null → 基准和基准 → 候选；仅本地基线边从空图生成，不操作数据库。增量阶段显式使用批准基准。报告成功不证明实际操作语义已批准；须提供本次新目录的 plan-review.json、baseline-plan-output.txt、candidate-plan-output.txt 和 migrations 内完整两条边及配对快照，以供离线语义审核。不要上传 .env 或凭据，不运行生成的 migration.ts 或任何数据库命令。失败仅提供 GATEWAY_TRUST_PLAN_PACKAGES_REJECTED 固定阶段、原因码、官方诊断码和目录名，保留现场、不自动重试。真实数据库操作仍关闭。
+
+## 2026-12-07 · A9-07c3b1 增量操作范围复审
+
+沿用上一节增量命令，无需重跑 A9-07c2 已通过的原生发射；test:gateway:trust:plan 累计预期 17/17，零失败、取消、跳过，vp check 零警告零错误。随后显式执行同一离线规划入口。若实际生成成功，增量边 deltaScope 预期 tableCount=10、operationCount=44、indexSqlCount=22、foreignKeySqlCount=12，tableDdlReviewRequired=true、prePostcheckReviewRequired=true；生成报告仍为 planAdmitted=false、databaseAccessed=false、databaseWriteAdmitted=false。提交同次两条边 manifest/ops/source、配对快照及原始官方输出和 plan-review.json，供建表正文、前后检查和 TypeScript 独立终审。若固定 CLI 或范围审核失败，提供固定阶段和原因码，保留生成物，不执行数据库操作。

@@ -2649,3 +2649,8 @@ A9-06b1 已由维护者 Windows 复验关闭：模拟帧 4/4、发布生命周�
 - [scripts/gateway-trust-plan-package.cases.mjs](../scripts/gateway-trust-plan-package.cases.mjs)：四项新增 Node 夹具专项，累计 12 项进入既有 ready 输入专项。
 - [apps/server/prisma8-gateway-trust-plan.config.ts](../apps/server/prisma8-gateway-trust-plan.config.ts)：独立离线目录配置，不继承父配置或使用数据库连接。
 - [scripts/plan-gateway-trust-contract.mjs](../scripts/plan-gateway-trust-contract.mjs)：复用批准输入、固定 CLI 帮助门禁、基线与显式增量规划、前后证据核验及报告；实际生成单独执行，不进入 ready，不执行 SQL。
+
+## A9-07c3b1 · 增量范围审核
+
+- [scripts/gateway-trust-plan-package.mjs](../scripts/gateway-trust-plan-package.mjs)：增量边新增精确对象与依赖检查、索引和外键执行 SQL 对照；不批准建表正文、前后检查查询或生成源码。
+- [scripts/gateway-trust-plan-package.cases.mjs](../scripts/gateway-trust-plan-package.cases.mjs)：新增五项范围与篡改负向候选回归，累计预期 17 项。
