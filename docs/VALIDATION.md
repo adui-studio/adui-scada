@@ -6942,3 +6942,13 @@ nativePlannerInvoked=true、planGenerated=true、packageSemanticReviewRequired=t
 协作 Node.js 22.16.0 实际执行 node --experimental-strip-types --disable-warning=ExperimentalWarning --test apps/gateway/test/telemetry-lab.cases.mjs：28/28、零失败、取消、跳过（3246.698166ms），两份源码语法检查通过。固定真实回环 TCP/UDP 夹具独立构造响应，DNP3 CRC 金样以独立正向位序计算生成，覆盖两次读取、TCP 分片、CRC/标识/IIN/质量/量程/对象/长度异常、NaN、静默、取消、并发、关闭与序号耗尽；驱动 Git Blob 78ab3a1279ed1d741af3d79b39b8c0fa3b7c4fda、测试 66fc4de987eda85646c17eeaf90483415955c664 与实际测试文件一致。未运行固定 pnpm/Vite+、完整 Gateway 注册表及 Host、正式类型检查、真实 Docker、独立第三方模拟器、厂商设备或生产安全验收。
 
 Windows 增量：`pnpm run test:gateway && pnpm run typecheck:gateway && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`。新增 28 项协议及 1 项注册表回归，预期综合 158 项（156 通过、2 既有跳过、零失败），以实际日志为准。无需重复数据库迁移、依赖安装或既有三协议 Docker 验收。
+
+## 2026-12-07 · A9-09 正式增量验收关闭及 A9-10 外围协议离线候选
+
+维护者 Windows 实际完成 Gateway 158 项（156 通过、0 失败/取消、2 个既有平台专项跳过，其中 DNP3/BACnet/IP 28/28 与新增注册表通过）、Gateway 类型检查、共享配置 11 个消费端、中文文案 604 文件、Vite+ 754 个格式文件/569 个受检文件零警告错误、110 份 Markdown、Git 差异检查。远端格式提交 eb51a7f6 仅两个文件排版调整，经明确授权 PR #274 Squash 合入 main 7cea0a30，验收与合并文件树一致。无独立远端 CI 运行证据。A9-09 固定回环协议实验关闭，不提升生产准入。
+
+协作 Linux Node.js 22.16.0 实际执行 node --experimental-strip-types --disable-warning=ExperimentalWarning --test apps/gateway/test/peripheral-lab.cases.mjs：首次 31/32（认证字段偏移错误），修正后 32/32、0 失败/取消/跳过（157.218435ms）。独立 Python 正向位序 CRC 与 cryptography AES-CFB / 标准库 HMAC 生成金样；覆盖合法请求与响应、有效 CRC 的错站/功能/字节数/范围、异常长度、真实 HMAC 与 AES 密文逐字比对、已认证的错误 PDU/OID/请求 ID/状态/引擎时间/引擎 ID/降级/数值、密文与认证字段篡改、旧报文、不同会话、盐字段唯一性、会话上限、取消、关闭及并发拒绝。三份 TS 和 MJS 语法检查通过。TypeScript 5.8.3 采用实际可用 Node 类型声明、等价共享 Sample 类型及当前相同只读接口的局部严格检查退出 0；首次路径无 Node 类型，修正为实际安装路径后通过，非仓库固定 TypeScript 6。实测 Blob：RTU c12a657924377133d6ad61750a086d03ba6a6b74、SNMP 22119d81a6e18535b3514c7d63107aa826cab842、驱动 980261531d06e470acd372b5c2b64bcee9ebdda1、测试 47f068c465bc81d9479f6e28bbbaf87b791002c8。四份与远端候选 Blob 一致。尚未实跑完整 Registry/Host、新增两项装配测试、仓库固定 pnpm/Vite+、正式类型、中文/文档或真实串口/网络。
+
+离线固定会话不是完整 SNMPv3 USM：不实现实际 UDP、远端权威引擎发现、150 秒动态时间窗、真实密码到本地化密钥、跨重启防重放或 VACM。RTU 未实现串口驱动、波特率/奇偶、总线 t1.5/t3.5 时序、迟到帧和真实物理设备互操作。不得将本批登记为现场设备支持或真实设备身份认证；不改变已有三协议 Docker、共享 Core、正式发布拒绝、生产上行或数据库权限。后续串口/SDK、外部模拟设备及实际部署须独立验收。
+
+Windows 集中增量：`pnpm run test:gateway && pnpm run typecheck:gateway && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`。原 Gateway 158 项，新增 32 个报文与生命周期专项及 2 项注册表/共享 Host，预期 192 项（190 通过、2 既有平台跳过、0 失败），以正式结果为准。无需依赖重装、数据库迁移或重复已通过的 Docker 专项。

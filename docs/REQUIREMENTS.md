@@ -750,3 +750,7 @@ A9-07b 正式 Windows 增量 57/57 及零警告质量门禁通过，E-229 关闭
 ## 2026-12-07 · A9-09 固定遥测协议只读候选
 
 FR-003/004/007/009/010 与 NFR-001/002/003/005/006 在固定本机模拟范围内扩展 DNP3 和 BACnet/IP 单点只读实验，复用共享采集接口及 Tag 目录。拒绝任意目标、广播发现、控制和写入；不改变正式需求完成状态、生产可信上行、数据库或发布门禁。详见 [工业协议路线](GATEWAY_PROTOCOL_ROADMAP.md) 与 [ADR-0077](adr/0077-multiprotocol-gateway-adapter-architecture.md)。
+
+## 2026-12-07 · A9-10 外围协议离线只读候选
+
+FR-003/004/007/009/010 与 NFR-001/002/003/005/006 在固定进程内实验范围扩展 RTU 完整帧和 SNMPv3 authPriv 报文校验，复用共享只读驱动与 Tag 目录。仅 offline profile，无真实串口、网络、设备扫描、控制或写入。不得提升生产需求状态或改变发布与可信上行准入。见 [工业协议路线](GATEWAY_PROTOCOL_ROADMAP.md) 和 [ADR-0077](adr/0077-multiprotocol-gateway-adapter-architecture.md)。

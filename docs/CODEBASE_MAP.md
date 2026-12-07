@@ -2671,3 +2671,14 @@ A9-06b1 已由维护者 Windows 复验关闭：模拟帧 4/4、发布生命周�
 - [telemetry-lab.cases.mjs](../apps/gateway/test/telemetry-lab.cases.mjs)：28 项真实本机 TCP/UDP 回归，纳入 test:gateway 和独立 test:gateway:telemetry；注册表新增一项配置与目录门禁。
 
 共享 Core、现有联合 Docker 装配、正式服务及生产门禁不变。
+
+## A9-10 · Modbus RTU 与 SNMPv3 固定离线报文实验
+
+- [modbus-rtu-wire.ts](../apps/gateway/src/drivers/peripheral-lab/modbus-rtu-wire.ts)：固定 FC04、CRC 与完整帧校验，无串口操作。
+- [snmpv3-wire.ts](../apps/gateway/src/drivers/peripheral-lab/snmpv3-wire.ts)：固定 authPriv 离线会话及加密报文校验，不提供网络或通用 USM。
+- [peripheral-lab-driver.ts](../apps/gateway/src/drivers/peripheral-lab/peripheral-lab-driver.ts)：共享只读生命周期、64 次采样上限与离线设备角色。
+- [peripheral-lab-catalog.ts](../apps/gateway/src/drivers/peripheral-lab/peripheral-lab-catalog.ts)：两个协议各自固定数值 Tag。
+- [peripheral-lab.cases.mjs](../apps/gateway/test/peripheral-lab.cases.mjs)：32 项离线专项，独立密码学/CRC 金样。
+- [adapter-registry.ts](../apps/gateway/src/adapter-registry.ts)、[adapter-registry.cases.mjs](../apps/gateway/test/adapter-registry.cases.mjs)：新增仅 offline 注册分支及两项装配/共享 Host 测试，纳入 test:gateway；另有 test:gateway:peripheral。
+
+现有真实回环及 Docker 三协议实验、正式服务、数据库与生产门禁不变。
