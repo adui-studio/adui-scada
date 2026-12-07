@@ -2610,3 +2610,7 @@ A9-06b1 已由维护者 Windows 复验关闭：模拟帧 4/4、发布生命周�
 - `scripts/docker-multiprotocol-lab-stopped.mjs`：复用既有隔离编排，新增异常终止与两会话串行恢复。
 - `scripts/docker-multiprotocol-lab-recovery.mjs`：独立 Windows 实机入口；`scripts/check-shared-config.mjs` 校验固定入口及禁止误入 ready。
 - `scripts/docker-multiprotocol-lab-stopped.cases.mjs`：41 项生命周期候选；`scripts/docker-multiprotocol-recovery.cases.mjs`：九项独立模块测试，合计 50 项。
+
+## 2026-12-07 · A9-06e3c4 验收关闭与 A9-07a 可信上行设计候选
+
+本批仅文档变更，无新增生产 Registry、上行、数据库模型或 API。现有 `packages/core/src/gateway-acquisition.ts` 提供采集 v1 与进程内会话；`apps/server/src/gateway-lab/local-gateway-receiver.ts` 固定模拟且身份未认证，不能作为正式信任边界。详见 [ADR-0075](adr/0075-gateway-machine-identity-and-trusted-uplink.md)。
