@@ -2601,3 +2601,12 @@ A9-06b1 已由维护者 Windows 复验关闭：模拟帧 4/4、发布生命周�
 - `scripts/docker-multiprotocol-lab-read-fault.mjs`：固定 Windows 真实专项入口。
 - `scripts/docker-opcua-lab.mjs`：保留独立 stdout/stderr 返回；`scripts/check-shared-config.mjs`：独立入口与禁止误入 ready 检查。
 - `scripts/docker-multiprotocol-lab-stopped.cases.mjs`：新增六项生命周期候选，累计 36；既有 OPC UA Runner 静态回归补充独立诊断通道断言。实机待验收。
+
+## 2026-12-07 · A9-06e3c3b2 实机关闭与 A9-06e3c4 异常终止及恢复候选
+
+维护者 Windows 从 fa9ff5b0 快进至 5ec7df02：联合生命周期 36/36、外部证据 26/26、预检 11/11、OPC UA 与 Modbus Runner 共 25/25，累计 98/98，零失败、取消、跳过；共享配置 11 个 TSConfig 消费端、中文 582 文件、Vite+ 730 个格式文件及 547 个受检文件零警告/Lint/类型错误、Markdown 109 份及 Git 差异检查通过。三文件纯格式提交 5e1534126d41ac1a2ed39af091b30cfd199ccba9 已推送并核对远端。联合 Gateway 镜像实际重建 22/22、62.5 秒。三次真实中途断线均 MULTIPROTOCOL_READ_FAULT_PASS，故障来源分别 OPC UA、Modbus TCP、MQTT 各 2 批/8 样本、READ_FAILED、CLOSED、零重试，另外两个健康来源各 18 批/72 样本；每次 38 批/152 样本/12 Tag/3 会话，健康来源各保守确认动作后继续读取 14、14、13 批（按三个实验顺序）。Gateway 退出 1、Broker 退出 0、MQTT 故障场景发布端自行退出 1 且诊断验证通过，其余发布端退出 0；同会话 ACL、探针移除、运行转发及网络隔离、资源与秘密回收均确认。三场景链最终退出 0。A9-06e3c3b2 与 E-228 正式关闭，不等于生产准入。
+
+- `scripts/docker-multiprotocol-recovery.mjs`：有限采样前缀、固定异常终止动作及跨会话身份独立校验。
+- `scripts/docker-multiprotocol-lab-stopped.mjs`：复用既有隔离编排，新增异常终止与两会话串行恢复。
+- `scripts/docker-multiprotocol-lab-recovery.mjs`：独立 Windows 实机入口；`scripts/check-shared-config.mjs` 校验固定入口及禁止误入 ready。
+- `scripts/docker-multiprotocol-lab-stopped.cases.mjs`：41 项生命周期候选；`scripts/docker-multiprotocol-recovery.cases.mjs`：九项独立模块测试，合计 50 项。

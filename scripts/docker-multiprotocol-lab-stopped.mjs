@@ -10,6 +10,12 @@ import { ACCEPTED_RISK_IMAGE_ID, MQTT_BROKER_ENTRYPOINT } from "./docker-mqtt-la
 import { validateMqttAclEvidence } from "./docker-mqtt-evidence.mjs";
 import { runMultiprotocolReadFaultAction } from "./docker-multiprotocol-fault-action.mjs";
 import {
+  assertMultiprotocolFreshIdentity,
+  collectMultiprotocolSessionIds,
+  runMultiprotocolAbortAction,
+  validateMultiprotocolAbortedEvidence,
+} from "./docker-multiprotocol-recovery.mjs";
+import {
   validateMultiprotocolProgressPrefix,
   validateMultiprotocolReadFaultTimeline,
 } from "./docker-multiprotocol-progress.mjs";
@@ -199,6 +205,14 @@ export function assertMultiprotocolReadFaultConfirmation(args, platform = proces
     default:
       throw new StoppedError("三协议中途故障必须指定固定显式确认");
   }
+}
+
+/** 异常恢复只允许独立 Windows 确认，不接收容器 ID 或其他操作参数。 */
+export function assertMultiprotocolRecoveryConfirmation(args, platform = process.platform) {
+  requireEvidence(
+    platform === "win32" && equal(args, ["--confirm-multiprotocol-recovery"]),
+    "异常恢复仅允许 Windows 本机显式确认",
+  );
 }
 
 /** 只允许固定 Broker 和 ACL 探针入口；其余配置仍由原拒绝态校验器完整核验。 */
@@ -447,25 +461,53 @@ export function runMultiprotocolReadFaultCheck(run, deps, source) {
   return runMultiprotocolLabCheck(run, deps, "read-fault", source);
 }
 
+/** 第一会话全部回收后才开始独立恢复会话；不重启原容器，不自动重试。 */
+export function runMultiprotocolRecoveryCheck(run, deps) {
+  const previous = {};
+  const current = {};
+  const abortedSession = runMultiprotocolLabCheck(run, deps, "abort", null, previous);
+  const recoveredSession = runMultiprotocolLabCheck(run, deps, "acquisition", null, current);
+  try {
+    assertMultiprotocolFreshIdentity(previous.value, current.value);
+  } catch {
+    throw new StoppedError("三协议异常恢复：新旧项目、资源、秘密路径或采集会话身份不独立");
+  }
+  return Object.freeze({
+    status: "MULTIPROTOCOL_RECOVERY_PASS",
+    abortedSession,
+    recoveredSession,
+    freshProjectVerified: true,
+    freshResourcesVerified: true,
+    freshSecretPathsVerified: true,
+    freshSourceSessionsVerified: true,
+    nonProductionOnly: true,
+  });
+}
+
 /** 仅返回由本模块生成的固定阶段诊断，拒绝第三方原始错误。 */
 export function formatMultiprotocolAclFailure(error) {
   return (error instanceof StoppedError ? error.message : "三协议联合 ACL 未完成。") + "\n";
 }
 
-function runMultiprotocolLabCheck(run, deps, mode, faultSource) {
+function runMultiprotocolLabCheck(run, deps, mode, faultSource, identity) {
   const acl = mode !== "stopped";
   const connectionFaultMode = mode === "fault";
   const readFaultMode = mode === "read-fault";
+  const abortMode = mode === "abort";
   const faultMode = connectionFaultMode || readFaultMode;
-  const acquisition = mode === "acquisition" || faultMode;
+  const acquisition = mode === "acquisition" || faultMode || abortMode;
+  const expectedGatewayExitCode = abortMode ? 137 : faultMode ? 1 : 0;
   const faultRole = faultMode ? faultRoleForSource(faultSource) : undefined;
-  const override = faultMode
-    ? createFaultOverride(faultSource, readFaultMode)
-    : acquisition
-      ? ACQUISITION_OVERRIDE
-      : acl
-        ? ACL_OVERRIDE
-        : undefined;
+  // 仅复用已验收的实时证据入口；异常终止不停止任何协议服务、不发送动作通知。
+  const override = abortMode
+    ? createFaultOverride("opcua", true)
+    : faultMode
+      ? createFaultOverride(faultSource, readFaultMode)
+      : acquisition
+        ? ACQUISITION_OVERRIDE
+        : acl
+          ? ACL_OVERRIDE
+          : undefined;
   const project = PROJECT + "-" + randomBytes(16).toString("hex");
   const label = "label=com.docker.compose.project=" + project;
   const containers = new Map();
@@ -481,6 +523,9 @@ function runMultiprotocolLabCheck(run, deps, mode, faultSource) {
   let beforeFaultLogs;
   let faultTimeline;
   let mqttPublisherFailureVerified = false;
+  let abortIssued = false;
+  let abortEvidence;
+  let sourceSessions;
   let files;
   let attempted = false;
   let stage = acl ? "风险准入" : "只读预检";
@@ -608,7 +653,7 @@ function runMultiprotocolLabCheck(run, deps, mode, faultSource) {
       "--no-path-resolution",
       "--no-env-resolution",
     ]);
-    if (faultMode) {
+    if (faultMode || abortMode) {
       validateAdmittedConfig(normalized, project, files, deps.validateFixed, override);
     } else {
       const validateConfig = acquisition
@@ -691,6 +736,9 @@ function runMultiprotocolLabCheck(run, deps, mode, faultSource) {
             if (mqttPublisherFailureVerified && role === "mqtt-publisher") {
               requireEvidence(value.State.ExitCode === 1, "MQTT 发布端退出码变化");
             }
+            if (abortIssued && role === "gateway") {
+              requireEvidence(value.State.ExitCode === 137, "异常终止 Gateway 退出码变化");
+            }
             if (value.State.Running) running.push(role);
           }
           for (const [name, id] of networkIds) {
@@ -709,6 +757,12 @@ function runMultiprotocolLabCheck(run, deps, mode, faultSource) {
               requireEvidence(
                 !actualMembers.includes(containers.get("mqtt-publisher")[0]),
                 "异常退出发布端仍具有活动网络成员身份",
+              );
+            }
+            if (abortIssued) {
+              requireEvidence(
+                !actualMembers.includes(containers.get("gateway")[0]),
+                "异常终止 Gateway 仍具有活动网络成员身份",
               );
             }
             requireEvidence(
@@ -901,17 +955,39 @@ function runMultiprotocolLabCheck(run, deps, mode, faultSource) {
               mqttPublisherFailureVerified = result.mqttPublisherFailureVerified;
               if (mqttPublisherFailureVerified) states["mqtt-publisher"] = ["exited"];
             }
-            stage = faultMode ? "联合 Gateway 预期故障退出" : "联合 Gateway 正常退出";
-            const code = checked(["container", "wait", gatewayId], 180000).trim();
+            if (abortMode) {
+              stage = "Gateway 异常终止动作";
+              beforeFaultLogs = runMultiprotocolAbortAction({
+                gatewayId,
+                checked,
+                inspectGateway: (id, timeout) => {
+                  requireEvidence(
+                    started.has("gateway") && equal(containers.get("gateway"), [id]),
+                    "异常终止 Gateway 台账变化",
+                  );
+                  const value = inspect("container", id, timeout);
+                  requireEvidence(ownedContainer(value, "gateway"), "异常终止 Gateway 归属变化");
+                  return value;
+                },
+                validatePrefix: validateMultiprotocolProgressPrefix,
+              });
+              abortIssued = true;
+            }
+            stage = abortMode
+              ? "Gateway 异常终止退出核验"
+              : faultMode
+                ? "联合 Gateway 预期故障退出"
+                : "联合 Gateway 正常退出";
+            const code = checked(["container", "wait", gatewayId], abortMode ? 15000 : 180000).trim();
             states.gateway = ["exited"];
             verifySnapshot(states);
             const gatewayExited = inspect("container", gatewayId);
             requireEvidence(
               ownedContainer(gatewayExited, "gateway") &&
-                code === (faultMode ? "1" : "0") &&
+                code === String(expectedGatewayExitCode) &&
                 gatewayExited.State?.Status === "exited" &&
                 gatewayExited.State.Running === false &&
-                gatewayExited.State.ExitCode === (faultMode ? 1 : 0) &&
+                gatewayExited.State.ExitCode === expectedGatewayExitCode &&
                 gatewayExited.State.OOMKilled === false,
               "联合 Gateway 退出未确认",
             );
@@ -919,7 +995,14 @@ function runMultiprotocolLabCheck(run, deps, mode, faultSource) {
             const gatewayLogs = checked(["container", "logs", gatewayId]);
             stage = "联合采集日志复核";
             try {
-              if (readFaultMode) {
+              if (abortMode) {
+                requireEvidence(abortIssued && beforeFaultLogs !== undefined, "缺少异常终止动作证据");
+                abortEvidence = validateMultiprotocolAbortedEvidence(
+                  beforeFaultLogs,
+                  gatewayLogs,
+                  validateMultiprotocolProgressPrefix,
+                );
+              } else if (readFaultMode) {
                 requireEvidence(
                   faultAction !== undefined &&
                     beforeFaultLogs !== undefined &&
@@ -943,12 +1026,15 @@ function runMultiprotocolLabCheck(run, deps, mode, faultSource) {
               } else {
                 acquisitionEvidence = validateMultiprotocolGatewayEvidence(gatewayLogs);
               }
+              if (identity) sourceSessions = collectMultiprotocolSessionIds(gatewayLogs);
             } catch (error) {
               stage +=
                 "：" +
-                (readFaultMode
-                  ? "中途故障时序或终态证据未通过"
-                  : formatMultiprotocolEvidenceFailure(error));
+                (abortMode
+                  ? "异常终止前缀或会话证据未通过"
+                  : readFaultMode
+                    ? "中途故障时序或终态证据未通过"
+                    : formatMultiprotocolEvidenceFailure(error));
               throw error;
             }
             stage = "联合采集日志后资源复核";
@@ -1084,8 +1170,10 @@ function runMultiprotocolLabCheck(run, deps, mode, faultSource) {
     }
   }
   if (failures.length > 0) {
-    const prefix = readFaultMode
-      ? "三协议中途故障："
+    const prefix = abortMode
+      ? "三协议异常恢复："
+      : readFaultMode
+        ? "三协议中途故障："
       : faultMode
         ? "三协议连接故障："
         : acquisition
@@ -1095,10 +1183,20 @@ function runMultiprotocolLabCheck(run, deps, mode, faultSource) {
             : "三协议联合停止态：";
     throw new StoppedError(prefix + failures.join("；"));
   }
+  if (identity) {
+    identity.value = Object.freeze({
+      project,
+      resourceIds: [...containers.values(), ...networks.values()].flat(),
+      secretPaths: [files[PUB].toLowerCase(), files[GW].toLowerCase()],
+      sourceSessions,
+    });
+  }
   if (acquisition) {
     return Object.freeze({
-      status: readFaultMode
-        ? "MULTIPROTOCOL_READ_FAULT_PASS"
+      status: abortMode
+        ? "MULTIPROTOCOL_ABORT_PASS"
+        : readFaultMode
+          ? "MULTIPROTOCOL_READ_FAULT_PASS"
         : faultMode
           ? "MULTIPROTOCOL_CONNECT_FAULT_PASS"
           : "MULTIPROTOCOL_SESSION_PASS",
@@ -1109,7 +1207,7 @@ function runMultiprotocolLabCheck(run, deps, mode, faultSource) {
       aclEvidence,
       probeRemoved: true,
       brokerExitCode: 0,
-      gatewayExitCode: faultMode ? 1 : 0,
+      gatewayExitCode: expectedGatewayExitCode,
       simulatorExitCodes: {
         opcua: 0,
         modbus: 0,
@@ -1134,7 +1232,13 @@ function runMultiprotocolLabCheck(run, deps, mode, faultSource) {
             mqttPublisherStarted: !connectionFaultMode || faultSource !== "mqtt",
             ...(readFaultMode ? { faultTimeline, mqttPublisherFailureVerified } : {}),
           }
-        : { acquisitionEvidence }),
+        : abortMode
+          ? {
+              abortAction: Object.freeze({ role: "gateway", action: "SIGKILL_DURING_ACQUISITION" }),
+              abortEvidence,
+              mqttPublisherStarted: true,
+            }
+          : { acquisitionEvidence }),
       resourcesReclaimed: true,
       secretsReclaimed: true,
       nonProductionOnly: true,

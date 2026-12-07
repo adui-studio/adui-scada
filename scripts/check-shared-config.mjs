@@ -344,7 +344,7 @@ assert.ok(
 );
 assert.equal(
   scripts["test:multiprotocol:docker:stopped"],
-  "node --test scripts/docker-multiprotocol-lab-stopped.cases.mjs",
+  "node --test scripts/docker-multiprotocol-lab-stopped.cases.mjs scripts/docker-multiprotocol-recovery.cases.mjs",
   "三协议联合停止态测试入口不正确",
 );
 assert.ok(
@@ -404,6 +404,15 @@ assert.equal(
 assert.ok(
   !scripts.ready?.includes("docker:multiprotocol:lab:read-fault"),
   "真实三协议中途故障验收必须独立显式执行",
+);
+assert.equal(
+  scripts["docker:multiprotocol:lab:recovery"],
+  "node scripts/docker-multiprotocol-lab-recovery.mjs",
+  "三协议异常恢复实际验收入口不正确",
+);
+assert.ok(
+  !scripts.ready?.includes("docker:multiprotocol:lab:recovery"),
+  "真实三协议异常恢复验收必须独立显式执行",
 );
 assert.equal(
   scripts["docker:mqtt:lab:stopped"],

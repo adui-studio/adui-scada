@@ -9,6 +9,8 @@ import {
   assertMultiprotocolReadFaultConfirmation,
   runMultiprotocolConnectionFaultCheck,
   runMultiprotocolReadFaultCheck,
+  assertMultiprotocolRecoveryConfirmation,
+  runMultiprotocolRecoveryCheck,
   runMultiprotocolAcquisitionCheck,
   validateMultiprotocolAcquisitionConfig,
   assertMultiprotocolStoppedConfirmation,
@@ -143,7 +145,6 @@ const images = Object.fromEntries(
 );
 const brokerContainerId = "3".repeat(64);
 const probeContainerId = "4".repeat(64);
-const brokerNetworkId = "c".repeat(64);
 const admittedImages = { ...images, "mqtt-broker": ACCEPTED_RISK_IMAGE_ID };
 const aclEntry = ["docker-entrypoint.sh"];
 const aclCommand = ["node", "apps/mqtt-simulator/src/acl-probe-main.mjs"];
@@ -226,19 +227,19 @@ const proof = {
   startupAdmitted: false,
 };
 
-function stoppedModel(name) {
+function stoppedModel(name, secretFiles = files) {
   const model = fixtureModel();
   model.name = name;
   for (const network of networks) model.networks[network].name = name + "_" + network;
   for (const secret of [publisher, gateway]) {
     model.secrets[secret].name = name + "_" + secret;
-    model.secrets[secret].file = files[secret];
+    model.secrets[secret].file = secretFiles[secret];
   }
   return model;
 }
 
-function aclModel(name, override = aclOverride) {
-  const model = stoppedModel(name);
+function aclModel(name, override = aclOverride, secretFiles = files) {
+  const model = stoppedModel(name, secretFiles);
   for (const [role, entry] of Object.entries(override.services)) {
     Object.assign(model.services[role], structuredClone(entry));
   }
@@ -277,6 +278,19 @@ function createReadFaultTimelineFixture(sourceId) {
 
 // 模拟 Docker 命令及资源副作用；环境和证据文件由实际 Node 文件系统创建和回收。
 function fixture(options = {}) {
+  const resourceId = (digit) => options.freshIdentity ? "f".repeat(63) + digit : digit.repeat(64);
+  const opcuaContainerId = resourceId("1");
+  const modbusContainerId = resourceId("2");
+  const brokerContainerId = resourceId("3");
+  const probeContainerId = resourceId("4");
+  const publisherContainerId = resourceId("5");
+  const gatewayContainerId = resourceId("6");
+  const brokerNetworkId = resourceId("c");
+  const acquisitionIds = [opcuaContainerId, modbusContainerId, publisherContainerId, gatewayContainerId];
+  const sessionPaths = options.freshIdentity && !options.reuseSecretPaths
+    ? { publisher: "C:/lab/recovery/publisher.invalid", gateway: "C:/lab/recovery/gateway.invalid" }
+    : paths;
+  const sessionFiles = { [publisher]: sessionPaths.publisher, [gateway]: sessionPaths.gateway };
   const calls = [];
   const containers = new Map();
   const networkObjects = new Map();
@@ -315,10 +329,10 @@ function fixture(options = {}) {
     ? createReadFaultTimelineFixture(options.faultLogSource ?? options.faultSource)
     : null;
   const networkIds = Object.fromEntries(
-    networks.map((network, index) => [network, ["a", "b", "c"][index].repeat(64)]),
+    networks.map((network, index) => [network, resourceId(["a", "b", "c"][index])]),
   );
   const buildResources = () => {
-    const model = options.acl ? aclModel(name, expectedOverride) : fixtureModel();
+    const model = options.acl ? aclModel(name, expectedOverride, sessionFiles) : fixtureModel();
     for (const network of networks) {
       const id = networkIds[network];
       networkObjects.set(id, {
@@ -335,7 +349,7 @@ function fixture(options = {}) {
     }
     for (const [index, [role, , memberNetworks, secrets]] of roles.entries()) {
       if (options.partial && index >= 2) break;
-      const id = String(index + 1).repeat(64);
+      const id = resourceId(String(index + 1));
       const service = model.services[role];
       containers.set(id, {
         Id: id,
@@ -384,7 +398,7 @@ function fixture(options = {}) {
         },
         Mounts: secrets.map((secret) => ({
           Type: "bind",
-          Source: files[secret],
+          Source: sessionFiles[secret],
           Destination: "/run/secrets/" + secret,
           RW: false,
         })),
@@ -403,10 +417,10 @@ function fixture(options = {}) {
       assert.equal(
         readFileSync(path, "utf8"),
         "SCADA_MQTT_LAB_PUBLISHER_SECRET_FILE='" +
-          paths.publisher +
+          sessionPaths.publisher +
           "'\n" +
           "SCADA_MQTT_LAB_GATEWAY_SECRET_FILE='" +
-          paths.gateway +
+          sessionPaths.gateway +
           "'\n",
       );
       envPaths.push(path);
@@ -417,7 +431,7 @@ function fixture(options = {}) {
       }
       if (args.includes("config")) {
         assert.equal(timeout, 30000);
-        const model = options.acl ? aclModel(name, expectedOverride) : stoppedModel(name);
+        const model = options.acl ? aclModel(name, expectedOverride, sessionFiles) : stoppedModel(name, sessionFiles);
         options.config?.(model);
         return success(JSON.stringify(model));
       }
@@ -435,6 +449,8 @@ function fixture(options = {}) {
     const [kind, action, id] = args;
     if (options.readFault && action === "inspect") {
       assert.ok([3000, 30000].includes(timeout));
+    } else if (options.abort && action === "wait" && id === gatewayContainerId) {
+      assert.equal(timeout, 15000);
     } else if (options.readFault && action === "wait" && id === publisherContainerId) {
       assert.equal(timeout, 15000);
     } else if (options.readFault && action === "stop" && timeout === 15000) {
@@ -538,10 +554,10 @@ function fixture(options = {}) {
           delete networkObjects.get(brokerNetworkId).Containers[id];
         }
         if (options.drift && id === brokerContainerId) {
-          networkObjects.get("a".repeat(64)).Containers[id] = {};
+          networkObjects.get(resourceId("a")).Containers[id] = {};
         }
         if (options.unexpected && id === brokerContainerId) {
-          const gatewayValue = containers.get("6".repeat(64));
+          const gatewayValue = containers.get(gatewayContainerId);
           gatewayValue.State.Status = "running";
           gatewayValue.State.Running = true;
         }
@@ -589,6 +605,26 @@ function fixture(options = {}) {
         assert.equal(containers.get(brokerContainerId).State.Running, true);
         return options.notReady ? { status: 1, stdout: "不应输出的就绪异常" } : success();
       }
+      if (action === "kill" && options.abort) {
+        assert.deepEqual(args, ["container", "kill", "--signal", "SIGKILL", gatewayContainerId]);
+        assert.equal(actionNotified, false, "只允许单次异常终止");
+        const value = containers.get(gatewayContainerId);
+        assert.equal(value.State.Status, "running");
+        for (const role of [opcuaContainerId, modbusContainerId, brokerContainerId, publisherContainerId])
+          assert.equal(containers.get(role).State.Status, "running");
+        if (options.signalFailed) return { status: 1, stdout: "测试秘密内容" };
+        actionNotified = true;
+        value.State = {
+          Status: "exited",
+          Running: false,
+          OOMKilled: options.abortOom ?? false,
+          ExitCode: options.gatewayExitCode ?? 137,
+        };
+        for (const network of networkObjects.values()) {
+          if (options.staleFaultMember !== gatewayContainerId) delete network.Containers[gatewayContainerId];
+        }
+        return success();
+      }
       if (action === "kill" && options.readFault) {
         assert.deepEqual(args, ["container", "kill", "--signal", "SIGUSR2", gatewayContainerId]);
         assert.equal(actionNotified, false, "只允许单次动作通知");
@@ -619,6 +655,12 @@ function fixture(options = {}) {
           assert.deepEqual(args.slice(0, 4), ["container", "stop", "--time", "10"]);
         if (options.failStop === target && action === "stop")
           return { status: 1, stdout: "不应输出的停止异常" };
+        if (options.abort && action === "wait" && target === gatewayContainerId) {
+          assert.equal(actionNotified, true);
+          const value = containers.get(target);
+          assert.equal(value.State.Status, "exited");
+          return success(options.gatewayExitMismatch ? "0\n" : String(value.State.ExitCode) + "\n");
+        }
         if (options.readFault && action === "wait" && target === publisherContainerId) {
           assert.equal(actionNotified, true);
           assert.equal(containers.get(brokerContainerId).State.Status, "exited");
@@ -684,6 +726,15 @@ function fixture(options = {}) {
           }
           assert.equal(containers.get(id).State.Status, "exited");
           if (options.gatewayLogsFailed) return { status: 1, stdout: "测试秘密内容" };
+          if (options.abort) {
+            assert.equal(actionNotified, true);
+            const records = options.normalLog
+              ? [...faultFixture.before, ...createMultiprotocolEvidenceRecords()]
+              : options.driftFinal
+                ? faultFixture.before.slice(1)
+                : faultFixture.before;
+            return success(serializeMultiprotocolEvidence(records));
+          }
           const terminal = options.normalLog
             ? createMultiprotocolEvidenceRecords()
             : faultFixture.terminal;
@@ -709,6 +760,11 @@ function fixture(options = {}) {
                 )
               : createMultiprotocolEvidenceRecords();
           if (options.invalidJoint) records.pop();
+          if (options.freshIdentity && !options.reuseSessions) {
+            for (const record of records) {
+              if (record.batch) record.batch.sessionId = record.batch.sessionId.replace(/c$/u, "d");
+            }
+          }
           return success((options.extraGatewayLog ?? "") + serializeMultiprotocolEvidence(records));
         }
         assert.equal(id, probeContainerId);
@@ -736,7 +792,7 @@ function fixture(options = {}) {
     preflight: () => ({ ...proof, images: expectedImages, ...options.proof }),
     validateFixed: validateMultiprotocolPreflightConfig,
     createLease: () => ({
-      paths,
+      paths: sessionPaths,
       release: () => {
         leaseReleased += 1;
       },
@@ -1600,5 +1656,134 @@ void test("MQTT 中途故障拒绝发布端正常退出、退出码漂移、诊�
     );
     assert.ok(!f.calls.some((args) => args[1] === "stop" && args.at(-1) === publisherContainerId));
     assertReclaimed(f);
+  }
+});
+
+/** 两轮真实编排替身使用独立资源台账，只有前一轮完整回收后才切换。 */
+function recoveryFixture(abortOptions = {}, recoveryOptions = {}) {
+  const first = fixture({
+    acl: true,
+    session: true,
+    readFault: true,
+    faultSource: "opcua",
+    abort: true,
+    ...abortOptions,
+  });
+  const second = fixture({
+    acl: true,
+    session: true,
+    freshIdentity: true,
+    ...recoveryOptions,
+  });
+  let active = first;
+  let attempts = 0;
+  return {
+    first,
+    second,
+    attempts: () => attempts,
+    run: (args, showOutput, timeout) => active.run(args, showOutput, timeout),
+    deps: {
+      review: (run) => {
+        if (attempts === 1) {
+          assertReclaimed(first);
+          active = second;
+        }
+        attempts += 1;
+        assert.ok(attempts <= 2);
+        return active.deps.review(run);
+      },
+      preflight: () => active.deps.preflight(),
+      validateFixed: validateMultiprotocolPreflightConfig,
+      createLease: () => active.deps.createLease(),
+    },
+  };
+}
+
+void test("异常恢复仅允许独立 Windows 确认，拒绝额外参数、目标和其他模式", () => {
+  assert.doesNotThrow(() => assertMultiprotocolRecoveryConfirmation(["--confirm-multiprotocol-recovery"], "win32"));
+  for (const args of [[], ["--confirm-multiprotocol-session"], ["--confirm-multiprotocol-read-fault-opcua"], ["--confirm-multiprotocol-recovery", gatewayContainerId]]) {
+    assert.throws(() => assertMultiprotocolRecoveryConfirmation(args, "win32"), /显式确认/u);
+  }
+  assert.throws(() => assertMultiprotocolRecoveryConfirmation(["--confirm-multiprotocol-recovery"], "linux"), /显式确认/u);
+});
+
+void test("异常终止及恢复：原会话仅终止 Gateway，完整回收后全新会话重新 ACL 与三协议采集", () => {
+  const f = recoveryFixture();
+  const result = runMultiprotocolRecoveryCheck(f.run, f.deps);
+  assert.equal(f.attempts(), 2);
+  assert.equal(result.status, "MULTIPROTOCOL_RECOVERY_PASS");
+  assert.equal(result.abortedSession.status, "MULTIPROTOCOL_ABORT_PASS");
+  assert.equal(result.abortedSession.gatewayExitCode, 137);
+  assert.equal(result.abortedSession.abortEvidence.status, "INTERRUPTED");
+  assert.equal(result.abortedSession.abortEvidence.readCount, 6);
+  assert.equal(result.abortedSession.abortEvidence.sampleCount, 24);
+  assert.equal(result.abortedSession.abortEvidence.terminalAbsent, true);
+  assert.equal(result.abortedSession.abortEvidence.driverCleanupVerified, false);
+  assert.deepEqual(result.abortedSession.abortAction, { role: "gateway", action: "SIGKILL_DURING_ACQUISITION" });
+  assert.equal(Object.hasOwn(result.abortedSession, "acquisitionEvidence"), false);
+  assert.equal(result.recoveredSession.status, "MULTIPROTOCOL_SESSION_PASS");
+  assert.equal(result.recoveredSession.gatewayExitCode, 0);
+  assert.equal(result.recoveredSession.acquisitionEvidence.readCount, 54);
+  assert.equal(result.recoveredSession.acquisitionEvidence.sampleCount, 216);
+  assert.equal(result.recoveredSession.acquisitionEvidence.tagCount, 12);
+  assert.equal(result.recoveredSession.acquisitionEvidence.sessionCount, 3);
+  for (const key of ["freshProjectVerified", "freshResourcesVerified", "freshSecretPathsVerified", "freshSourceSessionsVerified"]) {
+    assert.equal(result[key], true);
+  }
+  for (const session of [result.abortedSession, result.recoveredSession]) {
+    assert.equal(session.aclVerified, true);
+    assert.equal(session.resourcesReclaimed, true);
+    assert.equal(session.secretsReclaimed, true);
+  }
+  assert.equal(f.first.calls.filter((args) => args[1] === "kill").length, 1);
+  assert.equal(f.first.calls.filter((args) => args[1] === "start" && args[2] === gatewayContainerId).length, 1);
+  assert.ok(!f.first.calls.some((args) => args[1] === "stop" && args.at(-1) === gatewayContainerId));
+  assert.ok(!f.second.calls.some((args) => args[1] === "kill"));
+  assertReclaimed(f.first);
+  assertReclaimed(f.second);
+});
+
+void test("异常终止失败或证据不完整阻断第二会话，仍按原台账回收", () => {
+  for (const options of [
+    { invalidProgress: true },
+    { driftProgress: true },
+    { signalFailed: true },
+    { gatewayExitCode: 0 },
+    { gatewayExitMismatch: true },
+    { abortOom: true },
+    { staleFaultMember: gatewayContainerId },
+    { normalLog: true },
+    { driftFinal: true },
+  ]) {
+    const f = recoveryFixture(options);
+    assert.throws(() => runMultiprotocolRecoveryCheck(f.run, f.deps), /三协议异常恢复/u);
+    assert.equal(f.attempts(), 1);
+    assert.equal(f.second.calls.length, 0);
+    assertReclaimed(f.first);
+  }
+});
+
+void test("异常终止回收失败时禁止新建恢复会话，保留未回收对象", () => {
+  const f = recoveryFixture({ failRemove: gatewayContainerId });
+  assert.throws(() => runMultiprotocolRecoveryCheck(f.run, f.deps), /资源回收/u);
+  assert.equal(f.attempts(), 1);
+  assert.equal(f.second.calls.length, 0);
+  assert.ok(f.first.containers.has(gatewayContainerId));
+  assert.equal(f.first.leaseReleased(), 1);
+});
+
+void test("新会话必须重新通过 ACL、完整采集及独立身份，禁止把旧会话当成恢复成功", () => {
+  for (const options of [
+    { aclSummary: { unauthorizedDeliveries: 1 } },
+    { invalidJoint: true },
+    { reuseSessions: true },
+    { reuseSecretPaths: true },
+    { freshIdentity: false },
+  ]) {
+    const f = recoveryFixture({}, options);
+    assert.throws(() => runMultiprotocolRecoveryCheck(f.run, f.deps));
+    assert.equal(f.attempts(), 2);
+    assertReclaimed(f.first);
+    assertReclaimed(f.second);
   }
 });
