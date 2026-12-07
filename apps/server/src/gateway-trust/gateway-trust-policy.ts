@@ -178,7 +178,12 @@ function tagTypes(mapping: GatewayAuthorizationMapping): Map<string, TagDataType
   }
   const result = new Map<string, TagDataType>();
   for (const tag of mapping.tags) {
-    if (!tag || !validId(tag.tagId) || !TAG_DATA_TYPES.includes(tag.dataType) || result.has(tag.tagId)) {
+    if (
+      !tag ||
+      !validId(tag.tagId) ||
+      !TAG_DATA_TYPES.includes(tag.dataType) ||
+      result.has(tag.tagId)
+    ) {
       return null;
     }
     result.set(tag.tagId, tag.dataType);
@@ -278,7 +283,8 @@ function authorize(
   if (registration.generation === Number.MAX_SAFE_INTEGER) return rejected("GENERATION_EXHAUSTED");
   if (!certificateCurrent(registration, now)) return rejected("CERTIFICATE_NOT_CURRENT");
   const mapping = authority.mappings.get(registration.gatewayId);
-  if (!mapping || !validScope(scope) || !sameScope(mapping, scope)) return rejected("SCOPE_MISMATCH");
+  if (!mapping || !validScope(scope) || !sameScope(mapping, scope))
+    return rejected("SCOPE_MISMATCH");
   return { status: "ACCEPTED", registration, mapping };
 }
 
@@ -312,7 +318,11 @@ export function decideGatewayRegistrationTransition(
   }
   return Object.freeze({
     status: "ACCEPTED",
-    registration: Object.freeze({ ...record, status: nextStatus, generation: record.generation + 1 }),
+    registration: Object.freeze({
+      ...record,
+      status: nextStatus,
+      generation: record.generation + 1,
+    }),
   });
 }
 
@@ -480,7 +490,10 @@ export function decideGatewaySessionStart(
   if (registration.generation >= Number.MAX_SAFE_INTEGER - 1) {
     return rejected("GENERATION_EXHAUSTED");
   }
-  const nextRegistration = Object.freeze({ ...registration, generation: registration.generation + 1 });
+  const nextRegistration = Object.freeze({
+    ...registration,
+    generation: registration.generation + 1,
+  });
   const session: GatewayTrustedSession = Object.freeze({
     gatewayId: registration.gatewayId,
     certificateId: registration.certificateId,

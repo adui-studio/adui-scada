@@ -220,10 +220,7 @@ export function evaluateGatewayAcquisitionBatch(
   batch: GatewayAcquisitionBatch,
   receivedAt: string,
 ): GatewayAcquisitionDecision {
-  function deny(
-    code: GatewayAcquisitionRejectCode,
-    resync = false,
-  ): GatewayAcquisitionDecision {
+  function deny(code: GatewayAcquisitionRejectCode, resync = false): GatewayAcquisitionDecision {
     return Object.freeze({
       result: rejected(code),
       nextState: Object.freeze({
