@@ -104,9 +104,13 @@ void test("缺失证据固定定位读取阶段，未知异常不泄露正文", 
   try {
     assert.throws(
       () =>
-        reviewGatewayTrustPlanInputs(directory, ["--run", "gateway-trust-contract-1KsPwn"], (next) => {
-          stage = next;
-        }),
+        reviewGatewayTrustPlanInputs(
+          directory,
+          ["--run", "gateway-trust-contract-1KsPwn"],
+          (next) => {
+            stage = next;
+          },
+        ),
       /文件身份/u,
     );
     assert.equal(stage, "EVIDENCE_READ");

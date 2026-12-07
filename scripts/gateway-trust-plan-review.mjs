@@ -15,7 +15,8 @@ const sourceHashes = Object.freeze({
   "initial-comments.sql": "06a47418f3477c263cb19c7a3550a6be3810a4ffd9c22afada7ecd28f6322fb7",
   "gateway-trust.prisma": "ee499b716f81a3dd83a9bce223580875a69a81cd97f5d0945db13c8f10832452",
   "gateway-trust-comments.sql": "49feff507c67e09fecc6316ee9c5fd6b998faacb24954497eda2ec84f9444156",
-  "gateway-trust-inventory.json": "d9bd8fecb23c45fda9130b992358c42e36ec942e2da57b9fb00bec18a4b98d76",
+  "gateway-trust-inventory.json":
+    "d9bd8fecb23c45fda9130b992358c42e36ec942e2da57b9fb00bec18a4b98d76",
 });
 
 const baselineStorageHash = "9ab29293ba3d8ce61b05d057a1bfe85acd0b730793971d16dfaa199d4a514436";
@@ -64,10 +65,7 @@ export function requireReviewedBytes(bytes, expectedHash) {
 export function readBoundedPlanFile(path) {
   const info = lstatSync(path, { throwIfNoEntry: false });
   requireCondition(
-    info?.isFile() &&
-      info.size > 0 &&
-      info.size <= maxFileBytes &&
-      realpathSync(path) === path,
+    info?.isFile() && info.size > 0 && info.size <= maxFileBytes && realpathSync(path) === path,
     "可信采集规划输入文件身份或大小无效",
   );
   const fd = openSync(path, "r");
@@ -225,7 +223,13 @@ export function reviewGatewayTrustPlanInputs(root, args, onStage) {
   };
 }
 
-const stageCodes = new Set(["ROOT", "ARGUMENTS", "EVIDENCE_READ", "SOURCE_READ", "SEMANTIC_REVIEW"]);
+const stageCodes = new Set([
+  "ROOT",
+  "ARGUMENTS",
+  "EVIDENCE_READ",
+  "SOURCE_READ",
+  "SEMANTIC_REVIEW",
+]);
 const reasonCodes = new Map([
   ["可信采集规划仅接受离线发射目录名", "ARGUMENTS_REJECTED"],
   ["可信采集规划输入未通过已审阅字节指纹", "EVIDENCE_HASH_MISMATCH"],

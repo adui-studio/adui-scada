@@ -91,10 +91,7 @@ function deltaQualified(name) {
 }
 
 function deltaColumns(columns) {
-  requireCondition(
-    Array.isArray(columns) && columns.length > 0,
-    "可信采集增量迁移列清单无效",
-  );
+  requireCondition(Array.isArray(columns) && columns.length > 0, "可信采集增量迁移列清单无效");
   return columns.map(deltaIdentifier).join(", ");
 }
 
@@ -220,7 +217,11 @@ export function reviewDeltaOperationScope(operations, baseline, candidate) {
         "ALTER TABLE " + qualified,
         "ADD CONSTRAINT " + deltaIdentifier(fk.name),
         "FOREIGN KEY (" + deltaColumns(fk.source.columns) + ")",
-        "REFERENCES " + deltaQualified(fk.target.tableName) + " (" + deltaColumns(fk.target.columns) + ")",
+        "REFERENCES " +
+          deltaQualified(fk.target.tableName) +
+          " (" +
+          deltaColumns(fk.target.columns) +
+          ")",
         "ON DELETE RESTRICT",
         "ON UPDATE RESTRICT",
       ].join("\n");
@@ -247,7 +248,16 @@ export function reviewDeltaOperationScope(operations, baseline, candidate) {
       planned !== undefined &&
         !seen.has(op.id) &&
         Object.keys(op).every((key) =>
-          ["id", "label", "summary", "operationClass", "target", "precheck", "execute", "postcheck"].includes(key),
+          [
+            "id",
+            "label",
+            "summary",
+            "operationClass",
+            "target",
+            "precheck",
+            "execute",
+            "postcheck",
+          ].includes(key),
         ) &&
         op.operationClass === "additive" &&
         op.label === planned.label &&
@@ -345,7 +355,9 @@ export function reviewMigrationGraph(directory, baseline, candidate) {
     const parsedOperations = json(operations);
     const edge = reviewMigrationEdge(json(manifest), parsedOperations, from, to);
     const deltaScope =
-      index === 0 ? {} : { deltaScope: reviewDeltaOperationScope(parsedOperations, baseline, contract) };
+      index === 0
+        ? {}
+        : { deltaScope: reviewDeltaOperationScope(parsedOperations, baseline, contract) };
     const snapshot = join(snapshots, to);
     requireEntries(snapshot, ["contract.json", "contract.d.ts"]);
     const contractBytes = readBoundedPlanFile(join(snapshot, "contract.json"));

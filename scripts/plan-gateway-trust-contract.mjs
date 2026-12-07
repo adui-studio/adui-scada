@@ -182,11 +182,7 @@ try {
   writeFileSync(join(directory, "plan-review.json"), JSON.stringify(report, null, 2) + "\n", {
     flag: "wx",
   });
-  console.log(
-    "可信采集离线迁移包已生成，仍待语义审查",
-    JSON.stringify(report),
-    runDirectory,
-  );
+  console.log("可信采集离线迁移包已生成，仍待语义审查", JSON.stringify(report), runDirectory);
 } catch (error) {
   const knownReasons = new Map([
     ["可信采集迁移包起止指纹或清单无效", "EDGE_MISMATCH"],

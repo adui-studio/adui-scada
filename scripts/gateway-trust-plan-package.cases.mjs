@@ -21,7 +21,13 @@ function fixtureContract(hash, tables) {
 }
 
 function deltaFixture() {
-  const old = { columns: {}, primaryKey: { columns: ["id"] }, indexes: [], foreignKeys: [], uniques: [] };
+  const old = {
+    columns: {},
+    primaryKey: { columns: ["id"] },
+    indexes: [],
+    foreignKeys: [],
+    uniques: [],
+  };
   const base = fixtureContract("a".repeat(64), { scada_project: old });
   const parent = "scada_gateway_parent";
   const child = "scada_gateway_child";
@@ -48,7 +54,12 @@ function deltaFixture() {
       operationClass: "additive",
       target: {
         id: "postgres",
-        details: { schema: "public", objectType: kind, name, ...(kind === "table" ? {} : { table }) },
+        details: {
+          schema: "public",
+          objectType: kind,
+          name,
+          ...(kind === "table" ? {} : { table }),
+        },
       },
       precheck: [step("前置检查替身", "SELECT 1")],
       execute: [step("执行步骤替身", sql)],
@@ -56,17 +67,41 @@ function deltaFixture() {
     };
   }
   const ops = [
-    op("table", parent, parent, 'Create table "' + parent + '"', 'CREATE TABLE "public"."scada_gateway_parent" ("id" bigint)'),
-    op("table", child, child, 'Create table "' + child + '"', 'CREATE TABLE "public"."scada_gateway_child" ("id" bigint)'),
-    op("index", parent, index, 'Create index "' + index + '" on "' + parent + '"', 'CREATE UNIQUE INDEX "scada_gateway_parent_scope_key" ON "public"."scada_gateway_parent" ("scope", "id")'),
-    op("foreignKey", child, foreignKey, 'Add foreign key "' + foreignKey + '" on "' + child + '"', [
-      'ALTER TABLE "public"."scada_gateway_child"',
-      'ADD CONSTRAINT "scada_gateway_child_parent_fk"',
-      'FOREIGN KEY ("scope", "parent_id")',
-      'REFERENCES "public"."scada_gateway_parent" ("scope", "id")',
-      "ON DELETE RESTRICT",
-      "ON UPDATE RESTRICT",
-    ].join("\n")),
+    op(
+      "table",
+      parent,
+      parent,
+      'Create table "' + parent + '"',
+      'CREATE TABLE "public"."scada_gateway_parent" ("id" bigint)',
+    ),
+    op(
+      "table",
+      child,
+      child,
+      'Create table "' + child + '"',
+      'CREATE TABLE "public"."scada_gateway_child" ("id" bigint)',
+    ),
+    op(
+      "index",
+      parent,
+      index,
+      'Create index "' + index + '" on "' + parent + '"',
+      'CREATE UNIQUE INDEX "scada_gateway_parent_scope_key" ON "public"."scada_gateway_parent" ("scope", "id")',
+    ),
+    op(
+      "foreignKey",
+      child,
+      foreignKey,
+      'Add foreign key "' + foreignKey + '" on "' + child + '"',
+      [
+        'ALTER TABLE "public"."scada_gateway_child"',
+        'ADD CONSTRAINT "scada_gateway_child_parent_fk"',
+        'FOREIGN KEY ("scope", "parent_id")',
+        'REFERENCES "public"."scada_gateway_parent" ("scope", "id")',
+        "ON DELETE RESTRICT",
+        "ON UPDATE RESTRICT",
+      ].join("\n"),
+    ),
   ];
   return { base, next, ops };
 }
@@ -148,7 +183,10 @@ void test("隔离迁移图只接受基线及显式增量两条边，拒绝快照
       "gateway_trust_delta",
     );
     assert.deepEqual(reviewMigrationGraph(root, baseline, candidate)[0], before[0]);
-    writeFileSync(join(snapshot, "contract.json"), JSON.stringify({ ...candidate, target: "sqlite" }));
+    writeFileSync(
+      join(snapshot, "contract.json"),
+      JSON.stringify({ ...candidate, target: "sqlite" }),
+    );
     assert.throws(() => reviewMigrationGraph(root, baseline, candidate), /快照/u);
     writeFileSync(join(snapshot, "contract.json"), JSON.stringify(candidate));
     writeFileSync(join(path, "extra.sql"), "SELECT 1;");
@@ -166,79 +204,74 @@ void test("隔离迁移图只接受基线及显式增量两条边，拒绝快照
 });
 
 void test("可信采集增量范围按 RC25 内联主键和 CHECK 的方式计数", () => {
-    const { base, next, ops } = deltaFixture();
-    assert.deepEqual(reviewDeltaOperationScope(ops, base, next), {
-      tableCount: 2,
-      operationCount: 4,
-      indexSqlCount: 1,
-      foreignKeySqlCount: 1,
-      tableDdlReviewRequired: true,
-      prePostcheckReviewRequired: true,
-    });
-  
+  const { base, next, ops } = deltaFixture();
+  assert.deepEqual(reviewDeltaOperationScope(ops, base, next), {
+    tableCount: 2,
+    operationCount: 4,
+    indexSqlCount: 1,
+    foreignKeySqlCount: 1,
+    tableDdlReviewRequired: true,
+    prePostcheckReviewRequired: true,
+  });
 });
 
 void test("可信采集增量拒绝数量相等的替换、重复和原表漂移", () => {
-    const { base, next, ops } = deltaFixture();
-    const duplicate = [ops[0], ops[0], ...ops.slice(2)];
-    assert.throws(() => reviewDeltaOperationScope(duplicate, base, next), /目标不一致或重复/u);
-    const wrong = JSON.parse(JSON.stringify(ops));
-    wrong[0].target.details.schema = "other";
-    assert.throws(() => reviewDeltaOperationScope(wrong, base, next), /目标不一致/u);
-    const replaced = JSON.parse(JSON.stringify(ops));
-    replaced[0].id = "table.scada_project";
-    assert.throws(() => reviewDeltaOperationScope(replaced, base, next), /目标不一致/u);
-    assert.throws(() => reviewDeltaOperationScope(ops.slice(1), base, next), /操作数量/u);
-    const changed = JSON.parse(JSON.stringify(next));
-    changed.storage.namespaces.public.entries.table.scada_project.columns.extra = {};
-    assert.throws(() => reviewDeltaOperationScope(ops, base, changed), /契约范围/u);
-  
+  const { base, next, ops } = deltaFixture();
+  const duplicate = [ops[0], ops[0], ...ops.slice(2)];
+  assert.throws(() => reviewDeltaOperationScope(duplicate, base, next), /目标不一致或重复/u);
+  const wrong = JSON.parse(JSON.stringify(ops));
+  wrong[0].target.details.schema = "other";
+  assert.throws(() => reviewDeltaOperationScope(wrong, base, next), /目标不一致/u);
+  const replaced = JSON.parse(JSON.stringify(ops));
+  replaced[0].id = "table.scada_project";
+  assert.throws(() => reviewDeltaOperationScope(replaced, base, next), /目标不一致/u);
+  assert.throws(() => reviewDeltaOperationScope(ops.slice(1), base, next), /操作数量/u);
+  const changed = JSON.parse(JSON.stringify(next));
+  changed.storage.namespaces.public.entries.table.scada_project.columns.extra = {};
+  assert.throws(() => reviewDeltaOperationScope(ops, base, changed), /契约范围/u);
 });
 
 void test("可信采集增量拒绝唯一索引、列顺序和外键动作或目标列漂移", () => {
-    const { base, next, ops } = deltaFixture();
-    for (const [position, before, after] of [
-      [2, "CREATE UNIQUE", "CREATE"],
-      [2, '("scope", "id")', '("id", "scope")'],
-      [3, "ON DELETE RESTRICT", "ON DELETE CASCADE"],
-      [3, '("scope", "id")', '("id", "scope")'],
-    ]) {
-      assert.equal(typeof position, "number");
-      assert.equal(typeof before, "string");
-      assert.equal(typeof after, "string");
-      const changed = JSON.parse(JSON.stringify(ops));
-      changed[position].execute[0].sql = changed[position].execute[0].sql.replace(before, after);
-      assert.throws(() => reviewDeltaOperationScope(changed, base, next), /索引或外键 SQL/u);
-    }
-  
+  const { base, next, ops } = deltaFixture();
+  for (const [position, before, after] of [
+    [2, "CREATE UNIQUE", "CREATE"],
+    [2, '("scope", "id")', '("id", "scope")'],
+    [3, "ON DELETE RESTRICT", "ON DELETE CASCADE"],
+    [3, '("scope", "id")', '("id", "scope")'],
+  ]) {
+    assert.equal(typeof position, "number");
+    assert.equal(typeof before, "string");
+    assert.equal(typeof after, "string");
+    const changed = JSON.parse(JSON.stringify(ops));
+    changed[position].execute[0].sql = changed[position].execute[0].sql.replace(before, after);
+    assert.throws(() => reviewDeltaOperationScope(changed, base, next), /索引或外键 SQL/u);
+  }
 });
 
 void test("可信采集增量拒绝表和目标唯一索引未建立时的外键", () => {
-    const { base, next, ops } = deltaFixture();
-    assert.throws(
-      () => reviewDeltaOperationScope([ops[0], ops[1], ops[3], ops[2]], base, next),
-      /依赖顺序/u,
-    );
-    assert.throws(
-      () => reviewDeltaOperationScope([ops[2], ops[0], ops[1], ops[3]], base, next),
-      /依赖顺序/u,
-    );
-  
+  const { base, next, ops } = deltaFixture();
+  assert.throws(
+    () => reviewDeltaOperationScope([ops[0], ops[1], ops[3], ops[2]], base, next),
+    /依赖顺序/u,
+  );
+  assert.throws(
+    () => reviewDeltaOperationScope([ops[2], ops[0], ops[1], ops[3]], base, next),
+    /依赖顺序/u,
+  );
 });
 
 void test("可信采集增量拒绝附加执行步骤、参数和伪装建表入口", () => {
-    const { base, next, ops } = deltaFixture();
-    const extra = JSON.parse(JSON.stringify(ops));
-    extra[0].execute.push(extra[0].execute[0]);
-    assert.throws(() => reviewDeltaOperationScope(extra, base, next), /步骤形状/u);
-    const params = JSON.parse(JSON.stringify(ops));
-    params[0].execute[0].params = ["unexpected"];
-    assert.throws(() => reviewDeltaOperationScope(params, base, next), /步骤形状/u);
-    const invalid = JSON.parse(JSON.stringify(ops));
-    invalid[0].execute[0].sql = 'DROP TABLE "public"."scada_project"';
-    assert.throws(() => reviewDeltaOperationScope(invalid, base, next), /建表入口/u);
-    const multi = JSON.parse(JSON.stringify(ops));
-    multi[0].execute[0].sql += '; DROP TABLE "public"."scada_project"';
-    assert.throws(() => reviewDeltaOperationScope(multi, base, next), /建表入口/u);
-  
+  const { base, next, ops } = deltaFixture();
+  const extra = JSON.parse(JSON.stringify(ops));
+  extra[0].execute.push(extra[0].execute[0]);
+  assert.throws(() => reviewDeltaOperationScope(extra, base, next), /步骤形状/u);
+  const params = JSON.parse(JSON.stringify(ops));
+  params[0].execute[0].params = ["unexpected"];
+  assert.throws(() => reviewDeltaOperationScope(params, base, next), /步骤形状/u);
+  const invalid = JSON.parse(JSON.stringify(ops));
+  invalid[0].execute[0].sql = 'DROP TABLE "public"."scada_project"';
+  assert.throws(() => reviewDeltaOperationScope(invalid, base, next), /建表入口/u);
+  const multi = JSON.parse(JSON.stringify(ops));
+  multi[0].execute[0].sql += '; DROP TABLE "public"."scada_project"';
+  assert.throws(() => reviewDeltaOperationScope(multi, base, next), /建表入口/u);
 });

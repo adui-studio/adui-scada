@@ -6924,4 +6924,3 @@ E-231 核对 Prisma ORM 固定 RC25 上游提交 e023771490d318a8586017871db80d4
 nativePlannerInvoked=true、planGenerated=true、packageSemanticReviewRequired=true、plannerOutputReviewRequired=true、tableDdlReviewRequired=true、prePostcheckReviewRequired=true、planAdmitted=false、databaseAccessed=false、databaseWriteAdmitted=false。输入、生成及对象范围专项通过，完整语义审批仍待实际生成物；不重复已通过的测试或重新生成同一包，不提供数据库执行许可。
 
 维护者授权集中合并已验收的非生产代码。PR #263、#264、#267、#268 已分别合入 main，合并提交为 32998527、70fc4373、88efbb50、0f61746a；四次合并文件树均与对应远端验收分支完全一致。#272 离线候选代码合并与数据库操作准入明确分离，尚未完成的真实事务、安全及生产专项照常保留。
-
