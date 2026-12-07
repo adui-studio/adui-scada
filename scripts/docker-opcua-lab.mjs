@@ -308,6 +308,7 @@ function spawnDocker(args, env, showOutput, timeout) {
   return {
     status: result.status,
     stdout: result.stdout ?? "",
+    stderr: result.stderr ?? "",
     error: result.error,
   };
 }

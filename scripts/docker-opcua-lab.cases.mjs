@@ -392,6 +392,7 @@ void test("Docker 模拟服务器证书必须覆盖固定服务名并在启动�
 void test("Docker Runner 必须先核验 Gateway 日志再清理实验资源", () => {
   assert.match(runner, /compose\(\["logs",\s*"--no-color",\s*"--no-log-prefix",\s*"gateway"\]\)/u);
   assert.match(runner, /validateGatewayEvidence\(gatewayLogs\)/u);
+  assert.match(runner, /stderr: result\.stderr \?\? ""/u);
   assert.ok(
     runner.indexOf("validateGatewayEvidence(gatewayLogs)") <
       runner.indexOf('compose(["down", "--remove-orphans"])'),

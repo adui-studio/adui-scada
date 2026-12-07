@@ -8,6 +8,11 @@ import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual } from "node:util";
 import { ACCEPTED_RISK_IMAGE_ID, MQTT_BROKER_ENTRYPOINT } from "./docker-mqtt-lab-admission.mjs";
 import { validateMqttAclEvidence } from "./docker-mqtt-evidence.mjs";
+import { runMultiprotocolReadFaultAction } from "./docker-multiprotocol-fault-action.mjs";
+import {
+  validateMultiprotocolProgressPrefix,
+  validateMultiprotocolReadFaultTimeline,
+} from "./docker-multiprotocol-progress.mjs";
 import {
   formatMultiprotocolEvidenceFailure,
   validateMultiprotocolGatewayEvidence,
@@ -81,7 +86,7 @@ function faultRoleForSource(source) {
   }
 }
 
-function createFaultOverride(source) {
+function createFaultOverride(source, readFault) {
   faultRoleForSource(source);
   return {
     services: {
@@ -91,7 +96,7 @@ function createFaultOverride(source) {
         command: [
           "/bin/sh",
           "apps/gateway/src/multiprotocol-lab-entry.sh",
-          "--confirm-multiprotocol-fault-" + source,
+          (readFault ? "--confirm-multiprotocol-read-fault-" : "--confirm-multiprotocol-fault-") + source,
         ],
       },
     },
@@ -177,6 +182,21 @@ export function assertMultiprotocolConnectionFaultConfirmation(args, platform = 
       return "mqtt";
     default:
       throw new StoppedError("三协议连接故障必须指定固定显式确认");
+  }
+}
+
+/** 中途故障使用独立确认，不能复用连接故障或正常采集参数。 */
+export function assertMultiprotocolReadFaultConfirmation(args, platform = process.platform) {
+  requireEvidence(platform === "win32" && args.length === 1, "中途故障仅允许 Windows 本机显式确认");
+  switch (args[0]) {
+    case "--confirm-multiprotocol-read-fault-opcua":
+      return "opcua";
+    case "--confirm-multiprotocol-read-fault-modbus":
+      return "modbus";
+    case "--confirm-multiprotocol-read-fault-mqtt":
+      return "mqtt";
+    default:
+      throw new StoppedError("三协议中途故障必须指定固定显式确认");
   }
 }
 
@@ -420,6 +440,12 @@ export function runMultiprotocolConnectionFaultCheck(run, deps, source) {
   return runMultiprotocolLabCheck(run, deps, "fault", source);
 }
 
+/** 仅允许固定三来源中途故障，不接受外部容器台账。 */
+export function runMultiprotocolReadFaultCheck(run, deps, source) {
+  faultRoleForSource(source);
+  return runMultiprotocolLabCheck(run, deps, "read-fault", source);
+}
+
 /** 仅返回由本模块生成的固定阶段诊断，拒绝第三方原始错误。 */
 export function formatMultiprotocolAclFailure(error) {
   return (error instanceof StoppedError ? error.message : "三协议联合 ACL 未完成。") + "\n";
@@ -427,11 +453,13 @@ export function formatMultiprotocolAclFailure(error) {
 
 function runMultiprotocolLabCheck(run, deps, mode, faultSource) {
   const acl = mode !== "stopped";
-  const faultMode = mode === "fault";
+  const connectionFaultMode = mode === "fault";
+  const readFaultMode = mode === "read-fault";
+  const faultMode = connectionFaultMode || readFaultMode;
   const acquisition = mode === "acquisition" || faultMode;
   const faultRole = faultMode ? faultRoleForSource(faultSource) : undefined;
   const override = faultMode
-    ? createFaultOverride(faultSource)
+    ? createFaultOverride(faultSource, readFaultMode)
     : acquisition
       ? ACQUISITION_OVERRIDE
       : acl
@@ -449,6 +477,9 @@ function runMultiprotocolLabCheck(run, deps, mode, faultSource) {
   let aclEvidence;
   let acquisitionEvidence;
   let faultAction;
+  let beforeFaultLogs;
+  let faultTimeline;
+  let mqttPublisherFailureVerified = false;
   let files;
   let attempted = false;
   let stage = acl ? "风险准入" : "只读预检";
@@ -482,8 +513,8 @@ function runMultiprotocolLabCheck(run, deps, mode, faultSource) {
     );
     return ids;
   }
-  function inspect(kind, id) {
-    const values = JSON.parse(checked([kind, "inspect", id]));
+  function inspect(kind, id, timeout) {
+    const values = JSON.parse(checked([kind, "inspect", id], timeout));
     requireEvidence(
       Array.isArray(values) && values.length === 1 && values[0]?.Id === id,
       "资源身份不一致",
@@ -656,6 +687,9 @@ function runMultiprotocolLabCheck(run, deps, mode, faultSource) {
             if (faultAction && role === faultRole) {
               requireEvidence(value.State.ExitCode === 0, "故障角色退出码变化");
             }
+            if (mqttPublisherFailureVerified && role === "mqtt-publisher") {
+              requireEvidence(value.State.ExitCode === 1, "MQTT 发布端退出码变化");
+            }
             if (value.State.Running) running.push(role);
           }
           for (const [name, id] of networkIds) {
@@ -668,6 +702,12 @@ function runMultiprotocolLabCheck(run, deps, mode, faultSource) {
               requireEvidence(
                 !actualMembers.includes(containers.get(faultRole)[0]),
                 "故障角色仍具有活动网络成员身份",
+              );
+            }
+            if (mqttPublisherFailureVerified) {
+              requireEvidence(
+                !actualMembers.includes(containers.get("mqtt-publisher")[0]),
+                "异常退出发布端仍具有活动网络成员身份",
               );
             }
             requireEvidence(
@@ -735,8 +775,9 @@ function runMultiprotocolLabCheck(run, deps, mode, faultSource) {
           if (acquisition) {
             for (const role of ACQUISITION_ROLES) {
               // MQTT Broker 故障场景保持发布端未启动，禁止将发布端异常当作连接故障。
-              if (faultSource === "mqtt" && role === "mqtt-publisher") continue;
-              if (role === "gateway" && faultRole !== undefined) {
+              if (connectionFaultMode && faultSource === "mqtt" && role === "mqtt-publisher")
+                continue;
+              if (connectionFaultMode && role === "gateway" && faultRole !== undefined) {
                 stage = "连接故障动作：" + faultRole;
                 verifySnapshot(states);
                 const faultId = containers.get(faultRole)[0];
@@ -803,6 +844,59 @@ function runMultiprotocolLabCheck(run, deps, mode, faultSource) {
             ]);
             requireEvidence(/^0\r?\n0\r?\n$/u.test(forwarding), "运行中 Gateway 转发未禁用");
             verifySnapshot(states);
+            if (readFaultMode) {
+              stage = "中途故障动作与运行中采样确认";
+              const faultId = containers.get(faultRole)[0];
+              requireEvidence(started.has(faultRole) && started.has("gateway"), "故障动作角色尚未启动");
+              const result = runMultiprotocolReadFaultAction({
+                sourceId: faultSource,
+                gatewayId,
+                faultId,
+                publisherId: containers.get("mqtt-publisher")[0],
+                checked,
+                inspectOwned: (role, id, timeout) => {
+                  requireEvidence(
+                    started.has(role) && equal(containers.get(role), [id]),
+                    "故障动作角色台账变化",
+                  );
+                  const value = inspect("container", id, timeout);
+                  requireEvidence(ownedContainer(value, role), "故障动作容器归属变化");
+                  return value;
+                },
+                verifyStoppedNetwork: (role, id, timeout) => {
+                  for (const name of ROLES[role].networks) {
+                    const value = inspect("network", networkIds.get(name), timeout);
+                    requireEvidence(
+                      ownedNetwork(value, name) &&
+                        value.Driver === "bridge" &&
+                        value.Internal === true &&
+                        value.Ingress === false &&
+                        value.Attachable === false &&
+                        value.EnableIPv6 === false &&
+                        !Object.hasOwn(value.Containers ?? {}, id),
+                      "中途故障角色活动网络身份仍存在或隔离漂移",
+                    );
+                  }
+                },
+                validatePrefix: validateMultiprotocolProgressPrefix,
+                verifyPublisherFailure: (id, timeout) => {
+                  const output = run(["container", "logs", id], false, timeout);
+                  requireEvidence(
+                    !output?.error &&
+                      output?.status === 0 &&
+                      output.stdout === "" &&
+                      typeof output.stderr === "string" &&
+                      /^MQTT 模拟发布端执行失败。\r?\n$/u.test(output.stderr),
+                    "MQTT 发布端独立失败诊断未确认",
+                  );
+                },
+              });
+              beforeFaultLogs = result.before;
+              faultAction = result.action;
+              states[faultRole] = ["exited"];
+              mqttPublisherFailureVerified = result.mqttPublisherFailureVerified;
+              if (mqttPublisherFailureVerified) states["mqtt-publisher"] = ["exited"];
+            }
             stage = faultMode ? "联合 Gateway 预期故障退出" : "联合 Gateway 正常退出";
             const code = checked(["container", "wait", gatewayId], 180000).trim();
             states.gateway = ["exited"];
@@ -821,20 +915,39 @@ function runMultiprotocolLabCheck(run, deps, mode, faultSource) {
             const gatewayLogs = checked(["container", "logs", gatewayId]);
             stage = "联合采集日志复核";
             try {
-              if (faultMode) {
+              if (readFaultMode) {
+                requireEvidence(
+                  faultAction !== undefined && beforeFaultLogs !== undefined &&
+                    (faultSource !== "mqtt" || mqttPublisherFailureVerified),
+                  "缺少中途故障动作或发布端证据",
+                );
+                const timeline = validateMultiprotocolReadFaultTimeline(beforeFaultLogs, gatewayLogs, faultSource);
+                acquisitionEvidence = timeline.faultEvidence;
+                faultTimeline = Object.freeze({
+                  beforeSources: timeline.beforeSources,
+                  afterSources: timeline.afterSources,
+                  actionMarkerVerified: timeline.actionMarkerVerified,
+                });
+              } else if (faultMode) {
                 requireEvidence(faultAction !== undefined, "缺少独立故障动作证据");
                 acquisitionEvidence = validateMultiprotocolFaultEvidence(gatewayLogs, faultSource);
               } else {
                 acquisitionEvidence = validateMultiprotocolGatewayEvidence(gatewayLogs);
               }
             } catch (error) {
-              stage += "：" + formatMultiprotocolEvidenceFailure(error);
+              stage += "：" + (readFaultMode
+                ? "中途故障时序或终态证据未通过"
+                : formatMultiprotocolEvidenceFailure(error));
               throw error;
             }
             stage = "联合采集日志后资源复核";
             verifySnapshot(states);
             for (const role of ["mqtt-publisher", "modbus-simulator", "opcua-simulator"]) {
-              if (role === faultRole || (faultSource === "mqtt" && role === "mqtt-publisher"))
+              if (
+                role === faultRole ||
+                (role === "mqtt-publisher" &&
+                  ((connectionFaultMode && faultSource === "mqtt") || mqttPublisherFailureVerified))
+              )
                 continue;
               stage = "联合采集正常退出：" + role;
               const id = containers.get(role)[0];
@@ -960,8 +1073,10 @@ function runMultiprotocolLabCheck(run, deps, mode, faultSource) {
     }
   }
   if (failures.length > 0) {
-    const prefix = faultMode
-      ? "三协议连接故障："
+    const prefix = readFaultMode
+      ? "三协议中途故障："
+      : faultMode
+        ? "三协议连接故障："
       : acquisition
         ? "三协议联合采集："
         : acl
@@ -971,7 +1086,11 @@ function runMultiprotocolLabCheck(run, deps, mode, faultSource) {
   }
   if (acquisition) {
     return Object.freeze({
-      status: faultMode ? "MULTIPROTOCOL_CONNECT_FAULT_PASS" : "MULTIPROTOCOL_SESSION_PASS",
+      status: readFaultMode
+        ? "MULTIPROTOCOL_READ_FAULT_PASS"
+        : faultMode
+          ? "MULTIPROTOCOL_CONNECT_FAULT_PASS"
+          : "MULTIPROTOCOL_SESSION_PASS",
       serviceCount: 6,
       networkCount: 3,
       brokerFilesVerified: 3,
@@ -980,7 +1099,13 @@ function runMultiprotocolLabCheck(run, deps, mode, faultSource) {
       probeRemoved: true,
       brokerExitCode: 0,
       gatewayExitCode: faultMode ? 1 : 0,
-      simulatorExitCodes: { opcua: 0, modbus: 0, mqttPublisher: faultSource === "mqtt" ? null : 0 },
+      simulatorExitCodes: {
+        opcua: 0,
+        modbus: 0,
+        mqttPublisher: connectionFaultMode && faultSource === "mqtt"
+          ? null
+          : mqttPublisherFailureVerified ? 1 : 0,
+      },
       brokerStarted: true,
       startupAdmitted: true,
       acquisitionStarted: true,
@@ -992,7 +1117,8 @@ function runMultiprotocolLabCheck(run, deps, mode, faultSource) {
         ? {
             faultAction,
             faultEvidence: acquisitionEvidence,
-            mqttPublisherStarted: faultSource !== "mqtt",
+            mqttPublisherStarted: !connectionFaultMode || faultSource !== "mqtt",
+            ...(readFaultMode ? { faultTimeline, mqttPublisherFailureVerified } : {}),
           }
         : { acquisitionEvidence }),
       resourcesReclaimed: true,

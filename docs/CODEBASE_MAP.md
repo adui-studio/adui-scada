@@ -2591,3 +2591,13 @@ A9-06b1 已由维护者 Windows 复验关闭：模拟帧 4/4、发布生命周�
 - `apps/gateway/src/multiprotocol-lab-main.ts`、`multiprotocol-lab-entry.sh`：内部固定读故障参数、SIGUSR2 单次通知、实时及独立终态分流。
 - `scripts/docker-multiprotocol-progress.mjs`：独立动作前前缀及动作后时序证据复核。
 - `apps/gateway/test/multiprotocol-lab.cases.mjs`、`scripts/docker-multiprotocol-evidence.cases.mjs`：累计 21 与 26 项；既有预检 11 项扩展固定入口断言。真实宿主启动入口未接通。
+
+## 2026-12-07 · A9-06e3c3b1 验收关闭与 A9-06e3c3b2 真实中途故障编排候选
+
+维护者 Windows 从 ecce8dc1 快进至 e14a4e94：Gateway 联合装配 21/21（180.5267ms）、联合外部证据 26/26（194.2821ms）、联合预检 11/11（82.7411ms），累计 58/58，零失败、取消、跳过；Core 构建、Gateway 正式 TypeScript、中文 580 个文件、Vite+ 728 个格式文件及 545 个受检文件零警告/Lint/类型错误、Markdown 109 份及 Git 差异检查通过。三文件纯格式提交 fa9ff5b0695edfb3a3c119cc6c6ca534d659d858 已推送并核对远端。A9-06e3c3b1 与 E-227 按实际增量证据关闭，不代表真实中途断线已通过。
+
+- `scripts/docker-multiprotocol-fault-action.mjs`：有界采样快照、精确停止动作、单次通知及 MQTT 发布端退出门禁。
+- `scripts/docker-multiprotocol-lab-stopped.mjs`：复用联合会话安全编排，新增中途故障、最终时序证据及回收。
+- `scripts/docker-multiprotocol-lab-read-fault.mjs`：固定 Windows 真实专项入口。
+- `scripts/docker-opcua-lab.mjs`：保留独立 stdout/stderr 返回；`scripts/check-shared-config.mjs`：独立入口与禁止误入 ready 检查。
+- `scripts/docker-multiprotocol-lab-stopped.cases.mjs`：新增六项生命周期候选，累计 36；既有 OPC UA Runner 静态回归补充独立诊断通道断言。实机待验收。

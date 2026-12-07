@@ -6,7 +6,9 @@ import {
   assertMultiprotocolAclConfirmation,
   assertMultiprotocolAcquisitionConfirmation,
   assertMultiprotocolConnectionFaultConfirmation,
+  assertMultiprotocolReadFaultConfirmation,
   runMultiprotocolConnectionFaultCheck,
+  runMultiprotocolReadFaultCheck,
   runMultiprotocolAcquisitionCheck,
   validateMultiprotocolAcquisitionConfig,
   assertMultiprotocolStoppedConfirmation,
@@ -19,6 +21,7 @@ import { validateMultiprotocolPreflightConfig } from "./docker-multiprotocol-lab
 import {
   createMultiprotocolEvidenceRecords,
   createMultiprotocolFaultEvidenceRecords,
+  createMultiprotocolReadFaultEvidenceRecords,
   serializeMultiprotocolEvidence,
 } from "./docker-multiprotocol-evidence-fixture.mjs";
 
@@ -242,6 +245,28 @@ function aclModel(name, override = aclOverride) {
   return model;
 }
 
+/** 从独立终态逐批复制实时证据，避免测试记录共享引用。 */
+function createReadFaultTimelineFixture(sourceId) {
+  const terminal = createMultiprotocolReadFaultEvidenceRecords(sourceId, 6);
+  const groups = ["opcua", "modbus", "mqtt"].map((id, index) =>
+    terminal
+      .filter((record) => record.transport === ["OPCUA", "MODBUS_TCP", "MQTT"][index] && Object.hasOwn(record, "batch"))
+      .map((record) => ({
+        mode: "SIMULATION",
+        transport: "MULTIPROTOCOL_PROGRESS",
+        sourceId: id,
+        batch: structuredClone(record.batch),
+      })),
+  );
+  const first = groups.map((group) => group[0]);
+  const before = [...first, ...groups.map((group) => group[1])];
+  const faultIndex = ["opcua", "modbus", "mqtt"].indexOf(sourceId);
+  const middle = groups[faultIndex].slice(2);
+  const after = groups.flatMap((group, index) => index === faultIndex ? [] : group.slice(2));
+  const marker = { mode: "SIMULATION", transport: "MULTIPROTOCOL_PROGRESS", event: "HOST_ACTION_ACK" };
+  return { first, before, middle, after, marker, terminal };
+}
+
 // 模拟 Docker 命令及资源副作用；环境和证据文件由实际 Node 文件系统创建和回收。
 function fixture(options = {}) {
   const calls = [];
@@ -259,7 +284,7 @@ function fixture(options = {}) {
             command: [
               "/bin/sh",
               "apps/gateway/src/multiprotocol-lab-entry.sh",
-              "--confirm-multiprotocol-fault-" + options.faultSource,
+              (options.readFault ? "--confirm-multiprotocol-read-fault-" : "--confirm-multiprotocol-fault-") + options.faultSource,
             ],
           },
         },
@@ -269,6 +294,16 @@ function fixture(options = {}) {
       : aclOverride;
   let leaseReleased = 0;
   let name;
+  let progressQueries = 0;
+  let actionNotified = false;
+  const faultTarget = {
+    opcua: opcuaContainerId,
+    modbus: modbusContainerId,
+    mqtt: brokerContainerId,
+  }[options.faultSource];
+  const faultFixture = options.readFault
+    ? createReadFaultTimelineFixture(options.faultLogSource ?? options.faultSource)
+    : null;
   const networkIds = Object.fromEntries(
     networks.map((network, index) => [network, ["a", "b", "c"][index].repeat(64)]),
   );
@@ -388,7 +423,20 @@ function fixture(options = {}) {
       return options.partial ? { status: 1, stdout: "不应输出的创建异常" } : success();
     }
     const [kind, action, id] = args;
-    assert.equal(timeout, action === "wait" ? (id === gatewayContainerId ? 180000 : 60000) : 30000);
+    if (options.readFault && action === "inspect") {
+      assert.ok([3000, 30000].includes(timeout));
+    } else if (options.readFault && action === "wait" && id === publisherContainerId) {
+      assert.equal(timeout, 15000);
+    } else if (options.readFault && action === "stop" && timeout === 15000) {
+      assert.equal(args.at(-1), faultTarget);
+    } else if (options.readFault && action === "kill") {
+      assert.equal(timeout, 3000);
+    } else if (options.readFault && action === "logs" &&
+      (id === publisherContainerId || (id === gatewayContainerId && containers.get(id)?.State.Running))) {
+      assert.ok(timeout > 0 && timeout <= 3000);
+    } else {
+      assert.equal(timeout, action === "wait" ? (id === gatewayContainerId ? 180000 : 60000) : 30000);
+    }
     const store = kind === "container" ? containers : networkObjects;
     if (action === "ls") {
       const filter = args.at(-1);
@@ -524,11 +572,24 @@ function fixture(options = {}) {
         assert.equal(containers.get(brokerContainerId).State.Running, true);
         return options.notReady ? { status: 1, stdout: "不应输出的就绪异常" } : success();
       }
+      if (action === "kill" && options.readFault) {
+        assert.deepEqual(args, ["container", "kill", "--signal", "SIGUSR2", gatewayContainerId]);
+        assert.equal(actionNotified, false, "只允许单次动作通知");
+        assert.equal(containers.get(faultTarget).State.Status, "exited");
+        assert.equal(containers.get(gatewayContainerId).State.Status, "running");
+        if (options.signalFailed) return { status: 1, stdout: "测试秘密内容" };
+        actionNotified = true;
+        return success();
+      }
       if (action === "wait" || action === "stop") {
         const target = action === "wait" ? id : args.at(-1);
         assert.ok(
           action === "wait"
-            ? [probeContainerId, ...(options.session ? [gatewayContainerId] : [])].includes(target)
+            ? [
+                probeContainerId,
+                ...(options.session ? [gatewayContainerId] : []),
+                ...(options.readFault && options.faultSource === "mqtt" ? [publisherContainerId] : []),
+              ].includes(target)
             : [
                 brokerContainerId,
                 probeContainerId,
@@ -539,6 +600,11 @@ function fixture(options = {}) {
           assert.deepEqual(args.slice(0, 4), ["container", "stop", "--time", "10"]);
         if (options.failStop === target && action === "stop")
           return { status: 1, stdout: "不应输出的停止异常" };
+        if (options.readFault && action === "wait" && target === publisherContainerId) {
+          assert.equal(actionNotified, true);
+          assert.equal(containers.get(brokerContainerId).State.Status, "exited");
+          assert.ok(!calls.some((call) => call[1] === "stop" && call.at(-1) === publisherContainerId));
+        }
         const value = containers.get(target);
         value.State = {
           Status: "exited",
@@ -550,7 +616,8 @@ function fixture(options = {}) {
               : target === brokerContainerId
                 ? (options.brokerExitCode ?? 0)
                 : target === publisherContainerId
-                  ? (options.publisherExitCode ?? 0)
+                  ? (options.publisherExitCode ??
+                    (options.readFault && options.faultSource === "mqtt" && action === "wait" ? 1 : 0))
                   : options.failedFaultStop === target
                     ? 137
                     : 0,
@@ -561,7 +628,8 @@ function fixture(options = {}) {
         if (target === brokerContainerId && options.brokerGone) containers.delete(target);
         return success(
           action === "wait"
-            ? options.exitMismatch || (target === gatewayContainerId && options.gatewayExitMismatch)
+            ? options.exitMismatch || (target === gatewayContainerId && options.gatewayExitMismatch) ||
+                (target === publisherContainerId && options.publisherExitMismatch)
               ? value.State.ExitCode === 0
                 ? "1\n"
                 : "0\n"
@@ -570,6 +638,33 @@ function fixture(options = {}) {
         );
       }
       if (action === "logs") {
+        if (options.readFault && id === publisherContainerId) {
+          assert.equal(containers.get(id).State.Status, "exited");
+          return { status: 0, stdout: "", stderr: options.publisherDiagnostic ?? "MQTT 模拟发布端执行失败。\n" };
+        }
+        if (options.readFault && id === gatewayContainerId && faultFixture) {
+          if (containers.get(id).State.Running) {
+            progressQueries += 1;
+            if (options.invalidProgress) return success("测试秘密内容\n");
+            if (options.driftProgress && progressQueries > 1)
+              return success(serializeMultiprotocolEvidence(faultFixture.first.slice(1)));
+            return success(serializeMultiprotocolEvidence(
+              progressQueries === 1 ? faultFixture.first : faultFixture.before,
+            ));
+          }
+          assert.equal(containers.get(id).State.Status, "exited");
+          if (options.gatewayLogsFailed) return { status: 1, stdout: "测试秘密内容" };
+          const terminal = options.normalLog ? createMultiprotocolEvidenceRecords() : faultFixture.terminal;
+          if (options.invalidJoint) terminal.pop();
+          return success(serializeMultiprotocolEvidence([
+            ...faultFixture.before,
+            ...faultFixture.middle,
+            ...(actionNotified && !options.missingMarker ? [faultFixture.marker] : []),
+            ...faultFixture.after,
+            ...(options.duplicateMarker ? [faultFixture.marker] : []),
+            ...terminal,
+          ]));
+        }
         if (options.session && id === gatewayContainerId) {
           assert.equal(containers.get(id).State.Status, "exited");
           if (options.gatewayLogsFailed) return { status: 1, stdout: "测试秘密内容" };
@@ -1278,6 +1373,131 @@ void test("连接故障拒绝 Gateway 成功或异常退出、正常日志及错
       () => runMultiprotocolConnectionFaultCheck(f.run, f.deps, "modbus"),
       /联合 Gateway 预期故障退出|联合采集日志复核/u,
     );
+    assertReclaimed(f);
+  }
+});
+
+void test("中途故障入口仅接受固定三来源的 Windows 独立显式确认", () => {
+  for (const source of ["opcua", "modbus", "mqtt"]) {
+    assert.equal(assertMultiprotocolReadFaultConfirmation(["--confirm-multiprotocol-read-fault-" + source], "win32"), source);
+  }
+  for (const args of [
+    [],
+    ["--confirm-multiprotocol-session"],
+    ["--confirm-multiprotocol-fault-opcua"],
+    ["--confirm-multiprotocol-read-fault-unknown"],
+    ["--confirm-multiprotocol-read-fault-mqtt", "extra"],
+  ]) {
+    assert.throws(() => assertMultiprotocolReadFaultConfirmation(args, "win32"), /显式确认/u);
+  }
+  assert.throws(() => assertMultiprotocolReadFaultConfirmation(["--confirm-multiprotocol-read-fault-mqtt"], "linux"), /显式确认/u);
+  const f = fixture({ acl: true, session: true });
+  assert.throws(() => runMultiprotocolReadFaultCheck(f.run, f.deps, "unknown"), /固定来源/u);
+  assert.equal(f.calls.length, 0);
+});
+
+void test("中途故障逐来源独立采样、实际停止、动作通知、时序及回收", () => {
+  for (const [source, id, role] of [
+    ["opcua", opcuaContainerId, "opcua-simulator"],
+    ["modbus", modbusContainerId, "modbus-simulator"],
+    ["mqtt", brokerContainerId, "mqtt-broker"],
+  ]) {
+    const f = fixture({ acl: true, session: true, readFault: true, faultSource: source });
+    const result = runMultiprotocolReadFaultCheck(f.run, f.deps, source);
+    assert.equal(result.status, "MULTIPROTOCOL_READ_FAULT_PASS");
+    assert.deepEqual(result.faultAction, { sourceId: source, role, action: "STOP_DURING_ACQUISITION", exitCode: 0 });
+    assert.equal(result.gatewayExitCode, 1);
+    assert.equal(result.brokerExitCode, 0);
+    assert.equal(result.faultEvidence.scenario, "READ_FAILURE");
+    assert.equal(result.faultEvidence.faultSourceId, source);
+    assert.equal(result.faultEvidence.status, "FAILED");
+    assert.equal(result.faultEvidence.readCount, 42);
+    assert.equal(result.faultEvidence.sampleCount, 168);
+    assert.equal(result.faultEvidence.tagCount, 12);
+    assert.equal(result.faultEvidence.sessionCount, 3);
+    assert.equal(result.faultTimeline.actionMarkerVerified, true);
+    assert.deepEqual(result.faultTimeline.beforeSources.map((item) => item.readCount), [2, 2, 2]);
+    assert.ok(result.faultTimeline.afterSources.filter((item) => item.sourceId !== source).every((item) => item.confirmedLaterReadCount >= 1));
+    assert.equal(result.mqttPublisherStarted, true);
+    assert.equal(result.mqttPublisherFailureVerified, source === "mqtt");
+    assert.equal(result.simulatorExitCodes.mqttPublisher, source === "mqtt" ? 1 : 0);
+    const started = f.calls.findIndex((args) => args[1] === "start" && args[2] === gatewayContainerId);
+    const observed = f.calls.findIndex((args) => args[1] === "logs" && args[2] === gatewayContainerId);
+    const stopped = f.calls.findIndex((args) => args[1] === "stop" && args.at(-1) === id);
+    const marked = f.calls.findIndex((args) => args[1] === "kill");
+    assert.ok(started >= 0 && observed > started && stopped > observed && marked > stopped);
+    assert.equal(f.calls.filter((args) => args[1] === "stop" && args.at(-1) === id).length, 1);
+    assert.equal(f.calls.filter((args) => args[1] === "kill").length, 1);
+    assert.equal(f.calls.some((args) => args[1] === "stop" && args.at(-1) === publisherContainerId), source !== "mqtt");
+    assertReclaimed(f);
+  }
+});
+
+void test("中途故障拒绝入口漂移、ACL 失败、无效或回退采样，不发送动作通知", () => {
+  for (const options of [
+    { config: (model) => { model.services.gateway.command = sessionOverride.services.gateway.command; } },
+    { aclSummary: { unauthorizedDeliveries: 1 } },
+    { invalidProgress: true },
+    { driftProgress: true },
+  ]) {
+    const f = fixture({ acl: true, session: true, readFault: true, faultSource: "opcua", ...options });
+    assert.throws(() => runMultiprotocolReadFaultCheck(f.run, f.deps, "opcua"), /三协议中途故障/u);
+    assert.ok(!f.calls.some((args) => args[1] === "kill"));
+    // 失败清理可能停止本次已启动角色，但必须先回收 Gateway。
+    const targetStop = f.calls.findIndex((args) => args[1] === "stop" && args.at(-1) === opcuaContainerId);
+    const gatewayStop = f.calls.findIndex((args) => args[1] === "stop" && args.at(-1) === gatewayContainerId);
+    assert.ok(targetStop < 0 || (gatewayStop >= 0 && gatewayStop < targetStop));
+    assertReclaimed(f);
+  }
+});
+
+void test("中途故障拒绝目标停止异常、网络身份残留及通知异常", () => {
+  for (const options of [
+    { failedFaultStop: opcuaContainerId },
+    { staleFaultMember: opcuaContainerId },
+    { signalFailed: true },
+  ]) {
+    const f = fixture({ acl: true, session: true, readFault: true, faultSource: "opcua", ...options });
+    assert.throws(() => runMultiprotocolReadFaultCheck(f.run, f.deps, "opcua"), /中途故障动作/u);
+    assert.equal(f.calls.filter((args) => args[1] === "kill").length, options.signalFailed ? 1 : 0);
+    assertReclaimed(f);
+  }
+});
+
+void test("中途故障不得用错误终态、错源、缺少通知或成功退出代替时序证据", () => {
+  for (const options of [
+    { gatewayExitCode: 0 },
+    { gatewayExitCode: 2 },
+    { gatewayExitMismatch: true },
+    { missingMarker: true },
+    { duplicateMarker: true },
+    { normalLog: true },
+    { faultLogSource: "mqtt" },
+    { invalidJoint: true },
+  ]) {
+    const f = fixture({ acl: true, session: true, readFault: true, faultSource: "modbus", ...options });
+    assert.throws(
+      () => runMultiprotocolReadFaultCheck(f.run, f.deps, "modbus"),
+      /联合 Gateway 预期故障退出|联合采集日志复核/u,
+    );
+    assertReclaimed(f);
+  }
+});
+
+void test("MQTT 中途故障拒绝发布端正常退出、退出码漂移、诊断不符及网络残留", () => {
+  for (const options of [
+    { publisherExitCode: 0 },
+    { publisherExitMismatch: true },
+    { publisherDiagnostic: "测试秘密内容\n" },
+    { staleFaultMember: publisherContainerId },
+  ]) {
+    const f = fixture({ acl: true, session: true, readFault: true, faultSource: "mqtt", ...options });
+    assert.throws(() => runMultiprotocolReadFaultCheck(f.run, f.deps, "mqtt"), (error) => {
+      assert.match(error.message, /中途故障动作/u);
+      assert.doesNotMatch(error.message, /测试秘密内容/u);
+      return true;
+    });
+    assert.ok(!f.calls.some((args) => args[1] === "stop" && args.at(-1) === publisherContainerId));
     assertReclaimed(f);
   }
 });
