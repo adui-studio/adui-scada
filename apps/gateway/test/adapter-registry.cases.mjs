@@ -432,7 +432,7 @@ void test("IEC 104 与 IEC 61850 严格区分回环和离线实验，目录保�
   assert.throws(() => createPowerLabCatalog("unknown"), /目录协议无效/u);
 });
 
-void test("Sparkplug B 静态注册仅允许固定离线 profile", async () => {
+void test("Sparkplug B 静态注册严格区分离线和独立 Broker 实验", async () => {
   const signal = new AbortController().signal;
   const driver = createGatewayAdapter({ protocol: "sparkplug", profile: "offline" });
   try {
@@ -444,7 +444,22 @@ void test("Sparkplug B 静态注册仅允许固定离线 profile", async () => {
   } finally {
     await driver.close();
   }
+  const broker = createGatewayAdapter(
+    { protocol: "sparkplug", profile: "broker-local" },
+    "x".repeat(43),
+  );
+  await broker.close();
+  await assert.rejects(() => broker.connect(signal), /不能重复连接/u);
+  for (const password of [undefined, null, "", "x".repeat(42)]) {
+    assert.throws(
+      () => createGatewayAdapter({ protocol: "sparkplug", profile: "broker-local" }, password),
+      /凭据格式无效/u,
+    );
+  }
   for (const input of [
+    { protocol: "sparkplug", profile: "broker-local", host: "192.0.2.10" },
+    { protocol: "sparkplug", profile: "broker-local", topic: "#" },
+    { protocol: "sparkplug", profile: "broker-local", write: true },
     { protocol: "sparkplug", profile: "local" },
     { protocol: "sparkplug", profile: "docker" },
     { protocol: "sparkplug", profile: "offline", host: "192.0.2.10" },
@@ -469,7 +484,7 @@ void test("Sparkplug B 静态注册仅允许固定离线 profile", async () => {
   assert.equal(accessed, false);
 });
 
-void test("十五个版本化设备实验模板复用全部既有协议目录和固定 profile", () => {
+void test("十六个版本化设备实验模板复用全部既有协议目录和固定 profile", () => {
   const expected = [
     {
       id: "opcua-local-v1",
@@ -544,6 +559,12 @@ void test("十五个版本化设备实验模板复用全部既有协议目录和
       id: "sparkplug-offline-v1",
       protocol: "sparkplug",
       profile: "offline",
+      catalog: createSparkplugLabCatalog(),
+    },
+    {
+      id: "sparkplug-broker-local-v1",
+      protocol: "sparkplug",
+      profile: "broker-local",
       catalog: createSparkplugLabCatalog(),
     },
   ];

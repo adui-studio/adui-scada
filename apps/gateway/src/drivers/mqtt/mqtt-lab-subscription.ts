@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { Socket } from "node:net";
 import type { IClientOptions, MqttClient, OnConnectCallback, OnMessageCallback } from "mqtt";
 import { MQTT_LAB_TOPIC } from "./mqtt-lab-frame.ts";
+import { SPARKPLUG_LAB_TOPICS } from "../sparkplug-lab/sparkplug-lab-frame.ts";
 import type { MqttLabSubscription } from "./mqtt-lab-receive-driver.ts";
 
 const CLOSE_TIMEOUT_MS = 2500;
@@ -18,6 +19,34 @@ export function createMqttLabSubscription(
   if (profile !== "local" && profile !== "docker") {
     throw new TypeError("MQTT 实验订阅 profile 无效");
   }
+  const url = profile === "local" ? "mqtt://127.0.0.1:18883" : "mqtt://mqtt-broker:1883";
+  return createFixedSubscription(url, "lab-gateway", [MQTT_LAB_TOPIC], password, createClient);
+}
+
+/** 固定 Sparkplug 实验与既有遥测 Broker、身份和主题隔离。 */
+export function createSparkplugMqttLabSubscription(
+  profile: unknown,
+  password: unknown,
+  createClient: ClientFactory,
+): MqttLabSubscription {
+  if (profile !== "broker-local") throw new TypeError("Sparkplug B 实验订阅 profile 无效");
+  return createFixedSubscription(
+    "mqtt://127.0.0.1:18884",
+    "lab-sparkplug-gateway",
+    Object.values(SPARKPLUG_LAB_TOPICS),
+    password,
+    createClient,
+  );
+}
+
+/** 私有装配入口：参数只来自上述两种静态实验定义。 */
+function createFixedSubscription(
+  url: string,
+  username: string,
+  topics: readonly string[],
+  password: unknown,
+  createClient: ClientFactory,
+): MqttLabSubscription {
   if (
     typeof password !== "string" ||
     !/^[A-Za-z0-9_-]{43}$/u.test(password) ||
@@ -25,7 +54,6 @@ export function createMqttLabSubscription(
   ) {
     throw new TypeError("MQTT 实验凭据格式无效");
   }
-  const url = profile === "local" ? "mqtt://127.0.0.1:18883" : "mqtt://mqtt-broker:1883";
   let state: State = "IDLE";
   let listener: Listener | null = null;
   let client: MqttClient | null = null;
@@ -51,17 +79,19 @@ export function createMqttLabSubscription(
     }
     state = "SUBSCRIBING";
     try {
-      client.subscribe(MQTT_LAB_TOPIC, { qos: 1, rap: true, rh: 2 }, (error, granted, ack) => {
+      const filter = topics.length === 1 ? topics[0]! : [...topics];
+      client.subscribe(filter, { qos: 1, rap: true, rh: 2 }, (error, granted, ack) => {
         if (state === "FAILED" || state === "CLOSED") return;
         if (
           state !== "SUBSCRIBING" ||
           error ||
-          granted?.length !== 1 ||
-          granted[0]?.topic !== MQTT_LAB_TOPIC ||
-          granted[0]?.qos !== 1 ||
+          granted?.length !== topics.length ||
+          topics.some(
+            (topic, index) => granted[index]?.topic !== topic || granted[index]?.qos !== 1,
+          ) ||
           ack?.cmd !== "suback" ||
-          ack.granted.length !== 1 ||
-          ack.granted[0] !== 1
+          ack.granted.length !== topics.length ||
+          topics.some((_, index) => ack.granted[index] !== 1)
         ) {
           fail();
           return;
@@ -76,7 +106,11 @@ export function createMqttLabSubscription(
 
   const onMessage: OnMessageCallback = (topic, payload, packet) => {
     if (state === "FAILED" || state === "CLOSED") return;
-    if ((state !== "SUBSCRIBING" && state !== "READY") || packet.topic !== topic) {
+    if (
+      (state !== "SUBSCRIBING" && state !== "READY") ||
+      packet.topic !== topic ||
+      !topics.includes(topic)
+    ) {
       fail();
       return;
     }
@@ -140,7 +174,7 @@ export function createMqttLabSubscription(
         const current = createClient(url, {
           protocolVersion: 5,
           clientId: `adui-gw-${randomUUID()}`,
-          username: "lab-gateway",
+          username,
           password,
           clean: true,
           manualConnect: true,

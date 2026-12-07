@@ -12,6 +12,12 @@ type State = "IDLE" | "CONNECTING" | "READY" | "FAILED" | "CLOSED";
 type Pending<T> = { resolve(value: T): void; reject(error: Error): void };
 type Buffered = { readonly samples: Samples; readonly receivedAt: number };
 
+/** 内部固定报文门禁：终态通知不得保留正常缓存或恢复旧会话。 */
+export interface MqttLabReceiveGate {
+  accept(topic: string, payload: Uint8Array, qos: number, retain: boolean): Samples | null;
+  readonly terminal?: boolean;
+}
+
 /** 内部只读传输端口；就绪必须由实际订阅确认触发，关闭完成必须确认资源释放。 */
 export interface MqttLabSubscription {
   start(listener: {
@@ -26,7 +32,8 @@ export interface MqttLabSubscription {
 export class MqttLabReceiveDriver implements ReadonlyGatewayDriver {
   private readonly transport: MqttLabSubscription;
   private readonly now: () => number;
-  private readonly gate = new MqttLabFrameGate();
+  private readonly gate: MqttLabReceiveGate;
+  private terminal = false;
   private readonly queue: Buffered[] = [];
   private state: State = "IDLE";
   private failure: Error | null = null;
@@ -35,9 +42,14 @@ export class MqttLabReceiveDriver implements ReadonlyGatewayDriver {
   private started = false;
   private closing: Promise<void> | null = null;
 
-  constructor(transport: MqttLabSubscription, now = () => performance.now()) {
+  constructor(
+    transport: MqttLabSubscription,
+    now = () => performance.now(),
+    gate: MqttLabReceiveGate = new MqttLabFrameGate(),
+  ) {
     this.transport = transport;
     this.now = now;
+    this.gate = gate;
   }
 
   private terminate(state: "FAILED" | "CLOSED", error: Error): void {
@@ -107,10 +119,22 @@ export class MqttLabReceiveDriver implements ReadonlyGatewayDriver {
   }
 
   private message(topic: string, payload: Uint8Array, qos: number, retain: boolean): void {
-    if (this.state !== "CONNECTING" && this.state !== "READY") return;
+    if ((this.state !== "CONNECTING" && this.state !== "READY") || this.terminal) return;
     let samples: Samples | null;
     try {
       samples = this.gate.accept(topic, payload, qos, retain);
+      if (this.gate.terminal === true) {
+        this.terminal = true;
+        this.queue.length = 0;
+        if (
+          samples === null ||
+          samples.length === 0 ||
+          samples.some((sample) => sample.quality !== "BAD" || sample.value !== null)
+        ) {
+          this.fail("MQTT 实验发布会话已终止");
+          return;
+        }
+      }
     } catch {
       this.fail("MQTT 实验接收帧或发布会话无效");
       return;
@@ -180,6 +204,11 @@ export class MqttLabReceiveDriver implements ReadonlyGatewayDriver {
     }
     const buffered = this.queue.shift();
     if (buffered) return Promise.resolve(buffered.samples);
+    if (this.terminal) {
+      const error = new Error("MQTT 实验发布会话已终止");
+      this.terminate("FAILED", error);
+      return Promise.reject(error);
+    }
     return this.wait<Samples>(
       signal,
       (pending) => {

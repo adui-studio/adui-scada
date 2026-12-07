@@ -766,3 +766,7 @@ FR-003/004/007/009/010 与 NFR-001/002/003/005/006 新增固定离线 Sparkplug 
 ## 2026-12-07 · A9-13 扩展协议固定联合实验候选
 
 FR-003/004/007/009/010 与 NFR-001/002/003/005/006 在固定非生产本机范围追加五协议独立模拟进程、九来源联合读取、单来源旧响应重放隔离、拒绝预算及实际回收证据，保持共享只读契约。完整 Host 回归待正式验收；不提升真实设备、正式发布、生产可信上行或写入权限。详见 [工业协议路线](GATEWAY_PROTOCOL_ROADMAP.md) 和 [ADR-0077](adr/0077-multiprotocol-gateway-adapter-architecture.md)。
+
+## 2026-12-07 · A9-14a Sparkplug B MQTT 5 只读接收候选
+
+FR-003/004/007/009/010 与 NFR-001/002/003/005/006 增加固定非生产本机 Sparkplug MQTT 5 接收候选及独立版本模板；完整订阅授权、消息状态、缓存失效与资源回收门禁复用 Gateway 既有契约，不开放任意目标、控制、写入或生产权限。不提高正式需求完成状态。详见 [工业协议路线](GATEWAY_PROTOCOL_ROADMAP.md) 与 [ADR-0077](adr/0077-multiprotocol-gateway-adapter-architecture.md)。

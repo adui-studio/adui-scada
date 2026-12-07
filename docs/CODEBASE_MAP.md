@@ -2708,3 +2708,13 @@ A9-06b1 已由维护者 Windows 复验关闭：模拟帧 4/4、发布生命周�
 - 根 test:gateway 串行追加 test:gateway:expanded 对应专项，防止与原单协议测试端口冲突；同步共享配置精确断言。
 
 原有三协议 Docker 与正式业务装配、数据库、生产门禁不变。
+
+## A9-14a · Sparkplug B 固定 MQTT 5 接收候选
+
+- [sparkplug-mqtt-receive-driver.ts](../apps/gateway/src/drivers/sparkplug-lab/sparkplug-mqtt-receive-driver.ts)：装配固定 Protobuf 门禁及共享接收队列。
+- [sparkplug-mqtt-lab-driver.ts](../apps/gateway/src/drivers/sparkplug-lab/sparkplug-mqtt-lab-driver.ts)：MQTT.js 实际传输装配，仅固定 broker-local。
+- [mqtt-lab-subscription.ts](../apps/gateway/src/drivers/mqtt/mqtt-lab-subscription.ts)：私有固定订阅计划复用原 SDK/TCP 生命周期，完整多主题确认；原遥测装配保留。
+- [mqtt-lab-receive-driver.ts](../apps/gateway/src/drivers/mqtt/mqtt-lab-receive-driver.ts)：内部固定门禁和终态清除正常缓存，默认 JSON 语义不变。
+- [sparkplug-mqtt-lab.cases.mjs](../apps/gateway/test/sparkplug-mqtt-lab.cases.mjs)：九项局部实测及两项实际 SDK/TCP 正式候选，纳入 test:gateway；test:gateway:sparkplug:mqtt 定向入口。
+
+Registry 与设备模板新增独立固定 broker-local，原 offline、三协议 Docker、Core/双端及生产门禁不变。

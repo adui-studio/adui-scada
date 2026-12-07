@@ -1921,3 +1921,9 @@ A9-07b 57/57 正式通过。[ADR-0080](adr/0080-gateway-trust-postgresql-transac
 ## A9-12 固定离线 Sparkplug B 状态机及模板查询
 
 SparkplugLabFrameGate 顺序 NEW→NODE→DEVICE，错误或匹配死亡进入不可复活 CLOSED；仅固定 NBIRTH、DBIRTH、DDATA、NDEATH、DDEATH，严格校验字节、标识、时间、序号和类型。未匹配 bdSeq 的合法死亡通知无样本、不刷新数据水位，已建立设备匹配死亡输出 BAD/null，正常离线样本源时间为空。固定 Driver 读取 64 次上限。getGatewayLabTemplate 只接受版本化字符串白名单；listGatewayLabTemplates 返回独立冻结列表，内含 experimental/readOnly、固定配置与原目录 Tag 快照，无副作用。未变更公共采集接口；详见 [ADR-0077](adr/0077-multiprotocol-gateway-adapter-architecture.md)。
+
+## A9-14a 固定 Sparkplug MQTT 接收生命周期
+
+共享接收驱动可装配内部固定报文门禁，默认 JSON 遥测门禁不变；Sparkplug 使用既有 Protobuf 门禁与原始 Buffer，复用 4 样本队列、2000ms 缓存期限、3000ms 操作期限和关闭生命周期。匹配死亡清空尚未消费的 GOOD 缓存，仅交付一次 BAD/null；未建立设备即匹配死亡则拒绝采集，终态不能由后续出生或增量恢复。旧 bdSeq 死亡不推进数据水位；异常/断线/过期使队列失效。已交付的正常样本不能追溯撤回，平台 STALE/报警端到端投影仍需独立验收。新增 sparkplug-broker-local-v1 模板，现有 12 协议目标共 16 固定实验模板，沿用相同规范 Tag，不表示可同时装配两个拥有相同 Tag 的来源；模板查询不连接网络或生成凭据。
+
+仅 broker-local 固定 MQTT 5 装配，五主题全部授权后就绪，凭据与模板分离；真实 SDK/TCP 与安全 Broker 仍分别验收。详见 [ADR-0077](adr/0077-multiprotocol-gateway-adapter-architecture.md)。
