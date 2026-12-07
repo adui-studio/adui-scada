@@ -73,14 +73,32 @@ for (const mode of ["graceful", "will"]) {
     const f = fixture();
     const s = signal();
     assert.deepEqual(await runSparkplugEdgeSession(password, mode, s, f.observe, f.create), {
-      mode, published: 3, socketClosed: true, willVerified: false,
+      mode,
+      published: 3,
+      socketClosed: true,
+      willVerified: false,
     });
     assert.deepEqual(f.calls.publishes, [
-      { topic: `${root}/NBIRTH/Node`, hex: "0880d095ffbc3112140a05626453657110011880d095ffbc312008580712230a144e6f646520436f6e74726f6c2f5265626972746810021880d095ffbc31200b70001800", options: { qos: 0, retain: false } },
-      { topic: `${root}/DBIRTH/Node/Device`, hex: "0881d095ffbc3112170a054c6576656c10031881d095ffbc312009650000a8411801", options: { qos: 0, retain: false } },
-      { topic: `${root}/DDATA/Node/Device`, hex: "0882d095ffbc31120e10031882d095ffbc31650000b0411802", options: { qos: 0, retain: false } },
+      {
+        topic: `${root}/NBIRTH/Node`,
+        hex: "0880d095ffbc3112140a05626453657110011880d095ffbc312008580712230a144e6f646520436f6e74726f6c2f5265626972746810021880d095ffbc31200b70001800",
+        options: { qos: 0, retain: false },
+      },
+      {
+        topic: `${root}/DBIRTH/Node/Device`,
+        hex: "0881d095ffbc3112170a054c6576656c10031881d095ffbc312009650000a8411801",
+        options: { qos: 0, retain: false },
+      },
+      {
+        topic: `${root}/DDATA/Node/Device`,
+        hex: "0882d095ffbc31120e10031882d095ffbc31650000b0411802",
+        options: { qos: 0, retain: false },
+      },
     ]);
-    assert.deepEqual(f.calls.observations, [{ stage: "birth", count: 2 }, { stage: "data", count: 3 }]);
+    assert.deepEqual(f.calls.observations, [
+      { stage: "birth", count: 2 },
+      { stage: "data", count: 3 },
+    ]);
     assert.deepEqual(f.calls.closes, [mode === "will"]);
     assertClean(f, s);
   });
@@ -91,18 +109,36 @@ void test("Sparkplug 非法凭据、模式、观察端口及预取消不创建�
   const stop = new AbortController();
   stop.abort();
   for (const bad of [undefined, "", "x".repeat(42), `${"x".repeat(42)}!`]) {
-    await assert.rejects(runSparkplugEdgeSession(bad, "will", signal(), async () => undefined, never), /凭据格式无效/u);
+    await assert.rejects(
+      runSparkplugEdgeSession(bad, "will", signal(), async () => undefined, never),
+      /凭据格式无效/u,
+    );
   }
-  await assert.rejects(runSparkplugEdgeSession(password, "unknown", signal(), async () => undefined, never), /终止模式无效/u);
-  await assert.rejects(runSparkplugEdgeSession(password, "will", signal(), null, never), /缺少观察屏障/u);
-  await assert.rejects(runSparkplugEdgeSession(password, "will", stop.signal, async () => undefined, never), /已取消/u);
+  await assert.rejects(
+    runSparkplugEdgeSession(password, "unknown", signal(), async () => undefined, never),
+    /终止模式无效/u,
+  );
+  await assert.rejects(
+    runSparkplugEdgeSession(password, "will", signal(), null, never),
+    /缺少观察屏障/u,
+  );
+  await assert.rejects(
+    runSparkplugEdgeSession(password, "will", stop.signal, async () => undefined, never),
+    /已取消/u,
+  );
 });
 
 void test("Sparkplug 拒绝异常连接确认且不发送出生", async () => {
-  for (const ack of [{ reasonCode: 135, sessionPresent: false }, { reasonCode: 0, sessionPresent: true }]) {
+  for (const ack of [
+    { reasonCode: 135, sessionPresent: false },
+    { reasonCode: 0, sessionPresent: true },
+  ]) {
     const f = fixture({ ack });
     const s = signal();
-    await assert.rejects(runSparkplugEdgeSession(password, "graceful", s, f.observe, f.create), /连接阶段失败/u);
+    await assert.rejects(
+      runSparkplugEdgeSession(password, "graceful", s, f.observe, f.create),
+      /连接阶段失败/u,
+    );
     assert.deepEqual(f.calls.publishes, []);
     assert.deepEqual(f.calls.closes, [true]);
     assertClean(f, s);
@@ -112,9 +148,18 @@ void test("Sparkplug 拒绝异常连接确认且不发送出生", async () => {
 void test("Sparkplug 出生观察未通过不发布增量且拒绝原始敏感异常", async () => {
   const f = fixture();
   const s = signal();
-  await assert.rejects(runSparkplugEdgeSession(password, "graceful", s, async () => {
-    throw new Error("外部敏感诊断");
-  }, f.create), { message: "Sparkplug 实验出生阶段失败" });
+  await assert.rejects(
+    runSparkplugEdgeSession(
+      password,
+      "graceful",
+      s,
+      async () => {
+        throw new Error("外部敏感诊断");
+      },
+      f.create,
+    ),
+    { message: "Sparkplug 实验出生阶段失败" },
+  );
   assert.equal(f.calls.publishes.length, 2);
   assert.deepEqual(f.calls.closes, [true]);
   assertClean(f, s);
@@ -124,11 +169,19 @@ void test("Sparkplug 在途观察取消后不消费迟到结果或发送增量",
   const f = fixture();
   const stop = new AbortController();
   let release;
-  const pending = new Promise((resolve) => { release = resolve; });
-  const done = runSparkplugEdgeSession(password, "will", stop.signal, () => {
-    stop.abort();
-    return pending;
-  }, f.create);
+  const pending = new Promise((resolve) => {
+    release = resolve;
+  });
+  const done = runSparkplugEdgeSession(
+    password,
+    "will",
+    stop.signal,
+    () => {
+      stop.abort();
+      return pending;
+    },
+    f.create,
+  );
   await assert.rejects(done, /出生阶段失败/u);
   release();
   await pending;
@@ -138,14 +191,28 @@ void test("Sparkplug 在途观察取消后不消费迟到结果或发送增量",
 });
 
 void test("Sparkplug 运行故障与关闭故障同时保留且尝试释放 Socket", async () => {
-  const f = fixture({ publish: () => { throw new Error("外部发布异常"); }, close: () => { throw new Error("外部关闭异常"); } });
-  const s = signal();
-  await assert.rejects(runSparkplugEdgeSession(password, "will", s, f.observe, f.create), (error) => {
-    assert.ok(error instanceof AggregateError);
-    assert.deepEqual(error.errors.map((failure) => failure.message), ["Sparkplug 实验出生阶段失败", "Sparkplug 实验 SDK 或 TCP 未确认关闭"]);
-    return true;
+  const f = fixture({
+    publish: () => {
+      throw new Error("外部发布异常");
+    },
+    close: () => {
+      throw new Error("外部关闭异常");
+    },
   });
-  if (!f.client.stream.closed) await new Promise((resolve) => f.client.stream.once("close", resolve));
+  const s = signal();
+  await assert.rejects(
+    runSparkplugEdgeSession(password, "will", s, f.observe, f.create),
+    (error) => {
+      assert.ok(error instanceof AggregateError);
+      assert.deepEqual(
+        error.errors.map((failure) => failure.message),
+        ["Sparkplug 实验出生阶段失败", "Sparkplug 实验 SDK 或 TCP 未确认关闭"],
+      );
+      return true;
+    },
+  );
+  if (!f.client.stream.closed)
+    await new Promise((resolve) => f.client.stream.once("close", resolve));
   assert.equal(f.calls.publishes.length, 1);
   assert.deepEqual(f.calls.closes, [true]);
   assertClean(f, s);
@@ -154,9 +221,18 @@ void test("Sparkplug 运行故障与关闭故障同时保留且尝试释放 Sock
 void test("Sparkplug 意外重连立即停止后续发布", async () => {
   const f = fixture();
   const s = signal();
-  await assert.rejects(runSparkplugEdgeSession(password, "graceful", s, async () => {
-    f.client.emit("reconnect");
-  }, f.create), /出生阶段失败/u);
+  await assert.rejects(
+    runSparkplugEdgeSession(
+      password,
+      "graceful",
+      s,
+      async () => {
+        f.client.emit("reconnect");
+      },
+      f.create,
+    ),
+    /出生阶段失败/u,
+  );
   assert.equal(f.calls.publishes.length, 2);
   assert.deepEqual(f.calls.closes, [true]);
   assertClean(f, s);
@@ -165,9 +241,15 @@ void test("Sparkplug 意外重连立即停止后续发布", async () => {
 void test("Sparkplug SDK 结束回调不代表真实 Socket 已关闭", { timeout: 8000 }, async () => {
   const f = fixture();
   const s = signal();
-  f.client.endAsync = async (force) => { f.calls.closes.push(force); };
-  await assert.rejects(runSparkplugEdgeSession(password, "graceful", s, f.observe, f.create), /未确认关闭/u);
-  if (!f.client.stream.closed) await new Promise((resolve) => f.client.stream.once("close", resolve));
+  f.client.endAsync = async (force) => {
+    f.calls.closes.push(force);
+  };
+  await assert.rejects(
+    runSparkplugEdgeSession(password, "graceful", s, f.observe, f.create),
+    /未确认关闭/u,
+  );
+  if (!f.client.stream.closed)
+    await new Promise((resolve) => f.client.stream.once("close", resolve));
   assert.deepEqual(f.calls.closes, [false]);
   assertClean(f, s);
 });

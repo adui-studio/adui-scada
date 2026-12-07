@@ -42,6 +42,12 @@ void test("Sparkplug 相同字节数的伪造发行包必须因摘要不符拒�
 });
 
 void test("Sparkplug 双归档任一不合格均不能形成取证结果", () => {
-  assert.throws(() => verifySparkplugBrokerArtifacts(Buffer.alloc(0), Buffer.alloc(0)), /字节数无效/u);
-  assert.throws(() => verifySparkplugBrokerArtifacts(Buffer.alloc(99875335), Buffer.alloc(8705196)), /摘要不匹配/u);
+  assert.throws(
+    () => verifySparkplugBrokerArtifacts(Buffer.alloc(0), Buffer.alloc(0)),
+    /字节数无效/u,
+  );
+  assert.throws(
+    () => verifySparkplugBrokerArtifacts(Buffer.alloc(99875335), Buffer.alloc(8705196)),
+    /摘要不匹配/u,
+  );
 });

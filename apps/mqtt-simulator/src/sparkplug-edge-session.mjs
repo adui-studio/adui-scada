@@ -7,7 +7,8 @@ const ROOT = "spBv1.0/ADuiLab";
 const WILL_TOPIC = `${ROOT}/NDEATH/Node`;
 const TIMEOUT_MS = 3000;
 // 独立固定 Protobuf 金样：节点 bdSeq=7、液位 21 和 22、序号 0/1/2。
-const BIRTH = "0880d095ffbc3112140a05626453657110011880d095ffbc312008580712230a144e6f646520436f6e74726f6c2f5265626972746810021880d095ffbc31200b70001800";
+const BIRTH =
+  "0880d095ffbc3112140a05626453657110011880d095ffbc312008580712230a144e6f646520436f6e74726f6c2f5265626972746810021880d095ffbc31200b70001800";
 const DEVICE = "0881d095ffbc3112170a054c6576656c10031881d095ffbc312009650000a8411801";
 const DATA = "0882d095ffbc31120e10031882d095ffbc31650000b0411802";
 const DEATH = "120b0a05626453657120085807";
@@ -123,10 +124,11 @@ export async function runSparkplugEdgeSession(password, mode, signal, observe, c
     if (ack?.reasonCode !== 0 || ack.sessionPresent !== false || connects !== 1) {
       throw new Error("Sparkplug 实验连接确认无效");
     }
-    const publish = (topic, hex) => bounded(() => {
-      if (!client.connected || connects !== 1) throw new Error("Sparkplug 实验连接已失效");
-      return client.publishAsync(topic, Buffer.from(hex, "hex"), { qos: 0, retain: false });
-    }, lifetime.signal);
+    const publish = (topic, hex) =>
+      bounded(() => {
+        if (!client.connected || connects !== 1) throw new Error("Sparkplug 实验连接已失效");
+        return client.publishAsync(topic, Buffer.from(hex, "hex"), { qos: 0, retain: false });
+      }, lifetime.signal);
     stage = "出生";
     await publish(`${ROOT}/NBIRTH/Node`, BIRTH);
     await publish(`${ROOT}/DBIRTH/Node/Device`, DEVICE);
