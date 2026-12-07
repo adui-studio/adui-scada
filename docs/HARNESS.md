@@ -6776,3 +6776,11 @@ Write-Host "A9-07c2 增量复验退出码：$LASTEXITCODE"
 ```
 
 预期 22/22、Vite+ 零警告/错误、Markdown 110，实际候选发射并审核返回 GATEWAY_TRUST_CONTRACT_EMITTED、databaseAccessed=false、databaseWriteAdmitted=false。通过后提供该次报告所指目录中 baseline/contract.json、candidate/contract.json 和 review.json，独立审查原生键列、索引、外键及 CHECK 表达式，不提交本地生成物、不附带 .env 或任何凭据。若仍在 CANDIDATE_REVIEW 失败，保留该次两份实际 contract.json 及固定诊断报告供核对，不删除现场、不盲目放宽门禁。未经另行批准不执行 DDL、DML、角色授权或存储标记写入。
+
+## 2026-12-07 · A9-07c2 实际发射通过，语义审查取证及 c3a 文档准备
+
+维护者已完成 22/22、零警告、110 份文档与候选实际发射，退出 0；46b62b9a 格式提交已核对。无需再运行已通过的 Node、Vite+、Core、正式契约或候选发射。仅同步本批文档并执行 git pull --ff-only、pnpm run docs:check、git diff --check，预期仍为 110 份，退出 0。
+
+语义审查使用已完成的同一次发射目录 .artifacts/gateway-trust-contract-1KsPwn，只收集 baseline/contract.json、candidate/contract.json、review.json 三个文件（必要时追加同目录两份 contract.d.ts）。确认报告为 GATEWAY_TRUST_CONTRACT_EMITTED、两指纹分别为 9ab29293ba3d8ce61b05d057a1bfe85acd0b730793971d16dfaa199d4a514436 和 2d92a256136a7a5eba77d08a936fe85e66c1d1632d43bbb759f00b5ddf3d41de，且 databaseAccessed=false、databaseWriteAdmitted=false。可将三文件打包供维护者与 Agent 直接审核，不提交生成物，不收集 .env、连接串、证书、秘密文件或其他目录。若原目录缺失，才显式重新离线发射并使用新报告对应的完整同轮文件，不混合不同轮次。
+
+仅日志通过不等于原生语义审核关闭；审查原文依据 [ADR-0080](adr/0080-gateway-trust-postgresql-transaction.md) 第十节，发现漂移保持拒绝，按实际语义修正而非改写指纹。A9-07c3a 本批仅文档准备，不提供 Docker 创建、真实建表、迁移、签名或角色写入命令。

@@ -4198,3 +4198,7 @@ A9-07c2 候选独立于既有十二表 Contract：十表、88 字段、46 CHECK�
 ## 2026-12-07 · A9-07c2 第二次复验定位 E-231
 
 维护者 e58187bb 正式 Node 19/19、Vite+ 741/556 零警告错误、中文 591、Markdown 110、共享配置 11 与 Git 差异检查通过；候选已发射，CANDIDATE_REVIEW 失败、原因码 null、退出 1。固定上游 RC25 源码证实零 CHECK 时省略 checks；唯一零 CHECK 候选表 scada_gateway_ownership 暴露旧审核器 undefined.length 缺陷。旧 Blob 在该形态夹具实际复现 TypeError，新修正仅兼容已证实的可选字段，强化实际 CHECK 名称和必需数组形状审核。局部 JS 适配断言 22/22，非正式 Node/Vite+/Prisma，未直接读取维护者发射 JSON。E-230 Lint 与诊断子项通过，E-231 与 A9-07c2 整体待正式复验和实际生成物语义审查；不改 PSL、权限、数据库或正式 Runtime，PR #272 保持 Draft、Assignee adui-dev。详见 [错误复盘](AI_MISTAKES.md)。
+
+## 2026-12-07 · A9-07c2 正式离线发射通过与 c3a 隔离准入准备
+
+维护者 Windows 22/22（106.1688ms）、Vite+ 741/556 零警告错误、共享配置 11、中文 591、Markdown 110、Git 差异检查及增量退出 0。真实固定原生候选发射通过，基准指纹不变，候选指纹 2d92a256136a7a5eba77d08a936fe85e66c1d1632d43bbb759f00b5ddf3d41de，十表及审核清单通过、无数据库访问或写入；46b62b9aec29eaf1b66a5ea55b9179f5d48ec540 三文件纯格式提交已核实。E-230/E-231 正式关闭。nativeSemanticReviewRequired=true，等待同次两份 contract.json 与 review.json 原文，c2 整体语义审核未关闭。先按 [ADR-0080](adr/0080-gateway-trust-postgresql-transaction.md) 准备 c3a 独立隔离 Lab 设计，原正式 PostgreSQL、Keycloak、存储标记、依赖及运行时均不动；真实 DDL/ACL 仍另行批准。PR #272 保持 Draft、Assignee adui-dev。

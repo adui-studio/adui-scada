@@ -131,3 +131,7 @@ A9-07a 设计及 Windows 文档增量验收已完成。A9-07b 已有离线候选
 ## 2026-12-07 · A9-07b 正式验收关闭与 A9-07c1 持久化事务设计
 
 A9-07b Windows 57/57、零警告错误、109 份文档及退出码 0 已通过。进入 A9-07c，依 [ADR-0080](adr/0080-gateway-trust-postgresql-transaction.md) 拆分 c1 持久事务设计、c2 离线模型和权限预览、c3 独立批准后的隔离 PostgreSQL 对象与 ACL、c4 权威事务仓储、c5 并发/重启/未知提交专项。c1 仅文档候选，不实施 DDL/DML；A9-07d/e/f 保持独立，S7、EtherNet/IP 扩展不抢在可信上行之前。
+
+## 2026-12-07 · A9-07c2 离线发射验收通过
+
+Windows 正式 22/22、零警告、110 份文档，独立候选原生发射 GATEWAY_TRUST_CONTRACT_EMITTED、增量退出 0；E-230/E-231 关闭，原十二表指纹不变、候选指纹 2d92a256136a7a5eba77d08a936fe85e66c1d1632d43bbb759f00b5ddf3d41de。nativeSemanticReviewRequired=true，等待同次实际 JSON 完成原生语义审核，c2 整体未关闭。先按 [ADR-0080](adr/0080-gateway-trust-postgresql-transaction.md) 第十节准备 c3a 隔离 Lab 方案，之后 c3b 只读计划、c3c 真实回滚演练、c3d Lab 持久化分别受控；不改变原业务库、生产准入、设备权限和正式运行时。
