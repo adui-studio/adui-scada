@@ -6751,3 +6751,28 @@ Write-Host "A9-07c2 增量复验退出码：$LASTEXITCODE"
 ```
 
 要求 Vite+ 零警告错误，正式专项 19/19，Markdown 110 份，候选发射 GATEWAY_TRUST_CONTRACT_EMITTED、databaseAccessed=false、databaseWriteAdmitted=false；成功后还须核对真实候选原生约束语义。若仍失败，报告 GATEWAY_TRUST_CONTRACT_EMIT_FAILED 的 stage、reasonCode、systemCode、officialDiagnosticCodes；不复制原始第三方日志或凭据、不删除现场生成物、不自动重复初始化或迁移。E-230 和 c2 仍待实际通过。
+
+## 2026-12-07 · E-231 固定 RC25 可选 CHECK 字段复验
+
+e58187bb 正式专项 19/19、Vite+ 零警告错误，但实际候选结构审核退出 1。已核对固定 RC25 上游零 CHECK 省略 checks 的行为；新夹具复现旧审核器 TypeError 并修正。仅修改离线审核器、专项测试及文档，不重复 Core 构建、正式 Prisma 生成或真实设备实验。
+
+若此前 vp check --fix 留下未提交格式修改，先执行 git status --short 和 git diff 核对，妥善保存本地修改后再快进；不得强制覆盖工作区。同步后：
+
+```powershell
+git pull --ff-only &&
+vp check --fix &&
+vp check &&
+pnpm run test:gateway:trust:contract &&
+pnpm run config:check &&
+pnpm run messages:check &&
+pnpm run docs:check &&
+git diff --check &&
+pnpm run db:prisma8:gateway:emit
+
+if ($LASTEXITCODE -ne 0) {
+    throw "E-231 可信采集原生契约审核复验失败"
+}
+Write-Host "A9-07c2 增量复验退出码：$LASTEXITCODE"
+```
+
+预期 22/22、Vite+ 零警告/错误、Markdown 110，实际候选发射并审核返回 GATEWAY_TRUST_CONTRACT_EMITTED、databaseAccessed=false、databaseWriteAdmitted=false。通过后提供该次报告所指目录中 baseline/contract.json、candidate/contract.json 和 review.json，独立审查原生键列、索引、外键及 CHECK 表达式，不提交本地生成物、不附带 .env 或任何凭据。若仍在 CANDIDATE_REVIEW 失败，保留该次两份实际 contract.json 及固定诊断报告供核对，不删除现场、不盲目放宽门禁。未经另行批准不执行 DDL、DML、角色授权或存储标记写入。

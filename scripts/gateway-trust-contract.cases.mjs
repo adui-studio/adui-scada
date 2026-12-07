@@ -43,7 +43,10 @@ function fixture() {
           primaryKey: { name: expected.primaryKey },
           indexes: expected.indexes.map((index) => ({ name: index })),
           foreignKeys: expected.foreignKeys.map((key) => ({ name: key })),
-          checks: expected.checks.map((check) => ({ name: check })),
+          // 固定 RC25 仅在 CHECK 非空时序列化该字段，零约束表保留真实省略形态。
+          ...(expected.checks.length > 0
+            ? { checks: expected.checks.map((check) => ({ name: check })) }
+            : {}),
         },
       ]),
     ),
@@ -294,4 +297,50 @@ void test("固定审核失败原因可定位但任意异常消息不回显", () 
   assert.equal(changed.reasonCode, "EXISTING_STORAGE_CHANGED");
   const unknown = gatewayTrustEmitFailure("SOURCE_REVIEW", new Error("任意外部错误"));
   assert.equal(unknown.reasonCode, null);
+});
+
+void test("固定 RC25 零 CHECK 表可省略字段且仍保留严格对象审核", () => {
+  const { baseline, candidate, tables } = fixture();
+  const ownership = tables.scada_gateway_ownership;
+  assert.equal(Object.hasOwn(ownership, "checks"), false);
+  assert.equal(reviewGatewayTrustStorage(baseline, candidate, inventory).nativeSemanticReviewRequired, true);
+  ownership.checks = [];
+  assert.equal(reviewGatewayTrustStorage(baseline, candidate, inventory).nativeSemanticReviewRequired, true);
+});
+
+void test("拒绝缺失必需 CHECK、畸形数组和同数量不同名称的约束", () => {
+  const missing = fixture();
+  delete missing.tables.scada_gateway_fence.checks;
+  assert.throws(
+    () => reviewGatewayTrustStorage(missing.baseline, missing.candidate, inventory),
+    /约束数量/u,
+  );
+  for (const invalid of [null, {}, "invalid", [null], [{ name: "unexpected" }]]) {
+    const { baseline, candidate, tables } = fixture();
+    tables.scada_gateway_ownership.checks = invalid;
+    assert.throws(() => reviewGatewayTrustStorage(baseline, candidate, inventory), /约束数量/u);
+  }
+  const renamed = fixture();
+  renamed.tables.scada_gateway_fence.checks[0].name = "unexpected";
+  assert.throws(
+    () => reviewGatewayTrustStorage(renamed.baseline, renamed.candidate, inventory),
+    /约束数量/u,
+  );
+});
+
+void test("零约束兼容不允许缺失必需索引、外键或主键结构", () => {
+  for (const mutate of [
+    (table) => { delete table.indexes; },
+    (table) => { delete table.foreignKeys; },
+    (table) => { delete table.primaryKey; },
+    (table) => { table.columns = null; },
+    (table) => { table.indexes = [null]; },
+  ]) {
+    const { baseline, candidate, tables } = fixture();
+    mutate(tables.scada_gateway_ownership);
+    assert.throws(
+      () => reviewGatewayTrustStorage(baseline, candidate, inventory),
+      /约束数量/u,
+    );
+  }
 });

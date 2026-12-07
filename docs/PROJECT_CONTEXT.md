@@ -4194,3 +4194,7 @@ A9-07c2 候选独立于既有十二表 Contract：十表、88 字段、46 CHECK�
 ## 2026-12-07 · A9-07c2 首次 Windows 增量验收失败
 
 维护者 15/15 正式 Node 专项、原正式 Prisma 8 发射、中文 591、Markdown 110 通过；Vite+ 556 个受检文件两条警告，候选独立发射退出 1。五文件格式提交 5ad02c1c228158840e8b426557524a152436e110 已推送。E-230 修正两条警告对应源码，新增固定阶段与脱敏原因/系统/官方诊断码，协作 JS 适配回归 19/19，非正式 Node/Vite+/Prisma。真实发射根因仍待 Windows 诊断确认，详见 [错误复盘](AI_MISTAKES.md) 与 [验收](VALIDATION.md)。原正式 PSL、角色、数据库及生产门禁不变，A9-07c2 未关闭，PR #272 保持 Draft、Assignee adui-dev。
+
+## 2026-12-07 · A9-07c2 第二次复验定位 E-231
+
+维护者 e58187bb 正式 Node 19/19、Vite+ 741/556 零警告错误、中文 591、Markdown 110、共享配置 11 与 Git 差异检查通过；候选已发射，CANDIDATE_REVIEW 失败、原因码 null、退出 1。固定上游 RC25 源码证实零 CHECK 时省略 checks；唯一零 CHECK 候选表 scada_gateway_ownership 暴露旧审核器 undefined.length 缺陷。旧 Blob 在该形态夹具实际复现 TypeError，新修正仅兼容已证实的可选字段，强化实际 CHECK 名称和必需数组形状审核。局部 JS 适配断言 22/22，非正式 Node/Vite+/Prisma，未直接读取维护者发射 JSON。E-230 Lint 与诊断子项通过，E-231 与 A9-07c2 整体待正式复验和实际生成物语义审查；不改 PSL、权限、数据库或正式 Runtime，PR #272 保持 Draft、Assignee adui-dev。详见 [错误复盘](AI_MISTAKES.md)。

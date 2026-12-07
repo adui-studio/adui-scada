@@ -178,6 +178,15 @@ export function gatewayTrustPermissionPreview(inventory) {
   };
 }
 
+/** 必须是数组且名称完整；不把缺失的必需对象清单当作空数组。 */
+function matchesNamedObjects(items, expected) {
+  return (
+    Array.isArray(items) &&
+    items.every((item) => typeof item?.name === "string") &&
+    isDeepStrictEqual(items.map((item) => item.name).sort(compareNames), expected)
+  );
+}
+
 /** 拒绝原表漂移、未知命名空间、额外对象与不完整的新增对象清单。 */
 export function reviewGatewayTrustStorage(baseline, candidate, inventory) {
   const original = baseline?.storage?.namespaces;
@@ -216,11 +225,20 @@ export function reviewGatewayTrustStorage(baseline, candidate, inventory) {
   for (const [name, expected] of Object.entries(inventory)) {
     const table = newTables[name];
     requireCondition(
-      isDeepStrictEqual(Object.keys(table.columns).sort(compareNames), expected.columns) &&
-        table.primaryKey.name === expected.primaryKey &&
-        isDeepStrictEqual(table.indexes.map((index) => index.name).sort(compareNames), expected.indexes) &&
-        isDeepStrictEqual(table.foreignKeys.map((key) => key.name).sort(compareNames), expected.foreignKeys) &&
-        table.checks.length === expected.checks.length,
+      typeof table === "object" && table !== null && !Array.isArray(table),
+      "可信采集新增表字段、主键、索引、外键或约束数量不一致",
+    );
+    // 固定 Prisma 8 RC25 仅在存在 CHECK 时序列化 checks；缺失只代表零个约束。
+    const checks = Object.hasOwn(table, "checks") ? table.checks : [];
+    requireCondition(
+      typeof table.columns === "object" &&
+        table.columns !== null &&
+        !Array.isArray(table.columns) &&
+        isDeepStrictEqual(Object.keys(table.columns).sort(compareNames), expected.columns) &&
+        table.primaryKey?.name === expected.primaryKey &&
+        matchesNamedObjects(table.indexes, expected.indexes) &&
+        matchesNamedObjects(table.foreignKeys, expected.foreignKeys) &&
+        matchesNamedObjects(checks, expected.checks),
       "可信采集新增表字段、主键、索引、外键或约束数量不一致",
     );
   }

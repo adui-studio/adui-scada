@@ -2138,3 +2138,11 @@
 - **已确认原因**：关系正则字符类内多余转义及数组默认排序触发上述两条规则；候选发射总 catch 丢弃错误阶段、受控错误原因及系统码。后者是诊断缺陷，不是已确认的原生发射根因。协作重新计算远端正式 PSL 与初始注释 SHA-256 均与原固定指纹一致，不能据此断言 Windows 文件系统、原生发射或生成物形状无异常。
 - **修正**：移除多余转义；统一显式确定性字符串比较器，保持原审核顺序。离线 CLI 按固定版本 Skill 已记录的全局 --json 标志获取结构化诊断，仅记录 20 个固定阶段、受控原因码、白名单系统码及去重官方诊断码；拒绝输出外部原始异常、路径、凭据、环境或子进程原文。复用已有原生 CLI 的 16MiB 输出上限与信号检查。不改变 PSL、SQL、正式存储指纹、真实角色或数据库权限，不将失败转为成功。
 - **验证与防复发**：从最终候选 Git Blob 原文运行 19/19 协作 JS 适配断言（15 项原有回归、4 项诊断专项），实际源阶段枚举 20/20 可识别；Node assert、深比较、克隆与文件读取为适配替身，未运行正式 Node/Vite+/Prisma。后续外部工具链入口必须区分命令、输入、文件生成、结构核验与报告阶段，失败输出固定脱敏证据；不得仅捕获所有异常返回一条通用文案。等待维护者正式零警告与实际候选发射日志，若失败按阶段和原因码排查，禁止盲目修改存储门禁。E-230 和 A9-07c2 未关闭。
+
+> **2026-12-07 · E-230 第二次正式复验**：维护者从 5ad02c1c 快进至 e58187bb，Vite+ 741 个格式文件、556 个受检文件零警告/Lint/类型错误，正式 Node 专项 19/19（92.6433ms，零失败、取消、跳过）、共享配置 11、中文 591、Markdown 110、Git 差异检查通过。两条 Lint 警告已正式消除，新增阶段诊断正常定位到 CANDIDATE_REVIEW；reasonCode/systemCode 为 null，官方诊断码为空，databaseAccessed=false、databaseWriteAdmitted=false，最终退出 1。基准与候选 CLI 发射、原文及声明哈希检查已经通过，真正失败发生在候选存储审核。E-230 的诊断改进及 Lint 子项通过；整批尚未关闭，后续根因见 E-231。
+
+### E-231 · 固定 Prisma 8 RC25 零 CHECK 表省略 checks，审核器直接读取 length（PR #272，待正式复验）
+
+- **根因证据**：核对上游固定 tag v8.0.0-rc.25（提交 e023771490d318a8586017871db80d4cc9f618d5）的 [StorageTable](https://github.com/prisma/orm/blob/e023771490d318a8586017871db80d4cc9f618d5/packages/2-sql-family/1-core/contract/src/ir/storage-table.ts)、[StorageTableSchema](https://github.com/prisma/orm/blob/e023771490d318a8586017871db80d4cc9f618d5/packages/2-sql-family/1-core/contract/src/ir/storage-entry-schemas.ts) 与序列化 CHECK 结构：checks 是可选属性，构造器仅在非空时设置；indexes、foreignKeys 为必需数组。原十二表均有 CHECK，新增 scada_gateway_ownership 的审核清单为零 CHECK。旧候选夹具错误地总是生成 checks: []，旧审核器直接 table.checks.length，未覆盖真实省略形态。按上游规则构造省略夹具，实际旧 Blob 运行复现 TypeError: Cannot read properties of undefined (reading 'length')，脱敏原因码为 null，与维护者阶段证据一致。未直接读取维护者该轮本地 JSON，正式根因闭环仍待复验。
+- **最小修正**：仅在 checks 自有属性缺失时按空数组比较，仍必须与固定审核清单一致；显式 null、非数组、空值成员、缺失必需约束或同数量不同名称均拒绝。主键、字段、索引、外键保留严格门禁；补充对象形状检查，必需索引及外键清单不可省略。未改变正式或候选 PSL、中文注释、原生指纹、依赖、权限、角色或发射命令。
+- **验证与防复发**：新夹具按 RC25 真实序列化规则省略空 CHECK，原十九项继续覆盖，新增三项共 22/22 协作 JS 适配断言通过；旧代码同一夹具复现 TypeError，新代码返回完整十表候选报告。使用候选 Git Blob 原文，Node assert、深比较、克隆及文件读取为适配替身，非正式 Node/Vite+/Prisma 发射。以后核对固定版本 IR/序列化源码而非假定必选属性；仅按已证实的语义兼容可选字段，保留缺失必需对象的反例。Windows 22 项、零警告及候选原生审核仍待正式复验，完整生成物语义审查仍未完成。不得进入真实数据库操作。

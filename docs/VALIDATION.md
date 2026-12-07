@@ -6880,3 +6880,9 @@ A9-07c1 仅文档及新增 [ADR-0080](adr/0080-gateway-trust-postgresql-transact
 维护者 Windows 从 2b5be452 快进至 9af6d352：Core 构建、正式原生发射 FRESH_RUNTIME_CONTRACT_EMITTED（databaseAccessed=false，原存储指纹及 12 表/85 字段/36 CHECK/20 非主键索引/13 外键/119 注释不变）、正式 Node 专项 15/15（94.024ms，零失败/取消/跳过）、共享配置 11、中文 591、Markdown 110、Git 差异检查通过。Vite+ 741 格式文件通过，556 个受检文件零错误但两条警告，独立候选发射只有通用失败文案，退出 1；整体验收未通过。五文件格式提交 5ad02c1c228158840e8b426557524a152436e110 已推送并核实远端。
 
 E-230 修正多余正则转义、显式确定性排序与脱敏阶段诊断；官方固定 CLI 增加其已文档化的全局 --json 标志，保持原有离线约束，返回 GATEWAY_TRUST_CONTRACT_EMIT_FAILED 及固定 stage、reasonCode、systemCode、officialDiagnosticCodes，不回显原始异常。实际协作 JS 适配断言 19/19、发射源码静态阶段覆盖 20/20；未执行正式 Node/Vite+/Prisma。已重新计算远端正式 PSL 和初始 SQL 源指纹与现有固定值一致，未取得 Windows 原生失败阶段，发射根因尚未确认。按 [HARNESS](HARNESS.md) 增量复验，要求零警告、19/19 与实际候选发射；若失败保留脱敏报告并停止。A9-07c2 与 E-230 保持待验收；不进入真实 DDL。
+
+## 2026-12-07 · A9-07c2 第二次 Windows 复验与 E-231 修正候选
+
+维护者从 5ad02c1c 快进至 e58187bb 后，Vite+ 741 个格式文件与 556 个受检文件零警告错误、正式 Node 专项 19/19（92.6433ms，零失败/取消/跳过）、共享配置 11、中文 591、Markdown 110 与 Git 差异检查均通过。独立候选报告 stage=CANDIDATE_REVIEW、reasonCode=null、systemCode=null、officialDiagnosticCodes=[]、databaseAccessed=false、databaseWriteAdmitted=false，退出 1。按实际脚本顺序，基准与候选固定 CLI 发射、源复核及声明哈希检查已完成，基准严格审核通过；失败发生在自有候选审核。E-230 两条警告和阶段诊断子项已通过，A9-07c2 整体未关闭。未见维护者提供本轮格式化提交或推送日志；核对远端 HEAD 仍为 e58187bb。
+
+E-231 核对 Prisma ORM 固定 RC25 上游提交 e023771490d318a8586017871db80d4cc9f618d5：StorageTable 构造器不写零 CHECK 的 checks 属性，StorageTableSchema 声明其可选。新增 scada_gateway_ownership 无 CHECK，旧夹具强制空数组，旧审核器读取 undefined.length；按上游省略规则构造夹具，旧 Blob 实际复现 TypeError 与 null 原因码。修正仅接受固定清单期望零约束时的 checks 缺失或空数组，拒绝非数组、缺失必需 CHECK、名称漂移及缺失必需字段/主键/索引/外键。新候选 Blob 局部 JS 适配断言 22/22，旧故障同夹具对照复现、新审核返回十表；Node 断言、深比较、克隆及读取采用适配替身，不冒称正式工具链。尚未直接读取维护者实际发射 JSON；Windows 22/22、Vite+ 零警告及 GATEWAY_TRUST_CONTRACT_EMITTED 待复验。原正式契约、候选 PSL、注释、角色、依赖及数据库均未修改。候选通过后需提供同次 baseline/candidate contract.json 及 review.json，以审查原生主键列、索引唯一性、复合外键作用域和 CHECK 表达式；详见 [HARNESS](HARNESS.md)。真实 DDL 仍独立审批。
