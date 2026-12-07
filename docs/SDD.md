@@ -1927,3 +1927,7 @@ SparkplugLabFrameGate 顺序 NEW→NODE→DEVICE，错误或匹配死亡进入�
 共享接收驱动可装配内部固定报文门禁，默认 JSON 遥测门禁不变；Sparkplug 使用既有 Protobuf 门禁与原始 Buffer，复用 4 样本队列、2000ms 缓存期限、3000ms 操作期限和关闭生命周期。匹配死亡清空尚未消费的 GOOD 缓存，仅交付一次 BAD/null；未建立设备即匹配死亡则拒绝采集，终态不能由后续出生或增量恢复。旧 bdSeq 死亡不推进数据水位；异常/断线/过期使队列失效。已交付的正常样本不能追溯撤回，平台 STALE/报警端到端投影仍需独立验收。新增 sparkplug-broker-local-v1 模板，现有 12 协议目标共 16 固定实验模板，沿用相同规范 Tag，不表示可同时装配两个拥有相同 Tag 的来源；模板查询不连接网络或生成凭据。
 
 仅 broker-local 固定 MQTT 5 装配，五主题全部授权后就绪，凭据与模板分离；真实 SDK/TCP 与安全 Broker 仍分别验收。详见 [ADR-0077](adr/0077-multiprotocol-gateway-adapter-architecture.md)。
+
+## A9-14b2 · 固定 Edge 发布与发行包核验候选
+
+新增固定本机 MQTT 5 Edge 发布端，使用独立固定 Protobuf 金样的 NBIRTH/DBIRTH/DDATA、匹配 NDEATH Will 及两次可信观察屏障；各操作限 3000ms，取消或异常停止发布，正常/Will 模式分别请求 SDK 非强制/强制关闭，必须确认 SDK 及实际 Socket 结束。固定 bdSeq=7 只用于独立清洁实验，未证明跨会话防重放。归档审核仅对固定角色、长度及 SHA-256 的 Buffer 校验，双包符合也不授予启动权限。真实 SDK/Broker、镜像及扩展安全、ACL/Will、Docker 装配未验收，无公开运行入口。

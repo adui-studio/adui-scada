@@ -2718,3 +2718,13 @@ A9-06b1 已由维护者 Windows 复验关闭：模拟帧 4/4、发布生命周�
 - [sparkplug-mqtt-lab.cases.mjs](../apps/gateway/test/sparkplug-mqtt-lab.cases.mjs)：九项局部实测及两项实际 SDK/TCP 正式候选，纳入 test:gateway；test:gateway:sparkplug:mqtt 定向入口。
 
 Registry 与设备模板新增独立固定 broker-local，原 offline、三协议 Docker、Core/双端及生产门禁不变。
+
+## A9-14b2 · 固定 Edge 发布与发行包核验候选
+
+- [sparkplug-edge-session.mjs](../apps/mqtt-simulator/src/sparkplug-edge-session.mjs)：固定发布配置、Protobuf 金样、Will、观察屏障与双重关闭确认。
+- [sparkplug-edge.mjs](../apps/mqtt-simulator/src/sparkplug-edge.mjs)：已有 MQTT.js 内部装配，无公开 CLI。
+- [sparkplug-edge-session.cases.mjs](../apps/mqtt-simulator/test/sparkplug-edge-session.cases.mjs)：10 项 SDK 替身和 Socket 生命周期回归。
+- [sparkplug-broker-artifacts.mjs](../scripts/sparkplug-broker-artifacts.mjs)：固定发行包角色、长度与摘要核验，不负责文件读取或启动。
+- [sparkplug-broker-artifacts.cases.mjs](../scripts/sparkplug-broker-artifacts.cases.mjs)：4 项元数据和负向归档测试。
+
+两个测试入口纳入 ready；原 Gateway、Core、双端、Docker 和数据库均未修改。

@@ -7000,3 +7000,11 @@ Windows 集中增量：`pnpm run test:gateway && pnpm run test:mqtt:receive && p
 维护者 Windows 在 PR #279 完成 Gateway 第一组 263/265（2 个既有平台专项跳过）、扩展专项 17/17，累计 280/282、0 失败/取消；新增 Sparkplug MQTT 专项 11/11（含两项真实 MQTT.js/TCP），原 MQTT 接收 12/12、订阅 7/7，Gateway TypeScript、共享配置 11 个消费端、中文文案 622 文件、Vite+ 772 个格式文件/587 个受检文件零警告/Lint/类型错误、110 份 Markdown 和 Git 差异检查通过。维护者格式提交 f4f323808e34888fbaa260866a05e9c0a996580b 七文件排版差异经审查未发现逻辑或断言变化；明确授权后 PR #279 Squash 合入 main d860b665b4794f0e8561458ce7d49778f3b14210，文件树 556a350c4a88847362b2d6a7815d48b8a5ae7b14 与验收 HEAD 完全一致。A9-14a 固定回环接收实验关闭，不代表实际第三方 Broker、Will、ACL、Edge Node 或生产采集通过。
 
 A9-14b1 仅文档。GitHub 官方 Release API 返回 CE 2026.5、RBAC 4.6.20 两个正式发行的 zip 名称、字节长度、SHA-256 元数据与 UTC 发布时间；固定源码中的 Apache-2.0 LICENSE、构建配置及 SDK 4.52.0/4.4.0 已核对。具体证据、权限矩阵及 SP-B01～08 见 [ADR-0081](adr/0081-sparkplug-independent-broker-lab.md)。未下载归档、未执行 Java、Docker、SBOM、安全扫描、真实 ACL/Will 或任何正式工具链；文档增量等待维护者执行 pnpm run docs:check、vp check 和 git diff --check。无运行代码变更，不重复 A9-14a 已验收 Gateway 回归；生产准入与旧镜像风险边界不变。
+
+## 2026-12-07 · A9-14b1 验收关闭与 A9-14b2 发布及归档门禁候选
+
+维护者 Windows 在 PR #280 实际完成 Vite+ 773 个格式文件/587 个受检文件零警告、Lint 与类型错误、111 份 Markdown 及 Git 差异检查。远端 80e06341 仅 ADR-0081 三个表格排版调整；经明确授权 Squash 合入 main 897e553a，文件树 7ea44adbc173f85ee630ccb67b467086de2531d8 与验收提交完全一致。A9-14b1 文档与选型阶段关闭，ADR 保持 Proposed。
+
+协作 Linux Node.js 22.16.0 实际运行两个新增 Node 原生测试文件：14/14、0 失败/取消/跳过（3089.221642ms），其中 Edge 10 项、归档 4 项；五份 MJS 语法检查通过，本地源码与远端候选 Git Blob 完全一致。原中文检查器在隔离五份候选源码与空配置占位目录实测通过（11 文件含占位），并非全仓中文检查。已核对 MQTT.js v5.17.0 client.ts 的 manualConnect、publishAsync、endAsync 与强制销毁路径。SDK 替身使用真实未联网 Socket 清理；未安装固定 SDK、pnpm/Vite+，未执行真实 Broker、实际发行 ZIP 正向摘要、Docker 或完整工具链。归档负向测试使用实际 SHA-256 运算，拒绝同尺寸伪造数据。固定 JRE/OCI 安全、RBAC、broker-docker、实际独立 internal 网络及 SP-B01～08 均待开发验收，无公开运行命令，旧 Mosquitto 风险接受及生产准入不变。
+
+Windows 集中增量：`pnpm run test:sparkplug:edge && pnpm run test:sparkplug:broker:artifacts && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`。预计 Edge 10/10、归档 4/4；以实际日志为准。不重复既有 Gateway 或 Docker 回归。

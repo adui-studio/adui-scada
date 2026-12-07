@@ -6878,3 +6878,7 @@ Windows 集中增量：`pnpm run test:gateway && pnpm run typecheck:gateway && p
 Windows 集中增量：`pnpm run test:gateway && pnpm run test:mqtt:receive && pnpm run test:mqtt:subscription && pnpm run typecheck:gateway && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`。新增 11 项归入既有 Gateway 第一组（原 254 项 +11），第二组扩展实验 17 项保持串行；预计 282 项（280 通过、2 个既有平台跳过、0 失败），实际日志为准。另两项既有 MQTT 受影响测试入口预计 12/12 与 7/7，必须实际运行。仅定向排查使用 `pnpm run test:gateway:sparkplug:mqtt`，无需重复执行已有扩展实验或旧 Docker 专项，也无需重装依赖或数据库迁移。固定 TCP 18884 占用时停止并报告，不结束其他进程。
 
 两项实际 SDK 回归使用测试进程自建固定回环 TCP 对端，无需启动 Mosquitto 或 Docker，不会打开现场地址。九项局部测试中的 SDK 接口替身不代表实际线上授权。独立 Broker 与厂商设备专项另行评审。
+
+## A9-14b2 · 固定 Edge 发布与发行包核验候选
+
+Windows 集中增量：`pnpm run test:sparkplug:edge && pnpm run test:sparkplug:broker:artifacts && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`。两个新增无网络测试入口均纳入 ready 并同步共享配置，预期 10/10 与 4/4；不重复已验收 Gateway 或 Docker 专项。归档负向测试不下载发行包。真实 Broker 许可及实际镜像、发行包正向摘要和网络专项仍独立待验收。

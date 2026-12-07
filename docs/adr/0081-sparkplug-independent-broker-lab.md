@@ -65,3 +65,11 @@ SP-B03/04 的负向发布与订阅仅使用隔离实验探针，不提供公开�
 A9-14b1 仅选型、发行元数据与源码评审、权限和验收设计。本次不下载、安装、启动、扫描或生成真实凭据。A9-14b2 集中实现并验证独立固定 Edge Node 发布端、固定归档/镜像与扩展取证门禁、受控 Broker/网络装配及相关负向回归；A9-14b3 在取得明确启动授权、实际镜像安全证据及本机隔离前提后，一次集中运行 SP-B01～08。实际证据不足时保留候选，不将旧镜像风险接受迁移到新候选，不重复旧 A9-06 已通过专项。若候选不兼容，另评审固定版本，不自动回退至旧风险镜像。
 
 当前保持 startupAdmitted=false、brokerStarted=false、artifactBytesVerified=false、imageSecurityVerified=false、interopVerified=false。无生产监听、真实设备、工业写入、数据库变更、共享 Schema 或 Vue/React 接口变化；A9-07 继续独立推进。
+
+## 5. A9-14b1 验收关闭与 A9-14b2 首批候选（2026-12-07）
+
+PR #280 已通过维护者 Windows Vite+、111 份 Markdown 及差异检查，经明确授权合入 main 897e553a；文件树与验收提交 80e06341 完全一致。本 ADR 保持 Proposed。
+
+新增固定本机 MQTT 5 Edge 发布端，使用独立固定 Protobuf 金样的 NBIRTH/DBIRTH/DDATA、匹配 NDEATH Will 及两次可信观察屏障；各操作限 3000ms，取消或异常停止发布，正常/Will 模式分别请求 SDK 非强制/强制关闭，必须确认 SDK 及实际 Socket 结束。固定 bdSeq=7 只用于独立清洁实验，未证明跨会话防重放。归档审核仅对固定角色、长度及 SHA-256 的 Buffer 校验，双包符合也不授予启动权限。真实 SDK/Broker、镜像及扩展安全、ACL/Will、Docker 装配未验收，无公开运行入口。
+
+协作 Node.js 22.16.0 局部 14/14（Edge 10、归档 4），零失败/取消/跳过；五份源码语法检查及 Git Blob 一致性核对通过。固定发行 ZIP 尚未下载，未实际执行 SDK 或 Broker。SP-B01～08 均未关闭；下一批集中完成真实归档读取、镜像/扩展安全取证、受控网络及权限装配。
