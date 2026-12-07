@@ -1,5 +1,11 @@
 import { Buffer } from "node:buffer";
-import { createCipheriv, createDecipheriv, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import {
+  createCipheriv,
+  createDecipheriv,
+  createHmac,
+  randomBytes,
+  timingSafeEqual,
+} from "node:crypto";
 
 const ENGINE_ID = Buffer.from("80007ed90541447569", "hex");
 const USER = Buffer.from("adui-offline");
@@ -56,7 +62,12 @@ function iv(privacy: Buffer): Buffer {
 /** 构造认证字段为零的规范固定消息，并准确计算认证字段的字节偏移。 */
 function envelope(id: number, response: boolean, privacy: Buffer, encrypted: Buffer) {
   const version = integer(3);
-  const header = sequence(integer(id), integer(1024), octets(Buffer.from([response ? 3 : 7])), integer(3));
+  const header = sequence(
+    integer(id),
+    integer(1024),
+    octets(Buffer.from([response ? 3 : 7])),
+    integer(3),
+  );
   const prefix = Buffer.concat([octets(ENGINE_ID), integer(1), integer(10), octets(USER)]);
   const auth = octets(Buffer.alloc(24));
   const securityBody = Buffer.concat([prefix, auth, octets(privacy)]);
@@ -65,9 +76,17 @@ function envelope(id: number, response: boolean, privacy: Buffer, encrypted: Buf
   const body = Buffer.concat([version, header, security, octets(encrypted)]);
   const packet = tlv(0x30, body);
   const authOffset =
-    packet.length - body.length + version.length + header.length +
-    security.length - securitySequence.length + securitySequence.length - securityBody.length +
-    prefix.length + auth.length - 24;
+    packet.length -
+    body.length +
+    version.length +
+    header.length +
+    security.length -
+    securitySequence.length +
+    securitySequence.length -
+    securityBody.length +
+    prefix.length +
+    auth.length -
+    24;
   return { packet, authOffset };
 }
 
@@ -76,11 +95,7 @@ function envelope(id: number, response: boolean, privacy: Buffer, encrypted: Buf
  * 仅供仓库内部模拟器与测试使用，不能配置网络、OID 或真实设备凭据。
  * 可注入公开测试向量；常规离线实例使用独立随机局部密钥，关闭时清除内部副本。
  */
-export function createSnmpV3LabWire(
-  authKey?: Buffer,
-  privacyKey?: Buffer,
-  saltSeed?: Buffer,
-) {
+export function createSnmpV3LabWire(authKey?: Buffer, privacyKey?: Buffer, saltSeed?: Buffer) {
   if (
     ((authKey === undefined || privacyKey === undefined || saltSeed === undefined) &&
       (authKey !== undefined || privacyKey !== undefined || saltSeed !== undefined)) ||

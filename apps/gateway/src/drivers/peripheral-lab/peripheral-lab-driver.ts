@@ -1,4 +1,8 @@
-import { createRtuLabRequest, readRtuLabResponse, respondRtuLabRequest } from "./modbus-rtu-wire.ts";
+import {
+  createRtuLabRequest,
+  readRtuLabResponse,
+  respondRtuLabRequest,
+} from "./modbus-rtu-wire.ts";
 import { createSnmpV3LabWire } from "./snmpv3-wire.ts";
 import type { GatewayAcquisitionSample } from "../../../../../packages/core/src/gateway-acquisition.ts";
 import type { ReadonlyGatewayDriver } from "../../readonly-driver.ts";

@@ -243,7 +243,10 @@ void test("Modbus RTU 与 SNMPv3 仅允许离线 profile 且拒绝外部配置",
     );
     const tags = createPeripheralLabCatalog(protocol).snapshot();
     assert.equal(tags.length, 1);
-    assert.equal(tags[0].tagId, protocol === "modbus-rtu" ? "lab.modbus-rtu.level" : "lab.snmpv3.uptime");
+    assert.equal(
+      tags[0].tagId,
+      protocol === "modbus-rtu" ? "lab.modbus-rtu.level" : "lab.snmpv3.uptime",
+    );
     assert.equal(tags[0].dataType, "number");
     assert.equal(tags[0].unit, protocol === "modbus-rtu" ? "%" : "s");
     await first.close();
@@ -303,7 +306,10 @@ void test("两种离线外围协议通过共享 Host 输出独立快照与增量
       },
     };
   });
-  const host = new GatewayAcquisitionHost(sources.map((source) => source.definition), 2);
+  const host = new GatewayAcquisitionHost(
+    sources.map((source) => source.definition),
+    2,
+  );
   const results = await host.run();
   assert.deepEqual(
     results.map(({ result }) => result),
@@ -316,13 +322,29 @@ void test("两种离线外围协议通过共享 Host 输出独立快照与增量
     })),
   );
   for (const source of sources) {
-    assert.deepEqual(source.records.map((batch) => batch.kind), ["snapshot", "delta"]);
-    assert.deepEqual(source.records.map((batch) => batch.batchSequence), [1, 2]);
-    assert.ok(source.records.every((batch) => batch.sessionId.startsWith(source.definition.sourceId + "-")));
+    assert.deepEqual(
+      source.records.map((batch) => batch.kind),
+      ["snapshot", "delta"],
+    );
+    assert.deepEqual(
+      source.records.map((batch) => batch.batchSequence),
+      [1, 2],
+    );
+    assert.ok(
+      source.records.every((batch) => batch.sessionId.startsWith(source.definition.sourceId + "-")),
+    );
     assert.ok(source.records.every((batch) => batch.samples.length === 1));
-    assert.ok(source.records.every((batch) => batch.samples[0].tagId === source.definition.mappedTagIds[0]));
+    assert.ok(
+      source.records.every((batch) => batch.samples[0].tagId === source.definition.mappedTagIds[0]),
+    );
   }
   assert.notEqual(sources[0].records[0].sessionId, sources[1].records[0].sessionId);
-  assert.deepEqual(sources[0].records.map((batch) => batch.samples[0].value), [21, 22]);
-  assert.deepEqual(sources[1].records.map((batch) => batch.samples[0].value), [101, 102]);
+  assert.deepEqual(
+    sources[0].records.map((batch) => batch.samples[0].value),
+    [21, 22],
+  );
+  assert.deepEqual(
+    sources[1].records.map((batch) => batch.samples[0].value),
+    [101, 102],
+  );
 });
