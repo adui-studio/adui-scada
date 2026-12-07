@@ -167,10 +167,7 @@ export function assertMultiprotocolAcquisitionConfirmation(args, platform = proc
 
 /** 独立故障入口只接受 Windows 及三个固定确认参数之一。 */
 export function assertMultiprotocolConnectionFaultConfirmation(args, platform = process.platform) {
-  requireEvidence(
-    platform === "win32" && args.length === 1,
-    "连接故障仅允许 Windows 本机显式确认",
-  );
+  requireEvidence(platform === "win32" && args.length === 1, "连接故障仅允许 Windows 本机显式确认");
   switch (args[0]) {
     case "--confirm-multiprotocol-fault-opcua":
       return "opcua";
@@ -837,7 +834,8 @@ function runMultiprotocolLabCheck(run, deps, mode, faultSource) {
             stage = "联合采集日志后资源复核";
             verifySnapshot(states);
             for (const role of ["mqtt-publisher", "modbus-simulator", "opcua-simulator"]) {
-              if (role === faultRole || (faultSource === "mqtt" && role === "mqtt-publisher")) continue;
+              if (role === faultRole || (faultSource === "mqtt" && role === "mqtt-publisher"))
+                continue;
               stage = "联合采集正常退出：" + role;
               const id = containers.get(role)[0];
               verifySnapshot(states);

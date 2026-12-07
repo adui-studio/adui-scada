@@ -104,4 +104,3 @@ export function createMultiprotocolFaultEvidenceRecords(id, code = "CONNECT_FAIL
   });
   return records;
 }
-

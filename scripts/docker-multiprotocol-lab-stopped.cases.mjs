@@ -562,7 +562,9 @@ function fixture(options = {}) {
         return success(
           action === "wait"
             ? options.exitMismatch || (target === gatewayContainerId && options.gatewayExitMismatch)
-              ? (value.State.ExitCode === 0 ? "1\n" : "0\n")
+              ? value.State.ExitCode === 0
+                ? "1\n"
+                : "0\n"
               : value.State.ExitCode.toString() + "\n"
             : "",
         );
@@ -571,9 +573,12 @@ function fixture(options = {}) {
         if (options.session && id === gatewayContainerId) {
           assert.equal(containers.get(id).State.Status, "exited");
           if (options.gatewayLogsFailed) return { status: 1, stdout: "测试秘密内容" };
-          const records = options.faultSource && !options.normalLog
-            ? createMultiprotocolFaultEvidenceRecords(options.faultLogSource ?? options.faultSource)
-            : createMultiprotocolEvidenceRecords();
+          const records =
+            options.faultSource && !options.normalLog
+              ? createMultiprotocolFaultEvidenceRecords(
+                  options.faultLogSource ?? options.faultSource,
+                )
+              : createMultiprotocolEvidenceRecords();
           if (options.invalidJoint) records.pop();
           return success((options.extraGatewayLog ?? "") + serializeMultiprotocolEvidence(records));
         }
@@ -1146,14 +1151,29 @@ void test("联合采集拒绝 Gateway TTY 合并日志通道且禁止旧镜像�
 void test("连接故障入口仅接受三个固定 Windows 显式确认", () => {
   for (const source of ["opcua", "modbus", "mqtt"]) {
     assert.equal(
-      assertMultiprotocolConnectionFaultConfirmation(["--confirm-multiprotocol-fault-" + source], "win32"),
+      assertMultiprotocolConnectionFaultConfirmation(
+        ["--confirm-multiprotocol-fault-" + source],
+        "win32",
+      ),
       source,
     );
   }
-  for (const args of [[], ["--confirm-multiprotocol-session"], ["--confirm-multiprotocol-fault-unknown"], ["--confirm-multiprotocol-fault-opcua", "extra"]]) {
+  for (const args of [
+    [],
+    ["--confirm-multiprotocol-session"],
+    ["--confirm-multiprotocol-fault-unknown"],
+    ["--confirm-multiprotocol-fault-opcua", "extra"],
+  ]) {
     assert.throws(() => assertMultiprotocolConnectionFaultConfirmation(args, "win32"), /显式确认/u);
   }
-  assert.throws(() => assertMultiprotocolConnectionFaultConfirmation(["--confirm-multiprotocol-fault-mqtt"], "linux"), /显式确认/u);
+  assert.throws(
+    () =>
+      assertMultiprotocolConnectionFaultConfirmation(
+        ["--confirm-multiprotocol-fault-mqtt"],
+        "linux",
+      ),
+    /显式确认/u,
+  );
   const f = fixture({ acl: true, session: true });
   assert.throws(() => runMultiprotocolConnectionFaultCheck(f.run, f.deps, "unknown"), /固定来源/u);
   assert.equal(f.calls.length, 0);
@@ -1188,7 +1208,12 @@ void test("连接故障逐个停止已就绪的固定角色，再启动 Gateway 
     assert.equal(result.probeRemoved, true);
     assert.equal(result.runningGatewayForwardingVerified, true);
     assert.equal(result.runningNetworkMembershipVerified, true);
-    assert.deepEqual(result.faultAction, { sourceId: source, role, action: "STOP_BEFORE_GATEWAY", exitCode: 0 });
+    assert.deepEqual(result.faultAction, {
+      sourceId: source,
+      role,
+      action: "STOP_BEFORE_GATEWAY",
+      exitCode: 0,
+    });
     assert.equal(result.faultEvidence.status, "FAILED");
     assert.equal(result.faultEvidence.faultSourceId, source);
     assert.equal(result.faultEvidence.readCount, 36);
@@ -1198,13 +1223,26 @@ void test("连接故障逐个停止已就绪的固定角色，再启动 Gateway 
     assert.equal(Object.hasOwn(result, "acquisitionEvidence"), false);
     const stopped = f.calls.findIndex((args) => args[1] === "stop" && args.at(-1) === id);
     const started = f.calls.findIndex((args) => args[1] === "start" && args[2] === id);
-    const gatewayStarted = f.calls.findIndex((args) => args[1] === "start" && args[2] === gatewayContainerId);
-    const probeRemoved = f.calls.findIndex((args) => args[1] === "rm" && args[2] === probeContainerId);
-    assert.ok(started >= 0 && probeRemoved >= 0 && stopped > started && stopped > probeRemoved && gatewayStarted > stopped);
+    const gatewayStarted = f.calls.findIndex(
+      (args) => args[1] === "start" && args[2] === gatewayContainerId,
+    );
+    const probeRemoved = f.calls.findIndex(
+      (args) => args[1] === "rm" && args[2] === probeContainerId,
+    );
+    assert.ok(
+      started >= 0 &&
+        probeRemoved >= 0 &&
+        stopped > started &&
+        stopped > probeRemoved &&
+        gatewayStarted > stopped,
+    );
     assert.equal(f.calls.filter((args) => args[1] === "stop" && args.at(-1) === id).length, 1);
     assert.equal(result.mqttPublisherStarted, source !== "mqtt");
     assert.equal(result.simulatorExitCodes.mqttPublisher, source === "mqtt" ? null : 0);
-    assert.equal(f.calls.some((args) => args[1] === "start" && args[2] === publisherContainerId), source !== "mqtt");
+    assert.equal(
+      f.calls.some((args) => args[1] === "start" && args[2] === publisherContainerId),
+      source !== "mqtt",
+    );
     assertReclaimed(f);
   }
 });
@@ -1217,7 +1255,10 @@ void test("连接故障拒绝 ACL 失败、故障角色异常退出和活动网�
     { simulatorNotReady: opcuaContainerId },
   ]) {
     const f = fixture({ acl: true, session: true, faultSource: "opcua", ...options });
-    assert.throws(() => runMultiprotocolConnectionFaultCheck(f.run, f.deps, "opcua"), /三协议连接故障/u);
+    assert.throws(
+      () => runMultiprotocolConnectionFaultCheck(f.run, f.deps, "opcua"),
+      /三协议连接故障/u,
+    );
     assert.ok(!f.calls.some((args) => args[1] === "start" && args[2] === gatewayContainerId));
     assertReclaimed(f);
   }
@@ -1233,7 +1274,10 @@ void test("连接故障拒绝 Gateway 成功或异常退出、正常日志及错
     { invalidJoint: true },
   ]) {
     const f = fixture({ acl: true, session: true, faultSource: "modbus", ...options });
-    assert.throws(() => runMultiprotocolConnectionFaultCheck(f.run, f.deps, "modbus"), /联合 Gateway 预期故障退出|联合采集日志复核/u);
+    assert.throws(
+      () => runMultiprotocolConnectionFaultCheck(f.run, f.deps, "modbus"),
+      /联合 Gateway 预期故障退出|联合采集日志复核/u,
+    );
     assertReclaimed(f);
   }
 });

@@ -470,9 +470,7 @@ void test("联合 Gateway 固定启动脚本独占证据通道并保持进程退
     ),
   );
   assert.ok(
-    launcher.endsWith(
-      'exec node apps/gateway/src/multiprotocol-lab-main.ts "$1" 3>&1 1>&2\n',
-    ),
+    launcher.endsWith('exec node apps/gateway/src/multiprotocol-lab-main.ts "$1" 3>&1 1>&2\n'),
   );
   assert.match(main, /write\(3, bytes, offset, bytes\.length - offset, null,/u);
   assert.doesNotMatch(main, /write\(1,/u);
