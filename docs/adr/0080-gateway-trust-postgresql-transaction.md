@@ -1,0 +1,215 @@
+# ADR-0080：可信采集 PostgreSQL 权威事务与持久化 fencing
+
+- 状态：Proposed
+- 日期：2026-12-07
+- 关联需求：FR-003、FR-004、FR-009、FR-010、FR-014、NFR-001、NFR-002、NFR-003、NFR-004、NFR-005、NFR-006
+- 关联：[ADR-0073](0073-prisma8-fresh-install.md)、[ADR-0075](0075-gateway-machine-identity-and-trusted-uplink.md)、[ADR-0077](0077-multiprotocol-gateway-adapter-architecture.md)、[ADR-0069](0069-release-pointer-atomic-publication-design.md)
+
+## 1. 事实与实施边界
+
+A9-07b 已由维护者 Windows 正式验收 57/57（Core 27、Server 30），增量退出码 0，格式化提交 82e334b9289abc5aad9e6e716d0a14ec6a496c56 已推送。现有 [离线策略](../../apps/server/src/gateway-trust/gateway-trust-policy.ts) 与 [Core 决策](../../packages/core/src/gateway-acquisition.ts) 不访问数据库或验证真实证书。
+
+当前 [原生 Contract](../../apps/server/prisma/contract.prisma) 有 12 张业务表，Windows 原生发射显示原存储指纹、85 字段、36 CHECK、20 非主键索引、13 外键、119 注释不变，databaseAccessed=false。工程联合主键为 tenantId/projectId，不可变版本已有 tenantId/projectId/revision/contentHash 唯一引用。[Prisma 8 事务边界](../../apps/server/src/database/prisma8-read-transaction.ts) 使用 ReadCommitted，在同一事务前后核对真实数据库、角色、集群、Schema、标记、读写模式及角色属性。[B4 固定例程](../../apps/server/src/database/prisma8-b4-routines.ts) 和 [角色计划](../plans/docker-native-role-bootstrap-plan.md) 保持原最小权限与发布拒绝。
+
+本 ADR 为 A9-07c1 设计提案，不创建 PSL、SQL、数据库对象、角色、凭据、例程、监听或运行入口。遵循 ADR-0073，不回放 Prisma 7 迁移、不重复初始化已验收原生库。后续离线增量契约实现和真实隔离数据库操作分别批准。仅面向单平台写入实例、自有模拟器和隔离实验，不宣称生产 HA。
+
+## 2. 候选权威数据模型
+
+以下名称是逻辑实体而非已确定物理表名；具体字段、索引、例程签名与 PSL 表达能力须按固定 Prisma 8 RC 和 PostgreSQL 19 实际发射复核。
+
+| 实体            | 主键或唯一约束                            | 职责                                                     |
+| --------------- | ----------------------------------------- | -------------------------------------------------------- |
+| 启动围栏        | 单一预置作用域键                          | 持久启动代次、启动身份及运行状态                         |
+| 机器登记        | gatewayId 全局唯一；certificateId 唯一    | 租户、登记状态、证书时间、安全代次、当前映射指针         |
+| 授权映射版本    | gatewayId/mappingVersion 唯一             | 绑定工程不可变版本和摘要；不覆盖历史版本                 |
+| 映射 Tag        | 映射版本/tagId 唯一                       | 固定授权成员及数据类型                                   |
+| 活动 Tag 所有权 | tenantId/projectId/tagId 唯一             | 仅当前 ACTIVE 登记拥有；引用精确映射 Tag                 |
+| 单次挑战        | challengeId 唯一                          | 绑定机器、证书、连接、登记/映射/启动代次；消费关联会话   |
+| 采集会话        | sessionId 全局唯一；connectionId 全局唯一 | 绑定完整作用域和代次；状态、建立时间、水位和末次接收时间 |
+| 批次成功回执    | sessionId/batchSequence 唯一              | 不可变语义摘要、作用域、接收时间及成功审计关联           |
+| 当前 Tag 投影   | tenantId/projectId/tagId 唯一             | 最近已提交样本、独立平台逐 Tag 序列及来源证据            |
+| 安全审计        | eventId 唯一                              | 只追加登记、映射、会话、撤销、拒绝分类及必要成功事件     |
+
+映射须复合引用现有工程和不可变版本（含 contentHash），锁内严格解析版本快照验证 Tag 存在和类型。实验固定批准的版本及摘要，编辑 head 或发布指针变化不自动授权，不与正式 Runtime 接线。关系作用域须通过复合外键或固定锁内例程证明，不以单列 ID 掩盖跨租户漂移，不把跨表不变量误当成普通 CHECK 可证明。
+
+活动所有权不含 mappingVersion；停用、撤销、映射替换及激活必须原子维护所有权与登记代次。ACTIVE 即使证书过期仍保留所有权，不允许其他来源自动抢占。REVOKED 不可恢复；新登记受控分配新身份。历史证书标识、会话、连接、挑战和映射版本不得通过删除再插入规避唯一性。保留策略和防重放墓碑另审，实验配额超限拒绝，不自动淘汰。
+
+建议沿用 BigInt 正安全整数域 1～9007199254740991，水位初始为 0；转换 number 前验证边界。登记代次沿用 A9-07b 末位安全失效；启动代次、映射版本、逐 Tag 序列耗尽拒绝，不回绕或重置。时间采用带时区字段及规范 UTC 毫秒语义，证书与挑战有效期左闭右开，接收时间由服务端生成。物理表、列、常用索引必须有中文元数据注释，PSL 模型、字段及关系均有中文文档注释。
+
+## 3. 权限与原生增量评审
+
+复用现有 Prisma 8 边界、参数化原生查询和固定例程模式，分离安装所有者、登记/授权管理、采集执行及未来只读消费职责。实际角色数量、签名及授权清单待评审；Gateway 不持数据库凭据，OIDC 与工程 ACL 不自动赋予机器登记权限。
+
+A9-07c2 先离线发射增量 Contract、声明、中文注释和权限预览，审查完整存储差异。不得直接调用现有首次空库安装执行器或放松严格标记检查；设计独立可验证的增量入口，证明仅批准的新增对象与必要关系，无原表重建、数据丢失、现有 ACL 漂移或旧迁移。真实 DDL 须另行批准隔离 PostgreSQL 19 Lab 及目标归属。
+
+如低权限角色不能直接获得行锁，不授予整表 UPDATE 绕过权限；评审固定窄例程、列权限、NOLOGIN 所有者、最小 EXECUTE、安全 search_path、PUBLIC 权限和角色成员关系。SECURITY DEFINER 安全性须逐例程证明，禁止动态 SQL、任意对象名、通用 SET ROLE 和新增正式发布 DML 权限。
+
+## 4. 固定事务锁顺序
+
+初期候选为所有可信权威变更共用一个预置持久围栏行的排他事务锁。该锁是启动、登记、映射、挑战、会话、批次、安全失效和对账的第一锁；不在 ReadCommitted 下用若干未锁定 SELECT 拼装不一致授权快照。
+
+固定顺序：围栏行 → 工程及版本（联合键排序）→ 登记（gatewayId 排序）→ 映射与所有权（复合键排序）→ 挑战/会话 → 回执 → Tag 投影（复合键排序）→ 追加审计。所有权威修改例程须同序，禁止绕过写入路径；复核既有工程事务不会反向申请围栏。无法获取锁或权威形状异常则拒绝；锁内不得等待设备、TLS、IdP、前端或慢消费者。
+
+锁内复用 A9-07b 四个纯决策函数；现有策略要求完整一致快照，不能随意截断以假定无重复所有者。Lab 仅有界数据，超限拒绝。粗粒度串行化牺牲并发，只用于隔离实验，后续按等价约束优化并另验容量。
+
+## 5. 启动 fencing 与会话签发
+
+候选采用独立专用连接持有固定会话级 advisory lock，禁止由连接池切换；该锁用于单实例准入，不能替代持久代次。持锁启动者锁定围栏，持久推进 startupGeneration、写入新启动身份并使旧活动会话失效后才允许接收。未知启动提交结果、锁或存储不可用时保持不可用。
+
+每次业务事务比较持久启动代次和启动身份。专用连接失效立即停止新任务并隔离在途会话，不在同一实例隐式重新抢占。若旧事务已先持围栏锁，其提交与新启动须按真实线性化顺序解释；新启动提交后旧启动身份必须拒绝，不声称断网瞬间撤销全部已入事务操作。多副本、自动接管及灾难恢复另审。
+
+挑战由未来可信连接边界提供身份后在锁内签发，绑定证书、连接、作用域及代次，不持锁等待客户端。消费时重新复核权威状态，原子消费挑战、推进登记代次、失效旧会话、签发新会话并追加审计；初始水位 0、WAITING_SNAPSHOT。A9-07c 只使用离线/隔离夹具，随机材料与实际 TTL、PKI、网络留待 A9-07d。
+
+## 6. 原子批次及有效质量
+
+事务外先检查字节预算、严格解码和重复键策略，解析冻结批次；A9-07c 使用已解析夹具，真实传输检查待 A9-07d。进入权威写事务后，锁内核对启动、登记、证书时间、映射、所有者、会话、平台接收时间及完整首快照/连续 delta。计算各 Tag 独立平台序列，验证类型及序列上限，不采用设备时间作为跨来源顺序，不因换源重置平台序列。
+
+成功事务须同时写入全部投影、水位、不可变回执和必要成功审计；条件更新行数异常、唯一冲突、审计失败或后置边界异常须整批回滚。事务 Promise 确认提交之后才返回成功。拒绝不推进成功水位或 freshness；需要重同步、撤销或时钟回退时按预期会话/代次 CAS 单独提交安全失效和失败审计，旧回调不得使新会话失效。
+
+投影原样本与对外有效质量分离：读取必须验证当前启动、登记、映射、所有者及会话一致，样本属于当前完整快照后的有效数据，并按平台时钟判定新鲜度。心跳不刷新时间；重启、撤销、失联时旧样本即使保存 GOOD 也不能对外作为 GOOD。未来跨事务事件需可靠投递及幂等消费评审，本阶段不接 Runtime、SSE、历史、报警或发布。
+
+## 7. 未知提交结果对账
+
+区分确认提交、确认回滚和结果未知。COMMIT 回执丢失、连接断开或超时不能一律视为回滚；立即隔离会话，不盲目重发、不推进水位、不刷新 freshness 或报告成功。
+
+成功回执由服务端计算严格规范化批次、完整权威身份、作用域和代次的 SHA-256 语义摘要，唯一键为 sessionId/batchSequence；不接受客户端自报摘要，审计不保存原始工业值或秘密，摘要不向无权主体公开。对账在同一权威主库确认前一事务结束并取得围栏锁后核对精确回执、摘要、成功审计关联和水位。匹配表示已提交；缺失仅在先前事务结果可判定时才说明未提交；矛盾或无法判定则继续隔离，不从当前投影值反推单批事实。
+
+无论确认已提交或未提交，未知结果后的旧会话不自动恢复；按预期会话/代次安全失效，以新连接、新挑战、完整快照恢复。已提交回执仅用于对账，不重放成功事件或覆盖新投影。会话签发未知同样通过挑战消费和会话记录核对，不复用挑战。有限等待、脱敏审计，不自动循环重试。
+
+## 8. 分批验收
+
+| 子阶段  | 候选交付                                 | 验收证据                                                    |
+| ------- | ---------------------------------------- | ----------------------------------------------------------- |
+| A9-07c1 | 本设计及需求追踪                         | 模型、锁序、权限与目标评审；文档增量通过                    |
+| A9-07c2 | 离线 PSL、约束、注释、增量计划与权限预览 | 固定原生发射和存储差异审阅；不访问数据库                    |
+| A9-07c3 | 隔离 PostgreSQL 19 对象和权限            | 另行批准真实 DDL；仅新增、严格验证、无原业务数据或 ACL 漂移 |
+| A9-07c4 | 权威事务仓储                             | 复用纯策略、参数化查询、真实原子提交与回滚                  |
+| A9-07c5 | 并发、重启及未知提交专项                 | 独立真实连接竞态、回滚对账、持久 fencing、资源回收          |
+
+验收至少覆盖跨租户/错工程/版本/Tag/类型、并发争用同 Tag（含不同 mappingVersion）、批次与撤销/换映射/换会话的两种提交顺序、挑战并发消费、历史 ID 与旧代次、首快照/增量、重复缺口、逐 Tag 序列上限、实际多行回滚（含审计及后置边界失败）、COMMIT 回执丢失的已提交/未提交两类故障、双实例竞争、重启旧回调、低权限真实角色及错库/错指纹/只读拒绝。真实专项不得用 Mock 替代，不把数据库行存在当成机器已认证。
+
+本提案不改存储指纹、数据库权限或任何运行装配。A9-07d/e/f 保持独立审批。Lab 保持 SIMULATION、machineIdentityAuthenticated=false，正式 Runtime UNAVAILABLE，发布及回滚固定拒绝；PR #272 保持 Draft，不合并、不开放设备写入。
+
+## 9. A9-07c2 离线候选实现
+
+维护者 Windows 在 8bfda2bc 上完成 110 份 Markdown、Git 差异检查与退出码 0；Vite+ 552 个受检文件零警告/Lint/类型错误，ADR 纯格式提交 2b5be452370588759271a9049b4dcfb8dfebcc5b 已推送。A9-07c1 文档门禁关闭，设计仍为 Proposed。维护者批准继续离线契约，不批准 DDL。
+
+采用独立 [PSL 增量片段](../../apps/server/prisma/gateway-trust.prisma)、[审核清单](../../apps/server/prisma/gateway-trust-inventory.json) 和 [中文注释](../../apps/server/prisma/gateway-trust-comments.sql)。新增十表、88 字段、46 CHECK、22 非主键索引、12 外键、130 注释（含十个主键索引），均为源码统计，不是官方发射结果。固定原生源和 119 条初始注释保持原指纹。候选组合 22 表，只在 Git 忽略的每次独立 .artifacts 工作目录使用固定 Prisma CLI RC35 / ORM RC25 发射 baseline、candidate 两套 JSON 和声明；环境白名单排除数据库连接、代理及 Node 注入，配置不接收连接，入口不接收额外参数。拒绝原表/原命名空间存储结构改变、额外对象、对象名称及数量漂移，并检查声明哈希；完整原生 JSON 留档，须独立审查实际主键列、唯一索引、外键引用及 CHECK 语义，不以名称和数量断言真实约束已验证。
+
+活动所有权与投影分别固定 tenantId/projectId/tagId 主键；证书、挑战、连接、会话及成功回执保留历史唯一性。挑战连接唯一，单连接仅一次挑战；会话绑定挑战完整身份，登记代次加一及消费状态必须在围栏内复核。当前映射指针不设循环物理外键，须在事务中确认实际映射、归属、状态与代次。回执引用审计事件/会话/批次，事件分类、完整作用域、审计与投影接收时刻、映射成员类型、完整首快照、历史不删除、撤销不可逆及投影有效质量均仍是固定事务和真实权限专项的必验不变量。原始标量采用有界版本化文本候选以保留负零，编码及解码尚未实现。
+
+权限报告只输出拟议四个 NOLOGIN 职责（新增对象所有者、登记管理、采集执行、有效投影消费）、固定新增对象清单及空授权数组，不生成可执行 GRANT/DDL。后续须独立评审例程所有者与对象所有者分离、列级权限、现有不可变工程版本引用与锁权限、PUBLIC/默认 ACL、真实角色成员与同库身份；当前既有角色、对象 ACL 及原生标记均不改变。
+
+离线入口为 `pnpm run db:prisma8:gateway:emit`，静态专项 `pnpm run test:gateway:trust:contract` 纳入 ready，候选实际发射不进入 ready。15 项候选断言使用原文并在协作 JS 环境适配 Node 断言、深比较与 JSON 克隆后局部通过，未实际运行固定 Node 24.18.0、pnpm、Vite+、官方 Prisma 发射、真实数据库或角色。Windows 正式门禁及完整原生语义差异审阅通过前，A9-07c2 待验收；A9-07c3 仍须另行明确批准，不提供实际建表或迁移入口。
+
+## 10. 正式发射通过后的语义审查与 A9-07c3a 隔离准入方案（2026-12-07）
+
+维护者 Windows 在 cd2ab85a 正式通过 22/22、Vite+ 741/556 零警告错误、文档 110、实际固定原生候选发射及退出码 0，三文件纯格式提交 46b62b9aec29eaf1b66a5ea55b9179f5d48ec540 已核对。E-230/E-231 关闭。基准指纹保持 9ab29293ba3d8ce61b05d057a1bfe85acd0b730793971d16dfaa199d4a514436，候选指纹为 2d92a256136a7a5eba77d08a936fe85e66c1d1632d43bbb759f00b5ddf3d41de。该指纹是本次发射证据，不自动成为正式 Provider 或数据库 marker 的允许值。报告 nativeSemanticReviewRequired=true；实际 JSON 尚未取得，c2 仅关闭发射与结构门禁。
+
+### 10.1 实际原生生成物语义评审
+
+核对同次 baseline/contract.json、candidate/contract.json、review.json，必要时核对两份声明；不得从源码统计或测试替身推断 JSON 内容。固定 RC25 的 [存储结构 Schema](https://github.com/prisma/orm/blob/e023771490d318a8586017871db80d4cc9f618d5/packages/2-sql-family/1-core/contract/src/ir/storage-entry-schemas.ts) 规定主键有有序 columns，索引有 columns/unique 等属性，外键有 source/target（namespaceId、tableName、columns）、onDelete/onUpdate，CHECK 有 name/expression，checks 可选而 uniques/indexes/foreignKeys 必须存在。原生审查按 [审核清单](../../apps/server/prisma/gateway-trust-inventory.json) 中模型、映射列及约束定义逐项对照，不把生成物名字或个数当成语义证明。
+
+| 审核维度 | 预期及判定 |
+| --- | --- |
+| 基准保护 | 原十二表及其存储命名空间其他对象完整相等；候选只新增十表，不能修改原 ACL、默认值或控制策略 |
+| 字段 | 新增 88 个物理列逐项核对类型、长度、空值、默认值及控制策略；序列为 BigInt，时间为带时区毫秒精度，标量文本有界且编码待实现 |
+| 主键 | 十个主键逐个核对有序物理列；ownership/projection 严格为 tenant_id/project_id/tag_id，receipt 为 session_id/batch_sequence |
+| 索引 | 22 个索引核对列顺序、unique、谓词和表达式；证书、连接、挑战与会话历史身份不能借非唯一或部分索引绕过 |
+| 外键 | 12 个外键核对两侧物理表、列顺序、同 public 作用域、删除/更新限制与实际索引；映射精确引用原工程版本的 tenant_id/project_id/revision/content_hash；挑战和会话、历史投影和回执均保留复合绑定 |
+| CHECK | 46 个逐项比对原生 expression 与批准表达式；ownership 零 CHECK 的字段省略不视作放宽。若官方正规化导致字面不同，须独立解释等价性，不能去掉表达式核对 |
+| 权限 | 130 条新增注释及四个拟议非登录职责不是实际 ACL；空 grants 仅说明未授予，真实 PUBLIC、默认 ACL、所有者及成员关系仍须目录验证 |
+
+物理约束不负责跨行、跨表时序不变量：历史不可删除、登记代次加一、挑战先消费、撤销不可逆、映射快照成员匹配、批次连续和全量首快照、成功审计事件类型与作用域、时钟回退、有效质量和未知提交恢复仍须 c4/c5 固定权威事务测试。Core 当前限制单批 256 样本、1 MiB UTF-8、单字符串 8192 UTF-16 码元；候选投影 value_text 的 65536 字节上限还需在 c4 定义版本化标量编码及极端转义、NUL、代理码元、负零等往返边界，禁止直接以 JSON.stringify 丢失语义或让超限批次部分提交。暂不修改候选字段。
+
+### 10.2 c3 子阶段拆分与隔离目标
+
+优先选择与现有七服务 Compose、SCADA 业务库、Keycloak 库及原持久卷完全隔离的 PostgreSQL 19 Lab；使用自有无真实业务数据夹具、独立容器/网络/卷和一次性凭据，默认不发布宿主端口。具体固定名称、镜像摘要、连接方式和初始化夹具尚待设计审阅与维护者确认；不得复用旧 Prisma 7 测试库或把当前已初始化业务库当成实验目标。准备独立基准夹具须另行批准，不调用当前业务库首次安装入口，不执行任何清库、复制真实业务数据或全局权限变更。
+
+| 子阶段 | 范围 | 准入证据 |
+| --- | --- | --- |
+| c3a | 本文档隔离方案和验收边界 | 文档评审；c2 原生语义审核仍是前置 |
+| c3b | 独立 Lab 身份、基准、角色目录只读检查与固定增量计划 | 精确集群、数据库、端点、PG19、基准指纹和 ACL；实际计划仅新增批准对象，无删除、重建、改类型、权限放宽；必须使用固定 CLI 已核实的能力 |
+| c3c | 独立批准的真实 DDL/ACL 回滚演练 | 同一事务取得维护锁，验证十表、约束、注释与角色权限；明确收到回滚结果，断开连接后独立复核原目录、标记和数据状态 |
+| c3d | 独立批准的 Lab 持久化与后置核验 | 同一基线、同一计划指纹、回滚证据及独立授权；事务提交确认与新连接严格核验候选标记、目录、原对象 ACL、既有业务隔离；禁止自动重试 |
+
+每一子阶段都必须先读取实际目录与固定工具链结果，再决定下一步，不能从前置候选哈希推断数据库状态。计划指纹需绑定已审阅源、生成物、操作清单、目标身份、角色 ACL 和计划版本；只读计划不可返回已应用语句。若固定 RC 未能证明增量规划、事务和 marker 更新支持所需边界，停止并评审替代固定原生方案，不直接写 marker、不自动执行 db update、db sign 或迁移。若存在无法纳入同一事务的操作，单独设计不确定状态隔离及恢复方案，未评审前不执行。
+
+### 10.3 真实角色、事务与恢复门禁
+
+复用既有 [B4 角色审查](../plans/docker-native-role-bootstrap-plan.md) 及 [事务边界](../../apps/server/src/database/prisma8-read-transaction.ts) 的前后身份复核思想，不把正式业务角色、现有 SECURITY DEFINER 例程或连接配置直接扩展到 Lab。四个拟议非登录职责保留；后续固定例程的所有者、执行身份、列权限需独立评审，必要时按职责细分专用非登录所有者，不授予运行身份新增对象所有权或整表 UPDATE 绕过行锁。只允许固定限定对象和参数化语句；检查 PUBLIC/默认 ACL、角色属性、成员、grant option、Schema CREATE、跨库访问、函数 search_path 及有效列级权限。Gateway 永远不持数据库凭据。c3 不创建正式 Runtime 入口，不开放通用写入。
+
+回滚演练与持久化必须分别审批。真实操作前后核对同一集群 systemIdentifier、数据库、角色、Schema、隔离级别、readOnly、恢复状态、原 marker/候选 marker 及锁归属；不得只依赖连接串或容器名。对象创建与注释、角色授权、原生标记的一致性必须可独立复核。若 COMMIT 回执、关闭或后置验证不确定，保持隔离并只读核对真实结果，禁止盲目重试、清理或重建。实验资源仅能按本轮明确归属处理，保留失败现场；清理持久卷须独立确认。当前方案为 Proposed，不是实施授权，不提供数据库执行入口。
+
+## 11. 实际原生存储语义终审及 c3b 前置规划（2026-12-07）
+
+维护者在 09d8d0ed 完成 110 份 Markdown 与 Git 差异检查，A9-07c3a 文档验收退出 0。已取得原成功发射目录三个实际文件，未重新发射。ZIP CRC 校验通过、三份 JSON 均可解析且无重复对象键；未收到声明文件，本轮不独立复验声明，先前实际发射时的声明哈希检查证据保留。
+
+原始证据 SHA-256（不提交 ZIP、生成 JSON、凭据或环境文件）：
+
+- gateway-trust-contract-1KsPwn.zip：`cd5dec378164565f8d08ccde325b9e2d198a4db584c01a35beeabe711c41c2eb`。
+- baseline/contract.json（110385 字节）：`715e66ae145d69dbce57c56ddad7bf8cb4569b5ae047abc9bd9ffd73d8e0887d`。
+- candidate/contract.json（209557 字节）：`263df494f208f9d4d629bcbfe9c17647819c828cd2044eccc93d616bb6708e15`。
+- review.json（2472 字节）：`9e08c1ec2a65af6c72646444911e531cc587c603fb440834831595fccbd0ab7b`。
+
+实际文件所载原生存储指纹、十表清单及未访问数据库/未准入写入字段与正式发射记录一致。移除候选十表后完整 storage.namespaces 与基准相等，原十二个 roots 和 domain 模型逐项相等，目标、profileHash、execution 和 capabilities 不变。只有 public 存储命名空间。原生 storageHash 为工具报告值，未独立重实现上游哈希算法。
+
+### 11.1 独立语义比对
+
+从审核清单 Blob 1cffe18e0c6688b68bfacdc6c9833c6af0f371d0 和 PSL Blob 7502d155f5d6348c1562255ec9d8e8cd58071d16 构造预期物理定义，独立核对源中每列、主键、索引、关系及 CHECK 原文与清单一致；原工程版本字段从正式 PSL 映射解析。实际 JSON 由 Python 标准库读取；预期结构由协作 JS 环境从远端原文构造，两侧独立计算 SHA-256。
+
+规范化范围为十表名到完整存储表对象的映射；保留全部列描述、主键、索引、外键、CHECK、uniques 和其他实际属性，仅将固定零 CHECK 表省略的 checks 等价为 []，索引/外键/CHECK 按 name 字符串升序排序，所有对象键排序，以无额外空白的 ASCII JSON 编码。保留主键、索引及外键列数组顺序。两侧完整摘要均为 `e80915ce7498a89ee3c4c5e3c94ef533b374d6edd0844c030074f571fe0a6bb5`。这是独立审核摘要，不是 Prisma storageHash 或数据库标记，不写入运行时允许清单。
+
+分项核验全部匹配：
+
+- 88 个物理列：`dca03e46b1e7aa3b0ecf5468cc8fbfe167b98205d3194de86e9c50c34e65c260`。53 个 varchar、19 个 int8、14 个 timestamptz(3)、1 个 int4、1 个 text；无列默认值，codecId、空值、长度和精度一致。
+- 10 个有序主键：`90a7d0bf66a3b00b5949fd584bacb2839d4f522549f95dba3ccc2ece867da25b`。ownership/projection 均为 tenant_id/project_id/tag_id，receipts 为 session_id/batch_sequence。
+- 22 个非主键索引（12 唯一、10 非唯一）：`4abf8ff429f6d3ce3e20f1ae594c6218ea6e2184a70d29d629f8156361e9946b`。列顺序、unique 和完整对象一致，无额外谓词、表达式或独立 uniques。
+- 12 个外键：`f35c74950f2ca08de4612feaf103cea5c68c73885fc1b3200575c13021853240`。逐一核对源/目标表、public 命名空间、列顺序、onDelete/onUpdate 均 restrict、关联索引或明确省略；独立检查实际目标有匹配主键或完整唯一索引，源目标字段类型及参数相同。原工程版本四列引用与挑战九列绑定均保持。
+- 46 个 CHECK：`115190e97bdac13102b80b003d1594afab96d04c817bda4e8f3b9ce40a46cb3d`。全部 expression 与 PSL/清单原文一致，无需推断 SQL 正规化等价。实际 ownership 省略 checks。
+- 中文注释原文：130/130（10 表、88 列、32 索引含主键），固定 SQL 对象清单、唯一性及中文覆盖通过，尚未成为实际数据库注释。
+
+复核离线策略及 Core：256 样本、质量 GOOD/UNCERTAIN/BAD、UTC 毫秒和正安全整数范围一致；STALE 是有效质量而非原始采集质量。挑战登记代次与会话代次不是简单相等（消费时推进）；当前映射指针存在性、消费状态、成功审计类型和作用域、投影有效性、不可逆撤销、连续批次、完整快照及编码边界仍须按第 4～7 节固定事务证明。未发现本次原生发射与批准源的存储语义漂移。A9-07c2 本次实际生成物存储语义审核关闭；发射器 nativeSemanticReviewRequired=true 保持，未来生成物变化须重新独立审核，不凭报告布尔值或本次摘要自动放行。
+
+### 11.2 c3b 前置规划：离线增量包与真实只读核查分离
+
+结合仓库 Prisma 8 Skill 的 migrations.md、migration-model.md、migration-review.md：migration plan 为离线命令，默认从 db ref 或空库出发，不读实际 marker，会写本地迁移包；db update --dry-run 为另一条实时差异预览路径，db migrate --show 为迁移路径预览，不存在 db migrate --dry-run。上述为当前仓库技能文档描述，本次未执行固定 CLI 复核实际行为。
+
+优先评审离线增量包，以原十二表发射物为显式 origin、候选为 destination。先核实固定 CLI 版本、帮助、快照装配及 origin 解析能力，再在独立 Git 忽略目录生成和逐操作审核；不沿用正式 migrations/ref 目录、不隐式采用空库、不写正式 db ref、不调用 init、update、sign 或 migrate。若固定工具链不能从精确基准规划则停止，不通过伪造 marker、空库 origin 或放宽数据保护策略绕过。计划只允许新增十表、88 列、10 主键、22 索引、12 外键、46 CHECK；中文注释和角色作为独立评审材料，不假设规划器已包含 ACL。真实 ops.json、migration.json、migration.ts 及成对快照须审核实际语义、依赖顺序和内容摘要，拒绝删除、重建既有对象、改列类型、改既有外键动作、数据变换、任意 rawSql、额外对象和未决占位；未实测固定规划器，不提供可执行命令。
+
+真实 c3b 只读目录核查须在另行批准的独立 Lab 基准准备后执行。固定容器/镜像摘要、网络、卷、数据库身份及专用读取角色尚未确认；不复用现有业务库连接配置或首次安装入口。拟议检查：前后同一 systemIdentifier、数据库与 session/current role、PG19 版本、primary 状态、READ ONLY 事务、明确 Schema 与受控 search_path、原 marker 及完整政策、原十二表和既有 ACL/注释/有效权限、预期新增表和角色不存在。按关系类型调用权限函数，避免旧 42809 类型误用；不以只读目录角色获取行锁或扩大 UPDATE 权限。目录证据与离线计划分别核验，通过后才绑定目标身份、源/目标指纹、实际操作、ACL 与计划版本形成准入摘要。c3c 回滚、c3d 持久化仍独立批准，本次不执行。
+
+本轮仅固化已完成的实际证据与下一步准入设计，不改变 PSL、审核器、CLI、角色、数据库或运行时；ADR 仍 Proposed。实际固定 CLI 增量包、Lab 资源、真实目录、权限和事务均未创建或验证。
+
+### 11.3 A9-07c3b1 首批：批准证据输入门禁
+
+恢复上轮六份文档提交 588a035f。核对 ORM RC25 上游固定提交 e0237714 的 plan-resolution.ts 和 contract-snapshot-store.ts：显式 hash 需能在迁移图/引用及快照中解析，只有已存储 JSON 不能推断 origin 已有效；空图引用还可能触发独立基线包生成。不得把这种行为当作批准增量，也不调用现有业务库初始化。CLI 外层实际 RC35 的帮助、内部装配及迁移包尚未实测。
+
+新增纯 Node [规划输入审核](../../scripts/gateway-trust-plan-review.mjs) 与 [显式入口](../../scripts/review-gateway-trust-plan-inputs.mjs)。只接受 --run 后固定离线发射目录名；锁定第十一节三份真实 JSON 原始 SHA-256 及五份仓库源（基准 PSL、初始注释、候选 PSL、候选注释、清单），单文件 1 MiB 上限，固定文件名、常规文件和真实路径检查，有界读取及句柄前后身份核对，固定阶段与原因码脱敏。再次核对既有十二表及命名空间不变、原生报告和十表完整语义摘要。独立 inputFingerprint 绑定版本、八份原始证据摘要、两原生存储指纹、新增对象清单及语义摘要，尚非实际迁移计划或数据库准入指纹。任何已审核原文改变，包括重新发射产生的不同原始字节，须独立重审后才能更新固定值；不自动批准新产物。
+
+本批不执行任何 Prisma 命令，不验证新声明，不创建迁移包、快照、ref、SQL、数据库或角色。成功只表示实际输入证据满足该离线预检；nativePlannerInvoked、planGenerated、declarationsRevalidated、databaseAccessed、databaseWriteAdmitted 均为 false。后续独立验证固定 CLI 能力及声明，明确 origin 的装配方式，再审核实际 ops.json 和完整包；不能以对象数量或输入摘要替代迁移操作证明。ADR 维持 Proposed。
+
+### 11.4 A9-07c3b1 第二批：固定离线迁移图与候选包生成
+
+92dedc01 的输入预检已确认远端提交，维护者 Windows 正式增量结果尚未收到。本批按累计开发原则推进，不关闭该门禁。固定 ORM RC25 上游 e023771490d318a8586017871db80d4cc9f618d5 的 plan-resolution.ts、plan.ts、Postgres define-config.ts、migration io.ts、control-migration-types.ts、contract-snapshot-store.ts、hash.ts 与 canonicalize-json.ts 已复核：hash 必须解析为图节点或有效引用；迁移图中每条边由 manifest 与 ops.json 标识；快照由官方工具按内容寻址写出；迁移包哈希按元数据（去 migrationHash）与有序操作数组分别规范化求 SHA-256，再对两个摘要数组求 SHA-256。固定 CLI RC35 实际包装行为仍待本机核实。
+
+采用两个显式离线规划步骤，不伪造 ref、marker 或手工迁移包。新 [隔离配置](../../apps/server/prisma8-gateway-trust-plan.config.ts) 不继承父配置，不接数据库连接，迁移目录固定在新 .artifacts/gateway-trust-plan-* 内。先运行固定 CLI 的 migration plan --help 确认 --from 和 --name；第一步只用已审核十二表源及 JSON，从 @empty 生成本地迁移图基线边 null → 原十二表指纹，绝不执行它或用候选二十二表作为空图目标。第二步必须显式以该十二表指纹为 --from，候选为目的；这是解决图节点装配的设计选择，不是允许候选全量建表或重新初始化原业务库。不得使用隐式 origin、db ref、db sign、db update、db migrate、Prisma 7 迁移或数据损失/权限扩大同意参数。
+
+[生成入口](../../scripts/plan-gateway-trust-contract.mjs) 复用八份批准原始字节和环境白名单，复制精确源、JSON 与同次声明至新目录，核对声明的 storage/execution/profile 标识。两次固定 CLI 规划均无 Shell、无 stdin、有界输出与超时。[迁移包审核](../../scripts/gateway-trust-plan-package.mjs) 仅允许 app 与 snapshots，基线后恰一条边，增量后恰两条边且基线五份文件摘要保持一致；空 refs 目录可接受但不得有 ref 文件；核对起止指纹、原生内容哈希、非空 additive 操作数组、无 invariantId、精确 manifest/ops/source 与配对快照文件，拒绝源码显式 placeholder/rawSql/dataTransform 调用。快照 JSON 必须完整深比较相等，声明标识再次核对；原八份输入及隔离副本复核不变。成功保留两个官方输出及五类文件摘要、输入与包证据指纹；失败固定阶段、原因码、官方诊断码及新目录名，不自动重试或删除现场。
+
+操作类别和源码文本检查不能证明 SQL 操作本身只涉及批准新增对象；本批不独立解析原生 ops 内目标、SQL 参数、pre/postcheck、依赖顺序或官方警告。生成报告 GATEWAY_TRUST_PLAN_PACKAGES_GENERATED 必须同时保留 packageSemanticReviewRequired=true、plannerOutputReviewRequired=true、planAdmitted=false、databaseAccessed=false、databaseWriteAdmitted=false。包指纹绑定本轮原始内容（含原生时间戳及输出），不声称不同规划轮次的逻辑指纹必然相同。待实际生成两条边后独立审查增量包全部操作及完整 10/88/10/22/12/46 范围；如果固定版本不支持或形状不符则停止并保留脱敏证据，不放宽约束。c3b2 真实目录、c3c/c3d DDL/ACL 仍不开放。
+
+协作 Node 22.16.0 实际专项 12/12（148.300084ms），既有 8 项加迁移包/图 4 项；使用真实 Node 临时文件和人工迁移包替身，不是官方规划器结果。MJS 语法检查及配置 JS 源语法检查通过（Node 22.16.0 不直接支持该 .ts 的普通 --check，改用 module stdin 检查同一源码，非 TypeScript 类型检查）。无固定 CLI、pnpm 或 Vite+，网络无法解析 npm Registry/GitHub；Windows 正式检查、原始声明及官方实际迁移包待验收。ADR 保持 Proposed。
+
+### 11.5 A9-07c3b1 第三批：增量操作对象与索引、外键 SQL 门禁
+
+固定 ORM RC25 上游 issue-planner.ts 的 buildCreateTableCallsFromNode 将新增表的列、主键、CHECK 内联到 CreateTableCall，索引与外键分别生成。结合 op-factory-call.ts、operations/indexes.ts、operations/constraints.ts 及 index-ddl-rendering.test.ts，按已审阅候选存储定义独立建立预期增量操作清单：十张表、22 个索引、12 个外键对应预期 44 个操作（仍须实际规划产物证实）。仅审核显式十二表到二十二表的增量边，不改变仅供装配的空库基线边。
+
+审核器拒绝非 public、既有对象漂移、未知或重复操作、遗漏、操作目标与身份不符、违反建表及目标唯一索引依赖、额外执行步骤和执行参数。严格比较索引 DDL 的唯一性、有序物理列和外键 DDL 的两侧表列、更新删除动作；建表仅核验固定入口与单语句外形，未完成 88 列、10 主键、46 CHECK 的 SQL 正文审核。前后检查仅核验步骤形状，不证明其查询或期望语义，migration.ts 仍须独立审查，不运行生成源码。deltaScope 记录范围、已核对索引及外键 SQL 数量，并保留 tableDdlReviewRequired 和 prePostcheckReviewRequired。原 packageSemanticReviewRequired、plannerOutputReviewRequired、planAdmitted=false 及两项数据库门禁不变。真实固定 CLI 输出未取得，遇到不符应保留证据，不自动放宽或执行迁移。ADR 保持 Proposed。
+
+### 11.6 A9-07c3b1 正式离线规划及范围验收
+
+维护者 Windows 实际运行通过 17/17、Vite+ 748/563 零警告错误、110 份文档及实际固定 CLI 规划，退出码 0。目录 gateway-trust-plan-vnYGIk：基线 46 操作、候选增量 44 操作，增量范围十表、22 索引、12 外键。原生起止指纹保持第十一节批准值；packageFingerprint 为 2f0d0855be29560bf8875c6c3c418e8b2de51743d5dab6377e2355738cff109e，已从控制台报告独立复算一致。该证据不等于原始包语义终审。原始 ops.json、manifest、migration.ts、配对快照及官方输出尚未收到，完整建表正文、检查查询、源码和警告审阅合并为下一次集中审核。
+
+维护者授权将已验收的离线候选源码纳入主线，不授权执行基线、增量迁移或任何真实数据库变更。保留 packageSemanticReviewRequired=true、plannerOutputReviewRequired=true、tableDdlReviewRequired=true、prePostcheckReviewRequired=true、planAdmitted=false 和两项数据库门禁，后续隔离 Lab 与生产许可仍独立。ADR 保持 Proposed。
+

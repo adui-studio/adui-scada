@@ -204,6 +204,77 @@ function rejected(code: GatewayAcquisitionRejectCode): GatewayAcquisitionResult 
   return Object.freeze({ status: "REJECTED", code });
 }
 
+/** 纯批次决策，下一状态仅供调用方在权威事务成功后采用。 */
+export interface GatewayAcquisitionDecision {
+  readonly result: GatewayAcquisitionResult;
+  readonly nextState: GatewayAcquisitionSessionState;
+}
+
+/**
+ * 复用采集会话语义，不修改输入状态或映射。批次须先经严格 Core 解析，
+ * 状态及 Tag 类型须由受信调用方提供；本函数不验证机器身份或提交事务。
+ */
+export function evaluateGatewayAcquisitionBatch(
+  state: GatewayAcquisitionSessionState,
+  tagTypes: ReadonlyMap<string, TagDataType>,
+  batch: GatewayAcquisitionBatch,
+  receivedAt: string,
+): GatewayAcquisitionDecision {
+  function deny(code: GatewayAcquisitionRejectCode, resync = false): GatewayAcquisitionDecision {
+    return Object.freeze({
+      result: rejected(code),
+      nextState: Object.freeze({
+        ...state,
+        status: resync ? "RESYNC_REQUIRED" : state.status,
+      }),
+    });
+  }
+
+  if (state.status === "CLOSED") return deny("SESSION_CLOSED");
+  if (state.status === "RESYNC_REQUIRED") return deny("RESYNC_REQUIRED");
+  if (!validTimestamp(receivedAt)) return deny("INVALID_RECEIVED_AT");
+  if (batch.sessionId !== state.sessionId) return deny("SESSION_MISMATCH");
+  if (batch.batchSequence <= state.lastBatchSequence) return deny("OUT_OF_ORDER");
+  if (batch.batchSequence - state.lastBatchSequence !== 1) return deny("SEQUENCE_GAP", true);
+  if (state.status === "WAITING_SNAPSHOT" && batch.kind !== "snapshot") {
+    return deny("SNAPSHOT_REQUIRED", true);
+  }
+  if (state.status === "ACTIVE" && batch.kind === "snapshot") {
+    return deny("SNAPSHOT_ALREADY_ACCEPTED", true);
+  }
+
+  for (const sample of batch.samples) {
+    const type = tagTypes.get(sample.tagId);
+    if (type === undefined) return deny("TAG_NOT_MAPPED");
+    if (
+      type === "unknown"
+        ? sample.quality !== "BAD" || sample.value !== null
+        : sample.value !== null && typeof sample.value !== type
+    ) {
+      return deny("TAG_TYPE_MISMATCH");
+    }
+  }
+  if (batch.kind === "snapshot" && batch.samples.length !== tagTypes.size) {
+    return deny("INCOMPLETE_SNAPSHOT");
+  }
+  if (state.lastReceivedAt !== null && receivedAt < state.lastReceivedAt) {
+    return deny("CLOCK_ROLLBACK", true);
+  }
+
+  const result: GatewayAcquisitionResult = Object.freeze({
+    status: "ACCEPTED",
+    batch,
+    receivedAt,
+  });
+  const nextState: GatewayAcquisitionSessionState = Object.freeze({
+    sessionId: state.sessionId,
+    status: batch.batchSequence === Number.MAX_SAFE_INTEGER ? "RESYNC_REQUIRED" : "ACTIVE",
+    lastBatchSequence: batch.batchSequence,
+    lastReceivedAt: receivedAt,
+  });
+  return Object.freeze({ result, nextState });
+}
+
 /**
  * 单个已隔离会话的同步接收门禁，仅保存批次水位，不保存可冒充实时值的旧样本。
  * 会话 ID、目录、映射和接收时钟必须由受信调用方提供；本类不证明机器身份。
@@ -249,11 +320,6 @@ export class GatewayAcquisitionSession {
     this.status = "CLOSED";
   }
 
-  private resync(code: GatewayAcquisitionRejectCode): GatewayAcquisitionResult {
-    this.status = "RESYNC_REQUIRED";
-    return rejected(code);
-  }
-
   /** 整批验证成功才推进水位；返回值尚未进入平台 TagStore、历史或报警。 */
   accept(text: string, receivedAt: string): GatewayAcquisitionResult {
     if (this.status === "CLOSED") return rejected("SESSION_CLOSED");
@@ -266,37 +332,15 @@ export class GatewayAcquisitionSession {
     } catch {
       return rejected("INVALID_BATCH");
     }
-    if (batch.sessionId !== this.sessionId) return rejected("SESSION_MISMATCH");
-    if (batch.batchSequence <= this.lastBatchSequence) return rejected("OUT_OF_ORDER");
-    if (batch.batchSequence - this.lastBatchSequence !== 1) return this.resync("SEQUENCE_GAP");
-    if (this.status === "WAITING_SNAPSHOT" && batch.kind !== "snapshot") {
-      return this.resync("SNAPSHOT_REQUIRED");
-    }
-    if (this.status === "ACTIVE" && batch.kind === "snapshot") {
-      return this.resync("SNAPSHOT_ALREADY_ACCEPTED");
-    }
-
-    for (const sample of batch.samples) {
-      const type = this.tagTypes.get(sample.tagId);
-      if (type === undefined) return rejected("TAG_NOT_MAPPED");
-      if (
-        type === "unknown"
-          ? sample.quality !== "BAD" || sample.value !== null
-          : sample.value !== null && typeof sample.value !== type
-      ) {
-        return rejected("TAG_TYPE_MISMATCH");
-      }
-    }
-    if (batch.kind === "snapshot" && batch.samples.length !== this.tagTypes.size) {
-      return rejected("INCOMPLETE_SNAPSHOT");
-    }
-    if (this.lastReceivedAt !== null && receivedAt < this.lastReceivedAt) {
-      return this.resync("CLOCK_ROLLBACK");
-    }
-
-    this.lastBatchSequence = batch.batchSequence;
-    this.lastReceivedAt = receivedAt;
-    this.status = batch.batchSequence === Number.MAX_SAFE_INTEGER ? "RESYNC_REQUIRED" : "ACTIVE";
-    return Object.freeze({ status: "ACCEPTED", batch, receivedAt });
+    const decision = evaluateGatewayAcquisitionBatch(
+      this.snapshot(),
+      this.tagTypes,
+      batch,
+      receivedAt,
+    );
+    this.status = decision.nextState.status;
+    this.lastBatchSequence = decision.nextState.lastBatchSequence;
+    this.lastReceivedAt = decision.nextState.lastReceivedAt;
+    return decision.result;
   }
 }

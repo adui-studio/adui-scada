@@ -2385,3 +2385,272 @@ A9-05 本机 Modbus 验收通过。新增 [ADR-0079](adr/0079-mqtt-readonly-adap
 - `apps/mqtt-simulator/src/publisher.mjs`：固定实验连接装配与会话委托，原公开入口保持不变。
 - `apps/mqtt-simulator/src/publisher-session.mjs`：串行发布、有界关闭、异常汇总及监听清理的内部实现。
 - `apps/mqtt-simulator/test/publisher.cases.mjs`：八项事件与 Promise 替身生命周期回归；根 `test:mqtt:publisher` 接入 ready 和共享配置检查。
+
+### A9-06b2a · 镜像审核候选
+
+- `scripts/docker-mqtt-image-review.mjs`：复用本机 Docker 预检，固定索引/平台摘要校验及显式 Docker Scout 只读扫描，保留漏洞退出码 2，不启动容器。
+- `scripts/docker-mqtt-image-review.cases.mjs`：八项替身回归；`test:mqtt:image` 纳入 ready；`docker:mqtt:image:review` 仅维护者显式执行。
+
+A9-06b1 已由维护者 Windows 复验关闭：模拟帧 4/4、发布生命周期 8/8、Vite+ 488 个受检文件零警告错误、中文 520 文件、文档 107 份及 Git 差异检查通过。PR #271 验收 HEAD e07a8ad2，授权 Squash 合入多协议分支 4ae4e2ca，合并树一致；E-217 关闭。A9-06b2a 仅准备固定镜像审核，未执行真实镜像扫描或启动。
+
+### A9-06c1 · MQTT 接收候选
+
+- `apps/gateway/src/drivers/mqtt/mqtt-lab-frame.ts`：固定实验消息元数据、载荷、Tag 与单连接序号门禁；无 SDK 或网络调用。
+- `apps/gateway/test/mqtt-lab-frame.cases.mjs`：与现有模拟帧对照及负向、水位、实例隔离测试；`test:mqtt:frame` 接入 ready 与共享配置。
+- [实验镜像风险评审](MQTT_LAB_IMAGE_RISK_REVIEW.md)、[工业协议接入路线](GATEWAY_PROTOCOL_ROADMAP.md)：真实扫描证据、隔离边界和后续协议候选。
+
+未注册完整 MQTT Driver，不改变镜像或既有协议。
+
+### A9-06c2 · MQTT 接收驱动候选
+
+- `apps/gateway/src/drivers/mqtt/mqtt-lab-receive-driver.ts`：只读生命周期适配、传输端口、有限 FIFO、年龄与异常隔离。
+- `apps/gateway/test/mqtt-lab-receive-driver.cases.mjs`：12 项真实 Node 原生回归，使用传输替身与现有模拟发布 fixture。
+- `test:mqtt:receive`：接入 ready 与共享配置检查。
+
+真实 MQTT.js SDK 传输、静态 Registry 装配及实际协议验收尚待实现。
+
+### A9-06c3 · MQTT.js 订阅传输与静态装配候选
+
+- `apps/gateway/src/drivers/mqtt/mqtt-lab-subscription.ts`：内部固定 MQTT 5 SDK 订阅传输、连接确认、SUBACK、单次会话及 TCP 关闭确认。
+- `apps/gateway/src/drivers/mqtt/mqtt-lab-driver.ts`：SDK 与既有接收驱动的只读装配工厂。
+- `apps/gateway/src/adapter-registry.ts`：新增固定 MQTT local/docker profile，受控调用另传实验口令。
+- `apps/gateway/test/mqtt-lab-subscription.cases.mjs`：七项 SDK 替身与 Socket 对象测试；`test:mqtt:subscription` 纳入 ready 及共享配置检查。
+- `apps/gateway/test/adapter-registry.cases.mjs`：补充 MQTT 注册表配置拒绝与实例隔离。
+- `apps/mqtt-simulator/src/fixture.mjs` 与 fixture 测试：显式禁用 SDK SOCKS 环境代理。
+
+实际 MQTT 通信、ACL 和三容器运行待 A9-06d，不扩大生产准入。
+
+### A9-06d1 · MQTT 实验采集与证据门禁
+
+- `apps/gateway/src/drivers/mqtt/mqtt-lab-frame.ts`：导出固定不可变 MQTT_LAB_TAG_IDS，复用既有帧校验。
+- `apps/gateway/src/drivers/mqtt/mqtt-lab-catalog.ts`：固定四 Tag 目录，不推断物理单位。
+- `apps/gateway/src/drivers/mqtt/mqtt-lab-evidence.ts`：逐批核对固定六步周期、单会话、连续快照/增量、18 批/72 样本和实际运行结果。
+- `apps/gateway/src/mqtt-lab-main.ts`：单来源共享 Host、固定 docker profile 与 secret 文件、独立 SIMULATION/MQTT JSON 输出入口。
+- `apps/gateway/test/mqtt-lab-evidence.cases.mjs`：8 项证据、目录及共享运行器传输替身测试；`test:mqtt:evidence` 纳入 ready。
+
+本入口尚未加入 Docker 运行编排，真实协议与 ACL 待独立验收。
+
+### A9-06d2a · 外部采集日志复核及实验 ACL 探针
+
+- `scripts/docker-mqtt-evidence.mjs`：独立使用固定发布端夹具复算十八批、七十二样本及唯一末尾汇总；严格限制字节、字段、会话、序号和六步周期。
+- `scripts/docker-mqtt-evidence.cases.mjs`：6 项外部日志验证回归，`test:mqtt:logs` 纳入 ready。
+- `apps/mqtt-simulator/src/acl-probe.mjs`：独立固定实验 SDK 探针，匿名及错误口令拒绝、固定 Topic 读写角色、越权 PUBACK、同次授权交付及零越权观察、关闭双确认；工厂与两个独立实验口令由后续受控入口传入。
+- `apps/mqtt-simulator/test/acl-probe.cases.mjs`：7 项 SDK 替身与 Socket 对象生命周期测试，`test:mqtt:acl:probe` 纳入 ready。
+
+不新增真实 Broker 自动启动入口，不开放生产 Gateway Publish，真实协议、容器及 ACL 尚待独立验收。
+
+### A9-06d2b · MQTT 实验编排及 ACL SDK 入口
+
+- `deploy/docker/Dockerfile.mqtt-lab`：固定工具链、独立 publisher/acl-probe/gateway 镜像目标。
+- `deploy/docker/compose.mqtt-lab.yaml`、`deploy/docker/mqtt-lab.env`：独立 internal 网络、角色秘密文件、两阶段 profile、未获准 Broker 固定拒绝入口，无默认启动。
+- `apps/mqtt-simulator/src/acl-probe-main.mjs`：真实 MQTT.js SDK 固定入口，单条脱敏 ACL 证据输出。
+- `scripts/docker-mqtt-evidence.mjs` 及对应测试：增加独立 ACL 汇总验证，累计 9 项。
+- `scripts/docker-mqtt-lab-config.cases.mjs`：6 项编排静态测试，test:mqtt:docker:config 纳入 ready。
+
+受控本机 Runner、实际 Compose/inspect、秘密回收和真实 Broker 验收仍待后续。
+
+### A9-06d2c1 · MQTT 本机只读预检
+
+- `scripts/docker-mqtt-lab-preflight.mjs`：复用受控本机 Docker 连接预检，固定项目标签残留查询、规范化配置验证和拒绝启动门禁，不修改资源。
+- `scripts/docker-mqtt-lab-preflight.cases.mjs`：8 项命令及配置替身回归，纳入 ready。
+- `deploy/docker/mqtt-lab.preflight.env`：仅用于 config 的两个非秘密占位路径。
+- `docker:mqtt:lab:preflight`：维护者单独运行的只读本机预检；不进入 ready，不等于启动授权。
+
+实际容器 inspect、秘密生成/回收、分阶段执行及清理待后续。
+
+### A9-06d2c2 · MQTT 实验会话核心
+
+- `scripts/docker-mqtt-lab-session.mjs`：一次性角色秘密文件租约及独立实验会话顺序，调用现有外部日志验证器；仅提供注入执行端口的内部函数，不接通真实 Docker 启动。
+- `scripts/docker-mqtt-lab-session.cases.mjs`：10 项实际临时文件与执行端口替身回归，`test:mqtt:docker:session` 纳入 ready。
+
+后续真实 Docker 执行端口须按独立准入、实际容器身份和资源边界提供证据，不增加生产启动入口。
+
+### 2026-12-05 · A9-06d2c2 Docker 运行时身份核验候选
+
+- `scripts/docker-mqtt-lab-runtime.mjs`：独立运行时身份、inspect、退出、日志、停止和精确资源清理命令层；复用现有本机 Docker Runner，暂不接通真实创建或启动。
+- `scripts/docker-mqtt-lab-runtime.cases.mjs`：12 项无 Docker 命令替身回归；`test:mqtt:docker:runtime` 纳入 ready。
+
+### A9-06d2c2 · 停止态资源准备
+
+- `scripts/docker-mqtt-lab-prepare.mjs`：独立随机 Compose 项目、仅本地镜像停止态创建、实际归属发现、部分创建回收与临时路径配置回收；仅内部候选端口。
+- `scripts/docker-mqtt-lab-prepare.cases.mjs`：7 项 Node 原生替身测试，`test:mqtt:docker:prepare` 纳入 ready。
+- `scripts/docker-mqtt-lab-preflight.mjs`：保留固定占位预检，同时严格核验独立项目和本次秘密文件路径；新增两项规范化模型测试候选。
+
+### MQTT 停止态验收入口
+
+- `scripts/docker-mqtt-lab-stopped.mjs`：仅允许显式停止态确认，装配已有停止态准备与回收；不创建真实凭据、不启动容器。
+- `scripts/docker-mqtt-lab-stopped.cases.mjs`：五项替身回归，`test:mqtt:docker:stopped` 纳入 ready。
+- `scripts/docker-mqtt-lab-session.mjs`：共享角色文件租约，新增固定非法口令占位租约；完整会话仍使用独立随机口令。
+
+### MQTT Windows NTFS 占位权限专项
+
+- `scripts/docker-mqtt-lab-ntfs.mjs`：固定 Windows PowerShell 5.1 子进程，检查本机 NTFS、目录受保护 DACL 与两个角色空文件继承 ACL，独立占位验收入口，不连接 Docker。
+- `scripts/docker-mqtt-lab-ntfs.cases.mjs`：8 项回归，包含实际文件租约的先核验后写入与失败回收；test:mqtt:docker:ntfs 纳入 ready。
+- `scripts/docker-mqtt-lab-session.mjs`：共享租约增加可选占位权限核验端口；原真实随机口令路径尚未接入 Windows ACL，不作为实际启动许可。
+
+### MQTT 受保护随机凭据租约
+
+- `scripts/docker-mqtt-lab-ntfs-guard.mjs`：提取已验收的固定 Windows ACL 保护器，不包含 CLI 或 Docker 调用；原 ntfs 入口兼容导出。
+- `scripts/docker-mqtt-lab-session.mjs`：Windows 默认随机凭据强制权限 guard，双空文件完整权限核验后才写入；先关闭句柄再回收；测试工厂注入不得进入真实 Docker 装配。
+- `scripts/docker-mqtt-lab-secrets.mjs`：独立 Windows 随机凭据显式验收，仅格式、角色独立性和回收汇总；`scripts/docker-mqtt-lab-secrets.cases.mjs`：6 项回归，纳入 ready。
+
+### 2026-12-05 · A9-06d2c2 Windows 随机凭据验收关闭与容器挂载读取候选
+
+- `scripts/docker-mqtt-lab-mount.mjs`：独立本机 Windows 容器挂载读取探针；四角色、六份文件读取、固定客户端镜像 ID、无网络、隔离核验、精确回收，不运行 Broker。
+- `scripts/docker-mqtt-lab-mount.cases.mjs`：9 项 Node 回归，含实际文件读取子进程；`test:mqtt:docker:mount` 纳入 ready。
+- `docker:mqtt:lab:mount`：独立真实 Docker 入口，必须显式确认，不纳入 ready。
+
+### 2026-12-05 · A9-06d2c2 容器挂载实机关闭与 Broker 独立准入核查
+
+- `scripts/docker-mqtt-lab-admission.mjs`：独立 Windows 本地 Broker Image ID 核查、固定阻断汇总及无参数拒绝函数，不接通启动。
+- `scripts/docker-mqtt-lab-admission.cases.mjs`：7 项 Node 原生回归；`test:mqtt:docker:admission` 纳入 ready。
+- `docker:mqtt:lab:admission`：独立真实只读核查，须显式确认；成功取得身份仍退出 2，禁止启动。
+
+### 2026-12-05 · 非生产风险接受实机关闭与镜像来源及许可证集中取证
+
+- `scripts/docker-mqtt-lab-evidence.mjs`：固定本地镜像来源层及 SPDX 许可证信息的独立只读取证，不启动 Broker。
+- `scripts/docker-mqtt-lab-evidence.cases.mjs`：四项 Node 原生命令替身回归；`test:mqtt:docker:source` 纳入 ready，实际入口 `docker:mqtt:lab:source` 单独执行。
+
+### 2026-12-05 · 来源取证关闭及真实 MQTT 单次隔离会话候选
+
+- `scripts/docker-mqtt-lab-live.mjs`：固定镜像单次真实实验装配、三个配置文件 SHA-256 核验、ACL 后采集及精确回收。
+- `scripts/docker-mqtt-lab-live.cases.mjs`：五项 Node 装配替身测试，纳入 ready；`docker:mqtt:lab:run` 独立执行。
+- 原 admission、preflight、prepare、runtime 复用固定镜像与受控入口，普通停止态仍拒绝启动。
+
+### 2026-12-05 · A9-06d3 真实 MQTT 联调通过与 A9-06e 联合采集候选
+
+- `apps/gateway/src/multiprotocol-lab.ts`：固定三来源装配、独立有界采集证据与联合汇总。
+- `apps/gateway/src/multiprotocol-lab-main.ts`：后续受控 Linux Docker 联合实验入口候选，复用 Registry/Host；尚未接通联合 Docker 编排。
+- `apps/gateway/test/multiprotocol-lab.cases.mjs`：8 项替身与实际共享 Host 回归，纳入 `test:gateway` 及共享配置检查。
+- `scripts/docker-mqtt-lab-prepare.mjs`：E-223 删除可选参数冗余默认值，行为不变。
+
+### 2026-12-05 · A9-06e2 三协议联合隔离编排候选
+
+- `deploy/docker/compose.multiprotocol-lab.yaml`：六角色、三个 internal 网络、单联合 Gateway、固定拒绝入口及角色秘密映射。
+- `deploy/docker/multiprotocol-lab.preflight.env`：两个只读配置占位路径。
+- `deploy/docker/Dockerfile.mqtt-lab`：新增 `multiprotocol-gateway` 目标，继承 gateway，构建须显式指定目标。
+- `scripts/docker-multiprotocol-lab-preflight.mjs`：实际只读配置及六镜像身份核查；同名 `.cases.mjs`：10 项 Node 回归，纳入 ready。
+
+## 2026-12-05 · A9-06e2a 实际只读预检通过与 A9-06e2b 停止态候选
+
+- `scripts/docker-multiprotocol-lab-stopped.mjs`：联合停止态准备、隔离配置及实际资源身份核验、占位与精确回收，不启动容器。
+- `scripts/docker-multiprotocol-lab-stopped.cases.mjs`：九项 Node 替身回归，纳入 `test:multiprotocol:docker:stopped` 与 ready。
+- `docker:multiprotocol:lab:stopped`：独立显式确认的本机停止态入口，正式实机验收待完成。
+
+## 2026-12-05 · A9-06e2 验收关闭与 A9-06e3a 联合 ACL 单次实验候选
+
+- `scripts/docker-multiprotocol-lab-stopped.mjs`：保留停止态入口，新增内部固定 ACL 单次执行、运行角色和网络成员复核及精确回收；只有独立 ACL 装配才能启用固定两角色。
+- `scripts/docker-multiprotocol-lab-stopped.cases.mjs`：原九项及新增九项 ACL 替身，继续使用 `test:multiprotocol:docker:stopped`。
+- `scripts/docker-multiprotocol-lab-acl.mjs`：独立 Windows 显式确认、真实 NTFS 凭据及 ACL 单次入口 `docker:multiprotocol:lab:acl`。
+- `scripts/docker-mqtt-lab-live.mjs`：导出既有证据文件租约及三份 Broker 配置校验函数，原 MQTT 行为不变。
+
+## 2026-12-05 · A9-06e3a 实机验收关闭与 A9-06e3b 联合采集候选
+
+- `scripts/docker-multiprotocol-lab-run.mjs`：独立真实联合采集入口，固定 Windows 显式确认。
+- `scripts/docker-multiprotocol-lab-stopped.mjs`：共用停止态、ACL、联合采集固定阶段及资源回收；同会话 ACL 后才开放采集角色。
+- `scripts/docker-multiprotocol-evidence.mjs`：严格复核三协议原始日志及联合汇总，复用单协议证据校验。
+- `scripts/docker-multiprotocol-evidence-fixture.mjs`：联合证据测试夹具。
+- `scripts/docker-multiprotocol-evidence.cases.mjs`：八项外部证据替身；联合生命周期候选累计 24 项。
+
+## 2026-12-05 · A9-06e3b E-224 关闭与 E-225 证据通道隔离候选
+
+- `apps/gateway/src/multiprotocol-lab-entry.sh`：联合 Gateway 固定 Linux 启动参数、POSIX 文件描述符隔离和 exec 信号/退出码语义。
+- `apps/gateway/src/multiprotocol-lab-main.ts`：经 fd 3 输出结构化证据；普通 stdout/stderr 为诊断流。
+- `deploy/docker/Dockerfile.mqtt-lab`、联合预检/生命周期脚本及测试：新固定镜像入口、非 TTY 容器身份核验和旧入口拒绝；其他协议镜像不变。
+
+## 2026-12-07 · A9-06e3b 实机验收关闭与 A9-06e3c1 独立连接故障证据候选
+
+- `apps/gateway/src/multiprotocol-lab.ts`：正常 58 行输出保持，新增内部预期连接故障来源和独立 39 行故障记录。
+- `scripts/docker-multiprotocol-evidence.mjs`：共用健康来源逐批校验及独立连接故障契约复核。
+- `apps/gateway/test/multiprotocol-lab.cases.mjs` 与 `scripts/docker-multiprotocol-evidence.cases.mjs`：候选累计 12 项、16 项；原测试命令不变，未开放故障实机入口。
+
+## 2026-12-07 · A9-06e3c1 验收关闭与 A9-06e3c2 连接故障会话候选
+
+维护者 Windows 从 f05fd92e 快进至 622df4e0：Gateway 联合装配 12/12（291.1659ms）、外部证据 16/16（224.5747ms），累计 28/28，零失败、取消、跳过。Core 构建、Gateway 类型、中文 577 文件、Vite+ 725 个格式文件及 542 个受检文件零警告错误、109 份 Markdown、Git 差异通过。七文件格式提交 b9a8a020b95ef10c186dad374e6d372ac743413f 已推送并核实。A9-06e3c1 按增量证据关闭，不代表真实故障注入已通过。
+
+- `scripts/docker-multiprotocol-lab-fault.mjs`：独立固定故障入口。
+- `scripts/docker-multiprotocol-lab-stopped.mjs`：同会话 ACL、指定角色停止与退出、独立故障证据及精确回收。
+- `apps/gateway/src/multiprotocol-lab-entry.sh`、`multiprotocol-lab-main.ts`：固定四种确认参数、故障 fd 3 输出和退出语义。
+- 联合预检及生命周期 `.cases.mjs`：静态入口更新与四项候选回归；证据测试夹具复用。
+- `scripts/check-shared-config.mjs`：独立故障实际入口与 ready 隔离门禁。
+
+## 2026-12-07 · A9-06e3c2 实机关闭与 A9-06e3c3a 中途读故障证据候选
+
+维护者 Windows 从 b9a8a020 快进至 37bc8299：联合预检 11/11、生命周期 30/30、外部证据 16/16，累计 57/57，零失败、取消、跳过；Core 构建、Gateway 类型、共享配置 11 个 TSConfig 消费端、中文 578 文件、Vite+ 726 个格式文件/543 个受检文件零警告错误、Markdown 109 份、Git 差异检查通过。四文件格式提交 d6e433189d89eed524ade137fc0633393ff68b2b 已推送并核对远端。固定目标联合 Gateway 镜像实际重新构建成功（22/22，59.7 秒），其余镜像复用。OPC UA、Modbus TCP、MQTT 三次连接故障实验分别返回 MULTIPROTOCOL_CONNECT_FAULT_PASS，宿主退出 0、Gateway 退出 1、故障来源 CONNECT_FAILED 且零批，其余两来源各 18 批/72 样本；每次 36 批/144 样本/8 Tag/2 会话，同次 ACL、探针移除、运行时隔离及转发、故障服务正常停止、资源/秘密回收均确认。MQTT 发布端未启动、退出码 null。A9-06e3c2 与 E-226 的正式配置检查待复验项按证据关闭；未独立重跑 E-226 非法配置变体，不将配置正常通过等同于新的负向测试。
+
+- `apps/gateway/src/multiprotocol-lab.ts`：内部显式 READ_FAILURE 场景与部分来源证据。
+- `scripts/docker-opcua-lab.mjs`、`scripts/docker-modbus-lab.mjs`、`scripts/docker-mqtt-evidence.mjs`：复用原单协议规则，增加独立前缀校验入口。
+- `scripts/docker-multiprotocol-evidence.mjs`：独立中途读故障联合复核。
+- `apps/gateway/test/multiprotocol-lab.cases.mjs`、`scripts/docker-multiprotocol-evidence.cases.mjs`：累计 16 与 21 项候选回归；真实中途断线 CLI 未接通。
+
+## 2026-12-07 · A9-06e3c3a 验收关闭与 A9-06e3c3b1 运行中时序证据候选
+
+维护者 Windows 从 d6e43318 快进至 ff73ca18：Gateway 联合装配 16/16（184.1727ms）、联合外部证据 21/21（184.1798ms）、MQTT 外部证据 9/9（78.6775ms），累计 46/46，零失败、取消、跳过；Core 构建、Gateway 正式 TypeScript、中文 578 个文件、Vite+ 726 个格式文件及 543 个受检文件零警告/Lint/类型错误、Markdown 109 份和 Git 差异检查通过。两文件纯格式提交 ecce8dc1048c3be368c3d30f12404fc543e0b82f 已推送并核对远端。A9-06e3c3a 正式验收关闭；本轮无真实中途断线实验。
+
+- `apps/gateway/src/multiprotocol-lab-progress.ts`：有限串行实时证据写入器。
+- `apps/gateway/src/multiprotocol-lab-main.ts`、`multiprotocol-lab-entry.sh`：内部固定读故障参数、SIGUSR2 单次通知、实时及独立终态分流。
+- `scripts/docker-multiprotocol-progress.mjs`：独立动作前前缀及动作后时序证据复核。
+- `apps/gateway/test/multiprotocol-lab.cases.mjs`、`scripts/docker-multiprotocol-evidence.cases.mjs`：累计 21 与 26 项；既有预检 11 项扩展固定入口断言。真实宿主启动入口未接通。
+
+## 2026-12-07 · A9-06e3c3b1 验收关闭与 A9-06e3c3b2 真实中途故障编排候选
+
+维护者 Windows 从 ecce8dc1 快进至 e14a4e94：Gateway 联合装配 21/21（180.5267ms）、联合外部证据 26/26（194.2821ms）、联合预检 11/11（82.7411ms），累计 58/58，零失败、取消、跳过；Core 构建、Gateway 正式 TypeScript、中文 580 个文件、Vite+ 728 个格式文件及 545 个受检文件零警告/Lint/类型错误、Markdown 109 份及 Git 差异检查通过。三文件纯格式提交 fa9ff5b0695edfb3a3c119cc6c6ca534d659d858 已推送并核对远端。A9-06e3c3b1 与 E-227 按实际增量证据关闭，不代表真实中途断线已通过。
+
+- `scripts/docker-multiprotocol-fault-action.mjs`：有界采样快照、精确停止动作、单次通知及 MQTT 发布端退出门禁。
+- `scripts/docker-multiprotocol-lab-stopped.mjs`：复用联合会话安全编排，新增中途故障、最终时序证据及回收。
+- `scripts/docker-multiprotocol-lab-read-fault.mjs`：固定 Windows 真实专项入口。
+- `scripts/docker-opcua-lab.mjs`：保留独立 stdout/stderr 返回；`scripts/check-shared-config.mjs`：独立入口与禁止误入 ready 检查。
+- `scripts/docker-multiprotocol-lab-stopped.cases.mjs`：新增六项生命周期候选，累计 36；既有 OPC UA Runner 静态回归补充独立诊断通道断言。实机待验收。
+
+## 2026-12-07 · A9-06e3c3b2 实机关闭与 A9-06e3c4 异常终止及恢复候选
+
+维护者 Windows 从 fa9ff5b0 快进至 5ec7df02：联合生命周期 36/36、外部证据 26/26、预检 11/11、OPC UA 与 Modbus Runner 共 25/25，累计 98/98，零失败、取消、跳过；共享配置 11 个 TSConfig 消费端、中文 582 文件、Vite+ 730 个格式文件及 547 个受检文件零警告/Lint/类型错误、Markdown 109 份及 Git 差异检查通过。三文件纯格式提交 5e1534126d41ac1a2ed39af091b30cfd199ccba9 已推送并核对远端。联合 Gateway 镜像实际重建 22/22、62.5 秒。三次真实中途断线均 MULTIPROTOCOL_READ_FAULT_PASS，故障来源分别 OPC UA、Modbus TCP、MQTT 各 2 批/8 样本、READ_FAILED、CLOSED、零重试，另外两个健康来源各 18 批/72 样本；每次 38 批/152 样本/12 Tag/3 会话，健康来源各保守确认动作后继续读取 14、14、13 批（按三个实验顺序）。Gateway 退出 1、Broker 退出 0、MQTT 故障场景发布端自行退出 1 且诊断验证通过，其余发布端退出 0；同会话 ACL、探针移除、运行转发及网络隔离、资源与秘密回收均确认。三场景链最终退出 0。A9-06e3c3b2 与 E-228 正式关闭，不等于生产准入。
+
+- `scripts/docker-multiprotocol-recovery.mjs`：有限采样前缀、固定异常终止动作及跨会话身份独立校验。
+- `scripts/docker-multiprotocol-lab-stopped.mjs`：复用既有隔离编排，新增异常终止与两会话串行恢复。
+- `scripts/docker-multiprotocol-lab-recovery.mjs`：独立 Windows 实机入口；`scripts/check-shared-config.mjs` 校验固定入口及禁止误入 ready。
+- `scripts/docker-multiprotocol-lab-stopped.cases.mjs`：41 项生命周期候选；`scripts/docker-multiprotocol-recovery.cases.mjs`：九项独立模块测试，合计 50 项。
+
+## 2026-12-07 · A9-06e3c4 验收关闭与 A9-07a 可信上行设计候选
+
+本批仅文档变更，无新增生产 Registry、上行、数据库模型或 API。现有 `packages/core/src/gateway-acquisition.ts` 提供采集 v1 与进程内会话；`apps/server/src/gateway-lab/local-gateway-receiver.ts` 固定模拟且身份未认证，不能作为正式信任边界。详见 [ADR-0075](adr/0075-gateway-machine-identity-and-trusted-uplink.md)。
+
+## 2026-12-07 · A9-07b 离线机器身份与可信批次决策候选
+
+- [共享采集决策](../packages/core/src/gateway-acquisition.ts)：新增 evaluateGatewayAcquisitionBatch 与 GatewayAcquisitionDecision；既有 GatewayAcquisitionSession.accept 委托纯决策后保留原进程内状态语义。
+- [离线可信策略](../apps/server/src/gateway-trust/gateway-trust-policy.ts)：登记状态迁移、映射版本替换、活动所有权唯一性、挑战签发候选、会话 fencing 与整批无副作用接收决策；无模块、控制器、数据库或网络接线。
+- [可信策略单测](../apps/server/src/gateway-trust/gateway-trust-policy.spec.ts)：30 项候选 Vitest 用例，根 Vite+ 与 Server 既有测试匹配规则可发现；不新增依赖或脚本。
+- [既有采集回归](../packages/core/test/gateway-acquisition.test.ts)：27 项保持不变，正式回归与 Server 类型检查待维护者运行。
+
+## 2026-12-07 · A9-07b 正式验收关闭与 A9-07c1 持久化事务设计
+
+本批仅新增 [ADR-0080](adr/0080-gateway-trust-postgresql-transaction.md) 与验收/防复发文档。[离线可信策略](../apps/server/src/gateway-trust/gateway-trust-policy.ts) 与 [Core 决策](../packages/core/src/gateway-acquisition.ts) 正式测试 30/30 和 27/27 通过。下一批依 [原生 Contract](../apps/server/prisma/contract.prisma)、[事务边界](../apps/server/src/database/prisma8-read-transaction.ts) 和 [B4 固定例程](../apps/server/src/database/prisma8-b4-routines.ts) 评审增量实现；本批不新增源码、模块、路由、Schema、SQL 或执行脚本。
+
+### A9-07c2 · 可信采集离线增量契约候选（2026-12-07）
+
+- [gateway-trust.prisma](../apps/server/prisma/gateway-trust.prisma)：十类增量 PSL 源；非独立安装契约。
+- [gateway-trust-inventory.json](../apps/server/prisma/gateway-trust-inventory.json)：候选字段、主键、索引、外键与 CHECK 源审核清单。
+- [gateway-trust-comments.sql](../apps/server/prisma/gateway-trust-comments.sql)：130 条仅供审查的新增对象中文注释。
+- [prisma8-gateway-trust.config.ts](../apps/server/prisma8-gateway-trust.config.ts)：隔离离线发射配置，不读取数据库连接。
+- [gateway-trust-contract-review.mjs](../scripts/gateway-trust-contract-review.mjs) 与 [gateway-trust-contract.cases.mjs](../scripts/gateway-trust-contract.cases.mjs)：源码、原生结构替身及权限职责预览校验。
+- [emit-gateway-trust-contract.mjs](../scripts/emit-gateway-trust-contract.mjs)：独立固定 CLI 发射、原表结构比较与报告，无 DDL/DML/角色执行入口。
+
+候选声明与 JSON 只写本地 .artifacts 独立目录；原正式运行时生成路径不变。Windows 实际官方发射和语义差异仍待验收。
+
+## A9-07c3b1 · 可信采集离线规划输入预检
+
+- [scripts/gateway-trust-plan-review.mjs](../scripts/gateway-trust-plan-review.mjs)：批准原始字节、固定仓库源、物理新增结构及独立输入摘要审核，不调用规划器。
+- [scripts/review-gateway-trust-plan-inputs.mjs](../scripts/review-gateway-trust-plan-inputs.mjs)：显式 --run 入口、固定脱敏失败状态及非零退出码。
+- [scripts/gateway-trust-plan-review.cases.mjs](../scripts/gateway-trust-plan-review.cases.mjs)：独立 Node 专项，纳入 ready；真实发射目录输入复验单独执行。
+
+## A9-07c3b1 · 可信采集隔离离线迁移图候选
+
+- [scripts/gateway-trust-plan-package.mjs](../scripts/gateway-trust-plan-package.mjs)：固定迁移边、原生双部分哈希、文件与快照边界审核；非 SQL 语义准入器。
+- [scripts/gateway-trust-plan-package.cases.mjs](../scripts/gateway-trust-plan-package.cases.mjs)：四项新增 Node 夹具专项，累计 12 项进入既有 ready 输入专项。
+- [apps/server/prisma8-gateway-trust-plan.config.ts](../apps/server/prisma8-gateway-trust-plan.config.ts)：独立离线目录配置，不继承父配置或使用数据库连接。
+- [scripts/plan-gateway-trust-contract.mjs](../scripts/plan-gateway-trust-contract.mjs)：复用批准输入、固定 CLI 帮助门禁、基线与显式增量规划、前后证据核验及报告；实际生成单独执行，不进入 ready，不执行 SQL。
+
+## A9-07c3b1 · 增量范围审核
+
+- [scripts/gateway-trust-plan-package.mjs](../scripts/gateway-trust-plan-package.mjs)：增量边新增精确对象与依赖检查、索引和外键执行 SQL 对照；不批准建表正文、前后检查查询或生成源码。
+- [scripts/gateway-trust-plan-package.cases.mjs](../scripts/gateway-trust-plan-package.cases.mjs)：新增五项范围与篡改负向候选回归，累计预期 17 项。

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createGatewayAdapter } from "../src/adapter-registry.ts";
+import { MqttLabReceiveDriver } from "../src/drivers/mqtt/mqtt-lab-receive-driver.ts";
 import { SyntheticGatewayDriver } from "../src/synthetic-driver.ts";
 
 void test("静态注册表拒绝未知协议、额外字段和任意网络目标", () => {
@@ -95,4 +96,48 @@ void test("Modbus 仅接受固定 local / docker profile，不接受任意网络
   const docker = createGatewayAdapter({ protocol: "modbus", profile: "docker" });
   await local.close();
   await docker.close();
+});
+
+void test("MQTT 注册表只接受固定 profile 与独立实验口令，不接受任意地址或主题", async () => {
+  const password = "x".repeat(43);
+  for (const profile of ["local", "docker"]) {
+    const first = createGatewayAdapter({ protocol: "mqtt", profile }, password);
+    const second = createGatewayAdapter({ protocol: "mqtt", profile }, password);
+    assert.ok(first instanceof MqttLabReceiveDriver);
+    assert.ok(second instanceof MqttLabReceiveDriver);
+    assert.notEqual(first, second);
+    await first.close();
+    await second.close();
+  }
+  for (const configuration of [
+    { protocol: "mqtt", profile: "remote" },
+    { protocol: "mqtt", profile: "local", url: "mqtt://192.0.2.10:1883" },
+    { protocol: "mqtt", profile: "docker", topic: "#" },
+    { protocol: "mqtt", profile: "local", password },
+    { protocol: "mqtt", profile: "docker", passwordPath: "/other" },
+  ]) {
+    assert.throws(() => createGatewayAdapter(configuration, password), /网关适配器配置无效/u);
+  }
+  assert.throws(
+    () => createGatewayAdapter({ protocol: "mqtt", profile: "local" }),
+    /凭据格式无效/u,
+  );
+  assert.throws(
+    () => createGatewayAdapter({ protocol: "mqtt", profile: "local" }, password + "\n"),
+    /凭据格式无效/u,
+  );
+  assert.throws(
+    () => createGatewayAdapter({ protocol: "synthetic" }, password),
+    /网关适配器配置无效/u,
+  );
+  let accessed = 0;
+  const accessor = Object.defineProperty({ protocol: "mqtt" }, "profile", {
+    enumerable: true,
+    get() {
+      accessed += 1;
+      return "local";
+    },
+  });
+  assert.throws(() => createGatewayAdapter(accessor, password), /网关适配器配置无效/u);
+  assert.equal(accessed, 0);
 });

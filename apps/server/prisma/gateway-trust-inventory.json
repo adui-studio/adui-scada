@@ -1,0 +1,690 @@
+{
+  "scada_gateway_fence": {
+    "columns": ["scope_key", "startup_generation", "startup_id", "status", "updated_at"],
+    "primaryKey": "scada_gateway_fence_pkey",
+    "indexes": [],
+    "foreignKeys": [],
+    "checks": [
+      "scada_gateway_fence_generation_check",
+      "scada_gateway_fence_scope_check",
+      "scada_gateway_fence_state_check"
+    ],
+    "model": "ScadaGatewayFence",
+    "primaryKeyFields": ["scopeKey"],
+    "indexDefinitions": {},
+    "foreignKeyDefinitions": {},
+    "checkDefinitions": {
+      "scada_gateway_fence_scope_check": "(scope_key = 'gateway-trust')",
+      "scada_gateway_fence_generation_check": "(startup_generation >= 0 AND startup_generation <= 9007199254740991)",
+      "scada_gateway_fence_state_check": "((startup_generation = 0 AND startup_id IS NULL AND status = 'STOPPED') OR (startup_generation > 0 AND startup_id IS NOT NULL AND (startup_id::text ~ '^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$'::text) AND status IN ('STOPPED', 'RUNNING')))"
+    },
+    "columnDefinitions": {
+      "scopeKey": "String(storage: varchar, length: 128) @map(\"scope_key\")",
+      "startupGeneration": "BigInt @map(\"startup_generation\")",
+      "startupId": "String(storage: varchar, length: 128)? @map(\"startup_id\")",
+      "status": "String(storage: varchar, length: 32)",
+      "updatedAt": "DateTime(precision: 3) @map(\"updated_at\")"
+    }
+  },
+  "scada_gateway_registrations": {
+    "columns": [
+      "certificate_id",
+      "certificate_not_after",
+      "certificate_not_before",
+      "created_at",
+      "current_mapping_version",
+      "gateway_id",
+      "generation",
+      "status",
+      "tenant_id"
+    ],
+    "primaryKey": "scada_gateway_registrations_pkey",
+    "indexes": [
+      "scada_gateway_registrations_certificate_key",
+      "scada_gateway_registrations_identity_key",
+      "scada_gateway_registrations_tenant_key"
+    ],
+    "foreignKeys": [],
+    "checks": [
+      "scada_gateway_registrations_active_mapping_check",
+      "scada_gateway_registrations_certificate_id_format_check",
+      "scada_gateway_registrations_certificate_time_check",
+      "scada_gateway_registrations_gateway_id_format_check",
+      "scada_gateway_registrations_generation_check",
+      "scada_gateway_registrations_mapping_check",
+      "scada_gateway_registrations_status_check",
+      "scada_gateway_registrations_tenant_id_format_check"
+    ],
+    "model": "ScadaGatewayRegistration",
+    "primaryKeyFields": ["gatewayId"],
+    "indexDefinitions": {
+      "scada_gateway_registrations_certificate_key": {
+        "fields": ["certificateId"],
+        "unique": true
+      },
+      "scada_gateway_registrations_identity_key": {
+        "fields": ["gatewayId", "tenantId", "certificateId"],
+        "unique": true
+      },
+      "scada_gateway_registrations_tenant_key": {
+        "fields": ["gatewayId", "tenantId"],
+        "unique": true
+      }
+    },
+    "foreignKeyDefinitions": {},
+    "checkDefinitions": {
+      "scada_gateway_registrations_gateway_id_format_check": "(gateway_id::text ~ '^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$'::text)",
+      "scada_gateway_registrations_tenant_id_format_check": "(tenant_id::text ~ '^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$'::text)",
+      "scada_gateway_registrations_certificate_id_format_check": "(certificate_id::text ~ '^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$'::text)",
+      "scada_gateway_registrations_status_check": "(status::text IN ('PENDING', 'ACTIVE', 'SUSPENDED', 'REVOKED'))",
+      "scada_gateway_registrations_generation_check": "(generation >= 1 AND generation <= 9007199254740991)",
+      "scada_gateway_registrations_certificate_time_check": "(certificate_not_after > certificate_not_before)",
+      "scada_gateway_registrations_mapping_check": "(current_mapping_version IS NULL OR (current_mapping_version >= 1 AND current_mapping_version <= 9007199254740991))",
+      "scada_gateway_registrations_active_mapping_check": "(status <> 'ACTIVE' OR current_mapping_version IS NOT NULL)"
+    },
+    "columnDefinitions": {
+      "gatewayId": "String(storage: varchar, length: 128) @map(\"gateway_id\")",
+      "tenantId": "String(storage: varchar, length: 128) @map(\"tenant_id\")",
+      "certificateId": "String(storage: varchar, length: 128) @map(\"certificate_id\")",
+      "certificateNotBefore": "DateTime(precision: 3) @map(\"certificate_not_before\")",
+      "certificateNotAfter": "DateTime(precision: 3) @map(\"certificate_not_after\")",
+      "status": "String(storage: varchar, length: 32)",
+      "generation": "BigInt",
+      "currentMappingVersion": "BigInt? @map(\"current_mapping_version\")",
+      "createdAt": "DateTime(precision: 3) @map(\"created_at\")"
+    }
+  },
+  "scada_gateway_mappings": {
+    "columns": [
+      "created_at",
+      "gateway_id",
+      "mapping_version",
+      "project_content_hash",
+      "project_id",
+      "project_revision",
+      "tenant_id"
+    ],
+    "primaryKey": "scada_gateway_mappings_pkey",
+    "indexes": [
+      "scada_gateway_mappings_registration_idx",
+      "scada_gateway_mappings_scope_key",
+      "scada_gateway_mappings_version_idx"
+    ],
+    "foreignKeys": ["scada_gateway_mappings_registration_fk", "scada_gateway_mappings_version_fk"],
+    "checks": [
+      "scada_gateway_mappings_hash_check",
+      "scada_gateway_mappings_revision_check",
+      "scada_gateway_mappings_version_check"
+    ],
+    "model": "ScadaGatewayMapping",
+    "primaryKeyFields": ["gatewayId", "mappingVersion"],
+    "indexDefinitions": {
+      "scada_gateway_mappings_scope_key": {
+        "fields": ["gatewayId", "mappingVersion", "tenantId", "projectId"],
+        "unique": true
+      },
+      "scada_gateway_mappings_registration_idx": {
+        "fields": ["gatewayId", "tenantId"],
+        "unique": false
+      },
+      "scada_gateway_mappings_version_idx": {
+        "fields": ["tenantId", "projectId", "projectRevision", "projectContentHash"],
+        "unique": false
+      }
+    },
+    "foreignKeyDefinitions": {
+      "scada_gateway_mappings_registration_fk": {
+        "field": "registration",
+        "model": "ScadaGatewayRegistration",
+        "fields": ["gatewayId", "tenantId"],
+        "references": ["gatewayId", "tenantId"],
+        "onDelete": "Restrict",
+        "onUpdate": "Restrict",
+        "index": "\"scada_gateway_mappings_registration_idx\""
+      },
+      "scada_gateway_mappings_version_fk": {
+        "field": "projectVersion",
+        "model": "ScadaProjectVersion",
+        "fields": ["tenantId", "projectId", "projectRevision", "projectContentHash"],
+        "references": ["tenantId", "projectId", "revision", "contentHash"],
+        "onDelete": "Restrict",
+        "onUpdate": "Restrict",
+        "index": "\"scada_gateway_mappings_version_idx\""
+      }
+    },
+    "checkDefinitions": {
+      "scada_gateway_mappings_version_check": "(mapping_version >= 1 AND mapping_version <= 9007199254740991)",
+      "scada_gateway_mappings_revision_check": "(project_revision >= 1 AND project_revision <= 9007199254740991)",
+      "scada_gateway_mappings_hash_check": "(project_content_hash::text ~ '^[0-9a-f]{64}$'::text)"
+    },
+    "columnDefinitions": {
+      "gatewayId": "String(storage: varchar, length: 128) @map(\"gateway_id\")",
+      "tenantId": "String(storage: varchar, length: 128) @map(\"tenant_id\")",
+      "projectId": "String(storage: varchar, length: 128) @map(\"project_id\")",
+      "mappingVersion": "BigInt @map(\"mapping_version\")",
+      "projectRevision": "BigInt @map(\"project_revision\")",
+      "projectContentHash": "String(storage: varchar, length: 64) @map(\"project_content_hash\")",
+      "createdAt": "DateTime(precision: 3) @map(\"created_at\")"
+    }
+  },
+  "scada_gateway_mapping_tags": {
+    "columns": ["data_type", "gateway_id", "mapping_version", "project_id", "tag_id", "tenant_id"],
+    "primaryKey": "scada_gateway_mapping_tags_pkey",
+    "indexes": ["scada_gateway_mapping_tags_scope_key"],
+    "foreignKeys": ["scada_gateway_mapping_tags_mapping_fk"],
+    "checks": [
+      "scada_gateway_mapping_tags_tag_format_check",
+      "scada_gateway_mapping_tags_type_check"
+    ],
+    "model": "ScadaGatewayMappingTag",
+    "primaryKeyFields": ["gatewayId", "mappingVersion", "tagId"],
+    "indexDefinitions": {
+      "scada_gateway_mapping_tags_scope_key": {
+        "fields": ["gatewayId", "mappingVersion", "tenantId", "projectId", "tagId"],
+        "unique": true
+      }
+    },
+    "foreignKeyDefinitions": {
+      "scada_gateway_mapping_tags_mapping_fk": {
+        "field": "mapping",
+        "model": "ScadaGatewayMapping",
+        "fields": ["gatewayId", "mappingVersion", "tenantId", "projectId"],
+        "references": ["gatewayId", "mappingVersion", "tenantId", "projectId"],
+        "onDelete": "Restrict",
+        "onUpdate": "Restrict",
+        "index": "false"
+      }
+    },
+    "checkDefinitions": {
+      "scada_gateway_mapping_tags_tag_format_check": "(tag_id::text ~ '^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$'::text)",
+      "scada_gateway_mapping_tags_type_check": "(data_type::text IN ('unknown', 'number', 'boolean', 'string'))"
+    },
+    "columnDefinitions": {
+      "gatewayId": "String(storage: varchar, length: 128) @map(\"gateway_id\")",
+      "tenantId": "String(storage: varchar, length: 128) @map(\"tenant_id\")",
+      "projectId": "String(storage: varchar, length: 128) @map(\"project_id\")",
+      "mappingVersion": "BigInt @map(\"mapping_version\")",
+      "tagId": "String(storage: varchar, length: 128) @map(\"tag_id\")",
+      "dataType": "String(storage: varchar, length: 32) @map(\"data_type\")"
+    }
+  },
+  "scada_gateway_ownership": {
+    "columns": ["gateway_id", "mapping_version", "project_id", "tag_id", "tenant_id"],
+    "primaryKey": "scada_gateway_ownership_pkey",
+    "indexes": ["scada_gateway_ownership_member_idx"],
+    "foreignKeys": ["scada_gateway_ownership_member_fk"],
+    "checks": [],
+    "model": "ScadaGatewayOwnership",
+    "primaryKeyFields": ["tenantId", "projectId", "tagId"],
+    "indexDefinitions": {
+      "scada_gateway_ownership_member_idx": {
+        "fields": ["gatewayId", "mappingVersion", "tenantId", "projectId", "tagId"],
+        "unique": false
+      }
+    },
+    "foreignKeyDefinitions": {
+      "scada_gateway_ownership_member_fk": {
+        "field": "member",
+        "model": "ScadaGatewayMappingTag",
+        "fields": ["gatewayId", "mappingVersion", "tenantId", "projectId", "tagId"],
+        "references": ["gatewayId", "mappingVersion", "tenantId", "projectId", "tagId"],
+        "onDelete": "Restrict",
+        "onUpdate": "Restrict",
+        "index": "\"scada_gateway_ownership_member_idx\""
+      }
+    },
+    "checkDefinitions": {},
+    "columnDefinitions": {
+      "gatewayId": "String(storage: varchar, length: 128) @map(\"gateway_id\")",
+      "tenantId": "String(storage: varchar, length: 128) @map(\"tenant_id\")",
+      "projectId": "String(storage: varchar, length: 128) @map(\"project_id\")",
+      "mappingVersion": "BigInt @map(\"mapping_version\")",
+      "tagId": "String(storage: varchar, length: 128) @map(\"tag_id\")"
+    }
+  },
+  "scada_gateway_challenges": {
+    "columns": [
+      "certificate_id",
+      "challenge_id",
+      "connection_id",
+      "consumed_at",
+      "expires_at",
+      "gateway_id",
+      "issued_at",
+      "mapping_version",
+      "project_id",
+      "registration_generation",
+      "startup_generation",
+      "startup_id",
+      "tenant_id"
+    ],
+    "primaryKey": "scada_gateway_challenges_pkey",
+    "indexes": [
+      "scada_gateway_challenges_binding_key",
+      "scada_gateway_challenges_connection_key",
+      "scada_gateway_challenges_identity_idx",
+      "scada_gateway_challenges_mapping_idx"
+    ],
+    "foreignKeys": [
+      "scada_gateway_challenges_mapping_fk",
+      "scada_gateway_challenges_registration_fk"
+    ],
+    "checks": [
+      "scada_gateway_challenges_connection_id_format_check",
+      "scada_gateway_challenges_consumed_check",
+      "scada_gateway_challenges_expiry_check",
+      "scada_gateway_challenges_id_format_check",
+      "scada_gateway_challenges_mapping_check",
+      "scada_gateway_challenges_registration_check",
+      "scada_gateway_challenges_startup_check",
+      "scada_gateway_challenges_startup_id_format_check"
+    ],
+    "model": "ScadaGatewayChallenge",
+    "primaryKeyFields": ["challengeId"],
+    "indexDefinitions": {
+      "scada_gateway_challenges_connection_key": {
+        "fields": ["connectionId"],
+        "unique": true
+      },
+      "scada_gateway_challenges_binding_key": {
+        "fields": [
+          "challengeId",
+          "connectionId",
+          "gatewayId",
+          "tenantId",
+          "projectId",
+          "mappingVersion",
+          "certificateId",
+          "startupGeneration",
+          "startupId"
+        ],
+        "unique": true
+      },
+      "scada_gateway_challenges_identity_idx": {
+        "fields": ["gatewayId", "tenantId", "certificateId"],
+        "unique": false
+      },
+      "scada_gateway_challenges_mapping_idx": {
+        "fields": ["gatewayId", "mappingVersion", "tenantId", "projectId"],
+        "unique": false
+      }
+    },
+    "foreignKeyDefinitions": {
+      "scada_gateway_challenges_registration_fk": {
+        "field": "registration",
+        "model": "ScadaGatewayRegistration",
+        "fields": ["gatewayId", "tenantId", "certificateId"],
+        "references": ["gatewayId", "tenantId", "certificateId"],
+        "onDelete": "Restrict",
+        "onUpdate": "Restrict",
+        "index": "\"scada_gateway_challenges_identity_idx\""
+      },
+      "scada_gateway_challenges_mapping_fk": {
+        "field": "mapping",
+        "model": "ScadaGatewayMapping",
+        "fields": ["gatewayId", "mappingVersion", "tenantId", "projectId"],
+        "references": ["gatewayId", "mappingVersion", "tenantId", "projectId"],
+        "onDelete": "Restrict",
+        "onUpdate": "Restrict",
+        "index": "\"scada_gateway_challenges_mapping_idx\""
+      }
+    },
+    "checkDefinitions": {
+      "scada_gateway_challenges_id_format_check": "(challenge_id::text ~ '^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$'::text)",
+      "scada_gateway_challenges_mapping_check": "(mapping_version >= 1 AND mapping_version <= 9007199254740991)",
+      "scada_gateway_challenges_startup_check": "(startup_generation >= 1 AND startup_generation <= 9007199254740991)",
+      "scada_gateway_challenges_registration_check": "(registration_generation >= 1 AND registration_generation <= 9007199254740991)",
+      "scada_gateway_challenges_connection_id_format_check": "(connection_id::text ~ '^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$'::text)",
+      "scada_gateway_challenges_startup_id_format_check": "(startup_id::text ~ '^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$'::text)",
+      "scada_gateway_challenges_expiry_check": "(expires_at > issued_at)",
+      "scada_gateway_challenges_consumed_check": "(consumed_at IS NULL OR (consumed_at >= issued_at AND consumed_at < expires_at))"
+    },
+    "columnDefinitions": {
+      "challengeId": "String(storage: varchar, length: 128) @map(\"challenge_id\")",
+      "gatewayId": "String(storage: varchar, length: 128) @map(\"gateway_id\")",
+      "tenantId": "String(storage: varchar, length: 128) @map(\"tenant_id\")",
+      "projectId": "String(storage: varchar, length: 128) @map(\"project_id\")",
+      "mappingVersion": "BigInt @map(\"mapping_version\")",
+      "certificateId": "String(storage: varchar, length: 128) @map(\"certificate_id\")",
+      "connectionId": "String(storage: varchar, length: 128) @map(\"connection_id\")",
+      "startupId": "String(storage: varchar, length: 128) @map(\"startup_id\")",
+      "startupGeneration": "BigInt @map(\"startup_generation\")",
+      "registrationGeneration": "BigInt @map(\"registration_generation\")",
+      "issuedAt": "DateTime(precision: 3) @map(\"issued_at\")",
+      "expiresAt": "DateTime(precision: 3) @map(\"expires_at\")",
+      "consumedAt": "DateTime(precision: 3)? @map(\"consumed_at\")"
+    }
+  },
+  "scada_gateway_sessions": {
+    "columns": [
+      "certificate_id",
+      "challenge_id",
+      "connection_id",
+      "established_at",
+      "gateway_id",
+      "last_batch_sequence",
+      "last_received_at",
+      "mapping_version",
+      "project_id",
+      "registration_generation",
+      "session_id",
+      "startup_generation",
+      "startup_id",
+      "status",
+      "tenant_id"
+    ],
+    "primaryKey": "scada_gateway_sessions_pkey",
+    "indexes": [
+      "scada_gateway_sessions_challenge_key",
+      "scada_gateway_sessions_connection_key",
+      "scada_gateway_sessions_gateway_idx",
+      "scada_gateway_sessions_scope_key"
+    ],
+    "foreignKeys": ["scada_gateway_sessions_challenge_fk"],
+    "checks": [
+      "scada_gateway_sessions_connection_id_format_check",
+      "scada_gateway_sessions_id_format_check",
+      "scada_gateway_sessions_mapping_check",
+      "scada_gateway_sessions_registration_check",
+      "scada_gateway_sessions_sequence_check",
+      "scada_gateway_sessions_startup_check",
+      "scada_gateway_sessions_startup_id_format_check",
+      "scada_gateway_sessions_state_watermark_check",
+      "scada_gateway_sessions_status_check",
+      "scada_gateway_sessions_watermark_check"
+    ],
+    "model": "ScadaGatewaySession",
+    "primaryKeyFields": ["sessionId"],
+    "indexDefinitions": {
+      "scada_gateway_sessions_connection_key": {
+        "fields": ["connectionId"],
+        "unique": true
+      },
+      "scada_gateway_sessions_challenge_key": {
+        "fields": ["challengeId"],
+        "unique": true
+      },
+      "scada_gateway_sessions_scope_key": {
+        "fields": ["sessionId", "gatewayId", "mappingVersion", "tenantId", "projectId"],
+        "unique": true
+      },
+      "scada_gateway_sessions_gateway_idx": {
+        "fields": ["gatewayId", "registrationGeneration"],
+        "unique": false
+      }
+    },
+    "foreignKeyDefinitions": {
+      "scada_gateway_sessions_challenge_fk": {
+        "field": "challenge",
+        "model": "ScadaGatewayChallenge",
+        "fields": [
+          "challengeId",
+          "connectionId",
+          "gatewayId",
+          "tenantId",
+          "projectId",
+          "mappingVersion",
+          "certificateId",
+          "startupGeneration",
+          "startupId"
+        ],
+        "references": [
+          "challengeId",
+          "connectionId",
+          "gatewayId",
+          "tenantId",
+          "projectId",
+          "mappingVersion",
+          "certificateId",
+          "startupGeneration",
+          "startupId"
+        ],
+        "onDelete": "Restrict",
+        "onUpdate": "Restrict",
+        "index": "false"
+      }
+    },
+    "checkDefinitions": {
+      "scada_gateway_sessions_id_format_check": "(session_id::text ~ '^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$'::text)",
+      "scada_gateway_sessions_mapping_check": "(mapping_version >= 1 AND mapping_version <= 9007199254740991)",
+      "scada_gateway_sessions_startup_check": "(startup_generation >= 1 AND startup_generation <= 9007199254740991)",
+      "scada_gateway_sessions_registration_check": "(registration_generation >= 1 AND registration_generation <= 9007199254740991)",
+      "scada_gateway_sessions_connection_id_format_check": "(connection_id::text ~ '^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$'::text)",
+      "scada_gateway_sessions_startup_id_format_check": "(startup_id::text ~ '^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$'::text)",
+      "scada_gateway_sessions_status_check": "(status::text IN ('WAITING_SNAPSHOT', 'ACTIVE', 'RESYNC_REQUIRED', 'CLOSED'))",
+      "scada_gateway_sessions_sequence_check": "(last_batch_sequence >= 0 AND last_batch_sequence <= 9007199254740991)",
+      "scada_gateway_sessions_watermark_check": "((last_batch_sequence = 0 AND last_received_at IS NULL) OR (last_batch_sequence > 0 AND last_received_at IS NOT NULL AND last_received_at >= established_at))",
+      "scada_gateway_sessions_state_watermark_check": "((status <> 'WAITING_SNAPSHOT' OR last_batch_sequence = 0) AND (status <> 'ACTIVE' OR last_batch_sequence > 0))"
+    },
+    "columnDefinitions": {
+      "sessionId": "String(storage: varchar, length: 128) @map(\"session_id\")",
+      "challengeId": "String(storage: varchar, length: 128) @map(\"challenge_id\")",
+      "gatewayId": "String(storage: varchar, length: 128) @map(\"gateway_id\")",
+      "tenantId": "String(storage: varchar, length: 128) @map(\"tenant_id\")",
+      "projectId": "String(storage: varchar, length: 128) @map(\"project_id\")",
+      "mappingVersion": "BigInt @map(\"mapping_version\")",
+      "certificateId": "String(storage: varchar, length: 128) @map(\"certificate_id\")",
+      "connectionId": "String(storage: varchar, length: 128) @map(\"connection_id\")",
+      "startupId": "String(storage: varchar, length: 128) @map(\"startup_id\")",
+      "startupGeneration": "BigInt @map(\"startup_generation\")",
+      "registrationGeneration": "BigInt @map(\"registration_generation\")",
+      "establishedAt": "DateTime(precision: 3) @map(\"established_at\")",
+      "status": "String(storage: varchar, length: 32)",
+      "lastBatchSequence": "BigInt @map(\"last_batch_sequence\")",
+      "lastReceivedAt": "DateTime(precision: 3)? @map(\"last_received_at\")"
+    }
+  },
+  "scada_gateway_audit": {
+    "columns": [
+      "batch_sequence",
+      "created_at",
+      "event_code",
+      "event_id",
+      "event_kind",
+      "gateway_id",
+      "project_id",
+      "session_id",
+      "tenant_id"
+    ],
+    "primaryKey": "scada_gateway_audit_pkey",
+    "indexes": ["scada_gateway_audit_gateway_time_idx", "scada_gateway_audit_receipt_key"],
+    "foreignKeys": [],
+    "checks": [
+      "scada_gateway_audit_code_format_check",
+      "scada_gateway_audit_event_format_check",
+      "scada_gateway_audit_kind_check",
+      "scada_gateway_audit_sequence_check",
+      "scada_gateway_audit_success_scope_check"
+    ],
+    "model": "ScadaGatewayAudit",
+    "primaryKeyFields": ["eventId"],
+    "indexDefinitions": {
+      "scada_gateway_audit_receipt_key": {
+        "fields": ["eventId", "sessionId", "batchSequence"],
+        "unique": true
+      },
+      "scada_gateway_audit_gateway_time_idx": {
+        "fields": ["gatewayId", "createdAt"],
+        "unique": false
+      }
+    },
+    "foreignKeyDefinitions": {},
+    "checkDefinitions": {
+      "scada_gateway_audit_event_format_check": "(event_id::text ~ '^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$'::text)",
+      "scada_gateway_audit_code_format_check": "(event_code::text ~ '^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$'::text)",
+      "scada_gateway_audit_kind_check": "(event_kind::text IN ('STARTUP', 'REGISTRATION', 'MAPPING', 'SESSION', 'REVOCATION', 'REJECTION', 'BATCH_ACCEPTED', 'RECONCILIATION'))",
+      "scada_gateway_audit_sequence_check": "(batch_sequence IS NULL OR (batch_sequence >= 1 AND batch_sequence <= 9007199254740991))",
+      "scada_gateway_audit_success_scope_check": "(event_kind <> 'BATCH_ACCEPTED' OR (gateway_id IS NOT NULL AND tenant_id IS NOT NULL AND project_id IS NOT NULL AND session_id IS NOT NULL AND batch_sequence IS NOT NULL))"
+    },
+    "columnDefinitions": {
+      "eventId": "String(storage: varchar, length: 128) @map(\"event_id\")",
+      "eventKind": "String(storage: varchar, length: 32) @map(\"event_kind\")",
+      "eventCode": "String(storage: varchar, length: 128) @map(\"event_code\")",
+      "gatewayId": "String(storage: varchar, length: 128)? @map(\"gateway_id\")",
+      "tenantId": "String(storage: varchar, length: 128)? @map(\"tenant_id\")",
+      "projectId": "String(storage: varchar, length: 128)? @map(\"project_id\")",
+      "sessionId": "String(storage: varchar, length: 128)? @map(\"session_id\")",
+      "batchSequence": "BigInt? @map(\"batch_sequence\")",
+      "createdAt": "DateTime(precision: 3) @map(\"created_at\")"
+    }
+  },
+  "scada_gateway_receipts": {
+    "columns": [
+      "audit_event_id",
+      "batch_sequence",
+      "kind",
+      "received_at",
+      "sample_count",
+      "semantic_hash",
+      "session_id"
+    ],
+    "primaryKey": "scada_gateway_receipts_pkey",
+    "indexes": ["scada_gateway_receipts_audit_key"],
+    "foreignKeys": ["scada_gateway_receipts_audit_fk", "scada_gateway_receipts_session_fk"],
+    "checks": [
+      "scada_gateway_receipts_count_check",
+      "scada_gateway_receipts_hash_check",
+      "scada_gateway_receipts_kind_check",
+      "scada_gateway_receipts_sequence_check"
+    ],
+    "model": "ScadaGatewayReceipt",
+    "primaryKeyFields": ["sessionId", "batchSequence"],
+    "indexDefinitions": {
+      "scada_gateway_receipts_audit_key": {
+        "fields": ["auditEventId"],
+        "unique": true
+      }
+    },
+    "foreignKeyDefinitions": {
+      "scada_gateway_receipts_session_fk": {
+        "field": "session",
+        "model": "ScadaGatewaySession",
+        "fields": ["sessionId"],
+        "references": ["sessionId"],
+        "onDelete": "Restrict",
+        "onUpdate": "Restrict",
+        "index": "false"
+      },
+      "scada_gateway_receipts_audit_fk": {
+        "field": "audit",
+        "model": "ScadaGatewayAudit",
+        "fields": ["auditEventId", "sessionId", "batchSequence"],
+        "references": ["eventId", "sessionId", "batchSequence"],
+        "onDelete": "Restrict",
+        "onUpdate": "Restrict",
+        "index": "false"
+      }
+    },
+    "checkDefinitions": {
+      "scada_gateway_receipts_sequence_check": "(batch_sequence >= 1 AND batch_sequence <= 9007199254740991)",
+      "scada_gateway_receipts_hash_check": "(semantic_hash::text ~ '^[0-9a-f]{64}$'::text)",
+      "scada_gateway_receipts_count_check": "(sample_count >= 1 AND sample_count <= 256)",
+      "scada_gateway_receipts_kind_check": "((batch_sequence = 1 AND kind = 'snapshot') OR (batch_sequence > 1 AND kind = 'delta'))"
+    },
+    "columnDefinitions": {
+      "sessionId": "String(storage: varchar, length: 128) @map(\"session_id\")",
+      "batchSequence": "BigInt @map(\"batch_sequence\")",
+      "semanticHash": "String(storage: varchar, length: 64) @map(\"semantic_hash\")",
+      "kind": "String(storage: varchar, length: 32)",
+      "sampleCount": "Int @map(\"sample_count\")",
+      "receivedAt": "DateTime(precision: 3) @map(\"received_at\")",
+      "auditEventId": "String(storage: varchar, length: 128) @map(\"audit_event_id\")"
+    }
+  },
+  "scada_gateway_projection": {
+    "columns": [
+      "batch_sequence",
+      "gateway_id",
+      "mapping_version",
+      "platform_sequence",
+      "project_id",
+      "quality",
+      "received_at",
+      "session_id",
+      "source_timestamp",
+      "tag_id",
+      "tenant_id",
+      "value_text"
+    ],
+    "primaryKey": "scada_gateway_projection_pkey",
+    "indexes": [
+      "scada_gateway_projection_member_idx",
+      "scada_gateway_projection_receipt_idx",
+      "scada_gateway_projection_session_idx"
+    ],
+    "foreignKeys": [
+      "scada_gateway_projection_member_fk",
+      "scada_gateway_projection_receipt_fk",
+      "scada_gateway_projection_session_fk"
+    ],
+    "checks": [
+      "scada_gateway_projection_platform_sequence_check",
+      "scada_gateway_projection_quality_check",
+      "scada_gateway_projection_value_budget_check"
+    ],
+    "model": "ScadaGatewayProjection",
+    "primaryKeyFields": ["tenantId", "projectId", "tagId"],
+    "indexDefinitions": {
+      "scada_gateway_projection_member_idx": {
+        "fields": ["gatewayId", "mappingVersion", "tenantId", "projectId", "tagId"],
+        "unique": false
+      },
+      "scada_gateway_projection_receipt_idx": {
+        "fields": ["sessionId", "batchSequence"],
+        "unique": false
+      },
+      "scada_gateway_projection_session_idx": {
+        "fields": ["sessionId", "gatewayId", "mappingVersion", "tenantId", "projectId"],
+        "unique": false
+      }
+    },
+    "foreignKeyDefinitions": {
+      "scada_gateway_projection_member_fk": {
+        "field": "member",
+        "model": "ScadaGatewayMappingTag",
+        "fields": ["gatewayId", "mappingVersion", "tenantId", "projectId", "tagId"],
+        "references": ["gatewayId", "mappingVersion", "tenantId", "projectId", "tagId"],
+        "onDelete": "Restrict",
+        "onUpdate": "Restrict",
+        "index": "\"scada_gateway_projection_member_idx\""
+      },
+      "scada_gateway_projection_session_fk": {
+        "field": "session",
+        "model": "ScadaGatewaySession",
+        "fields": ["sessionId", "gatewayId", "mappingVersion", "tenantId", "projectId"],
+        "references": ["sessionId", "gatewayId", "mappingVersion", "tenantId", "projectId"],
+        "onDelete": "Restrict",
+        "onUpdate": "Restrict",
+        "index": "\"scada_gateway_projection_session_idx\""
+      },
+      "scada_gateway_projection_receipt_fk": {
+        "field": "receipt",
+        "model": "ScadaGatewayReceipt",
+        "fields": ["sessionId", "batchSequence"],
+        "references": ["sessionId", "batchSequence"],
+        "onDelete": "Restrict",
+        "onUpdate": "Restrict",
+        "index": "\"scada_gateway_projection_receipt_idx\""
+      }
+    },
+    "checkDefinitions": {
+      "scada_gateway_projection_platform_sequence_check": "(platform_sequence >= 1 AND platform_sequence <= 9007199254740991)",
+      "scada_gateway_projection_quality_check": "(quality::text IN ('GOOD', 'UNCERTAIN', 'BAD'))",
+      "scada_gateway_projection_value_budget_check": "(octet_length(value_text) >= 1 AND octet_length(value_text) <= 65536)"
+    },
+    "columnDefinitions": {
+      "gatewayId": "String(storage: varchar, length: 128) @map(\"gateway_id\")",
+      "tenantId": "String(storage: varchar, length: 128) @map(\"tenant_id\")",
+      "projectId": "String(storage: varchar, length: 128) @map(\"project_id\")",
+      "mappingVersion": "BigInt @map(\"mapping_version\")",
+      "tagId": "String(storage: varchar, length: 128) @map(\"tag_id\")",
+      "sessionId": "String(storage: varchar, length: 128) @map(\"session_id\")",
+      "batchSequence": "BigInt @map(\"batch_sequence\")",
+      "platformSequence": "BigInt @map(\"platform_sequence\")",
+      "valueText": "String @map(\"value_text\")",
+      "quality": "String(storage: varchar, length: 32)",
+      "sourceTimestamp": "DateTime(precision: 3)? @map(\"source_timestamp\")",
+      "receivedAt": "DateTime(precision: 3) @map(\"received_at\")"
+    }
+  }
+}

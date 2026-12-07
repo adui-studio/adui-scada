@@ -1,0 +1,149 @@
+# 工业协议接入路线与竞品对照
+
+- 日期：2026-12-05
+- 状态：研发候选路线；不改变生产准入
+- 关联：[ADR-0077](adr/0077-multiprotocol-gateway-adapter-architecture.md)、[ADR-0079](adr/0079-mqtt-readonly-adapter-poc.md)
+
+## 竞品证据
+
+维护者提供 [Voltrus SCADA](https://github.com/VoltrusID/voltrus-scada)。基准为 v0.54.0、2026-12-04 提交 67155b71e382f5d8975f547ed377fd19321ffb1b。核对其 [README](https://github.com/VoltrusID/voltrus-scada/blob/67155b71e382f5d8975f547ed377fd19321ffb1b/README.md)、[Cargo.toml](https://github.com/VoltrusID/voltrus-scada/blob/67155b71e382f5d8975f547ed377fd19321ffb1b/Cargo.toml) 及固定提交 src 中 modbus、opcua.rs、s7、ethernet_ip、dnp3、bacnet、mqtt_broker、asset/snmp 实现目录。其采用 Rust 单二进制、React、SQLite，驱动通过 Cargo feature 编译。以下为竞品自述及源码静态核对，未独立运行，不等于生产成熟度验证。
+
+| 接入类别    | Voltrus 当前说明                 | ADui 当前证据                                   |
+| ----------- | -------------------------------- | ----------------------------------------------- |
+| Modbus TCP  | 轮询、批量读取及写入             | A9-05 本机模拟只读验收                          |
+| OPC UA      | 订阅读写                         | A9-03 本机模拟只读验收                          |
+| MQTT        | 内嵌 Broker                      | 接收契约 Windows 验收；外部 Broker 订阅装配候选 |
+| Siemens S7  | 模拟器验证                       | 未实现                                          |
+| EtherNet/IP | CIP 非连接消息；未真实控制器验证 | 未实现                                          |
+| DNP3        | Beta；模拟器验证                 | 未实现                                          |
+| BACnet/IP   | 实验性；未支持 COV、分段         | 未实现                                          |
+| SNMP        | 网络资产发现                     | 未实现                                          |
+
+竞品 Core 为 AGPL-3.0-or-later，Enterprise 为独立非开源许可。仅对照功能与架构思想；不复制其实现、资源或依赖锁文件。新增自有驱动依赖许可证另行审阅。
+
+## 面向矿山及工业现场的优先级候选
+
+| 优先级 | 协议或接入方式  | 应用与待评审的只读边界                                       |
+| ------ | --------------- | ------------------------------------------------------------ |
+| P0     | OPC UA          | 现有固定 Read；后续受控订阅、证书及节点映射                  |
+| P0     | Modbus TCP      | 现有 FC01–04；后续设备模板、批量读取、类型和字节序           |
+| P0     | MQTT            | 外部 Broker、固定 Topic 与受控订阅；不提供 Publish           |
+| P1     | Siemens S7      | 西门子 PLC；授权地址读取，不改变 PLC 保护                    |
+| P1     | EtherNet/IP     | 罗克韦尔 PLC；受授权 CIP 显式读取，不开放通用服务码          |
+| P1     | Modbus RTU      | 串口仪表；评审隔离串口或受控串口网关                         |
+| P1     | SNMP v3         | 工业交换机等设备；批准主机和 OID 的 GET，不默认扫描或 SET    |
+| P2     | IEC 60870-5-104 | 电力遥测；限定数据接收，控制及设点拒绝                       |
+| P2     | IEC 61850       | 智能变电站；先限定 MMS 读或报告接收，不提供控制或 GOOSE 发布 |
+| P2     | DNP3            | 电力及远程遥测；只读数据和事件，不开放操作命令               |
+| P2     | BACnet/IP       | 暖通及辅助系统；批准对象属性读取，不开放广播发现或写入       |
+| P2     | HTTP / REST     | 受控只读 API；端点白名单、响应限制及 SSRF 防护               |
+
+以上 12 类为长期候选，不是 V1 已实现或承诺的协议数量。实际顺序按现场设备需求、可维护依赖、测试设备和安全评审调整。Sparkplug B 是 MQTT 上的工业数据规范，独立评估数据语义，不重复计为新传输协议。
+
+## 实施策略
+
+保留 TypeScript、NestJS、React/Vue 共享 Core 与独立 Gateway。复用静态 Registry、协议独立映射、共享 Runner/Host、质量与时间模型；不让协议地址进入 Core 或浏览器，不引入动态插件或任意网络目标。先完成现有三协议闭环与独立生产可信身份安全阶段，之后优先评审 S7 和 EtherNet/IP，再评估串口、网络设备和行业电力协议。候选 SDK 必须核对固定版本、许可证、漏洞、类型声明、读取 API、取消/超时/资源回收和真实模拟器；不为增加数量自研完整协议栈或未经评审引入原生服务。性能优化依据实际吞吐、延迟和资源占用，不因竞品 Rust 实现重写现有架构。
+
+竞品另有设备模板、协议诊断、质量可视化、报警、历史趋势及轻量部署，可作后续产品需求评审参考；不直接引入竞品设备控制、内嵌 Broker 或自动网络扫描。
+
+## 2026-12-05 · A9-06e1 验收与 A9-06e2 候选
+
+联合 Gateway 装配 Windows 8/8、综合 Gateway 94 通过/2 跳过/0 失败、Gateway 类型及 Vite+ 零警告通过。A9-06e2 首批六服务三隔离网络、联合 Gateway 镜像目标及只读预检候选已准备，尚未建立真实联合运行证据。生产身份阶段与后续协议扩展边界不变。
+
+## 2026-12-05 · A9-06e2b 联合停止态准备候选
+
+联合编排实际只读预检及六镜像准备通过。当前为六容器三网络停止态创建、身份核验和回收候选；未运行真实联合 ACL/采集，后续 A9-06e3 与 A9-07 顺序不变。
+
+## 2026-12-05 · A9-06e2 验收关闭与 A9-06e3a 联合 ACL 单次实验候选
+
+A9-06e2 联合停止态实机验收已通过。A9-06e3a 独立 ACL 单次实验候选已接入联合编排，限定 Broker 与 ACL 探针；正式 Windows ACL 待验收。A9-06e3b/c 三协议采集、运行时转发及故障隔离，以及 A9-07 生产可信身份及后续协议扩展仍待开发。
+
+## 2026-12-05 · A9-06e3a 实机验收关闭与 A9-06e3b 联合采集候选
+
+A9-06e3a 实机联合 ACL 关闭，A9-06e3b 同会话 ACL、三协议正常采集及外部日志复核候选已准备；真实联合采集尚待验收，A9-06e3c 故障注入和 A9-07 生产可信上行顺序不变。
+
+## 2026-12-05 · A9-06e3b 实机日志复核未通过及 E-224 诊断候选
+
+A9-06e3b Windows 替身及正式质量检查通过，真实联合采集在日志复核阶段退出 1；E-224 候选仅补齐脱敏诊断，尚未确定实际根因或取得 54 批独立证据。A9-06e3c 和 A9-07 继续等待真实联合采集验收，不改变协议扩展路线。
+
+## 2026-12-05 · A9-06e3b E-224 关闭与 E-225 证据通道隔离候选
+
+A9-06e3b 实机日志复核仍拒绝（59 行、预期 58 行），E-224 脱敏诊断关闭；E-225 候选为联合 Gateway 专用 fd 3 证据通道及非 TTY 核验，须重新构建联合 Gateway 并复验完整三协议闭环。A9-06e3c 和 A9-07 不提前开始。
+
+## 2026-12-07 · A9-06e3b 实机验收关闭与 A9-06e3c1 独立连接故障证据候选
+
+E-225 与 A9-06e3b 正常三协议联合采集按真实 54/216/12/3 证据关闭。A9-06e3c1 独立连接故障证据候选已准备，Windows 定向回归待验收。A9-06e3c2 独立真实连接故障，A9-06e3c3 采集中途断线，A9-06e3c4 异常退出与恢复，A9-07 生产可信身份及上行依次开发，生产门禁不变。
+
+## 2026-12-07 · A9-06e3c1 验收关闭与 A9-06e3c2 连接故障会话候选
+
+维护者 Windows 从 f05fd92e 快进至 622df4e0：Gateway 联合装配 12/12（291.1659ms）、外部证据 16/16（224.5747ms），累计 28/28，零失败、取消、跳过。Core 构建、Gateway 类型、中文 577 文件、Vite+ 725 个格式文件及 542 个受检文件零警告错误、109 份 Markdown、Git 差异通过。七文件格式提交 b9a8a020b95ef10c186dad374e6d372ac743413f 已推送并核实。A9-06e3c1 按增量证据关闭，不代表真实故障注入已通过。
+
+A9-06e3c2 固定真实连接故障入口候选已准备，三次实机故障尚待验证。A9-06e3c3 采集中途断线、A9-06e3c4 异常退出与恢复、A9-07 生产可信身份及上行继续顺序开发，生产准入不变。
+
+## 2026-12-07 · A9-06e3c2 实机关闭与 A9-06e3c3a 中途读故障证据候选
+
+维护者 Windows 从 b9a8a020 快进至 37bc8299：联合预检 11/11、生命周期 30/30、外部证据 16/16，累计 57/57，零失败、取消、跳过；Core 构建、Gateway 类型、共享配置 11 个 TSConfig 消费端、中文 578 文件、Vite+ 726 个格式文件/543 个受检文件零警告错误、Markdown 109 份、Git 差异检查通过。四文件格式提交 d6e433189d89eed524ade137fc0633393ff68b2b 已推送并核对远端。固定目标联合 Gateway 镜像实际重新构建成功（22/22，59.7 秒），其余镜像复用。OPC UA、Modbus TCP、MQTT 三次连接故障实验分别返回 MULTIPROTOCOL_CONNECT_FAULT_PASS，宿主退出 0、Gateway 退出 1、故障来源 CONNECT_FAILED 且零批，其余两来源各 18 批/72 样本；每次 36 批/144 样本/8 Tag/2 会话，同次 ACL、探针移除、运行时隔离及转发、故障服务正常停止、资源/秘密回收均确认。MQTT 发布端未启动、退出码 null。A9-06e3c2 与 E-226 的正式配置检查待复验项按证据关闭；未独立重跑 E-226 非法配置变体，不将配置正常通过等同于新的负向测试。
+
+A9-06e3c3a 仅实现内部 READ_FAILURE 证据契约，不接通真实故障 CLI、宿主故障动作或新的 Docker 启动权限。Gateway finish 显式选择场景，既有 CONNECT_FAILURE 默认及正常采集契约不变；指定故障来源必须已有一至十七个连续合法实际交付批次、READ_FAILED 或 READ_TIMEOUT、CLOSED、零重试、未隔离、无取消，交付数与前缀一致，另外两来源各完整十八批。独立故障汇总按固定来源顺序输出，保留部分来源的原始批次和独立 FAILED 来源汇总，末尾联合状态 FAILED、faultContractVersion=1、scenario=READ_FAILURE；若前缀为 n 批，总数 36+n 批、144+4n 样本、12 个已观测 Tag、3 个已建立会话、40+n 行（41 至 57）。不将故障来源的历史前缀视为当前健康值。零批、十八批、无故障、错源、重复/非法样本、取消、关闭不确认、多源故障或重试均拒绝专项证据。宿主独立 validateMultiprotocolReadFaultEvidence 由调用端指定来源并复核完整紧凑 JSON、字段、行数、独立 Tag/会话及全量汇总；三个单协议校验器共用原逐批规则，正常公开入口仍严格要求十八批及成功汇总；独立前缀入口仅接受一至十七批而不报告正常完成，OPC UA 源时间、Modbus 值域及 MQTT 六步周期不降级。正常、连接故障和中途读故障契约互相拒绝。
+
+Windows 增量：同步后执行 `pnpm run build:core && node --test apps/gateway/test/multiprotocol-lab.cases.mjs && pnpm run test:multiprotocol:docker:evidence && pnpm run test:mqtt:logs && pnpm run typecheck:gateway && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`；预期 Gateway 16/16、外部证据 21/21，MQTT 原日志专项按现有用例通过，Vite+ 零警告错误。本批不重建镜像、不重跑已通过的 Docker 连接故障。后续 A9-06e3c3b 须以运行中已核验真实批次作为注入前置条件，独立记录故障动作及退出、确认健康来源在故障后继续采集，并完成同会话 ACL、网络隔离及回收；不能以固定睡眠、部分日志或 READ_FAILED 单独证明真实断线。原 Compose、依赖、锁文件、22 项固定非生产 Broker 风险接受、正式生产准入和设备只读边界保持不变。PR #272 保持 Draft、Assignee adui-dev、不合并。
+
+## 2026-12-07 · A9-06e3c3a 验收关闭与 A9-06e3c3b1 运行中时序证据候选
+
+维护者 Windows 从 d6e43318 快进至 ff73ca18：Gateway 联合装配 16/16（184.1727ms）、联合外部证据 21/21（184.1798ms）、MQTT 外部证据 9/9（78.6775ms），累计 46/46，零失败、取消、跳过；Core 构建、Gateway 正式 TypeScript、中文 578 个文件、Vite+ 726 个格式文件及 543 个受检文件零警告/Lint/类型错误、Markdown 109 份和 Git 差异检查通过。两文件纯格式提交 ecce8dc1048c3be368c3d30f12404fc543e0b82f 已推送并核对远端。A9-06e3c3a 正式验收关闭；本轮无真实中途断线实验。
+
+A9-06e3c3b1 新增独立运行中时序证据候选。联合 Gateway 固定 Linux 启动脚本新增三个内部 read-fault 确认参数；正常与连接故障路径保持原 58/39 行及退出语义，默认 CMD、原 Compose 拒绝、Windows 启动入口及生产准入不变。仅 READ_FAILURE 模式将现有已校验来源 emit 包装为等待实时输出的 sink，通过 fd 3 序列化 MULTIPROTOCOL_PROGRESS 记录。写入队列最多四项（三来源各一采样及一个动作标记），全局最多 54 批，每行最多 4096 UTF-8 字节，拒绝取消、重复标记、写入异常、超量及封存后写入。仅在采集运行中接受固定 SIGUSR2，生成唯一 HOST_ACTION_ACK 表示收到宿主动作通知，不等于故障已实际发生；缺少通知或通道失败不得输出完整终态。独立保留原 READ_FAILURE 分组终态（41 至 57 行）；实时加终态最多 111 行，避免跨来源异步写入交错。
+
+宿主 validateMultiprotocolProgressPrefix 在动作前独立复用三个已验收单协议前缀校验器，逐来源必须已确认至少一批且不超过十六批；空日志或未齐返回 ready=false，超窗、错误会话、重复键、额外日志及非法前缀拒绝。validateMultiprotocolReadFaultTimeline 要求动作前快照是最终日志的精确前缀、唯一通知晚于快照、实时记录与最终独立复核的批次逐字一致、健康来源各至少两条标记后连续批次。每个健康来源扣除第一条可能已经在途的读取，只计保守确认的后续 Gateway 读取；不声称所有 MQTT 记录均为标记后由网络新发布的帧，不将故障来源前缀视为健康实时值。动作通知本身不能代替实际停止动作、网络与退出证据。
+
+Windows 增量：同步后执行 `pnpm run build:core && node --test apps/gateway/test/multiprotocol-lab.cases.mjs && pnpm run test:multiprotocol:docker:evidence && pnpm run test:multiprotocol:docker:preflight && pnpm run typecheck:gateway && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`。预期 Gateway 21/21、外部证据 26/26、预检 11/11，累计 58/58，Vite+ 零警告错误；本批无须重建镜像或运行真实故障专项。A9-06e3c3b2 待将时序复核接入固定 Windows 宿主真实停止动作：同会话 ACL、运行中身份/隔离确认、完整日志快照、指定精确容器停止、独立实际退出/网络证据、单次动作通知、最终时序与退出码复核及回收。必须限定操作期限，错过窗口失败即停、不自动重试；MQTT Broker 中途停止后发布端的实际断线及退出语义须独立验证，不预设其正常退出。禁止仅凭 SIGUSR2、固定等待或 READ_FAILED 判定真实故障成功。保持既有生产准入、22 项固定非生产 Broker 风险接受、只读设备边界、依赖及锁文件；PR #272 保持 Draft、Assignee adui-dev，不合并。
+
+## 2026-12-07 · A9-06e3c3b1 验收关闭与 A9-06e3c3b2 真实中途故障编排候选
+
+维护者 Windows 从 ecce8dc1 快进至 e14a4e94：Gateway 联合装配 21/21（180.5267ms）、联合外部证据 26/26（194.2821ms）、联合预检 11/11（82.7411ms），累计 58/58，零失败、取消、跳过；Core 构建、Gateway 正式 TypeScript、中文 580 个文件、Vite+ 728 个格式文件及 545 个受检文件零警告/Lint/类型错误、Markdown 109 份及 Git 差异检查通过。三文件纯格式提交 fa9ff5b0695edfb3a3c119cc6c6ca534d659d858 已推送并核对远端。A9-06e3c3b1 与 E-227 按实际增量证据关闭，不代表真实中途断线已通过。
+
+A9-06e3c3b2 新增独立 Windows 固定入口 `docker:multiprotocol:lab:read-fault`，只接受三个 `--confirm-multiprotocol-read-fault-` 固定来源参数，不接受任意容器、命令、地址或外部台账，不进入 ready。复用既有 Windows 本机 Docker Desktop Linux 命名管道、固定六镜像与 Broker 22 项非生产风险接受、随机项目/独立秘密、同会话 ACL、探针移除、停止态及运行态容器网络/转发核验，三模拟角色全部启动。仅中途故障的固定覆盖切换 Gateway 内部 read-fault 参数，原正常/连接故障入口、Compose 默认拒绝、镜像默认 CMD、依赖和锁文件保持不变。宿主通过专用 stdout `container logs` 累积采样快照，单调时钟最多等待 12 秒、每次查询不超过 3 秒、200ms 轮询仅用于等待证据；不是固定睡眠注入。每次快照必须完整行并严格追加，复用三来源前缀校验；三来源均至少一批且各不超过十六批后复核当前精确角色身份及运行状态，再读取新完整前缀，未就绪、日志漂移或错过窗口均失败。
+
+唯一真实故障动作：只对本次台账内指定模拟器或 Broker 精确 ID 执行 `container stop --time 10`，外部命令上限 15 秒；独立 inspect 核验退出 0、无 OOM、原隔离网络无该活动成员；再次核对 Gateway 仍运行，再对本次精确 Gateway ID 发送一次 SIGUSR2（仅动作通知，不将其单独作为故障证据）。MQTT 场景发布端必须在动作前运行，未被宿主主动停止而在通知后通过 wait/inspect 观测到退出 1、无 OOM、退出网络、专用 stderr 固定失败诊断；stdout 为空，诊断不回显。该固定诊断与时序证明同会话异常退出，不单独证明 SDK 内部唯一根因或发布端精确断线时刻。OPC UA/Modbus TCP 场景发布端正常收尾退出 0。Gateway wait/inspect 退出 1、无 OOM，运行态与终态资源核验通过，复用原中途读故障时序校验（动作前快照严格一致、唯一通知、真实前缀和独立终态逐批一致、健康来源各至少两条通知后连续批次并扣除第一条可能在途读取），才报告 MULTIPROTOCOL_READ_FAULT_PASS、宿主退出 0。故障来源 n=1～17 批、两健康来源各 18 批，总批次 36+n、样本 144+4n、12 个已观测 Tag、3 个已建立会话；终态 40+n 行，实时与通知叠加后总日志 77+2n 行（79～111）。不将故障来源历史样本视为当前正常值；不证明 MQTT 每条通知后读取均为新发布帧。任何失败不自动重试、不接管未知资源、不强制删除，沿原受控清理先处理 Gateway，再独立回收已获准启动的角色、网络与秘密，并保留固定脱敏阶段诊断。
+
+Windows 增量：同步后执行 `pnpm run test:multiprotocol:docker:stopped && pnpm run test:multiprotocol:docker:evidence && pnpm run test:multiprotocol:docker:preflight && node --test scripts/docker-opcua-lab.cases.mjs scripts/docker-modbus-lab.cases.mjs && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`；预期生命周期 36/36、外部证据 26/26、预检 11/11、OPC UA/Modbus Runner 16/9，合计 98，Vite+ 零警告错误。Gateway 镜像须重新构建（含上一批 b1 的新参数及证据通道）：`docker build --platform linux/amd64 --file deploy/docker/Dockerfile.mqtt-lab --target multiprotocol-gateway --tag adui-scada-multiprotocol-lab/gateway:local .`，其他五镜像复用。质量门禁通过并确认本机隔离 Docker 环境后，依次执行 `pnpm run docker:multiprotocol:lab:read-fault --confirm-multiprotocol-read-fault-opcua`、`pnpm run docker:multiprotocol:lab:read-fault --confirm-multiprotocol-read-fault-modbus`、`pnpm run docker:multiprotocol:lab:read-fault --confirm-multiprotocol-read-fault-mqtt`。每次宿主退出 0 且实际停止、时序、健康来源后续读取、Gateway 退出 1、ACL、运行隔离、资源和秘密回收、MQTT 专项发布端异常退出证据均满足才执行下一次；故障批数按实际报告，不强行要求固定 n。首轮若失败保留固定诊断并停止，不自动重试或降低门禁。A9-06e3c4 异常退出及恢复继续等待三场景实机验收；不连接真实设备，不开放生产或写入，PR #272 保持 Draft、Assignee adui-dev，不合并。
+
+## 2026-12-07 · A9-06e3c3b2 实机关闭与 A9-06e3c4 异常终止及恢复候选
+
+维护者 Windows 从 fa9ff5b0 快进至 5ec7df02：联合生命周期 36/36、外部证据 26/26、预检 11/11、OPC UA 与 Modbus Runner 共 25/25，累计 98/98，零失败、取消、跳过；共享配置 11 个 TSConfig 消费端、中文 582 文件、Vite+ 730 个格式文件及 547 个受检文件零警告/Lint/类型错误、Markdown 109 份及 Git 差异检查通过。三文件纯格式提交 5e1534126d41ac1a2ed39af091b30cfd199ccba9 已推送并核对远端。联合 Gateway 镜像实际重建 22/22、62.5 秒。三次真实中途断线均 MULTIPROTOCOL_READ_FAULT_PASS，故障来源分别 OPC UA、Modbus TCP、MQTT 各 2 批/8 样本、READ_FAILED、CLOSED、零重试，另外两个健康来源各 18 批/72 样本；每次 38 批/152 样本/12 Tag/3 会话，健康来源各保守确认动作后继续读取 14、14、13 批（按三个实验顺序）。Gateway 退出 1、Broker 退出 0、MQTT 故障场景发布端自行退出 1 且诊断验证通过，其余发布端退出 0；同会话 ACL、探针移除、运行转发及网络隔离、资源与秘密回收均确认。三场景链最终退出 0。A9-06e3c3b2 与 E-228 正式关闭，不等于生产准入。
+
+A9-06e3c4 新增独立 `docker:multiprotocol:lab:recovery --confirm-multiprotocol-recovery`，仅允许 Windows 本机唯一确认；禁止任意容器 ID、额外参数及进入 ready。复用本机 Docker Desktop Linux 命名管道、固定镜像和 22 项 Broker 非生产风险接受、随机项目、独立秘密、同会话 ACL、资源归属、网络和转发门禁。第一会话仅复用已经验收的 Gateway 内部 `--confirm-multiprotocol-read-fault-opcua` 实时证据入口，不实施 OPC UA 或其他协议服务断线、不发送 SIGUSR2；该内部参数仅用于获得运行中证据，避免修改或重建镜像。三来源均取得完整合法采样前缀后，两次核验本次 Gateway 精确归属与运行状态、最终采样快照严格追加、完整尾行且仍在前缀窗口内（每源 1 至 16 批）；仅向本次台账中 Gateway 容器发送一次固定 SIGKILL，不接受外部目标、不重新启动原容器、不自动重试。沿已验收前缀等待最多 12 秒，日志查询及终止命令各最多 3 秒，wait 最多 15 秒。wait/inspect 必须共同确认退出码 137、非 OOM、原三网络均无该活动成员，并持续核对其他角色与隔离状态。最终日志须完整保留动作前精确前缀且仍通过原逐源前缀复核，不允许动作标记、正常或故障终态、非法数据、截断或超窗；报告 INTERRUPTED、terminalAbsent=true、driverCleanupVerified=false，明确不声称 SDK 正常关闭、不把部分数据视为正常完成。其余模拟器、发布端及 Broker 走原正常退出 0，确认全部容器、网络、秘密与临时文件回收。
+
+只有第一会话成功返回（包括全部回收门禁）后，才进行一次新的独立联合采集会话：重新风险准入与只读预检、独立秘密租约、随机项目、同会话 ACL、探针回收、隔离与转发验证、正常 Gateway 退出 0 及原 58 行完整证据（每源 18 批、共 54 批/216 样本/12 Tag/3 会话）。新会话也必须全部回收。仅内部比较两个随机项目名、各六容器（含已移除探针）与三网络的九个完整资源 ID、两个规范化秘密文件路径、三个经实际日志校验提取的采集会话 ID；新旧集合互不重叠才返回 MULTIPROTOCOL_RECOVERY_PASS，公开报告仅布尔身份核验，不输出原始 ID、秘密路径、口令或日志。路径独立与两次秘密租约调用不代表比较了秘密明文；不声称证明了真实设备恢复或生产 HA。任何一轮失败立即终止后续编排，不自动重试或接管残留；保留原按台账清理及脱敏阶段错误。
+
+Windows 增量：同步后执行 `pnpm run test:multiprotocol:docker:stopped && pnpm run test:multiprotocol:docker:evidence && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`，预期 50/50、26/26，合计 76 项，Vite+ 零警告错误。当前仅修改宿主及测试配置，不需重建 Gateway 镜像，不重复前三个真实断线实验。通过后在原本机隔离环境显式执行 `pnpm run docker:multiprotocol:lab:recovery --confirm-multiprotocol-recovery`；第一会话状态 MULTIPROTOCOL_ABORT_PASS、Gateway 137、INTERRUPTED、无终态且不确认驱动正常关闭，第二会话 MULTIPROTOCOL_SESSION_PASS、Gateway 0、54 批/216 样本/12 Tag/3 会话，两轮 ACL/隔离/秘密和资源回收、新旧四类身份独立，最终 MULTIPROTOCOL_RECOVERY_PASS、宿主退出 0 才关闭 A9-06e3c4。失败即停止，不自动重试。A9-07 生产可信身份与数据上行需继续独立设计及验收；生产准入、设备只读权限、原 Compose 默认拒绝、镜像与依赖锁文件不变。PR #272 保持 Draft、Assignee adui-dev，不合并。
+
+## 2026-12-07 · A9-06e3c4 验收关闭与 A9-07a 可信上行设计候选
+
+维护者 Windows 从 5e153412 快进至 2a677fa1：联合生命周期及独立恢复模块 50/50（974.6523ms）、联合外部证据 26/26（224.6838ms），累计 76/76，零失败、取消、跳过；共享配置 11 个 TSConfig 消费端、中文 585 个文件、Vite+ 733 个格式文件及 550 个受检文件零警告/Lint/类型错误、Markdown 109 份、Git 差异检查通过。四文件格式提交 40fb6154e54e3ce4bf42b5b769f896e20d641699 已推送且核实远端。真实 Docker 返回 MULTIPROTOCOL_RECOVERY_PASS，宿主退出 0：第一会话 MULTIPROTOCOL_ABORT_PASS，Gateway 137、INTERRUPTED，动作前 OPC UA/Modbus/MQTT 为 1/2/1 批，最终 2/2/1 批，共 5 批/20 样本，terminalAbsent=true、driverCleanupVerified=false；第二会话 MULTIPROTOCOL_SESSION_PASS，Gateway 0，三来源各 18 批/72 样本、COMPLETED/CLOSED/零重试，共 54 批/216 样本/12 Tag/3 会话。两轮 Broker、模拟器及发布端均退出 0，ACL、探针移除、运行隔离/转发、资源与秘密回收通过；新旧项目、资源、秘密路径、采集会话四项独立性均为 true。A9-06e3c4 及 A9-06 三协议非生产实验闭环关闭，不等于机器认证、持久防重放、真实设备或生产 HA。
+
+A9-07a 仅细化可信上行 Proposed 设计：登记、可信连接身份、服务端授权映射、唯一 Tag 所有者、持久会话 fencing、单次挑战、事务内水位/投影、启动代次及拒绝路径。按 ADR-0077 拆分 A9-07a～f；下一批离线纯逻辑 A9-07b 待明确确认，数据库、测试 PKI、实际网络和生产准入分别审批。当前不生成密钥、不建监听、不迁移数据库、不改变设备权限。 详见 [ADR-0075](adr/0075-gateway-machine-identity-and-trusted-uplink.md)。S7、EtherNet/IP 仍待后续协议评审。
+
+## 2026-12-07 · A9-07b 离线机器身份与可信批次决策候选
+
+A9-07a 设计及 Windows 文档增量验收已完成。A9-07b 已有离线候选源码和 30 项新测试：登记、映射与所有权、挑战/会话 fencing、纯批次水位。候选独立断言 30/30 加既有 Core 27/27，正式 Windows 工具链待验收。A9-07c 须另行审查 PostgreSQL 权威事务、唯一约束与持久 fencing；A9-07d 测试 PKI 和实际监听仍须授权。S7、EtherNet/IP 及其他协议扩展保持后续范围，不改变 A9-06 非生产实验和正式发布固定拒绝。
+
+## 2026-12-07 · A9-07b 正式验收关闭与 A9-07c1 持久化事务设计
+
+A9-07b Windows 57/57、零警告错误、109 份文档及退出码 0 已通过。进入 A9-07c，依 [ADR-0080](adr/0080-gateway-trust-postgresql-transaction.md) 拆分 c1 持久事务设计、c2 离线模型和权限预览、c3 独立批准后的隔离 PostgreSQL 对象与 ACL、c4 权威事务仓储、c5 并发/重启/未知提交专项。c1 仅文档候选，不实施 DDL/DML；A9-07d/e/f 保持独立，S7、EtherNet/IP 扩展不抢在可信上行之前。
+
+## 2026-12-07 · A9-07c2 离线发射验收通过
+
+Windows 正式 22/22、零警告、110 份文档，独立候选原生发射 GATEWAY_TRUST_CONTRACT_EMITTED、增量退出 0；E-230/E-231 关闭，原十二表指纹不变、候选指纹 2d92a256136a7a5eba77d08a936fe85e66c1d1632d43bbb759f00b5ddf3d41de。nativeSemanticReviewRequired=true，等待同次实际 JSON 完成原生语义审核，c2 整体未关闭。先按 [ADR-0080](adr/0080-gateway-trust-postgresql-transaction.md) 第十节准备 c3a 隔离 Lab 方案，之后 c3b 只读计划、c3c 真实回滚演练、c3d Lab 持久化分别受控；不改变原业务库、生产准入、设备权限和正式运行时。
+
+## 2026-12-07 · A9-07c2 原生存储语义关闭与 c3a 文档验收
+
+维护者 09d8d0ed 文档 110 份及差异检查退出 0。实际发射三份 JSON 已直接审核，原十二表及命名空间不变，十表 88 列、10 主键、22 索引、12 外键、46 CHECK 全部与批准源吻合，中文注释源码 130 条覆盖；权限及跨表业务语义待真实事务证明。详见 [ADR-0080](adr/0080-gateway-trust-postgresql-transaction.md) 第十一节及 [验收](VALIDATION.md)。A9-07c2 本次原生存储语义审核与 c3a 文档验收关闭。c3b 先分离显式基准离线计划与真实隔离库只读核查，实际 CLI 和 Lab 尚未实施；c3c 回滚、c3d 持久化分别批准。保持设备只读、生产准入拒绝和现有正式运行时，不合并 PR #272。
+
+## 2026-12-07 · A9-07c3b1 离线迁移图候选
+
+按 [ADR-0080](adr/0080-gateway-trust-postgresql-transaction.md) 第 11.4 节新增固定离线迁移包生成入口，以原十二表本地迁移边建立显式图起点，再生成原基准到二十二表候选的增量边；累计 Node 12/12 局部验证。维护者 Windows 输入门禁及实际固定 CLI 输出、迁移包和完整操作语义仍待验收，planAdmitted=false。实际 Lab、数据库权限及事务未实施，保持设备只读、生产准入拒绝、PR #272 Draft。
+
+## 2026-12-07 · A9-07c3b1 增量范围门禁候选
+
+已追加精确新增表、索引、外键范围、依赖顺序和索引/外键 SQL 审核候选；44 个操作为固定上游源码推导预期，实际规划产物、建表正文、前后查询及 TypeScript 语义仍待独立终审。c3b2 真实只读目录和 c3c/c3d 的数据库操作仍分别审批。

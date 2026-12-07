@@ -2024,3 +2024,129 @@
 - **根因与最小修复**：E-217（E-087/E-107/E-152 同类复发）：原 publisher.mjs 在 finally 内抛出关闭异常，可能覆盖原始发布故障。保留原公开入口、固定 profile、MQTT 配置、遥测帧、序号与三秒门限，分离内部 publisher-session.mjs 以便在无网络环境测试实际生命周期；分别记录运行、关闭、强制释放的固定中文脱敏故障，先尝试关闭和必要的强制销毁，finally 只移除事件与取消监听，最后在普通控制流抛出单项故障或按发生顺序聚合为 AggregateError；主动停止且关闭正常时不报错。不得通过关闭 Lint 规则消除警告，不回显第三方原始异常。
 - **防复发**：异步运行与清理失败分别记录，最终普通控制流统一传播；新增或修改生命周期必须验证主故障与清理故障同时发生、关闭超时及监听回收。不能仅执行成功路径或依据退出码判断 Vite+ 零警告。
 - **实测与边界**：协作容器 Node.js 22.16.0：候选 publisher.mjs、publisher-session.mjs、publisher.cases.mjs 与既有 fixture.mjs 的本地 Git Blob SHA 分别为 8ea4ac03a50aa317857cdc192b6a1cc365a592fe、d594e81428f9b1fe24bdc7415ac0f7db96ef7331、11083847b00f0c3675c0c993587135e495a82bb1、f45797c63d226f6db8b7670ec8e4957a5be963f3，与远端候选一致。三份修改或新增代码 node --check 通过；实际执行 node --test apps/mqtt-simulator/test/publisher.cases.mjs，8/8、0 失败/取消/跳过，总计 3064.129316ms，包含等待连接取消、发布取消、断开、发布失败、单独关闭失败、双重失败、三重失败及关闭挂起 3000ms 门限，逐项检查关闭调用和监听移除。新增 test:mqtt:publisher 接入 ready 与共享配置。替身不建立真实 MQTT 连接，未运行固定 pnpm/Vite+ 或真实 Broker，E-217 待维护者 Windows 复验；不修改依赖或锁文件，不合并 PR #271，不接入真实设备及生产。
+
+> 2026-12-05 · E-217 Windows 复验关闭：维护者 Windows 从 2f119b25 快进至 41d74350，MQTT fixture 4/4（75.3783ms）、发布端生命周期 8/8（3083.7367ms，其中关闭挂起门限 3001.9776ms）、共享配置 11 个 TSConfig 消费端、中文文案 520 个文件、Vite+ 488 个受检文件零警告错误、107 份 Markdown 与 Git 差异检查均通过。维护者最终提交 e07a8ad233cbfc9390abc2e6fd0a1c2b09dcef5f，仅发布端测试文件格式变化；按明确授权，PR #271 已 Squash 合入 feat/a9-multiprotocol-runner，提交 4ae4e2ca58ace37adacfe659142c7860ace67fe6，验收与合并文件树一致。E-217 关闭，A9-06b1 静态及替身生命周期验收完成；真实 MQTT、Broker 镜像风险、ACL 与容器尚未验收，PR #268 仍 Draft，main 未修改。
+
+后续 MQTT 安全证据须区分协议订阅确认和消息读授权，不能用 SUBACK 证明 ACL 已实施；镜像扫描器退出成功也不能代替扫描报告审阅或实际隔离运行证据。
+
+### E-218 · MQTT.js 发布与订阅回调形状不能代替实际协议确认（A9-06d2a，协作局部回归通过）
+
+- **候选阶段发现**：ACL 探针本地第一版把成功 publish 回调的第二参数直接当成 PUBACK，并把订阅拒绝的错误对象 code 当作必备字段；早期 SDK 替身也采用这两个未经核对的假设。未提交该第一版，未声称真实 Broker 验收。
+- **固定源码根因**：MQTT.js v5.17.0 的 [ACK 处理](https://github.com/mqttjs/MQTT.js/blob/v5.17.0/src/lib/handlers/ack.ts) 成功发布经 client 的 _removeOutgoingAndStoreMessage 调用 [Store.del](https://github.com/mqttjs/MQTT.js/blob/v5.17.0/src/lib/store.ts)，回调第二参数是被删除的原始存储报文（PUBLISH）；拒绝订阅由 [client.ts](https://github.com/mqttjs/MQTT.js/blob/v5.17.0/src/lib/client.ts) 包装为 [ErrorWithSubackPacket](https://github.com/mqttjs/MQTT.js/blob/v5.17.0/src/lib/shared.ts)，提供 packet 而不保证 code。
+- **修正**：只在实验探针内捕获实际 packetsend/packetreceive 的 PUBLISH 与 PUBACK，核对消息 ID、固定 Topic、载荷和 QoS，确认拒绝码与回调一致；SUBACK 拒绝使用原始确认及 error.packet，不把 SDK 错误或超时视为 Broker 拒绝。替身模拟成功回调原 PUBLISH、订阅错误含 packet 无 code，并覆盖缺少实际 PUBACK、错消息 ID、错误口令被接受等负例。不修改生产 Driver、SDK 或锁文件。
+- **防复发**：协议验收应先查固定版本实际调用链、回调错误类型和报文事件顺序，而非依赖方法名或替身的理想化返回值；网络权限必须有对应 Broker 响应及实际授权/未授权数据交付证据。
+- **局部实测与边界**：最终源码 Blob 28eaa24cda66fb7e67a8614a22b78c40e21d9800、测试 5d1500656b6efc829b752a82fc0f565332af29f1 与实际本地文件一致。Node.js 22.16.0 执行 ACL 替身及外部日志复核共 13/13（5097.470433ms），无失败、取消或跳过；四份 MJS 语法检查通过。未实际加载 MQTT.js、建立 Broker 网络连接、运行 Docker 或正式 Windows Vite+；E-218 的真实 SDK 复验仍待受控实验。
+
+### E-219 · MQTT Compose 默认秘密目标规范化遗漏及测试未绑定方法（PR #272，待 Windows 复验）
+
+- **维护者实测**：维护者 Windows 从 `7e133c52` 快进至 `88443317`：本机预检 8/8（83.3295ms）、隔离编排 6/6（72.038ms）、共享配置 11 个 TSConfig 消费端、中文文案 543 个文件、109 份 Markdown、Git 差异检查通过；Vite+ 509 个受检文件零错误但三条 typescript(unbound-method) 警告，位置为预检测试中直接传递 fixture.run 的三处。实际 `docker:mqtt:lab:preflight` 到达 mqtt-broker 服务模型校验后报告固定契约不一致并退出 1。格式化提交 `9996af61d59afe51f37d7531edb555a2231bfa3c` 已推送，远端 PR #272 HEAD 核对一致。A9-06d2c1 尚未通过，不以脚本链最终退出码 0 或格式提交说明替代零警告和真实 Docker 证据。
+- **根因与证据**：源码复核确认 Docker Compose v5.8.1 使用 compose-go v2.17.0；其 `transform/secrets.go` 的 defaultSecretMount 将短格式 secret 补全为 `{ source, target: "/run/secrets/" + source }`，`transform/defaults.go` 注册该转换，`loader/loader.go` 默认执行 SetDefaultValues。旧预检仅接受 `{ source }`，旧夹具亦缺少明确的默认 target。协作环境以与 9996af61 远端源码一致的旧校验器及基于既有实际 YAML 的规范化夹具复现：四服务加入该默认 target 即首先拒绝 mqtt-broker。该缺陷已确认并与维护者错误吻合，但维护者未提供原始 Compose 模型，不断言它是现场失败的唯一原因。三条未绑定方法警告的原因则由实际 Lint 日志及对象方法声明直接确认。
+- **最小修复**：最小修复：fixtureRunner 的 run 改为闭包箭头函数，保留现有三处调用、五项命令断言及全部旧测试。规范化服务秘密时仅将恰好具有 source 与对应 `/run/secrets/<source>` 默认 target 的对象转换为旧等价表示，之后仍进行完整服务深比较；不接受其他路径、跨角色 source、额外 uid/gid/mode、重复或缺失秘密。新增脱敏差异诊断，列出固定期望字段名，对所有未知键仅报告“额外字段”，不回显未知键名、任何配置值、路径、口令、原始 Docker 输出。未改变 Compose、CLI 参数、Broker 拒绝入口、固定隔离门禁、依赖或锁文件。
+- **防复发**：规范化模型夹具必须覆盖固定上游实际默认值，而非只复制预期模型；等价转换后继续完整严格比较；诊断只输出可信固定字段名。测试回调无 this 时用箭头函数，避免 E-212 同类警告；必须读取正式 Lint 报告及真实 Compose 结果，不依据替身或退出码推断零警告。
+- **实测与边界**：协作环境 Node.js 22.16.0：复制维护者格式化后两份远端源码并用 Git Blob SHA 核对完全一致（旧预检 `457f83ff87bc1b91062fc89699d52f24ffd9b6c9`、旧测试 `d02f3520cb83a55cbe86f871fd2a622c932addb5`），旧测试 8/8 通过，独立补全默认 target 的旧校验器复现 mqtt-broker 拒绝；修复后实际执行 `node --test scripts/docker-mqtt-lab-preflight.cases.mjs` 11/11、0 失败/取消/跳过（68.659498ms）。新增三项覆盖四服务明确默认 target 及混合旧表示、十二组非法秘密配置、仅允许固定字段名的诊断。两份 MJS 语法检查通过；基于既有 YAML 规范化夹具再次验证默认目标通过、错误目标拒绝且诊断 secrets；CLI 额外参数实际退出 1，无 stdout、固定中文 stderr。修复后实际测试字节与 Git Blob 一致：源码 `0de921f2df294b5552ed65328519741adbd2e4d4`、测试 `394c7ee1f99d335e9b2bd316fbe5885df7d83097`。无 Docker、正式 pnpm/Vite+，尚未运行真实 Compose 或正式质量链，不能宣告现场故障已关闭。
+- **来源及后续**：固定上游依据：[Compose go.mod](https://github.com/docker/compose/blob/v5.8.1/go.mod)、[compose-go secret 规范化](https://github.com/compose-spec/compose-go/blob/v2.17.0/transform/secrets.go)、[默认值注册](https://github.com/compose-spec/compose-go/blob/v2.17.0/transform/defaults.go)、[加载流程](https://github.com/compose-spec/compose-go/blob/v2.17.0/loader/loader.go)。 仍须维护者 Windows 复验 11/11、编排 6/6、正式 Vite+ 零警告零错误及真实只读 Docker 预检。若仍失败，保留脱敏差异字段诊断，不自动放宽契约或启动容器。E-219 保持待复验；实验 Broker 22 项风险登记、固定启动拒绝、生产安全准入不变，不重复扫描、不生成凭据、不连接现场设备。PR #272 保持 Draft、Assignee adui-dev，不合并。
+
+> **2026-12-05 · E-219 Windows 复验关闭**：维护者 Windows 从 `9996af61` 快进至 `be6c9e76`，MQTT 预检 11/11（81.2527ms）、编排 6/6（73.9537ms）、共享配置 11 个 TSConfig 消费端、中文文案 543 个文件、Vite+ 509 个受检文件零警告/Lint/类型错误、109 份 Markdown 与 Git 差异检查均通过；实际 Docker 只读预检输出 `PREFLIGHT_PASS`、serviceCount=4、residualResources=false、brokerStarted=false、startupAdmitted=false，退出码 0。单文件纯格式提交 `4868ed468b2f3d5f3b193804302e39e372b15e7f` 已推送，远端 PR #272 HEAD 核对一致。E-219 和 A9-06d2c1 关闭；真实预检证明当时实际 Compose 规范化及项目标签资源查询通过，不代表实际容器隔离、Broker 启动许可或协议验收。
+
+### E-220 · MQTT 会话测试异构元组隐式字符串化（PR #272，待 Windows 复验）
+
+- **现象**：维护者 Windows 在 d96b7e6e 基础上通过会话 10/10、外部日志 9/9、共享配置、中文 545 文件、Markdown 109 份及 Git 差异；Vite+ 511 个受检文件 0 错误、1 条 typescript(no-base-to-string) 警告，随后格式化提交 c9afcb35 已推送。E-220 待零警告复验，不关闭会话质量门禁。
+- **根因与修正**：测试数组的异构元组解构可能使 stage 被推断为对象或字符串联合类型；直接与诊断前缀拼接触发 no-base-to-string（同 E-052/E-109）。在进入断言前显式 `assert.ok(typeof stage === "string")` 收窄并验证类型，保留所有已有负向断言；不调用 String(object)、不关闭规则。
+- **验证与边界**：维护者旧会话测试 10/10；本次类型收窄修改尚未获得 Windows Vite+ 或会话回归实测，E-220 保持待复验。新增运行时替身测试证据独立记录于 VALIDATION。
+
+> 2026-12-05 · E-220 Windows 复验关闭：维护者从 c9afcb35 快进至 89a0d36b，实际会话 11/11（133.2547ms），Vite+ 两轮均不再报告 no-base-to-string，仅剩 E-221 的四条排序比较器警告；E-220 关闭，整体零警告门禁仍未通过。随后维护者格式化提交 a04818299c9d1c5789fbe2adca7f606043fab6e9 已推送，远端 PR #272 核对一致。
+
+### E-221 · MQTT Docker 资源 ID 集合排序遗漏显式比较器（PR #272，待 Windows 复验）
+
+- **现象**：维护者在 89a0d36b 对应工作区实际执行 vp check --fix 及 vp check，699 个文件格式正确、517 个受检文件零错误但四条 typescript(require-array-sort-compare) 警告。全部位于 scripts/docker-mqtt-lab-runtime.mjs 的 verifyPrepared 与 runningServices 中（格式化后 274、275、395 两处）。最终脚本链退出成功和格式化提交说明不能代替零警告。
+- **根因与最小修复**：已验证的字符串 ID 数组调用无参 sort，未遵守显式比较器约束。新增按 UTF-16 码元比较的 compareStringCodeUnits（与现有 OPC UA 实验比较方式一致），本模块六处字符串排序全部显式传入比较器，保持原默认字典序。既有 ID 格式、唯一性、集合深比较、角色白名单、隔离与回收门禁不变，不使用 localeCompare 或关闭 Lint 规则。
+- **防复发**：资源清单排序显式使用确定性比较器；比较前保留元素类型与格式校验；同时验证列表顺序变化仍通过、同数量陌生 ID 替换仍拒绝。读取正式 vp check 的警告数而非仅检查退出码。
+- **局部实测**：协作容器 Node.js 22.16.0，恢复维护者格式化基准源码 Blob 5285de7ac70c14c2f8489eee75c9a3479214795d 与测试 Blob 68e1b105a2735576675f07493b3d5f42ca918ec4，与远端完全一致，旧测试 12/12。修复后两份 MJS node --check 通过，实际运行 node --test scripts/docker-mqtt-lab-runtime.cases.mjs 13/13（70.358691ms），0 失败、取消、跳过；新测试覆盖逆序资源枚举、正常运行角色核验及相同数量身份漂移拒绝。最终源码 Blob 47970d78754ae0279483f75857ea9ee6379df83c、测试 Blob 2273a0c97f95a1d0999902742d70761fae6b5a53 与本地实测一致。协作环境没有固定 pnpm/Vite+ 或 Docker，正式 Windows 零警告复验及实际停止态验收尚未执行，不关闭 E-221，不启动 Broker，不合并 PR。
+
+> 2026-12-05 · E-221 Windows 复验关闭：维护者在 090497b5 实测运行时 13/13（88.1915ms），Vite+ 699 文件格式通过、517 个受检文件零警告/Lint/类型错误，中文 551 文件、文档 109 份与 Git 差异检查通过；关闭 E-221。实际停止态验收因镜像准备前置条件未满足而未通过，原输出为通用失败，未确认唯一失败阶段。停止态入口补充固定阶段诊断，既有安全门禁不变，详见 VALIDATION；不重复运行已通过的其他专项。
+
+### E-222 · MQTT 停止态回收诊断不充分及前次随机项目具名残留未阻断（PR #272，待实机复验）
+
+- **现象**：维护者在 0a8f14a0 实测停止态相关 14/14、Vite+ 699/517 零警告错误、中文 551、文档 109 及 Git 差异通过，固定四镜像真实构建成功；停止态实验仅报告资源回收未确认、退出 1。
+- **已确认代码缺口与边界**：旧清理将各阶段异常压缩为布尔值，不能定位实际容器、网络、残留查询或临时环境文件失败；新的随机项目只查询自身标签和名称，前次随机项目的具名残留可能绕过。原始实机错误及残留数量未获得，不能断言此次失败根因。
+- **修正及防复发**：创建前按固定实验名称范围检查容器、网络、卷；发现具名残留立即拒绝，不接管旧项目。当前会话回收的精确 ID、归属、停止状态、删除及删除后确认独立记录固定阶段，继续独立残留与环境文件回收；未知对象保留，禁止强制删除。失败信息仅由固定阶段及固定角色组成，未知诊断不回显。任何回收未确认仍失败。先查询残留，存在残留时不得重复创建实验。
+- **验证**：协作 Node 22.16.0 实际四份候选 MJS node --check 通过，准备及停止态测试合计 18/18（111.139451ms），最终 Git Blob 与实测字节一致，详见 VALIDATION。Windows 最新正式质量检查及真实 Docker 回收待复验；E-222 不关闭，不启动 Broker、不合并。
+
+> **2026-12-05 · E-222 Windows 复验关闭**：维护者在 d9f0ca10 格式化工作区实测准备 10/10（91.5607ms）、停止态入口 8/8（75.7775ms）、Vite+ 699 格式文件/517 受检零警告错误、中文 551、文档 109 份及 Git 差异通过；纯格式提交 cdaae5c471b6421433b4a11adf9d9e0f61aa2f56 已推送，远端核对一致。该提交真实实验前具名容器、网络、卷均零残留，停止态运行输出 STOPPED_PREPARATION_PASS、四服务、brokerStarted=false、startupAdmitted=false、resourcesReclaimed=true、placeholdersReclaimed=true，退出码 0。关闭 E-222 的真实停止态回收阻塞，原失败的唯一根因仍未知；不将该证据视为 Windows NTFS 权限、实际容器文件读取、MQTT ACL 或启动准入通过。
+
+### E-223 · MQTT 准备可选参数重复赋值触发 Vite+ 警告（PR #272，待 Windows 复验）
+
+- **现象**：维护者在 45d7318b 上六组专项 64/64 通过；Vite+ 530 个受检文件零错误，但 `scripts/docker-mqtt-lab-prepare.mjs` 第 90 行有 typescript(no-useless-default-assignment) 一条警告，格式提交 5ba457db 已推送。实机 MQTT SESSION_PASS 退出 0 不代表零警告。
+- **原因与最小修复**：可选 JSDoc 参数 overridePath 本已允许 undefined，重复默认赋值无效；与 E-149、E-158 同类。只删除 `= undefined`，保留可选 JSDoc、所有调用及运行分支。不改安全门禁、不关闭规则。
+- **防复发**：编写或修改 JavaScript 可选参数时以现有 JSDoc 与签名为准，禁止添加冗余 undefined 默认值；Vite+ 输出须核对警告数而非仅退出码。
+- **验证状态**：本轮候选修复待维护者运行 prepare 10 项回归和 Windows Vite+ 零警告复验。真实 MQTT 会话验收已通过，不要求仅为此单行等价修改重复启动。
+
+> 2026-12-05 · E-223 Windows 复验关闭：维护者在 77edf4b1 工作区实测 prepare 10/10、Gateway 94 通过/2 跳过/0 失败（联合装配 8/8）、Gateway 类型检查通过；Vite+ 715 个格式文件/533 个受检文件零警告错误、中文 567、Markdown 109、共享配置及 Git 差异通过，格式提交 43c14c5a60e73a5903c9fff86e9d68f9e7f6da20 已推送。关闭冗余默认值警告，不重复已通过的真实 MQTT 会话。
+
+### E-224 · 三协议真实采集日志复核吞掉具体失败类别（PR #272，诊断候选待实机）
+
+- **维护者实测**：维护者 Windows 从 c26cb9f8 快进：外部联合证据 8/8（122.4038ms）、联合生命周期 24/24（312.7897ms）、原 MQTT live 5/5（101.3451ms），无失败、取消或跳过；共享配置 11 个 TSConfig 消费端、中文 577 文件、Vite+ 725 个格式文件与 542 个受检文件零警告/Lint/类型错误、109 份 Markdown、Git 差异检查通过。纯格式提交 7b608ab46dbce7191b91d452c4268378353381a4 第二次推送成功，远端 HEAD 核对一致。实际 `docker:multiprotocol:lab:run --confirm-multiprotocol-session` 输出“三协议联合采集：联合采集日志复核”，进程退出 1。按当时脚本控制流，同次 ACL、探针移除、模拟器及 Gateway 启动、运行中网络成员和转发快照、Gateway 正常退出证据已经到达通过路径；但没有取得完整外部采集证据或最终成功输出。未报告额外回收故障不等于取得独立成功报告，下一次仍须保留残留门禁。A9-06e3b 未关闭，A9-06e3c 不提前启动。
+- **已确认缺陷及未证根因**：已确认诊断缺陷：宿主机将 Docker 日志读取、联合校验器拒绝与后置资源快照都归入相同阶段，外层吞掉固定子校验错误，无法区分日志命令失败、额外或缺少日志、JSON 格式、单协议样本、联合汇总或资源漂移。尚无上一次真实日志，不能断言实际根因是第三方 SDK stdout、采样值或 Docker 输出。本轮最小修改仅将日志读取、日志复核、日志后资源复核拆分；联合校验器增加私有错误类型、日志总行数/对象前缀行/空行/其他行分类计数及行号，三协议子错误只传递从固定现有校验器源码审核的精确白名单文本，未知错误统一脱敏；不回显原始日志、实际样本值、未知字段名、命令输出、口令、路径或堆栈。保持原 58 行、54 批、216 样本、12 Tag、3 会话、JSON 紧凑编码、顺序、质量及生命周期严格拒绝；不跳过额外日志、不放宽 ACL、镜像、网络、正常退出及回收门禁，不修改容器镜像或依赖。本轮为诊断修复，不宣告实际采集根因已修复。
+- **验证与防复发**：协作容器 Linux Node.js 22.16.0：实际还原新联合校验器，git hash-object 确认为 b389786c6138682b7c8f473e8e410811bd3f0780，与候选 Blob 一致，node --check 通过。使用三个单协议验证函数的独立替身实际执行六项临时诊断探针，6/6（114.950646ms），零失败、取消、跳过，覆盖额外/空行、缺行、畸形 JSON 行号、三协议固定错误、未知异常及冒充诊断脱敏、额外字段与错误汇总仍拒绝。该探针不是完整仓库回归，不具备真实协议或 Docker；仓库新增三项外部证据诊断和一项生命周期诊断候选（累计 11 项及 25 项）尚待维护者 Windows 实测。协作容器不能解析 github.com，不能直接克隆完整仓库，无 Docker 和固定 Vite+ 环境。未运行正式质量链、真实联合实验或本轮真实根因复验。 分离外部命令失败、解析失败、业务证据失败与后置资源失败；以精确白名单、内部错误类型和固定计数传递诊断，未知异常一律脱敏。现场根因仍需下一次实机证据，不以通过替身测试代替。E-224 保持待复验。
+
+> **2026-12-05 · E-224 诊断复验关闭**：维护者 Windows 外部证据 11/11、生命周期 25/25、Vite+ 零警告错误通过，格式提交 e69d9ea8 已核实；真实联合采集明确返回预期 58 行、实际 59 行、对象前缀 58、空行 0、其他 1。E-224 诊断缺陷关闭，实际采集仍失败，详见 E-225。
+
+### E-225 · 联合 Gateway 普通 stdout 与结构化采集证据共享通道（PR #272，候选待实机复验）
+
+- **维护者实测及边界**：维护者 Windows 从 7b608ab4 快进至 67fb32a7 后，外部联合证据 11/11（119.841ms）、联合生命周期 25/25（341.7295ms），均无失败、取消、跳过；中文 577 文件、Vite+ 725 格式文件/542 受检文件零警告及错误、Markdown 109 份、Git 差异检查通过。三文件纯格式提交 e69d9ea8fcf1769c3d4a805da73f1f0f31e65709 已推送且远端核实。再次真实联合采集在日志复核明确拒绝：预期 58 行、实际 59 行、对象前缀 58、空行 0、其他 1；进程退出 1。E-224 脱敏诊断可关闭；尚未解析并独立复核这 58 个对象前缀记录，不能认定三协议已取得完整采样证据。未取得额外一行原始内容，不能确认它具体来自 NodeOPCUA 或其他 SDK。
+- **最小修复与防复发**：E-225 候选修复已确认的输出通道设计缺陷：联合 Gateway 原先使用 fd 1 写入结构化证据，同一进程普通 stdout（含第三方诊断及直接写 fd 1）也进入 Docker 证据流，严格行数校验因此存在真实污染路径。本轮仅修改联合镜像 CMD 为固定 `/bin/sh apps/gateway/src/multiprotocol-lab-entry.sh --confirm-multiprotocol-lab`。脚本要求唯一固定确认参数，不接收任意命令或用户输入，按 POSIX 顺序 `3>&1 1>&2` 先将原始容器 stdout 复制为专用证据 fd 3，再将普通 stdout 重定向至 stderr；`exec` 保持进程、退出码和信号传递，不增加常驻监督进程。联合 Gateway 的完整记录写入仅由 fd 1 改为 fd 3，保留全部原有采样、输出及退出语义；其他协议镜像、SDK、依赖、锁文件、原 Compose 和 Broker 22 项固定风险范围不变。预检镜像 Cmd 与实际覆盖入口使用新固定命令，旧直启 Node 的联合 Gateway 镜像拒绝；实际资源快照进一步要求每个容器 Config.Tty=false，防止 stdout/stderr 合流。Docker CLI 官方 logs.go 非 TTY 分流实现（https://github.com/docker/cli/blob/master/cli/command/container/logs.go）与现有宿主 run 的独立 stdout/stderr 管道一致；当前未确认本机 Docker CLI 固定版本实现，必须以新镜像实机验收为准。宿主证据校验器不变，仍要求恰有 58 行、54 批、216 样本、12 Tag、3 会话，不跳过未知行或放宽任何安全、正常退出、回收门禁。
+- **局部实际验证**：协作 Linux Node.js 22.16.0 实测：固定 shell 启动脚本 Git Blob 56ed74284e5d141a740871bb568c969b05be7d4f 字节一致，`/bin/sh -n` 通过。实际启动同一脚本和模拟 Node 入口，三种非法参数拒绝且无 stdout，58 条模拟结构化记录全部进入独立 stdout，普通 console.log、process.stdout.write、直接写 fd 1、console.error 四种诊断全部进入 stderr，非零退出码 19 保持、SIGTERM 到达 Node 并按夹具退出 23；六项进程场景均通过。该探针不连接协议模拟器、不运行 Docker、不证明真实 SDK 或采样通过。实际还原预检模块，Git Blob 0174b5fe631aa8ac6c6001fd16640803bbf1072c 一致，node --check 通过；独立 Node 局部替身探针 4/4（92.807377ms），验证新固定命令预检通过且仍拒绝启动、旧 Node 入口拒绝、任意或缺失参数拒绝、Compose TTY 漂移拒绝。完整仓库文件还原受限，新增静态入口回归及生命周期 TTY/旧入口回归未在协作环境完整执行，正式 Windows 预检 11 项、生命周期 26 项、外部证据 11 项、Gateway 类型、Vite+ 与真实联合采集待维护者验收。 真实额外日志来源及新镜像联合采集仍待核实，不改变严格证据契约。
+
+> **2026-12-07 · E-225 实机复验关闭**：维护者提供的 Windows 验收日志：从 e69d9ea8 快进至 05cf1f2c，联合预检 11/11（90.8019ms）、生命周期 26/26（380.0461ms）、外部证据 11/11（124.3864ms），累计 48/48，零失败、取消、跳过；Gateway TypeScript、中文 577 文件、Vite+ 725 个格式文件与 542 个受检文件零警告/Lint/类型错误、Markdown 109 份、Git 差异检查通过。六文件格式提交 f05fd92e25da7963918bccffe75f422193a42fbe 已推送且远端核实。联合 Gateway 镜像按固定 linux/amd64 目标重新构建，22/22，构建 59.6 秒；镜像构建配置摘要 sha256:52ee6931626c700c9c85e1de66722a1c57aa55fc75b4e3ba605c95dfe3ed9411，原五镜像复用。实际联合采集输出 MULTIPROTOCOL_SESSION_PASS：6 服务、3 网络、3 份 Broker 文件验证、同会话 ACL PASS、授权交付 1、越权交付 0、探针移除、运行态网络成员及双栈转发禁用核验通过。三个来源各 18 批/72 样本，合计 54 批/216 样本/12 Tag/3 会话，三种液位质量 BAD/GOOD/UNCERTAIN，所有来源 COMPLETED/CLOSED、未隔离、零重试；Gateway、Broker 及三模拟角色退出码均为 0，资源与秘密回收成功，非生产限定为 true，命令退出 0。E-225 和 A9-06e3b 按实际证据关闭，额外日志原具体来源仍未知；不以该正常运行证明故障隔离或生产准入。
+
+### E-226 · 联合连接故障配置门禁误插入既有断言（候选阶段修正，待正式复验）
+
+- **现象与原因**：候选 Git Tree ca525116 的 `scripts/check-shared-config.mjs` 将新增入口名称及布尔检查误插入既有 `assert.ok` 的额外参数。Node 的该断言只检查第一参数，导致新增故障入口缺失、错误或被放入 ready 时没有被独立拒绝；不能将配置文本包含检查式当作实际门禁。
+- **最小修复**：保留原正常采集断言，分别新增精确脚本值的 `assert.equal` 与真实故障入口不得进入 ready 的独立 `assert.ok`。不修改真实执行入口的风险准入。候选阶段原子提交前发现，未曾进入活动分支。
+- **局部实测**：Node.js 22.16.0 使用原、新断言片段和独立配置夹具实测 4/4（57.688775ms），覆盖原缺陷复现、正确配置、入口缺失/错误、正常或故障实际实验误入质量链；零失败、取消、跳过。正式 `config:check` 和 Vite+ 仍待 Windows 复验。
+- **防复发**：新增检查须拥有独立断言调用、正确参数数量、精确期望值和中文错误；至少复现缺失/漂移/误接入三类负向输入。不得用候选树、片段探针或脚本退出码代替正式仓库验收。
+
+> **2026-12-07 · E-226 Windows 正式配置复验关闭**：维护者 Windows 从 b9a8a020 快进至 37bc8299：联合预检 11/11、生命周期 30/30、外部证据 16/16，累计 57/57，零失败、取消、跳过；Core 构建、Gateway 类型、共享配置 11 个 TSConfig 消费端、中文 578 文件、Vite+ 726 个格式文件/543 个受检文件零警告错误、Markdown 109 份、Git 差异检查通过。四文件格式提交 d6e433189d89eed524ade137fc0633393ff68b2b 已推送并核对远端。固定目标联合 Gateway 镜像实际重新构建成功（22/22，59.7 秒），其余镜像复用。OPC UA、Modbus TCP、MQTT 三次连接故障实验分别返回 MULTIPROTOCOL_CONNECT_FAULT_PASS，宿主退出 0、Gateway 退出 1、故障来源 CONNECT_FAILED 且零批，其余两来源各 18 批/72 样本；每次 36 批/144 样本/8 Tag/2 会话，同次 ACL、探针移除、运行时隔离及转发、故障服务正常停止、资源/秘密回收均确认。MQTT 发布端未启动、退出码 null。A9-06e3c2 与 E-226 的正式配置检查待复验项按证据关闭；未独立重跑 E-226 非法配置变体，不将配置正常通过等同于新的负向测试。 本次无新增已确认编码事故；A9-06e3c3a 继续区分候选、局部实测与远端正式验收。
+
+### E-227 · 运行中证据测试夹具共享批次对象掩盖篡改（候选阶段已局部修复）
+
+- **现象**：协作 Node 22.16.0 宿主时序探针初次 4/5，拒绝实时记录篡改用例报 Missing expected exception。不是实际网络或校验器已确认故障。
+- **根因**：实时记录通过原终态批次对象直接引用构建，随后对整个夹具 structuredClone 仍保留内部共享引用；篡改实时样本同步改变终态，负向断言不再具有独立证据。
+- **修正**：生成每个实时记录时对原批次单独 structuredClone，确保实时与终态数据互不别名；再分别篡改实时记录与动作前快照，保留严格逐字核对。未修改已有协议或终态安全校验。
+- **验证与防复发**：原生 Node 宿主时序探针复跑 5/5（93.446284ms），零失败、取消、跳过，使用既有单协议及终态校验替身。仓库外部证据 26 项及正式 Vite+ 待维护者复验。实时与终态夹具必须各自独立构造或逐记录深拷贝，不能用共享对象证明防篡改。
+
+> **2026-12-07 · E-227 正式 Windows 复验关闭**：维护者 Windows 从 ecce8dc1 快进至 e14a4e94：Gateway 联合装配 21/21（180.5267ms）、联合外部证据 26/26（194.2821ms）、联合预检 11/11（82.7411ms），累计 58/58，零失败、取消、跳过；Core 构建、Gateway 正式 TypeScript、中文 580 个文件、Vite+ 728 个格式文件及 545 个受检文件零警告/Lint/类型错误、Markdown 109 份及 Git 差异检查通过。三文件纯格式提交 fa9ff5b0695edfb3a3c119cc6c6ca534d659d858 已推送并核对远端。A9-06e3c3b1 与 E-227 按实际增量证据关闭，不代表真实中途断线已通过。
+
+### E-228 · 联合中途故障候选使用未返回的 Docker stderr（候选阶段已局部修复）
+
+- **现象与根因**：复审候选树 fe593bb148b03f68d7c73beb1c6c0cf6fdd76d3c 时发现 MQTT 发布端固定 stderr 诊断门禁读取 output.stderr，但既有 `scripts/docker-opcua-lab.mjs` 的 spawnDocker 虽设置独立 stdout/stderr 管道，却只返回 status/stdout/error，导致该新增门禁必然拒绝。尚未进入分支或运行真实 MQTT，不记录为已发生的实机故障。
+- **修复**：返回 stderr: result.stderr ?? ""，保留原调用方式、命名管道、spawnSync 超时及脱敏错误处理；固定发布端诊断只用于内部精确匹配，不回显原文或放宽正常退出/网络隔离。既有 Runner 静态回归补充返回字段断言。
+- **实际验证与防复发**：协作 Node 22.16.0 从候选精确恢复 spawnDocker（FNV-1a 1b452167），实际 spawnSync 调用独立临时假 Docker 进程，stdout 与 stderr 独立返回；与候选动作接线探针累计 4/4（87.541219ms）。正式 Windows Runner 及 MQTT 实机仍待验收。扩展调用契约前须检查底层返回字段而非只检查子进程选项；测试须覆盖真实进程返回形状，不以替身自行提供的字段代替。
+
+> **2026-12-07 · E-228 正式 Windows 与 MQTT 实机复验关闭**：维护者 Windows 从 fa9ff5b0 快进至 5ec7df02：联合生命周期 36/36、外部证据 26/26、预检 11/11、OPC UA 与 Modbus Runner 共 25/25，累计 98/98，零失败、取消、跳过；共享配置 11 个 TSConfig 消费端、中文 582 文件、Vite+ 730 个格式文件及 547 个受检文件零警告/Lint/类型错误、Markdown 109 份及 Git 差异检查通过。三文件纯格式提交 5e1534126d41ac1a2ed39af091b30cfd199ccba9 已推送并核对远端。联合 Gateway 镜像实际重建 22/22、62.5 秒。三次真实中途断线均 MULTIPROTOCOL_READ_FAULT_PASS，故障来源分别 OPC UA、Modbus TCP、MQTT 各 2 批/8 样本、READ_FAILED、CLOSED、零重试，另外两个健康来源各 18 批/72 样本；每次 38 批/152 样本/12 Tag/3 会话，健康来源各保守确认动作后继续读取 14、14、13 批（按三个实验顺序）。Gateway 退出 1、Broker 退出 0、MQTT 故障场景发布端自行退出 1 且诊断验证通过，其余发布端退出 0；同会话 ACL、探针移除、运行转发及网络隔离、资源与秘密回收均确认。三场景链最终退出 0。A9-06e3c3b2 与 E-228 正式关闭，不等于生产准入。 本轮复审移除测试夹具重构后的废弃全局网络 ID；没有新的已确认实机或正式质量门禁失败。
+
+### E-229 · 新增共享 Core 导出后先检查再构建导致 TS2724（PR #272，已关闭）
+
+- **现象**：维护者 Windows 快进至 721965ef，按 Agent 给出的增量命令先执行 vp check --fix；Server 的 evaluateGatewayAcquisitionBatch 导入报 TS2724，552 个受检文件 1 错误、0 警告，退出 1，后续命令未执行。
+- **根因与修复**：Core Node 条件导出解析 dist/index.d.ts 与 dist/index.js，新函数已在 src/index.ts 正确导出；原命令把 build:core 放在跨工作区类型检查之后，旧构建产物未包含新增导出。改为先 build:core，再 vp check --fix，格式化后再次 build:core，然后正式定向测试、Server 类型、中文、Vite+、文档和 Git 差异检查。不修改 exports、业务函数、依赖或类型规则。
+- **实际复验**：正式 Vitest 5.1.1 共 57/57（Core 27、Server 30），Server 类型及原生离线发射通过，databaseAccessed=false，原指纹不变；中文 587 个文件、735 个格式文件/552 个受检文件零警告错误、109 份 Markdown、Git 差异检查均通过，退出码 0。维护者正常 Hook 提交五文件格式调整 82e334b9289abc5aad9e6e716d0a14ec6a496c56 并推送，已核实远端父提交与范围。
+- **防复发**：共享 Core 公共导出、类型或 Node 条件导出消费者变更时，核对 package.json 实际路径；跨工作区 vp check、Server/Gateway typecheck 或 Node 测试前先构建 Core，遵循 ready 顺序。格式化改变共享源码时再更新构建产物。命令链失败即停止，不能报告未执行测试通过。修正 HARNESS，保留失败证据。
+
+### E-230 · 可信采集离线发射丢失失败阶段及新增 Lint 警告（PR #272，待复验）
+
+- **现象**：维护者 Windows 从 2b5be452 快进至 9af6d352，Core 构建、原正式 Prisma 8 发射及 15/15 专项（94.024ms）、共享配置 11 个消费端、中文 591 个文件、Markdown 110 份和 Git 差异检查通过。Vite+ 格式 741 文件通过，但 556 个受检文件有两条警告：eslint(no-useless-escape) 与 typescript(require-array-sort-compare)。独立候选发射仅输出通用失败提示，退出 1；实际增量验收失败。维护者五文件格式提交 5ad02c1c228158840e8b426557524a152436e110 已推送且核实。
+- **已确认原因**：关系正则字符类内多余转义及数组默认排序触发上述两条规则；候选发射总 catch 丢弃错误阶段、受控错误原因及系统码。后者是诊断缺陷，不是已确认的原生发射根因。协作重新计算远端正式 PSL 与初始注释 SHA-256 均与原固定指纹一致，不能据此断言 Windows 文件系统、原生发射或生成物形状无异常。
+- **修正**：移除多余转义；统一显式确定性字符串比较器，保持原审核顺序。离线 CLI 按固定版本 Skill 已记录的全局 --json 标志获取结构化诊断，仅记录 20 个固定阶段、受控原因码、白名单系统码及去重官方诊断码；拒绝输出外部原始异常、路径、凭据、环境或子进程原文。复用已有原生 CLI 的 16MiB 输出上限与信号检查。不改变 PSL、SQL、正式存储指纹、真实角色或数据库权限，不将失败转为成功。
+- **验证与防复发**：从最终候选 Git Blob 原文运行 19/19 协作 JS 适配断言（15 项原有回归、4 项诊断专项），实际源阶段枚举 20/20 可识别；Node assert、深比较、克隆与文件读取为适配替身，未运行正式 Node/Vite+/Prisma。后续外部工具链入口必须区分命令、输入、文件生成、结构核验与报告阶段，失败输出固定脱敏证据；不得仅捕获所有异常返回一条通用文案。等待维护者正式零警告与实际候选发射日志，若失败按阶段和原因码排查，禁止盲目修改存储门禁。E-230 和 A9-07c2 未关闭。
+
+> **2026-12-07 · E-230 第二次正式复验**：维护者从 5ad02c1c 快进至 e58187bb，Vite+ 741 个格式文件、556 个受检文件零警告/Lint/类型错误，正式 Node 专项 19/19（92.6433ms，零失败、取消、跳过）、共享配置 11、中文 591、Markdown 110、Git 差异检查通过。两条 Lint 警告已正式消除，新增阶段诊断正常定位到 CANDIDATE_REVIEW；reasonCode/systemCode 为 null，官方诊断码为空，databaseAccessed=false、databaseWriteAdmitted=false，最终退出 1。基准与候选 CLI 发射、原文及声明哈希检查已经通过，真正失败发生在候选存储审核。E-230 的诊断改进及 Lint 子项通过；整批尚未关闭，后续根因见 E-231。
+
+### E-231 · 固定 Prisma 8 RC25 零 CHECK 表省略 checks，审核器直接读取 length（PR #272，待正式复验）
+
+- **根因证据**：核对上游固定 tag v8.0.0-rc.25（提交 e023771490d318a8586017871db80d4cc9f618d5）的 [StorageTable](https://github.com/prisma/orm/blob/e023771490d318a8586017871db80d4cc9f618d5/packages/2-sql-family/1-core/contract/src/ir/storage-table.ts)、[StorageTableSchema](https://github.com/prisma/orm/blob/e023771490d318a8586017871db80d4cc9f618d5/packages/2-sql-family/1-core/contract/src/ir/storage-entry-schemas.ts) 与序列化 CHECK 结构：checks 是可选属性，构造器仅在非空时设置；indexes、foreignKeys 为必需数组。原十二表均有 CHECK，新增 scada_gateway_ownership 的审核清单为零 CHECK。旧候选夹具错误地总是生成 checks: []，旧审核器直接 table.checks.length，未覆盖真实省略形态。按上游规则构造省略夹具，实际旧 Blob 运行复现 TypeError: Cannot read properties of undefined (reading 'length')，脱敏原因码为 null，与维护者阶段证据一致。未直接读取维护者该轮本地 JSON，正式根因闭环仍待复验。
+- **最小修正**：仅在 checks 自有属性缺失时按空数组比较，仍必须与固定审核清单一致；显式 null、非数组、空值成员、缺失必需约束或同数量不同名称均拒绝。主键、字段、索引、外键保留严格门禁；补充对象形状检查，必需索引及外键清单不可省略。未改变正式或候选 PSL、中文注释、原生指纹、依赖、权限、角色或发射命令。
+- **验证与防复发**：新夹具按 RC25 真实序列化规则省略空 CHECK，原十九项继续覆盖，新增三项共 22/22 协作 JS 适配断言通过；旧代码同一夹具复现 TypeError，新代码返回完整十表候选报告。使用候选 Git Blob 原文，Node assert、深比较、克隆及文件读取为适配替身，非正式 Node/Vite+/Prisma 发射。以后核对固定版本 IR/序列化源码而非假定必选属性；仅按已证实的语义兼容可选字段，保留缺失必需对象的反例。Windows 22 项、零警告及候选原生审核仍待正式复验，完整生成物语义审查仍未完成。不得进入真实数据库操作。
+
+> **2026-12-07 · E-230 / E-231 正式复验关闭**：维护者从 e58187bb 快进至 cd2ab85a，Vite+ 741 个格式文件、556 个受检文件零警告/Lint/类型错误，正式 Node 22/22（106.1688ms，零失败、取消、跳过），共享配置 11、中文 591、Markdown 110 及 Git 差异检查通过。真实固定 Prisma 8 独立候选发射返回 GATEWAY_TRUST_CONTRACT_EMITTED；基准指纹 9ab29293ba3d8ce61b05d057a1bfe85acd0b730793971d16dfaa199d4a514436，候选指纹 2d92a256136a7a5eba77d08a936fe85e66c1d1632d43bbb759f00b5ddf3d41de，新增十表，原表完整结构比较通过，databaseAccessed=false、databaseWriteAdmitted=false，最终退出 0。维护者三文件纯格式提交 46b62b9aec29eaf1b66a5ea55b9179f5d48ec540 已推送，远端核对一致。E-230 与 E-231 按实际证据关闭；报告仍为 nativeSemanticReviewRequired=true，实际两份 JSON 的键列、类型、关系及表达式语义须独立核对，不等同于真实数据库对象或工业安全通过。
+
+> **2026-12-07 · E-231 实际生成物补证**：维护者已提供正式成功发射同次三份实际 JSON。实际 scada_gateway_ownership 表确实省略 checks，非人工替身；独立核对十表完整定义、46 个 CHECK 原文与批准源完全一致，原十二表存储不变。原生可选字段兼容的实际证据闭环完成，详见 [验收](VALIDATION.md) 和 [ADR-0080](adr/0080-gateway-trust-postgresql-transaction.md) 第十一节。保持未来实际生成物独立语义审核及真实数据库准入门禁。

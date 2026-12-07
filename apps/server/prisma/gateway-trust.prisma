@@ -1,0 +1,340 @@
+// use prisma-8
+// 可信采集离线增量片段；只能与原生十二表契约组合发射，不是安装入口。
+
+/// 单实例可信采集启动围栏；预置行及启动推进须另行批准。
+model ScadaGatewayFence {
+  /// 固定全局可信采集作用域。
+  scopeKey String(storage: varchar, length: 128) @map("scope_key")
+  /// 持久启动代次；初始未启动为零。
+  startupGeneration BigInt @map("startup_generation")
+  /// 当前启动身份；初始未启动为空。
+  startupId String(storage: varchar, length: 128)? @map("startup_id")
+  /// 启动围栏状态，不表示外部连接已经认证。
+  status String(storage: varchar, length: 32)
+  /// 服务端围栏最后变更时间。
+  updatedAt DateTime(precision: 3) @map("updated_at")
+
+  @@id([scopeKey], map: "scada_gateway_fence_pkey")
+  @@check(expression: sql`(scope_key = 'gateway-trust')`, map: "scada_gateway_fence_scope_check")
+  @@check(expression: sql`(startup_generation >= 0 AND startup_generation <= 9007199254740991)`, map: "scada_gateway_fence_generation_check")
+  @@check(expression: sql`((startup_generation = 0 AND startup_id IS NULL AND status = 'STOPPED') OR (startup_generation > 0 AND startup_id IS NOT NULL AND (startup_id::text ~ '^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$'::text) AND status IN ('STOPPED', 'RUNNING')))`, map: "scada_gateway_fence_state_check")
+  @@map("scada_gateway_fence")
+}
+
+/// 持久机器登记；证书标识与机器标识永久保留，状态迁移由固定事务控制。
+model ScadaGatewayRegistration {
+  /// 全局唯一机器登记标识。
+  gatewayId String(storage: varchar, length: 128) @map("gateway_id")
+  /// 登记归属的可信租户。
+  tenantId String(storage: varchar, length: 128) @map("tenant_id")
+  /// 全局唯一证书标识，不保存私钥或证书原文。
+  certificateId String(storage: varchar, length: 128) @map("certificate_id")
+  /// 证书有效期左边界。
+  certificateNotBefore DateTime(precision: 3) @map("certificate_not_before")
+  /// 证书有效期右开边界。
+  certificateNotAfter DateTime(precision: 3) @map("certificate_not_after")
+  /// 登记状态；撤销不可恢复。
+  status String(storage: varchar, length: 32)
+  /// 登记安全代次。
+  generation BigInt
+  /// 当前映射指针；同租户存在性及状态由围栏内事务复核。
+  currentMappingVersion BigInt? @map("current_mapping_version")
+  /// 服务端登记时间。
+  createdAt DateTime(precision: 3) @map("created_at")
+
+  @@id([gatewayId], map: "scada_gateway_registrations_pkey")
+  @@index([certificateId], unique: true, map: "scada_gateway_registrations_certificate_key")
+  @@index([gatewayId, tenantId, certificateId], unique: true, map: "scada_gateway_registrations_identity_key")
+  @@index([gatewayId, tenantId], unique: true, map: "scada_gateway_registrations_tenant_key")
+  @@check(expression: sql`(gateway_id::text ~ '^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$'::text)`, map: "scada_gateway_registrations_gateway_id_format_check")
+  @@check(expression: sql`(tenant_id::text ~ '^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$'::text)`, map: "scada_gateway_registrations_tenant_id_format_check")
+  @@check(expression: sql`(certificate_id::text ~ '^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$'::text)`, map: "scada_gateway_registrations_certificate_id_format_check")
+  @@check(expression: sql`(status::text IN ('PENDING', 'ACTIVE', 'SUSPENDED', 'REVOKED'))`, map: "scada_gateway_registrations_status_check")
+  @@check(expression: sql`(generation >= 1 AND generation <= 9007199254740991)`, map: "scada_gateway_registrations_generation_check")
+  @@check(expression: sql`(certificate_not_after > certificate_not_before)`, map: "scada_gateway_registrations_certificate_time_check")
+  @@check(expression: sql`(current_mapping_version IS NULL OR (current_mapping_version >= 1 AND current_mapping_version <= 9007199254740991))`, map: "scada_gateway_registrations_mapping_check")
+  @@check(expression: sql`(status <> 'ACTIVE' OR current_mapping_version IS NOT NULL)`, map: "scada_gateway_registrations_active_mapping_check")
+  @@map("scada_gateway_registrations")
+}
+
+/// 只追加的机器授权映射版本，精确绑定既有不可变工程快照。
+model ScadaGatewayMapping {
+  /// 受控机器登记标识。
+  gatewayId String(storage: varchar, length: 128) @map("gateway_id")
+  /// 可信租户标识。
+  tenantId String(storage: varchar, length: 128) @map("tenant_id")
+  /// 授权工程标识。
+  projectId String(storage: varchar, length: 128) @map("project_id")
+  /// 机器内严格递增的映射版本。
+  mappingVersion BigInt @map("mapping_version")
+  /// 已批准不可变工程修订号。
+  projectRevision BigInt @map("project_revision")
+  /// 已批准工程快照摘要。
+  projectContentHash String(storage: varchar, length: 64) @map("project_content_hash")
+  /// 服务端映射建立时间。
+  createdAt DateTime(precision: 3) @map("created_at")
+  /// 机器登记的同租户复合引用。
+  registration ScadaGatewayRegistration @relation(fields: [gatewayId, tenantId], references: [gatewayId, tenantId], onDelete: Restrict, onUpdate: Restrict, map: "scada_gateway_mappings_registration_fk", index: "scada_gateway_mappings_registration_idx")
+  /// 原有不可变工程版本的四字段精确引用。
+  projectVersion ScadaProjectVersion @relation(fields: [tenantId, projectId, projectRevision, projectContentHash], references: [tenantId, projectId, revision, contentHash], onDelete: Restrict, onUpdate: Restrict, map: "scada_gateway_mappings_version_fk", index: "scada_gateway_mappings_version_idx")
+
+  @@id([gatewayId, mappingVersion], map: "scada_gateway_mappings_pkey")
+  @@index([gatewayId, mappingVersion, tenantId, projectId], unique: true, map: "scada_gateway_mappings_scope_key")
+  @@index([gatewayId, tenantId], map: "scada_gateway_mappings_registration_idx")
+  @@index([tenantId, projectId, projectRevision, projectContentHash], map: "scada_gateway_mappings_version_idx")
+  @@check(expression: sql`(mapping_version >= 1 AND mapping_version <= 9007199254740991)`, map: "scada_gateway_mappings_version_check")
+  @@check(expression: sql`(project_revision >= 1 AND project_revision <= 9007199254740991)`, map: "scada_gateway_mappings_revision_check")
+  @@check(expression: sql`(project_content_hash::text ~ '^[0-9a-f]{64}$'::text)`, map: "scada_gateway_mappings_hash_check")
+  @@map("scada_gateway_mappings")
+}
+
+/// 不可变映射中的 Tag 成员与共享类型；授权快照成员完整性仍须锁内复核。
+model ScadaGatewayMappingTag {
+  /// 受控机器登记标识。
+  gatewayId String(storage: varchar, length: 128) @map("gateway_id")
+  /// 可信租户标识。
+  tenantId String(storage: varchar, length: 128) @map("tenant_id")
+  /// 授权工程标识。
+  projectId String(storage: varchar, length: 128) @map("project_id")
+  /// 机器授权映射版本。
+  mappingVersion BigInt @map("mapping_version")
+  /// 工程内稳定 Tag 标识。
+  tagId String(storage: varchar, length: 128) @map("tag_id")
+  /// 共享 Tag 类型，未知类型的接收语义由 Core 决定。
+  dataType String(storage: varchar, length: 32) @map("data_type")
+  /// 所属映射及租户工程作用域。
+  mapping ScadaGatewayMapping @relation(fields: [gatewayId, mappingVersion, tenantId, projectId], references: [gatewayId, mappingVersion, tenantId, projectId], onDelete: Restrict, onUpdate: Restrict, map: "scada_gateway_mapping_tags_mapping_fk", index: false)
+
+  @@id([gatewayId, mappingVersion, tagId], map: "scada_gateway_mapping_tags_pkey")
+  @@index([gatewayId, mappingVersion, tenantId, projectId, tagId], unique: true, map: "scada_gateway_mapping_tags_scope_key")
+  @@check(expression: sql`(tag_id::text ~ '^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$'::text)`, map: "scada_gateway_mapping_tags_tag_format_check")
+  @@check(expression: sql`(data_type::text IN ('unknown', 'number', 'boolean', 'string'))`, map: "scada_gateway_mapping_tags_type_check")
+  @@map("scada_gateway_mapping_tags")
+}
+
+/// 当前活动 Tag 所有权；唯一键不包含映射版本或机器，禁止跨版本抢占。
+model ScadaGatewayOwnership {
+  /// 受控机器登记标识。
+  gatewayId String(storage: varchar, length: 128) @map("gateway_id")
+  /// 可信租户标识。
+  tenantId String(storage: varchar, length: 128) @map("tenant_id")
+  /// 授权工程标识。
+  projectId String(storage: varchar, length: 128) @map("project_id")
+  /// 当前活动映射版本。
+  mappingVersion BigInt @map("mapping_version")
+  /// 工程内唯一活动 Tag 标识。
+  tagId String(storage: varchar, length: 128) @map("tag_id")
+  /// 精确引用当前授权映射成员；活动状态须在事务内复核。
+  member ScadaGatewayMappingTag @relation(fields: [gatewayId, mappingVersion, tenantId, projectId, tagId], references: [gatewayId, mappingVersion, tenantId, projectId, tagId], onDelete: Restrict, onUpdate: Restrict, map: "scada_gateway_ownership_member_fk", index: "scada_gateway_ownership_member_idx")
+
+  @@id([tenantId, projectId, tagId], map: "scada_gateway_ownership_pkey")
+  @@index([gatewayId, mappingVersion, tenantId, projectId, tagId], map: "scada_gateway_ownership_member_idx")
+  @@map("scada_gateway_ownership")
+}
+
+/// 绑定单次可信连接的挑战历史；消费与会话签发由同一权威事务完成。
+model ScadaGatewayChallenge {
+  /// 服务端唯一挑战标识，不存储私钥或令牌。
+  challengeId String(storage: varchar, length: 128) @map("challenge_id")
+  /// 受控机器登记标识。
+  gatewayId String(storage: varchar, length: 128) @map("gateway_id")
+  /// 可信租户标识。
+  tenantId String(storage: varchar, length: 128) @map("tenant_id")
+  /// 授权工程标识。
+  projectId String(storage: varchar, length: 128) @map("project_id")
+  /// 不可变授权映射版本。
+  mappingVersion BigInt @map("mapping_version")
+  /// 登记证书标识。
+  certificateId String(storage: varchar, length: 128) @map("certificate_id")
+  /// 可信连接唯一标识。
+  connectionId String(storage: varchar, length: 128) @map("connection_id")
+  /// 平台持久启动身份。
+  startupId String(storage: varchar, length: 128) @map("startup_id")
+  /// 平台持久启动代次。
+  startupGeneration BigInt @map("startup_generation")
+  /// 登记安全代次。
+  registrationGeneration BigInt @map("registration_generation")
+  /// 挑战签发时刻。
+  issuedAt DateTime(precision: 3) @map("issued_at")
+  /// 挑战有效期右开边界。
+  expiresAt DateTime(precision: 3) @map("expires_at")
+  /// 原子消费时刻；为空表示未消费。
+  consumedAt DateTime(precision: 3)? @map("consumed_at")
+  /// 精确引用登记身份。
+  registration ScadaGatewayRegistration @relation(fields: [gatewayId, tenantId, certificateId], references: [gatewayId, tenantId, certificateId], onDelete: Restrict, onUpdate: Restrict, map: "scada_gateway_challenges_registration_fk", index: "scada_gateway_challenges_identity_idx")
+  /// 精确引用已授权映射。
+  mapping ScadaGatewayMapping @relation(fields: [gatewayId, mappingVersion, tenantId, projectId], references: [gatewayId, mappingVersion, tenantId, projectId], onDelete: Restrict, onUpdate: Restrict, map: "scada_gateway_challenges_mapping_fk", index: "scada_gateway_challenges_mapping_idx")
+
+  @@id([challengeId], map: "scada_gateway_challenges_pkey")
+  @@index([connectionId], unique: true, map: "scada_gateway_challenges_connection_key")
+  @@index([challengeId, connectionId, gatewayId, tenantId, projectId, mappingVersion, certificateId, startupGeneration, startupId], unique: true, map: "scada_gateway_challenges_binding_key")
+  @@index([gatewayId, tenantId, certificateId], map: "scada_gateway_challenges_identity_idx")
+  @@index([gatewayId, mappingVersion, tenantId, projectId], map: "scada_gateway_challenges_mapping_idx")
+  @@check(expression: sql`(challenge_id::text ~ '^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$'::text)`, map: "scada_gateway_challenges_id_format_check")
+  @@check(expression: sql`(mapping_version >= 1 AND mapping_version <= 9007199254740991)`, map: "scada_gateway_challenges_mapping_check")
+  @@check(expression: sql`(startup_generation >= 1 AND startup_generation <= 9007199254740991)`, map: "scada_gateway_challenges_startup_check")
+  @@check(expression: sql`(registration_generation >= 1 AND registration_generation <= 9007199254740991)`, map: "scada_gateway_challenges_registration_check")
+  @@check(expression: sql`(connection_id::text ~ '^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$'::text)`, map: "scada_gateway_challenges_connection_id_format_check")
+  @@check(expression: sql`(startup_id::text ~ '^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$'::text)`, map: "scada_gateway_challenges_startup_id_format_check")
+  @@check(expression: sql`(expires_at > issued_at)`, map: "scada_gateway_challenges_expiry_check")
+  @@check(expression: sql`(consumed_at IS NULL OR (consumed_at >= issued_at AND consumed_at < expires_at))`, map: "scada_gateway_challenges_consumed_check")
+  @@map("scada_gateway_challenges")
+}
+
+/// 持久采集会话及批次水位，历史身份不删除重用。
+model ScadaGatewaySession {
+  /// 全局唯一采集会话标识。
+  sessionId String(storage: varchar, length: 128) @map("session_id")
+  /// 已消费的一次性挑战标识。
+  challengeId String(storage: varchar, length: 128) @map("challenge_id")
+  /// 受控机器登记标识。
+  gatewayId String(storage: varchar, length: 128) @map("gateway_id")
+  /// 可信租户标识。
+  tenantId String(storage: varchar, length: 128) @map("tenant_id")
+  /// 授权工程标识。
+  projectId String(storage: varchar, length: 128) @map("project_id")
+  /// 不可变授权映射版本。
+  mappingVersion BigInt @map("mapping_version")
+  /// 登记证书标识。
+  certificateId String(storage: varchar, length: 128) @map("certificate_id")
+  /// 可信连接唯一标识。
+  connectionId String(storage: varchar, length: 128) @map("connection_id")
+  /// 平台持久启动身份。
+  startupId String(storage: varchar, length: 128) @map("startup_id")
+  /// 平台持久启动代次。
+  startupGeneration BigInt @map("startup_generation")
+  /// 登记安全代次。
+  registrationGeneration BigInt @map("registration_generation")
+  /// 服务端会话建立时间。
+  establishedAt DateTime(precision: 3) @map("established_at")
+  /// 共享采集会话状态。
+  status String(storage: varchar, length: 32)
+  /// 末次成功批次序号；尚无成功批次为零。
+  lastBatchSequence BigInt @map("last_batch_sequence")
+  /// 末次成功批次的服务端接收时间。
+  lastReceivedAt DateTime(precision: 3)? @map("last_received_at")
+  /// 绑定原挑战身份；消费时间与登记代次加一由锁内事务验证。
+  challenge ScadaGatewayChallenge @relation(fields: [challengeId, connectionId, gatewayId, tenantId, projectId, mappingVersion, certificateId, startupGeneration, startupId], references: [challengeId, connectionId, gatewayId, tenantId, projectId, mappingVersion, certificateId, startupGeneration, startupId], onDelete: Restrict, onUpdate: Restrict, map: "scada_gateway_sessions_challenge_fk", index: false)
+
+  @@id([sessionId], map: "scada_gateway_sessions_pkey")
+  @@index([connectionId], unique: true, map: "scada_gateway_sessions_connection_key")
+  @@index([challengeId], unique: true, map: "scada_gateway_sessions_challenge_key")
+  @@index([sessionId, gatewayId, mappingVersion, tenantId, projectId], unique: true, map: "scada_gateway_sessions_scope_key")
+  @@index([gatewayId, registrationGeneration], map: "scada_gateway_sessions_gateway_idx")
+  @@check(expression: sql`(session_id::text ~ '^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$'::text)`, map: "scada_gateway_sessions_id_format_check")
+  @@check(expression: sql`(mapping_version >= 1 AND mapping_version <= 9007199254740991)`, map: "scada_gateway_sessions_mapping_check")
+  @@check(expression: sql`(startup_generation >= 1 AND startup_generation <= 9007199254740991)`, map: "scada_gateway_sessions_startup_check")
+  @@check(expression: sql`(registration_generation >= 1 AND registration_generation <= 9007199254740991)`, map: "scada_gateway_sessions_registration_check")
+  @@check(expression: sql`(connection_id::text ~ '^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$'::text)`, map: "scada_gateway_sessions_connection_id_format_check")
+  @@check(expression: sql`(startup_id::text ~ '^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$'::text)`, map: "scada_gateway_sessions_startup_id_format_check")
+  @@check(expression: sql`(status::text IN ('WAITING_SNAPSHOT', 'ACTIVE', 'RESYNC_REQUIRED', 'CLOSED'))`, map: "scada_gateway_sessions_status_check")
+  @@check(expression: sql`(last_batch_sequence >= 0 AND last_batch_sequence <= 9007199254740991)`, map: "scada_gateway_sessions_sequence_check")
+  @@check(expression: sql`((last_batch_sequence = 0 AND last_received_at IS NULL) OR (last_batch_sequence > 0 AND last_received_at IS NOT NULL AND last_received_at >= established_at))`, map: "scada_gateway_sessions_watermark_check")
+  @@check(expression: sql`((status <> 'WAITING_SNAPSHOT' OR last_batch_sequence = 0) AND (status <> 'ACTIVE' OR last_batch_sequence > 0))`, map: "scada_gateway_sessions_state_watermark_check")
+  @@map("scada_gateway_sessions")
+}
+
+/// 只追加的可信采集安全审计；不保存工业原值、证书私钥或凭据。
+model ScadaGatewayAudit {
+  /// 全局唯一安全事件标识。
+  eventId String(storage: varchar, length: 128) @map("event_id")
+  /// 受控事件分类。
+  eventKind String(storage: varchar, length: 32) @map("event_kind")
+  /// 受控脱敏原因码，不接收任意异常文本。
+  eventCode String(storage: varchar, length: 128) @map("event_code")
+  /// 已确认机器标识；未知拒绝可为空。
+  gatewayId String(storage: varchar, length: 128)? @map("gateway_id")
+  /// 已确认租户；未知拒绝可为空。
+  tenantId String(storage: varchar, length: 128)? @map("tenant_id")
+  /// 已确认工程；未知拒绝可为空。
+  projectId String(storage: varchar, length: 128)? @map("project_id")
+  /// 已确认会话；未知拒绝可为空。
+  sessionId String(storage: varchar, length: 128)? @map("session_id")
+  /// 相关批次序号；非批次事件可为空。
+  batchSequence BigInt? @map("batch_sequence")
+  /// 服务端安全事件记录时间。
+  createdAt DateTime(precision: 3) @map("created_at")
+
+  @@id([eventId], map: "scada_gateway_audit_pkey")
+  @@index([eventId, sessionId, batchSequence], unique: true, map: "scada_gateway_audit_receipt_key")
+  @@index([gatewayId, createdAt], map: "scada_gateway_audit_gateway_time_idx")
+  @@check(expression: sql`(event_id::text ~ '^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$'::text)`, map: "scada_gateway_audit_event_format_check")
+  @@check(expression: sql`(event_code::text ~ '^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$'::text)`, map: "scada_gateway_audit_code_format_check")
+  @@check(expression: sql`(event_kind::text IN ('STARTUP', 'REGISTRATION', 'MAPPING', 'SESSION', 'REVOCATION', 'REJECTION', 'BATCH_ACCEPTED', 'RECONCILIATION'))`, map: "scada_gateway_audit_kind_check")
+  @@check(expression: sql`(batch_sequence IS NULL OR (batch_sequence >= 1 AND batch_sequence <= 9007199254740991))`, map: "scada_gateway_audit_sequence_check")
+  @@check(expression: sql`(event_kind <> 'BATCH_ACCEPTED' OR (gateway_id IS NOT NULL AND tenant_id IS NOT NULL AND project_id IS NOT NULL AND session_id IS NOT NULL AND batch_sequence IS NOT NULL))`, map: "scada_gateway_audit_success_scope_check")
+  @@map("scada_gateway_audit")
+}
+
+/// 不可变成功批次回执；用于提交结果对账，不代表允许旧会话恢复。
+model ScadaGatewayReceipt {
+  /// 已经签发的可信采集会话。
+  sessionId String(storage: varchar, length: 128) @map("session_id")
+  /// 会话内严格递增成功批次序号。
+  batchSequence BigInt @map("batch_sequence")
+  /// 服务端严格规范化完整身份与批次的 SHA-256 摘要。
+  semanticHash String(storage: varchar, length: 64) @map("semantic_hash")
+  /// 首快照或增量批次。
+  kind String(storage: varchar, length: 32)
+  /// 本次原子提交的样本数量。
+  sampleCount Int @map("sample_count")
+  /// 平台服务端权威接收时间。
+  receivedAt DateTime(precision: 3) @map("received_at")
+  /// 同一事务成功审计标识。
+  auditEventId String(storage: varchar, length: 128) @map("audit_event_id")
+  /// 所属可信采集会话。
+  session ScadaGatewaySession @relation(fields: [sessionId], references: [sessionId], onDelete: Restrict, onUpdate: Restrict, map: "scada_gateway_receipts_session_fk", index: false)
+  /// 成功审计精确批次引用；事件类型及作用域由固定事务复核。
+  audit ScadaGatewayAudit @relation(fields: [auditEventId, sessionId, batchSequence], references: [eventId, sessionId, batchSequence], onDelete: Restrict, onUpdate: Restrict, map: "scada_gateway_receipts_audit_fk", index: false)
+
+  @@id([sessionId, batchSequence], map: "scada_gateway_receipts_pkey")
+  @@index([auditEventId], unique: true, map: "scada_gateway_receipts_audit_key")
+  @@check(expression: sql`(batch_sequence >= 1 AND batch_sequence <= 9007199254740991)`, map: "scada_gateway_receipts_sequence_check")
+  @@check(expression: sql`(semantic_hash::text ~ '^[0-9a-f]{64}$'::text)`, map: "scada_gateway_receipts_hash_check")
+  @@check(expression: sql`(sample_count >= 1 AND sample_count <= 256)`, map: "scada_gateway_receipts_count_check")
+  @@check(expression: sql`((batch_sequence = 1 AND kind = 'snapshot') OR (batch_sequence > 1 AND kind = 'delta'))`, map: "scada_gateway_receipts_kind_check")
+  @@map("scada_gateway_receipts")
+}
+
+/// 当前已提交 Tag 投影；原样本不等于对外有效质量，不引用可删除的活动所有权行。
+model ScadaGatewayProjection {
+  /// 受控机器登记标识。
+  gatewayId String(storage: varchar, length: 128) @map("gateway_id")
+  /// 可信租户标识。
+  tenantId String(storage: varchar, length: 128) @map("tenant_id")
+  /// 授权工程标识。
+  projectId String(storage: varchar, length: 128) @map("project_id")
+  /// 样本来源的历史授权映射版本。
+  mappingVersion BigInt @map("mapping_version")
+  /// 工程内唯一投影 Tag 标识。
+  tagId String(storage: varchar, length: 128) @map("tag_id")
+  /// 产生此样本的可信采集会话。
+  sessionId String(storage: varchar, length: 128) @map("session_id")
+  /// 产生此样本的成功批次序号。
+  batchSequence BigInt @map("batch_sequence")
+  /// 工程 Tag 独立正安全整数序列；换源不重置。
+  platformSequence BigInt @map("platform_sequence")
+  /// 版本化标量编码文本，保留负零；类型与编码须锁内验证。
+  valueText String @map("value_text")
+  /// 原始采集质量，不作为有效质量直接发布。
+  quality String(storage: varchar, length: 32)
+  /// 设备源时间；未知为空，不参与平台排序。
+  sourceTimestamp DateTime(precision: 3)? @map("source_timestamp")
+  /// 平台接收时间，心跳不得刷新。
+  receivedAt DateTime(precision: 3) @map("received_at")
+  /// 历史授权成员的精确作用域。
+  member ScadaGatewayMappingTag @relation(fields: [gatewayId, mappingVersion, tenantId, projectId, tagId], references: [gatewayId, mappingVersion, tenantId, projectId, tagId], onDelete: Restrict, onUpdate: Restrict, map: "scada_gateway_projection_member_fk", index: "scada_gateway_projection_member_idx")
+  /// 与样本来源一致的完整会话作用域。
+  session ScadaGatewaySession @relation(fields: [sessionId, gatewayId, mappingVersion, tenantId, projectId], references: [sessionId, gatewayId, mappingVersion, tenantId, projectId], onDelete: Restrict, onUpdate: Restrict, map: "scada_gateway_projection_session_fk", index: "scada_gateway_projection_session_idx")
+  /// 产生样本的已成功批次回执。
+  receipt ScadaGatewayReceipt @relation(fields: [sessionId, batchSequence], references: [sessionId, batchSequence], onDelete: Restrict, onUpdate: Restrict, map: "scada_gateway_projection_receipt_fk", index: "scada_gateway_projection_receipt_idx")
+
+  @@id([tenantId, projectId, tagId], map: "scada_gateway_projection_pkey")
+  @@index([gatewayId, mappingVersion, tenantId, projectId, tagId], map: "scada_gateway_projection_member_idx")
+  @@index([sessionId, batchSequence], map: "scada_gateway_projection_receipt_idx")
+  @@index([sessionId, gatewayId, mappingVersion, tenantId, projectId], map: "scada_gateway_projection_session_idx")
+  @@check(expression: sql`(platform_sequence >= 1 AND platform_sequence <= 9007199254740991)`, map: "scada_gateway_projection_platform_sequence_check")
+  @@check(expression: sql`(quality::text IN ('GOOD', 'UNCERTAIN', 'BAD'))`, map: "scada_gateway_projection_quality_check")
+  @@check(expression: sql`(octet_length(value_text) >= 1 AND octet_length(value_text) <= 65536)`, map: "scada_gateway_projection_value_budget_check")
+  @@map("scada_gateway_projection")
+}

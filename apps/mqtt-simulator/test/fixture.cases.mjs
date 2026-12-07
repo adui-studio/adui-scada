@@ -77,6 +77,7 @@ void test("MQTT 发布配置仅允许固定端点与实验身份，不启用自�
     assert.equal(options.reconnectPeriod, 0);
     assert.equal(options.resubscribe, false);
     assert.equal(options.queueQoSZero, false);
+    assert.equal(options.socksProxy, "");
     assert.equal(options.properties.sessionExpiryInterval, 0);
   }
   assert.throws(

@@ -84,6 +84,7 @@ assert.equal(
     "apps/gateway/test/scheduled-gateway.cases.mjs",
     "apps/gateway/test/acquisition-runner.cases.mjs",
     "apps/gateway/test/acquisition-host.cases.mjs",
+    "apps/gateway/test/multiprotocol-lab.cases.mjs",
     "apps/gateway/test/adapter-registry.cases.mjs",
     "apps/gateway/test/modbus-driver.cases.mjs",
     "apps/server/test/gateway-lab-receiver.cases.mjs",
@@ -119,6 +120,330 @@ assert.equal(
 assert.ok(
   scripts.ready?.includes("pnpm run test:mqtt:publisher &&"),
   "完整质量链必须包含 MQTT 发布端生命周期测试",
+);
+assert.equal(
+  scripts["test:mqtt:image"],
+  "node --test scripts/docker-mqtt-image-review.cases.mjs",
+  "MQTT 镜像审核测试入口不正确",
+);
+assert.equal(
+  scripts["test:mqtt:frame"],
+  "node --test apps/gateway/test/mqtt-lab-frame.cases.mjs",
+  "MQTT 接收帧测试入口不正确",
+);
+assert.ok(
+  scripts.ready?.includes("pnpm run test:mqtt:frame &&"),
+  "完整质量链必须包含 MQTT 接收帧测试",
+);
+assert.equal(
+  scripts["test:mqtt:receive"],
+  "node --test apps/gateway/test/mqtt-lab-receive-driver.cases.mjs",
+  "MQTT 接收驱动测试入口不正确",
+);
+assert.ok(
+  scripts.ready?.includes("pnpm run test:mqtt:receive &&"),
+  "完整质量链必须包含 MQTT 接收驱动测试",
+);
+assert.equal(
+  scripts["test:mqtt:subscription"],
+  "node --test apps/gateway/test/mqtt-lab-subscription.cases.mjs",
+  "MQTT 订阅传输测试入口不正确",
+);
+assert.ok(
+  scripts.ready?.includes("pnpm run test:mqtt:subscription &&"),
+  "完整质量链必须包含 MQTT 订阅传输测试",
+);
+assert.equal(
+  scripts["test:mqtt:evidence"],
+  "node --test apps/gateway/test/mqtt-lab-evidence.cases.mjs",
+  "MQTT 采集证据测试入口不正确",
+);
+assert.ok(
+  scripts.ready?.includes("pnpm run test:mqtt:evidence &&"),
+  "完整质量链必须包含 MQTT 采集证据测试",
+);
+assert.equal(
+  scripts["test:mqtt:logs"],
+  "node --test scripts/docker-mqtt-evidence.cases.mjs",
+  "MQTT 外部日志证据测试入口不正确",
+);
+assert.ok(
+  scripts.ready?.includes("pnpm run test:mqtt:logs &&"),
+  "完整质量链必须包含 MQTT 外部日志证据测试",
+);
+assert.equal(
+  scripts["test:mqtt:acl:probe"],
+  "node --test apps/mqtt-simulator/test/acl-probe.cases.mjs",
+  "MQTT ACL 探针替身测试入口不正确",
+);
+assert.ok(
+  scripts.ready?.includes("pnpm run test:mqtt:acl:probe &&"),
+  "完整质量链必须包含 MQTT ACL 探针替身测试",
+);
+assert.equal(
+  scripts["test:mqtt:docker:config"],
+  "node --test scripts/docker-mqtt-lab-config.cases.mjs",
+  "MQTT 隔离编排测试入口不正确",
+);
+assert.ok(
+  scripts.ready?.includes("pnpm run test:mqtt:docker:config &&"),
+  "完整质量链必须包含 MQTT 隔离编排静态测试",
+);
+assert.equal(
+  scripts["test:mqtt:docker:preflight"],
+  "node --test scripts/docker-mqtt-lab-preflight.cases.mjs",
+  "MQTT 本机预检替身测试入口不正确",
+);
+assert.ok(
+  scripts.ready?.includes("pnpm run test:mqtt:docker:preflight &&"),
+  "完整质量链必须包含 MQTT 本机预检替身测试",
+);
+assert.equal(
+  scripts["test:mqtt:docker:session"],
+  "node --test scripts/docker-mqtt-lab-session.cases.mjs",
+  "MQTT 实验会话测试入口不正确",
+);
+assert.ok(
+  scripts.ready?.includes("pnpm run test:mqtt:docker:session &&"),
+  "完整质量链必须包含 MQTT 实验会话测试",
+);
+assert.equal(
+  scripts["test:mqtt:docker:runtime"],
+  "node --test scripts/docker-mqtt-lab-runtime.cases.mjs",
+  "MQTT Docker 运行时测试入口不正确",
+);
+assert.ok(
+  scripts.ready?.includes("pnpm run test:mqtt:docker:runtime &&"),
+  "完整质量链必须包含 MQTT Docker 运行时测试",
+);
+assert.equal(
+  scripts["test:mqtt:docker:prepare"],
+  "node --test scripts/docker-mqtt-lab-prepare.cases.mjs",
+  "MQTT Docker 停止态准备测试入口不正确",
+);
+assert.ok(
+  scripts.ready?.includes("pnpm run test:mqtt:docker:prepare &&"),
+  "完整质量链必须包含 MQTT Docker 停止态准备测试",
+);
+assert.equal(
+  scripts["test:mqtt:docker:stopped"],
+  "node --test scripts/docker-mqtt-lab-stopped.cases.mjs",
+  "MQTT Docker 停止态验收测试入口不正确",
+);
+assert.ok(
+  scripts.ready?.includes("pnpm run test:mqtt:docker:stopped &&"),
+  "完整质量链必须包含 MQTT Docker 停止态验收替身测试",
+);
+assert.equal(
+  scripts["test:mqtt:docker:ntfs"],
+  "node --test scripts/docker-mqtt-lab-ntfs.cases.mjs",
+  "MQTT NTFS 占位测试入口不正确",
+);
+assert.ok(
+  scripts.ready?.includes("pnpm run test:mqtt:docker:ntfs &&"),
+  "完整质量链必须包含 MQTT NTFS 占位替身测试",
+);
+assert.equal(
+  scripts["docker:mqtt:lab:ntfs"],
+  "node scripts/docker-mqtt-lab-ntfs.mjs",
+  "MQTT NTFS 实际占位验收入口不正确",
+);
+assert.ok(!scripts.ready?.includes("docker:mqtt:lab:ntfs"), "真实 NTFS 占位验收必须显式执行");
+assert.equal(
+  scripts["test:mqtt:docker:secrets"],
+  "node --test scripts/docker-mqtt-lab-secrets.cases.mjs",
+  "MQTT 随机凭据测试入口不正确",
+);
+assert.ok(
+  scripts.ready?.includes("pnpm run test:mqtt:docker:secrets &&"),
+  "完整质量链必须包含 MQTT 随机凭据替身测试",
+);
+assert.equal(
+  scripts["docker:mqtt:lab:secrets"],
+  "node scripts/docker-mqtt-lab-secrets.mjs",
+  "MQTT Windows 随机凭据实际验收入口不正确",
+);
+assert.ok(!scripts.ready?.includes("docker:mqtt:lab:secrets"), "真实随机凭据权限验收必须显式执行");
+assert.equal(
+  scripts["test:mqtt:docker:mount"],
+  "node --test scripts/docker-mqtt-lab-mount.cases.mjs",
+  "MQTT 容器挂载测试入口不正确",
+);
+assert.ok(
+  scripts.ready?.includes("pnpm run test:mqtt:docker:mount &&"),
+  "完整质量链必须包含 MQTT 容器挂载替身测试",
+);
+assert.equal(
+  scripts["docker:mqtt:lab:mount"],
+  "node scripts/docker-mqtt-lab-mount.mjs",
+  "MQTT Docker 容器挂载实际验收入口不正确",
+);
+assert.ok(!scripts.ready?.includes("docker:mqtt:lab:mount"), "真实容器挂载验收必须显式执行");
+assert.equal(
+  scripts["test:mqtt:docker:admission"],
+  "node --test scripts/docker-mqtt-lab-admission.cases.mjs",
+  "MQTT Broker 准入测试入口不正确",
+);
+assert.ok(
+  scripts.ready?.includes("pnpm run test:mqtt:docker:admission &&"),
+  "完整质量链必须包含 MQTT Broker 准入替身测试",
+);
+assert.equal(
+  scripts["docker:mqtt:lab:admission"],
+  "node scripts/docker-mqtt-lab-admission.mjs",
+  "MQTT Broker 实际准入核查入口不正确",
+);
+assert.ok(!scripts.ready?.includes("docker:mqtt:lab:admission"), "实际准入核查必须显式执行");
+assert.equal(
+  scripts["test:mqtt:docker:source"],
+  "node --test scripts/docker-mqtt-lab-evidence.cases.mjs",
+  "MQTT 镜像取证测试入口不正确",
+);
+assert.ok(
+  scripts.ready?.includes("pnpm run test:mqtt:docker:source &&"),
+  "完整质量链必须包含 MQTT 镜像取证替身测试",
+);
+assert.equal(
+  scripts["docker:mqtt:lab:source"],
+  "node scripts/docker-mqtt-lab-evidence.mjs",
+  "MQTT 镜像实际取证入口不正确",
+);
+assert.ok(!scripts.ready?.includes("docker:mqtt:lab:source"), "实际镜像取证必须显式执行");
+assert.equal(
+  scripts["test:mqtt:docker:live"],
+  "node --test scripts/docker-mqtt-lab-live.cases.mjs",
+  "MQTT 真实会话装配测试入口不正确",
+);
+assert.ok(
+  scripts.ready?.includes("pnpm run test:mqtt:docker:live &&"),
+  "完整质量链必须包含 MQTT 真实会话装配替身测试",
+);
+assert.equal(
+  scripts["docker:mqtt:lab:run"],
+  "node scripts/docker-mqtt-lab-live.mjs",
+  "MQTT 真实会话入口不正确",
+);
+assert.ok(!scripts.ready?.includes("docker:mqtt:lab:run"), "真实 MQTT 会话必须显式执行");
+assert.equal(
+  scripts["test:multiprotocol:docker:preflight"],
+  "node --test scripts/docker-multiprotocol-lab-preflight.cases.mjs",
+  "三协议联合预检测试入口不正确",
+);
+assert.ok(
+  scripts.ready?.includes("pnpm run test:multiprotocol:docker:preflight &&"),
+  "完整质量链必须包含三协议联合预检替身测试",
+);
+assert.equal(
+  scripts["docker:multiprotocol:lab:preflight"],
+  "node scripts/docker-multiprotocol-lab-preflight.mjs",
+  "三协议联合实际只读预检入口不正确",
+);
+assert.ok(
+  !scripts.ready?.includes("docker:multiprotocol:lab:preflight"),
+  "实际三协议联合预检必须显式执行",
+);
+assert.equal(
+  scripts["test:multiprotocol:docker:stopped"],
+  "node --test scripts/docker-multiprotocol-lab-stopped.cases.mjs scripts/docker-multiprotocol-recovery.cases.mjs",
+  "三协议联合停止态测试入口不正确",
+);
+assert.ok(
+  scripts.ready?.includes("pnpm run test:multiprotocol:docker:stopped &&"),
+  "完整质量链必须包含三协议联合停止态替身测试",
+);
+assert.equal(
+  scripts["docker:multiprotocol:lab:stopped"],
+  "node scripts/docker-multiprotocol-lab-stopped.mjs",
+  "三协议联合实际停止态验收入口不正确",
+);
+assert.ok(
+  !scripts.ready?.includes("docker:multiprotocol:lab:stopped"),
+  "实际三协议联合停止态验收必须显式执行",
+);
+assert.equal(
+  scripts["docker:multiprotocol:lab:acl"],
+  "node scripts/docker-multiprotocol-lab-acl.mjs",
+  "三协议联合实际 ACL 验收入口不正确",
+);
+assert.ok(
+  !scripts.ready?.includes("docker:multiprotocol:lab:acl"),
+  "实际三协议联合 ACL 验收必须显式执行",
+);
+assert.equal(
+  scripts["test:multiprotocol:docker:evidence"],
+  "node --test scripts/docker-multiprotocol-evidence.cases.mjs",
+  "三协议联合外部证据测试入口不正确",
+);
+assert.ok(
+  scripts.ready?.includes("pnpm run test:multiprotocol:docker:evidence &&"),
+  "完整质量链必须包含三协议联合外部证据测试",
+);
+assert.equal(
+  scripts["docker:multiprotocol:lab:run"],
+  "node scripts/docker-multiprotocol-lab-run.mjs",
+  "三协议联合实际采集入口不正确",
+);
+assert.ok(
+  !scripts.ready?.includes("docker:multiprotocol:lab:run"),
+  "实际三协议联合采集必须显式执行",
+);
+assert.equal(
+  scripts["docker:multiprotocol:lab:fault"],
+  "node scripts/docker-multiprotocol-lab-fault.mjs",
+  "三协议连接故障实际验收入口不正确",
+);
+assert.ok(
+  !scripts.ready?.includes("docker:multiprotocol:lab:fault"),
+  "真实三协议连接故障验收必须独立显式执行",
+);
+assert.equal(
+  scripts["docker:multiprotocol:lab:read-fault"],
+  "node scripts/docker-multiprotocol-lab-read-fault.mjs",
+  "三协议中途故障实际验收入口不正确",
+);
+assert.ok(
+  !scripts.ready?.includes("docker:multiprotocol:lab:read-fault"),
+  "真实三协议中途故障验收必须独立显式执行",
+);
+assert.equal(
+  scripts["docker:multiprotocol:lab:recovery"],
+  "node scripts/docker-multiprotocol-lab-recovery.mjs",
+  "三协议异常恢复实际验收入口不正确",
+);
+assert.ok(
+  !scripts.ready?.includes("docker:multiprotocol:lab:recovery"),
+  "真实三协议异常恢复验收必须独立显式执行",
+);
+assert.equal(
+  scripts["docker:mqtt:lab:stopped"],
+  "node scripts/docker-mqtt-lab-stopped.mjs",
+  "MQTT Docker 停止态实际验收入口不正确",
+);
+assert.ok(
+  !scripts.ready?.includes("docker:mqtt:lab:stopped"),
+  "真实停止态 Docker 验收必须显式执行",
+);
+assert.equal(
+  scripts["docker:mqtt:lab:preflight"],
+  "node scripts/docker-mqtt-lab-preflight.mjs",
+  "MQTT 本机只读预检入口不正确",
+);
+assert.ok(
+  !scripts.ready?.includes("docker:mqtt:lab:preflight"),
+  "本机 Docker 只读预检必须显式执行，不能隐式依赖 Docker",
+);
+assert.equal(
+  scripts["docker:mqtt:image:review"],
+  "node scripts/docker-mqtt-image-review.mjs",
+  "MQTT 镜像真实审核入口不正确",
+);
+assert.ok(
+  scripts.ready?.includes("pnpm run test:mqtt:image &&"),
+  "完整质量链必须包含 MQTT 镜像审核替身测试",
+);
+assert.ok(
+  !scripts.ready?.includes("docker:mqtt:image:review"),
+  "真实镜像审核必须显式执行，不能隐式联网或启动实验",
 );
 assert.ok(
   scripts.ready?.includes("pnpm run test:modbus:fixture &&"),
@@ -418,5 +743,41 @@ for (const framework of ["react", "vue"]) {
   assert.ok(studioSource.includes("resetCanvasView"), `${studioPath} 缺少适应视图功能`);
   assert.ok(studioSource.includes("beginCanvasPan"), `${studioPath} 缺少画布平移入口`);
 }
+
+assert.equal(
+  scripts["test:gateway:trust:contract"],
+  "node --test scripts/gateway-trust-contract.cases.mjs",
+);
+assert.equal(scripts["db:prisma8:gateway:emit"], "node scripts/emit-gateway-trust-contract.mjs");
+assert.ok(
+  scripts.ready?.includes("pnpm run test:gateway:trust:contract &&"),
+  "完整质量链必须包含可信采集离线契约专项",
+);
+assert.ok(!scripts.ready?.includes("db:prisma8:gateway:emit"), "候选原生契约发射必须独立显式执行");
+assert.equal(
+  scripts["test:gateway:trust:plan"],
+  "node --test scripts/gateway-trust-plan-review.cases.mjs scripts/gateway-trust-plan-package.cases.mjs",
+);
+assert.equal(
+  scripts["db:prisma8:gateway:plan:inputs"],
+  "node scripts/review-gateway-trust-plan-inputs.mjs",
+);
+assert.ok(
+  scripts.ready?.includes("pnpm run test:gateway:trust:plan &&"),
+  "完整质量链必须包含可信采集规划输入回归",
+);
+assert.ok(
+  !scripts.ready?.includes("db:prisma8:gateway:plan:inputs"),
+  "实际已审阅生成物复核必须独立显式执行",
+);
+
+assert.equal(
+  scripts["db:prisma8:gateway:plan:generate"],
+  "node scripts/plan-gateway-trust-contract.mjs",
+);
+assert.ok(
+  !scripts.ready?.includes("db:prisma8:gateway:plan:generate"),
+  "实际原生迁移包生成必须独立显式执行",
+);
 
 console.log(`共享配置检查通过：${expected.size} 个 TSConfig 消费端，根目录统一管理格式化与 Lint`);
