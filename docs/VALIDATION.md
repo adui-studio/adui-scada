@@ -6962,3 +6962,13 @@ Windows 集中增量：`pnpm run test:gateway && pnpm run typecheck:gateway && p
 IEC 104 仅验证固定请求/响应与 S 帧确认的实验路径，不支持一般异步自发上报、全量总召、动态链路窗口、TESTFR/STOPDT 完整状态机、远端设备认证或 IEC 62351；关闭仅销毁实验 Socket。IEC 61850 未实现 RFC 1006/TPKT、COTP、ACSE、MMS 真实关联、在线模型发现、报告、SCL 导入、GOOSE/SV 或真实设备质量/源时间映射，不能登记为实际 IEC 61850 网络接入。两种驱动未验证第三方模拟器、厂商设备、Docker 或现场互操作；不增加第三方依赖及锁文件，不改变三协议 Docker 联合实验、生产可信事务、发布门禁、设备权限或数据库。
 
 Windows 集中增量：`pnpm run test:gateway && pnpm run typecheck:gateway && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`。原 Gateway 192 项，新增 35 项协议专项及 1 项 Registry/目录回归，预期 228 项（226 通过、2 个既有跳过、0 失败），以实际日志为准。无需重装依赖、迁移数据库或重复已通过的 Docker 专项；固定回环端口占用时停止，不终止未知进程。
+
+## 2026-12-07 · A9-11 正式增量验收关闭及 A9-12 Sparkplug B 与设备模板候选
+
+维护者 Windows 在 PR #276 实际完成 Gateway 228 项（226 通过、0 失败/取消、2 个既有平台专项跳过，其中 IEC 104/MMS 35/35 及新增 Registry 1 项通过）、Gateway 类型检查、共享配置 11 个消费端、中文文案 613 文件、Vite+ 763 个格式文件/578 个受检文件零警告错误、110 份 Markdown 及 Git 差异检查。远端格式提交 29980961dab6f51f512a3a8905c1250df2695a72 仅五文件排版调整；维护者明确授权后 PR #276 Squash 合入 main 2759a6a591b37c464914c4ccba2cec9b2bbd727d，验收与合并文件树一致。无独立远端 CI 检查记录；仅关闭固定回环/离线实验。
+
+协作 Linux Node.js 22.16.0 实际执行 node --experimental-strip-types --disable-warning=ExperimentalWarning --test apps/gateway/test/sparkplug-lab.cases.mjs，最终 22/22、0 失败/取消/跳过（139.382658ms）；独立 Python google.protobuf 动态 proto2 描述符按公开字段编号生成正负向字节金样，另用 BigInt 独立编码器验证序号回卷和旧时间重放。初版负向夹具修改了 bdSeq 字段标识而非值，审查后替换为独立生成的五种出生异常金样并复验，记 E-233。局部 TypeScript 5.8.3 使用真实可用 Node 类型、等价共享 Sample 类型及实际同形只读接口，严格检查退出 0，不等同正式 TypeScript 6。已测试源码/测试 Git Blob：frame 103a3c3c1fb3b715748e1a6214946ab4bb2b163f、driver 0ac47164be39bb57593a657a544d40406344800c、test 000cf004d8a8c2094268b32df295393bd5315c1c，与远端候选一致。新增四项 Registry、15 模板目录一致性/冻结/白名单、四离线来源共享 Host 回归尚未实际执行；完整 Gateway、固定 pnpm/Vite+、中文/文档检查、真实 Broker 和厂商互操作待正式验收。
+
+本批是应用层固定 Sparkplug B 子集，不接入真实 MQTT Broker、Will、STATE、重生命令、复杂多设备、完整 Protobuf/Sparkplug UDT Template、一般别名发现或持久防重放。死亡处理的 BAD/null 是共享采集质量保守投影，并非平台 STALE 端到端验收。固定模板是 Gateway 研发配置目录，不是厂商设备库、用户可编辑模板、真实设备连接许可或 Sparkplug UDT 数据类型；同协议 local/docker 共享原有实验 Tag，不保证同时作为两个独立实例装配，跨协议或同协议实例化仍需显式映射审核。保留三协议 Docker 已验收事实，未扩展真实网络、串口、控制、写入、生产身份或可信事务，未新增依赖及锁文件。
+
+Windows 集中增量：`pnpm run test:gateway && pnpm run typecheck:gateway && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`。原 228 项，新增 22 个独立离线专项及 4 个 Registry/模板/Host 回归，预期 254 项（252 通过、2 既有平台跳过、0 失败），以实测为准。无需重装依赖、迁移数据库或重复既有 Docker 专项。

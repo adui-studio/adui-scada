@@ -8,6 +8,15 @@ import { createTelemetryLabCatalog } from "../src/drivers/telemetry-lab/telemetr
 import { createPeripheralLabCatalog } from "../src/drivers/peripheral-lab/peripheral-lab-catalog.ts";
 import { createPowerLabCatalog } from "../src/drivers/power-lab/power-lab-catalog.ts";
 import { GatewayAcquisitionHost } from "../src/acquisition-host.ts";
+import { TagDefinitionCatalog } from "../../../packages/core/src/tag-definition.ts";
+import { createSyntheticGatewayCatalog } from "../../../packages/core/src/gateway-lab-catalog.ts";
+import { createModbusLabCatalog } from "../src/drivers/modbus/modbus-lab-catalog.ts";
+import { createMqttLabCatalog } from "../src/drivers/mqtt/mqtt-lab-catalog.ts";
+import {
+  createSparkplugLabCatalog,
+  getGatewayLabTemplate,
+  listGatewayLabTemplates,
+} from "../src/device-lab-templates.ts";
 
 void test("静态注册表拒绝未知协议、额外字段和任意网络目标", () => {
   assert.throws(() => createGatewayAdapter({ protocol: "unknown" }), /网关适配器配置无效/);
@@ -421,4 +430,245 @@ void test("IEC 104 与 IEC 61850 严格区分回环和离线实验，目录保�
     assert.equal(accessed, false);
   }
   assert.throws(() => createPowerLabCatalog("unknown"), /目录协议无效/u);
+});
+
+void test("Sparkplug B 静态注册仅允许固定离线 profile", async () => {
+  const signal = new AbortController().signal;
+  const driver = createGatewayAdapter({ protocol: "sparkplug", profile: "offline" });
+  try {
+    await driver.connect(signal);
+    assert.deepEqual(await driver.read(signal), [
+      { tagId: "lab.sparkplug.level", value: 21, quality: "GOOD", sourceTimestamp: null },
+    ]);
+    assert.equal((await driver.read(signal))[0].value, 22);
+  } finally {
+    await driver.close();
+  }
+  for (const input of [
+    { protocol: "sparkplug", profile: "local" },
+    { protocol: "sparkplug", profile: "docker" },
+    { protocol: "sparkplug", profile: "offline", host: "192.0.2.10" },
+    { protocol: "sparkplug", profile: "offline", topic: "#" },
+    { protocol: "sparkplug", profile: "offline", write: true },
+  ]) {
+    assert.throws(() => createGatewayAdapter(input), /网关适配器配置无效/u);
+  }
+  assert.throws(
+    () => createGatewayAdapter({ protocol: "sparkplug", profile: "offline" }, "无效凭据"),
+    /网关适配器配置无效/u,
+  );
+  let accessed = false;
+  const accessor = Object.defineProperty({ protocol: "sparkplug" }, "profile", {
+    enumerable: true,
+    get() {
+      accessed = true;
+      return "offline";
+    },
+  });
+  assert.throws(() => createGatewayAdapter(accessor), /网关适配器配置无效/u);
+  assert.equal(accessed, false);
+});
+
+void test("十五个版本化设备实验模板复用全部既有协议目录和固定 profile", () => {
+  const expected = [
+    {
+      id: "opcua-local-v1",
+      protocol: "opcua",
+      profile: "local",
+      catalog: createSyntheticGatewayCatalog(),
+    },
+    {
+      id: "opcua-docker-v1",
+      protocol: "opcua",
+      profile: "docker",
+      catalog: createSyntheticGatewayCatalog(),
+    },
+    {
+      id: "modbus-local-v1",
+      protocol: "modbus",
+      profile: "local",
+      catalog: createModbusLabCatalog(),
+    },
+    {
+      id: "modbus-docker-v1",
+      protocol: "modbus",
+      profile: "docker",
+      catalog: createModbusLabCatalog(),
+    },
+    { id: "mqtt-local-v1", protocol: "mqtt", profile: "local", catalog: createMqttLabCatalog() },
+    { id: "mqtt-docker-v1", protocol: "mqtt", profile: "docker", catalog: createMqttLabCatalog() },
+    { id: "s7-local-v1", protocol: "s7", profile: "local", catalog: createPlcLabCatalog("s7") },
+    {
+      id: "enip-local-v1",
+      protocol: "enip",
+      profile: "local",
+      catalog: createPlcLabCatalog("enip"),
+    },
+    {
+      id: "dnp3-local-v1",
+      protocol: "dnp3",
+      profile: "local",
+      catalog: createTelemetryLabCatalog("dnp3"),
+    },
+    {
+      id: "bacnet-local-v1",
+      protocol: "bacnet",
+      profile: "local",
+      catalog: createTelemetryLabCatalog("bacnet"),
+    },
+    {
+      id: "modbus-rtu-offline-v1",
+      protocol: "modbus-rtu",
+      profile: "offline",
+      catalog: createPeripheralLabCatalog("modbus-rtu"),
+    },
+    {
+      id: "snmpv3-offline-v1",
+      protocol: "snmpv3",
+      profile: "offline",
+      catalog: createPeripheralLabCatalog("snmpv3"),
+    },
+    {
+      id: "iec104-local-v1",
+      protocol: "iec104",
+      profile: "local",
+      catalog: createPowerLabCatalog("iec104"),
+    },
+    {
+      id: "iec61850-offline-v1",
+      protocol: "iec61850",
+      profile: "offline",
+      catalog: createPowerLabCatalog("iec61850"),
+    },
+    {
+      id: "sparkplug-offline-v1",
+      protocol: "sparkplug",
+      profile: "offline",
+      catalog: createSparkplugLabCatalog(),
+    },
+  ];
+  const templates = listGatewayLabTemplates();
+  assert.deepEqual(
+    templates.map((item) => item.templateId),
+    expected.map(({ id }) => id),
+  );
+  assert.equal(new Set(templates.map((item) => item.configuration.protocol)).size, 12);
+  assert.ok(Object.isFrozen(templates));
+  for (const { id, protocol, profile, catalog } of expected) {
+    const item = getGatewayLabTemplate(id);
+    assert.equal(item.version, 1);
+    assert.equal(item.experimental, true);
+    assert.equal(item.readOnly, true);
+    assert.deepEqual(item.configuration, { protocol, profile });
+    assert.deepEqual(item.tags, catalog.snapshot());
+    assert.deepEqual(
+      item,
+      templates.find((template) => template.templateId === id),
+    );
+    assert.ok(Object.isFrozen(item));
+    assert.ok(Object.isFrozen(item.configuration));
+    assert.ok(Object.isFrozen(item.tags));
+    assert.ok(item.tags.every((tag) => Object.isFrozen(tag)));
+  }
+});
+
+void test("设备实验模板独立冻结且拒绝未知版本、用户对象及隐式转换", () => {
+  const first = getGatewayLabTemplate("sparkplug-offline-v1");
+  const second = getGatewayLabTemplate("sparkplug-offline-v1");
+  assert.deepEqual(first, second);
+  assert.notEqual(first, second);
+  assert.notEqual(first.tags, second.tags);
+  assert.notEqual(first.tags[0], second.tags[0]);
+  assert.equal(Reflect.set(first.configuration, "profile", "local"), false);
+  assert.equal(Reflect.set(first.tags[0], "tagId", "其他标识"), false);
+  let converted = false;
+  const input = {
+    toString() {
+      converted = true;
+      return "sparkplug-offline-v1";
+    },
+  };
+  for (const id of [
+    null,
+    1,
+    {},
+    input,
+    "__proto__",
+    "sparkplug-local-v1",
+    "sparkplug-offline-v2",
+  ]) {
+    assert.throws(() => getGatewayLabTemplate(id), /模板标识无效/u);
+  }
+  assert.equal(converted, false);
+  assert.deepEqual(getGatewayLabTemplate("sparkplug-offline-v1"), second);
+});
+
+void test("四种离线设备模板通过共享 Host 输出独立快照及增量", async () => {
+  const sources = ["modbus-rtu", "snmpv3", "iec61850", "sparkplug"].map((protocol) => {
+    const template = getGatewayLabTemplate(protocol + "-offline-v1");
+    const records = [];
+    return {
+      records,
+      definition: {
+        sourceId: protocol,
+        catalog: new TagDefinitionCatalog(template.tags),
+        mappedTagIds: template.tags.map((tag) => tag.tagId),
+        schedule: {
+          intervalMs: 0,
+          operationTimeoutMs: 500,
+          cancellationGraceMs: 100,
+          retryBaseMs: 5,
+          retryMaxMs: 20,
+          maxRetries: 0,
+          batchLimit: 2,
+        },
+        createDriver: () => createGatewayAdapter(template.configuration),
+        emit: (batch) => {
+          records.push(batch);
+        },
+      },
+    };
+  });
+  const host = new GatewayAcquisitionHost(
+    sources.map((source) => source.definition),
+    4,
+  );
+  const results = await host.run();
+  assert.deepEqual(
+    results.map(({ result }) => result),
+    sources.map(() => ({
+      code: "COMPLETED",
+      cleanup: "CLOSED",
+      quarantined: false,
+      deliveredBatches: 2,
+      retries: 0,
+    })),
+  );
+  for (const source of sources) {
+    assert.deepEqual(
+      source.records.map((batch) => batch.kind),
+      ["snapshot", "delta"],
+    );
+    assert.deepEqual(
+      source.records.map((batch) => batch.batchSequence),
+      [1, 2],
+    );
+    assert.ok(
+      source.records.every((batch) => batch.sessionId.startsWith(source.definition.sourceId + "-")),
+    );
+    assert.ok(source.records.every((batch) => batch.samples.length === 1));
+    assert.ok(
+      source.records.every((batch) => batch.samples[0].tagId === source.definition.mappedTagIds[0]),
+    );
+  }
+  assert.equal(new Set(sources.map((source) => source.records[0].sessionId)).size, 4);
+  assert.deepEqual(
+    sources.map((source) => source.records.map((batch) => batch.samples[0].value)),
+    [
+      [21, 22],
+      [101, 102],
+      [25.5, 26.5],
+      [21, 22],
+    ],
+  );
 });

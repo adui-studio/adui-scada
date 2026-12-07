@@ -305,3 +305,13 @@ A9-11 增加 IEC 60870-5-104 固定本机回环 TCP 与 IEC 61850/MMS 固定离�
 IEC 104 仅验证固定请求/响应与 S 帧确认的实验路径，不支持一般异步自发上报、全量总召、动态链路窗口、TESTFR/STOPDT 完整状态机、远端设备认证或 IEC 62351；关闭仅销毁实验 Socket。IEC 61850 未实现 RFC 1006/TPKT、COTP、ACSE、MMS 真实关联、在线模型发现、报告、SCL 导入、GOOSE/SV 或真实设备质量/源时间映射，不能登记为实际 IEC 61850 网络接入。两种驱动未验证第三方模拟器、厂商设备、Docker 或现场互操作；不增加第三方依赖及锁文件，不改变三协议 Docker 联合实验、生产可信事务、发布门禁、设备权限或数据库。
 
 ADR 保持 Proposed。
+
+## 2026-12-07 · A9-12 Sparkplug B 与固定设备实验模板候选
+
+A9-12 新增固定 Sparkplug B 离线实验：单节点、单设备、单 Float 液位，512 字节/每层 8 字段、512 消息预算，Protobuf 仅接受固定字段和安全最短 varint、长度及 Float 线型。NBIRTH 声明 bdSeq、固定别名、重生布尔 false；DBIRTH 建立唯一数值别名，DDATA 只按别名读取。序号连续且按 256 回卷，固定模拟时间严格递增，指标时间等于报文时间，拒绝未知字段、重复、历史/空值标志、错误 Topic/QoS/retain、越界及非有限数值。NDEATH 仅用 bdSeq 关联，不匹配通知不刷新数据水位；DDEATH 须连续序号。匹配死亡令会话终止，有已建立设备时输出 BAD/null，不再交付正常值。离线 Driver 首次 read 返回 DBIRTH 样本，后续返回 DDATA，64 次读取上限，独立实例、取消/并发/关闭门禁，源时间 null，GOOD 仅表示离线模拟报文有效。Registry 仅接受 sparkplug/offline。新增设备实验模板模块，复用原有目录与新增 Sparkplug 目录，12 个协议目标/15 个版本化固定模板（OPC UA、Modbus TCP、MQTT 各 local/docker，其余固定 local 或 offline）；返回独立冻结的元数据、固定配置及 Tag 定义，标注 experimental/readOnly，拒绝未知版本、外部对象或隐式转换；查询不创建驱动或连接，模板不生成设备实例 ID、凭据或正式工程映射。
+
+参考 [Eclipse Sparkplug 3.0](https://sparkplug.eclipse.org/specification/version/3.0/) 和 [Tahu 公开 Protobuf 字段定义](https://github.com/eclipse-tahu/tahu/blob/master/sparkplug_b/sparkplug_b.proto)，独立实现固定报文子集，不引入或移植 EPL-2.0 SDK 源码。设备实验模板位于 Gateway，不扩展 Core/ScadaDocument，不与 Sparkplug UDT Template 混用。
+
+本批是应用层固定 Sparkplug B 子集，不接入真实 MQTT Broker、Will、STATE、重生命令、复杂多设备、完整 Protobuf/Sparkplug UDT Template、一般别名发现或持久防重放。死亡处理的 BAD/null 是共享采集质量保守投影，并非平台 STALE 端到端验收。固定模板是 Gateway 研发配置目录，不是厂商设备库、用户可编辑模板、真实设备连接许可或 Sparkplug UDT 数据类型；同协议 local/docker 共享原有实验 Tag，不保证同时作为两个独立实例装配，跨协议或同协议实例化仍需显式映射审核。保留三协议 Docker 已验收事实，未扩展真实网络、串口、控制、写入、生产身份或可信事务，未新增依赖及锁文件。
+
+ADR 保持 Proposed。

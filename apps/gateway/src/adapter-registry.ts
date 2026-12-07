@@ -6,6 +6,7 @@ import { createTelemetryLabGatewayDriver } from "./drivers/telemetry-lab/telemet
 import { createPeripheralLabGatewayDriver } from "./drivers/peripheral-lab/peripheral-lab-driver.ts";
 import { createIec104LabGatewayDriver } from "./drivers/power-lab/iec104-lab-driver.ts";
 import { createIec61850LabGatewayDriver } from "./drivers/power-lab/iec61850-mms-lab-driver.ts";
+import { createSparkplugLabGatewayDriver } from "./drivers/sparkplug-lab/sparkplug-lab-driver.ts";
 import { SyntheticGatewayDriver } from "./synthetic-driver.ts";
 import type { ReadonlyGatewayDriver } from "./readonly-driver.ts";
 
@@ -18,7 +19,8 @@ export type GatewayAdapterConfiguration =
   | { readonly protocol: "dnp3" | "bacnet"; readonly profile: "local" }
   | { readonly protocol: "modbus-rtu" | "snmpv3"; readonly profile: "offline" }
   | { readonly protocol: "iec104"; readonly profile: "local" }
-  | { readonly protocol: "iec61850"; readonly profile: "offline" };
+  | { readonly protocol: "iec61850"; readonly profile: "offline" }
+  | { readonly protocol: "sparkplug"; readonly profile: "offline" };
 
 function invalidConfiguration(): never {
   throw new TypeError("网关适配器配置无效");
@@ -60,6 +62,15 @@ function parseConfiguration(input: unknown): GatewayAdapterConfiguration {
         return Object.freeze({ protocol, profile });
       }
       return invalidConfiguration();
+    }
+    if (
+      protocol === "sparkplug" &&
+      keys.length === 2 &&
+      keys.includes("protocol") &&
+      keys.includes("profile") &&
+      readOwnDataValue(input, "profile") === "offline"
+    ) {
+      return Object.freeze({ protocol, profile: "offline" });
     }
     if (
       (protocol === "modbus-rtu" || protocol === "snmpv3") &&
@@ -146,6 +157,9 @@ export function createGatewayAdapter(
   }
   if (configuration.protocol === "iec61850") {
     return createIec61850LabGatewayDriver(configuration.profile);
+  }
+  if (configuration.protocol === "sparkplug") {
+    return createSparkplugLabGatewayDriver(configuration.profile);
   }
   return createModbusTcpGatewayDriver(configuration.profile);
 }

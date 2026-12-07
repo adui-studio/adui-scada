@@ -758,3 +758,7 @@ FR-003/004/007/009/010 与 NFR-001/002/003/005/006 在固定进程内实验范�
 ## 2026-12-07 · A9-11 电力协议固定只读候选
 
 FR-003/004/007/009/010 与 NFR-001/002/003/005/006 在固定本机模拟范围扩展 IEC 104 单点只读 TCP 实验及 IEC 61850/MMS 离线应用层 PDU 验证，复用共享只读驱动与 Tag 目录。拒绝任意目标、设备控制和写入；不把离线 MMS 等同真实 IEC 61850 网络接入，不提升正式需求完成状态。详见 [工业协议路线](GATEWAY_PROTOCOL_ROADMAP.md) 及 [ADR-0077](adr/0077-multiprotocol-gateway-adapter-architecture.md)。
+
+## 2026-12-07 · A9-12 Sparkplug B 与设备实验模板候选
+
+FR-003/004/007/009/010 与 NFR-001/002/003/005/006 新增固定离线 Sparkplug B 报文/状态门禁及版本化设备实验模板目录，不改变生产需求完成状态。模板不包含可配置现场地址、凭据、设备控制、写入或动态脚本，不赋予正式权限。参见 [工业协议路线](GATEWAY_PROTOCOL_ROADMAP.md) 与 [ADR-0077](adr/0077-multiprotocol-gateway-adapter-architecture.md)。
