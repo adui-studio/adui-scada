@@ -150,3 +150,9 @@ A6a 新增 10 项原生用例，与既有 48 项合计 58/58；真实子进程�
 维护者在 Windows 的 `8d0d6969` 基线完成 `pnpm run ready`，退出码 0：Vite+ 619 文件格式正确、452 文件零警告错误；单测 999/999、网关原生 65 通过/2 个 Windows 平台跳过、服务端 E2E 71/71、文档 102 份，双端 Web 和 Server 构建通过。React 主 chunk 591.62 kB 仅有非致命分包提示。独立 `test:gateway:browser` 退出 0，React/Vue 真实 SSE、TCP 静默、STALE、采样时间保护、完整快照恢复及卸载通过。A8-04 通过。
 
 A8-03 在测试期间可访问固定 4181 快照和 SSE，但独立进程的 Ctrl+C/子进程退出确认尚无记录；新增默认及 OIDC 根模块不暴露 `/gateway-lab` 路由的 E2E 待复验。A8-05 保留两个 Windows 平台跳过并等待控制台停止和端口回收证据；A8-06 真实数据库、IdP 与工业现场证据未执行。Prisma 代码生成明确 databaseAccessed=false。详见 [VALIDATION](../VALIDATION.md) 与 [网关发布安全准入评审](../GATEWAY_RELEASE_ADMISSION_REVIEW.md)。
+
+## 2026-12-02 · A8 本机模拟闭环阶段验收与生产身份设计分离
+
+A8 已取得本机模拟采集功能闭环的阶段性验收结论：完整质量链与双框架真实浏览器专项有 Windows 实测证据，新增默认/OIDC 根模块隔离 E2E 73/73，4181/4182/4183 端口无 LISTEN 记录，当前文档 HEAD 的 102 份 docs:check 通过。A8-03/A8-05 的进程最终退出码记录不完整，A8-06 真实 PostgreSQL、IdP/OIDC HTTPS 和工业现场专项未执行；因此不宣告 A8 所有子门禁或生产准入全部通过。
+
+生产机器身份、登记生命周期、授权映射、mTLS 上行和跨重启防重放转入 [ADR-0075](0075-gateway-machine-identity-and-trusted-uplink.md) 独立 Proposed 设计。ADR-0074 继续 Proposed；本机 SIMULATION、固定回环入口和 `machineIdentityAuthenticated=false` 不得被视为生产认证或现场准入。

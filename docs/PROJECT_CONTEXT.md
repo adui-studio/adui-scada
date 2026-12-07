@@ -3649,3 +3649,50 @@ A8 状态：A8-01 完整 ready 基线及最新增量检查通过；A8-02 最新�
 维护者在 Windows 对 PR #263 当前评审 HEAD `3860b383fa15bd0ea678f60bc0e22522b38d537b` 实际执行 `pnpm run docs:check`，102 个 Markdown 文件通过，退出码 0。此前 `8d0d6969` 的完整 ready 退出码 0、999/999 单测、网关 65 通过/2 个 Windows 平台跳过/0 失败和 React/Vue 浏览器专项通过；`b612c47b` 的最新代码增量检查为 vp check 619/452 零警告错误、服务端 E2E 7 文件 73/73。三个实验端口 4181/4182/4183 均无 LISTEN 记录。
 
 **阶段结论：本机模拟采集功能闭环的核心验收通过，按已取得证据完成阶段性验收；A8 全部子门禁不宣告全部通过。** A8-03/A8-05 的 Ctrl+C 和子进程最终退出码未留档；A8-04 人工 SVG/Tag 视觉检查未单独留档；A8-06 真实 PostgreSQL、IdP/OIDC HTTPS、跨租户追加及工业现场机器身份/协议只读专项未执行。正式发布和内部回滚新状态切换继续固定拒绝，PR #263 保持 Draft、指派 adui-dev，不合并、不发布、不连接真实设备、不执行未经授权的数据库操作。
+
+### 2026-12-02 · V0.4 A8 阶段收口与生产可信接入设计准备
+
+维护者在 Windows 将 `33012666` 快进同步后，执行 `vp check --fix`：格式整理完成，452 个受检文件零警告、零 Lint 错误、零 TypeScript 错误；随后提交并推送 `c935e24d`，仅修改 `docs/GATEWAY_RELEASE_ADMISSION_REVIEW.md` 与 `docs/VALIDATION.md` 的表格格式/空行。该次 `docs:check` 在格式整理前的 `33012666` 执行通过；`c935e24d` 之后尚未提供新的 docs:check 记录。
+
+A8 本机模拟采集功能闭环按既有证据完成阶段性验收；A8-03/A8-05 的 Ctrl+C/子进程最终退出码未留档，A8-04 人工视觉验收未单独记录，A8-06 真实服务和工业现场专项未执行，不能宣称生产准入通过。
+
+下一阶段独立设计见 [ADR-0075](adr/0075-gateway-machine-identity-and-trusted-uplink.md)，当前仅为 Proposed 文档提案：研究机器身份、登记/证书生命周期、服务端授权映射、跨重启 fencing/防重放及协议级只读准入。新分支 `docs/gateway-trust-design` 以 `feat/v0.4-trusted-acquisition` 为基线，属于依赖 PR #263 的 stacked 文档评审；本批不修改代码、数据库 Schema、依赖、锁文件、网络配置或设备，不创建证书/密钥，不执行生产操作。设备清单、运行平台、PKI 所有者、网络拓扑和第一种 PoC 协议仍待维护者确认。
+
+### 2026-12-02 · PR #264 Windows 验收及 A9 前置输入
+
+PR #264（`docs/gateway-trust-design`）最新已验证提交为 `842501d52f7d2eafe67478a1547425d6cbcaa8c2`，以 PR #263 分支 `feat/v0.4-trusted-acquisition` 为 base，属于 stacked Draft PR。GitHub 已核实 PR #264 与 PR #263 均指派给 `adui-dev`，均未合并；PR #263 HEAD 为 `c935e24d472cf0f99ab24219b2377e0367dd96cb`。
+
+维护者 Windows 验收：首次 `vp check` 发现 `docs/ARCHITECTURE.md` 与 ADR-0075 格式问题；执行 `vp check --fix` 后提交 `842501d5`，仅整理这两份文档（35 insertions / 35 deletions）。在该提交上再次执行 `vp check`：620 个文件格式正确，452 个受检文件零警告、零 Lint 错误、零 TypeScript 错误；同一 HEAD 上 `pnpm run docs:check`：103 个 Markdown 文件通过。第二次 `git switch --track` 因本地分支已存在而提示失败，不影响已在该分支上完成的检查。
+
+以上仅为格式、Lint、类型及静态文档检查证据，不代表完整 `pnpm run ready`、单元/E2E、真实 NestJS/数据库、机器身份、协议驱动或工业现场安全验收。PR #264 仍只包含 9 份文档变更，没有代码、数据库 Schema/迁移、依赖、锁文件或设备连接变更。
+
+ADR-0075 继续保持 Proposed。A9-01/A9-02 仍需确认第一批设备品牌/型号/固件及可用协议、Gateway 运行 OS 与密钥保护能力、CA/PKI 责任、Gateway 到平台的网络拓扑/接入端点，以及隔离 PoC 环境。输入确认前不安装真实协议库、不创建生产证书/密钥、不新增生产身份 Schema/API、不连接真实 PLC/DCS、不开放设备写入。PR #263 与 PR #264 均保持 Draft，不合并、不发布。
+
+### 2026-12-02 · A9 第一批输入确认与 Docker 模拟实验设计
+
+维护者最初确认：第一批没有真实设备，先使用模拟器；Gateway 目标运行环境为 Docker。当时优先协议尚未确定，因此先形成 Docker 协议模拟实验设计。该初始状态已由后续决策更新：维护者现已选择 OPC UA 作为首个协议，长期目标为多协议网关；当前阶段仍不连接 PLC/DCS。
+
+新增 [ADR-0076](adr/0076-docker-protocol-simulator-lab.md)（Proposed），明确模拟器与 Gateway 客户端分离部署、专用内部网络、默认不发布宿主端口、无 Docker socket/业务凭据挂载、非 root/只读文件系统/最小权限/资源限制目标，以及 OPC UA、Modbus TCP、MQTT 三种独立候选 profile 和统一 Tag/故障/只读验收场景。该 ADR 仅为设计提案，尚未创建 Compose、容器、网络、镜像、驱动或测试证书。
+
+原计划先比较三个协议再选择首个协议；该选择步骤已完成，当前按后续 OPC UA 决策推进。A8 固定 SIMULATION 本机合成链路不等于协议模拟器，不构成生产机器身份、mTLS、授权映射或工业安全证明。
+
+### 2026-12-02 · A9 协议模拟器候选资料初筛
+
+完成公开资料初筛，尚未下载、安装或运行任何镜像：
+
+- OPC UA：umati Sample-Server 基于 open62541，提供 Docker 镜像和多类工业伴随规范示例；其 README 表明客户端只读、写请求被忽略，许可证为 MPL-2.0，但模拟值不保证工艺相关，公开实例含匿名/无安全模式，不作为可信身份测试环境。
+- Modbus：PY Modbus Test Suite 基于 pymodbus，提供 Docker Compose、多协议变体和故障注入；许可证与镜像来源尚待核验。
+- MQTT：Eclipse Mosquitto 官方 Docker Image 由 Eclipse Foundation 维护，支持 MQTT 5.0/3.1.1/3.1，采用 EPL/EDL；它是 Broker，不是完整设备模拟器，仍需独立确定模拟发布端。
+- 多协议：Cowpoke 项目说明支持 Modbus TCP、OPC UA、MQTT/Sparkplug B 等并提供 Docker 镜像，但采用 AGPL-3.0，且同时包含写能力，须单独评估许可证和禁写边界。
+
+详细对比及公开来源见 [ADR-0076](adr/0076-docker-protocol-simulator-lab.md)。目前不选定首个协议、不拉取镜像、不引入依赖。
+
+### 2026-12-02 · A9 首个协议 OPC UA 与多协议网关架构决策
+
+维护者确认首个协议为 OPC UA，主要目标为建立长期可扩展的多协议网关。新增 [ADR-0077](adr/0077-multiprotocol-gateway-adapter-architecture.md)（Proposed），规定协议驱动独立于共享 Core/Runtime，通用运行器统一处理会话、取消、超时、重试、背压和资源回收；协议注册采用显式静态装配，设备地址与 NodeId/寄存器/Topic 映射不进入工程 JSON。现有 `ScheduledGateway` 仍硬编码 SIMULATION 目录与会话，不直接复用为生产运行器。
+
+首个 OPC UA 模拟器采用项目自有确定性只读 Server 作为主测试夹具，SDK 候选为 `node-opcua-server@2.189.0` 和 `node-opcua-client@2.189.0`；上游包清单声明 MIT、Node.js >=22.13.0，目标仓库 Node 24.18.0 满足最低版本。依赖尚未安装或写入 Catalog/Manifest/锁文件，待 Windows pnpm 12.23.0 进行 registry/依赖树审查后再实施。模拟 Server 固定 NodeId、CurrentRead、无 setter，需实际验证 Write 被服务端拒绝。
+
+另审查 umati Sample-Server（open62541）源码：存在 AcceptAll、SecurityPolicy None、匿名访问、证书加载失败回退默认配置，部分 NodeSet AccessLevel=3；因此不作为只读安全/证书认证验收，只保留为后续隔离 Browse/Read 互操作烟测候选。详细证据、版本和阶段边界见 [ADR-0076](adr/0076-docker-protocol-simulator-lab.md)。
+
+本轮仍为文档决策：没有新增依赖、锁文件、Docker Compose、Dockerfile、容器、证书、协议驱动或设备连接。下一步在 Windows 核对并引入固定 SDK 依赖，建立 internal 网络的独立 OPC UA simulator/Gateway Docker 实验环境。
