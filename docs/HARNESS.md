@@ -6854,3 +6854,9 @@ Write-Host "A9-07c3b1 离线迁移包生成验收退出码：$LASTEXITCODE"
 ## 2026-12-07 · A9-08 S7 与 EtherNet/IP 集中验收
 
 Windows 在新 PR 分支拉取后，一次运行 pnpm run test:gateway、pnpm run typecheck:gateway、pnpm run config:check、pnpm run messages:check、vp check --fix、vp check、pnpm run docs:check、git diff --check。test:gateway 已包含 19 项本机 TCP 专项和新增注册表回归，不必额外重复运行 test:gateway:plc（该命令仅用于定向排查）。固定模拟监听仅使用本机回环；若实验端口已被其他进程占用，失败停止，不强行终止未知进程。零警告/零错误及全部适用测试通过后集中验收；不要求重跑 A9-07 已通过的原生离线迁移或无关 Docker 数据库专项。本批不启动现场设备、不操作数据库或生产权限。
+
+## 2026-12-07 · A9-11 电力协议增量验收
+
+Windows 集中增量：`pnpm run test:gateway && pnpm run typecheck:gateway && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`。原 Gateway 192 项，新增 35 项协议专项及 1 项 Registry/目录回归，预期 228 项（226 通过、2 个既有跳过、0 失败），以实际日志为准。无需重装依赖、迁移数据库或重复已通过的 Docker 专项；固定回环端口占用时停止，不终止未知进程。
+
+独立定向排查可使用 test:gateway:power；综合 test:gateway 已包含该文件，不要求重复执行。IEC 104 仅固定本机回环测试，IEC 61850/MMS 为进程内离线报文测试，两者不形成实际电力系统准入。

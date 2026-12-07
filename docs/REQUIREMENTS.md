@@ -754,3 +754,7 @@ FR-003/004/007/009/010 与 NFR-001/002/003/005/006 在固定本机模拟范围�
 ## 2026-12-07 · A9-10 外围协议离线只读候选
 
 FR-003/004/007/009/010 与 NFR-001/002/003/005/006 在固定进程内实验范围扩展 RTU 完整帧和 SNMPv3 authPriv 报文校验，复用共享只读驱动与 Tag 目录。仅 offline profile，无真实串口、网络、设备扫描、控制或写入。不得提升生产需求状态或改变发布与可信上行准入。见 [工业协议路线](GATEWAY_PROTOCOL_ROADMAP.md) 和 [ADR-0077](adr/0077-multiprotocol-gateway-adapter-architecture.md)。
+
+## 2026-12-07 · A9-11 电力协议固定只读候选
+
+FR-003/004/007/009/010 与 NFR-001/002/003/005/006 在固定本机模拟范围扩展 IEC 104 单点只读 TCP 实验及 IEC 61850/MMS 离线应用层 PDU 验证，复用共享只读驱动与 Tag 目录。拒绝任意目标、设备控制和写入；不把离线 MMS 等同真实 IEC 61850 网络接入，不提升正式需求完成状态。详见 [工业协议路线](GATEWAY_PROTOCOL_ROADMAP.md) 及 [ADR-0077](adr/0077-multiprotocol-gateway-adapter-architecture.md)。
