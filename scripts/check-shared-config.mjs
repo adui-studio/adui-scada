@@ -95,6 +95,7 @@ assert.equal(
     "apps/server/test/gateway-lab-receiver.cases.mjs",
     "apps/server/test/gateway-lab-supervisor.cases.mjs",
     "packages/runtime/test/gateway-lab-runtime.cases.mjs",
+    "&& node --test apps/gateway/test/expanded-lab.cases.mjs",
   ].join(" "),
   "Gateway 测试必须覆盖全部规定的采集链路",
 );
@@ -482,6 +483,10 @@ assert.equal(scripts["test:gateway:power"], "node --test apps/gateway/test/power
 assert.equal(
   scripts["test:gateway:sparkplug"],
   "node --test apps/gateway/test/sparkplug-lab.cases.mjs",
+);
+assert.equal(
+  scripts["test:gateway:expanded"],
+  "node --test apps/gateway/test/expanded-lab.cases.mjs",
 );
 assert.equal(scripts["typecheck:gateway"], "tsc -p apps/gateway/tsconfig.json");
 assert.ok(scripts.ready?.includes("pnpm run typecheck:gateway &&"));
