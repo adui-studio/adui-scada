@@ -794,3 +794,7 @@ A9-06e3c4 新增独立 `docker:multiprotocol:lab:recovery --confirm-multiprotoco
 ## 2026-12-07 · A9-06e3c4 验收关闭与 A9-07a 可信上行设计候选
 
 A9-07a 仅细化可信上行 Proposed 设计：登记、可信连接身份、服务端授权映射、唯一 Tag 所有者、持久会话 fencing、单次挑战、事务内水位/投影、启动代次及拒绝路径。按 ADR-0077 拆分 A9-07a～f；下一批离线纯逻辑 A9-07b 待明确确认，数据库、测试 PKI、实际网络和生产准入分别审批。当前不生成密钥、不建监听、不迁移数据库、不改变设备权限。 [ADR-0075](adr/0075-gateway-machine-identity-and-trusted-uplink.md) 为候选设计；Core 框架无关，Gateway 不直连数据库，Server 是授权及投影权威，Runtime 不连接设备。Lab 与正式业务装配不变；单实例隔离 PoC 不宣称生产 HA。
+
+## 2026-12-07 · A9-07b 离线机器身份与可信批次决策候选
+
+新增仅服务端使用的离线机器身份/授权策略（未注册 NestJS 模块或控制器）；权威输入由未来可信连接边界及事务仓储提供。共享 Core 只提取纯采集批次决策，不承担机器认证、租户授权或持久化。既有 Gateway/实验接收继续使用原本地会话语义；不向前端暴露可信接入策略，不更改协议驱动、Runtime、Schema、数据库、Docker 或正式发布门禁。后续必须以 PostgreSQL 唯一约束、锁内复核、原子投影/水位/审计和启动 fencing 替代离线快照夹具。

@@ -4172,3 +4172,9 @@ Windows 增量：同步后执行 `pnpm run test:multiprotocol:docker:stopped && 
 A9-07a 仅细化可信上行 Proposed 设计：登记、可信连接身份、服务端授权映射、唯一 Tag 所有者、持久会话 fencing、单次挑战、事务内水位/投影、启动代次及拒绝路径。按 ADR-0077 拆分 A9-07a～f；下一批离线纯逻辑 A9-07b 待明确确认，数据库、测试 PKI、实际网络和生产准入分别审批。当前不生成密钥、不建监听、不迁移数据库、不改变设备权限。 详见 [ADR-0075](adr/0075-gateway-machine-identity-and-trusted-uplink.md)。
 
 本批只变更 Markdown；已核对 ADR-0075/0074/0077、Core 采集契约、Lab 接收器、维护者日志与远端分支。设计不是实现，未执行机器身份、mTLS、持久事务及跨重启防重放测试。正式 Windows 文档检查待同步后执行 `pnpm run docs:check && git diff --check`，无需重复已通过的实验或构建镜像。
+
+## 2026-12-07 · A9-07b 离线机器身份与可信批次决策候选
+
+维护者已通过 A9-07a 文档增量验收并明确批准 A9-07b。继续 PR #272 的 feat/a9-mqtt-image-review 分支。A9-07b 候选新增离线服务端登记生命周期、映射版本替换、唯一活动 Tag 所有者、连接绑定/挑战消费/启动与登记代次 fencing；Core 提取共享纯批次决策，原本地会话兼容。新增 30 项服务端专项，既有 Core 27 项保持不变。协作环境读取最终候选源码 Blob，去除 TypeScript 类型声明后在隔离 JavaScript 环境用独立断言实际执行 30/30 与 27/27，合计 57/57；该结果不代表正式 Vitest、TypeScript 6 或 Vite+ 通过。协作容器无法解析 GitHub，缺少固定工具链，正式 Core 构建、服务端类型、Windows 专项、中文/格式/文档门禁待验收。TypeScript 5.8.3 局部类型探针确认 Array.isArray 对只读数组的元素类型收窄为 any，候选使用返回 boolean 的数组形状检查保留已声明元素类型；不是已确认的正式 Lint 故障。
+
+ADR-0075/0077 保持 Proposed。未连接实际设备、不创建证书/密钥、数据库对象、监听或生产上行，不开放写入、正式发布/回滚。PR #272 保持 Draft、Assignee adui-dev；A9-07b 完整验收后再评审 A9-07c PostgreSQL 事务及权限。

@@ -123,3 +123,7 @@ Windows 增量：同步后执行 `pnpm run test:multiprotocol:docker:stopped && 
 维护者 Windows 从 5e153412 快进至 2a677fa1：联合生命周期及独立恢复模块 50/50（974.6523ms）、联合外部证据 26/26（224.6838ms），累计 76/76，零失败、取消、跳过；共享配置 11 个 TSConfig 消费端、中文 585 个文件、Vite+ 733 个格式文件及 550 个受检文件零警告/Lint/类型错误、Markdown 109 份、Git 差异检查通过。四文件格式提交 40fb6154e54e3ce4bf42b5b769f896e20d641699 已推送且核实远端。真实 Docker 返回 MULTIPROTOCOL_RECOVERY_PASS，宿主退出 0：第一会话 MULTIPROTOCOL_ABORT_PASS，Gateway 137、INTERRUPTED，动作前 OPC UA/Modbus/MQTT 为 1/2/1 批，最终 2/2/1 批，共 5 批/20 样本，terminalAbsent=true、driverCleanupVerified=false；第二会话 MULTIPROTOCOL_SESSION_PASS，Gateway 0，三来源各 18 批/72 样本、COMPLETED/CLOSED/零重试，共 54 批/216 样本/12 Tag/3 会话。两轮 Broker、模拟器及发布端均退出 0，ACL、探针移除、运行隔离/转发、资源与秘密回收通过；新旧项目、资源、秘密路径、采集会话四项独立性均为 true。A9-06e3c4 及 A9-06 三协议非生产实验闭环关闭，不等于机器认证、持久防重放、真实设备或生产 HA。
 
 A9-07a 仅细化可信上行 Proposed 设计：登记、可信连接身份、服务端授权映射、唯一 Tag 所有者、持久会话 fencing、单次挑战、事务内水位/投影、启动代次及拒绝路径。按 ADR-0077 拆分 A9-07a～f；下一批离线纯逻辑 A9-07b 待明确确认，数据库、测试 PKI、实际网络和生产准入分别审批。当前不生成密钥、不建监听、不迁移数据库、不改变设备权限。 详见 [ADR-0075](adr/0075-gateway-machine-identity-and-trusted-uplink.md)。S7、EtherNet/IP 仍待后续协议评审。
+
+## 2026-12-07 · A9-07b 离线机器身份与可信批次决策候选
+
+A9-07a 设计及 Windows 文档增量验收已完成。A9-07b 已有离线候选源码和 30 项新测试：登记、映射与所有权、挑战/会话 fencing、纯批次水位。候选独立断言 30/30 加既有 Core 27/27，正式 Windows 工具链待验收。A9-07c 须另行审查 PostgreSQL 权威事务、唯一约束与持久 fencing；A9-07d 测试 PKI 和实际监听仍须授权。S7、EtherNet/IP 及其他协议扩展保持后续范围，不改变 A9-06 非生产实验和正式发布固定拒绝。

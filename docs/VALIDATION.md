@@ -6854,3 +6854,11 @@ Windows 增量：同步后执行 `pnpm run test:multiprotocol:docker:stopped && 
 A9-07a 仅细化可信上行 Proposed 设计：登记、可信连接身份、服务端授权映射、唯一 Tag 所有者、持久会话 fencing、单次挑战、事务内水位/投影、启动代次及拒绝路径。按 ADR-0077 拆分 A9-07a～f；下一批离线纯逻辑 A9-07b 待明确确认，数据库、测试 PKI、实际网络和生产准入分别审批。当前不生成密钥、不建监听、不迁移数据库、不改变设备权限。 见 [ADR-0075](adr/0075-gateway-machine-identity-and-trusted-uplink.md)。
 
 本批只变更 Markdown；已核对 ADR-0075/0074/0077、Core 采集契约、Lab 接收器、维护者日志与远端分支。设计不是实现，未执行机器身份、mTLS、持久事务及跨重启防重放测试。正式 Windows 文档检查待同步后执行 `pnpm run docs:check && git diff --check`，无需重复已通过的实验或构建镜像。
+
+## 2026-12-07 · A9-07b 离线机器身份与可信批次决策候选
+
+维护者 Windows 在 efc0d714 快进后执行 pnpm run docs:check 与 git diff --check，109 份 Markdown 通过，未出现命令失败；A9-07a 设计增量验收关闭，维护者批准 A9-07b 离线候选。
+
+本批新增 30 项服务端用例，既有 Core 27 项未改。协作环境从最终候选 Git Blob 取回 Core 0c33e4ada553c1d6d49c2851e964ae545597681a、Server bff35304be5f144275ff02b1585c6589572a7d58、Server 测试 ae679b3d6b5ff5521c6e59dcfb96557d734f47e7 和原 Core 测试、Tag 目录，剥离类型声明后在隔离 JavaScript 环境实际执行独立等值/异常断言：Server 30/30、Core 27/27，累计 57/57，零失败。局部执行没有使用真实 Vitest/TypeScript 6/Vite+，不能替代正式工具链。容器实际 Node 22.16.0、TypeScript 5.8.3；GitHub 域名解析失败，无固定 pnpm/vp。实际 TypeScript 5.8.3 小型探针确认 Array.isArray 对 readonly 数组的元素类型收窄问题，候选已避免。尚未实际执行完整仓库构建、正式类型检查、Vite+、messages:check、docs:check 或 Docker；不报未执行项通过。
+
+维护者增量验收须构建 Core 后运行 57 项正式测试并确认零失败/跳过，执行 Server 类型检查、中文、Vite+ 零警告、Markdown 和 Git 差异门禁。命令见 [HARNESS](HARNESS.md)。不需要因本批重新构建 Docker 镜像、重跑三协议真实实验或执行完整 ready。A9-07c 真实数据库回滚、并发撤销/换会话、唯一约束、启动互斥和未知提交对账仍待设计批准和验收。

@@ -6676,3 +6676,25 @@ Windows 增量：同步后执行 `pnpm run test:multiprotocol:docker:stopped && 
 ## 2026-12-07 · A9-06e3c4 验收关闭与 A9-07a 可信上行设计候选
 
 A9-06e3c4 Windows 76/76、真实双会话恢复通过，详见 [VALIDATION](VALIDATION.md)。A9-07a 仅细化可信上行 Proposed 设计：登记、可信连接身份、服务端授权映射、唯一 Tag 所有者、持久会话 fencing、单次挑战、事务内水位/投影、启动代次及拒绝路径。按 ADR-0077 拆分 A9-07a～f；下一批离线纯逻辑 A9-07b 待明确确认，数据库、测试 PKI、实际网络和生产准入分别审批。当前不生成密钥、不建监听、不迁移数据库、不改变设备权限。 各阶段分别记录纯逻辑、真实事务、TLS 与现场证据，不可互相替代。本批只变更 Markdown；已核对 ADR-0075/0074/0077、Core 采集契约、Lab 接收器、维护者日志与远端分支。设计不是实现，未执行机器身份、mTLS、持久事务及跨重启防重放测试。正式 Windows 文档检查待同步后执行 `pnpm run docs:check && git diff --check`，无需重复已通过的实验或构建镜像。
+
+## 2026-12-07 · A9-07b 离线机器身份与可信批次决策候选
+
+本批只改变 Core 纯决策提取、服务端离线策略和测试，不变更依赖、镜像、协议驱动、数据库及 UI。根配置已匹配两份测试；Core 的 Node 导出指向 dist，先执行 build:core。维护者 Windows 在既有分支快进后运行以下增量门禁（格式化如有变更须审查并以零警告检查收尾）：
+
+```powershell
+git pull --ff-only &&
+vp check --fix &&
+pnpm run build:core &&
+vp test run packages/core/test/gateway-acquisition.test.ts apps/server/src/gateway-trust/gateway-trust-policy.spec.ts &&
+pnpm run typecheck:server &&
+pnpm run messages:check &&
+vp check &&
+pnpm run docs:check &&
+git diff --check
+
+if ($LASTEXITCODE -ne 0) {
+    throw "可信上行离线决策验收失败"
+}
+```
+
+预期正式定向测试 57 项（Core 27、Server 30），零失败、零取消、零跳过，Vite+ 零警告和错误。未取得实际 Windows 日志前保持待验收；不重复运行 A9-06 三协议 Docker。

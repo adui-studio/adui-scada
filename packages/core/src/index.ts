@@ -30,6 +30,7 @@ export {
   MAX_GATEWAY_BATCH_BYTES,
   MAX_GATEWAY_BATCH_SAMPLES,
   GatewayAcquisitionSession,
+  evaluateGatewayAcquisitionBatch,
   parseGatewayAcquisitionBatch,
   parseGatewayAcquisitionJson,
 } from "./gateway-acquisition.ts";
@@ -41,6 +42,7 @@ export type {
   GatewayAcquisitionSessionState,
   GatewayAcquisitionRejectCode,
   GatewayAcquisitionResult,
+  GatewayAcquisitionDecision,
 } from "./gateway-acquisition.ts";
 export {
   MAX_TAG_HISTORY_BUFFER_SAMPLES,

@@ -2614,3 +2614,10 @@ A9-06b1 已由维护者 Windows 复验关闭：模拟帧 4/4、发布生命周�
 ## 2026-12-07 · A9-06e3c4 验收关闭与 A9-07a 可信上行设计候选
 
 本批仅文档变更，无新增生产 Registry、上行、数据库模型或 API。现有 `packages/core/src/gateway-acquisition.ts` 提供采集 v1 与进程内会话；`apps/server/src/gateway-lab/local-gateway-receiver.ts` 固定模拟且身份未认证，不能作为正式信任边界。详见 [ADR-0075](adr/0075-gateway-machine-identity-and-trusted-uplink.md)。
+
+## 2026-12-07 · A9-07b 离线机器身份与可信批次决策候选
+
+- [共享采集决策](../packages/core/src/gateway-acquisition.ts)：新增 evaluateGatewayAcquisitionBatch 与 GatewayAcquisitionDecision；既有 GatewayAcquisitionSession.accept 委托纯决策后保留原进程内状态语义。
+- [离线可信策略](../apps/server/src/gateway-trust/gateway-trust-policy.ts)：登记状态迁移、映射版本替换、活动所有权唯一性、挑战签发候选、会话 fencing 与整批无副作用接收决策；无模块、控制器、数据库或网络接线。
+- [可信策略单测](../apps/server/src/gateway-trust/gateway-trust-policy.spec.ts)：30 项候选 Vitest 用例，根 Vite+ 与 Server 既有测试匹配规则可发现；不新增依赖或脚本。
+- [既有采集回归](../packages/core/test/gateway-acquisition.test.ts)：27 项保持不变，正式回归与 Server 类型检查待维护者运行。
