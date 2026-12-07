@@ -151,3 +151,11 @@ Windows 正式 22/22、零警告、110 份文档，独立候选原生发射 GATE
 ## 2026-12-07 · A9-07c3b1 实际离线迁移语义审核关闭
 
 维护者 Windows 原生规划及 17/17 专项通过，PR #272 已合入 main；同次实际 ZIP 的两条边 90/90 操作、178/178 前后检查、全部生成源码、契约和摘要独立复核通过。十表新增完整 SQL 与批准源匹配，建表后置检查只验证表存在，真实目录语义仍须另验。下一批集中准备隔离 Lab 基准、目录与权限核查及固定事务设计；真实数据库执行与生产准入仍保持拒绝。详见 [ADR-0080](adr/0080-gateway-trust-postgresql-transaction.md) 11.7。
+
+## 2026-12-07 · A9-08 矿山优先协议扩展：S7 与 EtherNet/IP 本机只读候选
+
+重新核对维护者提供的 Voltrus SCADA v0.55.2 固定提交 [85e56ef9](https://github.com/VoltrusID/voltrus-scada/tree/85e56ef98126f8e351aeab4019646c78c83a2a1a) 的 README、Cargo.toml 和 src/s7、src/ethernet_ip、src/dnp3、src/bacnet、src/asset/snmp。其 S7 尚未真实 PLC 验证，EtherNet/IP 仅非连接消息且未真实控制器验证，DNP3 Beta，BACnet/IP 实验性；SNMP 是资产发现，MQTT 内嵌 Broker。ADui 已有 OPC UA、Modbus TCP、MQTT 外部 Broker 只读实验，不将竞品宣传或源码存在当作生产验收。Core 为 AGPL-3.0-or-later；不复制其源码、图形、协议实现或依赖锁。
+
+维护者要求优先补齐协议覆盖。本批与 A9-07 生产可信上行安全工作并行，而不是等待其全部完成才开始独立模拟协议开发。S7、EtherNet/IP 各新增仅固定本机回环端点的只读协议子集候选、独立模拟报文夹具、静态适配器注册和共享 Tag 目录；不安装 SDK，不扩大现有三协议实验或生产权限。S7 仅固定 ISO-on-TCP 会话协商及模拟 INT 读取；EtherNet/IP 仅登记会话和非连接单个模拟 DINT 读取。两者仅返回规范数值 Tag、GOOD（模拟读成功）及 null 源时间；不支持任意地址、现场控制器、写入或发现，不宣称厂商兼容。
+
+下一批优先完善 S7/EtherNet/IP 独立模拟器容器、共享 Host 联合采集与成熟 SDK/第三方互操作评审，再集中实现 DNP3、BACnet/IP 固定只读子集。Modbus RTU、SNMP v3、IEC 104、IEC 61850、Sparkplug B 继续按现场需求与安全评审排序。SNMP 不默认扫描或 SET；DNP3、BACnet 不开放控制命令、广播发现或写入。生产可信身份及数据库事务门禁继续保持拒绝。

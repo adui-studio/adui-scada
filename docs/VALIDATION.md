@@ -6928,3 +6928,9 @@ nativePlannerInvoked=true、planGenerated=true、packageSemanticReviewRequired=t
 ## 2026-12-07 · A9-07c3b1 实际迁移包语义终审通过
 
 维护者上传同次 gateway-trust-plan-vnYGIk.zip，十九份文件 CRC 通过；独立 Python 检查脚本实际退出 0。两原始契约和快照完整 JSON 一致、原存储完整保留、十表语义摘要与第十一节既有批准值一致。十项包文件 SHA-256、两条边原生 migrationHash、两份官方输出及 packageFingerprint 复算通过。基线 46/46、增量 44/44 SQL 及生成 TypeScript 词法序列完全匹配；22 表、173 列、22 主键、82 CHECK、42 索引、25 外键，178/178 前后检查查询、参数及期望匹配；官方输出零诊断、未应用语句，原生声明哈希匹配。没有执行任何生成迁移或 SQL，未做实际 PostgreSQL 类型/目录/权限验证；建表 postcheck 仅验证存在，真实 Lab 验收仍需完整目录语义。详见 [ADR-0080](adr/0080-gateway-trust-postgresql-transaction.md) 11.7。本次离线语义审核通过，不改变 planAdmitted=false，不授予数据库执行权。
+
+## 2026-12-07 · A9-08 S7 与 EtherNet/IP 固定回环候选局部实测
+
+协作 Node.js 22.16.0 实际执行 node --experimental-strip-types --disable-warning=ExperimentalWarning --test apps/gateway/test/plc-lab.cases.mjs：19/19，零失败、取消、跳过（3351.731208ms）。通过真实本机 TCP 连接的自有独立模拟报文夹具，覆盖双协议正常握手/连续两次分片读取、错误会话标识/状态/量程/超长响应、错误握手、静默超时、主动关闭、取消与并发拒绝，以及任意 profile 拒绝和未连接关闭。驱动 Git Blob 64261ffb2083bd3bb9f214adeae6303231199ac7、测试 8aa4a98cf1329e38f2c0c28f5a74c108ae9bc0ac 已与实测文件 git hash-object 一致。
+
+该实测使用固定自有协议报文子集夹具，不是标准符合性认证或第三方 PLC 互操作测试。未安装 pnpm 固定工具链和项目依赖，未运行正式 Vite+、TypeScript、完整 Gateway、注册表新增回归或 Docker；配置、脚本、目录和注册表属于待集中验收候选。未改变已有三协议 Docker 来源或连接真实设备，不开放现场网络/写入，不执行数据库操作。

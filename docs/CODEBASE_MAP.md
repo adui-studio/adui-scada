@@ -2654,3 +2654,11 @@ A9-06b1 已由维护者 Windows 复验关闭：模拟帧 4/4、发布生命周�
 
 - [scripts/gateway-trust-plan-package.mjs](../scripts/gateway-trust-plan-package.mjs)：增量边新增精确对象与依赖检查、索引和外键执行 SQL 对照；不批准建表正文、前后检查查询或生成源码。
 - [scripts/gateway-trust-plan-package.cases.mjs](../scripts/gateway-trust-plan-package.cases.mjs)：新增五项范围与篡改负向候选回归，累计预期 17 项。
+
+## A9-08 · S7 与 EtherNet/IP 固定本机只读实验
+
+- [apps/gateway/src/drivers/plc-lab/plc-lab-driver.ts](../apps/gateway/src/drivers/plc-lab/plc-lab-driver.ts)：两种固定实验协议和有界串行 TCP 生命周期，返回共享 Sample，禁止任意目标及写入。
+- [apps/gateway/src/drivers/plc-lab/plc-lab-catalog.ts](../apps/gateway/src/drivers/plc-lab/plc-lab-catalog.ts)：独立固定 Tag 目录。
+- [apps/gateway/src/adapter-registry.ts](../apps/gateway/src/adapter-registry.ts)：新增两个仅 local 的静态注册分支。
+- [apps/gateway/test/plc-lab.cases.mjs](../apps/gateway/test/plc-lab.cases.mjs)：19 项本机真实 TCP 实验；test:gateway:plc 独立入口并纳入既有 test:gateway。
+- [apps/gateway/test/adapter-registry.cases.mjs](../apps/gateway/test/adapter-registry.cases.mjs)：新增固定配置、独立目录、getter 和额外参数拒绝回归。
