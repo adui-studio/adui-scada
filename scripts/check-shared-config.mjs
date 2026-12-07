@@ -59,6 +59,11 @@ assert.equal(coreBuildConfig.extends, "./tsconfig.json", "Core Node 构建必须
 assert.equal(coreBuildConfig.compilerOptions?.rewriteRelativeImportExtensions, true);
 assert.equal(coreBuildConfig.compilerOptions?.noEmit, false);
 const scripts = json("package.json").scripts;
+assert.equal(scripts["test:deps:archive"], "node --test scripts/dependency-archive.cases.mjs");
+assert.ok(
+  scripts.ready?.includes("pnpm run test:deps:archive &&"),
+  "完整质量链必须包含依赖归档兼容性专项",
+);
 assert.ok(scripts.ready?.includes("pnpm run build:core && vp check"), "质量检查前必须构建 Core");
 // 本地合成网关暂由根目录管理，不增加工作区清单或独立依赖。
 assert.equal(scripts["lab:gateway"], "node apps/gateway/src/main.ts");
@@ -73,8 +78,61 @@ assert.equal(
 );
 assert.equal(
   scripts["test:gateway"],
-  "pnpm run build:core && node --test apps/gateway/test/synthetic-gateway.cases.mjs apps/gateway/test/scheduled-gateway.cases.mjs apps/server/test/gateway-lab-receiver.cases.mjs apps/server/test/gateway-lab-supervisor.cases.mjs packages/runtime/test/gateway-lab-runtime.cases.mjs",
+  [
+    "pnpm run build:core && node --test",
+    "apps/gateway/test/synthetic-gateway.cases.mjs",
+    "apps/gateway/test/scheduled-gateway.cases.mjs",
+    "apps/gateway/test/acquisition-runner.cases.mjs",
+    "apps/gateway/test/acquisition-host.cases.mjs",
+    "apps/gateway/test/adapter-registry.cases.mjs",
+    "apps/gateway/test/modbus-driver.cases.mjs",
+    "apps/server/test/gateway-lab-receiver.cases.mjs",
+    "apps/server/test/gateway-lab-supervisor.cases.mjs",
+    "packages/runtime/test/gateway-lab-runtime.cases.mjs",
+  ].join(" "),
+  "Gateway 测试必须覆盖全部规定的采集链路",
 );
+assert.equal(
+  scripts["test:modbus:fixture"],
+  "node --test apps/modbus-simulator/test/fixture.cases.mjs",
+  "Modbus 模拟帧测试入口不正确",
+);
+assert.equal(
+  scripts["test:modbus:protocol"],
+  "node --test apps/modbus-simulator/test/protocol.cases.mjs",
+  "Modbus 真实协议测试入口不正确",
+);
+assert.equal(
+  scripts["test:mqtt:fixture"],
+  "node --test apps/mqtt-simulator/test/fixture.cases.mjs",
+  "MQTT 模拟帧测试入口不正确",
+);
+assert.ok(
+  scripts.ready?.includes("pnpm run test:mqtt:fixture &&"),
+  "完整质量链必须包含 MQTT 模拟帧测试",
+);
+assert.equal(
+  scripts["test:mqtt:publisher"],
+  "node --test apps/mqtt-simulator/test/publisher.cases.mjs",
+  "MQTT 发布端生命周期测试入口不正确",
+);
+assert.ok(
+  scripts.ready?.includes("pnpm run test:mqtt:publisher &&"),
+  "完整质量链必须包含 MQTT 发布端生命周期测试",
+);
+assert.ok(
+  scripts.ready?.includes("pnpm run test:modbus:fixture &&"),
+  "完整质量链必须包含 Modbus 模拟帧测试",
+);
+assert.ok(
+  scripts.ready?.includes("pnpm run test:modbus:protocol &&"),
+  "完整质量链必须包含 Modbus 真实协议测试",
+);
+assert.ok(
+  scripts["test:docker"]?.split(" ").includes("scripts/docker-modbus-lab.cases.mjs"),
+  "Docker 测试必须包含 Modbus 隔离实验门禁",
+);
+assert.ok(scripts.ready?.includes("pnpm run test:docker &&"), "完整质量链必须包含 Docker 测试");
 assert.equal(scripts["lab:gateway:react"], "vp -C apps/web-react dev --mode gateway-lab");
 assert.equal(scripts["lab:gateway:vue"], "vp -C apps/web-vue dev --mode gateway-lab");
 assert.equal(

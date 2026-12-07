@@ -1721,3 +1721,45 @@ Docker 实验由独立 Compose 项目 `adui-scada-opcua-lab` 管理，只有 sim
 ### 2026-12-03 · A9-03 Docker 真实运行验收
 
 维护者 Windows 已通过 Docker Runner 16/16、OPC UA 本机真实协议 1/1、Gateway TypeScript 检查、Vite+ 637 个文件格式正确/463 个受检文件零警告错误、中文 492 文件、Markdown 105 份及 Git 差异检查。Docker Engine 29.10.1 / Compose 5.8.1 实际构建 Simulator/Gateway 两镜像；Gateway 经 internal 网络连接固定 OPC UA 服务名，完成 18 次只读 Read、72 个 Tag 样本，液位 GOOD/UNCERTAIN/BAD 质量覆盖和 SourceTimestamp 递增。Gateway 与 Simulator 均正常退出；Docker Runner 核验 18 批及 PASS 汇总后清理两个容器和网络，保留镜像且未创建持久化卷。该结果仅证明项目自有模拟器上的非生产协议实验，不证明证书认证、真实设备、生产身份或可信上行。
+
+## 2026-12-03 · A9-04 通用多协议只读运行器候选实现
+
+依 ADR-0077，新增 GatewayAcquisitionRunner 作为单来源生命周期执行器，复用现有 ReadonlyGatewayDriver 和 Core GatewayAcquisitionSession，不扩大 Core 公共接口。每个 Runner 持有独立 sourceId、Tag 映射、会话门禁、批次序列、重试计数和驱动工厂；每次重连创建新会话并从完整 snapshot 重新开始。仅连接/读取失败在操作结束且旧驱动 close 成功后允许有限重试；输出失败不重放，取消/超时后未确认的驱动或输出进入隔离结果。输出回调逐批 await，不建立队列。
+
+新增 GatewayAcquisitionHost 接收代码固定的来源描述，最多管理 16 个来源，并以并发预算控制同时运行数。构造时拒绝空集合、超限、非法并发预算及重复来源标识。来源通过有界 worker 独立执行，一个来源的无效批次或输出失败不会推进、重试或污染其他来源。Host 不提供动态注册、外部配置加载或平台网络上行。
+
+新增静态 Adapter Registry，严格只接收 synthetic 或 OPC UA local / docker 两种配置。配置必须是普通对象且只含允许的自有数据属性；未知协议、额外端点、NodeId、凭据、getter、继承字段和符号字段均 fail-closed。synthetic 仅用于 A8 兼容和本地测试；OPC UA 是当前唯一协议 Adapter。A9-05 已单独增加固定 Modbus TCP 配置、只读适配器和专项负向测试候选；MQTT 仍需独立 PoC。
+
+ScheduledGateway 改为 Runner 兼容包装，保留原有导出类型、SIMULATION 记录、simulation- 会话前缀、调度参数边界和重复运行错误。Docker OPC UA 实验入口通过单来源 Host 调用 Registry，sourceId 固定为 opcua，以保持 opcua-UUID 会话标识；保留 18 次/1100ms 采样、72 个样本、GOOD/UNCERTAIN/BAD 液位覆盖和原输出字段。
+
+本阶段不接入 NestJS、数据库、Runtime 或可信上行，不创建机器身份，不改变 Core / 工程 Schema，不连接真实 PLC/DCS，不开放 Write / Call / Publish。此处 A9-04 是 ADR-0077 的通用运行器阶段编号，不代表 ADR-0075 中机器身份路线的同名阶段；两个 ADR 的阶段表独立解释。
+
+## 2026-12-03 · A9-04 Windows 首轮复验
+
+Windows 首轮实际通过 Gateway 80/82（另 2 项跳过）、Gateway 类型检查、OPC UA 真实协议 1/1、Docker Runner 静态 16/16、中文 498 文件、Markdown 105 份和 Git 差异检查。Docker Engine 29.10.1 / Compose 5.8.1 实际完成 18 次 OPC UA 只读读取、72 个 Tag 样本、质量覆盖、PASS 汇总及容器/网络回收。Vite+ 首轮存在一条 unicorn(no-new-array) 警告，根因及修复记录见 E-210；最新修复提交的完整质量门禁尚待 Windows 复验。
+
+## 2026-12-03 · A9-04 Windows 质量门禁复验
+
+最新 Windows 工作区通过 Gateway 80/82（另 2 项跳过）、Gateway TypeScript、Vite+ 643 格式/469 受检零警告错误、Markdown 105 份及 Git 差异检查；E-210 的 no-new-array 警告关闭。Docker 18 次读取/72 样本的运行证据来自此前提交，本轮未在 5909d499 重跑 Docker。
+
+## 2026-12-03 · A9-05 Modbus TCP 只读适配器候选实现
+
+新增 apps/gateway/src/drivers/modbus/，包含固定地址/Tag 映射与本地实验 TagDefinitionCatalog。静态 Registry 仅接受 { protocol: "modbus", profile: "local" | "docker" }，其余 Host、端口、Unit ID、地址、凭据和附加字段均拒绝。Driver 私有持有 modbus-serial@8.0.25 Client，连接目标固定为 127.0.0.1:1502 或 modbus-simulator:1502，Unit ID=1。
+
+Driver 顺序读取 FC01 Coil 0、FC02 Discrete Input 0、FC03 Holding Register 0–1、FC04 Input Register 0。该版本客户端把一个位响应展开为 8 个布尔值，Driver 校验首位和其余填充位；寄存器必须精确匹配数量并符合 UInt16。液位寄存器 0 按 0.1 缩放，原始范围 0–1000；质量寄存器 1 的 0/1/2 映射 GOOD/UNCERTAIN/BAD，BAD 输出 null。压力寄存器按 0.01 缩放，原始范围 0–10000。所有样本 sourceTimestamp 固定 null；四次读取全部完成后才返回完整样本，不把部分数据交给 Core。
+
+新增 apps/modbus-simulator，使用固定 Unit ID 和端口运行独立 ServerTCP。FC05/06/15/16 通过 setter callback 显式返回异常码 01；FC22/23 和其他未授权功能码使用固定版本 ServerTCP 默认非法功能码响应；未映射地址返回异常码 02。ServerTCP 对错误 Unit ID 直接忽略报文，因此客户端超时是本库实际行为，不伪造异常响应。
+
+新增本机真实协议测试覆盖 FC01–FC04、写入功能码拒绝、非法地址、状态不变、错误 Unit ID、质量码、取消与重新创建驱动。Docker 独立 Compose 只运行模拟器和一次性 Gateway，Gateway 固定执行 18 批、1100ms 间隔、72 个样本；证据检查通过后才清理容器及网络。
+
+本节描述的是候选源码与验收门禁，不是已通过的测试结果。Windows 锁文件重生、frozen install、真实 TCP、Vite+、中文/文档及 Docker internal 实验仍待维护者执行。ADR-0078 保持 Proposed；不修改 Core、Runtime、工程 Schema、NestJS、数据库或平台可信上行。
+
+## 2026-12-05 · A9-06b1 MQTT 遥测帧及发布生命周期候选
+
+固定 Topic `adui/lab/mqtt/telemetry/v1`，载荷 JSON 固定为 `version: 1`、`publisherSessionId`（规范小写 UUID v4）、`sequence`（从 1 开始的正安全整数）、`samples`（四项完整样本）。每项包含 `tagId`、`value`、`quality`、`sourceTimestamp`；源时间统一为 null，不伪造设备时间。固定 Tag 为 `lab.mqtt.running`、`lab.mqtt.alarm`、`lab.mqtt.level`、`lab.mqtt.pressure`，类型依次布尔、布尔、数值或 BAD 时 null、数值。六步液位质量周期 GOOD、GOOD、UNCERTAIN、BAD、GOOD、GOOD，按序号重复；同会话每次发布确认后递增序号并等待 1000ms，载荷上限 2048 字节，QoS 1、非 retained。订阅端后续必须处理会话变化、重复、乱序、缺口、非法数据与资源边界，不能把 QoS 1 当作恰好一次。
+
+A9-06b1 新增固定 MQTT 5 遥测帧、独立 QoS 1 非 retained 发布端和 Mosquitto Broker 配置候选；仅使用固定本机/容器端点和实验身份，帧最大 2048 字节，连接/发布/关闭各 3 秒门限，单会话串行、断线停止，不自动重连。Broker 固定官方 2.1.4-alpine 多架构摘要，UID/GID 1883，口令仅由后续 Runner 生成并使用固定只读 secret 文件；启动强制 `/tmp`、`/mosquitto/data`、`/mosquitto/log` 为 tmpfs，禁止匿名、retained、持久化及跨角色 Topic 权限。未启用 Compose、Runner 或 Gateway MQTT Driver，未连接真实设备。镜像安全扫描/处置、容器启动及真实 MQTT 发布/订阅与 ACL 验收未完成，禁止将静态配置当作协议安全证据。
+
+### A9-06b1 · 发布端异常与清理顺序修正（E-217）
+
+固定端点和 MQTT.js 连接装配继续由 `publisher.mjs` 负责，内部 `publisher-session.mjs` 处理会话、串行发布和关闭。运行异常、关闭失败及强制释放失败分别记录固定中文脱敏诊断；关闭超时保持 3000ms，失败后尝试销毁输入输出流并移除本会话事件和取消监听。清理完成后在普通控制流抛出单项诊断，多个故障按发生顺序放入 `AggregateError`，不让关闭异常覆盖主故障，不回显第三方原始异常。主动停止仍正常结束，关闭失败则仍报告故障。公开实验入口、Topic、QoS、帧、凭据、安全边界不变。新增生命周期替身测试不等于真实 MQTT Socket 或 Broker 验收。

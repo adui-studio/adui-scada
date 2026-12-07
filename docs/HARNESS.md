@@ -5942,3 +5942,299 @@ Docker 专项仅执行 `pnpm run docker:opcua:lab`。 Compose CLI 版本检查�
 Docker 使用 `pnpm run docker:opcua:lab`。Runner 按 Docker CLI 优先级读取 `DOCKER_CONTEXT`、`DOCKER_HOST` 或默认 Context，允许 `DOCKER_CONFIG` 指向自定义 CLI 配置，但最终只接受固定 Windows 本机 Docker Desktop Linux 命名管道端点；远程 TCP/SSH 端点拒绝。Compose 使用 `docker compose version --short`，仅接受功能兼容的 V2/V5 SemVer 主版本。独立 Compose 项目 `adui-scada-opcua-lab` 只启动 OPC UA 模拟器和一次性 Gateway Runner，使用 internal 网络，无宿主端口/卷/秘密/Docker Socket；两个容器非 root、只读根文件系统、capabilities 全部丢弃、no-new-privileges 并限制资源。执行前拒绝实验项目残留容器/网络/卷；成功后只执行该项目的 `compose down --remove-orphans`，不删除镜像/卷；失败保留现场。状态/日志只读入口为 `docker:opcua:lab:status/logs`，显式清理入口为 `docker:opcua:lab:down`。本机 Server profile 由入口显式传入 local/docker，不读取 `OPCUA_LAB_TRANSPORT` 改变监听范围。
 
 **维护者 Windows 实测（PR #267 HEAD `4f23b0ea`）：** Docker Runner 16/16、OPC UA 真实协议 1/1、Gateway 类型检查通过；Vite+ 637 格式文件、463 受检文件零警告错误；中文 492 文件、Markdown 105 份、Git 差异检查通过。Docker Engine 29.10.1 / Compose 5.8.1：状态预检无残留；两个镜像构建成功；Gateway 完成 18 次 OPC UA 只读读取、72 个 Tag 样本、液位 GOOD/UNCERTAIN/BAD 覆盖及源时间递增；Gateway 与 Simulator 正常退出，Runner 在证据 PASS 后移除两个容器和网络，保留镜像，无持久化卷。SAN 启动校验通过，采集日志未见 W27 主机名警告。A9-03 本机非生产模拟专项按证据关闭；不代表生产认证或真实设备准入。
+
+## 2026-12-03 · A9-04 Windows 首轮实际结果
+
+- Gateway：82 项，80 通过、2 跳过、0 失败；Gateway TypeScript 检查通过。
+- OPC UA：真实 Server/Client 专项 1/1；Docker Runner 静态测试 16/16。
+- 文案/文档：中文 498 个文件，Markdown 105 份；Git 差异检查通过。
+- Docker：Engine 29.10.1 / Compose 5.8.1，双镜像构建成功，internal 网络中 18 次读取/72 个样本，GOOD/UNCERTAIN/BAD 覆盖，两个容器退出码 0，实验容器和网络已回收。
+- 质量遗留：Vite+ 首轮仍有一条 unicorn(no-new-array) 警告，已修复候选并增加结果数组稠密/顺序断言；最新提交零警告门禁待复验。
+
+## 2026-12-03 · A9-04 最新 Windows 质量门禁
+
+- Gateway：82 项，80 通过、2 跳过、0 失败。
+- Gateway TypeScript：通过。
+- Vite+：643 个文件格式正确；469 个受检文件零警告、Lint 和类型错误。
+- 文档：105 份 Markdown 通过。
+- Git：git diff --check origin/feat/a9-opcua-simulator...HEAD 通过。
+- E-210：unicorn(no-new-array) 警告关闭。
+- Docker：18 次读取/72 样本的真实证据来自此前 Windows 运行；最新 5909d499 本轮未重跑 Docker。
+
+## 2026-12-03 · A9-05 Modbus TCP 候选实现验收
+
+本轮候选已加入固定 Modbus Driver、独立 ServerTCP 模拟器、真实 TCP 负向用例和 Docker internal 双容器 Runner。先在 Windows 维护者工作区完成锁文件更新；根配置已移除 modbus-serial@8.0.25 的 optional serialport 依赖，不能使用旧锁文件执行 frozen install。
+
+```powershell
+pnpm install --lockfile-only --ignore-scripts
+if ($LASTEXITCODE -ne 0) { throw "Modbus 锁文件重新生成失败" }
+
+pnpm install --frozen-lockfile
+if ($LASTEXITCODE -ne 0) { throw "冻结安装失败" }
+
+pnpm run deps:check
+if ($LASTEXITCODE -ne 0) { throw "依赖目录检查失败" }
+
+pnpm run config:check
+if ($LASTEXITCODE -ne 0) { throw "共享配置检查失败" }
+
+pnpm run typecheck:gateway
+if ($LASTEXITCODE -ne 0) { throw "Gateway 类型检查失败" }
+
+pnpm run test:gateway
+if ($LASTEXITCODE -ne 0) { throw "Gateway 测试失败" }
+
+pnpm run test:modbus:fixture
+if ($LASTEXITCODE -ne 0) { throw "Modbus 模拟帧测试失败" }
+
+pnpm run test:modbus:protocol
+if ($LASTEXITCODE -ne 0) { throw "Modbus TCP 真实协议测试失败" }
+
+pnpm run test:docker
+if ($LASTEXITCODE -ne 0) { throw "Docker 静态门禁失败" }
+
+vp check
+if ($LASTEXITCODE -ne 0) { throw "Vite+ 检查失败" }
+
+pnpm run messages:check
+if ($LASTEXITCODE -ne 0) { throw "中文文案检查失败" }
+
+pnpm run docs:check
+if ($LASTEXITCODE -ne 0) { throw "文档检查失败" }
+
+git diff --check
+if ($LASTEXITCODE -ne 0) { throw "Git 差异检查失败" }
+
+pnpm run ready
+if ($LASTEXITCODE -ne 0) { throw "完整工程质量链失败" }
+```
+
+全部静态和本机 TCP 门禁通过后，先查看隔离实验状态，再运行真实 Docker：
+
+```powershell
+pnpm run docker:modbus:lab:status
+if ($LASTEXITCODE -ne 0) { throw "Modbus Docker 状态检查失败" }
+
+pnpm run docker:modbus:lab
+if ($LASTEXITCODE -ne 0) { throw "Modbus Docker internal 实验失败，保留现场" }
+```
+
+失败时先使用 pnpm run docker:modbus:lab:logs 查看固定实验日志。只有确认项目名为 adui-scada-modbus-lab 且允许清理时，才显式运行 pnpm run docker:modbus:lab:down。Runner 成功时只清理本实验容器和网络，保留镜像，不创建持久化卷；失败时不会自动清理。
+
+Docker 验收必须得到 18 批、72 个 Tag 样本、GOOD/UNCERTAIN/BAD 液位质量覆盖、sourceTimestamp 全为 null、Gateway/Simulator 正常退出以及容器/网络回收证据。任何一项未核验均不得标记 A9-05 通过。本实验不连接真实 PLC/DCS，不开放设备写入，不构成生产准入。
+
+2026-12-05 首轮 Windows 已通过正式锁文件生成、冻结安装、供应链检查及 deps:check；ready 在旧 test:gateway 断言阻塞（E-211）。修复后优先运行 config:check，再运行完整 ready。若本地锁文件及依赖安装未改变，无需重复生成或安装；保留并审阅本地 pnpm-lock.yaml 差异，确认 Modbus 两个 importer 及 serialport 可选依赖移除范围，提交正式生成的锁文件。真实 Docker 须在质量门禁通过、锁文件一致后执行。
+
+2026-12-05 第三轮 Windows：E-211/E-212 已关闭；8db99f21 已包含维护者正式生成的锁文件和格式化结果，远端确认串口依赖图移除。ready 在既有 NestJS 隔离网关装配测试超时处退出 1（E-213，998/999）。先独立执行以下诊断，再执行完整 ready；不得以独立通过替代全量并行验收，不改变默认超时或添加自动重试。
+
+```powershell
+vp test run apps/server/src/gateway-lab/local-gateway-lab.module.spec.ts
+if ($LASTEXITCODE -ne 0) { throw "隔离网关模块定向复验失败" }
+
+pnpm run ready
+if ($LASTEXITCODE -ne 0) { throw "完整工程质量链失败" }
+```
+
+如果定向复验失败，保留日志并定位模块 compile、init、close 阶段；如果定向通过但全量仍超时，保留全量并行复现证据。全部质量链通过之后再执行既有 Modbus Docker 状态及实验命令。
+
+2026-12-05 第四轮 Windows 在 bc56e960 已通过 E-213 定向及全量复验，Vitest 999/999、Gateway 85/87（2 跳过）、OPC UA 真实协议、Modbus Driver 与 fixture 已通过。独立 Modbus 协议测试因超时、启动失败及进程挂起被人工中断（E-214）。更新候选后先确认固定回环端口 1502 没有残留监听，不自动终止未知进程；再执行以下专项，预期三项均通过且正常退出，之后继续完整 ready。不要以客户端超时替代异常码 01 或删除写入拒绝断言。
+
+```powershell
+pnpm run test:modbus:protocol
+if ($LASTEXITCODE -ne 0) { throw "Modbus TCP 协议复验失败" }
+
+pnpm run ready
+if ($LASTEXITCODE -ne 0) { throw "完整工程质量链失败" }
+```
+
+通过后执行既有 Modbus Docker 实验和资源回收检查，保留 18 批/72 样本等完整验收证据。
+
+## 2026-12-05 · A9-06a MQTT 依赖门禁
+
+先按仓库固定 pnpm 12.23.0 正式生成锁文件，不手工修改或放宽供应链策略；审阅锁文件后冻结安装、生产依赖审计、deps:check、config:check、vp check、docs:check 和 git diff --check。仅候选声明，不重复已验收的 Modbus Docker 或完整 ready；待 MQTT 实现和集成再执行适用门禁。
+
+```powershell
+pnpm install --lockfile-only --ignore-scripts
+if ($LASTEXITCODE -ne 0) { throw "MQTT 锁文件生成失败" }
+git diff --stat -- pnpm-lock.yaml
+git diff -- pnpm-lock.yaml
+```
+
+### E-215 · ws 安全覆盖后的依赖门禁
+
+维护者 Windows 使用 pnpm 12.23.0 正式生成锁文件，供应链策略检查 889/889，冻结安装成功；新增 32 个包，保留两项既有废弃依赖警告。随后 `pnpm audit --prod` 报告 1 个高危漏洞 GHSA-37g9-w4hg-h9qr（CVE-2026-140009），两条生产路径为 Gateway / MQTT Simulator → mqtt → ws，命令链中断。维护者另行执行 `vp check --fix`，481 个受检文件零警告、Lint、类型错误，将正式锁文件和 REQUIREMENTS 格式化提交并推送至 `4295c7857c6a1abba29773f47e7dce8b8122dca8`。本次日志未证明独立 deps:check、config:check、docs:check 或 git diff --check 已完成。
+
+远端锁文件确认 mqtt@5.17.0 及其他工具链路径解析为 ws@8.22.1。上游 MQTT.js 固定 Manifest 声明 ws 为 ^8.18.3；官方安全公告确认 8.x 修复下限为 8.23.0，ws 8.23.1 已于 2026-11-27 发布并包含后续补丁。根 workspace 新增 `"ws@8": "8.23.1"` 精确覆盖，范围限 8.x，不改变 MQTT Catalog、消费端 Manifest 或其他主版本；不新增审计忽略、不调整发布年龄、信任策略、构建许可。原锁文件保留，必须由维护者使用固定 pnpm 12.23.0 正式重生并审阅所有 ws 路径，确认旧受影响版本不再解析，再执行冻结安装、生产及全量审计、依赖与共享配置、Vite+、文档及 Git 差异门禁。覆盖项待上游安全依赖及锁文件收敛后再评估移除。
+
+使用固定 pnpm 正式更新锁文件，审阅差异后再执行以下命令。审计非零、受影响版本仍存在或任一检查失败均不得关闭 E-215。
+
+```powershell
+pnpm install --lockfile-only --ignore-scripts
+if ($LASTEXITCODE -ne 0) { throw "MQTT 安全锁文件生成失败" }
+git diff --stat -- pnpm-lock.yaml
+git diff -- pnpm-lock.yaml
+```
+
+```powershell
+pnpm install --frozen-lockfile
+if ($LASTEXITCODE -ne 0) { throw "冻结安装失败" }
+pnpm -r why ws
+if ($LASTEXITCODE -ne 0) { throw "ws 依赖路径检查失败" }
+pnpm audit --prod
+if ($LASTEXITCODE -ne 0) { throw "生产依赖安全审计未通过" }
+pnpm audit
+if ($LASTEXITCODE -ne 0) { throw "全量依赖安全审计未通过" }
+pnpm run deps:check
+if ($LASTEXITCODE -ne 0) { throw "依赖目录检查失败" }
+pnpm run config:check
+if ($LASTEXITCODE -ne 0) { throw "共享配置检查失败" }
+vp check --fix
+if ($LASTEXITCODE -ne 0) { throw "Vite+ 质量检查失败" }
+pnpm run docs:check
+if ($LASTEXITCODE -ne 0) { throw "文档检查失败" }
+git diff --check
+if ($LASTEXITCODE -ne 0) { throw "Git 差异检查失败" }
+```
+
+确认 Vite+ 零警告、旧 ws 8.22.1 不再出现在解析图，审阅并提交正式锁文件及本次相关格式差异。当前仅修复候选配置，未执行修复后真实安装、审计或正式 Vite+，E-215 待 Windows 复验；PR #270 保持 Draft、Assignee adui-dev，未授权合并。未实现 Broker、发布端或 Driver，暂不推进 A9-06b；不修改 main、不连接真实 PLC/DCS、不开放设备写入或生产可信上行。
+
+### E-216 · 同主版本安全覆盖与独立 tar 阻塞
+
+E-216：全量审计集中于 cross-spawn@7.0.6（3 项，修复下限 7.1.1）、minimatch@11.0.9（1 项，修复下限 11.0.10）及 tar@7.5.23（20 项，全部修复下限至少 8.0.2）。根 workspace 仅新增 `"cross-spawn@7": "7.1.2"` 与 `"minimatch@11": "11.0.10"` 固定同主版本覆盖，保留 ws 覆盖。cross-spawn 7.1.2 包含 7.1.1 安全修复及 Windows PATH 批处理回归修复，符合 execa 的 ^7.0.6；minimatch 11.0.10 为补丁版本，Nest CLI 原精确 11.0.9 也会受覆盖影响，须实际验证 CLI。正式锁文件保留由固定 pnpm 重生，不降低发布年龄、安装许可、审计或信任策略。
+
+tar 独立阻塞：远端解析链为 prisma@8.0.0-rc.35 → @prisma/compute-sdk@0.43.0 → @vercel/nft@1.11.12 → @mapbox/node-pre-gyp@2.0.3 → tar@7.5.23。已核对固定上游 node-pre-gyp Manifest（tar ^7.4.0）、install.js 的 Node 流 pipe/close/error 和 package.js 的 tar.create 回调；tar 8.1.2 的 CHANGELOG 明确移除 Node 流、回调，改用 Promise 与 Web Stream。已核查 node-pre-gyp 最新稳定 GitHub 发行仍为 2.0.3、其 master 2.0.4-pre.0 仍声明 tar 7，nft 最新 1.11.20 及主分支仍引用 node-pre-gyp 2.x（主分支 Manifest）。因此不得将 tar 7 强制覆盖为 8，不删除必要依赖或伪造安全审计结果。后续独立评审可兼容的上游版本或经过真实安装/归档回归的受控补丁，并验证 Prisma 离线生成、CLI、服务端构建与全量审计；本轮未解决 tar 风险。
+
+重新生成并审阅锁文件后先执行可独立完成的检查，再执行全量审计，避免已知 tar 阻塞掩盖其他门禁结果；任何全量审计失败仍是阶段阻塞。
+
+```powershell
+pnpm install --lockfile-only --ignore-scripts
+if ($LASTEXITCODE -ne 0) { throw "安全锁文件生成失败" }
+git diff --stat -- pnpm-lock.yaml
+git diff -- pnpm-lock.yaml
+```
+
+```powershell
+pnpm install --frozen-lockfile
+if ($LASTEXITCODE -ne 0) { throw "冻结安装失败" }
+foreach ($dependency in @("ws", "cross-spawn", "minimatch", "tar")) {
+    pnpm -r why $dependency
+    if ($LASTEXITCODE -ne 0) { throw "依赖路径检查失败：$dependency" }
+}
+pnpm audit --prod
+if ($LASTEXITCODE -ne 0) { throw "生产依赖安全审计未通过" }
+pnpm run deps:check
+if ($LASTEXITCODE -ne 0) { throw "依赖目录检查失败" }
+pnpm run config:check
+if ($LASTEXITCODE -ne 0) { throw "共享配置检查失败" }
+pnpm run db:generate
+if ($LASTEXITCODE -ne 0) { throw "Prisma 离线生成失败" }
+pnpm run test:prisma8:cli
+if ($LASTEXITCODE -ne 0) { throw "Prisma CLI 专项失败" }
+vp check --fix
+if ($LASTEXITCODE -ne 0) { throw "Vite+ 质量检查失败" }
+pnpm run build:server
+if ($LASTEXITCODE -ne 0) { throw "服务端构建失败" }
+pnpm run docs:check
+if ($LASTEXITCODE -ne 0) { throw "文档检查失败" }
+git diff --check
+if ($LASTEXITCODE -ne 0) { throw "Git 差异检查失败" }
+pnpm audit
+if ($LASTEXITCODE -ne 0) { throw "全量依赖安全审计未通过" }
+```
+
+确认 Vite+ 零警告，保留实际 audit 输出和锁文件差异；tar 未解决前不关闭 E-216。E-216 保持开放；两项覆盖仅为候选，未执行修复后实际安装或审计，不推断剩余漏洞数为实测。PR #270 保持 Draft、Assignee adui-dev，暂不进入 A9-06b，不修改 main、数据库、工业写入、真实设备或生产可信上行。
+
+### E-216 · tar 8 与 node-pre-gyp 精确补丁验收
+
+维护者 Windows 已在 b467b62a 对应工作区完成正式锁文件、冻结安装、生产审计、依赖及共享配置、Prisma 离线生成、CLI 4/4、Vite+ 481 文件零警告错误、服务端构建、107 份 Markdown 及 Git 差异检查；全量审计仅剩 tar 20 项（19 high、1 moderate）。正式锁文件已推送 490afb40。
+
+本轮固定 @mapbox/node-pre-gyp@2.0.3 的 tar 依赖边为 8.1.2，配套精确版本补丁，迁移安装流和打包回调，不单独强制升级 tar。新增 test:deps:archive，实际使用安装后的依赖链、临时文件及回环 HTTP 验证本地打包/安装、下载、坏归档拒绝与清理；不加载占位原生文件，不访问数据库或外部设备。新增专项已接入 ready。
+
+首先更新锁文件并审阅新增 override、patchedDependencies、补丁散列及 tar 解析图；不能手工编辑锁文件，也不能单独删除补丁以便安装成功。
+
+```powershell
+pnpm install --lockfile-only --ignore-scripts
+if ($LASTEXITCODE -ne 0) { throw "归档安全锁文件生成失败" }
+git diff --stat -- pnpm-lock.yaml
+git diff -- pnpm-lock.yaml
+```
+
+随后冻结安装并执行独立增量门禁：
+
+```powershell
+pnpm install --frozen-lockfile
+if ($LASTEXITCODE -ne 0) { throw "冻结安装失败" }
+pnpm -r why tar
+if ($LASTEXITCODE -ne 0) { throw "tar 依赖路径检查失败" }
+pnpm run test:deps:archive
+if ($LASTEXITCODE -ne 0) { throw "真实归档兼容专项失败" }
+pnpm audit --prod
+if ($LASTEXITCODE -ne 0) { throw "生产依赖安全审计未通过" }
+pnpm audit
+if ($LASTEXITCODE -ne 0) { throw "全量依赖安全审计未通过" }
+pnpm run deps:check
+if ($LASTEXITCODE -ne 0) { throw "依赖目录检查失败" }
+pnpm run config:check
+if ($LASTEXITCODE -ne 0) { throw "共享配置检查失败" }
+pnpm run messages:check
+if ($LASTEXITCODE -ne 0) { throw "中文文案检查失败" }
+pnpm run db:generate
+if ($LASTEXITCODE -ne 0) { throw "Prisma 离线生成失败" }
+pnpm run test:prisma8:cli
+if ($LASTEXITCODE -ne 0) { throw "Prisma CLI 专项失败" }
+vp check --fix
+if ($LASTEXITCODE -ne 0) { throw "Vite+ 检查失败" }
+pnpm run build:server
+if ($LASTEXITCODE -ne 0) { throw "服务端构建失败" }
+pnpm run docs:check
+if ($LASTEXITCODE -ne 0) { throw "文档检查失败" }
+git diff --check
+if ($LASTEXITCODE -ne 0) { throw "Git 差异检查失败" }
+```
+
+预期两项真实归档测试通过、tar 仅解析 8.1.2、生产及全量审计均无已知漏洞；以上均需真实日志确认。当前只完成固定 Git 源码补丁行锚点及重建一致性检查，未用实际 npm 包、pnpm 12.23.0 或 Vite+ 复验。认证 S3 分支、原生二进制加载与 Docker 过滤安装仍待专项确认。E-216 不提前关闭，PR #270 保持 Draft，不修改 main 或生产安全边界。
+
+### A9-06b1 · MQTT 模拟帧与 Broker 静态候选
+
+A9-06a 已按维护者 Windows 实测关闭 E-216。当前不需要重复重生锁文件或完整归档审计；本批未修改依赖。切换至本批分支后执行：
+
+```powershell
+pnpm run test:mqtt:fixture
+if ($LASTEXITCODE -ne 0) { throw "MQTT 模拟帧专项失败" }
+pnpm run config:check
+if ($LASTEXITCODE -ne 0) { throw "共享配置检查失败" }
+pnpm run messages:check
+if ($LASTEXITCODE -ne 0) { throw "中文文案检查失败" }
+vp check --fix
+if ($LASTEXITCODE -ne 0) { throw "Vite+ 检查失败" }
+pnpm run docs:check
+if ($LASTEXITCODE -ne 0) { throw "文档检查失败" }
+git diff --check
+if ($LASTEXITCODE -ne 0) { throw "Git 差异检查失败" }
+```
+
+协作容器 Node 22.16.0 中，按 Git Blob SHA 逐一核对候选文件后，执行 `node --test apps/mqtt-simulator/test/fixture.cases.mjs`，4/4 通过（18 帧/72 样本、质量/类型/空源时间、非法输入及固定连接配置、Broker 静态权限与 tmpfs 约束）。发布端与入口 `node --check`、Broker 启动脚本 `sh -n` 均通过。容器无固定 pnpm、Vite+、Docker；未实际加载 MQTT.js 或启动 Broker。
+
+下一批先审阅固定镜像目标平台漏洞与许可，完成临时凭据生成、internal 网络、只读根文件系统、三个 tmpfs、无宿主端口及真实 ACL 负向用例；未取得证据前不得启动默认开发服务或对外暴露 Broker。本批为 A9-06b1 候选，不是 MQTT 真实协议验收。Broker 镜像安全扫描/风险处置、实际启动、MQTT 5 发布订阅、ACL 拒绝和三容器编排均未执行；不接入生产，不修改 main、不连接真实设备、不开放设备写入或可信上行。
+
+### A9-06b1 · E-217 发布端生命周期增量复验
+
+根目录新增 `pnpm run test:mqtt:publisher`，并入 ready 和共享配置门禁。测试使用事件及 Promise 替身执行实际会话实现，覆盖连接期间取消、发布期间取消、断开、发布失败、关闭失败、双重与三重故障、关闭挂起的 3000ms 门限，检查关闭调用和本会话监听清理。协作容器 Node 22.16.0 实测 8/8，尚未运行正式 Vite+ 或真实 MQTT。
+
+在已切换的 `feat/a9-mqtt-broker-publisher` 分支执行以下增量复验，不重生锁文件：
+
+```powershell
+git pull --ff-only
+if ($LASTEXITCODE -ne 0) { throw "同步 E-217 修复失败" }
+pnpm run test:mqtt:fixture &&
+pnpm run test:mqtt:publisher &&
+pnpm run config:check &&
+pnpm run messages:check &&
+vp check --fix &&
+pnpm run docs:check &&
+git diff --check
+if ($LASTEXITCODE -ne 0) { throw "MQTT 生命周期增量验收失败" }
+git status --short
+```
+
+必须同时核对 Vite+ 输出零警告、零错误（非仅退出码），模拟帧 4/4、生命周期 8/8，方可按明确授权关闭 E-217。

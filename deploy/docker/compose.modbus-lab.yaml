@@ -1,0 +1,63 @@
+# 独立 Modbus TCP 模拟实验；不发布宿主机端口、不挂载卷或 Docker Socket。
+name: adui-scada-modbus-lab
+
+services:
+  modbus-simulator:
+    image: adui-scada-modbus-lab/modbus-simulator:local
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile.modbus-lab
+      target: simulator
+    expose:
+      - "1502"
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m,mode=1777
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 128
+    mem_limit: 512m
+    cpus: "1.0"
+    init: true
+    restart: "no"
+    stop_grace_period: 10s
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - 'const net = require("node:net"); const socket = net.connect(1502, "127.0.0.1"); socket.setTimeout(1000); socket.once("connect", () => { socket.destroy(); process.exit(0); }); socket.once("error", () => process.exit(1)); socket.once("timeout", () => process.exit(1));'
+      interval: 2s
+      timeout: 2s
+      retries: 15
+      start_period: 10s
+    networks:
+      - modbus-lab
+
+  gateway:
+    image: adui-scada-modbus-lab/gateway:local
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile.modbus-lab
+      target: gateway
+    depends_on:
+      modbus-simulator:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m,mode=1777
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 128
+    mem_limit: 512m
+    cpus: "1.0"
+    init: true
+    restart: "no"
+    stop_grace_period: 10s
+    networks:
+      - modbus-lab
+
+networks:
+  modbus-lab:
+    driver: bridge
+    internal: true

@@ -353,6 +353,11 @@ function requireLocalDocker() {
   return Object.freeze({ run, composeVersion, engineVersion });
 }
 
+/** 复用严格限定 Windows 本机 Docker Desktop 的连接预检，供独立协议实验调用。 */
+export function createLocalDockerRunner() {
+  return requireLocalDocker();
+}
+
 function compose(args) {
   return [...COMPOSE_ARGS, ...args];
 }

@@ -139,3 +139,29 @@ A9-03 代码候选现已新增 `apps/gateway/src/readonly-driver.ts`、`src/driv
 Docker Engine 29.10.1 / Compose 5.8.1 实际构建双镜像并启动隔离 internal 网络。Gateway 调用固定 Docker OPC UA Driver，真实连接独立 Simulator，执行 18 次/1100ms 只读 Read，每次四个固定 Tag，共 72 个样本；液位质量覆盖 GOOD/UNCERTAIN/BAD，SourceTimestamp 严格递增，未知节点和 BAD 样本保持 null。Runner 在清理前核对批次序列、会话、Tag、质量、时间与 PASS 汇总。Gateway/Simulator 退出码均为 0；两个容器及网络已回收，镜像保留，无持久化卷。
 
 因此 A9-03 的 OPC UA 固定只读 Driver、真实协议映射与 Docker internal 容器间通信专项按证据通过。该实现仍是 OPC UA 专用实验 Adapter，不是 A9-04 通用多协议运行器或生产 Gateway。SecurityPolicy None/匿名不构成生产证书认证；无真实设备、生产身份、mTLS 上行或设备授权映射。ADR-0077 继续 Proposed；下一阶段按计划评审通用运行器及 Modbus TCP/MQTT Adapter。
+
+## 2026-12-03 · A9-04 通用只读运行器候选实现
+
+新增 GatewayAcquisitionRunner（单来源）和 GatewayAcquisitionHost（固定多来源集合）。Host 最多管理 16 个来源，并通过并发预算限制同时运行数；拒绝超限、重复 sourceId 或非法并发预算。每个来源独立创建 Runner，隔离 Driver、GatewayAcquisitionSession、批次序列、重试预算和输出回调。Runner 沿用现有 bounded 操作语义，连接/读取失败仅在旧操作结束且 close 成功后有限重试；输出逐批 await，不创建无界队列，输出失败不重放，未确认资源进入隔离。
+
+静态 Adapter Registry 当前只装配 synthetic 兼容驱动及 OPC UA local / docker 固定 profile。配置解析拒绝未知协议、额外字段、任意 endpoint / NodeId / 凭据、getter、继承字段和符号属性。OPC UA Docker 实验入口已切换到 Host → Runner → Registry，固定 sourceId 为 opcua，以保持 opcua-UUID 会话标识和现有 Docker 证据格式。ScheduledGateway 改为兼容包装，保留 A8 SIMULATION 外层、simulation- 会话标识和原有一次性调度接口。
+
+本实现不修改 Core 采集契约，不加入协议字段，不接入 NestJS、数据库或可信上行；未实现 Modbus TCP / MQTT，不连接真实 PLC/DCS，不开放设备写入。新增 Gateway 单测、类型检查入口和 Docker 静态断言已加入仓库，但维护者 Windows、真实 Docker 和 OPC UA 回归尚待执行，因此 A9-04 尚未验收，ADR 状态继续保持 Proposed。
+
+注意：本节 A9-04 指 ADR-0077 的通用运行器阶段；ADR-0075 的机器身份路线具有独立阶段表，不应交叉解释或据此提前启用 mTLS / 生产上行。
+
+## 2026-12-03 · A9-04 Windows 首轮实测
+
+维护者 Windows 首轮实测 Gateway 80 通过/2 跳过/0 失败、Gateway TypeScript 检查通过、OPC UA 真实协议 1/1、Docker Runner 静态 16/16。Docker Engine 29.10.1 / Compose 5.8.1 完成真实 internal 网络容器间 OPC UA 只读通信，18 次读取、72 个样本、GOOD/UNCERTAIN/BAD 液位质量覆盖、PASS 汇总及两个容器/网络回收均通过。中文 498 文件、Markdown 105 份和 Git 差异检查通过。Vite+ 尚有一条 unicorn(no-new-array) 警告，已在候选分支修复；修复后零警告复验仍待执行，因此 A9-04 尚未关闭，ADR 状态继续 Proposed。
+
+## 2026-12-03 · A9-04 Windows 复验结论
+
+维护者在 5909d499 对应 Windows 工作区通过 Gateway 80/82（2 项跳过）、Gateway TypeScript、Vite+ 643 格式文件/469 受检文件零警告错误、105 份 Markdown 与 Git 差异检查。E-210 已关闭。真实 Docker 18 次读取/72 样本证据来自此前数组初始化修复前的 Windows 运行，本轮未重跑 Docker；该提交只改变 Host 结果数组初始化及测试断言。A9-04 核心和质量门禁通过，下一阶段为 A9-05 Modbus TCP Adapter PoC。ADR-0077 保持 Proposed。
+
+## 2026-12-03 · A9-05 Modbus TCP PoC 决策入口
+
+A9-05 的协议特定决策单独记录在 [ADR-0078](0078-modbus-tcp-readonly-adapter-poc.md)。当前为 Proposed：固定依赖 modbus-serial@8.0.25、Unit ID 1、local/docker 两个固定 profile、FC01-04 只读白名单和模拟器写功能码拒绝。Catalog/Manifest 已添加，pnpm-lock.yaml 及 Windows 安装仍待维护者执行；不得把依赖声明视为协议实现或验收完成。
+
+## 2026-12-05 · A9-05 完成与 A9-06 入口
+
+E-214 验收阻塞关闭；原失败的唯一根因仍未证实。经维护者同意，PR #269 已 Squash 合入 feat/a9-multiprotocol-runner 的 8c069b45f8f4d3473ab0723d268fe840bf51129e，文件树与验收 HEAD 完全一致。#268 仍 Draft，未合并 main，无额外远端 CI 证据。 Modbus 本机非生产专项通过。A9-06a 按 ADR-0079 声明固定 mqtt@5.17.0 候选；新增独立模拟发布端 Manifest，正式锁文件、冻结安装与供应链审阅待完成。尚无 Broker、发布程序或 MQTT Driver。联合模拟归 A9-06 后续子阶段；A9-07 按 ADR-0077 为生产可信身份及准入，另行授权。 详见 [ADR-0079](0079-mqtt-readonly-adapter-poc.md)。

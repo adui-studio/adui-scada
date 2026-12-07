@@ -43,6 +43,8 @@ dist-ssr
 
 *.zip
 *.patch
+# 仅提交经审阅的固定版本供应链兼容补丁。
+!patches/@mapbox__node-pre-gyp@2.0.3.patch
 
 # 本地 UI/UX 实测截图，可能包含开发工程画面，不提交仓库
 .artifacts/
