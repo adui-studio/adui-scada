@@ -36,7 +36,7 @@ export function createSparkplugLabCatalog(): TagDefinitionCatalog {
       displayName: "Sparkplug B 模拟液位",
       dataType: "number",
       unit: "%",
-      description: "固定离线设备浮点数值，不包含现场地址、源时间或凭据。",
+      description: "固定实验设备浮点数值，不包含现场地址、源时间或凭据。",
     },
   ]);
 }
@@ -98,6 +98,11 @@ const entries: readonly Entry[] = [
   entry(
     { protocol: "sparkplug", profile: "offline" },
     "Sparkplug B 离线模拟设备",
+    createSparkplugLabCatalog,
+  ),
+  entry(
+    { protocol: "sparkplug", profile: "broker-local" },
+    "Sparkplug B 本机 MQTT 接收实验",
     createSparkplugLabCatalog,
   ),
 ];

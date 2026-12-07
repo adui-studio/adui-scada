@@ -207,3 +207,15 @@ A9-13 新增独立有限 Node.js 模拟器进程 apps/gateway/lab/expanded-lab-s
 当前为项目自有固定本机模拟器及离线实验，并非独立第三方厂商模拟器、真实设备或完整协议栈。仅两次采样，不支持持续生产采集；30 秒与四拒绝预算是实验保护而非生产 SLA。五种真实回环驱动与四种离线驱动共同测试不等于十二协议同一运行会话；原三协议 Docker 实验入口保持不变。故障拒绝新样本不等于平台 STALE/BAD 端到端投影已验收；Host 集成、全量 Vite+、正式类型、中文文案、Markdown、真实 Docker/第三方设备及 Windows 手工信号关闭未在协作环境运行。禁止现场地址、写入、控制、生产可信上行或数据库权限扩大；未新增第三方依赖、锁文件、共享 Core Schema 或 React/Vue 契约变更。
 
 A9-13 正式验收后优先推进 A9-14 成熟 SDK/独立模拟器互操作、真实串口、SNMPv3、MMS、Sparkplug Broker 与设备质量的真实验证，再推进版本化设备配置管理及部署；不能将本机固定模拟器等同生产能力。A9-07 生产可信事务独立推进。
+
+## 2026-12-07 · A9-13 正式增量验收关闭与 A9-14a Sparkplug B MQTT 5 只读接收候选
+
+维护者 Windows 在 PR #278 完成原 Gateway 254 项（252 通过、0 失败、2 个既有平台跳过），扩展协议联合专项 17/17（含六项共享 Host/Registry/模板/Core 联合回归），合计 269/271、0 失败/取消；Gateway TypeScript、共享配置 11 个消费端、中文文案 619 文件、Vite+ 769 个格式文件/584 个受检文件零警告错误、110 份 Markdown 与 Git 差异检查通过。远端格式提交 1bebc299c6633200411d9ca80c8d82639c4c7a5f 两文件排版差异已审查；维护者明确授权后 PR #278 Squash 合入 main b199f0c9c3d7eee29641b866ed7b8607c3695dee，合并与验收文件树一致。无独立远端 CI 记录。E-234 的六项正式 Host 复验完成，关闭固定本机联合实验，不提升现场或生产准入。
+
+A9-14a 以仓库已锁定 MQTT.js 5.17.0 为实际传输 SDK，新增 Sparkplug B 固定 broker-local profile，保留原 offline profile。独立固定本机 MQTT 5 端点 mqtt://127.0.0.1:18884、实验身份 lab-sparkplug-gateway、独立传入的 43 字符 base64url 实验口令；不接收任意 URL、Topic、设备地址或配置凭据字段。复用原 MQTT 私有静态订阅传输、SDK/TCP 关闭确认和有界接收驱动，既有 MQTT local/docker 单主题装配不变；固定五个 Sparkplug Topic（NBIRTH、DBIRTH、DDATA、NDEATH、DDEATH），一次订阅请求全部 QoS 1、RAP=true、RH=2，完整逐主题 SUBACK 授权和原因码一致才就绪，原发布 QoS 0/1 与 retain 元数据保留并由固定报文门禁验证。拒绝控制主题、未知主题、降级或不完整授权；不开放 SDK Client、发布、重生、自动重连或重放。
+
+共享接收驱动可装配内部固定报文门禁，默认 JSON 遥测门禁不变；Sparkplug 使用既有 Protobuf 门禁与原始 Buffer，复用 4 样本队列、2000ms 缓存期限、3000ms 操作期限和关闭生命周期。匹配死亡清空尚未消费的 GOOD 缓存，仅交付一次 BAD/null；未建立设备即匹配死亡则拒绝采集，终态不能由后续出生或增量恢复。旧 bdSeq 死亡不推进数据水位；异常/断线/过期使队列失效。已交付的正常样本不能追溯撤回，平台 STALE/报警端到端投影仍需独立验收。新增 sparkplug-broker-local-v1 模板，现有 12 协议目标共 16 固定实验模板，沿用相同规范 Tag，不表示可同时装配两个拥有相同 Tag 的来源；模板查询不连接网络或生成凭据。
+
+本轮是 Sparkplug B 的 MQTT 传输候选，不是完整 Sparkplug 3.0 Host 实现或成熟第三方设备互操作验收；固定 TCP 报文对端不是通用 Broker，不验证实际 Broker ACL、Will 自动发布、STATE、第三方 Edge Node 或 TLS。现有 Mosquitto 实验镜像已登记的 22 项风险不改变、未启动该镜像；独立安全 Broker 的实际运行、身份隔离、控制消息拒绝及真实 Edge Node 互操作留待专项。Modbus RTU 真实串口、SNMPv3 网络、IEC 61850 MMS 关联及其他厂商设备互操作仍待 A9-14 后续。无新增第三方依赖及锁文件、无真实设备/生产权限、无 Core Schema、数据库或双端 UI 改动。
+
+A9-14 后续优先取得独立安全 Broker 与实际 Sparkplug Edge Node 的互操作证据、真实串口/网络 SNMPv3 和 MMS 关联，按固定版本审查供应链、许可与只读权限；不把新增 profile 或固定对端当作真实设备准入。A9-07 生产可信事务独立推进。

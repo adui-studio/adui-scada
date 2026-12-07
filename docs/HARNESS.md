@@ -6872,3 +6872,9 @@ Windows 集中增量：`pnpm run test:gateway && pnpm run typecheck:gateway && p
 Windows 集中增量：`pnpm run test:gateway && pnpm run typecheck:gateway && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`。test:gateway 原 254 项完成并退出 0 后串行启动扩展专项 17 项，避免同端口测试文件并行争抢；预期两个汇总分别 252/254（2 个既有跳过）及 17/17，合计 269/271、零失败，以正式日志为准。独立排查 `pnpm run test:gateway:expanded`；手工独立模拟器可运行 `node apps/gateway/lab/expanded-lab-simulator.mjs --confirm-expanded-lab normal`，30 秒自动结束；不得与 Gateway 综合测试同时运行。无需重新安装依赖、迁移数据库或重复既有 Docker 专项。
 
 固定回环端口：S7 15102/TCP、EtherNet/IP 44819/TCP、DNP3 22001/TCP、BACnet/IP 47818/UDP、IEC 104 12404/TCP。占用时停止实验并报告，不清理未知进程；只管理本测试创建的子进程。
+
+## 2026-12-07 · A9-14a Sparkplug MQTT 增量验收
+
+Windows 集中增量：`pnpm run test:gateway && pnpm run test:mqtt:receive && pnpm run test:mqtt:subscription && pnpm run typecheck:gateway && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`。新增 11 项归入既有 Gateway 第一组（原 254 项 +11），第二组扩展实验 17 项保持串行；预计 282 项（280 通过、2 个既有平台跳过、0 失败），实际日志为准。另两项既有 MQTT 受影响测试入口预计 12/12 与 7/7，必须实际运行。仅定向排查使用 `pnpm run test:gateway:sparkplug:mqtt`，无需重复执行已有扩展实验或旧 Docker 专项，也无需重装依赖或数据库迁移。固定 TCP 18884 占用时停止并报告，不结束其他进程。
+
+两项实际 SDK 回归使用测试进程自建固定回环 TCP 对端，无需启动 Mosquitto 或 Docker，不会打开现场地址。九项局部测试中的 SDK 接口替身不代表实际线上授权。独立 Broker 与厂商设备专项另行评审。

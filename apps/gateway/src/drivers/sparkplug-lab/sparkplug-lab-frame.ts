@@ -106,6 +106,10 @@ export class SparkplugLabFrameGate {
   private timestamp = 0;
   private messages = 0;
 
+  get terminal(): boolean {
+    return this.state === "CLOSED";
+  }
+
   close(): void {
     this.state = "CLOSED";
   }

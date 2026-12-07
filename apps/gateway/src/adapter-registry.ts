@@ -7,6 +7,7 @@ import { createPeripheralLabGatewayDriver } from "./drivers/peripheral-lab/perip
 import { createIec104LabGatewayDriver } from "./drivers/power-lab/iec104-lab-driver.ts";
 import { createIec61850LabGatewayDriver } from "./drivers/power-lab/iec61850-mms-lab-driver.ts";
 import { createSparkplugLabGatewayDriver } from "./drivers/sparkplug-lab/sparkplug-lab-driver.ts";
+import { createSparkplugMqttLabGatewayDriver } from "./drivers/sparkplug-lab/sparkplug-mqtt-lab-driver.ts";
 import { SyntheticGatewayDriver } from "./synthetic-driver.ts";
 import type { ReadonlyGatewayDriver } from "./readonly-driver.ts";
 
@@ -20,7 +21,7 @@ export type GatewayAdapterConfiguration =
   | { readonly protocol: "modbus-rtu" | "snmpv3"; readonly profile: "offline" }
   | { readonly protocol: "iec104"; readonly profile: "local" }
   | { readonly protocol: "iec61850"; readonly profile: "offline" }
-  | { readonly protocol: "sparkplug"; readonly profile: "offline" };
+  | { readonly protocol: "sparkplug"; readonly profile: "offline" | "broker-local" };
 
 function invalidConfiguration(): never {
   throw new TypeError("网关适配器配置无效");
@@ -67,10 +68,11 @@ function parseConfiguration(input: unknown): GatewayAdapterConfiguration {
       protocol === "sparkplug" &&
       keys.length === 2 &&
       keys.includes("protocol") &&
-      keys.includes("profile") &&
-      readOwnDataValue(input, "profile") === "offline"
+      keys.includes("profile")
     ) {
-      return Object.freeze({ protocol, profile: "offline" });
+      const profile = readOwnDataValue(input, "profile");
+      if (profile === "offline" || profile === "broker-local") return Object.freeze({ protocol, profile });
+      return invalidConfiguration();
     }
     if (
       (protocol === "modbus-rtu" || protocol === "snmpv3") &&
@@ -137,6 +139,9 @@ export function createGatewayAdapter(
   const configuration = parseConfiguration(input);
   if (configuration.protocol === "mqtt") {
     return createMqttLabGatewayDriver(configuration.profile, mqttPassword);
+  }
+  if (configuration.protocol === "sparkplug" && configuration.profile === "broker-local") {
+    return createSparkplugMqttLabGatewayDriver(configuration.profile, mqttPassword);
   }
   if (mqttPassword !== undefined) return invalidConfiguration();
   if (configuration.protocol === "synthetic") return new SyntheticGatewayDriver();
