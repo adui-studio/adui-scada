@@ -147,6 +147,33 @@ assert.ok(
   "完整质量链必须包含 Sparkplug 发行包测试",
 );
 assert.equal(
+  scripts["test:sparkplug:broker:source"],
+  "node --test scripts/sparkplug-broker-source.cases.mjs",
+  "Sparkplug 发行包本地取证测试入口不正确",
+);
+assert.equal(
+  scripts["test:sparkplug:broker:rbac"],
+  "node --test scripts/sparkplug-broker-rbac.cases.mjs",
+  "Sparkplug RBAC 配置测试入口不正确",
+);
+assert.equal(
+  scripts["sparkplug:broker:source"],
+  "node scripts/sparkplug-broker-source.mjs",
+  "Sparkplug 发行包真实取证入口不正确",
+);
+assert.ok(
+  scripts.ready?.includes("pnpm run test:sparkplug:broker:source &&"),
+  "完整质量链必须包含 Sparkplug 本地取证测试",
+);
+assert.ok(
+  scripts.ready?.includes("pnpm run test:sparkplug:broker:rbac &&"),
+  "完整质量链必须包含 Sparkplug RBAC 配置测试",
+);
+assert.ok(
+  !scripts.ready?.includes("pnpm run sparkplug:broker:source"),
+  "真实发行包取证不得进入默认质量链",
+);
+assert.equal(
   scripts["test:mqtt:image"],
   "node --test scripts/docker-mqtt-image-review.cases.mjs",
   "MQTT 镜像审核测试入口不正确",

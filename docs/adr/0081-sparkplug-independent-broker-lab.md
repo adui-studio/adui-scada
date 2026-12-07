@@ -73,3 +73,13 @@ PR #280 已通过维护者 Windows Vite+、111 份 Markdown 及差异检查，�
 新增固定本机 MQTT 5 Edge 发布端，使用独立固定 Protobuf 金样的 NBIRTH/DBIRTH/DDATA、匹配 NDEATH Will 及两次可信观察屏障；各操作限 3000ms，取消或异常停止发布，正常/Will 模式分别请求 SDK 非强制/强制关闭，必须确认 SDK 及实际 Socket 结束。固定 bdSeq=7 只用于独立清洁实验，未证明跨会话防重放。归档审核仅对固定角色、长度及 SHA-256 的 Buffer 校验，双包符合也不授予启动权限。真实 SDK/Broker、镜像及扩展安全、ACL/Will、Docker 装配未验收，无公开运行入口。
 
 协作 Node.js 22.16.0 局部 14/14（Edge 10、归档 4），零失败/取消/跳过；五份源码语法检查及 Git Blob 一致性核对通过。固定发行 ZIP 尚未下载，未实际执行 SDK 或 Broker。SP-B01～08 均未关闭；下一批集中完成真实归档读取、镜像/扩展安全取证、受控网络及权限装配。
+
+## 2026-12-07 · A9-14b2 首批验收与本地取证、RBAC 候选
+
+PR #281 经维护者 Windows 验收通过：Edge 10/10、归档 4/4、Vite+ 零警告及零错误，111 份 Markdown 通过；Squash 合入 main 06ded5a3a05866d485a42c90be85f307997b5089，验收与合并文件树一致。仅关闭首批发布生命周期及负向归档门禁。
+
+新增固定普通目录 `.artifacts/sparkplug-broker` 的本地取证入口，拒绝目录链接、联接、非普通归档、硬链接与长度漂移，核对读取前后文件身份、关闭描述符后复用固定 SHA-256 门禁。成功仅证明此次读取字节与固定发行元数据匹配，不是完整的并发文件系统隔离，也不证明后续使用的内容相同；后续装配必须重新绑定不可变内容。
+
+固定 File RBAC 4.6.20 源码依据：[Hashing.java](https://github.com/hivemq/hivemq-file-rbac-extension/blob/7d52639009d67abb65149aac3643872bbae69d88/src/main/java/com/hivemq/extensions/rbac/file/utils/Hashing.java)、[FileAuthAuthenticator.java](https://github.com/hivemq/hivemq-file-rbac-extension/blob/7d52639009d67abb65149aac3643872bbae69d88/src/main/java/com/hivemq/extensions/rbac/file/FileAuthAuthenticator.java)、[Permission.java](https://github.com/hivemq/hivemq-file-rbac-extension/blob/7d52639009d67abb65149aac3643872bbae69d88/src/main/java/com/hivemq/extensions/rbac/file/configuration/entities/Permission.java)。内存候选固定两个独立身份及十条精确权限，Gateway 仅订阅五主题，Edge 仅向五主题发布，NDEATH 为 QoS 1，其余为 QoS 0，禁止 retained 发布及共享订阅。HASHED 模式且认证失败不委派。32 字节独立随机盐、210000 次 PBKDF2-HMAC-SHA512、64 字节摘要为候选配置，尚需真实 Java 兼容性及性能验证。不输出或持久化凭据。
+
+协作 Node 22.16.0 新增测试 10/10，四份 MJS 语法检查通过；真实归档下载、Java 扩展加载、固定镜像/JRE/SBOM 与网络运行未完成。startupAdmitted=false、brokerStarted=false；SP-B01～08 不关闭，不沿用旧 Mosquitto 风险接受。

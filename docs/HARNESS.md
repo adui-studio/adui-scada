@@ -6882,3 +6882,9 @@ Windows 集中增量：`pnpm run test:gateway && pnpm run test:mqtt:receive && p
 ## A9-14b2 · 固定 Edge 发布与发行包核验候选
 
 Windows 集中增量：`pnpm run test:sparkplug:edge && pnpm run test:sparkplug:broker:artifacts && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`。两个新增无网络测试入口均纳入 ready 并同步共享配置，预期 10/10 与 4/4；不重复已验收 Gateway 或 Docker 专项。归档负向测试不下载发行包。真实 Broker 许可及实际镜像、发行包正向摘要和网络专项仍独立待验收。
+
+## 2026-12-07 · Sparkplug 固定归档本地取证与 RBAC 候选验收
+
+Windows 集中增量：`pnpm run test:sparkplug:broker:source && pnpm run test:sparkplug:broker:rbac && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`。预期本地来源 6/6、RBAC 4/4；以实际日志为准。两项测试纳入 ready，真实归档核验不进入 ready。
+
+质量通过后，将 ADR-0081 固定的两个官方 ZIP 保存到 Git 忽略的普通目录 `.artifacts/sparkplug-broker`，保留精确文件名，不覆盖已有文件、不解压、不使用链接或联接。显式执行 `pnpm run sparkplug:broker:source --confirm-verify-sparkplug-archives`。成功仅为 SPARKPLUG_BROKER_SOURCE_VERIFIED、artifactBytesVerified=true；imageSecurityVerified、extensionCompatibilityVerified、startupAdmitted、brokerStarted 均 false。失败保留原件及诊断，不启动 Broker。
