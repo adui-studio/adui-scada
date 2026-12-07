@@ -6784,3 +6784,19 @@ Write-Host "A9-07c2 增量复验退出码：$LASTEXITCODE"
 语义审查使用已完成的同一次发射目录 .artifacts/gateway-trust-contract-1KsPwn，只收集 baseline/contract.json、candidate/contract.json、review.json 三个文件（必要时追加同目录两份 contract.d.ts）。确认报告为 GATEWAY_TRUST_CONTRACT_EMITTED、两指纹分别为 9ab29293ba3d8ce61b05d057a1bfe85acd0b730793971d16dfaa199d4a514436 和 2d92a256136a7a5eba77d08a936fe85e66c1d1632d43bbb759f00b5ddf3d41de，且 databaseAccessed=false、databaseWriteAdmitted=false。可将三文件打包供维护者与 Agent 直接审核，不提交生成物，不收集 .env、连接串、证书、秘密文件或其他目录。若原目录缺失，才显式重新离线发射并使用新报告对应的完整同轮文件，不混合不同轮次。
 
 仅日志通过不等于原生语义审核关闭；审查原文依据 [ADR-0080](adr/0080-gateway-trust-postgresql-transaction.md) 第十节，发现漂移保持拒绝，按实际语义修正而非改写指纹。A9-07c3a 本批仅文档准备，不提供 Docker 创建、真实建表、迁移、签名或角色写入命令。
+
+## 2026-12-07 · A9-07c2 语义终审完成及 c3b 前置规划
+
+09d8d0ed 的维护者文档增量已通过（110 份、退出 0）。同次三份实际 JSON 已审核，源与原生十表完整语义摘要匹配，原十二表不变，详见 [验收](VALIDATION.md) 和 [ADR-0080](adr/0080-gateway-trust-postgresql-transaction.md) 第十一节。不再要求重新打包本次证据、重新发射或重复 22 项已通过专项。
+
+本批仅文档，维护者同步后执行：
+
+```powershell
+git pull --ff-only &&
+pnpm run docs:check &&
+git diff --check
+
+Write-Host "A9-07c2 语义终审文档验收退出码：$LASTEXITCODE"
+```
+
+预期仍为 110 份 Markdown 和退出 0。c3b 实现需先复核固定 Prisma 8 CLI 能力、显式 origin 与快照装配，在隔离本地目录离线验证增量计划；真实目录核查另行批准 Lab 身份及准备，强制只读事务、前后基准和有效 ACL 核验。禁止直接运行空库初始化、实际迁移、签名或授权命令；不以计划成功替代真实 DDL 回滚或提交验收。

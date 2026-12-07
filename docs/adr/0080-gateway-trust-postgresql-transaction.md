@@ -140,3 +140,43 @@ A9-07c2 先离线发射增量 Contract、声明、中文注释和权限预览，
 复用既有 [B4 角色审查](../plans/docker-native-role-bootstrap-plan.md) 及 [事务边界](../../apps/server/src/database/prisma8-read-transaction.ts) 的前后身份复核思想，不把正式业务角色、现有 SECURITY DEFINER 例程或连接配置直接扩展到 Lab。四个拟议非登录职责保留；后续固定例程的所有者、执行身份、列权限需独立评审，必要时按职责细分专用非登录所有者，不授予运行身份新增对象所有权或整表 UPDATE 绕过行锁。只允许固定限定对象和参数化语句；检查 PUBLIC/默认 ACL、角色属性、成员、grant option、Schema CREATE、跨库访问、函数 search_path 及有效列级权限。Gateway 永远不持数据库凭据。c3 不创建正式 Runtime 入口，不开放通用写入。
 
 回滚演练与持久化必须分别审批。真实操作前后核对同一集群 systemIdentifier、数据库、角色、Schema、隔离级别、readOnly、恢复状态、原 marker/候选 marker 及锁归属；不得只依赖连接串或容器名。对象创建与注释、角色授权、原生标记的一致性必须可独立复核。若 COMMIT 回执、关闭或后置验证不确定，保持隔离并只读核对真实结果，禁止盲目重试、清理或重建。实验资源仅能按本轮明确归属处理，保留失败现场；清理持久卷须独立确认。当前方案为 Proposed，不是实施授权，不提供数据库执行入口。
+
+## 11. 实际原生存储语义终审及 c3b 前置规划（2026-12-07）
+
+维护者在 09d8d0ed 完成 110 份 Markdown 与 Git 差异检查，A9-07c3a 文档验收退出 0。已取得原成功发射目录三个实际文件，未重新发射。ZIP CRC 校验通过、三份 JSON 均可解析且无重复对象键；未收到声明文件，本轮不独立复验声明，先前实际发射时的声明哈希检查证据保留。
+
+原始证据 SHA-256（不提交 ZIP、生成 JSON、凭据或环境文件）：
+
+- gateway-trust-contract-1KsPwn.zip：`cd5dec378164565f8d08ccde325b9e2d198a4db584c01a35beeabe711c41c2eb`。
+- baseline/contract.json（110385 字节）：`715e66ae145d69dbce57c56ddad7bf8cb4569b5ae047abc9bd9ffd73d8e0887d`。
+- candidate/contract.json（209557 字节）：`263df494f208f9d4d629bcbfe9c17647819c828cd2044eccc93d616bb6708e15`。
+- review.json（2472 字节）：`9e08c1ec2a65af6c72646444911e531cc587c603fb440834831595fccbd0ab7b`。
+
+实际文件所载原生存储指纹、十表清单及未访问数据库/未准入写入字段与正式发射记录一致。移除候选十表后完整 storage.namespaces 与基准相等，原十二个 roots 和 domain 模型逐项相等，目标、profileHash、execution 和 capabilities 不变。只有 public 存储命名空间。原生 storageHash 为工具报告值，未独立重实现上游哈希算法。
+
+### 11.1 独立语义比对
+
+从审核清单 Blob 1cffe18e0c6688b68bfacdc6c9833c6af0f371d0 和 PSL Blob 7502d155f5d6348c1562255ec9d8e8cd58071d16 构造预期物理定义，独立核对源中每列、主键、索引、关系及 CHECK 原文与清单一致；原工程版本字段从正式 PSL 映射解析。实际 JSON 由 Python 标准库读取；预期结构由协作 JS 环境从远端原文构造，两侧独立计算 SHA-256。
+
+规范化范围为十表名到完整存储表对象的映射；保留全部列描述、主键、索引、外键、CHECK、uniques 和其他实际属性，仅将固定零 CHECK 表省略的 checks 等价为 []，索引/外键/CHECK 按 name 字符串升序排序，所有对象键排序，以无额外空白的 ASCII JSON 编码。保留主键、索引及外键列数组顺序。两侧完整摘要均为 `e80915ce7498a89ee3c4c5e3c94ef533b374d6edd0844c030074f571fe0a6bb5`。这是独立审核摘要，不是 Prisma storageHash 或数据库标记，不写入运行时允许清单。
+
+分项核验全部匹配：
+
+- 88 个物理列：`dca03e46b1e7aa3b0ecf5468cc8fbfe167b98205d3194de86e9c50c34e65c260`。53 个 varchar、19 个 int8、14 个 timestamptz(3)、1 个 int4、1 个 text；无列默认值，codecId、空值、长度和精度一致。
+- 10 个有序主键：`90a7d0bf66a3b00b5949fd584bacb2839d4f522549f95dba3ccc2ece867da25b`。ownership/projection 均为 tenant_id/project_id/tag_id，receipts 为 session_id/batch_sequence。
+- 22 个非主键索引（12 唯一、10 非唯一）：`4abf8ff429f6d3ce3e20f1ae594c6218ea6e2184a70d29d629f8156361e9946b`。列顺序、unique 和完整对象一致，无额外谓词、表达式或独立 uniques。
+- 12 个外键：`f35c74950f2ca08de4612feaf103cea5c68c73885fc1b3200575c13021853240`。逐一核对源/目标表、public 命名空间、列顺序、onDelete/onUpdate 均 restrict、关联索引或明确省略；独立检查实际目标有匹配主键或完整唯一索引，源目标字段类型及参数相同。原工程版本四列引用与挑战九列绑定均保持。
+- 46 个 CHECK：`115190e97bdac13102b80b003d1594afab96d04c817bda4e8f3b9ce40a46cb3d`。全部 expression 与 PSL/清单原文一致，无需推断 SQL 正规化等价。实际 ownership 省略 checks。
+- 中文注释原文：130/130（10 表、88 列、32 索引含主键），固定 SQL 对象清单、唯一性及中文覆盖通过，尚未成为实际数据库注释。
+
+复核离线策略及 Core：256 样本、质量 GOOD/UNCERTAIN/BAD、UTC 毫秒和正安全整数范围一致；STALE 是有效质量而非原始采集质量。挑战登记代次与会话代次不是简单相等（消费时推进）；当前映射指针存在性、消费状态、成功审计类型和作用域、投影有效性、不可逆撤销、连续批次、完整快照及编码边界仍须按第 4～7 节固定事务证明。未发现本次原生发射与批准源的存储语义漂移。A9-07c2 本次实际生成物存储语义审核关闭；发射器 nativeSemanticReviewRequired=true 保持，未来生成物变化须重新独立审核，不凭报告布尔值或本次摘要自动放行。
+
+### 11.2 c3b 前置规划：离线增量包与真实只读核查分离
+
+结合仓库 Prisma 8 Skill 的 migrations.md、migration-model.md、migration-review.md：migration plan 为离线命令，默认从 db ref 或空库出发，不读实际 marker，会写本地迁移包；db update --dry-run 为另一条实时差异预览路径，db migrate --show 为迁移路径预览，不存在 db migrate --dry-run。上述为当前仓库技能文档描述，本次未执行固定 CLI 复核实际行为。
+
+优先评审离线增量包，以原十二表发射物为显式 origin、候选为 destination。先核实固定 CLI 版本、帮助、快照装配及 origin 解析能力，再在独立 Git 忽略目录生成和逐操作审核；不沿用正式 migrations/ref 目录、不隐式采用空库、不写正式 db ref、不调用 init、update、sign 或 migrate。若固定工具链不能从精确基准规划则停止，不通过伪造 marker、空库 origin 或放宽数据保护策略绕过。计划只允许新增十表、88 列、10 主键、22 索引、12 外键、46 CHECK；中文注释和角色作为独立评审材料，不假设规划器已包含 ACL。真实 ops.json、migration.json、migration.ts 及成对快照须审核实际语义、依赖顺序和内容摘要，拒绝删除、重建既有对象、改列类型、改既有外键动作、数据变换、任意 rawSql、额外对象和未决占位；未实测固定规划器，不提供可执行命令。
+
+真实 c3b 只读目录核查须在另行批准的独立 Lab 基准准备后执行。固定容器/镜像摘要、网络、卷、数据库身份及专用读取角色尚未确认；不复用现有业务库连接配置或首次安装入口。拟议检查：前后同一 systemIdentifier、数据库与 session/current role、PG19 版本、primary 状态、READ ONLY 事务、明确 Schema 与受控 search_path、原 marker 及完整政策、原十二表和既有 ACL/注释/有效权限、预期新增表和角色不存在。按关系类型调用权限函数，避免旧 42809 类型误用；不以只读目录角色获取行锁或扩大 UPDATE 权限。目录证据与离线计划分别核验，通过后才绑定目标身份、源/目标指纹、实际操作、ACL 与计划版本形成准入摘要。c3c 回滚、c3d 持久化仍独立批准，本次不执行。
+
+本轮仅固化已完成的实际证据与下一步准入设计，不改变 PSL、审核器、CLI、角色、数据库或运行时；ADR 仍 Proposed。实际固定 CLI 增量包、Lab 资源、真实目录、权限和事务均未创建或验证。

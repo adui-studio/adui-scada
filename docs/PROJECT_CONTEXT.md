@@ -4202,3 +4202,9 @@ A9-07c2 候选独立于既有十二表 Contract：十表、88 字段、46 CHECK�
 ## 2026-12-07 · A9-07c2 正式离线发射通过与 c3a 隔离准入准备
 
 维护者 Windows 22/22（106.1688ms）、Vite+ 741/556 零警告错误、共享配置 11、中文 591、Markdown 110、Git 差异检查及增量退出 0。真实固定原生候选发射通过，基准指纹不变，候选指纹 2d92a256136a7a5eba77d08a936fe85e66c1d1632d43bbb759f00b5ddf3d41de，十表及审核清单通过、无数据库访问或写入；46b62b9aec29eaf1b66a5ea55b9179f5d48ec540 三文件纯格式提交已核实。E-230/E-231 正式关闭。nativeSemanticReviewRequired=true，等待同次两份 contract.json 与 review.json 原文，c2 整体语义审核未关闭。先按 [ADR-0080](adr/0080-gateway-trust-postgresql-transaction.md) 准备 c3a 独立隔离 Lab 设计，原正式 PostgreSQL、Keycloak、存储标记、依赖及运行时均不动；真实 DDL/ACL 仍另行批准。PR #272 保持 Draft、Assignee adui-dev。
+
+## 2026-12-07 · A9-07c2 实际原生语义终审及 c3a 文档验收
+
+维护者 Windows 09d8d0ed 完成 110 份 Markdown、Git 差异检查及退出 0；实际发射 ZIP 三个 JSON 原文已取得，CRC、JSON 无重复键及报告指纹核对通过。原十二表及整个命名空间保持相等，原领域模型/roots 不变；新增十表 88 列、10 主键、22 索引、12 外键、46 CHECK 全部与远端清单及 PSL 一致，130 条中文注释源码覆盖通过。完整独立规范化结构 SHA-256 为 e80915ce7498a89ee3c4c5e3c94ef533b374d6edd0844c030074f571fe0a6bb5，非原生存储指纹；原始证据和分项摘要见 [ADR-0080](adr/0080-gateway-trust-postgresql-transaction.md) 第十一节。A9-07c2 本次实际生成物存储语义审核关闭，c3a 文档验收通过；权限、事务与实际数据库尚未验收。发射器继续要求独立语义审核，不修改正式 marker 或 Provider。
+
+c3b 先评审固定 CLI 离线显式基准规划与隔离真实只读目录核查的分离方案；实际迁移包、Lab 资源和目标身份仍待实现及批准。未实际运行 CLI、访问数据库、执行 DDL/DML 或授予角色权限；正式运行时、发布拒绝、设备权限和依赖保持不变。PR #272 保持 Draft、Assignee adui-dev。

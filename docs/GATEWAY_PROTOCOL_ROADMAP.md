@@ -135,3 +135,7 @@ A9-07b Windows 57/57、零警告错误、109 份文档及退出码 0 已通过�
 ## 2026-12-07 · A9-07c2 离线发射验收通过
 
 Windows 正式 22/22、零警告、110 份文档，独立候选原生发射 GATEWAY_TRUST_CONTRACT_EMITTED、增量退出 0；E-230/E-231 关闭，原十二表指纹不变、候选指纹 2d92a256136a7a5eba77d08a936fe85e66c1d1632d43bbb759f00b5ddf3d41de。nativeSemanticReviewRequired=true，等待同次实际 JSON 完成原生语义审核，c2 整体未关闭。先按 [ADR-0080](adr/0080-gateway-trust-postgresql-transaction.md) 第十节准备 c3a 隔离 Lab 方案，之后 c3b 只读计划、c3c 真实回滚演练、c3d Lab 持久化分别受控；不改变原业务库、生产准入、设备权限和正式运行时。
+
+## 2026-12-07 · A9-07c2 原生存储语义关闭与 c3a 文档验收
+
+维护者 09d8d0ed 文档 110 份及差异检查退出 0。实际发射三份 JSON 已直接审核，原十二表及命名空间不变，十表 88 列、10 主键、22 索引、12 外键、46 CHECK 全部与批准源吻合，中文注释源码 130 条覆盖；权限及跨表业务语义待真实事务证明。详见 [ADR-0080](adr/0080-gateway-trust-postgresql-transaction.md) 第十一节及 [验收](VALIDATION.md)。A9-07c2 本次原生存储语义审核与 c3a 文档验收关闭。c3b 先分离显式基准离线计划与真实隔离库只读核查，实际 CLI 和 Lab 尚未实施；c3c 回滚、c3d 持久化分别批准。保持设备只读、生产准入拒绝和现有正式运行时，不合并 PR #272。
