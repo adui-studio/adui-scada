@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { linkSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, truncateSync, writeFileSync } from "node:fs";
+import {
+  linkSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  symlinkSync,
+  truncateSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -42,7 +50,10 @@ void test("Sparkplug 拒绝缺失、目录以及错误长度的固定发行包",
   const root = fixture(t);
   const directory = archiveDirectory(root);
   const path = join(directory, SPARKPLUG_BROKER_ARTIFACTS.broker.name);
-  assert.throws(() => verifySparkplugBrokerSources(root), /Broker 发行包；Sparkplug 发行包文件系统操作失败/u);
+  assert.throws(
+    () => verifySparkplugBrokerSources(root),
+    /Broker 发行包；Sparkplug 发行包文件系统操作失败/u,
+  );
   mkdirSync(path);
   assert.throws(() => verifySparkplugBrokerSources(root), /固定普通文件/u);
   rmSync(path, { recursive: true });

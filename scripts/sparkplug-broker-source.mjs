@@ -1,5 +1,13 @@
 import { Buffer } from "node:buffer";
-import { closeSync, constants, fstatSync, lstatSync, openSync, readSync, realpathSync } from "node:fs";
+import {
+  closeSync,
+  constants,
+  fstatSync,
+  lstatSync,
+  openSync,
+  readSync,
+  realpathSync,
+} from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import {
@@ -53,9 +61,10 @@ function readArchive(directory, artifact) {
     throw new Error("Sparkplug 发行包不是固定普通文件");
   }
   if (before.size !== artifact.size) throw new Error("Sparkplug 固定发行包字节数无效");
-  const flags = process.platform === "win32"
-    ? constants.O_RDONLY
-    : constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK;
+  const flags =
+    process.platform === "win32"
+      ? constants.O_RDONLY
+      : constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK;
   const fd = openSync(path, flags);
   const failures = [];
   let bytes;
@@ -128,7 +137,8 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
     const report = verifySparkplugBrokerSources(resolve(import.meta.dirname, ".."));
     process.stdout.write(`${JSON.stringify(report)}\n`);
   } catch (error) {
-    const message = error instanceof SparkplugSourceError ? error.message : "Sparkplug 发行包取证失败";
+    const message =
+      error instanceof SparkplugSourceError ? error.message : "Sparkplug 发行包取证失败";
     process.stderr.write(`${message}\n`);
     process.exitCode = 1;
   }
