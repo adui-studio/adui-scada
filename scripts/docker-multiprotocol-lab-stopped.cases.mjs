@@ -278,7 +278,7 @@ function createReadFaultTimelineFixture(sourceId) {
 
 // 模拟 Docker 命令及资源副作用；环境和证据文件由实际 Node 文件系统创建和回收。
 function fixture(options = {}) {
-  const resourceId = (digit) => options.freshIdentity ? "f".repeat(63) + digit : digit.repeat(64);
+  const resourceId = (digit) => (options.freshIdentity ? "f".repeat(63) + digit : digit.repeat(64));
   const opcuaContainerId = resourceId("1");
   const modbusContainerId = resourceId("2");
   const brokerContainerId = resourceId("3");
@@ -286,10 +286,19 @@ function fixture(options = {}) {
   const publisherContainerId = resourceId("5");
   const gatewayContainerId = resourceId("6");
   const brokerNetworkId = resourceId("c");
-  const acquisitionIds = [opcuaContainerId, modbusContainerId, publisherContainerId, gatewayContainerId];
-  const sessionPaths = options.freshIdentity && !options.reuseSecretPaths
-    ? { publisher: "C:/lab/recovery/publisher.invalid", gateway: "C:/lab/recovery/gateway.invalid" }
-    : paths;
+  const acquisitionIds = [
+    opcuaContainerId,
+    modbusContainerId,
+    publisherContainerId,
+    gatewayContainerId,
+  ];
+  const sessionPaths =
+    options.freshIdentity && !options.reuseSecretPaths
+      ? {
+          publisher: "C:/lab/recovery/publisher.invalid",
+          gateway: "C:/lab/recovery/gateway.invalid",
+        }
+      : paths;
   const sessionFiles = { [publisher]: sessionPaths.publisher, [gateway]: sessionPaths.gateway };
   const calls = [];
   const containers = new Map();
@@ -431,7 +440,9 @@ function fixture(options = {}) {
       }
       if (args.includes("config")) {
         assert.equal(timeout, 30000);
-        const model = options.acl ? aclModel(name, expectedOverride, sessionFiles) : stoppedModel(name, sessionFiles);
+        const model = options.acl
+          ? aclModel(name, expectedOverride, sessionFiles)
+          : stoppedModel(name, sessionFiles);
         options.config?.(model);
         return success(JSON.stringify(model));
       }
@@ -610,7 +621,12 @@ function fixture(options = {}) {
         assert.equal(actionNotified, false, "只允许单次异常终止");
         const value = containers.get(gatewayContainerId);
         assert.equal(value.State.Status, "running");
-        for (const role of [opcuaContainerId, modbusContainerId, brokerContainerId, publisherContainerId])
+        for (const role of [
+          opcuaContainerId,
+          modbusContainerId,
+          brokerContainerId,
+          publisherContainerId,
+        ])
           assert.equal(containers.get(role).State.Status, "running");
         if (options.signalFailed) return { status: 1, stdout: "测试秘密内容" };
         actionNotified = true;
@@ -621,7 +637,8 @@ function fixture(options = {}) {
           ExitCode: options.gatewayExitCode ?? 137,
         };
         for (const network of networkObjects.values()) {
-          if (options.staleFaultMember !== gatewayContainerId) delete network.Containers[gatewayContainerId];
+          if (options.staleFaultMember !== gatewayContainerId)
+            delete network.Containers[gatewayContainerId];
         }
         return success();
       }
@@ -1700,11 +1717,21 @@ function recoveryFixture(abortOptions = {}, recoveryOptions = {}) {
 }
 
 void test("异常恢复仅允许独立 Windows 确认，拒绝额外参数、目标和其他模式", () => {
-  assert.doesNotThrow(() => assertMultiprotocolRecoveryConfirmation(["--confirm-multiprotocol-recovery"], "win32"));
-  for (const args of [[], ["--confirm-multiprotocol-session"], ["--confirm-multiprotocol-read-fault-opcua"], ["--confirm-multiprotocol-recovery", gatewayContainerId]]) {
+  assert.doesNotThrow(() =>
+    assertMultiprotocolRecoveryConfirmation(["--confirm-multiprotocol-recovery"], "win32"),
+  );
+  for (const args of [
+    [],
+    ["--confirm-multiprotocol-session"],
+    ["--confirm-multiprotocol-read-fault-opcua"],
+    ["--confirm-multiprotocol-recovery", gatewayContainerId],
+  ]) {
     assert.throws(() => assertMultiprotocolRecoveryConfirmation(args, "win32"), /显式确认/u);
   }
-  assert.throws(() => assertMultiprotocolRecoveryConfirmation(["--confirm-multiprotocol-recovery"], "linux"), /显式确认/u);
+  assert.throws(
+    () => assertMultiprotocolRecoveryConfirmation(["--confirm-multiprotocol-recovery"], "linux"),
+    /显式确认/u,
+  );
 });
 
 void test("异常终止及恢复：原会话仅终止 Gateway，完整回收后全新会话重新 ACL 与三协议采集", () => {
@@ -1719,7 +1746,10 @@ void test("异常终止及恢复：原会话仅终止 Gateway，完整回收后�
   assert.equal(result.abortedSession.abortEvidence.sampleCount, 24);
   assert.equal(result.abortedSession.abortEvidence.terminalAbsent, true);
   assert.equal(result.abortedSession.abortEvidence.driverCleanupVerified, false);
-  assert.deepEqual(result.abortedSession.abortAction, { role: "gateway", action: "SIGKILL_DURING_ACQUISITION" });
+  assert.deepEqual(result.abortedSession.abortAction, {
+    role: "gateway",
+    action: "SIGKILL_DURING_ACQUISITION",
+  });
   assert.equal(Object.hasOwn(result.abortedSession, "acquisitionEvidence"), false);
   assert.equal(result.recoveredSession.status, "MULTIPROTOCOL_SESSION_PASS");
   assert.equal(result.recoveredSession.gatewayExitCode, 0);
@@ -1727,7 +1757,12 @@ void test("异常终止及恢复：原会话仅终止 Gateway，完整回收后�
   assert.equal(result.recoveredSession.acquisitionEvidence.sampleCount, 216);
   assert.equal(result.recoveredSession.acquisitionEvidence.tagCount, 12);
   assert.equal(result.recoveredSession.acquisitionEvidence.sessionCount, 3);
-  for (const key of ["freshProjectVerified", "freshResourcesVerified", "freshSecretPathsVerified", "freshSourceSessionsVerified"]) {
+  for (const key of [
+    "freshProjectVerified",
+    "freshResourcesVerified",
+    "freshSecretPathsVerified",
+    "freshSourceSessionsVerified",
+  ]) {
     assert.equal(result[key], true);
   }
   for (const session of [result.abortedSession, result.recoveredSession]) {
@@ -1736,8 +1771,13 @@ void test("异常终止及恢复：原会话仅终止 Gateway，完整回收后�
     assert.equal(session.secretsReclaimed, true);
   }
   assert.equal(f.first.calls.filter((args) => args[1] === "kill").length, 1);
-  assert.equal(f.first.calls.filter((args) => args[1] === "start" && args[2] === gatewayContainerId).length, 1);
-  assert.ok(!f.first.calls.some((args) => args[1] === "stop" && args.at(-1) === gatewayContainerId));
+  assert.equal(
+    f.first.calls.filter((args) => args[1] === "start" && args[2] === gatewayContainerId).length,
+    1,
+  );
+  assert.ok(
+    !f.first.calls.some((args) => args[1] === "stop" && args.at(-1) === gatewayContainerId),
+  );
   assert.ok(!f.second.calls.some((args) => args[1] === "kill"));
   assertReclaimed(f.first);
   assertReclaimed(f.second);

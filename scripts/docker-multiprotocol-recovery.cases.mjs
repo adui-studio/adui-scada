@@ -17,13 +17,22 @@ const records = sources.map((sourceId) => ({
 }));
 const encode = (items) => items.map((record) => JSON.stringify(record)).join("\n") + "\n";
 const before = encode(records);
-const after = before + encode([{ ...records[0], batch: { ...records[0].batch, batchSequence: 2 } }]);
+const after =
+  before + encode([{ ...records[0], batch: { ...records[0].batch, batchSequence: 2 } }]);
 
 // 前缀校验替身仅测试恢复动作组合；完整协议语义由联合外部证据与生命周期测试覆盖。
 function validatePrefix(output) {
-  const lines = output.trim() ? output.trimEnd().split("\n").map((line) => JSON.parse(line)) : [];
+  const lines = output.trim()
+    ? output
+        .trimEnd()
+        .split("\n")
+        .map((line) => JSON.parse(line))
+    : [];
   assert.ok(lines.every((line) => line.transport === "MULTIPROTOCOL_PROGRESS" && line.batch));
-  const proof = sources.map((sourceId) => ({ sourceId, readCount: lines.filter((line) => line.sourceId === sourceId).length }));
+  const proof = sources.map((sourceId) => ({
+    sourceId,
+    readCount: lines.filter((line) => line.sourceId === sourceId).length,
+  }));
   return { ready: proof.every((item) => item.readCount > 0), sources: proof };
 }
 
@@ -34,7 +43,7 @@ function actionFixture(options = {}) {
     gatewayId: options.gatewayId ?? gatewayId,
     checked: (args, timeout) => {
       calls.push({ args, timeout });
-      if (args[1] === "logs") return ++queries === 1 ? before : options.last ?? after;
+      if (args[1] === "logs") return ++queries === 1 ? before : (options.last ?? after);
       assert.deepEqual(args, ["container", "kill", "--signal", "SIGKILL", gatewayId]);
       if (options.killFailed) throw new Error("测试终止命令失败");
       return gatewayId + "\n";
@@ -52,11 +61,14 @@ function actionFixture(options = {}) {
 void test("异常恢复动作：确认三来源采样和当前 Gateway 身份后仅发送一次固定终止信号", () => {
   const f = actionFixture();
   assert.equal(runMultiprotocolAbortAction(f.input), after);
-  assert.deepEqual(f.calls.map((item) => item.args), [
-    ["container", "logs", gatewayId],
-    ["container", "logs", gatewayId],
-    ["container", "kill", "--signal", "SIGKILL", gatewayId],
-  ]);
+  assert.deepEqual(
+    f.calls.map((item) => item.args),
+    [
+      ["container", "logs", gatewayId],
+      ["container", "logs", gatewayId],
+      ["container", "kill", "--signal", "SIGKILL", gatewayId],
+    ],
+  );
   assert.ok(f.calls.every((item) => item.timeout > 0 && item.timeout <= 3000));
 });
 
@@ -94,7 +106,10 @@ void test("异常恢复证据：保留独立前缀但不报告采集完成或驱
     readCount: 4,
     sampleCount: 16,
     beforeSources: sources.map((sourceId) => ({ sourceId, readCount: 1 })),
-    finalSources: sources.map((sourceId) => ({ sourceId, readCount: sourceId === "opcua" ? 2 : 1 })),
+    finalSources: sources.map((sourceId) => ({
+      sourceId,
+      readCount: sourceId === "opcua" ? 2 : 1,
+    })),
     terminalAbsent: true,
     driverCleanupVerified: false,
   });
@@ -112,9 +127,15 @@ void test("异常恢复证据：拒绝篡改、截断、标记及完成汇总", 
 });
 
 void test("异常恢复身份：只提取已验证的三个来源会话且拒绝缺失或额外会话", () => {
-  assert.deepEqual(collectMultiprotocolSessionIds(after), sources.map((id) => id + "-" + suffix));
+  assert.deepEqual(
+    collectMultiprotocolSessionIds(after),
+    sources.map((id) => id + "-" + suffix),
+  );
   assert.throws(() => collectMultiprotocolSessionIds(encode(records.slice(1))), /会话身份/u);
-  const extra = { ...records[0], batch: { ...records[0].batch, sessionId: "opcua-" + suffix.replace(/c$/u, "d") } };
+  const extra = {
+    ...records[0],
+    batch: { ...records[0].batch, sessionId: "opcua-" + suffix.replace(/c$/u, "d") },
+  };
   assert.throws(() => collectMultiprotocolSessionIds(after + encode([extra])), /会话身份/u);
 });
 
@@ -122,7 +143,9 @@ function identity(fresh) {
   return {
     project: "adui-scada-multiprotocol-lab-" + (fresh ? "b" : "a").repeat(32),
     resourceIds: Array.from({ length: 9 }, (_, index) => (fresh ? "b" : "a").repeat(63) + index),
-    secretPaths: ["publisher", "gateway"].map((role) => "c:/lab/" + (fresh ? "new/" : "old/") + role),
+    secretPaths: ["publisher", "gateway"].map(
+      (role) => "c:/lab/" + (fresh ? "new/" : "old/") + role,
+    ),
     sourceSessions: sources.map((id) => id + "-" + (fresh ? suffix.replace(/c$/u, "d") : suffix)),
   };
 }
@@ -135,7 +158,8 @@ void test("异常恢复身份：任意新旧身份复用或台账缺失均拒绝
   const previous = identity(false);
   for (const field of ["project", "resourceIds", "secretPaths", "sourceSessions"]) {
     const current = identity(true);
-    current[field] = field === "project" ? previous[field] : [previous[field][0], ...current[field].slice(1)];
+    current[field] =
+      field === "project" ? previous[field] : [previous[field][0], ...current[field].slice(1)];
     assert.throws(() => assertMultiprotocolFreshIdentity(previous, current), /不独立/u);
   }
   const current = identity(true);

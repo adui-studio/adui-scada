@@ -978,7 +978,10 @@ function runMultiprotocolLabCheck(run, deps, mode, faultSource, identity) {
               : faultMode
                 ? "联合 Gateway 预期故障退出"
                 : "联合 Gateway 正常退出";
-            const code = checked(["container", "wait", gatewayId], abortMode ? 15000 : 180000).trim();
+            const code = checked(
+              ["container", "wait", gatewayId],
+              abortMode ? 15000 : 180000,
+            ).trim();
             states.gateway = ["exited"];
             verifySnapshot(states);
             const gatewayExited = inspect("container", gatewayId);
@@ -996,7 +999,10 @@ function runMultiprotocolLabCheck(run, deps, mode, faultSource, identity) {
             stage = "联合采集日志复核";
             try {
               if (abortMode) {
-                requireEvidence(abortIssued && beforeFaultLogs !== undefined, "缺少异常终止动作证据");
+                requireEvidence(
+                  abortIssued && beforeFaultLogs !== undefined,
+                  "缺少异常终止动作证据",
+                );
                 abortEvidence = validateMultiprotocolAbortedEvidence(
                   beforeFaultLogs,
                   gatewayLogs,
@@ -1174,13 +1180,13 @@ function runMultiprotocolLabCheck(run, deps, mode, faultSource, identity) {
       ? "三协议异常恢复："
       : readFaultMode
         ? "三协议中途故障："
-      : faultMode
-        ? "三协议连接故障："
-        : acquisition
-          ? "三协议联合采集："
-          : acl
-            ? "三协议联合 ACL："
-            : "三协议联合停止态：";
+        : faultMode
+          ? "三协议连接故障："
+          : acquisition
+            ? "三协议联合采集："
+            : acl
+              ? "三协议联合 ACL："
+              : "三协议联合停止态：";
     throw new StoppedError(prefix + failures.join("；"));
   }
   if (identity) {
@@ -1197,9 +1203,9 @@ function runMultiprotocolLabCheck(run, deps, mode, faultSource, identity) {
         ? "MULTIPROTOCOL_ABORT_PASS"
         : readFaultMode
           ? "MULTIPROTOCOL_READ_FAULT_PASS"
-        : faultMode
-          ? "MULTIPROTOCOL_CONNECT_FAULT_PASS"
-          : "MULTIPROTOCOL_SESSION_PASS",
+          : faultMode
+            ? "MULTIPROTOCOL_CONNECT_FAULT_PASS"
+            : "MULTIPROTOCOL_SESSION_PASS",
       serviceCount: 6,
       networkCount: 3,
       brokerFilesVerified: 3,
