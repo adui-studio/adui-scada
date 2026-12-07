@@ -6904,3 +6904,9 @@ E-231 核对 Prisma ORM 固定 RC25 上游提交 e023771490d318a8586017871db80d4
 协作容器 Node 22.16.0 实际执行三份新 MJS 的 node --check 和 node --test scripts/gateway-trust-plan-review.cases.mjs：8/8（118.708704ms），零失败、取消或跳过；覆盖目录参数及路径/换行/额外参数拒绝、真实 SHA-256、空/超限/篡改文件、目录/缺失文件、伪造报告及固定脱敏阶段、实际无参数 CLI 退出 1。使用真实上传 ZIP 的三份原始文件直接运行最终纯审核函数，得到 10/88/10/22/12/46，完整语义摘要 e80915ce7498a89ee3c4c5e3c94ef533b374d6edd0844c030074f571fe0a6bb5；三个文件各追加一个字节均拒绝，真实 Linux 符号链接拒绝。五份仓库源摘要使用远端原文独立计算并与固定基准摘要交叉核对。源/测试/CLI 本地 Git Blob 分别为 79252d34a7684db961a36edee3a6d49f53b39dd1、caece0630698dabfcdf43e79329b50a16513b515、91cc78b980f8b2fffdf162c2ca7f877dbd7baea7。
 
 受协作环境无法解析 GitHub/npm、缺固定 pnpm/Vite+/Node 24.18.0 的限制，未在完整仓库执行实际八文件 CLI 成功路径或全仓检查；Windows 按 [HARNESS](HARNESS.md) 复验。未运行 Prisma 规划器或真实 DB，未生成迁移包、声明、ref、标记或授权；inputFingerprint 为输入摘要而非迁移计划指纹。
+
+## 2026-12-07 · A9-07c3b1 离线迁移图候选局部验证
+
+已复核固定 ORM RC25 的起点解析、配置 migrations.dir、迁移包 manifest/ops、快照格式及原生双部分哈希算法。协作 Node.js 22.16.0 实际执行 node --test scripts/gateway-trust-plan-review.cases.mjs scripts/gateway-trust-plan-package.cases.mjs：12/12（148.300084ms），零失败/取消/跳过。原 8 项输入回归保留，新 4 项覆盖有序操作哈希、起止指纹、篡改、重算哈希后的非新增/数据/空操作拒绝、独立迁移图、快照漂移、额外文件、placeholder 及 ref 拒绝。使用 Node 原生断言、文件系统及人工迁移包替身，不等于官方规划通过。三份变更 MJS 语法检查通过；配置源码经 module stdin 语法检查（Node 22 普通 --check 不接受 .ts），未做 TypeScript 类型检查。五份候选代码 Git Blob 与局部实测/语法检查原文一致。
+
+协作环境无固定 Prisma CLI/pnpm/Vite+，外部 npm Registry/GitHub DNS 不可用；不宣称实际规划、声明文件检查、Windows 完整质量链或 PostgreSQL 事务已完成。原实际三份已审阅 JSON 字节指纹再次一致。新增 CLI 在固定版本 --help 后生成独立本地基线与增量边，实际 ops.json、migration.ts、配对快照和官方输出须由维护者本机生成并再审查，详见 [HARNESS](HARNESS.md) 与 [ADR-0080](adr/0080-gateway-trust-postgresql-transaction.md)。未执行真实 DDL/DML、ACL、签名、marker 更新或数据库访问。

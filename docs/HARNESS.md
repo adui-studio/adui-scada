@@ -6820,3 +6820,23 @@ Write-Host "A9-07c3b1 输入门禁验收退出码：$LASTEXITCODE"
 ```
 
 预期新增专项 8/8、Vite+ 零警告/Lint/类型错误、110 份 Markdown、GATEWAY_TRUST_PLAN_INPUTS_REVIEWED，新增对象 10/88/10/22/12/46（表/列/主键/索引/外键/CHECK），独立 inputFingerprint，declarationsRevalidated=false、nativePlannerInvoked=false、planGenerated=false、databaseAccessed=false、databaseWriteAdmitted=false，退出 0。若原发射目录或文件不存在、原始字节不同或身份核验失败，提供 GATEWAY_TRUST_PLAN_INPUTS_REJECTED 的 stage/reasonCode 并保留证据，不重新发射或修改固定摘要绕过。未批准实际迁移或数据库操作。
+
+## 2026-12-07 · A9-07c3b1 固定离线迁移图候选增量验收
+
+本批合并验收上次输入预检和本次迁移包生成候选；生成入口内部重新执行输入门禁，不另跑 inputs，不重新发射。保留同次 .artifacts/gateway-trust-contract-1KsPwn 下两份 contract.json、两份 contract.d.ts 和 review.json。若缺失或摘要不匹配，停止，不修改固定值绕过。先执行：
+
+```powershell
+git pull --ff-only &&
+pnpm run test:gateway:trust:plan &&
+pnpm run config:check &&
+pnpm run messages:check &&
+vp check --fix &&
+vp check &&
+pnpm run docs:check &&
+git diff --check &&
+pnpm run db:prisma8:gateway:plan:generate --run gateway-trust-contract-1KsPwn
+
+Write-Host "A9-07c3b1 离线迁移包生成验收退出码：$LASTEXITCODE"
+```
+
+预期 Node 12/12、Vite+ 零警告错误、110 份 Markdown，固定 CLI 生成 GATEWAY_TRUST_PLAN_PACKAGES_GENERATED，nativePlannerInvoked=true、planGenerated=true、packageSemanticReviewRequired=true、plannerOutputReviewRequired=true、planAdmitted=false、databaseAccessed=false、databaseWriteAdmitted=false。两条本地迁移边分别为 null → 基准和基准 → 候选；仅本地基线边从空图生成，不操作数据库。增量阶段显式使用批准基准。报告成功不证明实际操作语义已批准；须提供本次新目录的 plan-review.json、baseline-plan-output.txt、candidate-plan-output.txt 和 migrations 内完整两条边及配对快照，以供离线语义审核。不要上传 .env 或凭据，不运行生成的 migration.ts 或任何数据库命令。失败仅提供 GATEWAY_TRUST_PLAN_PACKAGES_REJECTED 固定阶段、原因码、官方诊断码和目录名，保留现场、不自动重试。真实数据库操作仍关闭。

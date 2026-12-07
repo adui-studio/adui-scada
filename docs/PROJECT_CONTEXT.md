@@ -4212,3 +4212,7 @@ c3b 先评审固定 CLI 离线显式基准规划与隔离真实只读目录核�
 ## 2026-12-07 · A9-07c3b1 首批规划输入门禁候选
 
 已恢复 588a035f 六份语义审核文档提交。新增纯 Node 输入预检固定三份已批准 JSON、五份源文件、有界读取及独立完整语义复算；八项实际 Node 22.16.0 局部通过，实际三份发射文件审核及三项单字节篡改拒绝通过，固定工具链和完整仓库八文件 CLI 待 Windows 验收。原生规划器显式 origin 仍须核对迁移图与快照，下一批再验证实际固定 CLI 能力及生成包。详见 [ADR-0080](adr/0080-gateway-trust-postgresql-transaction.md) 与 [验收](VALIDATION.md)。不改变正式 PSL、运行时、依赖、数据库角色、ACL 或生产门禁；PR #272 Draft、Assignee adui-dev。
+
+## 2026-12-07 · A9-07c3b1 固定离线迁移图候选
+
+远端 92dedc01 输入门禁已确认，Windows 正式结果尚未取得。按 [ADR-0080](adr/0080-gateway-trust-postgresql-transaction.md) 第 11.4 节采用独立目录两步显式原生规划：仅以已审核十二表生成本地空图基线边，再以精确原生基准指纹生成候选增量边。复用八份原始输入保护、声明哈希标识、固定 CLI 与无连接白名单，核对两条迁移边、原生包哈希、非空新增操作、文件集合、原基线和快照完整性。新增显式生成入口，不进入 ready，累计纯 Node 12/12 局部通过，正式固定 CLI 与 Windows 待复验。实际包完整 SQL 操作语义与官方输出尚未审核；planAdmitted=false，数据库、角色、标记、正式 Provider 和设备权限均不变。PR #272 保持 Draft、Assignee adui-dev。

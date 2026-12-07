@@ -2642,3 +2642,10 @@ A9-06b1 已由维护者 Windows 复验关闭：模拟帧 4/4、发布生命周�
 - [scripts/gateway-trust-plan-review.mjs](../scripts/gateway-trust-plan-review.mjs)：批准原始字节、固定仓库源、物理新增结构及独立输入摘要审核，不调用规划器。
 - [scripts/review-gateway-trust-plan-inputs.mjs](../scripts/review-gateway-trust-plan-inputs.mjs)：显式 --run 入口、固定脱敏失败状态及非零退出码。
 - [scripts/gateway-trust-plan-review.cases.mjs](../scripts/gateway-trust-plan-review.cases.mjs)：独立 Node 专项，纳入 ready；真实发射目录输入复验单独执行。
+
+## A9-07c3b1 · 可信采集隔离离线迁移图候选
+
+- [scripts/gateway-trust-plan-package.mjs](../scripts/gateway-trust-plan-package.mjs)：固定迁移边、原生双部分哈希、文件与快照边界审核；非 SQL 语义准入器。
+- [scripts/gateway-trust-plan-package.cases.mjs](../scripts/gateway-trust-plan-package.cases.mjs)：四项新增 Node 夹具专项，累计 12 项进入既有 ready 输入专项。
+- [apps/server/prisma8-gateway-trust-plan.config.ts](../apps/server/prisma8-gateway-trust-plan.config.ts)：独立离线目录配置，不继承父配置或使用数据库连接。
+- [scripts/plan-gateway-trust-contract.mjs](../scripts/plan-gateway-trust-contract.mjs)：复用批准输入、固定 CLI 帮助门禁、基线与显式增量规划、前后证据核验及报告；实际生成单独执行，不进入 ready，不执行 SQL。

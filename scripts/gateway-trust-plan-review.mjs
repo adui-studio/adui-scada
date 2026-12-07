@@ -61,7 +61,7 @@ export function requireReviewedBytes(bytes, expectedHash) {
 }
 
 /** 不读取符号链接、目录或超出上限的文件；调用方只使用固定文件名。 */
-export function readReviewedPlanFile(path, expectedHash) {
+export function readBoundedPlanFile(path) {
   const info = lstatSync(path, { throwIfNoEntry: false });
   requireCondition(
     info?.isFile() &&
@@ -98,10 +98,15 @@ export function readReviewedPlanFile(path, expectedHash) {
         realpathSync(path) === path,
       "可信采集规划输入读取期间发生变化",
     );
-    return requireReviewedBytes(bytes.subarray(0, offset), expectedHash);
+    return bytes.subarray(0, offset);
   } finally {
     closeSync(fd);
   }
+}
+
+/** 固定批准证据必须在有界读取之后再验证原始字节。 */
+export function readReviewedPlanFile(path, expectedHash) {
+  return requireReviewedBytes(readBoundedPlanFile(path), expectedHash);
 }
 
 /** 对象键确定性排序，数组保留物理列顺序；仅供本次已审核 JSON 的摘要复算。 */

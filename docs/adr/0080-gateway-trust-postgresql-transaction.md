@@ -188,3 +188,15 @@ A9-07c2 先离线发射增量 Contract、声明、中文注释和权限预览，
 新增纯 Node [规划输入审核](../../scripts/gateway-trust-plan-review.mjs) 与 [显式入口](../../scripts/review-gateway-trust-plan-inputs.mjs)。只接受 --run 后固定离线发射目录名；锁定第十一节三份真实 JSON 原始 SHA-256 及五份仓库源（基准 PSL、初始注释、候选 PSL、候选注释、清单），单文件 1 MiB 上限，固定文件名、常规文件和真实路径检查，有界读取及句柄前后身份核对，固定阶段与原因码脱敏。再次核对既有十二表及命名空间不变、原生报告和十表完整语义摘要。独立 inputFingerprint 绑定版本、八份原始证据摘要、两原生存储指纹、新增对象清单及语义摘要，尚非实际迁移计划或数据库准入指纹。任何已审核原文改变，包括重新发射产生的不同原始字节，须独立重审后才能更新固定值；不自动批准新产物。
 
 本批不执行任何 Prisma 命令，不验证新声明，不创建迁移包、快照、ref、SQL、数据库或角色。成功只表示实际输入证据满足该离线预检；nativePlannerInvoked、planGenerated、declarationsRevalidated、databaseAccessed、databaseWriteAdmitted 均为 false。后续独立验证固定 CLI 能力及声明，明确 origin 的装配方式，再审核实际 ops.json 和完整包；不能以对象数量或输入摘要替代迁移操作证明。ADR 维持 Proposed。
+
+### 11.4 A9-07c3b1 第二批：固定离线迁移图与候选包生成
+
+92dedc01 的输入预检已确认远端提交，维护者 Windows 正式增量结果尚未收到。本批按累计开发原则推进，不关闭该门禁。固定 ORM RC25 上游 e023771490d318a8586017871db80d4cc9f618d5 的 plan-resolution.ts、plan.ts、Postgres define-config.ts、migration io.ts、control-migration-types.ts、contract-snapshot-store.ts、hash.ts 与 canonicalize-json.ts 已复核：hash 必须解析为图节点或有效引用；迁移图中每条边由 manifest 与 ops.json 标识；快照由官方工具按内容寻址写出；迁移包哈希按元数据（去 migrationHash）与有序操作数组分别规范化求 SHA-256，再对两个摘要数组求 SHA-256。固定 CLI RC35 实际包装行为仍待本机核实。
+
+采用两个显式离线规划步骤，不伪造 ref、marker 或手工迁移包。新 [隔离配置](../../apps/server/prisma8-gateway-trust-plan.config.ts) 不继承父配置，不接数据库连接，迁移目录固定在新 .artifacts/gateway-trust-plan-* 内。先运行固定 CLI 的 migration plan --help 确认 --from 和 --name；第一步只用已审核十二表源及 JSON，从 @empty 生成本地迁移图基线边 null → 原十二表指纹，绝不执行它或用候选二十二表作为空图目标。第二步必须显式以该十二表指纹为 --from，候选为目的；这是解决图节点装配的设计选择，不是允许候选全量建表或重新初始化原业务库。不得使用隐式 origin、db ref、db sign、db update、db migrate、Prisma 7 迁移或数据损失/权限扩大同意参数。
+
+[生成入口](../../scripts/plan-gateway-trust-contract.mjs) 复用八份批准原始字节和环境白名单，复制精确源、JSON 与同次声明至新目录，核对声明的 storage/execution/profile 标识。两次固定 CLI 规划均无 Shell、无 stdin、有界输出与超时。[迁移包审核](../../scripts/gateway-trust-plan-package.mjs) 仅允许 app 与 snapshots，基线后恰一条边，增量后恰两条边且基线五份文件摘要保持一致；空 refs 目录可接受但不得有 ref 文件；核对起止指纹、原生内容哈希、非空 additive 操作数组、无 invariantId、精确 manifest/ops/source 与配对快照文件，拒绝源码显式 placeholder/rawSql/dataTransform 调用。快照 JSON 必须完整深比较相等，声明标识再次核对；原八份输入及隔离副本复核不变。成功保留两个官方输出及五类文件摘要、输入与包证据指纹；失败固定阶段、原因码、官方诊断码及新目录名，不自动重试或删除现场。
+
+操作类别和源码文本检查不能证明 SQL 操作本身只涉及批准新增对象；本批不独立解析原生 ops 内目标、SQL 参数、pre/postcheck、依赖顺序或官方警告。生成报告 GATEWAY_TRUST_PLAN_PACKAGES_GENERATED 必须同时保留 packageSemanticReviewRequired=true、plannerOutputReviewRequired=true、planAdmitted=false、databaseAccessed=false、databaseWriteAdmitted=false。包指纹绑定本轮原始内容（含原生时间戳及输出），不声称不同规划轮次的逻辑指纹必然相同。待实际生成两条边后独立审查增量包全部操作及完整 10/88/10/22/12/46 范围；如果固定版本不支持或形状不符则停止并保留脱敏证据，不放宽约束。c3b2 真实目录、c3c/c3d DDL/ACL 仍不开放。
+
+协作 Node 22.16.0 实际专项 12/12（148.300084ms），既有 8 项加迁移包/图 4 项；使用真实 Node 临时文件和人工迁移包替身，不是官方规划器结果。MJS 语法检查及配置 JS 源语法检查通过（Node 22.16.0 不直接支持该 .ts 的普通 --check，改用 module stdin 检查同一源码，非 TypeScript 类型检查）。无固定 CLI、pnpm 或 Vite+，网络无法解析 npm Registry/GitHub；Windows 正式检查、原始声明及官方实际迁移包待验收。ADR 保持 Proposed。

@@ -756,7 +756,7 @@ assert.ok(
 assert.ok(!scripts.ready?.includes("db:prisma8:gateway:emit"), "候选原生契约发射必须独立显式执行");
 assert.equal(
   scripts["test:gateway:trust:plan"],
-  "node --test scripts/gateway-trust-plan-review.cases.mjs",
+  "node --test scripts/gateway-trust-plan-review.cases.mjs scripts/gateway-trust-plan-package.cases.mjs",
 );
 assert.equal(
   scripts["db:prisma8:gateway:plan:inputs"],
@@ -769,6 +769,15 @@ assert.ok(
 assert.ok(
   !scripts.ready?.includes("db:prisma8:gateway:plan:inputs"),
   "实际已审阅生成物复核必须独立显式执行",
+);
+
+assert.equal(
+  scripts["db:prisma8:gateway:plan:generate"],
+  "node scripts/plan-gateway-trust-contract.mjs",
+);
+assert.ok(
+  !scripts.ready?.includes("db:prisma8:gateway:plan:generate"),
+  "实际原生迁移包生成必须独立显式执行",
 );
 
 console.log(`共享配置检查通过：${expected.size} 个 TSConfig 消费端，根目录统一管理格式化与 Lint`);
