@@ -6,7 +6,13 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { crc32, deflateRawSync } from "node:zlib";
-import { assembleSparkplugBuildPayload, buildSparkplugPayload, readSparkplugZipFiles, SPARKPLUG_BUILD_DOCKERFILE, verifySparkplugBuildImage } from "./sparkplug-broker-build.mjs";
+import {
+  assembleSparkplugBuildPayload,
+  buildSparkplugPayload,
+  readSparkplugZipFiles,
+  SPARKPLUG_BUILD_DOCKERFILE,
+  verifySparkplugBuildImage,
+} from "./sparkplug-broker-build.mjs";
 
 // 独立构造 STORE 与 DEFLATE 夹具，分别覆盖实际解码和中央目录 CRC。
 function zip(names, method = 0) {
@@ -50,13 +56,53 @@ function zip(names, method = 0) {
   end.writeUInt32LE(offset, 16);
   return Buffer.concat([...locals, directory, end]);
 }
-const broker = ["bin/hivemq.jar", "conf/config.xsd", "conf/logback.xml", "sbom/bom.json", "sbom/bom.xml", "third-party-licenses/LEGAL", "third-party-licenses/NOTICE", "third-party-licenses/licenses", "third-party-licenses/licenses.html", "README.txt", "conf/config.xml", "bin/run.sh", "extensions/hivemq-allow-all-extension/hivemq-extension.xml", "extensions/hivemq-allow-all-extension/hivemq-allow-all-extension-1.1.4.jar"].map((name) => `hivemq-ce-2026.5/${name}`);
-const rbac = ["hivemq-extension.xml", "hivemq-file-rbac-extension-4.6.20.jar", "LICENSE", "conf/config.xml", "conf/credentials.xml"].map((name) => `hivemq-file-rbac-extension/${name}`);
+const broker = [
+  "bin/hivemq.jar",
+  "conf/config.xsd",
+  "conf/logback.xml",
+  "sbom/bom.json",
+  "sbom/bom.xml",
+  "third-party-licenses/LEGAL",
+  "third-party-licenses/NOTICE",
+  "third-party-licenses/licenses",
+  "third-party-licenses/licenses.html",
+  "README.txt",
+  "conf/config.xml",
+  "bin/run.sh",
+  "extensions/hivemq-allow-all-extension/hivemq-extension.xml",
+  "extensions/hivemq-allow-all-extension/hivemq-allow-all-extension-1.1.4.jar",
+].map((name) => `hivemq-ce-2026.5/${name}`);
+const rbac = [
+  "hivemq-extension.xml",
+  "hivemq-file-rbac-extension-4.6.20.jar",
+  "LICENSE",
+  "conf/config.xml",
+  "conf/credentials.xml",
+].map((name) => `hivemq-file-rbac-extension/${name}`);
 const config = Buffer.from("<hivemq/>");
 const payload = () => assembleSparkplugBuildPayload(zip(broker, 8), zip(rbac), config).files;
 const sha = (character) => `sha256:${character.repeat(64)}`;
-const base = { Id: "sha256:c0354c31371187cc74d3db319eb0d02e4fe5e748a5a680baab9897e1b9e47762", Os: "linux", Architecture: "amd64", RootFS: { Type: "layers", Layers: ["1", "2", "3", "4", "5"].map(sha) } };
-const candidate = { Id: sha("a"), Os: "linux", Architecture: "amd64", RootFS: { Type: "layers", Layers: [...base.RootFS.Layers, sha("6")] }, Config: { User: "10000:10000", WorkingDir: "/opt/hivemq", Labels: { "org.adui.scada.scope": "sparkplug-nonproduction-lab" }, Entrypoint: ["/bin/false"], Cmd: null, Volumes: null, ExposedPorts: null } };
+const base = {
+  Id: "sha256:c0354c31371187cc74d3db319eb0d02e4fe5e748a5a680baab9897e1b9e47762",
+  Os: "linux",
+  Architecture: "amd64",
+  RootFS: { Type: "layers", Layers: ["1", "2", "3", "4", "5"].map(sha) },
+};
+const candidate = {
+  Id: sha("a"),
+  Os: "linux",
+  Architecture: "amd64",
+  RootFS: { Type: "layers", Layers: [...base.RootFS.Layers, sha("6")] },
+  Config: {
+    User: "10000:10000",
+    WorkingDir: "/opt/hivemq",
+    Labels: { "org.adui.scada.scope": "sparkplug-nonproduction-lab" },
+    Entrypoint: ["/bin/false"],
+    Cmd: null,
+    Volumes: null,
+    ExposedPorts: null,
+  },
+};
 
 void test("Sparkplug 实际提取 STORE 和 DEFLATE 指定内容且不提取其他条目", () => {
   for (const method of [0, 8]) {
@@ -81,31 +127,87 @@ void test("Sparkplug 只保留十五个固定载荷，不复制官方默认扩�
   const files = payload();
   assert.equal(files.size, 15);
   assert.equal(files.get("conf/config.xml").toString(), "<hivemq/>");
-  assert.match(files.get("extensions/hivemq-file-rbac-extension/conf/config.xml").toString(), /<password-type>HASHED<\/password-type>/u);
+  assert.match(
+    files.get("extensions/hivemq-file-rbac-extension/conf/config.xml").toString(),
+    /<password-type>HASHED<\/password-type>/u,
+  );
   for (const name of files.keys()) assert.doesNotMatch(name, /allow-all|credentials\.xml|run\.sh/u);
   assert.equal(files.get("bin/hivemq.jar").toString(), "合成内容：hivemq-ce-2026.5/bin/hivemq.jar");
-  assert.equal(files.get("third-party-licenses/NOTICE").toString(), "合成内容：hivemq-ce-2026.5/third-party-licenses/NOTICE");
-  assert.throws(() => assembleSparkplugBuildPayload(zip(broker.filter((name) => !name.endsWith("logback.xml"))), zip(rbac), config), /固定载荷文件缺失/u);
+  assert.equal(
+    files.get("third-party-licenses/NOTICE").toString(),
+    "合成内容：hivemq-ce-2026.5/third-party-licenses/NOTICE",
+  );
+  assert.throws(
+    () =>
+      assembleSparkplugBuildPayload(
+        zip(broker.filter((name) => !name.endsWith("logback.xml"))),
+        zip(rbac),
+        config,
+      ),
+    /固定载荷文件缺失/u,
+  );
 });
 
 void test("Sparkplug 候选构建固定基础摘要、禁止默认启动且排除仓库实验归档", () => {
-  assert.match(SPARKPLUG_BUILD_DOCKERFILE, /^FROM docker\.io\/library\/eclipse-temurin@sha256:540a2213eec76caba2ed5ec727034267a0537c98e94d0d469003f5db909fee72$/mu);
-  assert.match(SPARKPLUG_BUILD_DOCKERFILE, /^COPY --chown=10000:10000 payload\/ \/opt\/hivemq\/$/mu);
+  assert.match(
+    SPARKPLUG_BUILD_DOCKERFILE,
+    /^FROM docker\.io\/library\/eclipse-temurin@sha256:540a2213eec76caba2ed5ec727034267a0537c98e94d0d469003f5db909fee72$/mu,
+  );
+  assert.match(
+    SPARKPLUG_BUILD_DOCKERFILE,
+    /^COPY --chown=10000:10000 payload\/ \/opt\/hivemq\/$/mu,
+  );
   assert.match(SPARKPLUG_BUILD_DOCKERFILE, /^ENTRYPOINT \["\/bin\/false"\]$/mu);
   assert.doesNotMatch(SPARKPLUG_BUILD_DOCKERFILE, /^(RUN|ADD|VOLUME|EXPOSE)\b/mu);
   const ignore = readFileSync(new URL("../.dockerignore", import.meta.url), "utf8").split(/\r?\n/u);
   assert.ok(ignore.includes(".artifacts"));
   assert.ok(ignore.includes("**/.artifacts"));
-  assert.equal(ignore.some((line) => line.startsWith("!")), false);
+  assert.equal(
+    ignore.some((line) => line.startsWith("!")),
+    false,
+  );
 });
 
 void test("Sparkplug 镜像身份拒绝基础层、配置或默认入口漂移", () => {
-  assert.deepEqual(verifySparkplugBuildImage(base, candidate, candidate.Id), { imageId: candidate.Id, baseImageId: base.Id, baseLayers: 5, addedLayers: 1 });
-  for (const patch of [{ User: "root" }, { Entrypoint: ["java"] }, { Cmd: ["任意命令"] }, { Volumes: { "/data": {} } }, { ExposedPorts: { "1883/tcp": {} } }]) {
-    assert.throws(() => verifySparkplugBuildImage(base, { ...candidate, Config: { ...candidate.Config, ...patch } }, candidate.Id), /禁止启动配置不匹配/u);
+  assert.deepEqual(verifySparkplugBuildImage(base, candidate, candidate.Id), {
+    imageId: candidate.Id,
+    baseImageId: base.Id,
+    baseLayers: 5,
+    addedLayers: 1,
+  });
+  for (const patch of [
+    { User: "root" },
+    { Entrypoint: ["java"] },
+    { Cmd: ["任意命令"] },
+    { Volumes: { "/data": {} } },
+    { ExposedPorts: { "1883/tcp": {} } },
+  ]) {
+    assert.throws(
+      () =>
+        verifySparkplugBuildImage(
+          base,
+          { ...candidate, Config: { ...candidate.Config, ...patch } },
+          candidate.Id,
+        ),
+      /禁止启动配置不匹配/u,
+    );
   }
-  assert.throws(() => verifySparkplugBuildImage(base, { ...candidate, RootFS: { Type: "layers", Layers: [sha("b"), ...candidate.RootFS.Layers.slice(1)] } }, candidate.Id), /来源或禁止启动配置不匹配/u);
-  assert.throws(() => verifySparkplugBuildImage({ ...base, Id: sha("b") }, candidate, candidate.Id), /来源或禁止启动配置不匹配/u);
+  assert.throws(
+    () =>
+      verifySparkplugBuildImage(
+        base,
+        {
+          ...candidate,
+          RootFS: { Type: "layers", Layers: [sha("b"), ...candidate.RootFS.Layers.slice(1)] },
+        },
+        candidate.Id,
+      ),
+    /来源或禁止启动配置不匹配/u,
+  );
+  assert.throws(
+    () => verifySparkplugBuildImage({ ...base, Id: sha("b") }, candidate, candidate.Id),
+    /来源或禁止启动配置不匹配/u,
+  );
 });
 
 void test("Sparkplug 构建真实临时上下文只传固定载荷，绑定本地镜像 ID 并回收目录", () => {
@@ -115,12 +217,14 @@ void test("Sparkplug 构建真实临时上下文只传固定载荷，绑定本�
   const run = (args) => {
     calls.push(args);
     if (args[0] === "pull") return { status: 0, stdout: "" };
-    if (args[0] === "image") return { status: 0, stdout: JSON.stringify(args.at(-1) === candidate.Id ? candidate : base) };
+    if (args[0] === "image")
+      return { status: 0, stdout: JSON.stringify(args.at(-1) === candidate.Id ? candidate : base) };
     assert.equal(args[0], "build");
     context = args.at(-1);
     const metadata = args[args.indexOf("--metadata-file") + 1];
     assert.deepEqual(readdirSync(context), ["Dockerfile", "payload"]);
-    for (const [name, bytes] of files) assert.deepEqual(readFileSync(join(context, "payload", name)), bytes);
+    for (const [name, bytes] of files)
+      assert.deepEqual(readFileSync(join(context, "payload", name)), bytes);
     assert.equal(readFileSync(join(context, "Dockerfile"), "utf8"), SPARKPLUG_BUILD_DOCKERFILE);
     writeFileSync(metadata, JSON.stringify({ "containerimage.config.digest": candidate.Id }));
     return { status: 0, stdout: "" };
@@ -133,8 +237,22 @@ void test("Sparkplug 构建真实临时上下文只传固定载荷，绑定本�
   assert.equal(report.brokerStarted, false);
   assert.equal(report.imageSecurityVerified, false);
   assert.equal(existsSync(context), false);
-  assert.deepEqual(calls.map((args) => args[0]), ["pull", "image", "build", "image"]);
-  assert.deepEqual(calls[2].slice(0, 10), ["build", "--builder", "default", "--platform", "linux/amd64", "--network", "none", "--pull=false", "--load", "--metadata-file"]);
+  assert.deepEqual(
+    calls.map((args) => args[0]),
+    ["pull", "image", "build", "image"],
+  );
+  assert.deepEqual(calls[2].slice(0, 10), [
+    "build",
+    "--builder",
+    "default",
+    "--platform",
+    "linux/amd64",
+    "--network",
+    "none",
+    "--pull=false",
+    "--load",
+    "--metadata-file",
+  ]);
 });
 
 void test("Sparkplug 构建失败回收上下文且不检查或启动候选镜像", () => {
@@ -147,12 +265,17 @@ void test("Sparkplug 构建失败回收上下文且不检查或启动候选镜�
     context = args.at(-1);
     return { status: 1, stderr: "外部敏感诊断" };
   };
-  assert.throws(() => buildSparkplugPayload(payload(), run), { message: "Sparkplug 候选镜像构建失败" });
+  assert.throws(() => buildSparkplugPayload(payload(), run), {
+    message: "Sparkplug 候选镜像构建失败",
+  });
   assert.equal(existsSync(context), false);
   assert.deepEqual(calls, ["pull", "image", "build"]);
   const files = payload();
   files.set("../越界", Buffer.from("非法"));
-  assert.throws(() => buildSparkplugPayload(files, () => assert.fail("不应调用 Docker")), /固定白名单/u);
+  assert.throws(
+    () => buildSparkplugPayload(files, () => assert.fail("不应调用 Docker")),
+    /固定白名单/u,
+  );
 });
 
 void test("Sparkplug 真实命令拒绝任意参数和远端构建器覆盖", () => {
@@ -163,7 +286,10 @@ void test("Sparkplug 真实命令拒绝任意参数和远端构建器覆盖", ()
     assert.equal(result.stderr.trim(), "Sparkplug 镜像构建需要唯一固定确认参数");
     assert.equal(result.stdout, "");
   }
-  const result = spawnSync(process.execPath, [entry, "--confirm-build-sparkplug-lab"], { encoding: "utf8", env: { ...process.env, BUILDX_BUILDER: "remote" } });
+  const result = spawnSync(process.execPath, [entry, "--confirm-build-sparkplug-lab"], {
+    encoding: "utf8",
+    env: { ...process.env, BUILDX_BUILDER: "remote" },
+  });
   assert.equal(result.status, 1);
   assert.equal(result.stderr.trim(), "Sparkplug 镜像构建拒绝外部构建器覆盖");
 });

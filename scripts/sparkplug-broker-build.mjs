@@ -5,22 +5,37 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { crc32, inflateRawSync } from "node:zlib";
-import { inspectSparkplugZipDirectory, reviewSparkplugArchiveLayout } from "./sparkplug-broker-layout.mjs";
+import {
+  inspectSparkplugZipDirectory,
+  reviewSparkplugArchiveLayout,
+} from "./sparkplug-broker-layout.mjs";
 import { SPARKPLUG_RBAC_EXTENSION_CONFIG } from "./sparkplug-broker-rbac.mjs";
 import { readVerifiedSparkplugBrokerSources } from "./sparkplug-broker-source.mjs";
 
-const BASE = "docker.io/library/eclipse-temurin@sha256:540a2213eec76caba2ed5ec727034267a0537c98e94d0d469003f5db909fee72";
+const BASE =
+  "docker.io/library/eclipse-temurin@sha256:540a2213eec76caba2ed5ec727034267a0537c98e94d0d469003f5db909fee72";
 const BASE_ID = "sha256:c0354c31371187cc74d3db319eb0d02e4fe5e748a5a680baab9897e1b9e47762";
 const CONFIG_SHA = "2e8dea785e4872b93b69a1a50fce8bb63d207dc3a9a5a6aac04f65676fb82c11";
 const BROKER_ROOT = "hivemq-ce-2026.5/";
 const EXTENSION_ROOT = "hivemq-file-rbac-extension/";
 const EXTENSION_DEST = `extensions/${EXTENSION_ROOT}`;
 const BROKER_FILES = Object.freeze([
-  "bin/hivemq.jar", "conf/config.xsd", "conf/logback.xml", "sbom/bom.json", "sbom/bom.xml",
-  "third-party-licenses/LEGAL", "third-party-licenses/NOTICE", "third-party-licenses/licenses",
-  "third-party-licenses/licenses.html", "README.txt",
+  "bin/hivemq.jar",
+  "conf/config.xsd",
+  "conf/logback.xml",
+  "sbom/bom.json",
+  "sbom/bom.xml",
+  "third-party-licenses/LEGAL",
+  "third-party-licenses/NOTICE",
+  "third-party-licenses/licenses",
+  "third-party-licenses/licenses.html",
+  "README.txt",
 ]);
-const RBAC_FILES = Object.freeze(["hivemq-extension.xml", "hivemq-file-rbac-extension-4.6.20.jar", "LICENSE"]);
+const RBAC_FILES = Object.freeze([
+  "hivemq-extension.xml",
+  "hivemq-file-rbac-extension-4.6.20.jar",
+  "LICENSE",
+]);
 export const SPARKPLUG_BUILD_DOCKERFILE = `FROM ${BASE}
 LABEL org.adui.scada.scope="sparkplug-nonproduction-lab"
 COPY --chown=10000:10000 payload/ /opt/hivemq/
@@ -57,7 +72,8 @@ export function readSparkplugZipFiles(bytes, names) {
         if (bytes.readUInt16LE(offset + 10) === 0) payload = Buffer.from(compressed);
         else {
           const result = inflateRawSync(compressed, { info: true, maxOutputLength: entry.size });
-          if (result.engine.bytesWritten !== compressed.length) fail("Sparkplug 压缩载荷存在剩余字节");
+          if (result.engine.bytesWritten !== compressed.length)
+            fail("Sparkplug 压缩载荷存在剩余字节");
           payload = result.buffer;
         }
       } catch (error) {
@@ -69,7 +85,11 @@ export function readSparkplugZipFiles(bytes, names) {
       }
       files.set(entry.name, payload);
     }
-    offset += 46 + bytes.readUInt16LE(offset + 28) + bytes.readUInt16LE(offset + 30) + bytes.readUInt16LE(offset + 32);
+    offset +=
+      46 +
+      bytes.readUInt16LE(offset + 28) +
+      bytes.readUInt16LE(offset + 30) +
+      bytes.readUInt16LE(offset + 32);
   }
   if (files.size !== wanted.size) fail("Sparkplug 固定载荷文件缺失");
   return files;
@@ -78,11 +98,18 @@ export function readSparkplugZipFiles(bytes, names) {
 /** 纯装配候选，不执行 JAR、不写入凭据；真实入口还须核对固定发行摘要。 */
 export function assembleSparkplugBuildPayload(brokerBytes, rbacBytes, config) {
   const layout = reviewSparkplugArchiveLayout(
-    inspectSparkplugZipDirectory(brokerBytes), inspectSparkplugZipDirectory(rbacBytes),
+    inspectSparkplugZipDirectory(brokerBytes),
+    inspectSparkplugZipDirectory(rbacBytes),
   );
   if (layout.extensionRoot !== EXTENSION_ROOT) fail("Sparkplug 实际扩展根目录发生变化");
-  const broker = readSparkplugZipFiles(brokerBytes, BROKER_FILES.map((name) => BROKER_ROOT + name));
-  const rbac = readSparkplugZipFiles(rbacBytes, RBAC_FILES.map((name) => EXTENSION_ROOT + name));
+  const broker = readSparkplugZipFiles(
+    brokerBytes,
+    BROKER_FILES.map((name) => BROKER_ROOT + name),
+  );
+  const rbac = readSparkplugZipFiles(
+    rbacBytes,
+    RBAC_FILES.map((name) => EXTENSION_ROOT + name),
+  );
   const files = new Map();
   for (const name of BROKER_FILES) files.set(name, broker.get(BROKER_ROOT + name));
   for (const name of RBAC_FILES) files.set(EXTENSION_DEST + name, rbac.get(EXTENSION_ROOT + name));
@@ -101,8 +128,14 @@ function isImageId(value) {
 
 function imageLayers(image) {
   const layers = image?.RootFS?.Layers;
-  if (image?.Os !== "linux" || image.Architecture !== "amd64" || !isImageId(image.Id) ||
-      image.RootFS?.Type !== "layers" || !Array.isArray(layers) || !layers.every(isImageId)) {
+  if (
+    image?.Os !== "linux" ||
+    image.Architecture !== "amd64" ||
+    !isImageId(image.Id) ||
+    image.RootFS?.Type !== "layers" ||
+    !Array.isArray(layers) ||
+    !layers.every(isImageId)
+  ) {
     fail("Sparkplug 本地镜像身份结构无效");
   }
   return layers;
@@ -113,17 +146,32 @@ export function verifySparkplugBuildImage(base, image, expectedId) {
   const baseLayers = imageLayers(base);
   const layers = imageLayers(image);
   const config = image.Config;
-  if (base.Id !== BASE_ID || baseLayers.length !== 5 || image.Id !== expectedId ||
-      layers.length <= baseLayers.length || !baseLayers.every((layer, index) => layer === layers[index]) ||
-      config?.User !== "10000:10000" || config.WorkingDir !== "/opt/hivemq" ||
-      config.Labels?.["org.adui.scada.scope"] !== "sparkplug-nonproduction-lab" ||
-      JSON.stringify(config.Entrypoint) !== '["/bin/false"]' ||
-      (config.Cmd !== null && !(Array.isArray(config.Cmd) && config.Cmd.length === 0)) ||
-      (config.Volumes !== null && config.Volumes !== undefined && Object.keys(config.Volumes).length !== 0) ||
-      (config.ExposedPorts !== null && config.ExposedPorts !== undefined && Object.keys(config.ExposedPorts).length !== 0)) {
+  if (
+    base.Id !== BASE_ID ||
+    baseLayers.length !== 5 ||
+    image.Id !== expectedId ||
+    layers.length <= baseLayers.length ||
+    !baseLayers.every((layer, index) => layer === layers[index]) ||
+    config?.User !== "10000:10000" ||
+    config.WorkingDir !== "/opt/hivemq" ||
+    config.Labels?.["org.adui.scada.scope"] !== "sparkplug-nonproduction-lab" ||
+    JSON.stringify(config.Entrypoint) !== '["/bin/false"]' ||
+    (config.Cmd !== null && !(Array.isArray(config.Cmd) && config.Cmd.length === 0)) ||
+    (config.Volumes !== null &&
+      config.Volumes !== undefined &&
+      Object.keys(config.Volumes).length !== 0) ||
+    (config.ExposedPorts !== null &&
+      config.ExposedPorts !== undefined &&
+      Object.keys(config.ExposedPorts).length !== 0)
+  ) {
     fail("Sparkplug 候选镜像来源或禁止启动配置不匹配");
   }
-  return Object.freeze({ imageId: image.Id, baseImageId: base.Id, baseLayers: baseLayers.length, addedLayers: layers.length - baseLayers.length });
+  return Object.freeze({
+    imageId: image.Id,
+    baseImageId: base.Id,
+    baseLayers: baseLayers.length,
+    addedLayers: layers.length - baseLayers.length,
+  });
 }
 
 function checked(run, args, stage, timeout = 30000) {
@@ -147,9 +195,14 @@ export function buildSparkplugCandidate(root, run) {
   const config = readFileSync(join(root, "deploy/docker/sparkplug-broker-config.xml"));
   if (digest(config) !== CONFIG_SHA) fail("Sparkplug 固定候选配置摘要不匹配");
   const { files, layout } = assembleSparkplugBuildPayload(brokerBytes, rbacBytes, config);
-  if (layout.broker.entryCount !== 49 || layout.rbac.entryCount !== 7 ||
-      layout.broker.directorySha256 !== "8737958f3dca2f2dd7d1a8c0a2e6473d0b68616a6ae46d3544e426ecf30ac034" ||
-      layout.rbac.directorySha256 !== "f14874ad7705c4e47e0ec209ed1da2a8ec88062e092f8ccded0279278f0aa832") {
+  if (
+    layout.broker.entryCount !== 49 ||
+    layout.rbac.entryCount !== 7 ||
+    layout.broker.directorySha256 !==
+      "8737958f3dca2f2dd7d1a8c0a2e6473d0b68616a6ae46d3544e426ecf30ac034" ||
+    layout.rbac.directorySha256 !==
+      "f14874ad7705c4e47e0ec209ed1da2a8ec88062e092f8ccded0279278f0aa832"
+  ) {
     fail("Sparkplug 归档布局与实际验收证据不一致");
   }
   return { artifacts, ...buildSparkplugPayload(files, run) };
@@ -157,11 +210,24 @@ export function buildSparkplugCandidate(root, run) {
 
 /** 内部固定载荷装配器；测试可注入 Docker 替身，真实入口仍先核验两份官方归档。 */
 export function buildSparkplugPayload(files, run) {
-  const expected = [...BROKER_FILES, ...RBAC_FILES.map((name) => EXTENSION_DEST + name), "conf/config.xml", EXTENSION_DEST + "conf/config.xml"];
-  if (!(files instanceof Map) || files.size !== expected.length || expected.some((name) => !Buffer.isBuffer(files.get(name)) || files.get(name).length === 0)) {
+  const expected = [
+    ...BROKER_FILES,
+    ...RBAC_FILES.map((name) => EXTENSION_DEST + name),
+    "conf/config.xml",
+    EXTENSION_DEST + "conf/config.xml",
+  ];
+  if (
+    !(files instanceof Map) ||
+    files.size !== expected.length ||
+    expected.some((name) => !Buffer.isBuffer(files.get(name)) || files.get(name).length === 0)
+  ) {
     fail("Sparkplug 构建载荷不符合固定白名单");
   }
-  const inventory = Array.from(files, ([path, bytes]) => ({ path, size: bytes.length, sha256: digest(bytes) }));
+  const inventory = Array.from(files, ([path, bytes]) => ({
+    path,
+    size: bytes.length,
+    sha256: digest(bytes),
+  }));
   const temporary = mkdtempSync(join(tmpdir(), "adui-sparkplug-build-"));
   const failures = [];
   let image;
@@ -176,9 +242,28 @@ export function buildSparkplugPayload(files, run) {
     }
     checked(run, ["pull", "--platform", "linux/amd64", BASE], "固定基础镜像获取", 300000);
     const base = inspectImage(run, BASE);
-    if (base.Id !== BASE_ID || imageLayers(base).length !== 5) fail("Sparkplug 固定基础镜像身份不匹配");
+    if (base.Id !== BASE_ID || imageLayers(base).length !== 5)
+      fail("Sparkplug 固定基础镜像身份不匹配");
     const metadata = join(temporary, "metadata.json");
-    checked(run, ["build", "--builder", "default", "--platform", "linux/amd64", "--network", "none", "--pull=false", "--load", "--metadata-file", metadata, context], "候选镜像构建", 300000);
+    checked(
+      run,
+      [
+        "build",
+        "--builder",
+        "default",
+        "--platform",
+        "linux/amd64",
+        "--network",
+        "none",
+        "--pull=false",
+        "--load",
+        "--metadata-file",
+        metadata,
+        context,
+      ],
+      "候选镜像构建",
+      300000,
+    );
     let report;
     try {
       report = JSON.parse(readFileSync(metadata, "utf8"));
@@ -189,7 +274,11 @@ export function buildSparkplugPayload(files, run) {
     if (!isImageId(id)) fail("Sparkplug 构建报告镜像标识无效");
     image = verifySparkplugBuildImage(base, inspectImage(run, id), id);
   } catch (error) {
-    failures.push(error instanceof SparkplugBuildError ? error : new SparkplugBuildError("Sparkplug 候选镜像装配失败"));
+    failures.push(
+      error instanceof SparkplugBuildError
+        ? error
+        : new SparkplugBuildError("Sparkplug 候选镜像装配失败"),
+    );
   }
   try {
     rmSync(temporary, { recursive: true, force: true });
@@ -198,12 +287,23 @@ export function buildSparkplugPayload(files, run) {
   }
   if (failures.length === 1) throw failures[0];
   if (failures.length > 1) throw new AggregateError(failures, "Sparkplug 装配与回收均失败");
-  return { status: "SPARKPLUG_BROKER_CANDIDATE_BUILT", ...image, inventory, contextReclaimed: true, archiveContentsExtracted: true, imageSecurityVerified: false, extensionCompatibilityVerified: false, startupAdmitted: false, brokerStarted: false };
+  return {
+    status: "SPARKPLUG_BROKER_CANDIDATE_BUILT",
+    ...image,
+    inventory,
+    contextReclaimed: true,
+    archiveContentsExtracted: true,
+    imageSecurityVerified: false,
+    extensionCompatibilityVerified: false,
+    startupAdmitted: false,
+    brokerStarted: false,
+  };
 }
 
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
   try {
-    if (process.argv.length !== 3 || process.argv[2] !== "--confirm-build-sparkplug-lab") fail("Sparkplug 镜像构建需要唯一固定确认参数");
+    if (process.argv.length !== 3 || process.argv[2] !== "--confirm-build-sparkplug-lab")
+      fail("Sparkplug 镜像构建需要唯一固定确认参数");
     for (const key of ["BUILDX_BUILDER", "BUILDX_CONFIG", "BUILDKIT_HOST", "DOCKER_BUILDKIT"]) {
       if (process.env[key]) fail("Sparkplug 镜像构建拒绝外部构建器覆盖");
     }
@@ -212,7 +312,10 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
     const report = buildSparkplugCandidate(resolve(import.meta.dirname, ".."), run);
     process.stdout.write(`${JSON.stringify(report)}\n`);
   } catch (error) {
-    const message = error instanceof SparkplugBuildError || error instanceof AggregateError ? error.message : "Sparkplug 候选构建未完成，外部异常已脱敏";
+    const message =
+      error instanceof SparkplugBuildError || error instanceof AggregateError
+        ? error.message
+        : "Sparkplug 候选构建未完成，外部异常已脱敏";
     process.stderr.write(`${message}\n`);
     process.exitCode = 1;
   }
