@@ -76,7 +76,11 @@ function bytes(list: Field[], id: number, wire = 2): Buffer {
 }
 
 function exact(list: Field[], ids: readonly number[]): void {
-  if (list.length !== ids.length || ids.some((id) => list.filter((field) => field.id === id).length !== 1)) invalid();
+  if (
+    list.length !== ids.length ||
+    ids.some((id) => list.filter((field) => field.id === id).length !== 1)
+  )
+    invalid();
 }
 
 function named(list: Field[], name: string): boolean {
@@ -106,7 +110,12 @@ export class SparkplugLabFrameGate {
     this.state = "CLOSED";
   }
 
-  accept(topic: string, payload: Buffer, qos: number, retain: boolean): readonly GatewayAcquisitionSample[] | null {
+  accept(
+    topic: string,
+    payload: Buffer,
+    qos: number,
+    retain: boolean,
+  ): readonly GatewayAcquisitionSample[] | null {
     if (this.state === "CLOSED") throw new Error("Sparkplug B 固定实验会话已关闭");
     try {
       if (this.messages >= MAX_MESSAGES) throw new Error("Sparkplug B 固定实验消息预算耗尽");
@@ -114,12 +123,15 @@ export class SparkplugLabFrameGate {
       if (retain !== false || qos !== (topic === SPARKPLUG_LAB_TOPICS.NDEATH ? 1 : 0)) invalid();
       const list = fields(payload);
       if (list.some((field) => ![1, 2, 3].includes(field.id))) invalid();
-      const metrics = list.filter((field) => field.id === 2).map((field) => {
-        if (field.wire !== 2 || !Buffer.isBuffer(field.value)) return invalid();
-        return fields(field.value);
-      });
+      const metrics = list
+        .filter((field) => field.id === 2)
+        .map((field) => {
+          if (field.wire !== 2 || !Buffer.isBuffer(field.value)) return invalid();
+          return fields(field.value);
+        });
       if (topic === SPARKPLUG_LAB_TOPICS.NDEATH) {
-        if (this.state === "NEW" || list.some((field) => field.id === 3) || metrics.length !== 1) invalid();
+        if (this.state === "NEW" || list.some((field) => field.id === 3) || metrics.length !== 1)
+          invalid();
         if (list.some((field) => field.id === 1)) uint(list, 1);
         const metric = metrics[0];
         if (!metric) return invalid();
@@ -145,7 +157,17 @@ export class SparkplugLabFrameGate {
         exact(bd, [1, 2, 3, 4, 11]);
         exact(rebirth, [1, 2, 3, 4, 14]);
         const bdSeq = uint(bd, 11);
-        if (bdSeq > 255 || uint(bd, 2) !== 1 || uint(bd, 3) !== timestamp || uint(bd, 4) !== 8 || uint(rebirth, 2) !== 2 || uint(rebirth, 3) !== timestamp || uint(rebirth, 4) !== 11 || uint(rebirth, 14) !== 0) invalid();
+        if (
+          bdSeq > 255 ||
+          uint(bd, 2) !== 1 ||
+          uint(bd, 3) !== timestamp ||
+          uint(bd, 4) !== 8 ||
+          uint(rebirth, 2) !== 2 ||
+          uint(rebirth, 3) !== timestamp ||
+          uint(rebirth, 4) !== 11 ||
+          uint(rebirth, 14) !== 0
+        )
+          invalid();
         this.bdSeq = bdSeq;
         this.state = "NODE";
         this.seq = seq;
@@ -158,7 +180,12 @@ export class SparkplugLabFrameGate {
         return sample(null);
       }
       const birth = topic === SPARKPLUG_LAB_TOPICS.DBIRTH;
-      if ((!birth && topic !== SPARKPLUG_LAB_TOPICS.DDATA) || this.state !== (birth ? "NODE" : "DEVICE") || metrics.length !== 1) invalid();
+      if (
+        (!birth && topic !== SPARKPLUG_LAB_TOPICS.DDATA) ||
+        this.state !== (birth ? "NODE" : "DEVICE") ||
+        metrics.length !== 1
+      )
+        invalid();
       const metric = metrics[0];
       if (!metric) return invalid();
       exact(metric, birth ? [1, 2, 3, 4, 12] : [2, 3, 12]);

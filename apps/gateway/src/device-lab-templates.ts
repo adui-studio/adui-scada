@@ -51,21 +51,55 @@ function entry(
 
 /** 仅列出已有静态 Registry 允许的实验组合；不引入真实设备地址、凭据或可执行配置。 */
 const entries: readonly Entry[] = [
-  entry({ protocol: "opcua", profile: "local" }, "OPC UA 本机模拟设备", createSyntheticGatewayCatalog),
-  entry({ protocol: "opcua", profile: "docker" }, "OPC UA 容器模拟设备", createSyntheticGatewayCatalog),
-  entry({ protocol: "modbus", profile: "local" }, "Modbus TCP 本机模拟设备", createModbusLabCatalog),
-  entry({ protocol: "modbus", profile: "docker" }, "Modbus TCP 容器模拟设备", createModbusLabCatalog),
+  entry(
+    { protocol: "opcua", profile: "local" },
+    "OPC UA 本机模拟设备",
+    createSyntheticGatewayCatalog,
+  ),
+  entry(
+    { protocol: "opcua", profile: "docker" },
+    "OPC UA 容器模拟设备",
+    createSyntheticGatewayCatalog,
+  ),
+  entry(
+    { protocol: "modbus", profile: "local" },
+    "Modbus TCP 本机模拟设备",
+    createModbusLabCatalog,
+  ),
+  entry(
+    { protocol: "modbus", profile: "docker" },
+    "Modbus TCP 容器模拟设备",
+    createModbusLabCatalog,
+  ),
   entry({ protocol: "mqtt", profile: "local" }, "MQTT 本机模拟设备", createMqttLabCatalog),
   entry({ protocol: "mqtt", profile: "docker" }, "MQTT 容器模拟设备", createMqttLabCatalog),
   entry({ protocol: "s7", profile: "local" }, "S7 本机模拟设备", () => createPlcLabCatalog("s7")),
-  entry({ protocol: "enip", profile: "local" }, "EtherNet/IP 本机模拟设备", () => createPlcLabCatalog("enip")),
-  entry({ protocol: "dnp3", profile: "local" }, "DNP3 本机模拟设备", () => createTelemetryLabCatalog("dnp3")),
-  entry({ protocol: "bacnet", profile: "local" }, "BACnet/IP 本机模拟设备", () => createTelemetryLabCatalog("bacnet")),
-  entry({ protocol: "modbus-rtu", profile: "offline" }, "Modbus RTU 离线模拟设备", () => createPeripheralLabCatalog("modbus-rtu")),
-  entry({ protocol: "snmpv3", profile: "offline" }, "SNMPv3 离线模拟设备", () => createPeripheralLabCatalog("snmpv3")),
-  entry({ protocol: "iec104", profile: "local" }, "IEC 104 本机模拟设备", () => createPowerLabCatalog("iec104")),
-  entry({ protocol: "iec61850", profile: "offline" }, "IEC 61850/MMS 离线模拟设备", () => createPowerLabCatalog("iec61850")),
-  entry({ protocol: "sparkplug", profile: "offline" }, "Sparkplug B 离线模拟设备", createSparkplugLabCatalog),
+  entry({ protocol: "enip", profile: "local" }, "EtherNet/IP 本机模拟设备", () =>
+    createPlcLabCatalog("enip"),
+  ),
+  entry({ protocol: "dnp3", profile: "local" }, "DNP3 本机模拟设备", () =>
+    createTelemetryLabCatalog("dnp3"),
+  ),
+  entry({ protocol: "bacnet", profile: "local" }, "BACnet/IP 本机模拟设备", () =>
+    createTelemetryLabCatalog("bacnet"),
+  ),
+  entry({ protocol: "modbus-rtu", profile: "offline" }, "Modbus RTU 离线模拟设备", () =>
+    createPeripheralLabCatalog("modbus-rtu"),
+  ),
+  entry({ protocol: "snmpv3", profile: "offline" }, "SNMPv3 离线模拟设备", () =>
+    createPeripheralLabCatalog("snmpv3"),
+  ),
+  entry({ protocol: "iec104", profile: "local" }, "IEC 104 本机模拟设备", () =>
+    createPowerLabCatalog("iec104"),
+  ),
+  entry({ protocol: "iec61850", profile: "offline" }, "IEC 61850/MMS 离线模拟设备", () =>
+    createPowerLabCatalog("iec61850"),
+  ),
+  entry(
+    { protocol: "sparkplug", profile: "offline" },
+    "Sparkplug B 离线模拟设备",
+    createSparkplugLabCatalog,
+  ),
 ];
 
 function idOf(configuration: Configuration): string {
@@ -80,7 +114,12 @@ function snapshot(item: Entry): GatewayLabTemplate {
     experimental: true,
     readOnly: true,
     configuration: Object.freeze({ ...item.configuration }),
-    tags: Object.freeze(item.createCatalog().snapshot().map((tag) => Object.freeze(tag))),
+    tags: Object.freeze(
+      item
+        .createCatalog()
+        .snapshot()
+        .map((tag) => Object.freeze(tag)),
+    ),
   });
 }
 

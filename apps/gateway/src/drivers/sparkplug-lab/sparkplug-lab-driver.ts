@@ -26,13 +26,29 @@ function blob(id: number, value: Buffer): Buffer {
 }
 
 function payload(seq: number, metrics: Buffer[]): Buffer {
-  return Buffer.concat([uint(1, FIXTURE_TIME + seq), ...metrics.map((metric) => blob(2, metric)), uint(3, seq)]);
+  return Buffer.concat([
+    uint(1, FIXTURE_TIME + seq),
+    ...metrics.map((metric) => blob(2, metric)),
+    uint(3, seq),
+  ]);
 }
 
 function nodeBirth(): Buffer {
   return payload(0, [
-    Buffer.concat([blob(1, Buffer.from("bdSeq")), uint(2, 1), uint(3, FIXTURE_TIME), uint(4, 8), uint(11, 0)]),
-    Buffer.concat([blob(1, Buffer.from("Node Control/Rebirth")), uint(2, 2), uint(3, FIXTURE_TIME), uint(4, 11), uint(14, 0)]),
+    Buffer.concat([
+      blob(1, Buffer.from("bdSeq")),
+      uint(2, 1),
+      uint(3, FIXTURE_TIME),
+      uint(4, 8),
+      uint(11, 0),
+    ]),
+    Buffer.concat([
+      blob(1, Buffer.from("Node Control/Rebirth")),
+      uint(2, 2),
+      uint(3, FIXTURE_TIME),
+      uint(4, 11),
+      uint(14, 0),
+    ]),
   ]);
 }
 
@@ -63,7 +79,8 @@ export function createSparkplugLabGatewayDriver(profile: unknown): ReadonlyGatew
   }
   return {
     connect(signal: AbortSignal): Promise<void> {
-      if (state !== "NEW" || signal.aborted) return Promise.reject(new Error("Sparkplug B 离线连接状态无效"));
+      if (state !== "NEW" || signal.aborted)
+        return Promise.reject(new Error("Sparkplug B 离线连接状态无效"));
       try {
         gate.accept(SPARKPLUG_LAB_TOPICS.NBIRTH, nodeBirth(), 0, false);
         state = "OPEN";
@@ -75,14 +92,20 @@ export function createSparkplugLabGatewayDriver(profile: unknown): ReadonlyGatew
       }
     },
     async read(signal: AbortSignal): Promise<readonly GatewayAcquisitionSample[]> {
-      if (state !== "OPEN" || reading || signal.aborted) throw new Error("Sparkplug B 离线读取状态无效");
+      if (state !== "OPEN" || reading || signal.aborted)
+        throw new Error("Sparkplug B 离线读取状态无效");
       reading = true;
       try {
         await Promise.resolve();
         if (state !== "OPEN" || signal.aborted) throw new Error("Sparkplug B 离线读取已取消");
         if (count >= MAX_READS) throw new Error("Sparkplug B 离线采样次数耗尽");
         const seq = count + 1;
-        const samples = gate.accept(seq === 1 ? SPARKPLUG_LAB_TOPICS.DBIRTH : SPARKPLUG_LAB_TOPICS.DDATA, deviceData(seq), 0, false);
+        const samples = gate.accept(
+          seq === 1 ? SPARKPLUG_LAB_TOPICS.DBIRTH : SPARKPLUG_LAB_TOPICS.DDATA,
+          deviceData(seq),
+          0,
+          false,
+        );
         if (!samples) throw new Error("Sparkplug B 离线样本缺失");
         count = seq;
         return samples;

@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { Buffer } from "node:buffer";
 import { test } from "node:test";
-import { SparkplugLabFrameGate, SPARKPLUG_LAB_TOPICS as topics } from "../src/drivers/sparkplug-lab/sparkplug-lab-frame.ts";
+import {
+  SparkplugLabFrameGate,
+  SPARKPLUG_LAB_TOPICS as topics,
+} from "../src/drivers/sparkplug-lab/sparkplug-lab-frame.ts";
 import { createSparkplugLabGatewayDriver } from "../src/drivers/sparkplug-lab/sparkplug-lab-driver.ts";
 
 /** 独立 Python Protobuf 描述符生成的固定字节金样，不调用待测编码器。 */
@@ -10,11 +13,16 @@ const vectors = Object.freeze({
   birth: "0881d095ffbc3112170a054c6576656c10031881d095ffbc312009650000a8411801",
   data: "0882d095ffbc31120e10031882d095ffbc31650000b0411802",
   deviceDeath: "0883d095ffbc311803",
-  badBdSeq: "0880d095ffbc3112150a05626453657110011880d095ffbc31200858800212230a144e6f646520436f6e74726f6c2f5265626972746810021880d095ffbc31200b70001800",
-  badBirthAlias: "0880d095ffbc3112140a05626453657110011880d095ffbc312008580712230a144e6f646520436f6e74726f6c2f5265626972746810011880d095ffbc31200b70001800",
-  badRebirth: "0880d095ffbc3112140a05626453657110011880d095ffbc312008580712230a144e6f646520436f6e74726f6c2f5265626972746810021880d095ffbc31200b70011800",
-  missingBdSeq: "0880d095ffbc3112230a144e6f646520436f6e74726f6c2f5265626972746810021880d095ffbc31200b70001800",
-  wrongBirthType: "0880d095ffbc3112140a05626453657110011880d095ffbc312007580712230a144e6f646520436f6e74726f6c2f5265626972746810021880d095ffbc31200b70001800",
+  badBdSeq:
+    "0880d095ffbc3112150a05626453657110011880d095ffbc31200858800212230a144e6f646520436f6e74726f6c2f5265626972746810021880d095ffbc31200b70001800",
+  badBirthAlias:
+    "0880d095ffbc3112140a05626453657110011880d095ffbc312008580712230a144e6f646520436f6e74726f6c2f5265626972746810011880d095ffbc31200b70001800",
+  badRebirth:
+    "0880d095ffbc3112140a05626453657110011880d095ffbc312008580712230a144e6f646520436f6e74726f6c2f5265626972746810021880d095ffbc31200b70011800",
+  missingBdSeq:
+    "0880d095ffbc3112230a144e6f646520436f6e74726f6c2f5265626972746810021880d095ffbc31200b70001800",
+  wrongBirthType:
+    "0880d095ffbc3112140a05626453657110011880d095ffbc312007580712230a144e6f646520436f6e74726f6c2f5265626972746810021880d095ffbc31200b70001800",
   nodeDeath: "120b0a05626453657120085807",
   oldDeath: "120b0a05626453657120085806",
   alias: "0882d095ffbc31120e10041882d095ffbc31650000b0411802",
@@ -28,7 +36,9 @@ const vectors = Object.freeze({
   oneof: "0882d095ffbc31121010031882d095ffbc315801650000b0411802",
 });
 const packet = (name) => Buffer.from(vectors[name], "hex");
-const expected = (value, quality = "GOOD") => [{ tagId: "lab.sparkplug.level", value, quality, sourceTimestamp: null }];
+const expected = (value, quality = "GOOD") => [
+  { tagId: "lab.sparkplug.level", value, quality, sourceTimestamp: null },
+];
 
 function born() {
   const gate = new SparkplugLabFrameGate();
@@ -47,7 +57,17 @@ void test("Sparkplug B 独立金样验证节点出生、设备出生及别名增
   assert.throws(() => gate.accept(topics.NBIRTH, packet("node"), 0, false), /会话已关闭/u);
 });
 
-for (const name of ["alias", "metricTime", "nan", "range", "name", "historical", "null", "type", "oneof"]) {
+for (const name of [
+  "alias",
+  "metricTime",
+  "nan",
+  "range",
+  "name",
+  "historical",
+  "null",
+  "type",
+  "oneof",
+]) {
   void test(`Sparkplug B 拒绝独立异常金样：${name}`, () => {
     const gate = born();
     assert.throws(() => gate.accept(topics.DDATA, packet(name), 0, false), /报文无效/u);
@@ -58,7 +78,10 @@ for (const name of ["alias", "metricTime", "nan", "range", "name", "historical",
 void test("Sparkplug B 拒绝未出生、重复出生及设备先于节点", () => {
   for (const topic of [topics.DBIRTH, topics.DDATA]) {
     const gate = new SparkplugLabFrameGate();
-    assert.throws(() => gate.accept(topic, packet(topic === topics.DBIRTH ? "birth" : "data"), 0, false), /报文无效/u);
+    assert.throws(
+      () => gate.accept(topic, packet(topic === topics.DBIRTH ? "birth" : "data"), 0, false),
+      /报文无效/u,
+    );
   }
   const gate = new SparkplugLabFrameGate();
   gate.accept(topics.NBIRTH, packet("node"), 0, false);
@@ -67,7 +90,13 @@ void test("Sparkplug B 拒绝未出生、重复出生及设备先于节点", () 
 });
 
 void test("Sparkplug B 节点出生必须声明正确 bdSeq 和禁止控制的重生标志", () => {
-  for (const name of ["badBdSeq", "badBirthAlias", "badRebirth", "missingBdSeq", "wrongBirthType"]) {
+  for (const name of [
+    "badBdSeq",
+    "badBirthAlias",
+    "badRebirth",
+    "missingBdSeq",
+    "wrongBirthType",
+  ]) {
     const gate = new SparkplugLabFrameGate();
     assert.throws(() => gate.accept(topics.NBIRTH, packet(name), 0, false), /报文无效/u);
     assert.throws(() => gate.accept(topics.NBIRTH, packet("node"), 0, false), /会话已关闭/u);
@@ -103,14 +132,20 @@ void test("Sparkplug B 旧 bdSeq 死亡不刷新水位，匹配死亡输出 BAD 
   const gate = born();
   assert.equal(gate.accept(topics.NDEATH, packet("oldDeath"), 1, false), null);
   assert.deepEqual(gate.accept(topics.DDATA, packet("data"), 0, false), expected(22));
-  assert.deepEqual(gate.accept(topics.NDEATH, packet("nodeDeath"), 1, false), expected(null, "BAD"));
+  assert.deepEqual(
+    gate.accept(topics.NDEATH, packet("nodeDeath"), 1, false),
+    expected(null, "BAD"),
+  );
   assert.throws(() => gate.accept(topics.DDATA, packet("data"), 0, false), /会话已关闭/u);
 });
 
 void test("Sparkplug B 设备死亡须连续序号且不可复活", () => {
   const gate = born();
   assert.deepEqual(gate.accept(topics.DDATA, packet("data"), 0, false), expected(22));
-  assert.deepEqual(gate.accept(topics.DDEATH, packet("deviceDeath"), 0, false), expected(null, "BAD"));
+  assert.deepEqual(
+    gate.accept(topics.DDEATH, packet("deviceDeath"), 0, false),
+    expected(null, "BAD"),
+  );
   assert.throws(() => gate.accept(topics.DBIRTH, packet("birth"), 0, false), /会话已关闭/u);
   assert.throws(() => born().accept(topics.DDEATH, packet("deviceDeath"), 0, false), /报文无效/u);
 });
@@ -130,7 +165,14 @@ function encoded(value) {
 function dataAt(index) {
   const time = encoded(1700000000000 + index);
   const metric = Buffer.concat([Buffer.from([16, 3, 24]), time, Buffer.from("650000b041", "hex")]);
-  return Buffer.concat([Buffer.from([8]), time, Buffer.from([18, metric.length]), metric, Buffer.from([24]), encoded(index % 256)]);
+  return Buffer.concat([
+    Buffer.from([8]),
+    time,
+    Buffer.from([18, metric.length]),
+    metric,
+    Buffer.from([24]),
+    encoded(index % 256),
+  ]);
 }
 
 void test("Sparkplug B 跨 255 回卷保持连续且拒绝旧时间重放", () => {
