@@ -6934,3 +6934,11 @@ nativePlannerInvoked=true、planGenerated=true、packageSemanticReviewRequired=t
 协作 Node.js 22.16.0 实际执行 node --experimental-strip-types --disable-warning=ExperimentalWarning --test apps/gateway/test/plc-lab.cases.mjs：19/19，零失败、取消、跳过（3351.731208ms）。通过真实本机 TCP 连接的自有独立模拟报文夹具，覆盖双协议正常握手/连续两次分片读取、错误会话标识/状态/量程/超长响应、错误握手、静默超时、主动关闭、取消与并发拒绝，以及任意 profile 拒绝和未连接关闭。驱动 Git Blob 64261ffb2083bd3bb9f214adeae6303231199ac7、测试 8aa4a98cf1329e38f2c0c28f5a74c108ae9bc0ac 已与实测文件 git hash-object 一致。
 
 该实测使用固定自有协议报文子集夹具，不是标准符合性认证或第三方 PLC 互操作测试。未安装 pnpm 固定工具链和项目依赖，未运行正式 Vite+、TypeScript、完整 Gateway、注册表新增回归或 Docker；配置、脚本、目录和注册表属于待集中验收候选。未改变已有三协议 Docker 来源或连接真实设备，不开放现场网络/写入，不执行数据库操作。
+
+## 2026-12-07 · A9-08 正式增量验收关闭及 A9-09 遥测协议实验候选
+
+维护者 Windows 在 PR #273 工作区实际完成 Gateway 129 项（127 通过、0 失败、2 个既有平台专项跳过，其中 S7/EtherNet/IP 19/19）、Gateway 类型检查、共享配置 11 个消费端、中文文案 601 文件、Vite+ 751 个格式文件/566 个受检文件零警告错误、110 份 Markdown 和 Git 差异检查。维护者格式提交 304296ea 已推送；实际差异仅三个文件格式调整。PR #273 经授权 Squash 合入 main 33cc2c0b，验收与合并文件树一致。远端无独立 CI 运行记录。只关闭本机固定协议实验，不提升生产准入。
+
+协作 Node.js 22.16.0 实际执行 node --experimental-strip-types --disable-warning=ExperimentalWarning --test apps/gateway/test/telemetry-lab.cases.mjs：28/28、零失败、取消、跳过（3246.698166ms），两份源码语法检查通过。固定真实回环 TCP/UDP 夹具独立构造响应，DNP3 CRC 金样以独立正向位序计算生成，覆盖两次读取、TCP 分片、CRC/标识/IIN/质量/量程/对象/长度异常、NaN、静默、取消、并发、关闭与序号耗尽；驱动 Git Blob 78ab3a1279ed1d741af3d79b39b8c0fa3b7c4fda、测试 66fc4de987eda85646c17eeaf90483415955c664 与实际测试文件一致。未运行固定 pnpm/Vite+、完整 Gateway 注册表及 Host、正式类型检查、真实 Docker、独立第三方模拟器、厂商设备或生产安全验收。
+
+Windows 增量：`pnpm run test:gateway && pnpm run typecheck:gateway && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`。新增 28 项协议及 1 项注册表回归，预期综合 158 项（156 通过、2 既有跳过、零失败），以实际日志为准。无需重复数据库迁移、依赖安装或既有三协议 Docker 验收。

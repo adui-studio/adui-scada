@@ -2,6 +2,7 @@ import { createOpcUaLabGatewayDriver } from "./drivers/opcua/opcua-driver.ts";
 import { createModbusTcpGatewayDriver } from "./drivers/modbus/modbus-tcp-driver.ts";
 import { createMqttLabGatewayDriver } from "./drivers/mqtt/mqtt-lab-driver.ts";
 import { createPlcLabGatewayDriver } from "./drivers/plc-lab/plc-lab-driver.ts";
+import { createTelemetryLabGatewayDriver } from "./drivers/telemetry-lab/telemetry-lab-driver.ts";
 import { SyntheticGatewayDriver } from "./synthetic-driver.ts";
 import type { ReadonlyGatewayDriver } from "./readonly-driver.ts";
 
@@ -10,7 +11,8 @@ export type GatewayAdapterConfiguration =
   | { readonly protocol: "opcua"; readonly profile: "local" | "docker" }
   | { readonly protocol: "modbus"; readonly profile: "local" | "docker" }
   | { readonly protocol: "mqtt"; readonly profile: "local" | "docker" }
-  | { readonly protocol: "s7" | "enip"; readonly profile: "local" };
+  | { readonly protocol: "s7" | "enip"; readonly profile: "local" }
+  | { readonly protocol: "dnp3" | "bacnet"; readonly profile: "local" };
 
 function invalidConfiguration(): never {
   throw new TypeError("网关适配器配置无效");
@@ -39,7 +41,7 @@ function parseConfiguration(input: unknown): GatewayAdapterConfiguration {
       return Object.freeze({ protocol: "synthetic" });
     }
     if (
-      (protocol === "s7" || protocol === "enip") &&
+      (protocol === "s7" || protocol === "enip" || protocol === "dnp3" || protocol === "bacnet") &&
       keys.length === 2 &&
       keys.includes("protocol") &&
       keys.includes("profile") &&
@@ -102,6 +104,9 @@ export function createGatewayAdapter(
   }
   if (configuration.protocol === "s7" || configuration.protocol === "enip") {
     return createPlcLabGatewayDriver(configuration.protocol, configuration.profile);
+  }
+  if (configuration.protocol === "dnp3" || configuration.protocol === "bacnet") {
+    return createTelemetryLabGatewayDriver(configuration.protocol, configuration.profile);
   }
   return createModbusTcpGatewayDriver(configuration.profile);
 }

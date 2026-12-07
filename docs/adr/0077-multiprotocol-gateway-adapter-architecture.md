@@ -279,3 +279,9 @@ A9-07b 正式 Core 27/27、Server 30/30 及增量质量门禁通过。依 [ADR-0
 新增驱动只允许 s7/enip + local；仅使用固定回环高端口，不接受外部网络地址、现场地址映射、凭据或其他配置。S7 固定会话协商和单个模拟 INT、EtherNet/IP 固定登记会话和单个模拟 DINT；响应严格匹配实验形状、标识、状态、长度与 0～100 量程。单 Socket 串行单在途、有界接收、单步 1500ms 超时、取消销毁和关闭确认；错误后不重用连接，公共端口仍只有 connect/read/close。模拟成功值按 0.1 缩放映射独立 Tag，不伪造设备源时间或生产质量。固定报文形状不具备通用 PLC 兼容能力，TCP 关闭也不作为现场设备安全会话认证证明。
 
 独立 Node TCP 夹具在本机回环监听固定端口，仅认可预定读取请求，覆盖两种协议真实分片、错误握手、标识/状态/长度/量程拒绝、静默超时、取消、并发与主动关闭。未连接真实设备、未验证厂商模拟器或真实 Docker 隔离。现有三协议 Docker 来源清单保持原样；不修改 Core 契约、生产 API、数据库或 ACL。正式 Windows 注册表、共享质量链及类型/格式检查待集中验收；ADR 保持 Proposed。
+
+## 2026-12-07 · A9-09 DNP3 与 BACnet/IP 固定只读候选
+
+A9-09 从该 main 增加 DNP3/TCP 和 BACnet/IP/UDP 的固定本机回环单点读取实验。DNP3 仅单数据块未确认链路用户数据、静态模拟数值读取、固定链路/应用标识、头及数据 CRC-16/DNP、IIN 和数值标志门禁；BACnet/IP 仅固定单播 ReadProperty/ComplexACK、BVLC/NPDU/APDU、Invoke ID、对象/属性和 REAL 值检查。两者均只支持 local、有限会话序号（16/256 次，不回卷）、单在途、1500ms 单操作超时、取消/关闭销毁、0～100 量程、独立规范 Tag；GOOD 仅表示固定模拟读取成功，源时间为 null。UDP connect 仅固定本机对端，不是远端身份或可达性证明。未开放写入、广播、发现、任意地址或生产上行；无新依赖及锁文件变化，既有三协议 Docker 入口不变。
+
+协议依据参考公开 [DNP3 链路帧说明](https://github.com/PhilYeh1212/Python-DNP3-Frame-Decoder/blob/main/README.md) 和 [BACnet 编码示例](https://bacnet.org/wp-content/uploads/sites/4/2022/08/Encoding.pdf)，不复制竞品源码。实验序号及固定响应形状是本项目受限夹具约定，不代表通用 DNP3 传输序号关联或 BACnet 分段、路由、状态标志支持。无需新增依赖；独立成熟 SDK 及真实第三方互操作另行评审。ADR 保持 Proposed。

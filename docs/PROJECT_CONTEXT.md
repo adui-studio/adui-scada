@@ -4238,3 +4238,13 @@ PR #272 已随主链合入 main 的 2321fc95，维护者随后提交 0b9ca80c �
 ## 2026-12-07 · A9-08 矿山优先协议扩展候选
 
 维护者要求继续补齐竞品协议。重新核对 Voltrus SCADA v0.55.2 固定 85e56ef9，差距为 S7、EtherNet/IP、DNP3、BACnet/IP 采集与 SNMP 资产发现。本轮从 main 32adea5b 独立集中推进 S7/EtherNet/IP 两种固定回环只读报文子集、模拟夹具、统一静态注册、Tag 目录与质量链，无新增依赖。协作 Node 22.16.0 实际 TCP 测试 19/19（3351.731208ms），驱动与测试 Git Blob 和实测字节一致；正式 Windows Vite+、类型检查、注册表和完整 Gateway 回归待验收。仅实验候选，不宣称实际 PLC、第三方模拟器或 Docker 互操作；不新增生产上行、设备写入或数据库权限。后续继续集中完成协议覆盖与 A9-07 权威事务，详见 [工业协议路线](GATEWAY_PROTOCOL_ROADMAP.md)。
+
+## 2026-12-07 · A9-08 正式增量验收关闭及 A9-09 遥测协议实验候选
+
+维护者 Windows 在 PR #273 工作区实际完成 Gateway 129 项（127 通过、0 失败、2 个既有平台专项跳过，其中 S7/EtherNet/IP 19/19）、Gateway 类型检查、共享配置 11 个消费端、中文文案 601 文件、Vite+ 751 个格式文件/566 个受检文件零警告错误、110 份 Markdown 和 Git 差异检查。维护者格式提交 304296ea 已推送；实际差异仅三个文件格式调整。PR #273 经授权 Squash 合入 main 33cc2c0b，验收与合并文件树一致。远端无独立 CI 运行记录。只关闭本机固定协议实验，不提升生产准入。
+
+A9-09 从该 main 增加 DNP3/TCP 和 BACnet/IP/UDP 的固定本机回环单点读取实验。DNP3 仅单数据块未确认链路用户数据、静态模拟数值读取、固定链路/应用标识、头及数据 CRC-16/DNP、IIN 和数值标志门禁；BACnet/IP 仅固定单播 ReadProperty/ComplexACK、BVLC/NPDU/APDU、Invoke ID、对象/属性和 REAL 值检查。两者均只支持 local、有限会话序号（16/256 次，不回卷）、单在途、1500ms 单操作超时、取消/关闭销毁、0～100 量程、独立规范 Tag；GOOD 仅表示固定模拟读取成功，源时间为 null。UDP connect 仅固定本机对端，不是远端身份或可达性证明。未开放写入、广播、发现、任意地址或生产上行；无新依赖及锁文件变化，既有三协议 Docker 入口不变。
+
+协作 Node.js 22.16.0 实际执行 node --experimental-strip-types --disable-warning=ExperimentalWarning --test apps/gateway/test/telemetry-lab.cases.mjs：28/28、零失败、取消、跳过（3246.698166ms），两份源码语法检查通过。固定真实回环 TCP/UDP 夹具独立构造响应，DNP3 CRC 金样以独立正向位序计算生成，覆盖两次读取、TCP 分片、CRC/标识/IIN/质量/量程/对象/长度异常、NaN、静默、取消、并发、关闭与序号耗尽；驱动 Git Blob 78ab3a1279ed1d741af3d79b39b8c0fa3b7c4fda、测试 66fc4de987eda85646c17eeaf90483415955c664 与实际测试文件一致。未运行固定 pnpm/Vite+、完整 Gateway 注册表及 Host、正式类型检查、真实 Docker、独立第三方模拟器、厂商设备或生产安全验收。
+
+Windows 增量：`pnpm run test:gateway && pnpm run typecheck:gateway && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`。新增 28 项协议及 1 项注册表回归，预期综合 158 项（156 通过、2 既有跳过、零失败），以实际日志为准。无需重复数据库迁移、依赖安装或既有三协议 Docker 验收。

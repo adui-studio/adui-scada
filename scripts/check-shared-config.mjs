@@ -88,6 +88,7 @@ assert.equal(
     "apps/gateway/test/adapter-registry.cases.mjs",
     "apps/gateway/test/modbus-driver.cases.mjs",
     "apps/gateway/test/plc-lab.cases.mjs",
+    "apps/gateway/test/telemetry-lab.cases.mjs",
     "apps/server/test/gateway-lab-receiver.cases.mjs",
     "apps/server/test/gateway-lab-supervisor.cases.mjs",
     "packages/runtime/test/gateway-lab-runtime.cases.mjs",
@@ -466,6 +467,10 @@ assert.equal(
   "node scripts/test-runtime-sse-browser.mjs --gateway-lab",
 );
 assert.equal(scripts["test:gateway:plc"], "node --test apps/gateway/test/plc-lab.cases.mjs");
+assert.equal(
+  scripts["test:gateway:telemetry"],
+  "node --test apps/gateway/test/telemetry-lab.cases.mjs",
+);
 assert.equal(scripts["typecheck:gateway"], "tsc -p apps/gateway/tsconfig.json");
 assert.ok(scripts.ready?.includes("pnpm run typecheck:gateway &&"));
 assert.ok(scripts.ready?.includes("pnpm run test:gateway &&"));
