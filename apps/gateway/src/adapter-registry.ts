@@ -4,6 +4,8 @@ import { createMqttLabGatewayDriver } from "./drivers/mqtt/mqtt-lab-driver.ts";
 import { createPlcLabGatewayDriver } from "./drivers/plc-lab/plc-lab-driver.ts";
 import { createTelemetryLabGatewayDriver } from "./drivers/telemetry-lab/telemetry-lab-driver.ts";
 import { createPeripheralLabGatewayDriver } from "./drivers/peripheral-lab/peripheral-lab-driver.ts";
+import { createIec104LabGatewayDriver } from "./drivers/power-lab/iec104-lab-driver.ts";
+import { createIec61850LabGatewayDriver } from "./drivers/power-lab/iec61850-mms-lab-driver.ts";
 import { SyntheticGatewayDriver } from "./synthetic-driver.ts";
 import type { ReadonlyGatewayDriver } from "./readonly-driver.ts";
 
@@ -14,7 +16,9 @@ export type GatewayAdapterConfiguration =
   | { readonly protocol: "mqtt"; readonly profile: "local" | "docker" }
   | { readonly protocol: "s7" | "enip"; readonly profile: "local" }
   | { readonly protocol: "dnp3" | "bacnet"; readonly profile: "local" }
-  | { readonly protocol: "modbus-rtu" | "snmpv3"; readonly profile: "offline" };
+  | { readonly protocol: "modbus-rtu" | "snmpv3"; readonly profile: "offline" }
+  | { readonly protocol: "iec104"; readonly profile: "local" }
+  | { readonly protocol: "iec61850"; readonly profile: "offline" };
 
 function invalidConfiguration(): never {
   throw new TypeError("网关适配器配置无效");
@@ -41,6 +45,21 @@ function parseConfiguration(input: unknown): GatewayAdapterConfiguration {
     const protocol = readOwnDataValue(input, "protocol");
     if (protocol === "synthetic" && keys.length === 1 && keys.includes("protocol")) {
       return Object.freeze({ protocol: "synthetic" });
+    }
+    if (
+      (protocol === "iec104" || protocol === "iec61850") &&
+      keys.length === 2 &&
+      keys.includes("protocol") &&
+      keys.includes("profile")
+    ) {
+      const profile = readOwnDataValue(input, "profile");
+      if (protocol === "iec104" && profile === "local") {
+        return Object.freeze({ protocol, profile });
+      }
+      if (protocol === "iec61850" && profile === "offline") {
+        return Object.freeze({ protocol, profile });
+      }
+      return invalidConfiguration();
     }
     if (
       (protocol === "modbus-rtu" || protocol === "snmpv3") &&
@@ -121,6 +140,12 @@ export function createGatewayAdapter(
   }
   if (configuration.protocol === "modbus-rtu" || configuration.protocol === "snmpv3") {
     return createPeripheralLabGatewayDriver(configuration.protocol, configuration.profile);
+  }
+  if (configuration.protocol === "iec104") {
+    return createIec104LabGatewayDriver(configuration.profile);
+  }
+  if (configuration.protocol === "iec61850") {
+    return createIec61850LabGatewayDriver(configuration.profile);
   }
   return createModbusTcpGatewayDriver(configuration.profile);
 }

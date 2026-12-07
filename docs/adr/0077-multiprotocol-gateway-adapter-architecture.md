@@ -295,3 +295,13 @@ A9-10 新增仅 offline 的 Modbus RTU 与 SNMPv3 固定进程内报文实验；
 离线固定会话不是完整 SNMPv3 USM：不实现实际 UDP、远端权威引擎发现、150 秒动态时间窗、真实密码到本地化密钥、跨重启防重放或 VACM。RTU 未实现串口驱动、波特率/奇偶、总线 t1.5/t3.5 时序、迟到帧和真实物理设备互操作。不得将本批登记为现场设备支持或真实设备身份认证；不改变已有三协议 Docker、共享 Core、正式发布拒绝、生产上行或数据库权限。后续串口/SDK、外部模拟设备及实际部署须独立验收。
 
 ADR 保持 Proposed；不新增正式设备地址配置，不改变 A9-07 持久化事务与工业安全门禁。
+
+## 2026-12-07 · A9-11 电力协议只读候选
+
+A9-11 增加 IEC 60870-5-104 固定本机回环 TCP 与 IEC 61850/MMS 固定离线应用层实验。IEC 104 仅 local profile，固定回环高端口，STARTDT 启动确认、C_RD_NA_1 单信息对象只读请求、M_ME_NC_1 单浮点响应、APCI I/S 帧序号、COT/公共地址/对象地址/长度/质量/有限数值门禁；正确读取后发送 S 帧接收确认，异常立即关闭，不重用会话。单连接单在途，单操作 1500ms，64 次读取上限，不回卷序号。IEC 61850 仅 offline profile，固定逻辑设备与浮点属性的 MMS Confirmed Read PDU、Invoke ID、BER 固定形状、数据类型/指数宽度/量程门禁，拒绝错误服务和访问失败，64 次离线调用上限。两者独立 Tag 目录，复用共享 ReadonlyGatewayDriver，不扩大公共 Schema；GOOD 仅为固定模拟值验证成功，源时间 null。Registry 拒绝额外字段、任意地址、错误 profile、外部凭据、控制及写入。
+
+协议依据参考 [Beckhoff IEC 104 报文结构](https://infosys.beckhoff.com/content/1033/tf6500_tc3_iec60870_5_10x/984444939.html)、[Weidmüller IEC 104 互操作表](https://support.weidmueller.com/online-documentation/latest/322745/files/Interoperability60870/IEC60870-5-104/IEC60870-5-104.html) 与公开 [MMS ASN.1 定义参考](https://sources.debian.org/src/wireshark/1.2.11-6%2Bsqueeze14/asn1/mms/mms.asn/)。仅按协议字段和公开参考独立实现固定实验，不移植竞品或第三方库实现。候选成熟库 [lib60870](https://github.com/mz-automation/lib60870)、[libiec61850](https://github.com/mz-automation/libiec61850) 均涉及 GPLv3 与商业许可选项；本批不引入其源码、原生二进制或依赖，正式接入须核对固定发行版、项目许可证兼容、进程边界、构建供应链和真实互操作。
+
+IEC 104 仅验证固定请求/响应与 S 帧确认的实验路径，不支持一般异步自发上报、全量总召、动态链路窗口、TESTFR/STOPDT 完整状态机、远端设备认证或 IEC 62351；关闭仅销毁实验 Socket。IEC 61850 未实现 RFC 1006/TPKT、COTP、ACSE、MMS 真实关联、在线模型发现、报告、SCL 导入、GOOSE/SV 或真实设备质量/源时间映射，不能登记为实际 IEC 61850 网络接入。两种驱动未验证第三方模拟器、厂商设备、Docker 或现场互操作；不增加第三方依赖及锁文件，不改变三协议 Docker 联合实验、生产可信事务、发布门禁、设备权限或数据库。
+
+ADR 保持 Proposed。

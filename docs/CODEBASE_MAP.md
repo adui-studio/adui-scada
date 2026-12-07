@@ -2682,3 +2682,12 @@ A9-06b1 已由维护者 Windows 复验关闭：模拟帧 4/4、发布生命周�
 - [adapter-registry.ts](../apps/gateway/src/adapter-registry.ts)、[adapter-registry.cases.mjs](../apps/gateway/test/adapter-registry.cases.mjs)：新增仅 offline 注册分支及两项装配/共享 Host 测试，纳入 test:gateway；另有 test:gateway:peripheral。
 
 现有真实回环及 Docker 三协议实验、正式服务、数据库与生产门禁不变。
+
+## A9-11 · IEC 104 与 IEC 61850/MMS 固定实验
+
+- [iec104-lab-driver.ts](../apps/gateway/src/drivers/power-lab/iec104-lab-driver.ts)：固定回环 TCP、启动确认、单点读取、I/S 帧序号及接收确认、关闭与取消。
+- [iec61850-mms-lab-driver.ts](../apps/gateway/src/drivers/power-lab/iec61850-mms-lab-driver.ts)：固定离线 MMS Read PDU、浮点报文校验与共享只读生命周期，无真实网络关联。
+- [power-lab-catalog.ts](../apps/gateway/src/drivers/power-lab/power-lab-catalog.ts)：独立液位与电流 Tag 目录。
+- [power-lab.cases.mjs](../apps/gateway/test/power-lab.cases.mjs)：35 项实际回环/离线专项，纳入 test:gateway 和独立 test:gateway:power；Registry 新增一项配置、目录和独立离线会话回归。
+
+现有三协议 Docker 装配、正式服务、数据库和生产门禁不变。

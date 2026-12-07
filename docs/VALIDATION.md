@@ -6952,3 +6952,13 @@ Windows 增量：`pnpm run test:gateway && pnpm run typecheck:gateway && pnpm ru
 离线固定会话不是完整 SNMPv3 USM：不实现实际 UDP、远端权威引擎发现、150 秒动态时间窗、真实密码到本地化密钥、跨重启防重放或 VACM。RTU 未实现串口驱动、波特率/奇偶、总线 t1.5/t3.5 时序、迟到帧和真实物理设备互操作。不得将本批登记为现场设备支持或真实设备身份认证；不改变已有三协议 Docker、共享 Core、正式发布拒绝、生产上行或数据库权限。后续串口/SDK、外部模拟设备及实际部署须独立验收。
 
 Windows 集中增量：`pnpm run test:gateway && pnpm run typecheck:gateway && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`。原 Gateway 158 项，新增 32 个报文与生命周期专项及 2 项注册表/共享 Host，预期 192 项（190 通过、2 既有平台跳过、0 失败），以正式结果为准。无需依赖重装、数据库迁移或重复已通过的 Docker 专项。
+
+## 2026-12-07 · A9-10 正式增量验收关闭及 A9-11 电力协议候选
+
+维护者 Windows 在 PR #275 实际完成 Gateway 192 项（190 通过、0 失败/取消、2 个既有平台专项跳过，其中 RTU/SNMPv3 离线 32/32 及新增 Registry/Host 两项均通过）、Gateway 类型检查、共享配置 11 个消费端、中文文案 609 文件、Vite+ 759 个格式文件/574 个受检文件零警告错误、110 份 Markdown 及 Git 差异检查。远端格式提交 1a7651050a9b1dc99ecd1f1fdfcbb044ceb2525a 仅五文件排版调整；经维护者明确授权 PR #275 Squash 合入 main 6acb584f78dd784235640edcc8f88fc159027db4，合并与验收文件树一致。无独立远端 CI 检查记录。E-232 正式离线复验关闭，不提升生产、真实串口或 SNMPv3 网络准入。
+
+协作 Linux Node.js 22.16.0 实际执行 node --experimental-strip-types --disable-warning=ExperimentalWarning --test apps/gateway/test/power-lab.cases.mjs，35/35、0 失败/取消/跳过（4707.984773ms），三份 TS/MJS 语法检查通过。其中 IEC 104 17 项包含真实回环 TCP 分片、两次递进采样及独立 S 帧确认计数、错收发序号/COT/地址/类型/质量/范围/NaN/声明长度、错误启动、静默、对端关闭、取消、主动关闭、并发拒绝、64 次采样及配置拒绝；IEC 61850/MMS 18 项为独立 Python BER 拼接/struct 浮点金样逐字比对、调用标识/服务/数据类型/指数宽度/访问失败/长度与非法值拒绝、固定对象和只读服务门禁、离线生命周期。TypeScript 5.8.3 使用本地实际 Node 类型声明、等价共享 Sample 类型与同形只读接口的局部严格检查退出 0；未执行正式仓库 TypeScript 6。实际测试文件的 Git Blob：IEC104 2b2fc2b88fa5cf07e2961a66dc0326c47cf174d7、MMS 2ea17806e719db64db73af3619d8c000369c6b69、测试 6c3b8de359919b862bf43f008a0d691deab19e60，已与候选远端 Blob 一致。新增 Registry 与 Tag 目录测试待正式 Windows 执行，未运行完整 Gateway、Host 实际联合采集、固定 pnpm/Vite+、中文/文档检查、真实 Docker 或第三方互操作。
+
+IEC 104 仅验证固定请求/响应与 S 帧确认的实验路径，不支持一般异步自发上报、全量总召、动态链路窗口、TESTFR/STOPDT 完整状态机、远端设备认证或 IEC 62351；关闭仅销毁实验 Socket。IEC 61850 未实现 RFC 1006/TPKT、COTP、ACSE、MMS 真实关联、在线模型发现、报告、SCL 导入、GOOSE/SV 或真实设备质量/源时间映射，不能登记为实际 IEC 61850 网络接入。两种驱动未验证第三方模拟器、厂商设备、Docker 或现场互操作；不增加第三方依赖及锁文件，不改变三协议 Docker 联合实验、生产可信事务、发布门禁、设备权限或数据库。
+
+Windows 集中增量：`pnpm run test:gateway && pnpm run typecheck:gateway && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`。原 Gateway 192 项，新增 35 项协议专项及 1 项 Registry/目录回归，预期 228 项（226 通过、2 个既有跳过、0 失败），以实际日志为准。无需重装依赖、迁移数据库或重复已通过的 Docker 专项；固定回环端口占用时停止，不终止未知进程。
