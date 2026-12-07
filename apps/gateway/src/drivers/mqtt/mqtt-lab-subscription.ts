@@ -86,7 +86,9 @@ function createFixedSubscription(
           state !== "SUBSCRIBING" ||
           error ||
           granted?.length !== topics.length ||
-          topics.some((topic, index) => granted[index]?.topic !== topic || granted[index]?.qos !== 1) ||
+          topics.some(
+            (topic, index) => granted[index]?.topic !== topic || granted[index]?.qos !== 1,
+          ) ||
           ack?.cmd !== "suback" ||
           ack.granted.length !== topics.length ||
           topics.some((_, index) => ack.granted[index] !== 1)
@@ -104,7 +106,11 @@ function createFixedSubscription(
 
   const onMessage: OnMessageCallback = (topic, payload, packet) => {
     if (state === "FAILED" || state === "CLOSED") return;
-    if ((state !== "SUBSCRIBING" && state !== "READY") || packet.topic !== topic || !topics.includes(topic)) {
+    if (
+      (state !== "SUBSCRIBING" && state !== "READY") ||
+      packet.topic !== topic ||
+      !topics.includes(topic)
+    ) {
       fail();
       return;
     }

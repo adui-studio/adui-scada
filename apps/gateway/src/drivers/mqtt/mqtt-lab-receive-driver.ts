@@ -126,7 +126,11 @@ export class MqttLabReceiveDriver implements ReadonlyGatewayDriver {
       if (this.gate.terminal === true) {
         this.terminal = true;
         this.queue.length = 0;
-        if (samples === null || samples.length === 0 || samples.some((sample) => sample.quality !== "BAD" || sample.value !== null)) {
+        if (
+          samples === null ||
+          samples.length === 0 ||
+          samples.some((sample) => sample.quality !== "BAD" || sample.value !== null)
+        ) {
           this.fail("MQTT 实验发布会话已终止");
           return;
         }

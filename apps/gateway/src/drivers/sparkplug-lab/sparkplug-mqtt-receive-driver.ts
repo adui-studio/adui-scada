@@ -1,8 +1,5 @@
 import { Buffer } from "node:buffer";
-import {
-  MqttLabReceiveDriver,
-  type MqttLabSubscription,
-} from "../mqtt/mqtt-lab-receive-driver.ts";
+import { MqttLabReceiveDriver, type MqttLabSubscription } from "../mqtt/mqtt-lab-receive-driver.ts";
 import { SparkplugLabFrameGate } from "./sparkplug-lab-frame.ts";
 
 /** 复用固定 MQTT 接收队列，死亡通知由 Sparkplug 报文门禁判定。 */

@@ -18,7 +18,10 @@ const topics = [
 const [nodeBirth, deviceBirth, data, nodeDeath, deviceDeath] = topics;
 // 沿用独立 Protobuf 金样，不调用被测编码器。
 const frames = new Map([
-  [nodeBirth, "0880d095ffbc3112140a05626453657110011880d095ffbc312008580712230a144e6f646520436f6e74726f6c2f5265626972746810021880d095ffbc31200b70001800"],
+  [
+    nodeBirth,
+    "0880d095ffbc3112140a05626453657110011880d095ffbc312008580712230a144e6f646520436f6e74726f6c2f5265626972746810021880d095ffbc31200b70001800",
+  ],
   [deviceBirth, "0881d095ffbc3112170a054c6576656c10031881d095ffbc312009650000a8411801"],
   [data, "0882d095ffbc31120e10031882d095ffbc31650000b0411802"],
   [nodeDeath, "120b0a05626453657120085807"],
@@ -26,25 +29,41 @@ const frames = new Map([
 ]);
 const oldDeath = "120b0a05626453657120085806";
 const payload = (topic) => Buffer.from(frames.get(topic), "hex");
-const expected = (value, quality = "GOOD") => [{ tagId: "lab.sparkplug.level", value, quality, sourceTimestamp: null }];
+const expected = (value, quality = "GOOD") => [
+  { tagId: "lab.sparkplug.level", value, quality, sourceTimestamp: null },
+];
 const signal = () => new AbortController().signal;
 
 function receiveFixture() {
   let listener;
   let now = 0;
   let closes = 0;
-  const driver = createSparkplugMqttReceiveDriver({
-    start(value) { listener = value; },
-    close() { closes += 1; return Promise.resolve(); },
-  }, () => now);
+  const driver = createSparkplugMqttReceiveDriver(
+    {
+      start(value) {
+        listener = value;
+      },
+      close() {
+        closes += 1;
+        return Promise.resolve();
+      },
+    },
+    () => now,
+  );
   return {
     driver,
-    ready() { listener.ready(); },
+    ready() {
+      listener.ready();
+    },
     send(topic, bytes = payload(topic), qos = topic === nodeDeath ? 1 : 0, retain = false) {
       listener.message(topic, bytes, qos, retain);
     },
-    advance(ms) { now += ms; },
-    fail() { listener.failed(); },
+    advance(ms) {
+      now += ms;
+    },
+    fail() {
+      listener.failed();
+    },
     closes: () => closes,
   };
 }
@@ -69,7 +88,9 @@ void test("Sparkplug B 接收等待订阅确认且按出生与增量顺序交付
     await assert.rejects(f.driver.read(signal()), /并发读取/u);
     f.send(data);
     assert.deepEqual(await pending, expected(22));
-  } finally { await f.driver.close(); }
+  } finally {
+    await f.driver.close();
+  }
 });
 
 for (const death of [nodeDeath, deviceDeath]) {
@@ -86,7 +107,9 @@ for (const death of [nodeDeath, deviceDeath]) {
       assert.deepEqual(await f.driver.read(signal()), expected(null, "BAD"));
       await assert.rejects(f.driver.read(signal()), /发布会话已终止/u);
       await assert.rejects(f.driver.read(signal()), /发布会话已终止/u);
-    } finally { await f.driver.close(); }
+    } finally {
+      await f.driver.close();
+    }
   });
 }
 
@@ -105,7 +128,9 @@ void test("Sparkplug B 接收旧死亡不推进水位，匹配死亡解除在途
     f.send(nodeDeath);
     assert.deepEqual(await dying, expected(null, "BAD"));
     await assert.rejects(f.driver.read(signal()), /发布会话已终止/u);
-  } finally { await f.driver.close(); }
+  } finally {
+    await f.driver.close();
+  }
 });
 
 void test("Sparkplug B 接收设备出生前匹配死亡拒绝建立有效采集会话", async () => {
@@ -117,7 +142,9 @@ void test("Sparkplug B 接收设备出生前匹配死亡拒绝建立有效采集
     f.ready();
     await rejected;
     await assert.rejects(f.driver.read(signal()), /发布会话已终止/u);
-  } finally { await f.driver.close(); }
+  } finally {
+    await f.driver.close();
+  }
 });
 
 void test("Sparkplug B 接收异常报文、过期缓存和断线不交付旧正常值", async () => {
@@ -136,7 +163,9 @@ void test("Sparkplug B 接收异常报文、过期缓存和断线不交付旧正
       await assert.rejects(f.driver.read(signal()), /发布会话无效|缓存已过期|连接已失效/u);
       f.send(data);
       await assert.rejects(f.driver.read(signal()), /发布会话无效|缓存已过期|连接已失效/u);
-    } finally { await f.driver.close(); }
+    } finally {
+      await f.driver.close();
+    }
   }
 });
 
@@ -152,7 +181,9 @@ void test("Sparkplug B 接收取消和主动关闭撤销在途等待并释放传
       f.send(nodeBirth);
       f.send(deviceBirth);
       await rejected;
-    } finally { await f.driver.close(); }
+    } finally {
+      await f.driver.close();
+    }
     assert.equal(f.closes(), 1);
   }
 });
@@ -162,10 +193,15 @@ void test("Sparkplug B 订阅固定端点、身份和五个主题，完整 SUBAC
   client.stream = new Socket();
   client.on("error", () => undefined);
   client.connect = () => undefined;
-  client.endAsync = async () => { client.stream.destroy(); };
+  client.endAsync = async () => {
+    client.stream.destroy();
+  };
   const subscriptions = [];
   let acknowledge;
-  client.subscribe = (filter, options, callback) => { subscriptions.push({ filter, options }); acknowledge = callback; };
+  client.subscribe = (filter, options, callback) => {
+    subscriptions.push({ filter, options });
+    acknowledge = callback;
+  };
   let readyCount = 0;
   let failed = 0;
   const received = [];
@@ -181,18 +217,42 @@ void test("Sparkplug B 订阅固定端点、身份和五个主题，完整 SUBAC
     return client;
   });
   try {
-    transport.start({ ready() { readyCount += 1; }, failed() { failed += 1; }, message(...args) { received.push(args); } });
+    transport.start({
+      ready() {
+        readyCount += 1;
+      },
+      failed() {
+        failed += 1;
+      },
+      message(...args) {
+        received.push(args);
+      },
+    });
     client.emit("connect", { reasonCode: 0, sessionPresent: false });
     assert.deepEqual(subscriptions, [{ filter: topics, options: { qos: 1, rap: true, rh: 2 } }]);
     assert.equal(readyCount, 0);
-    acknowledge(null, topics.map((topic) => ({ topic, qos: 1 })), { cmd: "suback", granted: [1, 1, 1, 1, 1] });
+    acknowledge(
+      null,
+      topics.map((topic) => ({ topic, qos: 1 })),
+      { cmd: "suback", granted: [1, 1, 1, 1, 1] },
+    );
     assert.equal(readyCount, 1);
-    client.emit("message", nodeBirth, payload(nodeBirth), { topic: nodeBirth, qos: 0, retain: false });
+    client.emit("message", nodeBirth, payload(nodeBirth), {
+      topic: nodeBirth,
+      qos: 0,
+      retain: false,
+    });
     assert.deepEqual(received, [[nodeBirth, payload(nodeBirth), 0, false]]);
-    client.emit("message", "spBv1.0/ADuiLab/NCMD/Node", Buffer.from([0]), { topic: "spBv1.0/ADuiLab/NCMD/Node", qos: 1, retain: false });
+    client.emit("message", "spBv1.0/ADuiLab/NCMD/Node", Buffer.from([0]), {
+      topic: "spBv1.0/ADuiLab/NCMD/Node",
+      qos: 1,
+      retain: false,
+    });
     assert.equal(failed, 1);
     assert.equal(received.length, 1);
-  } finally { await transport.close(); }
+  } finally {
+    await transport.close();
+  }
   assert.equal(client.stream.closed, true);
 });
 
@@ -203,7 +263,9 @@ void test("Sparkplug B 订阅拒绝缺失、乱序、降级与错误确认并拒
     client.stream = new Socket();
     client.on("error", () => undefined);
     client.connect = () => undefined;
-    client.endAsync = async () => { client.stream.destroy(); };
+    client.endAsync = async () => {
+      client.stream.destroy();
+    };
     client.subscribe = (_filter, _options, callback) => {
       const granted = topics.map((topic) => ({ topic, qos: 1 }));
       const codes = [1, 1, 1, 1, 1];
@@ -216,16 +278,34 @@ void test("Sparkplug B 订阅拒绝缺失、乱序、降级与错误确认并拒
     const transport = createSparkplugMqttLabSubscription("broker-local", password, () => client);
     let failures = 0;
     try {
-      transport.start({ ready() { assert.fail("不完整授权不得就绪"); }, failed() { failures += 1; }, message() { assert.fail("不完整授权不得交付"); } });
+      transport.start({
+        ready() {
+          assert.fail("不完整授权不得就绪");
+        },
+        failed() {
+          failures += 1;
+        },
+        message() {
+          assert.fail("不完整授权不得交付");
+        },
+      });
       client.emit("connect", { reasonCode: 0, sessionPresent: false });
       assert.equal(failures, 1);
-    } finally { await transport.close(); }
+    } finally {
+      await transport.close();
+    }
   }
   const never = () => assert.fail("非法配置不得创建 SDK 客户端");
   for (const profile of ["offline", "local", "docker", { host: "127.0.0.1" }]) {
-    assert.throws(() => createSparkplugMqttLabSubscription(profile, password, never), /profile 无效/u);
+    assert.throws(
+      () => createSparkplugMqttLabSubscription(profile, password, never),
+      /profile 无效/u,
+    );
   }
-  assert.throws(() => createSparkplugMqttLabSubscription("broker-local", undefined, never), /凭据格式无效/u);
+  assert.throws(
+    () => createSparkplugMqttLabSubscription("broker-local", undefined, never),
+    /凭据格式无效/u,
+  );
 });
 
 /** 固定 MQTT 5 报文测试对端，只验证实际 SDK 线上契约，不充当通用 Broker。 */
@@ -249,9 +329,15 @@ function field(value) {
 
 function publish(topic, retain = false) {
   const qos = topic === nodeDeath ? 1 : 0;
-  return packet(0x30 | (qos * 2) | Number(retain), Buffer.concat([
-    field(topic), qos ? Buffer.from([0x12, 0x34]) : Buffer.alloc(0), Buffer.from([0]), payload(topic),
-  ]));
+  return packet(
+    0x30 | (qos * 2) | Number(retain),
+    Buffer.concat([
+      field(topic),
+      qos ? Buffer.from([0x12, 0x34]) : Buffer.alloc(0),
+      Buffer.from([0]),
+      payload(topic),
+    ]),
+  );
 }
 
 async function wirePeer(refuse, run) {
@@ -265,7 +351,11 @@ async function wirePeer(refuse, run) {
     sockets.add(socket);
     socket.once("close", () => sockets.delete(socket));
     socket.on("error", () => socket.destroy());
-    if (peer) { failure = true; socket.destroy(); return; }
+    if (peer) {
+      failure = true;
+      socket.destroy();
+      return;
+    }
     peer = socket;
     let pending = Buffer.alloc(0);
     socket.on("data", (chunk) => {
@@ -310,9 +400,20 @@ async function wirePeer(refuse, run) {
             assert.equal(header, 0x82);
             assert.ok(body.readUInt16BE(0) > 0);
             assert.equal(body[2], 0);
-            assert.deepEqual(body.subarray(3), Buffer.concat(topics.flatMap((topic) => [field(topic), Buffer.from([0x29])])));
+            assert.deepEqual(
+              body.subarray(3),
+              Buffer.concat(topics.flatMap((topic) => [field(topic), Buffer.from([0x29])])),
+            );
             step += 1;
-            socket.write(packet(0x90, Buffer.concat([body.subarray(0, 2), Buffer.from([0, 1, 1, 1, 1, refuse ? 128 : 1])])));
+            socket.write(
+              packet(
+                0x90,
+                Buffer.concat([
+                  body.subarray(0, 2),
+                  Buffer.from([0, 1, 1, 1, 1, refuse ? 128 : 1]),
+                ]),
+              ),
+            );
           } else if (header === 0x40) {
             assert.ok(body.length >= 2);
             assert.equal(body.readUInt16BE(0), 0x1234);
@@ -335,7 +436,8 @@ async function wirePeer(refuse, run) {
     server.listen({ host: "127.0.0.1", port: 18884, exclusive: true }, resolve);
   });
   try {
-    const { createSparkplugMqttLabGatewayDriver } = await import("../src/drivers/sparkplug-lab/sparkplug-mqtt-lab-driver.ts");
+    const { createSparkplugMqttLabGatewayDriver } =
+      await import("../src/drivers/sparkplug-lab/sparkplug-mqtt-lab-driver.ts");
     const driver = createSparkplugMqttLabGatewayDriver("broker-local", password);
     try {
       await run(driver, (topic, retain) => {
@@ -348,7 +450,9 @@ async function wirePeer(refuse, run) {
         assert.equal(acknowledged, true, "必须收到 SDK 对死亡消息的实际确认");
       }
       assert.equal(step, 2);
-    } finally { await driver.close(); }
+    } finally {
+      await driver.close();
+    }
     assert.equal(failure, false, "实际 MQTT 对端不得收到非预期报文");
   } finally {
     for (const socket of sockets) socket.destroy();
@@ -356,20 +460,24 @@ async function wirePeer(refuse, run) {
   }
 }
 
-void test("Sparkplug B 真实 SDK 线上订阅、出生增量与 QoS 一死亡确认", { timeout: 15000 }, async () => {
-  await wirePeer(false, async (driver, send) => {
-    const s = signal();
-    await driver.connect(s);
-    send(nodeBirth);
-    send(deviceBirth);
-    assert.deepEqual(await driver.read(s), expected(21));
-    send(data);
-    assert.deepEqual(await driver.read(s), expected(22));
-    send(nodeDeath);
-    assert.deepEqual(await driver.read(s), expected(null, "BAD"));
-    await assert.rejects(driver.read(s), /发布会话已终止/u);
-  });
-});
+void test(
+  "Sparkplug B 真实 SDK 线上订阅、出生增量与 QoS 一死亡确认",
+  { timeout: 15000 },
+  async () => {
+    await wirePeer(false, async (driver, send) => {
+      const s = signal();
+      await driver.connect(s);
+      send(nodeBirth);
+      send(deviceBirth);
+      assert.deepEqual(await driver.read(s), expected(21));
+      send(data);
+      assert.deepEqual(await driver.read(s), expected(22));
+      send(nodeDeath);
+      assert.deepEqual(await driver.read(s), expected(null, "BAD"));
+      await assert.rejects(driver.read(s), /发布会话已终止/u);
+    });
+  },
+);
 
 void test("Sparkplug B 真实 SDK 拒绝部分订阅授权且不建立采集会话", { timeout: 15000 }, async () => {
   await wirePeer(true, async (driver) => {

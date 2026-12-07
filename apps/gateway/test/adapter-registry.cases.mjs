@@ -444,11 +444,17 @@ void test("Sparkplug B 静态注册严格区分离线和独立 Broker 实验", a
   } finally {
     await driver.close();
   }
-  const broker = createGatewayAdapter({ protocol: "sparkplug", profile: "broker-local" }, "x".repeat(43));
+  const broker = createGatewayAdapter(
+    { protocol: "sparkplug", profile: "broker-local" },
+    "x".repeat(43),
+  );
   await broker.close();
   await assert.rejects(() => broker.connect(signal), /不能重复连接/u);
   for (const password of [undefined, null, "", "x".repeat(42)]) {
-    assert.throws(() => createGatewayAdapter({ protocol: "sparkplug", profile: "broker-local" }, password), /凭据格式无效/u);
+    assert.throws(
+      () => createGatewayAdapter({ protocol: "sparkplug", profile: "broker-local" }, password),
+      /凭据格式无效/u,
+    );
   }
   for (const input of [
     { protocol: "sparkplug", profile: "broker-local", host: "192.0.2.10" },

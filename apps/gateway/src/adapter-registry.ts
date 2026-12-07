@@ -71,7 +71,8 @@ function parseConfiguration(input: unknown): GatewayAdapterConfiguration {
       keys.includes("profile")
     ) {
       const profile = readOwnDataValue(input, "profile");
-      if (profile === "offline" || profile === "broker-local") return Object.freeze({ protocol, profile });
+      if (profile === "offline" || profile === "broker-local")
+        return Object.freeze({ protocol, profile });
       return invalidConfiguration();
     }
     if (
