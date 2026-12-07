@@ -4,8 +4,18 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { crc32 } from "node:zlib";
-import { inspectSparkplugZipDirectory, reviewSparkplugArchiveLayout } from "./sparkplug-broker-layout.mjs";
-import { SPARKPLUG_JRE_INDEX, SPARKPLUG_JRE_IMAGE, collectSparkplugJreEvidence, inspectSparkplugJreIndex, inspectSparkplugJreManifest, scanSparkplugJreEvidence } from "./sparkplug-broker-jre.mjs";
+import {
+  inspectSparkplugZipDirectory,
+  reviewSparkplugArchiveLayout,
+} from "./sparkplug-broker-layout.mjs";
+import {
+  SPARKPLUG_JRE_INDEX,
+  SPARKPLUG_JRE_IMAGE,
+  collectSparkplugJreEvidence,
+  inspectSparkplugJreIndex,
+  inspectSparkplugJreManifest,
+  scanSparkplugJreEvidence,
+} from "./sparkplug-broker-jre.mjs";
 
 // 独立 STORE 格式夹具：写入本地头、中央目录和单卷结束记录。
 function zip(names) {
@@ -47,8 +57,23 @@ function zip(names) {
   return Buffer.concat([...locals, directory, end]);
 }
 
-const brokerNames = ["bin/hivemq.jar", "conf/config.xml", "conf/config.xsd", "bin/run.sh", "sbom/bom.json", "sbom/bom.xml", "third-party-licenses/NOTICE", "extensions/hivemq-allow-all-extension/hivemq-extension.xml"].map((name) => `hivemq-ce-2026.5/${name}`);
-const extensionNames = ["hivemq-extension.xml", "hivemq-file-rbac-extension-4.6.20.jar", "conf/config.xml", "conf/credentials.xml", "LICENSE"].map((name) => `hivemq-file-rbac-extension/${name}`);
+const brokerNames = [
+  "bin/hivemq.jar",
+  "conf/config.xml",
+  "conf/config.xsd",
+  "bin/run.sh",
+  "sbom/bom.json",
+  "sbom/bom.xml",
+  "third-party-licenses/NOTICE",
+  "extensions/hivemq-allow-all-extension/hivemq-extension.xml",
+].map((name) => `hivemq-ce-2026.5/${name}`);
+const extensionNames = [
+  "hivemq-extension.xml",
+  "hivemq-file-rbac-extension-4.6.20.jar",
+  "conf/config.xml",
+  "conf/credentials.xml",
+  "LICENSE",
+].map((name) => `hivemq-file-rbac-extension/${name}`);
 
 void test("Sparkplug ZIP 目录清单保留固定公开路径且不解压或授予启动权限", () => {
   const broker = inspectSparkplugZipDirectory(zip(["hivemq-ce-2026.5/", ...brokerNames]));
@@ -69,7 +94,19 @@ void test("Sparkplug ZIP 目录清单保留固定公开路径且不解压或授�
 });
 
 void test("Sparkplug ZIP 拒绝目录穿越、绝对路径、设备名及大小写碰撞", () => {
-  for (const names of [["../x"], ["/x"], ["C:/x"], ["x\\y"], ["x/../y"], ["x/NUL.txt"], ["x. "], ["x", "X"], ["x", "x/y"], ["x/", "x"], ["x//y"]]) {
+  for (const names of [
+    ["../x"],
+    ["/x"],
+    ["C:/x"],
+    ["x\\y"],
+    ["x/../y"],
+    ["x/NUL.txt"],
+    ["x. "],
+    ["x", "X"],
+    ["x", "x/y"],
+    ["x/", "x"],
+    ["x//y"],
+  ]) {
     assert.throws(() => inspectSparkplugZipDirectory(zip(names)), /ZIP 目录结构/u);
   }
 });
@@ -97,35 +134,98 @@ void test("Sparkplug ZIP 关键配置、SBOM 与扩展描述符缺失或漂移�
   const broker = inspectSparkplugZipDirectory(zip(brokerNames));
   const rbac = inspectSparkplugZipDirectory(zip(extensionNames));
   for (const missing of brokerNames) {
-    assert.throws(() => reviewSparkplugArchiveLayout(inspectSparkplugZipDirectory(zip(brokerNames.filter((name) => name !== missing))), rbac), /关键文件缺失/u);
+    assert.throws(
+      () =>
+        reviewSparkplugArchiveLayout(
+          inspectSparkplugZipDirectory(zip(brokerNames.filter((name) => name !== missing))),
+          rbac,
+        ),
+      /关键文件缺失/u,
+    );
   }
-  assert.throws(() => reviewSparkplugArchiveLayout(broker, inspectSparkplugZipDirectory(zip([...extensionNames, "other/hivemq-extension.xml"]))), /描述符不唯一/u);
-  assert.throws(() => reviewSparkplugArchiveLayout(broker, inspectSparkplugZipDirectory(zip([...extensionNames, "outside.jar"]))), /根目录不一致/u);
+  assert.throws(
+    () =>
+      reviewSparkplugArchiveLayout(
+        broker,
+        inspectSparkplugZipDirectory(zip([...extensionNames, "other/hivemq-extension.xml"])),
+      ),
+    /描述符不唯一/u,
+  );
+  assert.throws(
+    () =>
+      reviewSparkplugArchiveLayout(
+        broker,
+        inspectSparkplugZipDirectory(zip([...extensionNames, "outside.jar"])),
+      ),
+    /根目录不一致/u,
+  );
 });
 
 const sha = (raw) => `sha256:${createHash("sha256").update(raw).digest("hex")}`;
 const manifestType = "application/vnd.oci.image.manifest.v1+json";
-const rawManifest = JSON.stringify({ schemaVersion: 2, mediaType: manifestType, config: { digest: sha("config"), size: 6 }, layers: [{ digest: sha("layer"), size: 5 }] });
-const descriptor = { digest: sha(rawManifest), size: Buffer.byteLength(rawManifest), mediaType: manifestType };
+const rawManifest = JSON.stringify({
+  schemaVersion: 2,
+  mediaType: manifestType,
+  config: { digest: sha("config"), size: 6 },
+  layers: [{ digest: sha("layer"), size: 5 }],
+});
+const descriptor = {
+  digest: sha(rawManifest),
+  size: Buffer.byteLength(rawManifest),
+  mediaType: manifestType,
+};
 const platformDescriptor = { ...descriptor, platform: { os: "linux", architecture: "amd64" } };
-const indexOf = (manifests) => JSON.stringify({ schemaVersion: 2, mediaType: "application/vnd.oci.image.index.v1+json", manifests });
+const indexOf = (manifests) =>
+  JSON.stringify({
+    schemaVersion: 2,
+    mediaType: "application/vnd.oci.image.index.v1+json",
+    manifests,
+  });
 
 void test("Sparkplug JRE 原始索引与平台清单逐字摘要及大小绑定", () => {
-  const raw = indexOf([platformDescriptor, { ...platformDescriptor, platform: { os: "linux", architecture: "arm64" } }]);
+  const raw = indexOf([
+    platformDescriptor,
+    { ...platformDescriptor, platform: { os: "linux", architecture: "arm64" } },
+  ]);
   const result = inspectSparkplugJreIndex(raw + "\n", sha(raw));
   assert.deepEqual(result, descriptor);
-  assert.deepEqual(inspectSparkplugJreManifest(rawManifest + "\r\n", result), { manifestDigest: descriptor.digest, configDigest: sha("config"), layerCount: 1 });
+  assert.deepEqual(inspectSparkplugJreManifest(rawManifest + "\r\n", result), {
+    manifestDigest: descriptor.digest,
+    configDigest: sha("config"),
+    layerCount: 1,
+  });
   assert.throws(() => inspectSparkplugJreIndex(raw + " ", sha(raw)), /摘要或长度不匹配/u);
-  assert.throws(() => inspectSparkplugJreManifest(rawManifest, { ...descriptor, size: descriptor.size + 1 }), /摘要或长度不匹配/u);
+  assert.throws(
+    () => inspectSparkplugJreManifest(rawManifest, { ...descriptor, size: descriptor.size + 1 }),
+    /摘要或长度不匹配/u,
+  );
 });
 
 void test("Sparkplug JRE 不接受重复平台、错误类型或空层清单", () => {
-  for (const manifests of [[], [platformDescriptor, platformDescriptor], [{ ...platformDescriptor, digest: "bad" }], [{ ...platformDescriptor, mediaType: "bad" }]]) {
+  for (const manifests of [
+    [],
+    [platformDescriptor, platformDescriptor],
+    [{ ...platformDescriptor, digest: "bad" }],
+    [{ ...platformDescriptor, mediaType: "bad" }],
+  ]) {
     const raw = indexOf(manifests);
     assert.throws(() => inspectSparkplugJreIndex(raw, sha(raw)), /平台描述符无效/u);
   }
-  const raw = JSON.stringify({ schemaVersion: 2, mediaType: manifestType, config: { digest: sha("config"), size: 6 }, layers: [] });
-  assert.throws(() => inspectSparkplugJreManifest(raw, { ...descriptor, digest: sha(raw), size: Buffer.byteLength(raw) }), /平台清单结构无效/u);
+  const raw = JSON.stringify({
+    schemaVersion: 2,
+    mediaType: manifestType,
+    config: { digest: sha("config"), size: 6 },
+    layers: [],
+  });
+  assert.throws(
+    () =>
+      inspectSparkplugJreManifest(raw, {
+        ...descriptor,
+        digest: sha(raw),
+        size: Buffer.byteLength(raw),
+      }),
+    /平台清单结构无效/u,
+  );
 });
 
 void test("Sparkplug JRE 真实入口固定上游摘要且取证失败不进入后续命令", () => {
@@ -135,12 +235,23 @@ void test("Sparkplug JRE 真实入口固定上游摘要且取证失败不进入�
     return { status: 0, stdout: args[0] === "info" ? "x86_64" : indexOf([platformDescriptor]) };
   };
   assert.throws(() => collectSparkplugJreEvidence(run), /摘要或长度不匹配/u);
-  assert.deepEqual(calls, [["info", "--format", "{{.Architecture}}"], ["buildx", "imagetools", "inspect", "--raw", SPARKPLUG_JRE_IMAGE]]);
-  assert.equal(SPARKPLUG_JRE_INDEX, "sha256:d093fd300f28471656f523ae8ea59860c29d437a82f5cfba02a102d1b316f6b4");
+  assert.deepEqual(calls, [
+    ["info", "--format", "{{.Architecture}}"],
+    ["buildx", "imagetools", "inspect", "--raw", SPARKPLUG_JRE_IMAGE],
+  ]);
+  assert.equal(
+    SPARKPLUG_JRE_INDEX,
+    "sha256:d093fd300f28471656f523ae8ea59860c29d437a82f5cfba02a102d1b316f6b4",
+  );
 });
 
 void test("Sparkplug JRE 扫描只查询固定仓库平台且无漏洞报告也不授权启动", () => {
-  const evidence = { image: SPARKPLUG_JRE_IMAGE, platform: "linux/amd64", indexDigest: SPARKPLUG_JRE_INDEX, manifestDigest: descriptor.digest };
+  const evidence = {
+    image: SPARKPLUG_JRE_IMAGE,
+    platform: "linux/amd64",
+    indexDigest: SPARKPLUG_JRE_INDEX,
+    manifestDigest: descriptor.digest,
+  };
   for (const status of [0, 2, 1, null]) {
     const calls = [];
     const run = (args, output, timeout) => {
@@ -156,17 +267,52 @@ void test("Sparkplug JRE 扫描只查询固定仓库平台且无漏洞报告也�
     } else {
       assert.throws(() => scanSparkplugJreEvidence(run, evidence), /扫描未完成/u);
     }
-    assert.deepEqual(calls, [{ args: ["scout", "version"], output: false, timeout: 30000 }, { args: ["scout", "cves", "--exit-code", "--format", "packages", "--platform", "linux/amd64", `registry://docker.io/library/eclipse-temurin@${descriptor.digest}`], output: true, timeout: 300000 }]);
+    assert.deepEqual(calls, [
+      { args: ["scout", "version"], output: false, timeout: 30000 },
+      {
+        args: [
+          "scout",
+          "cves",
+          "--exit-code",
+          "--format",
+          "packages",
+          "--platform",
+          "linux/amd64",
+          `registry://docker.io/library/eclipse-temurin@${descriptor.digest}`,
+        ],
+        output: true,
+        timeout: 300000,
+      },
+    ]);
   }
 });
 
 void test("Sparkplug Broker 候选配置仅单一实验监听与固定资源边界", () => {
-  const xml = readFileSync(new URL("../deploy/docker/sparkplug-broker-config.xml", import.meta.url), "utf8");
+  const xml = readFileSync(
+    new URL("../deploy/docker/sparkplug-broker-config.xml", import.meta.url),
+    "utf8",
+  );
   assert.equal(xml.match(/<tcp-listener>/gu)?.length, 1);
   assert.match(xml, /<port>1883<\/port>/u);
-  for (const tag of ["retained-messages", "wildcard-subscriptions", "topic-alias", "shared-subscriptions", "allow-empty-client-id", "anonymous-usage-statistics"]) {
+  for (const tag of [
+    "retained-messages",
+    "wildcard-subscriptions",
+    "topic-alias",
+    "shared-subscriptions",
+    "allow-empty-client-id",
+    "anonymous-usage-statistics",
+  ]) {
     assert.ok(xml.includes(`<${tag}><enabled>false</enabled></${tag}>`));
   }
-  for (const fragment of ["<max-queue-size>16</max-queue-size>", "<max-qos>1</max-qos>", "<session-expiry><max-interval>0</max-interval></session-expiry>", "<max-packet-size>4096</max-packet-size>", "<server-receive-maximum>4</server-receive-maximum>", "<max-connections>8</max-connections>", "<mode>in-memory</mode>"]) assert.ok(xml.includes(fragment));
+  for (const fragment of [
+    "<max-queue-size>16</max-queue-size>",
+    "<max-qos>1</max-qos>",
+    "<session-expiry><max-interval>0</max-interval></session-expiry>",
+    "<max-packet-size>4096</max-packet-size>",
+    "<server-receive-maximum>4</server-receive-maximum>",
+    "<max-connections>8</max-connections>",
+    "<mode>in-memory</mode>",
+  ])
+    assert.ok(xml.includes(fragment));
   assert.doesNotMatch(xml, /<websocket-listener>|<tls-tcp-listener>|<!DOCTYPE/u);
 });
