@@ -285,3 +285,13 @@ A9-07b 正式 Core 27/27、Server 30/30 及增量质量门禁通过。依 [ADR-0
 A9-09 从该 main 增加 DNP3/TCP 和 BACnet/IP/UDP 的固定本机回环单点读取实验。DNP3 仅单数据块未确认链路用户数据、静态模拟数值读取、固定链路/应用标识、头及数据 CRC-16/DNP、IIN 和数值标志门禁；BACnet/IP 仅固定单播 ReadProperty/ComplexACK、BVLC/NPDU/APDU、Invoke ID、对象/属性和 REAL 值检查。两者均只支持 local、有限会话序号（16/256 次，不回卷）、单在途、1500ms 单操作超时、取消/关闭销毁、0～100 量程、独立规范 Tag；GOOD 仅表示固定模拟读取成功，源时间为 null。UDP connect 仅固定本机对端，不是远端身份或可达性证明。未开放写入、广播、发现、任意地址或生产上行；无新依赖及锁文件变化，既有三协议 Docker 入口不变。
 
 协议依据参考公开 [DNP3 链路帧说明](https://github.com/PhilYeh1212/Python-DNP3-Frame-Decoder/blob/main/README.md) 和 [BACnet 编码示例](https://bacnet.org/wp-content/uploads/sites/4/2022/08/Encoding.pdf)，不复制竞品源码。实验序号及固定响应形状是本项目受限夹具约定，不代表通用 DNP3 传输序号关联或 BACnet 分段、路由、状态标志支持。无需新增依赖；独立成熟 SDK 及真实第三方互操作另行评审。ADR 保持 Proposed。
+
+## 2026-12-07 · A9-10 RTU 与 SNMPv3 离线候选
+
+A9-10 新增仅 offline 的 Modbus RTU 与 SNMPv3 固定进程内报文实验；保留 Catalog、现有 modbus-serial 可选 serialport 排除、依赖及锁文件。RTU 固定 FC04 单输入寄存器，CRC16/Modbus、完整帧长度、站号、功能、字节数、数值量程门禁；不打开串口，不将 TCP/内存帧冒称真实 RTU 总线。SNMPv3 固定 sysUpTime.0 GET 与 TimeTicks（秒）映射，使用 Node crypto 的 HMAC-SHA-256 截断 24 字节与 AES-128-CFB、固定 BER/USM 形状、先认证再解密、标识/固定引擎参数/安全级别/PDU/OID/量程门禁。每个正常离线实例独立生成局部密钥及盐起点，64 次会话采样上限且不同方向盐不复用；关闭清除内部密钥 Buffer，不声称证明运行时全部内存擦除。固定公开向量只存在测试；不使用真实凭据。两种驱动只通过静态 Registry 的 offline profile 创建，拒绝 local/docker、地址、串口、OID、密钥、广播、扫描、写入及控制。独立 Tag、只读生命周期、取消与并发保护；GOOD 仅表示模拟报文读取成功、源时间 null。
+
+依据 [Modbus 官方规范](https://www.modbus.org/modbus-specifications)、[RFC 3412](https://www.rfc-editor.org/rfc/rfc3412.html)、[RFC 3414](https://www.rfc-editor.org/rfc/rfc3414.html)、[RFC 3418](https://www.rfc-editor.org/rfc/rfc3418.html)、[RFC 7860](https://www.rfc-editor.org/rfc/rfc7860.html)、[RFC 3826](https://www.rfc-editor.org/rfc/rfc3826.html) 和文档示例企业号 [RFC 5612](https://www.rfc-editor.org/rfc/rfc5612.html) 实现受限夹具，不复制竞品。选择离线是因为现有串口依赖排除，未批准新增 SDK/原生串口及真实设备。采用固定规范形状比较，拒绝非本实验范围的 BER 变体，并非通用解析器。
+
+离线固定会话不是完整 SNMPv3 USM：不实现实际 UDP、远端权威引擎发现、150 秒动态时间窗、真实密码到本地化密钥、跨重启防重放或 VACM。RTU 未实现串口驱动、波特率/奇偶、总线 t1.5/t3.5 时序、迟到帧和真实物理设备互操作。不得将本批登记为现场设备支持或真实设备身份认证；不改变已有三协议 Docker、共享 Core、正式发布拒绝、生产上行或数据库权限。后续串口/SDK、外部模拟设备及实际部署须独立验收。
+
+ADR 保持 Proposed；不新增正式设备地址配置，不改变 A9-07 持久化事务与工业安全门禁。

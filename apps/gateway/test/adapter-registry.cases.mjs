@@ -5,6 +5,8 @@ import { MqttLabReceiveDriver } from "../src/drivers/mqtt/mqtt-lab-receive-drive
 import { SyntheticGatewayDriver } from "../src/synthetic-driver.ts";
 import { createPlcLabCatalog } from "../src/drivers/plc-lab/plc-lab-catalog.ts";
 import { createTelemetryLabCatalog } from "../src/drivers/telemetry-lab/telemetry-lab-catalog.ts";
+import { createPeripheralLabCatalog } from "../src/drivers/peripheral-lab/peripheral-lab-catalog.ts";
+import { GatewayAcquisitionHost } from "../src/acquisition-host.ts";
 
 void test("静态注册表拒绝未知协议、额外字段和任意网络目标", () => {
   assert.throws(() => createGatewayAdapter({ protocol: "unknown" }), /网关适配器配置无效/);
@@ -228,4 +230,99 @@ void test("DNP3 与 BACnet/IP 仅注册本机只读实验且目录隔离", async
     assert.equal(accessed, false);
   }
   assert.throws(() => createTelemetryLabCatalog("unknown"), /目录协议无效/u);
+});
+
+void test("Modbus RTU 与 SNMPv3 仅允许离线 profile 且拒绝外部配置", async () => {
+  for (const protocol of ["modbus-rtu", "snmpv3"]) {
+    const first = createGatewayAdapter({ protocol, profile: "offline" });
+    const second = createGatewayAdapter({ protocol, profile: "offline" });
+    assert.notEqual(first, second);
+    assert.deepEqual(
+      Object.keys(first).sort((a, b) => a.localeCompare(b)),
+      ["close", "connect", "read"],
+    );
+    const tags = createPeripheralLabCatalog(protocol).snapshot();
+    assert.equal(tags.length, 1);
+    assert.equal(tags[0].tagId, protocol === "modbus-rtu" ? "lab.modbus-rtu.level" : "lab.snmpv3.uptime");
+    assert.equal(tags[0].dataType, "number");
+    assert.equal(tags[0].unit, protocol === "modbus-rtu" ? "%" : "s");
+    await first.close();
+    await second.close();
+    for (const input of [
+      { protocol, profile: "local" },
+      { protocol, profile: "docker" },
+      { protocol, profile: "offline", host: "192.0.2.10" },
+      { protocol, profile: "offline", port: "COM1" },
+      { protocol, profile: "offline", oid: "1.3.6.1" },
+      { protocol, profile: "offline", authKey: "无效凭据" },
+      { protocol, profile: "offline", write: true },
+    ]) {
+      assert.throws(() => createGatewayAdapter(input), /网关适配器配置无效/u);
+    }
+    assert.throws(
+      () => createGatewayAdapter({ protocol, profile: "offline" }, "无效凭据"),
+      /网关适配器配置无效/u,
+    );
+    let accessed = false;
+    const accessor = Object.defineProperty({ protocol }, "profile", {
+      enumerable: true,
+      get() {
+        accessed = true;
+        return "offline";
+      },
+    });
+    assert.throws(() => createGatewayAdapter(accessor), /网关适配器配置无效/u);
+    assert.equal(accessed, false);
+  }
+  assert.throws(() => createPeripheralLabCatalog("unknown"), /目录协议无效/u);
+});
+
+void test("两种离线外围协议通过共享 Host 输出独立快照与增量", async () => {
+  const sources = ["modbus-rtu", "snmpv3"].map((protocol) => {
+    const catalog = createPeripheralLabCatalog(protocol);
+    const records = [];
+    return {
+      records,
+      definition: {
+        sourceId: protocol,
+        catalog,
+        mappedTagIds: catalog.snapshot().map((tag) => tag.tagId),
+        schedule: {
+          intervalMs: 0,
+          operationTimeoutMs: 500,
+          cancellationGraceMs: 100,
+          retryBaseMs: 5,
+          retryMaxMs: 20,
+          maxRetries: 0,
+          batchLimit: 2,
+        },
+        createDriver: () => createGatewayAdapter({ protocol, profile: "offline" }),
+        emit: (batch) => {
+          records.push(batch);
+        },
+      },
+    };
+  });
+  const host = new GatewayAcquisitionHost(sources.map((source) => source.definition), 2);
+  const results = await host.run();
+  assert.deepEqual(
+    results.map(({ result }) => result),
+    [0, 1].map(() => ({
+      code: "COMPLETED",
+      cleanup: "CLOSED",
+      quarantined: false,
+      deliveredBatches: 2,
+      retries: 0,
+    })),
+  );
+  for (const source of sources) {
+    assert.deepEqual(source.records.map((batch) => batch.kind), ["snapshot", "delta"]);
+    assert.deepEqual(source.records.map((batch) => batch.batchSequence), [1, 2]);
+    assert.ok(source.records.every((batch) => batch.sessionId.startsWith(source.definition.sourceId + "-")));
+    assert.ok(source.records.every((batch) => batch.samples.length === 1));
+    assert.ok(source.records.every((batch) => batch.samples[0].tagId === source.definition.mappedTagIds[0]));
+  }
+  assert.notEqual(sources[0].records[0].sessionId, sources[1].records[0].sessionId);
+  assert.deepEqual(sources[0].records.map((batch) => batch.samples[0].value), [21, 22]);
+  assert.deepEqual(sources[1].records.map((batch) => batch.samples[0].value), [101, 102]);
 });
