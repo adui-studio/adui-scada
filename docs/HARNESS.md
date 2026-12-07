@@ -6894,3 +6894,9 @@ Windows 集中增量：`pnpm run test:sparkplug:broker:source && pnpm run test:s
 Windows 集中增量：`pnpm run test:sparkplug:broker:source && pnpm run test:sparkplug:broker:review && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`，预期 6/6 与 9/9。新增回归纳入 ready；两个真实审核动作均不得进入 ready。质量通过后复用已有 ZIP，运行 `pnpm run sparkplug:broker:review --confirm-review-sparkplug-archives`，期望 SPARKPLUG_ARCHIVE_LAYOUT_REVIEWED；独立执行 `pnpm run sparkplug:broker:review --confirm-review-sparkplug-jre`，记录 SPARKPLUG_JRE_PLATFORM_VERIFIED 及完整扫描报告和退出码。两项独立报告，任一拒绝保留现场，不自动重试、换镜像、解包或启动。若扫描发现漏洞，保持拒绝并评审固定替代基线。
 
 归档审核同次重算两个摘要，仅读取 ZIP 目录和本地头。JRE 扫描基线来自固定上游构建配置；任何结果 imageSecurityVerified/startupAdmitted/brokerStarted 均 false。无需重下载 ZIP 或重复无关已通过的 Gateway/Docker 专项。
+
+## 2026-12-07 · A9-14b2 独立候选镜像装配与构建上下文隔离
+
+Windows 集中增量：`pnpm run test:sparkplug:broker:build && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`。预计 8/8，真实构建不得进入 ready。通过后复用已有两份 ZIP，在本机 Docker Desktop Linux 引擎下显式执行 `pnpm run sparkplug:broker:build --confirm-build-sparkplug-lab`，保留完整 JSON 与退出码；不重新下载 ZIP，不重复已登记非生产 JRE 扫描。成功预期 SPARKPLUG_BROKER_CANDIDATE_BUILT、contextReclaimed=true、imageSecurityVerified=false、extensionCompatibilityVerified=false、startupAdmitted=false、brokerStarted=false。
+
+真实构建只允许固定官方 ZIP、固定 JRE 平台清单和本机默认 builder，独立临时构建上下文仅含 Dockerfile 及 15 个固定文件，不含源仓库、原归档、官方默认扩展或凭据。镜像默认入口 /bin/false，不创建 Broker 容器，不推送镜像；实际身份、SBOM/许可、运行隔离及单次许可分别取证。

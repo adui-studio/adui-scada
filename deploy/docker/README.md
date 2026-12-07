@@ -128,3 +128,7 @@ Runner 按 Docker CLI 选择优先级读取 `DOCKER_CONTEXT`、`DOCKER_HOST` 或
 维护者 Windows 实测 Docker Engine 29.10.1、Compose 5.8.1。Docker Runner 16/16、本机 OPC UA 真实协议 1/1、Gateway 类型检查通过；Vite+ 637 格式文件/463 受检零警告错误，中文 492 文件、Markdown 105 份及 Git 差异检查通过。实际构建两个镜像并在独立 internal 网络启动 Simulator/Gateway；Gateway 连接固定 OPC UA 服务名完成 18 次只读 Read、72 个 Tag 样本，液位 GOOD/UNCERTAIN/BAD 覆盖和 SourceTimestamp 递增通过。Gateway 与 Simulator 退出码均为 0，Runner 核验 PASS 后移除本实验容器/网络，保留镜像，不创建持久化卷。镜像摘要：Simulator `sha256:ba76d6449070686cc49ce6c040d5ab084b4c158bcbae3cf181d3e99bdff67f7f`；Gateway `sha256:10eee737411ffd5f2fb2e7447eca6f6c1ad1c47609eb8eb0499eab5a40e34cc7`。
 
 本验收仅覆盖项目自有模拟器、SecurityPolicy None/匿名和 Docker internal 网络，不证明生产证书信任、机器身份或真实设备安全。
+
+## 2026-12-07 · A9-14b2 独立候选镜像装配与构建上下文隔离
+
+根构建上下文不应包含 .artifacts 实验 ZIP 或验收产物。Sparkplug 候选独立构建使用 `pnpm run sparkplug:broker:build --confirm-build-sparkplug-lab`，复用维护者已核验的两个固定 ZIP，生成独立系统临时上下文，固定 Linux AMD64 JRE 平台摘要并仅加载到本机镜像存储。不复制官方 allow-all、示例凭据、官方启动脚本或仓库根目录，不含 RUN，默认入口 /bin/false。不启动 Broker、不创建实验容器或网络、不推送；成功仅证明候选构建及身份核验，实际安全准入与互操作另行验收。参见 [ADR-0081](../../docs/adr/0081-sparkplug-independent-broker-lab.md)。

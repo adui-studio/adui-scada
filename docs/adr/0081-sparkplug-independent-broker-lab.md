@@ -105,3 +105,13 @@ PR #281 经维护者 Windows 验收通过：Edge 10/10、归档 4/4、Vite+ 零�
 仓库核对：当前 Server/Web/Demo Dockerfile、基础及业务 Compose 无 HiveMQ/Temurin 直接装配引用；但根 .dockerignore 未排除 .artifacts/，Server/Web 构建阶段存在 COPY . .。后续必须补齐实验归档构建上下文排除并复核发布/CI 输入；不能仅凭 Git 忽略宣布生产隔离通过。此为生产相关边界待办，不属于实验漏洞暂缓修复。
 
 [独立风险登记](../SPARKPLUG_LAB_IMAGE_RISK_REVIEW.md) 保留完整报告编号及固定身份。本 ADR 保持 Proposed，未创建或启动 Broker，SP-B01～08 未关闭。
+
+## 2026-12-07 · A9-14b2 独立候选镜像装配与构建上下文隔离
+
+PR #283 已经维护者 Windows 787 个格式文件、600 个受检文件零警告、112 份 Markdown 实测验收并明确授权 Squash 合入 main 0ca48998，与远端验收提交 d96ea544 文件树一致。保持非生产风险修复延期、原始 JRE_SCAN_FINDINGS 和退出码 2，不扩大至生产或自动启动。
+
+根 .dockerignore 新增 .artifacts 和 **/.artifacts，不存在 Dockerfile 专用忽略覆盖；实际正式镜像与 CI 尚未重建取证。固定候选构建复用同次实际官方 ZIP 摘要、49/7 目录投影及固定自有 Broker 配置摘要；仅解码选定 13 个上游文件、核对长度、CRC 与压缩消耗，另加入两份自有固定配置。保留 JAR、实际 XSD、日志配置、SBOM 和许可证材料，不包含 allow-all、run.sh、示例凭据或真实凭据。不使用通用解包器，不执行 JAR。固定 JRE 为已取证 Linux AMD64 平台清单，先核对基础本地 Image ID 与 5 层，使用显式本机默认 builder 和独立临时目录构建，无 RUN/ADD/VOLUME/EXPOSE，非 root、无默认运行入口，ENTRYPOINT 为 /bin/false。仅本地加载，不推送、不覆盖固定标签；按 Buildx 配置摘要核对本地候选 ID、基础层前缀及候选配置，成功或失败均清理临时目录。保留本地候选镜像与缓存；该证据并非签名构建证明、实际运行态隔离或生产安全通过。
+
+协作 Node 22.16.0 新增 8/8 原生测试及真实临时文件操作通过，Docker 为替身，未运行实际官方 ZIP 载荷装配、Java、Docker 或全仓 Vite+。实际 XSD 验证、SBOM/许可内容审阅、组合镜像内容和固定 Image ID 风险范围、运行挂载及明确单次隔离启动授权仍待取证。ADR 保持 Proposed，SP-B01～08 未关闭。
+
+Windows 集中增量：`pnpm run test:sparkplug:broker:build && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`。预计 8/8，真实构建不得进入 ready。通过后复用已有两份 ZIP，在本机 Docker Desktop Linux 引擎下显式执行 `pnpm run sparkplug:broker:build --confirm-build-sparkplug-lab`，保留完整 JSON 与退出码；不重新下载 ZIP，不重复已登记非生产 JRE 扫描。成功预期 SPARKPLUG_BROKER_CANDIDATE_BUILT、contextReclaimed=true、imageSecurityVerified=false、extensionCompatibilityVerified=false、startupAdmitted=false、brokerStarted=false。

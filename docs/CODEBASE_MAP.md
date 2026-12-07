@@ -2747,3 +2747,9 @@ Registry 与设备模板新增独立固定 broker-local，原 offline、三协�
 - [sparkplug-broker-config.xml](../deploy/docker/sparkplug-broker-config.xml)：未接线的单监听与有限资源 XML 候选。
 
 来源模块复用同次已校验缓冲区，原真实来源报告契约不变；无启动命令。
+
+## 2026-12-07 · A9-14b2 独立候选镜像装配与构建上下文隔离
+
+- [sparkplug-broker-build.mjs](../scripts/sparkplug-broker-build.mjs)：同次核验官方 ZIP，15 个固定文件提取、独立临时构建上下文、固定 JRE 和本地候选镜像身份取证，默认启动拒绝。
+- [sparkplug-broker-build.cases.mjs](../scripts/sparkplug-broker-build.cases.mjs)：8 项原生 Node 解码、文件写入清理和 Docker 替身回归。
+- 根 .dockerignore：排除本地实验归档与产物；测试纳入 ready，真实构建显式确认。
