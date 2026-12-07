@@ -212,3 +212,11 @@ A9-07c2 先离线发射增量 Contract、声明、中文注释和权限预览，
 维护者 Windows 实际运行通过 17/17、Vite+ 748/563 零警告错误、110 份文档及实际固定 CLI 规划，退出码 0。目录 gateway-trust-plan-vnYGIk：基线 46 操作、候选增量 44 操作，增量范围十表、22 索引、12 外键。原生起止指纹保持第十一节批准值；packageFingerprint 为 2f0d0855be29560bf8875c6c3c418e8b2de51743d5dab6377e2355738cff109e，已从控制台报告独立复算一致。该证据不等于原始包语义终审。原始 ops.json、manifest、migration.ts、配对快照及官方输出尚未收到，完整建表正文、检查查询、源码和警告审阅合并为下一次集中审核。
 
 维护者授权将已验收的离线候选源码纳入主线，不授权执行基线、增量迁移或任何真实数据库变更。保留 packageSemanticReviewRequired=true、plannerOutputReviewRequired=true、tableDdlReviewRequired=true、prePostcheckReviewRequired=true、planAdmitted=false 和两项数据库门禁，后续隔离 Lab 与生产许可仍独立。ADR 保持 Proposed。
+
+### 11.7 A9-07c3b1 实际迁移包集中语义终审
+
+已取得维护者上传的同次 gateway-trust-plan-vnYGIk.zip（SHA-256：767a7f84e24143cd81c0a5ca50f6c2d14b77ad6a98f181783c3c783061946c0a）。十九个实际文件，ZIP CRC 全部通过，无重复路径；两原始契约 JSON 字节指纹及配对快照完整对象一致，移除十个新增对象后原存储命名空间完整相等，新增表语义摘要仍为 e80915ce7498a89ee3c4c5e3c94ef533b374d6edd0844c030074f571fe0a6bb5。两条边的五类文件摘要、原生双部分 migrationHash、两个官方输出及 packageFingerprint 均从实际字节或原生算法独立复算，与报告一致。两份原始声明及快照声明的 storage/execution/profile 哈希标识一致；去注释及空白后的声明文本相等，不代表已执行 TypeScript 类型检查。
+
+协作环境使用 Python 标准库独立从已批准契约生成期望 SQL 及迁移源码词法序列，不导入或执行生成的 migration.ts。两条边 90/90 操作完整匹配：基线 46（1 个 Schema、12 表、20 索引、13 外键）；增量 44（10 表、22 索引、12 外键）。全部 22 表、173 列、22 主键和 82 CHECK 精确 DDL 匹配，字段类型、长度、精度、空值、原表默认值及表达式均无漂移；42 索引和 25 外键的列顺序、唯一性、引用对象和动作与各自契约一致。外键依赖先于引用建立。两份 TypeScript 完整词法序列（基线 4648、增量 4737 个词法单元，忽略注释、空白和尾逗号）与独立生成结果一致，未见额外调用。两个官方输出零诊断、appliedStatements 为空，SQL 预览逐条与 ops.json 相等；输出内建议的 Apply the migration 命令不属于已批准操作。
+
+全部 178 个实际 precheck/postcheck 的查询、参数和 expectation 与独立期望一致。注意建表 postcheck 只确认表关系存在，不能证明列、主键或 CHECK 的实际目录语义；基线 Schema 操作无前后检查，基线包始终仅供本地迁移图装配，不执行。索引和外键 postcheck 核对定义及动作，但不能替代真实库完整目录、权限及事务复验。c3b1 本次实际离线产物语义审核关闭，不重跑同一包；原生成报告的待审核字段保持原样，独立审核结论不改写报告，不令 planAdmitted=true。c3b2 隔离 Lab 身份、基准与 ACL 核查及 c3c/c3d 操作仍未获准，不连接数据库，不修改标记、角色或生产门禁。

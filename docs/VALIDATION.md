@@ -6924,3 +6924,7 @@ E-231 核对 Prisma ORM 固定 RC25 上游提交 e023771490d318a8586017871db80d4
 nativePlannerInvoked=true、planGenerated=true、packageSemanticReviewRequired=true、plannerOutputReviewRequired=true、tableDdlReviewRequired=true、prePostcheckReviewRequired=true、planAdmitted=false、databaseAccessed=false、databaseWriteAdmitted=false。输入、生成及对象范围专项通过，完整语义审批仍待实际生成物；不重复已通过的测试或重新生成同一包，不提供数据库执行许可。
 
 维护者授权集中合并已验收的非生产代码。PR #263、#264、#267、#268 已分别合入 main，合并提交为 32998527、70fc4373、88efbb50、0f61746a；四次合并文件树均与对应远端验收分支完全一致。#272 离线候选代码合并与数据库操作准入明确分离，尚未完成的真实事务、安全及生产专项照常保留。
+
+## 2026-12-07 · A9-07c3b1 实际迁移包语义终审通过
+
+维护者上传同次 gateway-trust-plan-vnYGIk.zip，十九份文件 CRC 通过；独立 Python 检查脚本实际退出 0。两原始契约和快照完整 JSON 一致、原存储完整保留、十表语义摘要与第十一节既有批准值一致。十项包文件 SHA-256、两条边原生 migrationHash、两份官方输出及 packageFingerprint 复算通过。基线 46/46、增量 44/44 SQL 及生成 TypeScript 词法序列完全匹配；22 表、173 列、22 主键、82 CHECK、42 索引、25 外键，178/178 前后检查查询、参数及期望匹配；官方输出零诊断、未应用语句，原生声明哈希匹配。没有执行任何生成迁移或 SQL，未做实际 PostgreSQL 类型/目录/权限验证；建表 postcheck 仅验证存在，真实 Lab 验收仍需完整目录语义。详见 [ADR-0080](adr/0080-gateway-trust-postgresql-transaction.md) 11.7。本次离线语义审核通过，不改变 planAdmitted=false，不授予数据库执行权。

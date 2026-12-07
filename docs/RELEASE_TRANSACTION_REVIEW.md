@@ -157,3 +157,7 @@ D1 候选新增 `GET /api/v1/projects/:projectId/releases/current`，权限为�
 ## 2026-12-02 · V0.4 A7 当前正式发布安全边界复核
 
 在 V0.4 A6b 6c14151f04f2a8ac61c00c87fd59953c32b714c1 上复核 [网关发布安全准入评审](GATEWAY_RELEASE_ADMISSION_REVIEW.md)。现有 Prisma 8 原生发布和内部回滚共用固定拒绝；新事件与指针 DML 均位于安全门禁之后，合法已提交幂等回执仍可零写入读取；已发布 Runtime 仅静态快照，Tag 质量 UNAVAILABLE。A1–A6b 实验链路没有提供机器认证、生产工程映射或现场只读许可。R-01～R-08 不变，既有 T-01～T-22 不能以实验结果代替；GA-01～GA-11 需分别取得生产证据，A8 仅验收已实际取得证据的子范围。不新增放行开关、回滚 HTTP 或设备写入。
+
+## 2026-12-07 · D5b7b 历史跟踪归档
+
+维护者要求集中收口历史 Issue。Issue #126 已以 not_planned 关闭（延期归档，不是 completed）。D5b7b～D5b7f 已完成只读前置实现和离线验收，但真实夹具发现为 NOT_FOUND，尚无真实 RELEASED、verified → denied 或撤权恢复证据。未完成项继续由 [ADR-0070](adr/0070-isolated-published-fixture-safety-review.md) 跟踪，待独立 Lab、主体、操作与恢复窗口获准后再实施。正式发布及内部回滚固定拒绝，不修改数据库、ACL 或工业安全门禁。
