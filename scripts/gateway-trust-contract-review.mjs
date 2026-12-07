@@ -9,7 +9,8 @@ function requireCondition(condition, message) {
 export function composeGatewayTrustContract(baseline, fragment) {
   const header = "// use prisma-8\n";
   requireCondition(
-    baseline.startsWith(header) && fragment.startsWith(header) &&
+    baseline.startsWith(header) &&
+      fragment.startsWith(header) &&
       (baseline.match(/^model /gmu) ?? []).length === 12 &&
       (fragment.match(/^model /gmu) ?? []).length === 10 &&
       !baseline.includes("model ScadaGateway"),
@@ -33,12 +34,22 @@ export function reviewGatewayTrustSource(fragment, inventory) {
       ),
     );
     const foreignKeyDefinitions = Object.fromEntries(
-      [...body.matchAll(/(\w+) (\w+) @relation\(fields: \[([^\]]+)\], references: \[([^\]]+)\], onDelete: (\w+), onUpdate: (\w+), map: "([^"]+)", index: ([^\)]+)\)/gu)].map(
-        (entry) => [entry[7], {
-          field: entry[1], model: entry[2], fields: entry[3].split(", "),
-          references: entry[4].split(", "), onDelete: entry[5], onUpdate: entry[6], index: entry[8],
-        }],
-      ),
+      [
+        ...body.matchAll(
+          /(\w+) (\w+) @relation\(fields: \[([^\]]+)\], references: \[([^\]]+)\], onDelete: (\w+), onUpdate: (\w+), map: "([^"]+)", index: ([^\)]+)\)/gu,
+        ),
+      ].map((entry) => [
+        entry[7],
+        {
+          field: entry[1],
+          model: entry[2],
+          fields: entry[3].split(", "),
+          references: entry[4].split(", "),
+          onDelete: entry[5],
+          onUpdate: entry[6],
+          index: entry[8],
+        },
+      ]),
     );
     const checkDefinitions = Object.fromEntries(
       [...body.matchAll(/@@check\(expression: sql\x60([^\x60]+)\x60, map: "([^"]+)"\)/gu)].map(
@@ -46,13 +57,14 @@ export function reviewGatewayTrustSource(fragment, inventory) {
       ),
     );
     const columnDefinitions = Object.fromEntries(
-      [...body.matchAll(/^  (\w+) (?!\w+ @relation\()([^\n]+)$/gmu)].map(
-        (entry) => [entry[1], entry[2]],
-      ),
+      [...body.matchAll(/^  (\w+) (?!\w+ @relation\()([^\n]+)$/gmu)].map((entry) => [
+        entry[1],
+        entry[2],
+      ]),
     );
-    const columns = Object.entries(columnDefinitions).map(([field, definition]) =>
-      definition.match(/@map\("([^"]+)"\)/u)?.[1] ?? field,
-    ).sort();
+    const columns = Object.entries(columnDefinitions)
+      .map(([field, definition]) => definition.match(/@map\("([^"]+)"\)/u)?.[1] ?? field)
+      .sort();
     requireCondition(
       (body.match(/^  @@id\(/gmu) ?? []).length === 1 &&
         (body.match(/^  @@index\(/gmu) ?? []).length === Object.keys(indexDefinitions).length &&
@@ -68,7 +80,10 @@ export function reviewGatewayTrustSource(fragment, inventory) {
     );
     for (const [offset, value] of lines.entries()) {
       if (!/^  \w+ /u.test(value)) continue;
-      requireCondition(/^  \/\/\/ .+[\u3400-\u9fff]/u.test(lines[offset - 1] ?? ""), "可信采集字段或关系缺少中文注释");
+      requireCondition(
+        /^  \/\/\/ .+[\u3400-\u9fff]/u.test(lines[offset - 1] ?? ""),
+        "可信采集字段或关系缺少中文注释",
+      );
     }
     tables[table] = {
       columns,
@@ -87,9 +102,20 @@ export function reviewGatewayTrustSource(fragment, inventory) {
   requireCondition(
     Object.keys(tables).length === 10 &&
       isDeepStrictEqual(tables, inventory) &&
-      isDeepStrictEqual(tables.scada_gateway_ownership?.primaryKeyFields, ["tenantId", "projectId", "tagId"]) &&
-      isDeepStrictEqual(tables.scada_gateway_projection?.primaryKeyFields, ["tenantId", "projectId", "tagId"]) &&
-      isDeepStrictEqual(tables.scada_gateway_receipts?.primaryKeyFields, ["sessionId", "batchSequence"]),
+      isDeepStrictEqual(tables.scada_gateway_ownership?.primaryKeyFields, [
+        "tenantId",
+        "projectId",
+        "tagId",
+      ]) &&
+      isDeepStrictEqual(tables.scada_gateway_projection?.primaryKeyFields, [
+        "tenantId",
+        "projectId",
+        "tagId",
+      ]) &&
+      isDeepStrictEqual(tables.scada_gateway_receipts?.primaryKeyFields, [
+        "sessionId",
+        "batchSequence",
+      ]),
     "可信采集增量源与审核清单或固定唯一键不一致",
   );
   return {
@@ -97,7 +123,10 @@ export function reviewGatewayTrustSource(fragment, inventory) {
     columns: Object.values(tables).reduce((count, table) => count + table.columns.length, 0),
     checks: Object.values(tables).reduce((count, table) => count + table.checks.length, 0),
     indexes: Object.values(tables).reduce((count, table) => count + table.indexes.length, 0),
-    foreignKeys: Object.values(tables).reduce((count, table) => count + table.foreignKeys.length, 0),
+    foreignKeys: Object.values(tables).reduce(
+      (count, table) => count + table.foreignKeys.length,
+      0,
+    ),
   };
 }
 
@@ -112,11 +141,22 @@ export function gatewayTrustPermissionPreview(inventory) {
     status: "PROPOSED",
     databaseAccessed: false,
     databaseWriteAdmitted: false,
-    roleAttributes: ["NOLOGIN", "NOSUPERUSER", "NOCREATEDB", "NOCREATEROLE", "NOREPLICATION", "NOBYPASSRLS", "NOINHERIT"],
+    roleAttributes: [
+      "NOLOGIN",
+      "NOSUPERUSER",
+      "NOCREATEDB",
+      "NOCREATEROLE",
+      "NOREPLICATION",
+      "NOBYPASSRLS",
+      "NOINHERIT",
+    ],
     roles: [
       { role: "adui_scada_gateway_owner", duty: "仅拟议新增对象所有者，不供运行时登录" },
       { role: "adui_scada_gateway_admin", duty: "登记、映射和撤销的未来固定授权例程调用者" },
-      { role: "adui_scada_gateway_ingest", duty: "围栏、挑战、会话、批次及对账的未来固定例程调用者" },
+      {
+        role: "adui_scada_gateway_ingest",
+        duty: "围栏、挑战、会话、批次及对账的未来固定例程调用者",
+      },
       { role: "adui_scada_gateway_reader", duty: "未来仅有效质量投影的固定只读例程调用者" },
     ],
     proposedObjects: tables,
@@ -138,8 +178,10 @@ export function reviewGatewayTrustStorage(baseline, candidate, inventory) {
   const original = baseline?.storage?.namespaces;
   const next = candidate?.storage?.namespaces;
   requireCondition(
-    baseline?.targetFamily === "sql" && baseline.target === "postgres" &&
-      candidate?.targetFamily === "sql" && candidate.target === "postgres" &&
+    baseline?.targetFamily === "sql" &&
+      baseline.target === "postgres" &&
+      candidate?.targetFamily === "sql" &&
+      candidate.target === "postgres" &&
       baseline.storage.storageHash === freshStorageHash &&
       /^[a-f0-9]{64}$/u.test(candidate.storage?.storageHash ?? "") &&
       candidate.storage.storageHash !== freshStorageHash &&
@@ -153,8 +195,13 @@ export function reviewGatewayTrustStorage(baseline, candidate, inventory) {
   requireCondition(
     Object.keys(oldTables).length === 12 &&
       expectedNames.length === 10 &&
-      expectedNames.every((name) => name.startsWith("scada_gateway_") && !Object.hasOwn(oldTables, name)) &&
-      isDeepStrictEqual(Object.keys(newTables).sort(), [...Object.keys(oldTables), ...expectedNames].sort()),
+      expectedNames.every(
+        (name) => name.startsWith("scada_gateway_") && !Object.hasOwn(oldTables, name),
+      ) &&
+      isDeepStrictEqual(
+        Object.keys(newTables).sort(),
+        [...Object.keys(oldTables), ...expectedNames].sort(),
+      ),
     "可信采集新增表清单不一致",
   );
   const unchanged = structuredClone(next);
@@ -191,7 +238,9 @@ export function reviewGatewayTrustComments(text, inventory) {
   }
   const count = expected.size;
   for (const line of text.trimEnd().split("\n")) {
-    const match = line.match(/^COMMENT ON (TABLE|COLUMN|INDEX) "public"\."(scada_gateway_[a-z0-9_]+)"(?:\."([a-z_][a-z0-9_]*)")? IS '([^'\\]+)';$/u);
+    const match = line.match(
+      /^COMMENT ON (TABLE|COLUMN|INDEX) "public"\."(scada_gateway_[a-z0-9_]+)"(?:\."([a-z_][a-z0-9_]*)")? IS '([^'\\]+)';$/u,
+    );
     requireCondition(match !== null, "可信采集中文注释必须为固定单行语句");
     const [, kind, name, column, comment] = match;
     requireCondition(

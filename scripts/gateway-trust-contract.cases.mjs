@@ -10,7 +10,8 @@ import {
   reviewGatewayTrustStorage,
 } from "./gateway-trust-contract-review.mjs";
 
-const read = (name) => readFileSync(new URL("../apps/server/prisma/" + name, import.meta.url), "utf8");
+const read = (name) =>
+  readFileSync(new URL("../apps/server/prisma/" + name, import.meta.url), "utf8");
 const baselineSource = read("contract.prisma");
 const fragment = read("gateway-trust.prisma");
 const comments = read("gateway-trust-comments.sql");
@@ -19,7 +20,10 @@ const inventory = JSON.parse(read("gateway-trust-inventory.json"));
 /** 仅构造已知原生对象形状的替身，不表示实际 Prisma 发射或数据库验证。 */
 function fixture() {
   const table = Object.fromEntries(
-    Array.from({ length: 12 }, (_, index) => ["scada_baseline_" + index, { columns: { id: { nullable: false } } }]),
+    Array.from({ length: 12 }, (_, index) => [
+      "scada_baseline_" + index,
+      { columns: { id: { nullable: false } } },
+    ]),
   );
   const baseline = {
     targetFamily: "sql",
@@ -30,23 +34,29 @@ function fixture() {
   candidate.storage.storageHash = "a".repeat(64);
   Object.assign(
     candidate.storage.namespaces.public.entries.table,
-    Object.fromEntries(Object.entries(inventory).map(([name, expected]) => [
-      name,
-      {
-        columns: Object.fromEntries(expected.columns.map((column) => [column, {}])),
-        primaryKey: { name: expected.primaryKey },
-        indexes: expected.indexes.map((index) => ({ name: index })),
-        foreignKeys: expected.foreignKeys.map((key) => ({ name: key })),
-        checks: expected.checks.map((check) => ({ name: check })),
-      },
-    ])),
+    Object.fromEntries(
+      Object.entries(inventory).map(([name, expected]) => [
+        name,
+        {
+          columns: Object.fromEntries(expected.columns.map((column) => [column, {}])),
+          primaryKey: { name: expected.primaryKey },
+          indexes: expected.indexes.map((index) => ({ name: index })),
+          foreignKeys: expected.foreignKeys.map((key) => ({ name: key })),
+          checks: expected.checks.map((check) => ({ name: check })),
+        },
+      ]),
+    ),
   );
   return { baseline, candidate, tables: candidate.storage.namespaces.public.entries.table };
 }
 
 void test("实际候选源与固定审核清单完整一致", () => {
   assert.deepEqual(reviewGatewayTrustSource(fragment, inventory), {
-    tables: 10, columns: 88, checks: 46, indexes: 22, foreignKeys: 12,
+    tables: 10,
+    columns: 88,
+    checks: 46,
+    indexes: 22,
+    foreignKeys: 12,
   });
 });
 
@@ -134,27 +144,47 @@ void test("拒绝原表字段漂移及原命名空间其他存储对象变化", 
   assert.throws(() => reviewGatewayTrustStorage(baseline, candidate, inventory), /既有存储对象/u);
   const second = fixture();
   second.candidate.storage.namespaces.public.entries.sequence = { unexpected: {} };
-  assert.throws(() => reviewGatewayTrustStorage(second.baseline, second.candidate, inventory), /既有存储对象/u);
+  assert.throws(
+    () => reviewGatewayTrustStorage(second.baseline, second.candidate, inventory),
+    /既有存储对象/u,
+  );
 });
 
 void test("拒绝未知表、缺失表及额外命名空间", () => {
   const extra = fixture();
   extra.tables.scada_gateway_unknown = {};
-  assert.throws(() => reviewGatewayTrustStorage(extra.baseline, extra.candidate, inventory), /表清单/u);
+  assert.throws(
+    () => reviewGatewayTrustStorage(extra.baseline, extra.candidate, inventory),
+    /表清单/u,
+  );
   const missing = fixture();
   delete missing.tables.scada_gateway_ownership;
-  assert.throws(() => reviewGatewayTrustStorage(missing.baseline, missing.candidate, inventory), /表清单/u);
+  assert.throws(
+    () => reviewGatewayTrustStorage(missing.baseline, missing.candidate, inventory),
+    /表清单/u,
+  );
   const namespace = fixture();
   namespace.candidate.storage.namespaces.private = {};
-  assert.throws(() => reviewGatewayTrustStorage(namespace.baseline, namespace.candidate, inventory), /存储标识/u);
+  assert.throws(
+    () => reviewGatewayTrustStorage(namespace.baseline, namespace.candidate, inventory),
+    /存储标识/u,
+  );
 });
 
 void test("拒绝新增字段、主键、索引、外键及约束数量异常", () => {
   for (const mutate of [
-    (table) => { delete table.columns.tag_id; },
-    (table) => { table.primaryKey.name = "unexpected"; },
-    (table) => { table.indexes.length = 0; },
-    (table) => { table.foreignKeys.length = 0; },
+    (table) => {
+      delete table.columns.tag_id;
+    },
+    (table) => {
+      table.primaryKey.name = "unexpected";
+    },
+    (table) => {
+      table.indexes.length = 0;
+    },
+    (table) => {
+      table.foreignKeys.length = 0;
+    },
   ]) {
     const { baseline, candidate, tables } = fixture();
     mutate(tables.scada_gateway_ownership);
@@ -168,10 +198,16 @@ void test("拒绝新增字段、主键、索引、外键及约束数量异常", 
 void test("拒绝错误基准指纹及候选沿用旧存储指纹", () => {
   const first = fixture();
   first.baseline.storage.storageHash = "b".repeat(64);
-  assert.throws(() => reviewGatewayTrustStorage(first.baseline, first.candidate, inventory), /存储标识/u);
+  assert.throws(
+    () => reviewGatewayTrustStorage(first.baseline, first.candidate, inventory),
+    /存储标识/u,
+  );
   const second = fixture();
   second.candidate.storage.storageHash = freshStorageHash;
-  assert.throws(() => reviewGatewayTrustStorage(second.baseline, second.candidate, inventory), /存储标识/u);
+  assert.throws(
+    () => reviewGatewayTrustStorage(second.baseline, second.candidate, inventory),
+    /存储标识/u,
+  );
 });
 
 void test("权限仅为非登录职责预览，不授予运行时直接表权或旧对象权限", () => {
@@ -185,5 +221,8 @@ void test("权限仅为非登录职责预览，不授予运行时直接表权或
   assert.deepEqual(result.directRuntimeTableGrants, []);
   assert.deepEqual(result.existingObjectGrants, []);
   assert.deepEqual(result.grants, []);
-  assert.throws(() => gatewayTrustPermissionPreview({ ...inventory, scada_projects: {} }), /对象范围/u);
+  assert.throws(
+    () => gatewayTrustPermissionPreview({ ...inventory, scada_projects: {} }),
+    /对象范围/u,
+  );
 });

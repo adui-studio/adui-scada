@@ -1,12 +1,6 @@
 {
   "scada_gateway_fence": {
-    "columns": [
-      "scope_key",
-      "startup_generation",
-      "startup_id",
-      "status",
-      "updated_at"
-    ],
+    "columns": ["scope_key", "startup_generation", "startup_id", "status", "updated_at"],
     "primaryKey": "scada_gateway_fence_pkey",
     "indexes": [],
     "foreignKeys": [],
@@ -16,9 +10,7 @@
       "scada_gateway_fence_state_check"
     ],
     "model": "ScadaGatewayFence",
-    "primaryKeyFields": [
-      "scopeKey"
-    ],
+    "primaryKeyFields": ["scopeKey"],
     "indexDefinitions": {},
     "foreignKeyDefinitions": {},
     "checkDefinitions": {
@@ -64,29 +56,18 @@
       "scada_gateway_registrations_tenant_id_format_check"
     ],
     "model": "ScadaGatewayRegistration",
-    "primaryKeyFields": [
-      "gatewayId"
-    ],
+    "primaryKeyFields": ["gatewayId"],
     "indexDefinitions": {
       "scada_gateway_registrations_certificate_key": {
-        "fields": [
-          "certificateId"
-        ],
+        "fields": ["certificateId"],
         "unique": true
       },
       "scada_gateway_registrations_identity_key": {
-        "fields": [
-          "gatewayId",
-          "tenantId",
-          "certificateId"
-        ],
+        "fields": ["gatewayId", "tenantId", "certificateId"],
         "unique": true
       },
       "scada_gateway_registrations_tenant_key": {
-        "fields": [
-          "gatewayId",
-          "tenantId"
-        ],
+        "fields": ["gatewayId", "tenantId"],
         "unique": true
       }
     },
@@ -129,44 +110,25 @@
       "scada_gateway_mappings_scope_key",
       "scada_gateway_mappings_version_idx"
     ],
-    "foreignKeys": [
-      "scada_gateway_mappings_registration_fk",
-      "scada_gateway_mappings_version_fk"
-    ],
+    "foreignKeys": ["scada_gateway_mappings_registration_fk", "scada_gateway_mappings_version_fk"],
     "checks": [
       "scada_gateway_mappings_hash_check",
       "scada_gateway_mappings_revision_check",
       "scada_gateway_mappings_version_check"
     ],
     "model": "ScadaGatewayMapping",
-    "primaryKeyFields": [
-      "gatewayId",
-      "mappingVersion"
-    ],
+    "primaryKeyFields": ["gatewayId", "mappingVersion"],
     "indexDefinitions": {
       "scada_gateway_mappings_scope_key": {
-        "fields": [
-          "gatewayId",
-          "mappingVersion",
-          "tenantId",
-          "projectId"
-        ],
+        "fields": ["gatewayId", "mappingVersion", "tenantId", "projectId"],
         "unique": true
       },
       "scada_gateway_mappings_registration_idx": {
-        "fields": [
-          "gatewayId",
-          "tenantId"
-        ],
+        "fields": ["gatewayId", "tenantId"],
         "unique": false
       },
       "scada_gateway_mappings_version_idx": {
-        "fields": [
-          "tenantId",
-          "projectId",
-          "projectRevision",
-          "projectContentHash"
-        ],
+        "fields": ["tenantId", "projectId", "projectRevision", "projectContentHash"],
         "unique": false
       }
     },
@@ -174,14 +136,8 @@
       "scada_gateway_mappings_registration_fk": {
         "field": "registration",
         "model": "ScadaGatewayRegistration",
-        "fields": [
-          "gatewayId",
-          "tenantId"
-        ],
-        "references": [
-          "gatewayId",
-          "tenantId"
-        ],
+        "fields": ["gatewayId", "tenantId"],
+        "references": ["gatewayId", "tenantId"],
         "onDelete": "Restrict",
         "onUpdate": "Restrict",
         "index": "\"scada_gateway_mappings_registration_idx\""
@@ -189,18 +145,8 @@
       "scada_gateway_mappings_version_fk": {
         "field": "projectVersion",
         "model": "ScadaProjectVersion",
-        "fields": [
-          "tenantId",
-          "projectId",
-          "projectRevision",
-          "projectContentHash"
-        ],
-        "references": [
-          "tenantId",
-          "projectId",
-          "revision",
-          "contentHash"
-        ],
+        "fields": ["tenantId", "projectId", "projectRevision", "projectContentHash"],
+        "references": ["tenantId", "projectId", "revision", "contentHash"],
         "onDelete": "Restrict",
         "onUpdate": "Restrict",
         "index": "\"scada_gateway_mappings_version_idx\""
@@ -222,40 +168,19 @@
     }
   },
   "scada_gateway_mapping_tags": {
-    "columns": [
-      "data_type",
-      "gateway_id",
-      "mapping_version",
-      "project_id",
-      "tag_id",
-      "tenant_id"
-    ],
+    "columns": ["data_type", "gateway_id", "mapping_version", "project_id", "tag_id", "tenant_id"],
     "primaryKey": "scada_gateway_mapping_tags_pkey",
-    "indexes": [
-      "scada_gateway_mapping_tags_scope_key"
-    ],
-    "foreignKeys": [
-      "scada_gateway_mapping_tags_mapping_fk"
-    ],
+    "indexes": ["scada_gateway_mapping_tags_scope_key"],
+    "foreignKeys": ["scada_gateway_mapping_tags_mapping_fk"],
     "checks": [
       "scada_gateway_mapping_tags_tag_format_check",
       "scada_gateway_mapping_tags_type_check"
     ],
     "model": "ScadaGatewayMappingTag",
-    "primaryKeyFields": [
-      "gatewayId",
-      "mappingVersion",
-      "tagId"
-    ],
+    "primaryKeyFields": ["gatewayId", "mappingVersion", "tagId"],
     "indexDefinitions": {
       "scada_gateway_mapping_tags_scope_key": {
-        "fields": [
-          "gatewayId",
-          "mappingVersion",
-          "tenantId",
-          "projectId",
-          "tagId"
-        ],
+        "fields": ["gatewayId", "mappingVersion", "tenantId", "projectId", "tagId"],
         "unique": true
       }
     },
@@ -263,18 +188,8 @@
       "scada_gateway_mapping_tags_mapping_fk": {
         "field": "mapping",
         "model": "ScadaGatewayMapping",
-        "fields": [
-          "gatewayId",
-          "mappingVersion",
-          "tenantId",
-          "projectId"
-        ],
-        "references": [
-          "gatewayId",
-          "mappingVersion",
-          "tenantId",
-          "projectId"
-        ],
+        "fields": ["gatewayId", "mappingVersion", "tenantId", "projectId"],
+        "references": ["gatewayId", "mappingVersion", "tenantId", "projectId"],
         "onDelete": "Restrict",
         "onUpdate": "Restrict",
         "index": "false"
@@ -294,36 +209,16 @@
     }
   },
   "scada_gateway_ownership": {
-    "columns": [
-      "gateway_id",
-      "mapping_version",
-      "project_id",
-      "tag_id",
-      "tenant_id"
-    ],
+    "columns": ["gateway_id", "mapping_version", "project_id", "tag_id", "tenant_id"],
     "primaryKey": "scada_gateway_ownership_pkey",
-    "indexes": [
-      "scada_gateway_ownership_member_idx"
-    ],
-    "foreignKeys": [
-      "scada_gateway_ownership_member_fk"
-    ],
+    "indexes": ["scada_gateway_ownership_member_idx"],
+    "foreignKeys": ["scada_gateway_ownership_member_fk"],
     "checks": [],
     "model": "ScadaGatewayOwnership",
-    "primaryKeyFields": [
-      "tenantId",
-      "projectId",
-      "tagId"
-    ],
+    "primaryKeyFields": ["tenantId", "projectId", "tagId"],
     "indexDefinitions": {
       "scada_gateway_ownership_member_idx": {
-        "fields": [
-          "gatewayId",
-          "mappingVersion",
-          "tenantId",
-          "projectId",
-          "tagId"
-        ],
+        "fields": ["gatewayId", "mappingVersion", "tenantId", "projectId", "tagId"],
         "unique": false
       }
     },
@@ -331,20 +226,8 @@
       "scada_gateway_ownership_member_fk": {
         "field": "member",
         "model": "ScadaGatewayMappingTag",
-        "fields": [
-          "gatewayId",
-          "mappingVersion",
-          "tenantId",
-          "projectId",
-          "tagId"
-        ],
-        "references": [
-          "gatewayId",
-          "mappingVersion",
-          "tenantId",
-          "projectId",
-          "tagId"
-        ],
+        "fields": ["gatewayId", "mappingVersion", "tenantId", "projectId", "tagId"],
+        "references": ["gatewayId", "mappingVersion", "tenantId", "projectId", "tagId"],
         "onDelete": "Restrict",
         "onUpdate": "Restrict",
         "index": "\"scada_gateway_ownership_member_idx\""
@@ -397,14 +280,10 @@
       "scada_gateway_challenges_startup_id_format_check"
     ],
     "model": "ScadaGatewayChallenge",
-    "primaryKeyFields": [
-      "challengeId"
-    ],
+    "primaryKeyFields": ["challengeId"],
     "indexDefinitions": {
       "scada_gateway_challenges_connection_key": {
-        "fields": [
-          "connectionId"
-        ],
+        "fields": ["connectionId"],
         "unique": true
       },
       "scada_gateway_challenges_binding_key": {
@@ -422,20 +301,11 @@
         "unique": true
       },
       "scada_gateway_challenges_identity_idx": {
-        "fields": [
-          "gatewayId",
-          "tenantId",
-          "certificateId"
-        ],
+        "fields": ["gatewayId", "tenantId", "certificateId"],
         "unique": false
       },
       "scada_gateway_challenges_mapping_idx": {
-        "fields": [
-          "gatewayId",
-          "mappingVersion",
-          "tenantId",
-          "projectId"
-        ],
+        "fields": ["gatewayId", "mappingVersion", "tenantId", "projectId"],
         "unique": false
       }
     },
@@ -443,16 +313,8 @@
       "scada_gateway_challenges_registration_fk": {
         "field": "registration",
         "model": "ScadaGatewayRegistration",
-        "fields": [
-          "gatewayId",
-          "tenantId",
-          "certificateId"
-        ],
-        "references": [
-          "gatewayId",
-          "tenantId",
-          "certificateId"
-        ],
+        "fields": ["gatewayId", "tenantId", "certificateId"],
+        "references": ["gatewayId", "tenantId", "certificateId"],
         "onDelete": "Restrict",
         "onUpdate": "Restrict",
         "index": "\"scada_gateway_challenges_identity_idx\""
@@ -460,18 +322,8 @@
       "scada_gateway_challenges_mapping_fk": {
         "field": "mapping",
         "model": "ScadaGatewayMapping",
-        "fields": [
-          "gatewayId",
-          "mappingVersion",
-          "tenantId",
-          "projectId"
-        ],
-        "references": [
-          "gatewayId",
-          "mappingVersion",
-          "tenantId",
-          "projectId"
-        ],
+        "fields": ["gatewayId", "mappingVersion", "tenantId", "projectId"],
+        "references": ["gatewayId", "mappingVersion", "tenantId", "projectId"],
         "onDelete": "Restrict",
         "onUpdate": "Restrict",
         "index": "\"scada_gateway_challenges_mapping_idx\""
@@ -528,9 +380,7 @@
       "scada_gateway_sessions_gateway_idx",
       "scada_gateway_sessions_scope_key"
     ],
-    "foreignKeys": [
-      "scada_gateway_sessions_challenge_fk"
-    ],
+    "foreignKeys": ["scada_gateway_sessions_challenge_fk"],
     "checks": [
       "scada_gateway_sessions_connection_id_format_check",
       "scada_gateway_sessions_id_format_check",
@@ -544,37 +394,22 @@
       "scada_gateway_sessions_watermark_check"
     ],
     "model": "ScadaGatewaySession",
-    "primaryKeyFields": [
-      "sessionId"
-    ],
+    "primaryKeyFields": ["sessionId"],
     "indexDefinitions": {
       "scada_gateway_sessions_connection_key": {
-        "fields": [
-          "connectionId"
-        ],
+        "fields": ["connectionId"],
         "unique": true
       },
       "scada_gateway_sessions_challenge_key": {
-        "fields": [
-          "challengeId"
-        ],
+        "fields": ["challengeId"],
         "unique": true
       },
       "scada_gateway_sessions_scope_key": {
-        "fields": [
-          "sessionId",
-          "gatewayId",
-          "mappingVersion",
-          "tenantId",
-          "projectId"
-        ],
+        "fields": ["sessionId", "gatewayId", "mappingVersion", "tenantId", "projectId"],
         "unique": true
       },
       "scada_gateway_sessions_gateway_idx": {
-        "fields": [
-          "gatewayId",
-          "registrationGeneration"
-        ],
+        "fields": ["gatewayId", "registrationGeneration"],
         "unique": false
       }
     },
@@ -652,10 +487,7 @@
       "tenant_id"
     ],
     "primaryKey": "scada_gateway_audit_pkey",
-    "indexes": [
-      "scada_gateway_audit_gateway_time_idx",
-      "scada_gateway_audit_receipt_key"
-    ],
+    "indexes": ["scada_gateway_audit_gateway_time_idx", "scada_gateway_audit_receipt_key"],
     "foreignKeys": [],
     "checks": [
       "scada_gateway_audit_code_format_check",
@@ -665,23 +497,14 @@
       "scada_gateway_audit_success_scope_check"
     ],
     "model": "ScadaGatewayAudit",
-    "primaryKeyFields": [
-      "eventId"
-    ],
+    "primaryKeyFields": ["eventId"],
     "indexDefinitions": {
       "scada_gateway_audit_receipt_key": {
-        "fields": [
-          "eventId",
-          "sessionId",
-          "batchSequence"
-        ],
+        "fields": ["eventId", "sessionId", "batchSequence"],
         "unique": true
       },
       "scada_gateway_audit_gateway_time_idx": {
-        "fields": [
-          "gatewayId",
-          "createdAt"
-        ],
+        "fields": ["gatewayId", "createdAt"],
         "unique": false
       }
     },
@@ -716,13 +539,8 @@
       "session_id"
     ],
     "primaryKey": "scada_gateway_receipts_pkey",
-    "indexes": [
-      "scada_gateway_receipts_audit_key"
-    ],
-    "foreignKeys": [
-      "scada_gateway_receipts_audit_fk",
-      "scada_gateway_receipts_session_fk"
-    ],
+    "indexes": ["scada_gateway_receipts_audit_key"],
+    "foreignKeys": ["scada_gateway_receipts_audit_fk", "scada_gateway_receipts_session_fk"],
     "checks": [
       "scada_gateway_receipts_count_check",
       "scada_gateway_receipts_hash_check",
@@ -730,15 +548,10 @@
       "scada_gateway_receipts_sequence_check"
     ],
     "model": "ScadaGatewayReceipt",
-    "primaryKeyFields": [
-      "sessionId",
-      "batchSequence"
-    ],
+    "primaryKeyFields": ["sessionId", "batchSequence"],
     "indexDefinitions": {
       "scada_gateway_receipts_audit_key": {
-        "fields": [
-          "auditEventId"
-        ],
+        "fields": ["auditEventId"],
         "unique": true
       }
     },
@@ -746,12 +559,8 @@
       "scada_gateway_receipts_session_fk": {
         "field": "session",
         "model": "ScadaGatewaySession",
-        "fields": [
-          "sessionId"
-        ],
-        "references": [
-          "sessionId"
-        ],
+        "fields": ["sessionId"],
+        "references": ["sessionId"],
         "onDelete": "Restrict",
         "onUpdate": "Restrict",
         "index": "false"
@@ -759,16 +568,8 @@
       "scada_gateway_receipts_audit_fk": {
         "field": "audit",
         "model": "ScadaGatewayAudit",
-        "fields": [
-          "auditEventId",
-          "sessionId",
-          "batchSequence"
-        ],
-        "references": [
-          "eventId",
-          "sessionId",
-          "batchSequence"
-        ],
+        "fields": ["auditEventId", "sessionId", "batchSequence"],
+        "references": ["eventId", "sessionId", "batchSequence"],
         "onDelete": "Restrict",
         "onUpdate": "Restrict",
         "index": "false"
@@ -822,37 +623,18 @@
       "scada_gateway_projection_value_budget_check"
     ],
     "model": "ScadaGatewayProjection",
-    "primaryKeyFields": [
-      "tenantId",
-      "projectId",
-      "tagId"
-    ],
+    "primaryKeyFields": ["tenantId", "projectId", "tagId"],
     "indexDefinitions": {
       "scada_gateway_projection_member_idx": {
-        "fields": [
-          "gatewayId",
-          "mappingVersion",
-          "tenantId",
-          "projectId",
-          "tagId"
-        ],
+        "fields": ["gatewayId", "mappingVersion", "tenantId", "projectId", "tagId"],
         "unique": false
       },
       "scada_gateway_projection_receipt_idx": {
-        "fields": [
-          "sessionId",
-          "batchSequence"
-        ],
+        "fields": ["sessionId", "batchSequence"],
         "unique": false
       },
       "scada_gateway_projection_session_idx": {
-        "fields": [
-          "sessionId",
-          "gatewayId",
-          "mappingVersion",
-          "tenantId",
-          "projectId"
-        ],
+        "fields": ["sessionId", "gatewayId", "mappingVersion", "tenantId", "projectId"],
         "unique": false
       }
     },
@@ -860,20 +642,8 @@
       "scada_gateway_projection_member_fk": {
         "field": "member",
         "model": "ScadaGatewayMappingTag",
-        "fields": [
-          "gatewayId",
-          "mappingVersion",
-          "tenantId",
-          "projectId",
-          "tagId"
-        ],
-        "references": [
-          "gatewayId",
-          "mappingVersion",
-          "tenantId",
-          "projectId",
-          "tagId"
-        ],
+        "fields": ["gatewayId", "mappingVersion", "tenantId", "projectId", "tagId"],
+        "references": ["gatewayId", "mappingVersion", "tenantId", "projectId", "tagId"],
         "onDelete": "Restrict",
         "onUpdate": "Restrict",
         "index": "\"scada_gateway_projection_member_idx\""
@@ -881,20 +651,8 @@
       "scada_gateway_projection_session_fk": {
         "field": "session",
         "model": "ScadaGatewaySession",
-        "fields": [
-          "sessionId",
-          "gatewayId",
-          "mappingVersion",
-          "tenantId",
-          "projectId"
-        ],
-        "references": [
-          "sessionId",
-          "gatewayId",
-          "mappingVersion",
-          "tenantId",
-          "projectId"
-        ],
+        "fields": ["sessionId", "gatewayId", "mappingVersion", "tenantId", "projectId"],
+        "references": ["sessionId", "gatewayId", "mappingVersion", "tenantId", "projectId"],
         "onDelete": "Restrict",
         "onUpdate": "Restrict",
         "index": "\"scada_gateway_projection_session_idx\""
@@ -902,14 +660,8 @@
       "scada_gateway_projection_receipt_fk": {
         "field": "receipt",
         "model": "ScadaGatewayReceipt",
-        "fields": [
-          "sessionId",
-          "batchSequence"
-        ],
-        "references": [
-          "sessionId",
-          "batchSequence"
-        ],
+        "fields": ["sessionId", "batchSequence"],
+        "references": ["sessionId", "batchSequence"],
         "onDelete": "Restrict",
         "onUpdate": "Restrict",
         "index": "\"scada_gateway_projection_receipt_idx\""

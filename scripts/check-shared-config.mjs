@@ -748,17 +748,11 @@ assert.equal(
   scripts["test:gateway:trust:contract"],
   "node --test scripts/gateway-trust-contract.cases.mjs",
 );
-assert.equal(
-  scripts["db:prisma8:gateway:emit"],
-  "node scripts/emit-gateway-trust-contract.mjs",
-);
+assert.equal(scripts["db:prisma8:gateway:emit"], "node scripts/emit-gateway-trust-contract.mjs");
 assert.ok(
   scripts.ready?.includes("pnpm run test:gateway:trust:contract &&"),
   "完整质量链必须包含可信采集离线契约专项",
 );
-assert.ok(
-  !scripts.ready?.includes("db:prisma8:gateway:emit"),
-  "候选原生契约发射必须独立显式执行",
-);
+assert.ok(!scripts.ready?.includes("db:prisma8:gateway:emit"), "候选原生契约发射必须独立显式执行");
 
 console.log(`共享配置检查通过：${expected.size} 个 TSConfig 消费端，根目录统一管理格式化与 Lint`);
