@@ -267,3 +267,9 @@ A9-14b2 首批增加固定本机 Sparkplug Edge 发布端与固定发行包字�
 维护者 Windows 在 PR #281 实际完成 Edge 10/10、归档 4/4，均零失败、取消、跳过；共享配置 11 个 TSConfig 消费端、中文文案 627 个文件、Vite+ 778 个格式文件及 592 个受检文件零警告/Lint/类型错误、111 份 Markdown 和 Git 差异检查通过。维护者格式提交 000644b7529a892dcaa5a7aa7824ab65d711ac31 三文件差异已审核；明确授权后 PR #281 Squash 合入 main 06ded5a3a05866d485a42c90be85f307997b5089，文件树 dbba4b3574d6328ec45e9229bff4b829d965159e 与验收提交一致。仅关闭首批发布生命周期及归档负向门禁，不重复既有专项。
 
 下一批固定本地发行包只读取证与 RBAC 内存候选已新增，详见 [ADR-0081](docs/adr/0081-sparkplug-independent-broker-lab.md) 与 [验收](docs/VALIDATION.md)；10/10 局部原生测试不等于真实 Broker 安全。实际来源、镜像及扩展兼容和运行时 ACL/Will 尚待取证，禁止启动或扩大旧风险准入。
+
+## 2026-12-07 · A9-14b2 实际来源验收与独立 Broker 镜像审核候选
+
+维护者 Windows 在 PR #282 完成来源 6/6、RBAC 4/4，零失败、取消、跳过；共享配置 11 个 TSConfig 消费端、中文 631 文件、Vite+ 782 个格式文件/596 个受检文件零警告、Lint 与类型错误、111 份 Markdown 及 Git 差异检查通过。两份实际官方 ZIP 合计 108580531 字节，真实入口返回 SPARKPLUG_BROKER_SOURCE_VERIFIED，两个长度与 ADR-0081 固定 SHA-256 完全一致，artifactBytesVerified=true，imageSecurityVerified、extensionCompatibilityVerified、startupAdmitted、brokerStarted 均 false。四文件格式提交 e9450ae74b199be33af3042a2c949a16347357cf 经审核仅排版，明确授权后 PR #282 Squash 合入 main 87f85b627f1acdd0fc7a622dc8fe989025e82d9c，验收与合并文件树 1d26ce6ec2d13c110be45939f7f9fe2aaaf2a27f 一致。实际来源完整性专项关闭，后续复用原 ZIP。
+
+新增独立 Broker ZIP 布局、固定上游 Temurin 21 基线索引/平台清单和 Scout 扫描审核、未接线的受限配置候选；详见 [ADR-0081](docs/adr/0081-sparkplug-independent-broker-lab.md) 与 [验收](docs/VALIDATION.md)。局部 Node 15/15，真实布局/镜像扫描待维护者完成。禁止默认 allow-all、JMX、WebSocket、宿主端口或生产启动，旧 Mosquitto 风险接受不迁移。

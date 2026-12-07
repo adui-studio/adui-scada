@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- 仅供独立 internal 网络实验；未通过真实扩展加载与镜像安全审核，不得启动。 -->
+<hivemq>
+    <listeners>
+        <tcp-listener>
+            <port>1883</port>
+            <bind-address>0.0.0.0</bind-address>
+            <name>sparkplug-lab</name>
+        </tcp-listener>
+    </listeners>
+    <mqtt>
+        <queued-messages>
+            <max-queue-size>16</max-queue-size>
+            <strategy>discard</strategy>
+        </queued-messages>
+        <retained-messages><enabled>false</enabled></retained-messages>
+        <wildcard-subscriptions><enabled>false</enabled></wildcard-subscriptions>
+        <quality-of-service><max-qos>1</max-qos></quality-of-service>
+        <topic-alias><enabled>false</enabled></topic-alias>
+        <session-expiry><max-interval>0</max-interval></session-expiry>
+        <shared-subscriptions><enabled>false</enabled></shared-subscriptions>
+        <keep-alive>
+            <max-keep-alive>15</max-keep-alive>
+            <allow-unlimited>false</allow-unlimited>
+        </keep-alive>
+        <packets><max-packet-size>4096</max-packet-size></packets>
+        <receive-maximum><server-receive-maximum>4</server-receive-maximum></receive-maximum>
+    </mqtt>
+    <restrictions>
+        <max-connections>8</max-connections>
+        <max-client-id-length>128</max-client-id-length>
+        <max-topic-length>128</max-topic-length>
+        <no-connect-idle-timeout>3000</no-connect-idle-timeout>
+    </restrictions>
+    <security>
+        <utf8-validation><enabled>true</enabled></utf8-validation>
+        <allow-empty-client-id><enabled>false</enabled></allow-empty-client-id>
+    </security>
+    <anonymous-usage-statistics><enabled>false</enabled></anonymous-usage-statistics>
+    <persistence><mode>in-memory</mode></persistence>
+</hivemq>

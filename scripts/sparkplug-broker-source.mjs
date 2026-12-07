@@ -26,7 +26,7 @@ const SOURCE_REASONS = new Set([
   "Sparkplug 发行包读取及关闭均失败",
 ]);
 
-class SparkplugSourceError extends Error {}
+export class SparkplugSourceError extends Error {}
 
 function safeReason(error) {
   return error instanceof Error && SOURCE_REASONS.has(error.message)
@@ -97,36 +97,38 @@ function readArchive(directory, artifact) {
   return bytes;
 }
 
-/** 仅供受信宿主及临时测试根目录使用；命令行不允许覆盖目录。 */
-export function verifySparkplugBrokerSources(repositoryRoot) {
+/** 只供可信同步审核调用；返回同次已校验字节，不允许修改或对外发布缓冲区。 */
+export function readVerifiedSparkplugBrokerSources(repositoryRoot) {
   let stage = "固定目录";
   try {
     const root = realpathSync(repositoryRoot);
     const directory = fixedDirectory(fixedDirectory(root, ".artifacts"), "sparkplug-broker");
     stage = "Broker 发行包";
-    const broker = verifySparkplugBrokerArtifact(
-      "broker",
-      readArchive(directory, SPARKPLUG_BROKER_ARTIFACTS.broker),
-    );
+    const brokerBytes = readArchive(directory, SPARKPLUG_BROKER_ARTIFACTS.broker);
+    const broker = verifySparkplugBrokerArtifact("broker", brokerBytes);
     stage = "RBAC 发行包";
-    const rbac = verifySparkplugBrokerArtifact(
-      "rbac",
-      readArchive(directory, SPARKPLUG_BROKER_ARTIFACTS.rbac),
-    );
+    const rbacBytes = readArchive(directory, SPARKPLUG_BROKER_ARTIFACTS.rbac);
+    const rbac = verifySparkplugBrokerArtifact("rbac", rbacBytes);
     stage = "目录后置复核";
     fixedDirectory(fixedDirectory(root, ".artifacts"), "sparkplug-broker");
-    return Object.freeze({
-      status: "SPARKPLUG_BROKER_SOURCE_VERIFIED",
-      artifacts: Object.freeze([broker, rbac]),
-      artifactBytesVerified: true,
-      imageSecurityVerified: false,
-      extensionCompatibilityVerified: false,
-      startupAdmitted: false,
-      brokerStarted: false,
-    });
+    return Object.freeze({ artifacts: Object.freeze([broker, rbac]), brokerBytes, rbacBytes });
   } catch (error) {
     throw new SparkplugSourceError(`Sparkplug 固定发行包取证失败：${stage}；${safeReason(error)}`);
   }
+}
+
+/** 仅供受信宿主及临时测试根目录使用；命令行不允许覆盖目录。 */
+export function verifySparkplugBrokerSources(repositoryRoot) {
+  const { artifacts } = readVerifiedSparkplugBrokerSources(repositoryRoot);
+  return Object.freeze({
+    status: "SPARKPLUG_BROKER_SOURCE_VERIFIED",
+    artifacts,
+    artifactBytesVerified: true,
+    imageSecurityVerified: false,
+    extensionCompatibilityVerified: false,
+    startupAdmitted: false,
+    brokerStarted: false,
+  });
 }
 
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
