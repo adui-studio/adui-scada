@@ -136,13 +136,18 @@ function createS7Protocol(transport: LabTransport) {
         27,
         signal,
       );
-      if (!setup.equals(Buffer.from("0300001b02f080320300000001000800000000f0000001000101e0", "hex"))) {
+      if (
+        !setup.equals(Buffer.from("0300001b02f080320300000001000800000000f0000001000101e0", "hex"))
+      ) {
         invalidResponse();
       }
     },
     async read(signal: AbortSignal): Promise<number> {
       const ref = nextReference();
-      const request = Buffer.from("0300001f02f080320100000000000e00000401120a10020002000184000000", "hex");
+      const request = Buffer.from(
+        "0300001f02f080320100000000000e00000401120a10020002000184000000",
+        "hex",
+      );
       request.writeUInt16BE(ref, 11);
       const response = await transport.exchange(request, 27, signal);
       const expected = Buffer.from("0300001b02f0803203000000000002000600000401ff040010", "hex");
@@ -191,7 +196,10 @@ function createEnipProtocol(transport: LabTransport) {
       if (!response.subarray(24).equals(payload)) invalidResponse();
     },
     async read(signal: AbortSignal): Promise<number> {
-      const payload = Buffer.from("000000000000020000000000b2000e004c0591084c616256616c75650100", "hex");
+      const payload = Buffer.from(
+        "000000000000020000000000b2000e004c0591084c616256616c75650100",
+        "hex",
+      );
       const response = await transport.exchange(packet(0x6f, payload), 50, signal);
       validateHeader(response, 0x6f, 26);
       const expected = Buffer.from("000000000000020000000000b2000a00cc000000c400", "hex");
@@ -202,7 +210,10 @@ function createEnipProtocol(transport: LabTransport) {
 }
 
 /** 只允许仓库内本机实验，不接受现场端点、地址、凭据或写入请求。 */
-export function createPlcLabGatewayDriver(protocol: PlcLabProtocol, profile: unknown): ReadonlyGatewayDriver {
+export function createPlcLabGatewayDriver(
+  protocol: PlcLabProtocol,
+  profile: unknown,
+): ReadonlyGatewayDriver {
   if ((protocol !== "s7" && protocol !== "enip") || profile !== "local") {
     throw new TypeError("PLC 固定实验配置无效");
   }
@@ -227,12 +238,15 @@ export function createPlcLabGatewayDriver(protocol: PlcLabProtocol, profile: unk
       }
     },
     async read(signal: AbortSignal): Promise<readonly GatewayAcquisitionSample[]> {
-      if (state !== "OPEN" || reading || signal.aborted) throw new Error("PLC 固定实验读取状态无效");
+      if (state !== "OPEN" || reading || signal.aborted)
+        throw new Error("PLC 固定实验读取状态无效");
       reading = true;
       try {
         const value = await adapter.read(signal);
         if (state !== "OPEN" || signal.aborted || value < 0 || value > 100) invalidResponse();
-        return Object.freeze([Object.freeze({ tagId, value, quality: "GOOD" as const, sourceTimestamp: null })]);
+        return Object.freeze([
+          Object.freeze({ tagId, value, quality: "GOOD" as const, sourceTimestamp: null }),
+        ]);
       } catch (error) {
         state = "CLOSED";
         await transport.close();

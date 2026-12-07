@@ -148,11 +148,10 @@ void test("S7 与 EtherNet/IP 注册只接受固定本机实验，目录保持�
     const first = createGatewayAdapter({ protocol, profile: "local" });
     const second = createGatewayAdapter({ protocol, profile: "local" });
     assert.notEqual(first, second);
-    assert.deepEqual(Object.keys(first).sort((a, b) => a.localeCompare(b)), [
-      "close",
-      "connect",
-      "read",
-    ]);
+    assert.deepEqual(
+      Object.keys(first).sort((a, b) => a.localeCompare(b)),
+      ["close", "connect", "read"],
+    );
     const tags = createPlcLabCatalog(protocol).snapshot();
     assert.equal(tags.length, 1);
     assert.equal(tags[0].tagId, `lab.${protocol}.level`);

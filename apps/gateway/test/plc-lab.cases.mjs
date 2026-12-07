@@ -53,7 +53,10 @@ async function withSimulator(protocol, scenario, run) {
             assert.equal(request.toString("hex"), "0300001611e00000000100c1020100c2020102c0010a");
             response = Buffer.from("0300001611d00001000200c1020100c2020102c0010a", "hex");
           } else if (step === 2) {
-            assert.equal(request.toString("hex"), "0300001902f08032010000000100080000f0000001000101e0");
+            assert.equal(
+              request.toString("hex"),
+              "0300001902f08032010000000100080000f0000001000101e0",
+            );
             response = Buffer.from("0300001b02f080320300000001000800000000f0000001000101e0", "hex");
           } else {
             assert.equal(request.length, 31);
@@ -83,7 +86,10 @@ async function withSimulator(protocol, scenario, run) {
           } else {
             assert.equal(request.readUInt16LE(0), 0x6f);
             assert.equal(request.readUInt32LE(4), 41);
-            assert.equal(request.subarray(24).toString("hex"), "000000000000020000000000b2000e004c0591084c616256616c75650100");
+            assert.equal(
+              request.subarray(24).toString("hex"),
+              "000000000000020000000000b2000e004c0591084c616256616c75650100",
+            );
             header.writeUInt16LE(0x6f, 0);
             header.writeUInt16LE(26, 2);
             const body = Buffer.from("000000000000020000000000b2000a00cc000000c40000000000", "hex");
@@ -140,12 +146,22 @@ for (const protocol of ["s7", "enip"]) {
         const first = await driver.read(signal);
         const second = await driver.read(signal);
         const firstValue = protocol === "s7" ? 30 : 20;
-        assert.deepEqual(first, [{ tagId: `lab.${protocol}.level`, value: firstValue, quality: "GOOD", sourceTimestamp: null }]);
+        assert.deepEqual(first, [
+          {
+            tagId: `lab.${protocol}.level`,
+            value: firstValue,
+            quality: "GOOD",
+            sourceTimestamp: null,
+          },
+        ]);
         assert.equal(second[0].value, firstValue + 10);
         assert.equal(requestCount(), protocol === "s7" ? 4 : 3);
         assert.ok(Object.isFrozen(first));
         assert.ok(Object.isFrozen(first[0]));
-        assert.deepEqual(Object.keys(driver).sort((a, b) => a.localeCompare(b)), ["close", "connect", "read"]);
+        assert.deepEqual(
+          Object.keys(driver).sort((a, b) => a.localeCompare(b)),
+          ["close", "connect", "read"],
+        );
       } finally {
         await driver.close();
       }
