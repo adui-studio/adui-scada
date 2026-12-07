@@ -746,3 +746,7 @@ FR-003、FR-004、FR-009、FR-010、FR-014、NFR-001、NFR-002、NFR-003、NFR-0
 ## 2026-12-07 · A9-07b 正式验收关闭与 A9-07c1 持久化事务设计
 
 A9-07b 正式 Windows 增量 57/57 及零警告质量门禁通过，E-229 关闭。依 [ADR-0080](adr/0080-gateway-trust-postgresql-transaction.md) 继续追踪 FR-003、FR-004、FR-009、FR-010、FR-014 与 NFR-001、NFR-002、NFR-003、NFR-004、NFR-005、NFR-006：持久身份、复合租户工程映射、唯一活动 Tag 所有权、持久启动 fencing、原子批次水位/投影/回执/审计、未知提交对账及低权限隔离须独立验证。本批 c1 设计不提升生产需求完成状态，不改变原需求编号。
+
+## 2026-12-07 · A9-09 固定遥测协议只读候选
+
+FR-003/004/007/009/010 与 NFR-001/002/003/005/006 在固定本机模拟范围内扩展 DNP3 和 BACnet/IP 单点只读实验，复用共享采集接口及 Tag 目录。拒绝任意目标、广播发现、控制和写入；不改变正式需求完成状态、生产可信上行、数据库或发布门禁。详见 [工业协议路线](GATEWAY_PROTOCOL_ROADMAP.md) 与 [ADR-0077](adr/0077-multiprotocol-gateway-adapter-architecture.md)。

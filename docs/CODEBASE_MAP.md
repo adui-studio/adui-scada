@@ -2662,3 +2662,12 @@ A9-06b1 已由维护者 Windows 复验关闭：模拟帧 4/4、发布生命周�
 - [apps/gateway/src/adapter-registry.ts](../apps/gateway/src/adapter-registry.ts)：新增两个仅 local 的静态注册分支。
 - [apps/gateway/test/plc-lab.cases.mjs](../apps/gateway/test/plc-lab.cases.mjs)：19 项本机真实 TCP 实验；test:gateway:plc 独立入口并纳入既有 test:gateway。
 - [apps/gateway/test/adapter-registry.cases.mjs](../apps/gateway/test/adapter-registry.cases.mjs)：新增固定配置、独立目录、getter 和额外参数拒绝回归。
+
+## A9-09 · DNP3 与 BACnet/IP 固定本机只读实验
+
+- [telemetry-lab-driver.ts](../apps/gateway/src/drivers/telemetry-lab/telemetry-lab-driver.ts)：固定 TCP/UDP 单点读取、序号/CRC/属性校验及生命周期；无通用地址或控制入口。
+- [telemetry-lab-catalog.ts](../apps/gateway/src/drivers/telemetry-lab/telemetry-lab-catalog.ts)：独立数值 Tag 目录。
+- [adapter-registry.ts](../apps/gateway/src/adapter-registry.ts)：新增两个仅 local 的静态协议分支。
+- [telemetry-lab.cases.mjs](../apps/gateway/test/telemetry-lab.cases.mjs)：28 项真实本机 TCP/UDP 回归，纳入 test:gateway 和独立 test:gateway:telemetry；注册表新增一项配置与目录门禁。
+
+共享 Core、现有联合 Docker 装配、正式服务及生产门禁不变。
