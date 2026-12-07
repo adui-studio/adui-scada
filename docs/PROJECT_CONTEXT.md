@@ -4208,3 +4208,7 @@ A9-07c2 候选独立于既有十二表 Contract：十表、88 字段、46 CHECK�
 维护者 Windows 09d8d0ed 完成 110 份 Markdown、Git 差异检查及退出 0；实际发射 ZIP 三个 JSON 原文已取得，CRC、JSON 无重复键及报告指纹核对通过。原十二表及整个命名空间保持相等，原领域模型/roots 不变；新增十表 88 列、10 主键、22 索引、12 外键、46 CHECK 全部与远端清单及 PSL 一致，130 条中文注释源码覆盖通过。完整独立规范化结构 SHA-256 为 e80915ce7498a89ee3c4c5e3c94ef533b374d6edd0844c030074f571fe0a6bb5，非原生存储指纹；原始证据和分项摘要见 [ADR-0080](adr/0080-gateway-trust-postgresql-transaction.md) 第十一节。A9-07c2 本次实际生成物存储语义审核关闭，c3a 文档验收通过；权限、事务与实际数据库尚未验收。发射器继续要求独立语义审核，不修改正式 marker 或 Provider。
 
 c3b 先评审固定 CLI 离线显式基准规划与隔离真实只读目录核查的分离方案；实际迁移包、Lab 资源和目标身份仍待实现及批准。未实际运行 CLI、访问数据库、执行 DDL/DML 或授予角色权限；正式运行时、发布拒绝、设备权限和依赖保持不变。PR #272 保持 Draft、Assignee adui-dev。
+
+## 2026-12-07 · A9-07c3b1 首批规划输入门禁候选
+
+已恢复 588a035f 六份语义审核文档提交。新增纯 Node 输入预检固定三份已批准 JSON、五份源文件、有界读取及独立完整语义复算；八项实际 Node 22.16.0 局部通过，实际三份发射文件审核及三项单字节篡改拒绝通过，固定工具链和完整仓库八文件 CLI 待 Windows 验收。原生规划器显式 origin 仍须核对迁移图与快照，下一批再验证实际固定 CLI 能力及生成包。详见 [ADR-0080](adr/0080-gateway-trust-postgresql-transaction.md) 与 [验收](VALIDATION.md)。不改变正式 PSL、运行时、依赖、数据库角色、ACL 或生产门禁；PR #272 Draft、Assignee adui-dev。

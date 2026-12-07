@@ -754,5 +754,21 @@ assert.ok(
   "完整质量链必须包含可信采集离线契约专项",
 );
 assert.ok(!scripts.ready?.includes("db:prisma8:gateway:emit"), "候选原生契约发射必须独立显式执行");
+assert.equal(
+  scripts["test:gateway:trust:plan"],
+  "node --test scripts/gateway-trust-plan-review.cases.mjs",
+);
+assert.equal(
+  scripts["db:prisma8:gateway:plan:inputs"],
+  "node scripts/review-gateway-trust-plan-inputs.mjs",
+);
+assert.ok(
+  scripts.ready?.includes("pnpm run test:gateway:trust:plan &&"),
+  "完整质量链必须包含可信采集规划输入回归",
+);
+assert.ok(
+  !scripts.ready?.includes("db:prisma8:gateway:plan:inputs"),
+  "实际已审阅生成物复核必须独立显式执行",
+);
 
 console.log(`共享配置检查通过：${expected.size} 个 TSConfig 消费端，根目录统一管理格式化与 Lint`);

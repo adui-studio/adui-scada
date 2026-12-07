@@ -180,3 +180,11 @@ A9-07c2 先离线发射增量 Contract、声明、中文注释和权限预览，
 真实 c3b 只读目录核查须在另行批准的独立 Lab 基准准备后执行。固定容器/镜像摘要、网络、卷、数据库身份及专用读取角色尚未确认；不复用现有业务库连接配置或首次安装入口。拟议检查：前后同一 systemIdentifier、数据库与 session/current role、PG19 版本、primary 状态、READ ONLY 事务、明确 Schema 与受控 search_path、原 marker 及完整政策、原十二表和既有 ACL/注释/有效权限、预期新增表和角色不存在。按关系类型调用权限函数，避免旧 42809 类型误用；不以只读目录角色获取行锁或扩大 UPDATE 权限。目录证据与离线计划分别核验，通过后才绑定目标身份、源/目标指纹、实际操作、ACL 与计划版本形成准入摘要。c3c 回滚、c3d 持久化仍独立批准，本次不执行。
 
 本轮仅固化已完成的实际证据与下一步准入设计，不改变 PSL、审核器、CLI、角色、数据库或运行时；ADR 仍 Proposed。实际固定 CLI 增量包、Lab 资源、真实目录、权限和事务均未创建或验证。
+
+### 11.3 A9-07c3b1 首批：批准证据输入门禁
+
+恢复上轮六份文档提交 588a035f。核对 ORM RC25 上游固定提交 e0237714 的 plan-resolution.ts 和 contract-snapshot-store.ts：显式 hash 需能在迁移图/引用及快照中解析，只有已存储 JSON 不能推断 origin 已有效；空图引用还可能触发独立基线包生成。不得把这种行为当作批准增量，也不调用现有业务库初始化。CLI 外层实际 RC35 的帮助、内部装配及迁移包尚未实测。
+
+新增纯 Node [规划输入审核](../../scripts/gateway-trust-plan-review.mjs) 与 [显式入口](../../scripts/review-gateway-trust-plan-inputs.mjs)。只接受 --run 后固定离线发射目录名；锁定第十一节三份真实 JSON 原始 SHA-256 及五份仓库源（基准 PSL、初始注释、候选 PSL、候选注释、清单），单文件 1 MiB 上限，固定文件名、常规文件和真实路径检查，有界读取及句柄前后身份核对，固定阶段与原因码脱敏。再次核对既有十二表及命名空间不变、原生报告和十表完整语义摘要。独立 inputFingerprint 绑定版本、八份原始证据摘要、两原生存储指纹、新增对象清单及语义摘要，尚非实际迁移计划或数据库准入指纹。任何已审核原文改变，包括重新发射产生的不同原始字节，须独立重审后才能更新固定值；不自动批准新产物。
+
+本批不执行任何 Prisma 命令，不验证新声明，不创建迁移包、快照、ref、SQL、数据库或角色。成功只表示实际输入证据满足该离线预检；nativePlannerInvoked、planGenerated、declarationsRevalidated、databaseAccessed、databaseWriteAdmitted 均为 false。后续独立验证固定 CLI 能力及声明，明确 origin 的装配方式，再审核实际 ops.json 和完整包；不能以对象数量或输入摘要替代迁移操作证明。ADR 维持 Proposed。

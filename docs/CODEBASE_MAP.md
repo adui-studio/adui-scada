@@ -2636,3 +2636,9 @@ A9-06b1 已由维护者 Windows 复验关闭：模拟帧 4/4、发布生命周�
 - [emit-gateway-trust-contract.mjs](../scripts/emit-gateway-trust-contract.mjs)：独立固定 CLI 发射、原表结构比较与报告，无 DDL/DML/角色执行入口。
 
 候选声明与 JSON 只写本地 .artifacts 独立目录；原正式运行时生成路径不变。Windows 实际官方发射和语义差异仍待验收。
+
+## A9-07c3b1 · 可信采集离线规划输入预检
+
+- [scripts/gateway-trust-plan-review.mjs](../scripts/gateway-trust-plan-review.mjs)：批准原始字节、固定仓库源、物理新增结构及独立输入摘要审核，不调用规划器。
+- [scripts/review-gateway-trust-plan-inputs.mjs](../scripts/review-gateway-trust-plan-inputs.mjs)：显式 --run 入口、固定脱敏失败状态及非零退出码。
+- [scripts/gateway-trust-plan-review.cases.mjs](../scripts/gateway-trust-plan-review.cases.mjs)：独立 Node 专项，纳入 ready；真实发射目录输入复验单独执行。

@@ -6898,3 +6898,9 @@ E-231 核对 Prisma ORM 固定 RC25 上游提交 e023771490d318a8586017871db80d4
 维护者 Windows 09d8d0ed：docs:check 110 份、Git 差异检查及退出码 0。上传同次实际发射 ZIP，三个文件 CRC 和 JSON 无重复键检查通过；报告仍为 GATEWAY_TRUST_CONTRACT_EMITTED、nativeSemanticReviewRequired=true、databaseAccessed=false、databaseWriteAdmitted=false。原十二表和命名空间深比较相等，候选新增十表；原 roots/领域模型逐项相等。Python 标准库独立读取原生 JSON，协作 JS 从当前仓库 PSL 与 inventory 构造预期完整结构，六类分项及总 SHA-256 比对全部一致：88 列、10 主键、22 索引（12 唯一）、12 外键、46 CHECK、独立 uniques 为空。12 个外键实际目标有序主键/唯一索引、字段类型参数、显式索引及 restrict 动作核验通过。实际 ownership 省略 checks，与 E-231 固定 RC25 行为一致。仓库中文注释固定语句 130/130，无重复或缺失，未验证数据库元数据。
 
 独立审核完整摘要 e80915ce7498a89ee3c4c5e3c94ef533b374d6edd0844c030074f571fe0a6bb5；原始证据、分项哈希、规范化规则及事务剩余边界见 [ADR-0080](adr/0080-gateway-trust-postgresql-transaction.md) 第十一节。本次不是重新运行 Prisma 发射、正式 Vite+、真实 PostgreSQL 或重新计算 Prisma 自身 storageHash；无上传声明文件，本轮不独立复验声明。先前正式 22/22 证据保留。关闭 A9-07c2 本次实际存储语义及 c3a 文档验收；不关闭实际权限、真实约束执行、有效质量、跨表事务和编码专项。下一步 c3b 固定离线规划及隔离目录身份设计，实际规划器、数据库、角色及 marker 未执行或改变；不自动建表。
+
+## 2026-12-07 · A9-07c3b1 规划输入门禁候选
+
+协作容器 Node 22.16.0 实际执行三份新 MJS 的 node --check 和 node --test scripts/gateway-trust-plan-review.cases.mjs：8/8（118.708704ms），零失败、取消或跳过；覆盖目录参数及路径/换行/额外参数拒绝、真实 SHA-256、空/超限/篡改文件、目录/缺失文件、伪造报告及固定脱敏阶段、实际无参数 CLI 退出 1。使用真实上传 ZIP 的三份原始文件直接运行最终纯审核函数，得到 10/88/10/22/12/46，完整语义摘要 e80915ce7498a89ee3c4c5e3c94ef533b374d6edd0844c030074f571fe0a6bb5；三个文件各追加一个字节均拒绝，真实 Linux 符号链接拒绝。五份仓库源摘要使用远端原文独立计算并与固定基准摘要交叉核对。源/测试/CLI 本地 Git Blob 分别为 79252d34a7684db961a36edee3a6d49f53b39dd1、caece0630698dabfcdf43e79329b50a16513b515、91cc78b980f8b2fffdf162c2ca7f877dbd7baea7。
+
+受协作环境无法解析 GitHub/npm、缺固定 pnpm/Vite+/Node 24.18.0 的限制，未在完整仓库执行实际八文件 CLI 成功路径或全仓检查；Windows 按 [HARNESS](HARNESS.md) 复验。未运行 Prisma 规划器或真实 DB，未生成迁移包、声明、ref、标记或授权；inputFingerprint 为输入摘要而非迁移计划指纹。

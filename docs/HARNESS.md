@@ -6800,3 +6800,23 @@ Write-Host "A9-07c2 语义终审文档验收退出码：$LASTEXITCODE"
 ```
 
 预期仍为 110 份 Markdown 和退出 0。c3b 实现需先复核固定 Prisma 8 CLI 能力、显式 origin 与快照装配，在隔离本地目录离线验证增量计划；真实目录核查另行批准 Lab 身份及准备，强制只读事务、前后基准和有效 ACL 核验。禁止直接运行空库初始化、实际迁移、签名或授权命令；不以计划成功替代真实 DDL 回滚或提交验收。
+
+## 2026-12-07 · A9-07c3b1 规划输入门禁增量验收
+
+语义终审记录已提交 588a035f。新增纯 Node 规划输入预检及八项独立单测；实际证据依赖本机原发射目录，因此显式入口不进入 ready，静态回归进入 ready。无需重新发射、重复 22 项已通过专项、构建镜像或操作数据库。
+
+```powershell
+git pull --ff-only &&
+pnpm run test:gateway:trust:plan &&
+pnpm run config:check &&
+pnpm run messages:check &&
+vp check --fix &&
+vp check &&
+pnpm run docs:check &&
+git diff --check &&
+pnpm run db:prisma8:gateway:plan:inputs --run gateway-trust-contract-1KsPwn
+
+Write-Host "A9-07c3b1 输入门禁验收退出码：$LASTEXITCODE"
+```
+
+预期新增专项 8/8、Vite+ 零警告/Lint/类型错误、110 份 Markdown、GATEWAY_TRUST_PLAN_INPUTS_REVIEWED，新增对象 10/88/10/22/12/46（表/列/主键/索引/外键/CHECK），独立 inputFingerprint，declarationsRevalidated=false、nativePlannerInvoked=false、planGenerated=false、databaseAccessed=false、databaseWriteAdmitted=false，退出 0。若原发射目录或文件不存在、原始字节不同或身份核验失败，提供 GATEWAY_TRUST_PLAN_INPUTS_REJECTED 的 stage/reasonCode 并保留证据，不重新发射或修改固定摘要绕过。未批准实际迁移或数据库操作。
