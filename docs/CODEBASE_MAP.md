@@ -2265,3 +2265,76 @@ D5b8a 的静态代码检视不等于生产门禁安全评审完成；Issue #126 
 - `scripts/test-oidc-studio-release-preflight.mjs`：真实 Studio 发布预检按钮、模拟拒绝和本地保护复用 Docker 解析及原四版夹具；不改应用。
 - `scripts/test-oidc-published-runtime-readonly.mjs`：Docker 只读模式使用实际存在的原四版工程验证独立发布读取 404，原开发 Lab 随机缺失工程模式保持。
 - 根脚本：`docker:business:release:preflight`、`docker:business:release:studio`、`docker:business:published`，均禁止写入参数；三组既有配置专项仍进入 ready。
+
+### V0.4 A2 · 共享只读采集契约候选
+
+- `packages/core/src/gateway-acquisition.ts`：独立 v1 批次与样本类型、固定字段/稠密数组/UTF-8 文本预算/严格时间/质量校验、冻结结果及单会话映射和批次水位门禁。
+- `packages/core/src/index.ts`：共享 Core 导出；不改 TagStore、Schema 或其既有导出。
+- `packages/core/test/gateway-acquisition.test.ts`：27 项定向正常与安全负向场景，沿用根 Vitest glob，不新增依赖或脚本。
+
+见 [ADR-0074](adr/0074-gateway-readonly-acquisition-contract.md)。A2 尚未创建 apps/gateway，不注册 HTTP 路由、机器身份、Tag 分发、真实设备、数据库写入、历史归档或正式发布。
+
+### V0.4 A3 · 独立有限合成网关候选
+
+- `apps/gateway/src/synthetic-driver.ts`：只读异步驱动端口、固定四类 Tag 目录、确定性采样及单次连接/关闭生命周期。
+- `apps/gateway/src/synthetic-gateway.ts`：三批顺序采集，经共享 A2 契约验证后等待输出，最终关闭驱动。
+- `apps/gateway/src/main.ts`：独立 CLI、随机实验会话、标准输出 SIMULATION 外层 NDJSON、固定错误与退出码。
+- `apps/gateway/tsconfig.json`：继承共享 Node TSConfig；暂由根目录管理，不引入工作区清单。
+- `apps/gateway/test/synthetic-gateway.cases.mjs`：14 项 Node 原生测试，含真实子进程启动、重启与拒绝。
+- 根 `package.json`、`scripts/check-shared-config.mjs`：新增 lab:gateway/test:gateway/typecheck:gateway，后两项纳入 ready，纳入共享配置检查。
+
+见 [ADR-0074](adr/0074-gateway-readonly-acquisition-contract.md)。本地合成进程不是常驻生产网关；没有网络监听、设备连接、真实机器身份、数据库或 UI 变更。
+
+### V0.4 A4 · 有界合成调度及故障回归
+
+- `apps/gateway/src/scheduled-gateway.ts`：一次性调度、每操作截止与宽限、串行采集、A2 固定映射门禁、新会话快照、有界重连、关闭与隔离诊断。
+- `apps/gateway/src/main.ts`：有限默认入口及唯一可选持续参数、异步文件描述符输出、信号停止、有界隔离退出。
+- `apps/gateway/test/scheduled-gateway.cases.mjs`：新增 17 项 Node 原生调度/故障/实际持续子进程回归；原 A3 14 项保留。
+- 根 `package.json` 和 `scripts/check-shared-config.mjs`：新增持续入口、统一两份网关测试，既有 ready 链无需新增重复步骤。
+
+仍由根目录管理，无工作区清单/锁文件/依赖变更。见 [ADR-0074](adr/0074-gateway-readonly-acquisition-contract.md)。
+
+### V0.4 A5 · 本地私有接收与平台投影
+
+- `packages/core/src/gateway-lab-catalog.ts`：共享四个实验 Tag 的目录；Core 根导出及原合成驱动兼容导出复用同一目录。
+- `apps/server/src/gateway-lab/local-gateway-receiver.ts`：固定实验作用域、原始 NDJSON 字节/编码门禁、管道令牌撤销、A2 会话校验、平台 TagStore 投影、采样时间分离、失效及冻结订阅。
+- `apps/server/src/gateway-lab/local-gateway-lab.module.ts`：隔离 NestJS 提供方，不自动启动、不注册控制器；同目录 module.spec.ts 为正式装配和销毁候选回归。
+- `apps/server/scripts/lab-gateway-receiver.mjs`：实际固定子进程有限三批接收实验，期限与失败隔离。
+- `apps/server/test/gateway-lab-receiver.cases.mjs`：17 项 Node 原生回归，包含实际子进程及 EOF 失效。
+- 根 `package.json` 和 `scripts/check-shared-config.mjs`：新增 lab:gateway:receiver，test:gateway 先构建 Core 再执行三份 Node 测试；ready 原入口不变。
+
+未新增依赖、工作区清单、锁文件、数据库操作、网络入口或现有 AppModule 导入。见 [ADR-0074](adr/0074-gateway-readonly-acquisition-contract.md)。
+
+### V0.4 A6a · 持续监督与本地只读订阅
+
+- `packages/core/src/gateway-lab-catalog.ts` / `index.ts`：共享固定实验作用域 GATEWAY_LAB_SCOPE，A5 接收器保留兼容导出。
+- `apps/server/src/gateway-lab/local-gateway-supervisor.ts`：固定持续子进程、周期 freshness、退出确认、有界重启、撤销及停止。
+- `apps/server/src/gateway-lab/local-gateway-http.ts`：固定回环 GET 快照/SSE、订阅上限、心跳、背压即断开及资源释放。
+- `apps/server/src/gateway-lab/main.ts`：显式独立非生产 NestJS 实验启动候选，不导入默认业务模块。
+- `apps/server/test/gateway-lab-supervisor.cases.mjs`：新增十项 Node 原生回归，含实际子进程及双回环 SSE。
+- 根 `package.json` 和 `scripts/check-shared-config.mjs`：新增 lab:gateway:sse，test:gateway 增第四份测试定义；ready 原入口不变。
+
+详见 [ADR-0074](adr/0074-gateway-readonly-acquisition-contract.md)。A6b 共享 Runtime、固定工程及 React/Vue 接入尚待开发。
+
+### V0.4 A6b · 网关实验共享运行时与双端入口
+
+- `packages/runtime/src/gateway-lab-runtime.ts`：固定来源、作用域、序列、采样时间与质量校验；独立只读运行状态、过期与释放。
+- `packages/runtime/src/gateway-lab-document.ts`：固定四类 Tag 与 SVG 实验工程。
+- `packages/runtime/src/tag-source.ts`：提取共用 SSE 传输生命周期，原两种模拟数据源路径保持。
+- `apps/web-react/src/runtime/GatewayLabPage.tsx` 与 `apps/web-vue/src/runtime/GatewayLabPage.vue`：独立实验显示与挂载/卸载。
+- `scripts/gateway-lab-dev-proxy.mjs`：仅实验开发模式固定回环同源代理。
+- `packages/runtime/test/gateway-lab-runtime.cases.mjs`：原生回归；`scripts/test-runtime-sse-browser.mjs` 的 --gateway-lab 模式复用真实 TCP 故障代理，待实际双端验收。
+
+### V0.4 A7 · 正式发布安全准入评审
+
+[网关发布安全准入评审](GATEWAY_RELEASE_ADMISSION_REVIEW.md) 记录固定正式 gate（project-release-safety-gate.ts）、原生发布/内部回滚仓储（prisma8-runtime-project-release-store.ts）、工程 HTTP 权限及异常映射、PublishedRuntime 静态读取与隔离 gateway-lab 的实际路径和已有回归位置。A7 仅文档，不新增代码入口或依赖；11 个生产证据维度和 A8 集中验收矩阵待对应实测。
+
+### V0.4 A8 · 代理声明及集合快照修复
+
+- `scripts/gateway-lab-dev-proxy.d.mts`：与现有 MJS 同名的严格类型声明，复用两端 Vite 导入，固定本机代理配置及 ClientRequest 回调。
+- `apps/server/src/gateway-lab/local-gateway-receiver.ts`、`local-gateway-http.ts`：具名集合快照，保持通知和关闭语义；详见 [VALIDATION](VALIDATION.md) 中 A8 Windows 实测与 E-201。
+
+### V0.4 A8 · 网关实验根模块隔离回归
+
+- `apps/server/test/app.e2e-spec.ts`：默认 AppModule 对 `/gateway-lab/tags`、`/gateway-lab/events` 不注册 GET/HEAD/POST 实验入口。
+- `apps/server/test/oidc-module-bootstrap.e2e-spec.ts`：OIDC 业务根模块同样不装配隔离网关实验入口；新增两项 E2E 候选，待 `test:e2e:server` 实际复验。实验服务只由独立 `apps/server/src/gateway-lab/main.ts` 装配 LocalGatewayLabModule 和 LocalGatewayHttp。

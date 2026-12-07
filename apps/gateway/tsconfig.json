@@ -1,0 +1,7 @@
+{
+  "extends": "@adui/tsconfig/node",
+  "compilerOptions": {
+    "types": ["node"]
+  },
+  "include": ["src/**/*.ts"]
+}

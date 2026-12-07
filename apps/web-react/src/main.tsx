@@ -22,7 +22,12 @@ const router = createHashRouter([
       {
         path: "runtime",
         id: "runtime",
-        lazy: async () => ({ Component: (await import("./runtime/RuntimePage.tsx")).default }),
+        lazy: async () => ({
+          Component:
+            import.meta.env.MODE === "gateway-lab"
+              ? (await import("./runtime/GatewayLabPage.tsx")).default
+              : (await import("./runtime/RuntimePage.tsx")).default,
+        }),
       },
       {
         path: "published",
