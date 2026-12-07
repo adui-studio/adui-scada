@@ -77,7 +77,11 @@ function parseProgress(records) {
       "来源会话身份无效",
     );
     group.lines.push(
-      JSON.stringify({ mode: "SIMULATION", transport: group.source.transport, batch: record.batch }),
+      JSON.stringify({
+        mode: "SIMULATION",
+        transport: group.source.transport,
+        batch: record.batch,
+      }),
     );
     if (markerIndex >= 0) group.after += 1;
   }
@@ -93,7 +97,10 @@ export function validateMultiprotocolProgressPrefix(output) {
     requireEvidence(lines.length <= 16, "已错过安全故障注入窗口");
     if (lines.length > 0) {
       try {
-        requireEvidence(source.validate(lines.join("\n")).readCount === lines.length, "前缀计数不一致");
+        requireEvidence(
+          source.validate(lines.join("\n")).readCount === lines.length,
+          "前缀计数不一致",
+        );
       } catch {
         throw new Error("三协议运行中证据未通过：单协议前缀：" + source.id);
       }
@@ -112,7 +119,10 @@ export function validateMultiprotocolReadFaultTimeline(before, output, expectedF
   requireEvidence(prefix.ready, "动作前未确认三个来源均已采样");
   const original = parse(before).lines;
   const { lines, records } = parse(output);
-  requireEvidence(original.every((line, index) => line === lines[index]), "动作前快照发生漂移");
+  requireEvidence(
+    original.every((line, index) => line === lines[index]),
+    "动作前快照发生漂移",
+  );
   const finalOffset = records.findIndex((record) => record?.transport !== PROGRESS);
   requireEvidence(finalOffset > original.length, "缺少独立终态证据");
   const { groups, markerIndex } = parseProgress(records.slice(0, finalOffset));
@@ -127,10 +137,12 @@ export function validateMultiprotocolReadFaultTimeline(before, output, expectedF
       .filter((record) => record?.transport === source.transport && Object.hasOwn(record, "batch"))
       .map((record) => JSON.stringify(record));
     requireEvidence(
-      progress.length === terminal.length && progress.every((line, index) => line === terminal[index]),
+      progress.length === terminal.length &&
+        progress.every((line, index) => line === terminal[index]),
       "实时批次与终态批次不一致",
     );
-    if (source.id !== expectedFaultSource) requireEvidence(after >= 2, "健康来源在动作标记后缺少连续采集证据");
+    if (source.id !== expectedFaultSource)
+      requireEvidence(after >= 2, "健康来源在动作标记后缺少连续采集证据");
     // 第一条可能来自标记前已经开始的读取；只保守确认后续批次。
     return Object.freeze({
       sourceId: source.id,

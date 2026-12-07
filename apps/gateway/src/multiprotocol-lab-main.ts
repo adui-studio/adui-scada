@@ -44,7 +44,8 @@ const readFaultSource =
         ? "mqtt"
         : undefined;
 const faultSource = connectionFaultSource ?? readFaultSource;
-const progress = readFaultSource === undefined ? null : createMultiprotocolProgressWriter(writeRecord);
+const progress =
+  readFaultSource === undefined ? null : createMultiprotocolProgressWriter(writeRecord);
 let acceptingHostAction = false;
 
 let host: GatewayAcquisitionHost | null = null;
