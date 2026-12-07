@@ -1,0 +1,9 @@
+{
+  "name": "@adui/scada-gateway",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "node-opcua-client": "catalog:"
+  }
+}

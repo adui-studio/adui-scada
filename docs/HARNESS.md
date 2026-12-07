@@ -5920,3 +5920,25 @@ Get-NetTCPConnection -State Listen -LocalPort $ports -ErrorAction SilentlyContin
 维护者已在评审 HEAD `3860b383fa15bd0ea678f60bc0e22522b38d537b` 实际执行 `pnpm run docs:check`，102 个 Markdown 文件通过，退出码 0。此前代码 HEAD `b612c47b` 的 `vp check`（619 格式文件、452 受检文件零警告/Lint/TypeScript 错误）及服务端 E2E（7 文件、73/73）通过；完整 ready、999/999 单测、网关原生 65 通过/2 跳过仍绑定 `8d0d6969`。React/Vue 自动浏览器专项通过，4181/4182/4183 均无 LISTEN 记录。
 
 本机模拟采集功能闭环的核心验收通过，按证据完成阶段性验收；A8 全部子门禁不宣告全部通过。A8-03/A8-05 缺少 Ctrl+C/子进程最终退出码；A8-04 人工视觉验收未留档；A8-06 真实 PostgreSQL、IdP/OIDC HTTPS、跨租户追加和工业现场专项未执行。端口释放不等同于完整进程树退出。后续真实工业安全准入独立评审，禁止将模拟数据、回环入口或本机测试视为设备身份、生产授权或现场验收。
+
+### 2026-12-02 · A9-02 OPC UA 模拟器夹具候选
+
+新增 `pnpm run test:opcua:fixture`，已纳入 ready。局部可直接运行 `node --test apps/opcua-simulator/test/fixture.cases.mjs`，不加载 SDK 或网络。新 Catalog/Manifest 声明尚未解析锁文件：须在 Windows 使用固定 pnpm 执行 `pnpm install --lockfile-only --ignore-scripts`，核对实际锁文件和供应链审查，再进行冻结安装及增量检查。不得为新发布包绕过 minimumReleaseAge、允许构建脚本或忽略漏洞；此 Draft 在锁文件同步前不得合并。真实 Docker、Read/Write、证书及故障专项在 Server/Client 实现后单独验收，不启动或清理业务栈。
+
+### 2026-12-02 · A9-02 实际协议回环专项候选
+
+维护者已锁定并安装 SDK，前一节锁文件待解析的阻塞解除。执行 `pnpm run test:opcua:protocol`：由 Node 启动独立模拟器子进程，等待启动 IPC 通知，实际 Client 连接固定 127.0.0.1:14840，通过 Namespace URI 定位四节点，检查 Read/AccessLevel/UserAccessLevel、四次写请求被拒绝、值质量时间不变、未知 NodeId、六步数据变化及正常退出。启动/读取/IPC/退出有界，临时 PKI 分离并清理。端口冲突停止本次实验，不修改或终止其他服务；异常硬退出可能残留本次临时目录，不能宣称资源清理通过。此专项独立于 ready，直到跨平台真实验证稳定后再评估纳入。维护者只需运行本轮专项和必要增量质量检查，Git 分支及 HEAD 由 Agent 核对。不启动业务 Docker 或数据库，不执行生产 PKI/设备操作。
+
+### 2026-12-03 · A9-03 Gateway OPC UA Driver 与 Docker internal 实验候选
+
+新增 `apps/gateway/package.json` 后，先在 Windows 使用固定 pnpm 执行 `pnpm install --lockfile-only --ignore-scripts`，审阅仅包含 Gateway importer/依赖链接的锁文件 diff，再执行 `pnpm install --frozen-lockfile`、`pnpm run deps:check`。随后运行 `pnpm run test:opcua:protocol`（现已扩展为包含 Gateway Adapter 的实际 Read/权限/质量映射/关闭回归）、`pnpm run typecheck:gateway`、`pnpm run messages:check`、`pnpm run docs:check` 与 `pnpm run test:docker`。完整 `ready` 已包含本机 OPC UA 协议专项；日常验收不重复执行全量 ready。
+
+Docker 专项仅执行 `pnpm run docker:opcua:lab`。 Compose CLI 版本检查使用 `docker compose version --short`，支持 V2 和功能等价的 V5 SemVer 主版本；不接受 V1 或未知主版本。脚本按 Docker CLI 优先级解析 `DOCKER_CONTEXT`、`DOCKER_HOST` 或默认 Context，允许 `DOCKER_CONFIG` 指向自定义 CLI 配置；但最终只接受固定的 Windows 本机 Docker Desktop Linux 命名管道端点，远程 TCP/SSH 端点拒绝。实际操作使用已核验的显式 `--host` 并剥离连接覆盖变量。使用独立 Compose 项目与空实验 env 文件；执行前拒绝残留容器/网络/卷。预检失败仅输出固定阶段、退出码和安全系统错误码，不输出原始 Docker 输出、配置路径或凭据。成功后只执行该项目的 `compose down --remove-orphans`，不删除镜像/卷；失败保留现场，可只读查看 `docker:opcua:lab:status/logs`，确认后运行 `docker:opcua:lab:down`。不启动业务 Compose/数据库、不连接真实设备。需记录 Docker Engine/Compose 版本和两个本地镜像 ID。
+
+### 2026-12-03 · A9-03 Gateway OPC UA Adapter 与 Docker 实验（Windows 已验收）
+
+新增 Gateway 独立只读端口与 OPC UA Adapter；`pnpm run test:opcua:protocol` 在本机模拟 Server 上验证固定映射、取消、质量映射、重复关闭与真实协议权限。Gateway workspace importer 已进入锁文件并完成冻结安装；维护者 Windows 已通过 `pnpm run typecheck:gateway` 与 OPC UA 真实协议专项 1/1。
+
+Docker 使用 `pnpm run docker:opcua:lab`。Runner 按 Docker CLI 优先级读取 `DOCKER_CONTEXT`、`DOCKER_HOST` 或默认 Context，允许 `DOCKER_CONFIG` 指向自定义 CLI 配置，但最终只接受固定 Windows 本机 Docker Desktop Linux 命名管道端点；远程 TCP/SSH 端点拒绝。Compose 使用 `docker compose version --short`，仅接受功能兼容的 V2/V5 SemVer 主版本。独立 Compose 项目 `adui-scada-opcua-lab` 只启动 OPC UA 模拟器和一次性 Gateway Runner，使用 internal 网络，无宿主端口/卷/秘密/Docker Socket；两个容器非 root、只读根文件系统、capabilities 全部丢弃、no-new-privileges 并限制资源。执行前拒绝实验项目残留容器/网络/卷；成功后只执行该项目的 `compose down --remove-orphans`，不删除镜像/卷；失败保留现场。状态/日志只读入口为 `docker:opcua:lab:status/logs`，显式清理入口为 `docker:opcua:lab:down`。本机 Server profile 由入口显式传入 local/docker，不读取 `OPCUA_LAB_TRANSPORT` 改变监听范围。
+
+**维护者 Windows 实测（PR #267 HEAD `4f23b0ea`）：** Docker Runner 16/16、OPC UA 真实协议 1/1、Gateway 类型检查通过；Vite+ 637 格式文件、463 受检文件零警告错误；中文 492 文件、Markdown 105 份、Git 差异检查通过。Docker Engine 29.10.1 / Compose 5.8.1：状态预检无残留；两个镜像构建成功；Gateway 完成 18 次 OPC UA 只读读取、72 个 Tag 样本、液位 GOOD/UNCERTAIN/BAD 覆盖及源时间递增；Gateway 与 Simulator 正常退出，Runner 在证据 PASS 后移除两个容器和网络，保留镜像，无持久化卷。SAN 启动校验通过，采集日志未见 W27 主机名警告。A9-03 本机非生产模拟专项按证据关闭；不代表生产认证或真实设备准入。

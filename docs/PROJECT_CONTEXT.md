@@ -3696,3 +3696,47 @@ ADR-0075 继续保持 Proposed。A9-01/A9-02 仍需确认第一批设备品牌/�
 另审查 umati Sample-Server（open62541）源码：存在 AcceptAll、SecurityPolicy None、匿名访问、证书加载失败回退默认配置，部分 NodeSet AccessLevel=3；因此不作为只读安全/证书认证验收，只保留为后续隔离 Browse/Read 互操作烟测候选。详细证据、版本和阶段边界见 [ADR-0076](adr/0076-docker-protocol-simulator-lab.md)。
 
 本轮仍为文档决策：没有新增依赖、锁文件、Docker Compose、Dockerfile、容器、证书、协议驱动或设备连接。下一步在 Windows 核对并引入固定 SDK 依赖，建立 internal 网络的独立 OPC UA simulator/Gateway Docker 实验环境。
+
+### 2026-12-02 · A9-01 设计验收与 A9-02 首批代码候选
+
+维护者在 PR #266 最新提交 `c20cc764` 完成 Windows Vite+ 622 个格式文件、452 个受检文件零警告/Lint/类型错误，105 份 Markdown 检查通过。经明确同意，PR #266 已 Squash 合入上游 `docs/gateway-trust-design`，提交 `c4febc90`；#263/#264 尚未合入 main，#265 的无网络合成模拟方案仍不进入 OPC UA 路线。ADR-0076/0077 保持 Proposed。
+
+A9-02 已新增独立模拟器固定节点、质量与时间夹具及 7 项原生回归；通过根 Catalog 和模拟器 Manifest 声明两个 2.189.0 SDK 候选依赖。协作环境 npm Registry DNS 失败，尚未完成锁文件解析、传递依赖审查、冻结安装或正式 Vite+，本 Draft 不得合并；源代码夹具局部实测 7/7。下一步完成锁文件和供应链门禁后，在同一开发分支实现独立 Server、真实只读协议探针及 Docker internal 网络。未创建容器/证书/设备连接，不改变正式应用或业务栈。
+
+### 2026-12-02 · A9-02 依赖锁定与本机真实协议候选
+
+维护者使用固定 pnpm 12.23.0 完成 14 工作区真实锁定和安装，供应链策略 755/755，生产依赖审计未发现已知漏洞，夹具 7/7、Vite+ 格式修复及 454 个受检文件零警告错误。已推送真实锁文件 `6d4833f8`，Server/Client 均为 2.189.0。两项弃用依赖为 yuku-core@0.19.0 和 yuku-parser@0.19.0，记录但不擅自升级。依赖扫描不等于许可证全量或生产供应链安全审计。维护者再次明确不再执行手工分支/HEAD 校验，由 Agent 核对。
+
+本批继续在 PR #267 新增独立回环 OPC UA Server、私有 IPC 启停/采样子进程及真实 TCP Client 负向专项候选。协作环境 Node 22.16.0 已完成新增 MJS 语法检查，夹具复验 7/7；实际协议专项因 SDK 未安装 ERR_MODULE_NOT_FOUND 中止，npm Registry DNS 仍失败，未建立真实协议连接。待维护者执行 `pnpm run test:opcua:protocol`。保持 Draft；暂不创建 Docker 容器、生产证书、设备连接或 Gateway 上行。
+
+### 2026-12-03 · A9-02b 回环协议验收通过，A9-03/02 Docker 候选提交
+
+维护者 Windows 实际执行 `pnpm run test:opcua:protocol`：1/1 通过、0 失败、0 跳过，真实独立 Server/Client 连接、Namespace、四节点 Read、八项权限、四次 Write 拒绝、写后数据不变、未知 NodeId、质量循环及子进程正常退出均通过。随后 `vp check --fix`：457 个受检文件零警告/Lint/类型错误；`messages:check` 484 个自有代码/配置文件通过；`docs:check` 105 份 Markdown 通过。NodeOPCUA 的 getter 缺少 minimumSamplingInterval 警告已定位，后续 Server 代码显式设为 1000ms。
+
+下一批代码在 PR #267 同一分支增加协议无关驱动端口提取、固定 OPC UA 只读适配器、本机 Core 会话实验 Runner、独立 Dockerfile/Compose/本机 Docker Desktop 安全执行脚本。新增 `apps/gateway/package.json` 使 node-opcua-client 成为 Gateway 直接依赖，**pnpm-lock.yaml 尚待新增 workspace importer**；Docker Compose 和新 Driver 尚未在 Windows 运行，不能沿用上述旧 HEAD 的 457 文件结果作为新代码通过证据。保持 PR Draft。
+
+### 2026-12-03 · A9-03 OPC UA Gateway 适配器与 Docker 实验候选
+
+本机 OPC UA 真实 Server/Client 专项已由维护者 Windows 在 49b38ae3 通过（1/1）；Vite+ 457 受检文件零警告/Lint/类型错误，中文文案 484 文件、Markdown 105 份通过。此前运行产生的四条 NodeOPCUA W30 警告已定位为 getter 未设置 MinimumSamplingInterval；Server 候选已显式设为 1000ms，待维护者复验警告消失。
+
+继续新增独立协议无关 ReadonlyGatewayDriver 端口、OPC UA 固定端点/NodeId 白名单适配器、共享 GatewayAcquisitionSession 本地 Docker Runner；新增 apps/gateway 工作区 Manifest 直接依赖 node-opcua-client。当前锁文件没有 Gateway importer，需维护者执行 lockfile-only 解析、审阅差异、冻结安装和 deps:check；Windows Vite+ 类型检查及扩展后的真实协议专项待复验。Docker Compose 使用固定 Node 24.18.0 镜像索引摘要、内部网络和两个隔离容器；运行脚本只允许 Windows 本机 Docker Desktop Linux 引擎，失败保留现场，成功清理本实验容器/网络但保留镜像。协作环境未运行 Docker；容器互通尚未验收。Driver 仅输出 SIMULATION 数据，不上行平台，不代表生产机器身份或设备采集。
+
+### 2026-12-03 · A9-03 Docker 首轮运行与证据门禁补强
+
+维护者 Windows 在 HEAD `782a2f34` 完成 Docker 首轮运行：Engine 29.10.1、Compose 5.8.1；镜像构建、internal 网络及两个容器启动、模拟器健康、Gateway 固定 OPC UA 连接、退出码 0 和实验容器/网络回收均成功，未创建持久化卷。日志只有 batchSequence 1/2/3 三批且数据相同；Server 输出 W27，提示 `opcua-simulator` 不在证书 SAN。源码使用真实 OPC UA Driver，SIMULATION 是实验来源标记，不代表合成驱动。首轮不证明 18 次读取或 GOOD/UNCERTAIN/BAD 覆盖。
+
+提交 `98f1a8d3` 已增加 Docker 服务名 SAN 和启动校验。本轮候选再增加 18 次/1100ms 只读采样、72 个 Tag 样本、三种液位质量、源时间递增及清理前容器日志证据门禁；证据失败保留实验现场。新增代码尚待 Windows 复验，PR #267 保持 Draft、Assignee `adui-dev`，不连接真实 PLC/DCS、不开放写入或生产上行。
+
+### 2026-12-03 · A9-03 E-209 回归修正待复验
+
+维护者 Windows 在 HEAD `bd87393b` 运行 Docker Runner 专项为 15/16；质量缺口负向测试只修改 18 批周期数据中的第一处 UNCERTAIN，另外两处仍存在，导致验证器正确进入汇总一致性拒绝，而测试误期待质量覆盖拒绝。同次 `vp check --fix` 格式化完成但遗留两条字符串 `.sort()` 比较器警告。
+
+当前 PR 候选已将测试改为完整替换三处 UNCERTAIN 并断言修改数量，覆盖部分替换仍有效、完整移除应拒绝及汇总非字符串元素应拒绝；Runner/Gateway 的字符串排序改为显式 UTF-16 码元比较器，汇总数组先执行字符串类型校验。该候选尚未在 Windows 复验；16 项 Node 专项、OPC UA 协议、Gateway 类型、Vite+、中文、文档和 Git 检查仍待执行，Docker 实际运行未执行。
+
+### 2026-12-03 · A9-03 Windows Docker OPC UA 验收通过
+
+维护者 Windows 在 PR #267 HEAD `4f23b0ea05eae1766be9b7a02cbf34b67b5974dd` 完成最终增量验收：Docker Runner 16/16、本机真实 OPC UA 协议 1/1、Gateway TypeScript 检查通过；Vite+ 637 个文件格式正确、463 个受检文件零警告/Lint/TypeScript 错误；中文 492 个自有文件、Markdown 105 份及 `git diff --check` 通过。维护者执行 `vp check --fix` 后再次运行正式 `vp check`，零警告/错误。随后提交 `4f23b0ea` 只修改三个代码/测试文件用于格式整理。
+
+Docker Engine 29.10.1 / Compose 5.8.1。运行前状态检查无实验残留；Simulator/Gateway 两镜像构建成功，internal 网络和两个容器启动成功。Gateway 真实连接固定 OPC UA 服务名，完成 18 次只读 Read、72 个 Tag 样本；液位质量覆盖 GOOD/UNCERTAIN/BAD，未知节点及 BAD 样本为 null，SourceTimestamp 递增，最终汇总 PASS。Gateway 与 Simulator 均以退出码 0 正常结束；Runner 核验日志后清理两个容器和网络，保留镜像，无持久化卷。Docker profile SAN 启动检查通过，日志未见 W27 服务名警告。镜像摘要：Simulator `sha256:ba76d6449070686cc49ce6c040d5ab084b4c158bcbae3cf181d3e99bdff67f7f`；Gateway `sha256:10eee737411ffd5f2fb2e7447eca6f6c1ad1c47609eb8eb0499eab5a40e34cc7`。
+
+A9-03 本机非生产 OPC UA Docker 端到端实验按证据关闭。PR #267 继续 Draft、Assignee `adui-dev`，未合并。该实验使用 SecurityPolicy None/匿名，只能证明 internal 隔离网络中的模拟协议读数与资源生命周期，不代表生产证书认证、真实 PLC/DCS、机器身份、mTLS 可信上行或现场准入。下一步按 A9-04 设计通用多协议运行器，再分别推进 Modbus TCP/MQTT PoC。

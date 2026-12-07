@@ -174,6 +174,52 @@ A9-01a 只完成设计，不声称 Docker 实验环境已部署。A9-01b 的 SDK
 
 本 ADR 保持 Proposed。它不授权真实设备连接、生产部署、机器证书创建、设备写入或正式发布。
 
-```
+## 2026-12-02 · A9-02 夹具候选进展
 
-```
+PR #266 设计静态验收通过并合入上游设计分支。当前新 Draft 已有独立 `apps/opcua-simulator` 的确定性数据夹具、原生 7 项回归及 Server/Client 2.189.0 Catalog/Manifest 候选声明。前文关于未添加依赖的记录为设计时点；当前尚未生成锁文件、安装 SDK 或创建真实 OPC UA Server/Client、Compose 与容器。夹具中的 CurrentRead 字符串不是协议权限实测。先完成真实锁文件解析、依赖/许可证/漏洞审查及冻结安装，再进入实际协议实现；ADR 状态仍为 Proposed。
+
+## 2026-12-02 · SDK 已锁定及真实协议回环候选
+
+维护者已使用 pnpm 12.23.0 生成实际锁文件并完成 SDK 安装，供应链 755/755 通过，生产依赖审计未发现已知漏洞；夹具 7/7、Vite+ 454 个文件零警告错误。当前候选 SDK Server/Client 均锁定 2.189.0；完整传递许可证审查仍须完善。前文未安装/未锁定记载仅为历史设计时点。
+
+先以固定回环 Server 和独立真实 Client 测试建立协议行为证据，再切换至 Docker internal 网络。首批明确选择 None/匿名回环实验，限制端点和资源、禁用对外发现注册、无用户密码和任意设备地址；仅四自定义节点 CurrentRead 双权限及无 setter。私有进程 IPC 用于确定性采样推进/停止，非工业协议 Method。两端临时 PKI 目录分离，未创建生产证书。真实 Read/Write 测试已编写但协作环境缺失 SDK，尚未通过；SDK 对缺失源时间的补齐行为、标准节点权限、证书策略、容器网络隔离及生产准入仍待后续独立验证。ADR 保持 Proposed。
+
+## 2026-12-03 · A9-02b 回环协议验收与 A9-02c Docker 候选
+
+维护者 Windows 已在前一提交通过本机 OPC UA Server/Client 真实协议专项 1/1，含四节点读取、八项 CurrentRead 属性、四次 Write 拒绝、写后值/质量不变、未知 NodeId、质量循环和正常退出。后续 Server 显式设置 `minimumSamplingInterval: 1000`，消除初次运行观察到的四条 W30 警告。
+
+新增独立 Docker 实验文件：`Dockerfile.opcua-lab`、`compose.opcua-lab.yaml`、`opcua-lab.env` 和 `scripts/docker-opcua-lab.mjs`。实验仅包含 OPC UA 模拟器和一次性 Gateway，Docker internal 网络、无宿主端口/卷/秘密/Docker Socket，非 root、只读根文件系统、临时目录、最小 capabilities、资源限制；固定 Node 镜像索引摘要：build `node:24.18.0-bookworm@sha256:5711a0d445a1af54af9589066c646df387d1831a608226f4cd694fc59e745059`，runtime `node:24.18.0-bookworm-slim@sha256:6f7b03f7c2c8e2e784dcf9295400527b9b1270fd37b7e9a7285cf83b6951452d`（[官方 build 镜像摘要](https://hub.docker.com/layers/library/node/24.18.0-bookworm/images/sha256:5711a0d445a1af54af9589066c646df387d1831a608226f4cd694fc59e745059)、[官方 runtime 镜像摘要](https://hub.docker.com/layers/library/node/24.18.0-bookworm-slim/images/sha256:6f7b03f7c2c8e2e784dcf9295400527b9b1270fd37b7e9a7285cf83b6951452d)）。运行 `pnpm run docker:opcua:lab`，成功后自动清理本实验容器/网络；失败保留现场，使用 status/logs 检查，确认后显式 down。该实验未实际执行前不能宣称容器互通通过。
+
+`apps/gateway/package.json` 新增 node-opcua-client 直接依赖，必须先更新锁文件再进行冻结安装。新 Gateway Driver/Runner 的 Windows 类型、协议回归和 Docker 专项尚待执行。
+
+## 2026-12-03 · A9-02b / A9-03 Docker 与 Gateway 代码候选
+
+Server 由两个固定入口显式传入 `local` / `docker` transport profile：本机测试仅绑定 127.0.0.1:14840；Docker 长驻入口显式传入 `docker`，容器内部监听 0.0.0.0:4840 并通告固定 Compose 服务名 `opcua-simulator`。Server 不读取环境变量，Dockerfile 不注入可改变监听范围的传输变量；未知 profile fail-closed。MinimumSamplingInterval 明确设置为 1000ms。Dockerfile 使用官方 Node 24.18.0 build/runtime 镜像索引摘要，pnpm 12.23.0，生产依赖筛选为 Gateway 与模拟器两个 workspace；Compose 仅启动两容器，internal 网络、无宿主端口/卷/秘密/Docker Socket，非 root、只读根文件系统、capabilities 全部丢弃、no-new-privileges、资源限制。运行脚本只允许 Windows 本机 Docker Desktop Linux Engine，预检独立项目资源；失败保留现场，成功仅删除本实验容器和网络，保留镜像，不执行卷清理。
+
+A9-03 新增 OPC UA Gateway 固定 profile 只读驱动与 Docker Runner，Driver 不接受外部 URL/NodeId/映射、不提供写方法，Runner 只产生 SIMULATION 批次且不向平台上行。Gateway 工作区新增 node-opcua-client 直接依赖，pnpm-lock.yaml 尚待维护者更新。Windows TypeScript、扩展协议测试和 Docker 镜像构建/容器互通仍未验收；ADR 保持 Proposed。
+
+## 2026-12-03 · Docker Desktop Context 预检与脱敏诊断修正
+
+维护者在 PR #267 提供的 Windows 日志显示：`docker ps -a` 可正常列出既有业务容器，但 OPC UA 实验 `run/status/logs` 均被旧 Runner 的统一 catch 转成同一句错误；日志没有提供实际 Context、命名管道或 Compose 失败阶段，因此不能断言真实根因是某个环境变量。源码审查确认旧 Runner 将 `DOCKER_CONTEXT`/`DOCKER_CONFIG` 一概拒绝，并吞掉预检阶段异常。
+
+修正后的连接选择遵循 Docker CLI 优先级：优先读取 `DOCKER_CONTEXT`，否则读取 `DOCKER_HOST`，否则使用默认 Context；`DOCKER_CONFIG` 允许参与 CLI 配置读取。任何选择最终都必须解析到固定的 Windows 本机 Docker Desktop Linux 命名管道端点，远程 TCP/SSH 仍拒绝。后续命令使用已核验的显式 `--host`，剥离连接覆盖变量。预检失败仅报告固定阶段、退出码和安全系统错误码，不输出原始 Docker 输出、配置路径或凭据。
+
+新增 Node 回归覆盖 Context 选择、DOCKER_CONFIG、DOCKER_HOST 本机/远程边界和诊断脱敏；本次修改尚待维护者 Windows Vite+、Node 静态测试及真实 Docker Engine 复验。未改变 internal 网络、无宿主端口/卷/秘密、非 root、只读根文件系统、资源限制、失败保留现场和成功后仅清理本实验容器/网络的边界。
+
+## 2026-12-03 · Docker Compose V2/V5 版本兼容
+
+旧 Runner 只匹配 `Docker Compose version v?2.`，维护者在 Windows 执行 `docker:opcua:lab:status` 时因此收到 V2 版本检查失败。子进程退出码已通过，但未保留原始版本输出，故实际安装版本未确认。
+
+Docker 官方 Compose 历史说明 V5 与 V2 使用相同 CLI/Compose Specification 且功能等价；版本查询支持 `docker compose version --short`。Runner 现改为读取短版本号，仅接受 SemVer 形式的 2.x.y 或 5.x.y（可带 `v`、预发布和构建元数据），明确拒绝其他主版本及非版本输出。此修正不改变 Docker Engine/本机端点白名单、Compose 配置、internal 网络、容器权限或资源清理边界。
+
+官方依据：[Compose 历史与版本策略](https://docs.docker.com/compose/intro/history/)；[docker compose version 命令](https://docs.docker.com/reference/cli/docker/compose/version/)。新增 11 项 Node 专项和 Windows/Docker 实机复验仍待维护者执行。
+
+## 2026-12-03 · A9-03 Windows Docker OPC UA 真实运行验收通过
+
+维护者在 PR #267 HEAD `4f23b0ea05eae1766be9b7a02cbf34b67b5974dd` 完成增量代码门禁：Docker Runner Node 测试 16/16；本机 OPC UA Server/Client 与 Gateway Adapter 真实协议专项 1/1；Gateway TypeScript 检查通过；Vite+ 637 个文件格式正确、463 个受检文件零警告/Lint/TypeScript 错误；中文文案 492 个文件、Markdown 105 份和 `git diff --check` 通过。
+
+实际 Docker 环境：Engine 29.10.1、Compose 5.8.1。执行前 `docker:opcua:lab:status` 无实验容器/服务残留。两个镜像构建成功，独立 internal 网络与 Simulator/Gateway 容器启动成功；Simulator 健康，Gateway 通过固定 Docker profile 与 `opcua-simulator:4840` 建立真实 OPC UA Client 连接。Gateway 完成 18 次只读 Read、每次读取四个固定 Tag，共 72 个样本；液位样本实际覆盖 GOOD、UNCERTAIN、BAD，未知节点保持 BAD/null，BAD 液位值及源时间均为 null，GOOD/UNCERTAIN SourceTimestamp 持续递增。最终日志汇总 `status=PASS`、`readCount=18`、`sampleCount=72`，与 Runner 读取的容器日志一致。
+
+Gateway 和 Simulator 均以退出码 0 正常结束；Runner 在证据核验通过后执行本实验 `compose down --remove-orphans`，两个容器和 internal 网络全部移除，两个镜像保留，未创建持久化卷。Simulator 日志出现就绪/正常停止信息，未观察到先前的 W27 固定服务名 SAN 警告；Docker profile 的 SAN 启动检查已通过。
+
+本结果关闭 A9-03 的本机非生产 OPC UA Docker 实验验收，不代表生产 OPC UA 证书信任或客户端身份认证。SecurityPolicy None/匿名仍只用于 internal 隔离实验；不连接 PLC/DCS，不开放 Write/Call/Publish，不接入 NestJS、数据库或生产可信上行。ADR-0076 保持 Proposed，生产机器身份、mTLS、现场网络和运维准入另行评审。

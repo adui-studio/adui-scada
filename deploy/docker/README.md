@@ -1,6 +1,6 @@
 # ADui SCADA · Docker 本机全新安装与启动
 
-唯一 Compose 文件为 `deploy/docker/compose.yaml`，项目名 **adui-scada**。七个服务为 web-react、web-vue、server、demo、postgres、redis、keycloak。业务库和 Keycloak 库使用同一个 PostgreSQL 19 实例中的独立逻辑数据库；正式业务结构由 Prisma 8 原生契约管理。仅用于 Windows 本机 Docker Desktop 的 Linux 引擎，不是生产部署。
+本机业务 Compose 文件为 `deploy/docker/compose.yaml`，项目名 **adui-scada**，包含 web-react、web-vue、server、demo、postgres、redis、keycloak 七个服务。OPC UA 协议实验使用独立的 `compose.opcua-lab.yaml` 和 `adui-scada-opcua-lab` 项目，不共享业务容器、网络、卷或秘密。业务库和 Keycloak 库使用同一个 PostgreSQL 19 实例中的独立逻辑数据库；正式业务结构由 Prisma 8 原生契约管理。仅用于 Windows 本机 Docker Desktop 的 Linux 引擎，不是生产部署。
 
 ## 当前本机业务环境（2026-12-02）
 
@@ -108,3 +108,23 @@ pnpm run docker:business:up --confirm-start-local-business
 ### 运行角色准备的失败续作
 
 准备登录前停止现有 NestJS 和 Keycloak，保留 PostgreSQL 运行。已有两份独立凭据但准备失败时，不删除文件；仅经确认使用原命令，将首项确认参数替换为 --confirm-resume-local-runtime-logins，保持原实际集群及四项权限指纹。脚本会验证两角色尚未启用且无密码、两文件完整匹配当前集群和存储标记后复用；已有角色启用、提交结果未知、缺失或漂移均不得自动续作。仅在 LOCAL_RUNTIME_LOGINS_READY 后执行 docker:business:up。当前恢复库及其他项目的容器和卷保持不变。
+
+## 独立 OPC UA 协议模拟实验
+
+A9 OPC UA 实验使用 `deploy/docker/compose.opcua-lab.yaml`，与本机业务 Compose 完全分离。只创建 `opcua-simulator` 和一次性 `gateway` 两个容器，加入 `internal: true` 的独立网络；不发布宿主机端口、不挂载目录/卷、不读取根 `.env`、不连接 Docker Socket。两个容器均使用非 root、只读根文件系统、临时 `/tmp`、删除全部 Linux capabilities、no-new-privileges、PID/内存/CPU 限制。基础 Node 镜像固定官方多架构索引摘要，构建前须完成 Gateway workspace 锁文件更新。
+
+执行 `pnpm run docker:opcua:lab` 会先确认 Windows 本机 Docker Desktop Linux 引擎、检查隔离项目没有残留容器/网络/卷，再执行 Compose 配置校验和双镜像构建；Gateway 通过 OPC UA 读取 18 次，必须观察到 GOOD/UNCERTAIN/BAD 三种质量后退出。成功后只清理本实验的容器与网络，不删除镜像或卷。失败时保留现场供排查，可运行 `pnpm run docker:opcua:lab:status` / `pnpm run docker:opcua:lab:logs`，确认后使用 `pnpm run docker:opcua:lab:down` 清理固定实验项目。禁止对业务 Compose 使用本实验清理入口。
+
+### Docker Desktop 连接预检与故障定位
+
+Runner 按 Docker CLI 选择优先级读取 `DOCKER_CONTEXT`、`DOCKER_HOST` 或默认 Context；`DOCKER_CONFIG` 可指向自定义 Docker CLI 配置目录。无论选择方式如何，最终只允许精确的 Windows 本机 Docker Desktop Linux 命名管道端点；远程 TCP/SSH Context 和远程 `DOCKER_HOST` 均拒绝。实际操作使用预检通过的显式 `--host`，不会继续继承连接覆盖变量。
+
+`run`、`status`、`logs` 会先执行同一连接预检。失败时输出固定失败阶段、退出码及安全系统错误码，不输出原始 Docker stderr/stdout、配置路径或凭据。首次排查先运行 `pnpm run docker:opcua:lab:status`；若提示 Context 端点不符合本机白名单，请检查 Docker Desktop 当前选中的 Linux Context，不要切换到远程 Context。若提示 Compose 版本查询失败，确认本机 Docker Compose V2 或兼容的 V5 插件可用。状态检查显示本实验项目无容器后，才运行 `pnpm run docker:opcua:lab`。不得清理其他业务容器、卷或网络。
+
+本实验仍使用 SecurityPolicy None 和匿名用户，仅限 internal Docker 测试网络；不证明证书认证或生产安全，不连接真实设备，不向平台上行。
+
+### 2026-12-03 · A9-03 Windows Docker OPC UA 验收记录
+
+维护者 Windows 实测 Docker Engine 29.10.1、Compose 5.8.1。Docker Runner 16/16、本机 OPC UA 真实协议 1/1、Gateway 类型检查通过；Vite+ 637 格式文件/463 受检零警告错误，中文 492 文件、Markdown 105 份及 Git 差异检查通过。实际构建两个镜像并在独立 internal 网络启动 Simulator/Gateway；Gateway 连接固定 OPC UA 服务名完成 18 次只读 Read、72 个 Tag 样本，液位 GOOD/UNCERTAIN/BAD 覆盖和 SourceTimestamp 递增通过。Gateway 与 Simulator 退出码均为 0，Runner 核验 PASS 后移除本实验容器/网络，保留镜像，不创建持久化卷。镜像摘要：Simulator `sha256:ba76d6449070686cc49ce6c040d5ab084b4c158bcbae3cf181d3e99bdff67f7f`；Gateway `sha256:10eee737411ffd5f2fb2e7447eca6f6c1ad1c47609eb8eb0499eab5a40e34cc7`。
+
+本验收仅覆盖项目自有模拟器、SecurityPolicy None/匿名和 Docker internal 网络，不证明生产证书信任、机器身份或真实设备安全。
