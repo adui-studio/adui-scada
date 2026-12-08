@@ -25,7 +25,7 @@ const CONFIG = new Set([
 
 export class SparkplugContentError extends Error {}
 
-/** @param {string} reason */
+/** @param {string} reason - 固定脱敏失败原因。 */
 function fail(reason) {
   throw new SparkplugContentError("Sparkplug 镜像内容核验失败：" + reason);
 }

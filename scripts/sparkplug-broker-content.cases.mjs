@@ -26,13 +26,13 @@ const baseDigest = SPARKPLUG_BUILD_BASE.split("@")[1];
 const digest = (bytes) => "sha256:" + createHash("sha256").update(bytes).digest("hex");
 const json = (value) => Buffer.from(JSON.stringify(value));
 
-/** @typedef {{path: string, data?: Buffer, type?: string, uid?: number, gid?: number, mode?: number, prefix?: string}} TarFixture */
+/** @typedef {{path: string, data?: Buffer, type?: string, uid?: number, gid?: number, mode?: number, prefix?: string}} TarFixture 固定归档测试条目。 */
 
 function putNumber(header, offset, length, value) {
   header.write(value.toString(8).padStart(length - 1, "0") + "\0", offset, length, "ascii");
 }
 
-/** @param {TarFixture[]} entries */
+/** @param {TarFixture[]} entries - 归档测试条目集合。 */
 function tar(entries) {
   const chunks = [];
   for (const entry of entries) {
@@ -76,9 +76,9 @@ function payload() {
   }));
 }
 
-/** @param {{index?: boolean, entries?: TarFixture[], baseEntry?: TarFixture, wrongDiffId?: boolean, badConfig?: boolean, omitBlob?: boolean, tamperBlob?: boolean, wrongIndex?: boolean}} [options] */
+/** @param {{index?: boolean, entries?: TarFixture[], baseEntry?: TarFixture, wrongDiffId?: boolean, badConfig?: boolean, omitBlob?: boolean, tamperBlob?: boolean, wrongIndex?: boolean}} [options] - 镜像归档夹具的可选故障参数。 */
 function fixture(options = {}) {
-  /** @type {TarFixture[]} */
+  /** @type {TarFixture[]} 归档文件条目集合。 */
   const files = [];
   const addBlob = (bytes, mediaType) => {
     const hash = digest(bytes);
