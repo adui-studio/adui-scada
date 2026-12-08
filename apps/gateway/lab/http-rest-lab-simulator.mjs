@@ -28,7 +28,8 @@ export async function startHttpRestLabSimulator(mode) {
         request.headers.host !== "127.0.0.1:18485" ||
         request.headers.authorization !== undefined ||
         request.headers["transfer-encoding"] !== undefined ||
-        (request.headers["content-length"] !== undefined && request.headers["content-length"] !== "0")
+        (request.headers["content-length"] !== undefined &&
+          request.headers["content-length"] !== "0")
       ) {
         rejected += 1;
         response.writeHead(400).end('{"error":"请求被拒绝"}');

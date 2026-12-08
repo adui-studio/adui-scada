@@ -119,7 +119,11 @@ const entries: readonly Entry[] = [
     "Sparkplug B 本机 MQTT 接收实验",
     createSparkplugLabCatalog,
   ),
-  entry({ protocol: "http-rest", profile: "local" }, "HTTP / REST 本机模拟设备", createHttpRestLabCatalog),
+  entry(
+    { protocol: "http-rest", profile: "local" },
+    "HTTP / REST 本机模拟设备",
+    createHttpRestLabCatalog,
+  ),
 ];
 
 function idOf(configuration: Configuration): string {

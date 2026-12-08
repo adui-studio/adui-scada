@@ -605,7 +605,12 @@ void test("十七个版本化设备实验模板复用全部既有协议目录和
       profile: "broker-local",
       catalog: createSparkplugLabCatalog(),
     },
-    { id: "http-rest-local-v1", protocol: "http-rest", profile: "local", catalog: createHttpRestLabCatalog() },
+    {
+      id: "http-rest-local-v1",
+      protocol: "http-rest",
+      profile: "local",
+      catalog: createHttpRestLabCatalog(),
+    },
   ];
   const templates = listGatewayLabTemplates();
   assert.deepEqual(

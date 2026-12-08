@@ -130,7 +130,10 @@ export function createHttpRestLabGatewayDriver(profile: unknown): ReadonlyGatewa
   async function close(): Promise<void> {
     state = "CLOSED";
     lifetime.abort();
-    await pending?.then(() => undefined, () => undefined);
+    await pending?.then(
+      () => undefined,
+      () => undefined,
+    );
   }
 
   return {
@@ -156,10 +159,11 @@ export function createHttpRestLabGatewayDriver(profile: unknown): ReadonlyGatewa
       }
       try {
         if (sequence > MAX_READS) throw new Error("HTTP 实验会话读取次数耗尽");
-        const { sequence: received, value, quality } = record(
-          await exchange("/v1/telemetry", signal),
-          ["sequence", "value", "quality"],
-        );
+        const {
+          sequence: received,
+          value,
+          quality,
+        } = record(await exchange("/v1/telemetry", signal), ["sequence", "value", "quality"]);
         if (
           state !== "OPEN" ||
           signal.aborted ||
