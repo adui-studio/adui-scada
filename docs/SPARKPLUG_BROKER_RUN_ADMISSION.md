@@ -188,3 +188,13 @@ Apache-2.0 第 4 节要求再分发时保留许可证、适用声明及 NOTICE�
 下一批优先将风险约束与 A9-14b3 的固定会话装配、真实认证/ACL/Will 测试候选集中设计实现：仅本机独占 internal 网络、固定三个实验角色/实际容器归属、无宿主发布端口或外网/真实设备、无外部数据及生产凭据、非 root/只读根/无特权或设备及 Docker Socket、有限 CPU/内存/PID/时间、唯一临时秘密与严格资源回收。运行前固定候选、配置与调用路径复核，拒绝 TLS/HTTP/WebSocket 监听或配置回退、额外成员及任意输入；补证实际生产构建隔离与缺项风险。风险超出实验边界或无法约束则保持拒绝，必要时另行换经过审查的候选，不自动重试。不要求启动后才能收集的 SP-B01～08 证据提前为 true，但不得跳过事前风险处置。
 
 一次受控启动须独立获得维护者对固定 Image ID、平台 Manifest、风险评审摘要、用途、固定会话方案、时限和回收条件的明确授权；不可由环境变量、单一布尔值、报告 JSON、合并 PR 或任意 CLI 参数自行放行。实际执行入口尚未实现，本次没有签发授权、创建资源或启动 Broker。licenseReviewComplete、imageSecurityVerified、riskAccepted、extensionCompatibilityVerified、runtimeIsolationVerified、startupAdmitted、brokerStarted 全部保持 false；生产发布、再分发、真实设备和写入禁止。PR 仅提交文档评审记录，不修改任何可执行代码或依赖。
+
+## 2026-12-08 · A9-14b3 固定会话离线观察契约候选
+
+入口：[Sparkplug 离线会话契约](../scripts/sparkplug-lab-session.mjs)。
+
+PR #295 经维护者授权 Squash 合入 main `092fffba1fcc76f302b09b63dfa7c73e69e03121`，最终验收 `f164813a9f4812dc11e575b48f6139f071832639` 仅调整风险统计表格排版，Git Tree `bfb5b256d1e0f953bbad86716cc256d889500f8c` 一致；Windows Vite+ 812 格式/624 受检零警告错误、113 份 Markdown、Git 差异检查通过。合并不构成风险接受或启动许可。
+
+A9-14b3 首批新增纯离线固定会话与观察契约：绑定原候选 Image ID、平台 Manifest、已收到的实际风险报告 SHA-256，固定随机会话标识格式、三个角色名称和资源标签、五个主题及 12 项越权观察用例。六阶段记录必须依次为准备、认证、ACL、正常断开、异常断开、回收；校验同一会话、递增累计时刻（120 秒仅为候选预算）、精确资源 ID、内部网络/零发布端口/零卷、正反向认证原因码、五项 SUBACK、固定出生/增量/Will 观察、独立客户端身份、唯一 BAD/null 与旧正常值零交付、逆序容器与同一网络回收。拒绝错代次、顺序、重复 ID、非法身份、额外字段、错误原因码、权限对照缺失、Will 或残留不一致。固定阶段脱敏，不回显外部证据原文。新增 `test:sparkplug:interop` 并接入 ready 与共享配置断言，不设真实运行 CLI。
+
+本模块只验证测试夹具的归一化观察结构及约束，不装配真实 Docker 执行端口，不接收外部报告作为授权，不证明任何字段的现场真实性、实际资源所有权、完整容器隔离、认证 provider 或 Broker 原始 ACK、真实 Will、QoS 0 拒绝原因、观察窗口或 SP-B01～08 已通过。120 秒只是累计证据上限，不是操作超时或真实取消保证。实际 Edge 仍仅回环地址、Gateway 仅 broker-local，客户端固定 Docker 镜像/profile、真实包采集、过期死亡/断线/缺失扩展夹具、按实际台账回收及独立授权仍待实现。成功结果明确保留 startupAdmitted、brokerStarted、runtimeIsolationVerified、protocolInteropVerified=false；风险、许可、生产和设备写入门禁不改变，不创建资源、不启动 Broker、不重建或重扫镜像。固定身份和主题来自当前仓库与已评审报告，未修改既有接口或依赖。
