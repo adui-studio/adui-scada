@@ -20,25 +20,33 @@ function fail() {
 }
 
 function matches(bytes, size, digest) {
-  return Buffer.isBuffer(bytes) &&
+  return (
+    Buffer.isBuffer(bytes) &&
     bytes.length === size &&
-    createHash("sha256").update(bytes).digest("hex") === digest;
+    createHash("sha256").update(bytes).digest("hex") === digest
+  );
 }
 
 /** 只接受仓库审核源码与固定编译产物；不接受外部 Java 字节码。 */
 export function verifySparkplugJvmArtifact(source, compressed) {
-  if (!matches(source, SOURCE_SIZE, SOURCE_SHA) ||
-      !matches(compressed, COMPRESSED_SIZE, COMPRESSED_SHA)) fail();
+  if (
+    !matches(source, SOURCE_SIZE, SOURCE_SHA) ||
+    !matches(compressed, COMPRESSED_SIZE, COMPRESSED_SHA)
+  )
+    fail();
   let bytes;
   try {
     bytes = gunzipSync(compressed, { maxOutputLength: CLASS_SIZE });
   } catch {
     fail();
   }
-  if (!matches(bytes, CLASS_SIZE, CLASS_SHA) ||
-      bytes.readUInt32BE(0) !== 0xcafebabe ||
-      bytes.readUInt16BE(4) !== 0 ||
-      bytes.readUInt16BE(6) !== 55) fail();
+  if (
+    !matches(bytes, CLASS_SIZE, CLASS_SHA) ||
+    bytes.readUInt32BE(0) !== 0xcafebabe ||
+    bytes.readUInt16BE(4) !== 0 ||
+    bytes.readUInt16BE(6) !== 55
+  )
+    fail();
   return bytes;
 }
 
@@ -83,9 +91,11 @@ export function sparkplugJvmFragment() {
   return [
     "umask 077",
     "unset JAVA_TOOL_OPTIONS JDK_JAVA_OPTIONS _JAVA_OPTIONS CLASSPATH",
-    '[ -x /opt/java/openjdk/bin/java ]',
+    "[ -x /opt/java/openjdk/bin/java ]",
     "printf '%s' '" + encoded + "' | /usr/bin/base64 -d > /tmp/AduiRbacProbe.class",
-    "printf '%s  %s\\n' '" + CLASS_SHA + "' /tmp/AduiRbacProbe.class | /usr/bin/sha256sum --check --status",
+    "printf '%s  %s\\n' '" +
+      CLASS_SHA +
+      "' /tmp/AduiRbacProbe.class | /usr/bin/sha256sum --check --status",
     "printf '%s\\n' '<configuration><root level=\"OFF\"/></configuration>' > /tmp/adui-logback.xml",
     "proof=$(" + java + ")",
     '[ "$proof" = "' + SPARKPLUG_JVM_MARKER + '" ]',

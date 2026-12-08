@@ -159,7 +159,10 @@ function argumentsFor(plan, profile) {
     "--init",
     "--no-healthcheck",
     "--log-driver=none",
-    ...Object.entries(profile.tmpfs).flatMap(([path, options]) => ["--tmpfs", path + ":" + options]),
+    ...Object.entries(profile.tmpfs).flatMap(([path, options]) => [
+      "--tmpfs",
+      path + ":" + options,
+    ]),
     "--mount",
     sparkplugCredentialMountArgument(plan.source),
     plan.imageId,
@@ -400,7 +403,9 @@ function runProbe(run, image, createLease, session, profile) {
     );
     stage = "同一凭据内容比对";
     lease.assertCredentialDigest(
-      profile.scope === JVM_SCOPE ? parseSparkplugJvmEvidence(output) : parseSparkplugReadDigest(output),
+      profile.scope === JVM_SCOPE
+        ? parseSparkplugJvmEvidence(output)
+        : parseSparkplugReadDigest(output),
     );
   } catch {
     failure = stage;

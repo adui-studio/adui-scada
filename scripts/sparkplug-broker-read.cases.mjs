@@ -517,7 +517,9 @@ void test("Sparkplug JVM 固定源码与编译产物完整性校验拒绝任何�
     "1b57b314e38043f257b9affb494c5984c831c81a295ced514a7f79ad87ff0734",
   );
   const source = readFileSync(new URL("./sparkplug-jvm/AduiRbacProbe.java", import.meta.url));
-  const compressed = readFileSync(new URL("./sparkplug-jvm/AduiRbacProbe.class.gz", import.meta.url));
+  const compressed = readFileSync(
+    new URL("./sparkplug-jvm/AduiRbacProbe.class.gz", import.meta.url),
+  );
   assert.deepEqual(verifySparkplugJvmArtifact(source, compressed), bytes);
   const changed = Buffer.from(compressed);
   changed[0] ^= 1;
@@ -560,12 +562,24 @@ void test("Sparkplug JVM 隔离核验拒绝模式交叉及临时目录或资源�
   assert.throws(() => verifySparkplugReadIsolation(PLAN, model(true), CONTAINER));
   assert.throws(() => verifySparkplugJvmIsolation(JVM_PLAN, model(), CONTAINER));
   for (const mutate of [
-    (value) => { value.HostConfig.Tmpfs = {}; },
-    (value) => { value.HostConfig.Tmpfs["/opt/hivemq"] = "rw"; },
-    (value) => { value.HostConfig.Memory = 536870912; },
-    (value) => { value.Config.Cmd = ["-c", "其他程序"]; },
-    (value) => { value.HostConfig.NetworkMode = "bridge"; },
-    (value) => { value.Mounts[0].RW = true; },
+    (value) => {
+      value.HostConfig.Tmpfs = {};
+    },
+    (value) => {
+      value.HostConfig.Tmpfs["/opt/hivemq"] = "rw";
+    },
+    (value) => {
+      value.HostConfig.Memory = 536870912;
+    },
+    (value) => {
+      value.Config.Cmd = ["-c", "其他程序"];
+    },
+    (value) => {
+      value.HostConfig.NetworkMode = "bridge";
+    },
+    (value) => {
+      value.Mounts[0].RW = true;
+    },
   ]) {
     const value = model(true);
     mutate(value);
@@ -621,8 +635,16 @@ void test("Sparkplug JVM 缺少标记或创建态隔离失败及超时均拒绝�
     { output: OUTPUT },
     { startFailed: true },
     { createLost: true },
-    { afterCreate(value) { value.HostConfig.Tmpfs = {}; } },
-    { afterExit(value) { value.HostConfig.ReadonlyRootfs = false; } },
+    {
+      afterCreate(value) {
+        value.HostConfig.Tmpfs = {};
+      },
+    },
+    {
+      afterExit(value) {
+        value.HostConfig.ReadonlyRootfs = false;
+      },
+    },
   ]) {
     const f = fixture({ ...options, jvm: true });
     assert.throws(f.execute, /验收未通过/u);
@@ -637,7 +659,10 @@ void test("Sparkplug JVM 真实入口仅允许 Windows 唯一确认参数并安�
   assert.throws(() => assertSparkplugJvmConfirmation([confirmation], "linux"));
   const entry = fileURLToPath(new URL("./sparkplug-broker-jvm.mjs", import.meta.url));
   for (const args of [[], [confirmation, "其他"]]) {
-    const child = spawnSync(process.execPath, [entry, ...args], { encoding: "utf8", timeout: 10000 });
+    const child = spawnSync(process.execPath, [entry, ...args], {
+      encoding: "utf8",
+      timeout: 10000,
+    });
     assert.ifError(child.error);
     assert.equal(child.status, 1);
     assert.equal(child.stdout, "");
