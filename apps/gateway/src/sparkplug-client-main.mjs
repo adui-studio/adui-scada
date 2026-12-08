@@ -17,7 +17,7 @@ await runSparkplugClientMain("gateway", {
     );
     return {
       driver: createSparkplugMqttReceiveDriver(observation.transport),
-      assertObserved: observation.assertObserved,
+      assertObserved: () => observation.assertObserved(),
     };
   },
 });

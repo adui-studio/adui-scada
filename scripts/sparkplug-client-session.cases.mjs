@@ -204,7 +204,7 @@ void test("Sparkplug Gateway 错误样本、取消或关闭失败均不输出完
       }
       return false;
     });
-    const create = f.ports.createGateway;
+    const create = f.ports.createGateway.bind(f.ports);
     f.ports.createGateway = async () => {
       const result = await create();
       if (failAt === "read") result.driver.read = async () => [{ value: 21 }];
