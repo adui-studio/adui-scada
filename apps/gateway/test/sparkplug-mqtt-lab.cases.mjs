@@ -328,16 +328,20 @@ void test("Sparkplug B Docker 订阅保持固定五主题且拒绝部分授权�
         { cmd: "suback", granted: [1, 1, 1, 1, denied ? 128 : 1] },
       );
     };
-    const transport = createSparkplugMqttLabSubscription("broker-docker", password, (url, options) => {
-      assert.equal(url, "mqtt://sparkplug-broker:1883");
-      assert.equal(options.username, "lab-sparkplug-gateway");
-      assert.ok(options.password === password);
-      assert.equal(options.protocolVersion, 5);
-      assert.equal(options.clean, true);
-      assert.equal(options.reconnectPeriod, 0);
-      assert.equal(options.socksProxy, "");
-      return client;
-    });
+    const transport = createSparkplugMqttLabSubscription(
+      "broker-docker",
+      password,
+      (url, options) => {
+        assert.equal(url, "mqtt://sparkplug-broker:1883");
+        assert.equal(options.username, "lab-sparkplug-gateway");
+        assert.ok(options.password === password);
+        assert.equal(options.protocolVersion, 5);
+        assert.equal(options.clean, true);
+        assert.equal(options.reconnectPeriod, 0);
+        assert.equal(options.socksProxy, "");
+        return client;
+      },
+    );
     try {
       transport.start({
         ready() {
@@ -360,9 +364,15 @@ void test("Sparkplug B Docker 订阅保持固定五主题且拒绝部分授权�
   }
   const never = () => assert.fail("非法配置不得创建 SDK 客户端");
   for (const profile of ["mqtt://sparkplug-broker:1883", "mqtt://127.0.0.1:18884", null]) {
-    assert.throws(() => createSparkplugMqttLabSubscription(profile, password, never), /profile 无效/u);
+    assert.throws(
+      () => createSparkplugMqttLabSubscription(profile, password, never),
+      /profile 无效/u,
+    );
   }
-  assert.throws(() => createSparkplugMqttLabSubscription("broker-docker", undefined, never), /凭据格式无效/u);
+  assert.throws(
+    () => createSparkplugMqttLabSubscription("broker-docker", undefined, never),
+    /凭据格式无效/u,
+  );
 });
 
 /** 固定 MQTT 5 报文测试对端，只验证实际 SDK 线上契约，不充当通用 Broker。 */

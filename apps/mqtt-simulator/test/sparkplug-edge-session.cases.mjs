@@ -266,7 +266,12 @@ void test("Sparkplug Docker 发布端只接受固定内部 profile 且保持全�
   const f = fixture();
   const s = signal();
   const result = await runSparkplugEdgeSession(
-    password, "will", s, f.observe, f.create, "broker-docker",
+    password,
+    "will",
+    s,
+    f.observe,
+    f.create,
+    "broker-docker",
   );
   assert.equal(f.calls.connections[0].url, docker.url);
   assert.equal(result.published, 3);
@@ -274,7 +279,13 @@ void test("Sparkplug Docker 发布端只接受固定内部 profile 且保持全�
   assert.deepEqual(f.calls.closes, [true]);
   assertClean(f, s);
   const never = () => assert.fail("非法 profile 不得创建客户端");
-  for (const profile of ["docker", "local", "mqtt://sparkplug-broker:1883", null, { host: "sparkplug-broker" }]) {
+  for (const profile of [
+    "docker",
+    "local",
+    "mqtt://sparkplug-broker:1883",
+    null,
+    { host: "sparkplug-broker" },
+  ]) {
     await assert.rejects(
       runSparkplugEdgeSession(password, "will", signal(), async () => undefined, never, profile),
       /profile 无效/u,

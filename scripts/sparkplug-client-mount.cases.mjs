@@ -20,22 +20,38 @@ function target(role) {
 function model(role) {
   return {
     HostConfig: {
-      Mounts: [{
+      Mounts: [
+        {
+          Type: "bind",
+          Source: paths[role],
+          Target: target(role),
+          ReadOnly: true,
+          BindOptions: { Propagation: "rprivate", CreateMountpoint: false },
+        },
+      ],
+    },
+    Mounts: [
+      {
         Type: "bind",
         Source: paths[role],
-        Target: target(role),
-        ReadOnly: true,
-        BindOptions: { Propagation: "rprivate", CreateMountpoint: false },
-      }],
-    },
-    Mounts: [{ Type: "bind", Source: paths[role], Destination: target(role), RW: false, Propagation: "rprivate" }],
+        Destination: target(role),
+        RW: false,
+        Propagation: "rprivate",
+      },
+    ],
   };
 }
 
 void test("Sparkplug 客户端只构造各自固定口令绑定且 Broker 仍拒绝明文角色文件", () => {
   for (const role of ["edge", "gateway"]) {
-    assert.equal(sparkplugClientCredentialMountArgument(role, paths),
-      "type=bind,src=" + paths[role] + ",dst=" + target(role) + ",readonly,bind-propagation=rprivate");
+    assert.equal(
+      sparkplugClientCredentialMountArgument(role, paths),
+      "type=bind,src=" +
+        paths[role] +
+        ",dst=" +
+        target(role) +
+        ",readonly,bind-propagation=rprivate",
+    );
     assert.throws(() => sparkplugCredentialMountArgument(paths[role]), /凭据来源路径无效/u);
   }
   for (const role of ["broker", "__proto__", "", null]) {
@@ -56,7 +72,13 @@ void test("Sparkplug 客户端拒绝跨租约、角色交换、路径注入与�
   for (const variant of variants)
     assert.throws(() => sparkplugClientCredentialMountArgument("edge", variant), /凭据|租约/u);
   let read = false;
-  const getter = { ...paths, get edge() { read = true; return paths.edge; } };
+  const getter = {
+    ...paths,
+    get edge() {
+      read = true;
+      return paths.edge;
+    },
+  };
   assert.throws(() => sparkplugClientCredentialMountArgument("edge", getter), /凭据来源路径无效/u);
   assert.equal(read, false);
 });
@@ -64,7 +86,12 @@ void test("Sparkplug 客户端拒绝跨租约、角色交换、路径注入与�
 void test("Sparkplug 客户端双层挂载核验兼容已知 Docker Desktop 路径表示", () => {
   for (const role of ["edge", "gateway"]) {
     const tail = paths[role].slice(3);
-    for (const source of [paths[role], "c:/" + tail, "/run/desktop/mnt/host/c/" + tail, "/host_mnt/c/" + tail]) {
+    for (const source of [
+      paths[role],
+      "c:/" + tail,
+      "/run/desktop/mnt/host/c/" + tail,
+      "/host_mnt/c/" + tail,
+    ]) {
       const value = model(role);
       value.HostConfig.Mounts[0].Source = source;
       value.Mounts[0].Source = source;
@@ -77,30 +104,61 @@ void test("Sparkplug 客户端双层挂载核验兼容已知 Docker Desktop 路�
 
 void test("Sparkplug 客户端请求层拒绝角色漂移、可写和自动创建", () => {
   const changes = [
-    (value) => { value.HostConfig.Mounts[0].Source = paths.gateway; },
-    (value) => { value.HostConfig.Mounts[0].Target = target("gateway"); },
-    (value) => { value.HostConfig.Mounts[0].ReadOnly = false; },
-    (value) => { value.HostConfig.Mounts[0].BindOptions.CreateMountpoint = true; },
-    (value) => { value.HostConfig.Mounts[0].BindOptions.Propagation = "rshared"; },
-    (value) => { value.HostConfig.Mounts.push(value.HostConfig.Mounts[0]); },
+    (value) => {
+      value.HostConfig.Mounts[0].Source = paths.gateway;
+    },
+    (value) => {
+      value.HostConfig.Mounts[0].Target = target("gateway");
+    },
+    (value) => {
+      value.HostConfig.Mounts[0].ReadOnly = false;
+    },
+    (value) => {
+      value.HostConfig.Mounts[0].BindOptions.CreateMountpoint = true;
+    },
+    (value) => {
+      value.HostConfig.Mounts[0].BindOptions.Propagation = "rshared";
+    },
+    (value) => {
+      value.HostConfig.Mounts.push(value.HostConfig.Mounts[0]);
+    },
   ];
   for (const change of changes) {
     const value = model("edge");
     change(value);
-    assert.throws(() => verifySparkplugClientCredentialMount(value, "edge", paths), /HostConfig.Mounts/u);
+    assert.throws(
+      () => verifySparkplugClientCredentialMount(value, "edge", paths),
+      /HostConfig.Mounts/u,
+    );
   }
 });
 
 void test("Sparkplug 客户端实际挂载拒绝其他角色、XML、额外目录、重复及写入", () => {
   const changes = [
-    (value) => { value.Mounts[0].Source = paths.edge; },
-    (value) => { value.Mounts[0].Source = paths.credentials; },
-    (value) => { value.Mounts[0].RW = true; },
-    (value) => { value.Mounts[0].Propagation = "shared"; },
-    (value) => { value.Mounts.push(value.Mounts[0]); },
-    (value) => { value.Mounts.push({ Type: "tmpfs", Destination: "/run/secrets" }); },
-    (value) => { value.Mounts.push({ Type: "bind", Destination: "/var/run/docker.sock" }); },
-    (value) => { value.Mounts.length = 0; },
+    (value) => {
+      value.Mounts[0].Source = paths.edge;
+    },
+    (value) => {
+      value.Mounts[0].Source = paths.credentials;
+    },
+    (value) => {
+      value.Mounts[0].RW = true;
+    },
+    (value) => {
+      value.Mounts[0].Propagation = "shared";
+    },
+    (value) => {
+      value.Mounts.push(value.Mounts[0]);
+    },
+    (value) => {
+      value.Mounts.push({ Type: "tmpfs", Destination: "/run/secrets" });
+    },
+    (value) => {
+      value.Mounts.push({ Type: "bind", Destination: "/var/run/docker.sock" });
+    },
+    (value) => {
+      value.Mounts.length = 0;
+    },
   ];
   for (const change of changes) {
     const value = model("gateway");

@@ -63,11 +63,24 @@ export function sparkplugCredentialMountArgument(value) {
 /** 只允许两个固定客户端角色，且三份文件必须属于同一租约目录。 */
 function clientMount(role, paths) {
   if (role !== "edge" && role !== "gateway") fail("客户端角色无效");
-  if (!paths || typeof paths !== "object" || Array.isArray(paths) || Reflect.ownKeys(paths).length !== 3)
+  if (
+    !paths ||
+    typeof paths !== "object" ||
+    Array.isArray(paths) ||
+    Reflect.ownKeys(paths).length !== 3
+  )
     fail("客户端凭据租约结构无效");
-  const xml = sparkplugCredentialSource(Object.getOwnPropertyDescriptor(paths, "credentials")?.value);
-  const edge = credentialSource(Object.getOwnPropertyDescriptor(paths, "edge")?.value, CLIENT_FILES.edge);
-  const gateway = credentialSource(Object.getOwnPropertyDescriptor(paths, "gateway")?.value, CLIENT_FILES.gateway);
+  const xml = sparkplugCredentialSource(
+    Object.getOwnPropertyDescriptor(paths, "credentials")?.value,
+  );
+  const edge = credentialSource(
+    Object.getOwnPropertyDescriptor(paths, "edge")?.value,
+    CLIENT_FILES.edge,
+  );
+  const gateway = credentialSource(
+    Object.getOwnPropertyDescriptor(paths, "gateway")?.value,
+    CLIENT_FILES.gateway,
+  );
   const directory = (source) => source.slice(0, source.lastIndexOf("/"));
   if (directory(edge) !== directory(xml) || directory(gateway) !== directory(xml))
     fail("客户端凭据租约目录不一致");
@@ -125,7 +138,12 @@ function verifySingleMount(container, source, target, tmpfsTargets) {
 
 /** Broker 原有 XML 挂载核验契约不变。 */
 export function verifySparkplugCredentialMount(container, value, tmpfsTargets) {
-  verifySingleMount(container, sparkplugCredentialSource(value), SPARKPLUG_CREDENTIAL_TARGET, tmpfsTargets);
+  verifySingleMount(
+    container,
+    sparkplugCredentialSource(value),
+    SPARKPLUG_CREDENTIAL_TARGET,
+    tmpfsTargets,
+  );
 }
 
 /** 客户端只允许本角色口令与候选 /tmp 空间；实际 tmpfs 权限由运行隔离门禁另行核验。 */

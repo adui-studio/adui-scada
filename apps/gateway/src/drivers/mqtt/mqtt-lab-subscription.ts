@@ -32,7 +32,8 @@ export function createSparkplugMqttLabSubscription(
   if (profile !== "broker-local" && profile !== "broker-docker") {
     throw new TypeError("Sparkplug B 实验订阅 profile 无效");
   }
-  const url = profile === "broker-local" ? "mqtt://127.0.0.1:18884" : "mqtt://sparkplug-broker:1883";
+  const url =
+    profile === "broker-local" ? "mqtt://127.0.0.1:18884" : "mqtt://sparkplug-broker:1883";
   return createFixedSubscription(
     url,
     "lab-sparkplug-gateway",
