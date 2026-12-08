@@ -1,7 +1,7 @@
 # Sparkplug 独立 Broker 运行准入评审
 
 - 日期：2026-12-08
-- 状态：待审议；实际 Broker 启动拒绝
+- 状态：实际风险与许可材料评审已登记；实际 Broker 启动拒绝
 - 关联：[ADR-0081](adr/0081-sparkplug-independent-broker-lab.md)、[镜像风险登记](SPARKPLUG_LAB_IMAGE_RISK_REVIEW.md)、[验收](VALIDATION.md)
 - 范围：A9-14b2 最终准入设计与 A9-14b3 首次受控互操作的边界；不是生产发布或设备写入许可。
 
@@ -107,3 +107,84 @@ PR #294 维护者在 `40e78342` 完成风险专项 10/10、共享配置、中文
 ## 2026-12-08 · A9-14b2 Scout 空镜像引用阻塞与固定本地名称候选
 
 PR #294 在 `00f02b21` 的维护者 Windows 风险专项 13/13、共享 Docker Runner 16/16、Vite+ 812/624 零警告错误、113 份文档和其他增量门禁通过，工作区干净。实际 Scout v1.28.0 缓存索引 244 个全部包后报 `could not parse reference: `，退出 1；未取得实际 Maven 风险证据。原构建没有 `--tag`，E-244 候选使用固定摘要命名的专用本地别名，查询缺失才创建、已有只复用同身份，扫描前后核验，不自动覆盖或删除、不自动重试。新的 Windows 唯一确认参数为 `--confirm-sparkplug-java-risk-review-with-local-alias`；旧参数拒绝。显式执行仅可能增加一个持久本地标签，即使失败也保留；仅本次进程及其子进程请求 `DOCKER_SCOUT_NO_CACHE=true`，不清理全局缓存。要求独占本机 Docker，不与 retag 或清理并发。保留固定目标及平台身份、Maven 限定、300 秒和原安全门禁；不拉取、构建、导出、启动镜像或容器，不重复基础 JRE CVE 扫描。协作独立 Node 探针 6/6；正式风险 16 项、共享 Runner 16 项、Vite+、真实 Scout 待复验。根因解释及新方案兼容性尚未实机闭环。详见 [验收](VALIDATION.md)。
+
+## 2026-12-08 · A9-14b2 固定组合镜像实际风险与许可处置评审
+
+状态：取证能力已验收合并，当前候选仍拒绝启动；建议保留固定镜像供非生产后续评审，不为漏洞数量清零而盲目重建。以下结论不是维护者风险接受、法律合规意见或单次启动授权。
+
+### 1. 实际报告与身份
+
+PR #294 已按维护者授权 Squash 合入 main `473ba7d04ed0f62ba95fd623efc93eb3f1d9b747`，Git Tree `5cad9f89bfc6204642b3fe7c5acffd43c09ef86d` 与最终验收提交 `6f0ef54fd02f4c08eed98c9c1d2c6f0397397769` 一致。真实 Scout 创建和复用固定本地别名均返回退出 2，E-243/E-244 实机取证阻塞关闭；别名和缓存方案同时改变，未隔离证明唯一内部根因。
+
+维护者提供第二次实际 JSON 报告（75,463 字节，原文件 SHA-256 `afec01304ef7609c9e5bd4c2e843e0bc85670ace94f6b92392f4332337ee327a`）。只登记摘要和评审数据，不将原报告、完整扫描输出、许可原文副本或本机路径提交仓库。报告与本节固定候选 Image ID、平台 Manifest、linux/amd64 一致；Docker Scout v1.28.0（cfd5fa8a65edd1216b4a46e6797f1831dc40ae73），扫描开始 2026-12-08T07:20:43.307Z，结束 2026-12-08T07:21:27.778Z，耗时 44.471 秒，scope=maven，退出 2，状态 SPARKPLUG_JAVA_SCAN_FINDINGS，复用并保留固定本地别名。
+
+协作环境 Python 实际读取 JSON 并重新计算 scannerOutput UTF-8 字节 SHA-256（22,857 字节，`c40466b115c5baa11c0ea6f88daa666eab70cd3787a40780b5fe51c652617005`）及五份许可原文长度和 SHA-256，全部与报告一致，五份记录和官方 BOM 声明摘要同时匹配仓库固定库存。原官方 BOM SHA-256 为 `5adf6aa9fd579755abfbcbc83d74ac46172d7ec64d8ffd3c54b884000b18658e`；Scout BOM 为 708,203 字节，SHA-256 `81fd584a4a9cfe7448d5e413acfa84cbaa05640ef4c8c892006363db7acb6632`。本报告不含两个完整原始 BOM，不能独立重新计算其摘要；上述完整报告文件摘要和内部原文摘要核验也不是签名或远程实机身份认证。
+
+### 2. 实际 Maven 漏洞及适用边界
+
+解析原文逐组件及公告编号，与扫描器总计一致：37 项（36 CVE 编号、1 GHSA 编号，37 个不同的报告公告编号），7 个受影响组件。此处为扫描报告统计，不宣称已完成跨公告别名去重或逐项运行可达性证明。基础 JRE 历史 260 项（0C/4H/213M/43L）继续独立登记，不重复扫描，不与 Maven 37 项直接相加当作当前完整镜像唯一漏洞数量。
+
+| 组件 | 实际版本 | 严重 | 高危 | 中危 | 低危 | 原报告最高修复版本 |
+| --- | --- | ---: | ---: | ---: | ---: | --- |
+| io.netty:netty-handler | 4.1.134.Final | 1 | 3 | 1 | 0 | 4.1.137.Final |
+| com.fasterxml.jackson.core:jackson-databind | 2.21.3 | 0 | 5 | 11 | 0 | 2.21.7 |
+| io.netty:netty-codec-http | 4.1.134.Final | 0 | 3 | 6 | 0 | 4.1.137.Final |
+| com.fasterxml.jackson.core:jackson-core | 2.21.3 | 0 | 3 | 0 | 0 | 2.21.7 |
+| io.netty:netty-codec | 4.1.134.Final | 0 | 1 | 0 | 0 | 4.1.136.Final |
+| com.google.guava:guava | 33.6.0-jre | 0 | 1 | 0 | 0 | 33.7.2 |
+| ch.qos.logback:logback-core | 1.5.32 | 0 | 0 | 0 | 2 | 1.5.35 |
+| 合计 | | 1 | 16 | 18 | 2 | |
+
+报告编号保留如下，便于风险处置追踪，不复刻扫描器原始输出：
+
+- netty-handler：CVE-2026-75595、CVE-2026-44249、CVE-2026-50010、CVE-2026-45416、CVE-2026-75596。
+- jackson-databind：CVE-2026-54513、CVE-2026-54512、CVE-2026-91777、CVE-2026-91776、CVE-2026-68497、GHSA-mhm7-754m-9p8w、CVE-2026-59889、CVE-2026-59888、CVE-2026-54518、CVE-2026-83557、CVE-2026-77310、CVE-2026-54517、CVE-2026-54516、CVE-2026-54515、CVE-2026-54514、CVE-2026-19032。
+- netty-codec-http：CVE-2026-56745、CVE-2026-55833、CVE-2026-55831、CVE-2026-59899、CVE-2026-59903、CVE-2026-56746、CVE-2026-59898、CVE-2026-59921、CVE-2026-50020。
+- jackson-core：CVE-2026-68494、CVE-2026-89425、CVE-2026-89407。
+- netty-codec：CVE-2026-59901。
+- guava：CVE-2026-102554。
+- logback-core：CVE-2026-10532、CVE-2026-9828。
+
+2026-12-08 补查重点上游公开公告：
+
+- [Netty CVE-2026-75595](https://github.com/advisories/GHSA-c4c3-7fpv-j4q5) 为特定 TLS/SNI 路由依赖默认上下文差异的认证绕过风险，CVSS 9.1，4.1.137.Final 为该公告修复版本；[2026-12-02 后续公告](https://github.com/netty/netty/security/advisories/GHSA-jp47-57pp-4qpp) 表明相关修复并不完整，列出 4.1.139.Final 为修复版本。[Netty 发布记录](https://github.com/netty/netty/releases) 还列出 4.1.140.Final 及其他安全修复。后续公告单列，不修改原报告 37 项计数，不把任何单一版本认定为完全安全。
+- [Jackson databind CVE-2026-91777](https://github.com/advisories/GHSA-cxp5-3px4-pw24) 和 [Jackson core CVE-2026-89425](https://github.com/advisories/GHSA-7hhh-6rmp-j9qf) 分别涉及特定反序列化处理及输入解析资源消耗，确认 2.21.7 为对应 2.21.x 修复版本。
+- [Guava CVE-2026-102554](https://github.com/advisories/GHSA-xxph-c9ww-hj94) 涉及 Java 原生反序列化的资源分配，公告列出 33.7.2；[Logback CVE-2026-10532](https://github.com/advisories/GHSA-jhq6-gfmj-v8fx) 的公告修复版本为 1.5.34，与报告的 1.5.35 不同，原报告值保留，后续按精确发行物和公告重新核实。以上是重点抽核，不冒称全部 37 项已逐条独立核验。
+- [HiveMQ CE 发行记录](https://github.com/hivemq/hivemq-community-edition/releases) 本次公开页面仍显示 2026.5 为 Latest；不能据此假定存在已修复且兼容的官方二进制替代，不能直接手工覆盖 fat JAR 内 Netty 或其他依赖。若必须修复或更换候选，另行核实可信上游发行、依赖全套一致性及重新生成的固定身份和增量证据。
+
+固定仓库 [Broker 配置](../deploy/docker/sparkplug-broker-config.xml) 仅声明 TCP 1883（0.0.0.0 绑定，须由 Docker 隔离约束），未声明 TLS、HTTP 或 WebSocket 监听；固定 MQTT 包上限 4096、连接上限 8、队列 16、QoS 1、保留消息/通配订阅/共享订阅/主题别名关闭，in-memory 持久化。此为静态配置证据；TLS/SNI 严重漏洞的特定监听前提在当前声明中未出现，HTTP codec 风险可能不走直接入口，不能因此认定整个 Netty、Jackson、Guava、Logback 或底层 JVM 风险不可达。尤其通用 codec、输入反序列化、异常资源消耗和实际扩展的调用路径、默认监听回退与宿主边界尚未证明。Docker internal 网络不是本机管理员/恶意同宿主进程的强安全隔离。
+
+### 3. SBOM 覆盖差异
+
+按报告非 POM group/name/version 集合重建官方侧（Scout 减额外项加缺项），三组集合核对一致：官方 56、Scout 48、共同 38、官方缺项 18、额外识别 10、并集 66。38/56=67.86% 仅为精确坐标匹配比例，不是实际类、JAR 字节、传递依赖或 CVE 检测覆盖率。官方另有两个顶层 POM 记录，总顶层 58。
+
+官方缺项 18：
+
+- aopalliance:aopalliance 1.0；com.google.inject:guice 5.1.0；com.hivemq:hivemq-extension-sdk 4.52.0；io.github.microutils:kotlin-logging 1.4.1；javax.inject:javax.inject 1。
+- net.java.dev.jna 的 jna、jna-platform 5.18.1；org.bouncycastle 的 bcpkix-jdk18on、bcprov-jdk18on、bcutil-jdk18on 1.84。
+- org.jctools:jctools-core 4.0.6；org.jetbrains.kotlin:kotlin-stdlib 2.3.21；org.jetbrains.xodus 的 xodus-compress、xodus-environment、xodus-openAPI、xodus-utils 1.2.3；org.jspecify:jspecify 1.0.0；org.rocksdb:rocksdbjni 8.3.3。
+
+Scout 额外识别 10：
+
+- com.google.errorprone:error_prone_annotations 2.50.0；com.hivemq.HiveMQServer:hivemq 2026.5；com.hivemq.extensions.rbac.file.generator.PasswordGenerator:hivemq-file-rbac-extension 4.6.20；jrt-fs:jrt-fs 21.0.11。
+- org.apache.commons:commons-lang3 3.22.0、commons-text 1.15.0；org.glassfish.jaxb 的 jaxb-core、jaxb-runtime、txw2 4.0.9；org.jctools:jctools-core 4.0.5。
+
+JCTools 4.0.5 与官方 4.0.6 为不同坐标；Commons Lang 3.20.0/3.22.0 和 JAXB 4.0.8/4.0.9 为 Scout 同时识别的不同版本。不能以额外项抵销缺项，也不能直接宣称缺项未安装、已修复或无漏洞。下一步优先复用固定 Broker/RBAC JAR 与原许可证据，限定离线检查组件归属、重复版本、shading 元数据和必要上游漏洞公告，不为同一固定报告重扫基础 JRE。完整 SBOM、安全结论仍未完成。
+
+### 4. 实际许可材料评审
+
+五份原文共 37,780 字节，逐份 UTF-8 长度、SHA-256 与报告及固定库存一致。LEGAL/NOTICE（145/144 字节）均引向第三方 licenses 文件；licenses 与 licenses.html（10,928/15,206 字节）按模块、版本、许可 ID、URL 四字段逐行比较，57 行完全一致。声明分布：Apache-2.0 37、BSD-3-Clause 9、MIT 7、EPL-2.0 2、CDDL-1.1 1、Public Domain 1。扩展 LICENSE（11,357 字节）为 Apache-2.0 完整文本；[HiveMQ File RBAC 官方页](https://www.hivemq.com/products/extensions/file-rbac-extension/) 亦声明 4.6.20 Apache-2.0。HiveMQ CE [上游项目](https://github.com/hivemq/hivemq-community-edition) 为 Apache-2.0，不能据此概括全部组合制品。
+
+实际许可证清单与官方非 POM 坐标精确比较：44/56 有对应行；缺 12 项，其中 hivemq-extension-sdk 4.52.0 无精确行、8 个 Netty 模块清单为 4.1.133.Final 而 BOM 为 4.1.134.Final、3 个 Metrics 模块清单为 4.2.38 而 BOM 为 4.2.39。另有两个 POM 清单行和上述 11 个旧版本行不属于官方非 POM 集合。Scout 48 项中 27 项在清单有精确行、21 项无精确行，包括 10 个额外识别坐标及 11 个 Netty/Metrics 版本差异。清单仍包含两个 POM 记录，不能当作运行时 JAR。
+
+Apache-2.0 第 4 节要求再分发时保留许可证、适用声明及 NOTICE，修改文件标明修改；MIT/BSD 适用版权及许可/免责声明保留。对 [EPL-2.0](https://opensource.org/license/EPL-2.0) 与 [CDDL-1.1](https://opensource.org/license/CDDL-1.1) 覆盖的组件，发行可执行物时须核对相应源码可获得性、声明和许可条款。原材料写明可向 HiveMQ 法务申请第三方库源码，但未验证实际可获取精确版本、完整源码和所需权利。此前 SBOM 多许可及 javax.annotation 上游补证继续按原记录保留：不把此次单列清单当作已选择全部多许可分支，不把 Bouncy Castle 名称自动等同全部制品文本，不以 Public Domain 名称代替具体版权核对。JRE 自身、扩展传递组件及 fat JAR 内版权/NOTICE 尚无完整发行义务证据。
+
+本机原样使用且不向第三方分发与发布发行物的义务分离；建议保留固定二进制及全部现有声明，禁止打包、推送、发布镜像或将第三方载荷加入产品发行物。完整许可义务及再分发不予放行；此处仅技术评审，不是法律意见。
+
+### 5. 风险处置与下一阶段门禁
+
+维护者此前要求非生产漏洞无需为清零修复，遵循其条件性延期边界。保留现有候选、固定摘要、材料和原风险记录，不主动升级、替换、重新构建、重扫或发布。当前严重漏洞不是“已经证明不可利用”，18 个官方坐标也未补齐；仅凭本报告不能证明风险不跨宿主、实际扩展调用和生产边界，故尚不能接受该固定镜像运行风险。禁止默认允许或用本记录代替批准。
+
+下一批优先将风险约束与 A9-14b3 的固定会话装配、真实认证/ACL/Will 测试候选集中设计实现：仅本机独占 internal 网络、固定三个实验角色/实际容器归属、无宿主发布端口或外网/真实设备、无外部数据及生产凭据、非 root/只读根/无特权或设备及 Docker Socket、有限 CPU/内存/PID/时间、唯一临时秘密与严格资源回收。运行前固定候选、配置与调用路径复核，拒绝 TLS/HTTP/WebSocket 监听或配置回退、额外成员及任意输入；补证实际生产构建隔离与缺项风险。风险超出实验边界或无法约束则保持拒绝，必要时另行换经过审查的候选，不自动重试。不要求启动后才能收集的 SP-B01～08 证据提前为 true，但不得跳过事前风险处置。
+
+一次受控启动须独立获得维护者对固定 Image ID、平台 Manifest、风险评审摘要、用途、固定会话方案、时限和回收条件的明确授权；不可由环境变量、单一布尔值、报告 JSON、合并 PR 或任意 CLI 参数自行放行。实际执行入口尚未实现，本次没有签发授权、创建资源或启动 Broker。licenseReviewComplete、imageSecurityVerified、riskAccepted、extensionCompatibilityVerified、runtimeIsolationVerified、startupAdmitted、brokerStarted 全部保持 false；生产发布、再分发、真实设备和写入禁止。PR 仅提交文档评审记录，不修改任何可执行代码或依赖。
