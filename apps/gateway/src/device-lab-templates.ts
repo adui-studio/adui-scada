@@ -11,6 +11,7 @@ import { createPowerLabCatalog } from "./drivers/power-lab/power-lab-catalog.ts"
 import { SPARKPLUG_LAB_TAG_ID } from "./drivers/sparkplug-lab/sparkplug-lab-frame.ts";
 import { HTTP_REST_LAB_TAG_ID } from "./drivers/http-rest-lab/http-rest-lab-driver.ts";
 import { MC_LAB_TAG_ID } from "./drivers/mc-lab/mc-lab-driver.ts";
+import { FINS_LAB_TAG_ID } from "./drivers/fins-lab/fins-lab-driver.ts";
 
 type Configuration = Exclude<GatewayAdapterConfiguration, { readonly protocol: "synthetic" }>;
 
@@ -62,6 +63,19 @@ export function createMcLabCatalog(): TagDefinitionCatalog {
     {
       tagId: MC_LAB_TAG_ID,
       displayName: "MC / SLMP 模拟液位",
+      dataType: "number",
+      unit: "%",
+      description: "固定实验无符号字按 0.1 缩放，不包含设备源时间。",
+    },
+  ]);
+}
+
+/** 欧姆龙 FINS 固定只读实验目录，不包含现场设备地址。 */
+export function createFinsLabCatalog(): TagDefinitionCatalog {
+  return new TagDefinitionCatalog([
+    {
+      tagId: FINS_LAB_TAG_ID,
+      displayName: "FINS 模拟液位",
       dataType: "number",
       unit: "%",
       description: "固定实验无符号字按 0.1 缩放，不包含设备源时间。",
@@ -139,6 +153,7 @@ const entries: readonly Entry[] = [
     createHttpRestLabCatalog,
   ),
   entry({ protocol: "mc", profile: "local" }, "MC / SLMP 本机模拟设备", createMcLabCatalog),
+  entry({ protocol: "fins", profile: "local" }, "FINS 本机模拟设备", createFinsLabCatalog),
 ];
 
 function idOf(configuration: Configuration): string {

@@ -1947,3 +1947,11 @@ A9-16 依 [三菱 SLMP Reference Manual](https://dl.mitsubishielectric.com/dl/fa
 驱动使用 Node 原生 TCP，固定回环 IPv4 127.0.0.1:15016，单连接单在途操作，两次读取预算，监视定时器一秒、宿主单操作 1500ms 为本批候选参数。固定 25 字节请求、17 字节正常响应，逐段检查帧型、事务序号、保留区、路由、长度、结束码；拒绝旧序号、超长、截断、非零结束码、越界值和无请求数据，失败关闭等待 Socket close，不在原实例重连；同一连接内拒绝旧序号不等于跨连接防重放或消息认证。独立模拟器使用手写固定金样，仅允许一个连接、两次读取、normal/replay 固定模式，空闲 2000ms、显式确认 CLI 最长 30 秒，拒绝非固定请求及多余连接；关闭同时等待监听和本次已登记 Socket close，端口可重新绑定。模拟器不提供任意地址、写入、远程控制或生产 PLC 能力。
 
 本批为有限 MC / SLMP 4E 固定本机只读实验候选，不代表 3E、ASCII、其他设备类型、批量多点或任何三菱实际 PLC 兼容性。生产设备、通用写入、正式认证和可信上行仍待独立安全授权；不使用真实现场设备，Sparkplug 深度取证暂缓，原未完成门禁保持拒绝。后续按维护者已确认的扩展方向优先评审 Omron FINS；不凭本批模拟器声称生产级协议支持。
+
+## 2026-12-08 · A9-16 MC / SLMP 验收关闭与 A9-17 Omron FINS 候选
+
+A9-17 参考欧姆龙 [W342 通信命令参考手册](https://assets.omron.eu/downloads/manual/en/v6/w342_cs_cj_cp_nsj_communications_commands_reference_manual_en.pdf) 5-1-1 命令表及 [W421 以太网单元手册](https://www.omron-ap.com/data_pdf/mnu/w421-e1-04_cs1w_cj1w-etn21.pdf?id=1992) 7-3 节公开的 FINS/UDP 命令示例摘录（完整 PDF 页面未能打开）。仅实现 FINS/UDP 固定本机 IPv4 127.0.0.1:19617，显式回环临时源端口、连接型 UDP 套接字限制对端；固定逻辑节点 2 到 1、0101 MEMORY AREA READ、0x82 DM100 一个字，18 字节请求、16 字节正常响应；核对方向、路由、SID、命令、结束码及长度。仅成功的原始无符号字 0～1000 按 0.1 缩放，映射 lab.fins.level、GOOD、sourceTimestamp=null，不虚构设备源时间。两次读取、单在途、1500ms 整操作预算、固定 SID 1/2 为实验选型，任何报文或传输故障关闭并等待 Socket close，不在原实例重连，不开放动态地址、命令或凭据。UDP connect 仅表示本地传输就绪，不证明对端连接、认证或可达；同一会话 SID 校验不证明跨会话防重放、来源真实性或设备质量。
+
+独立模拟器使用手写金样，normal/replay 两种模式，仅接受两次固定请求、锁定首个合法回环对端端口，拒绝写入、地址变化、多余报文及其他对端；四次拒绝后关闭，确认 CLI 最长运行 30 秒。新增 `fins/local` 静态 profile、`fins-local-v1` 冻结模板，累计 19 个版本化模板、15 种非合成适配器标识（包括 MQTT 上的 Sparkplug B 数据规范）。复用共享 Host/Runner 和 Core 契约；新增真实 UDP 专项及两项 FINS、Modbus RTU 离线、Sparkplug 离线联合采集用例，正常 6 批、重放时 5 批并独立终态。未新增依赖，未改锁文件、Core、数据库、双端 UI 或其他协议。
+
+固定实验不代表 FINS/TCP、其他内存区域、实际欧姆龙设备或生产互操作；真实设备配置、现场认证、可信上行、正式发布及通用写入仍待独立评审授权。保留 Sparkplug 未完成门禁，不启动 Broker、不连接现场、不扩大生产权限。下一批按维护者已确认的协议扩展方向优先评审 Beckhoff ADS，具体参数与 SDK 尚未确定。

@@ -2844,3 +2844,13 @@ A9-14b3 首批新增纯离线固定会话与观察契约：绑定原候选 Image
 - [静态协议注册](../apps/gateway/src/adapter-registry.ts) 与 [版本化设备模板](../apps/gateway/src/device-lab-templates.ts)：新增 mc/local、mc-local-v1 与规范液位 Tag。
 
 本批为有限 MC / SLMP 4E 固定本机只读实验候选，不代表 3E、ASCII、其他设备类型、批量多点或任何三菱实际 PLC 兼容性。生产设备、通用写入、正式认证和可信上行仍待独立安全授权；不使用真实现场设备，Sparkplug 深度取证暂缓，原未完成门禁保持拒绝。后续按维护者已确认的扩展方向优先评审 Omron FINS；不凭本批模拟器声称生产级协议支持。
+
+## 2026-12-08 · A9-16 MC / SLMP 验收关闭与 A9-17 Omron FINS 候选
+
+- [FINS 固定只读驱动](../apps/gateway/src/drivers/fins-lab/fins-lab-driver.ts)：固定 FINS/UDP 读字、SID 及结束码校验、有界生命周期。
+- [FINS 模拟器](../apps/gateway/lab/fins-lab-simulator.mjs)：回环单对端固定金样、有限拒绝与重放模式。
+- [FINS 专项](../apps/gateway/test/fins-lab.cases.mjs)：真实 UDP、拒绝路径与共享 Host 联合采集候选。
+
+Windows 增量验收：`pnpm run build:core && pnpm run test:gateway:fins && node --test apps/gateway/test/adapter-registry.cases.mjs && pnpm run typecheck:gateway && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`。预期 FINS 12/12、Registry 17/17，共 29 项，零失败及零警告；新增专项已列入 test:gateway 和 ready，配置校验断言入口。无需手工启动模拟器、构建 Docker 或重复 MC/HTTP/Sparkplug 已通过专项。
+
+固定实验不代表 FINS/TCP、其他内存区域、实际欧姆龙设备或生产互操作；真实设备配置、现场认证、可信上行、正式发布及通用写入仍待独立评审授权。保留 Sparkplug 未完成门禁，不启动 Broker、不连接现场、不扩大生产权限。下一批按维护者已确认的协议扩展方向优先评审 Beckhoff ADS，具体参数与 SDK 尚未确定。

@@ -4604,3 +4604,15 @@ A9-16 依 [三菱 SLMP Reference Manual](https://dl.mitsubishielectric.com/dl/fa
 协作 Linux Node.js 22.16.0 真实本机 TCP 定向测试最终 10/10、零失败/取消/跳过（1786.86484ms）；首轮 9/10，第二项模拟器关闭后 activeConnections 仍为 1，修复监听 close 与 Socket close 事件的先后竞态后复验全部通过。覆盖固定生命周期、实际两次读字、独立端口重绑、非法启动、绑定冲突、写/地址及额外连接拒绝、旧响应重放、分片、非法字段、超限/截断/数值越界、截止、并发和取消。三份本地候选与远端 Git Blob 一致：驱动 `87969b67bd01e257b7f6c0e6c63490f062cbaceb`，模拟器 `2e5facdd5f1b32b546c691b2035de2cc6e2f2255`，专项 `afd26e0df4799f85c77eb9c294493582041e7655`。两份 MJS node --check 通过。局部 TypeScript 5.8.3 使用最小共享 Sample 类型声明夹具、Node 类型及 ES2024 lib 严格检查通过；首次 Node 类型根目录选择错误、随后默认 DOM lib 与本地 Node 声明冲突，纠正本地检查命令后退出 0，不修改仓库 TSConfig。协作环境无法解析 GitHub 克隆域名，缺固定 Vite+/pnpm 与完整依赖；正式 Registry、两项共享 Host 集成、全仓类型及文档/中文质量检查未执行。错误复盘全文已获取并核对相关条目，未完成逐段全文通读。
 
 本批为有限 MC / SLMP 4E 固定本机只读实验候选，不代表 3E、ASCII、其他设备类型、批量多点或任何三菱实际 PLC 兼容性。生产设备、通用写入、正式认证和可信上行仍待独立安全授权；不使用真实现场设备，Sparkplug 深度取证暂缓，原未完成门禁保持拒绝。后续按维护者已确认的扩展方向优先评审 Omron FINS；不凭本批模拟器声称生产级协议支持。
+
+## 2026-12-08 · A9-16 MC / SLMP 验收关闭与 A9-17 Omron FINS 候选
+
+维护者 Windows 在 PR #301 实际通过 MC / SLMP 12/12（含两个共享 Host 联合场景）和 Registry 16/16，累计 28/28、零失败、取消或跳过；Core 构建、Gateway TypeScript、共享配置 11 个消费端、中文 674 文件、Vite+ 827 个格式文件及 639 个受检文件零警告、Lint 和类型错误、113 份 Markdown 及 Git 差异检查通过。最终格式提交 `847f7e8f66446e8005a2ff091c4b64aa107004e7` 三个文件经审查未发现业务或断言变化。维护者明确授权后 Squash 合入 main `681cafdf680c6aa91c2d966ce535ecabef781eaf`，合并 Git Tree `c309a86eeaf2a4bd6dba5c99bd17eb79aada773b` 与最终验收提交完全一致，已二次核对。MC 固定本机实验关闭，不代表生产设备接入。
+
+A9-17 参考欧姆龙 [W342 通信命令参考手册](https://assets.omron.eu/downloads/manual/en/v6/w342_cs_cj_cp_nsj_communications_commands_reference_manual_en.pdf) 5-1-1 命令表及 [W421 以太网单元手册](https://www.omron-ap.com/data_pdf/mnu/w421-e1-04_cs1w_cj1w-etn21.pdf?id=1992) 7-3 节公开的 FINS/UDP 命令示例摘录（完整 PDF 页面未能打开）。仅实现 FINS/UDP 固定本机 IPv4 127.0.0.1:19617，显式回环临时源端口、连接型 UDP 套接字限制对端；固定逻辑节点 2 到 1、0101 MEMORY AREA READ、0x82 DM100 一个字，18 字节请求、16 字节正常响应；核对方向、路由、SID、命令、结束码及长度。仅成功的原始无符号字 0～1000 按 0.1 缩放，映射 lab.fins.level、GOOD、sourceTimestamp=null，不虚构设备源时间。两次读取、单在途、1500ms 整操作预算、固定 SID 1/2 为实验选型，任何报文或传输故障关闭并等待 Socket close，不在原实例重连，不开放动态地址、命令或凭据。UDP connect 仅表示本地传输就绪，不证明对端连接、认证或可达；同一会话 SID 校验不证明跨会话防重放、来源真实性或设备质量。
+
+独立模拟器使用手写金样，normal/replay 两种模式，仅接受两次固定请求、锁定首个合法回环对端端口，拒绝写入、地址变化、多余报文及其他对端；四次拒绝后关闭，确认 CLI 最长运行 30 秒。新增 `fins/local` 静态 profile、`fins-local-v1` 冻结模板，累计 19 个版本化模板、15 种非合成适配器标识（包括 MQTT 上的 Sparkplug B 数据规范）。复用共享 Host/Runner 和 Core 契约；新增真实 UDP 专项及两项 FINS、Modbus RTU 离线、Sparkplug 离线联合采集用例，正常 6 批、重放时 5 批并独立终态。未新增依赖，未改锁文件、Core、数据库、双端 UI 或其他协议。
+
+协作 Linux Node.js 22.16.0 实际定向执行十项 FINS 回环 UDP 测试，10/10、零失败/取消/跳过（1863.750098ms），含正常、重放、全部十四个响应头字段变更、长度、值域、静默超时、主动关闭与取消、立即连接阶段取消、固定端口冲突及重新绑定、写入/其他对端/超额拒绝。两份 MJS `node --check` 通过；TypeScript 5.8.3 局部严格 NodeNext 检查使用最小共享 Sample 类型声明夹具，退出 0。三份已实测源码 Git Blob 与远端一致：驱动 `21918c8c95f1b5e822a43fc0f8f4941e6dfdeafa`、模拟器 `d9331f46f9364ca0878b06ebe25d39109ad59f9e`、测试 `f4b48b9708d4e43513fc251165e802d86cf36f2f`。完整仓库的 Registry、两项 Host 集成、Windows、正式 Vite+/pnpm、中文及文档检查尚未执行；错误复盘全文已获取并筛查相关项，未逐段通读。
+
+固定实验不代表 FINS/TCP、其他内存区域、实际欧姆龙设备或生产互操作；真实设备配置、现场认证、可信上行、正式发布及通用写入仍待独立评审授权。保留 Sparkplug 未完成门禁，不启动 Broker、不连接现场、不扩大生产权限。下一批按维护者已确认的协议扩展方向优先评审 Beckhoff ADS，具体参数与 SDK 尚未确定。
