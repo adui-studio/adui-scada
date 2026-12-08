@@ -7280,3 +7280,11 @@ Windows 增量验收：`pnpm run test:sparkplug:broker:read && pnpm run config:c
 Windows 增量验收：`pnpm run test:sparkplug:broker:risk && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`，预期 10/10、零警告错误、113 份 Markdown。质量通过后只需一次显式 `pnpm run sparkplug:broker:risk --confirm-sparkplug-java-risk-review`；亦可直接用 `node scripts/sparkplug-broker-risk-evidence.mjs --confirm-sparkplug-java-risk-review` 将 JSON 标准输出保存至本机非生产临时文件，立即记录退出码，按需提供经审查的报告。预期状态为 SPARKPLUG_JAVA_SCAN_FINDINGS（退出 2）或 SPARKPLUG_JAVA_SCAN_NO_FINDINGS_REPORTED（退出 0），具体包数、缺项和风险数不得预填。两种均不签发启动许可。若退出 1 或报告不完整，保留固定诊断、不自动重扫或换镜像；优先定位实际 Scanner 格式/本地镜像解析或材料问题。默认 ready 仅运行新增离线测试。
 
 本批新增的是固定组合镜像 Java 风险和实际许可材料取证能力，不是完整 SBOM、完整许可法律结论、漏洞可达性分析、镜像安全通过或风险接受。报告只在维护者显式命令后产生，不自动写入仓库或上传；原文与扫描输出仅供本机审核（分享前核对可能存在的本机路径等信息），不创建容器、网络或秘密，不启动 Broker、不重建、导出、拉取镜像，不重复基础 JRE 历史扫描，不新增第三方依赖，不开放生产和设备写入。licenseReviewComplete、imageSecurityVerified、riskAccepted、extensionCompatibilityVerified、runtimeIsolationVerified、startupAdmitted、brokerStarted 仍 false；SP-B01～08 不关闭。
+
+## 2026-12-08 · A9-14b2 组合镜像 SBOM 读取阻塞与修复候选
+
+维护者 Windows 在 `40e78342d1dfba8a1714acadcc4eff0b94f7d7bc` 对应工作区通过风险专项 10/10（247.1511ms）、共享配置 11 个 TSConfig 消费端、中文文案 659 文件、Vite+ 812 个格式文件/624 个受检文件零警告、Lint 与类型错误、113 份 Markdown 和 Git 差异检查；格式提交已推送。实际风险入口报告“Sparkplug 组合镜像风险取证失败：组合镜像 SBOM 读取”，退出 1，未取得实际 SBOM 或 Maven CVE 证据，故不关闭 PR #294。原错误合并了非零退出、子进程异常与 1 MiB 输出超限；仅凭旧日志不能确定本机唯一根因。
+
+仅固定形式 `scout sbom --format cyclonedx --platform linux/amd64 local://sha256:固定摘要` 的共享本机 Runner 捕获及风险读取上限提高到 8 MiB，其他 Docker 调用、Maven CVE 与许可材料仍为 1 MiB；保留 300 秒超时、固定身份前后核验、组件数量/深度门禁。诊断区分输出超限、超时、命令缺失、权限、其他子进程异常和扫描器退出异常或输出无效；仅记录固定阶段、退出码与已捕获输出字节数，不回显外部 stderr、路径或原始异常。成功报告补充 `scoutBomBytes` 和 `scoutBomOutputLimit`。不自动重试、切换镜像引用、拉取或重建镜像，不重复基础 JRE 历史 260 项扫描，不创建容器或启动 Broker，风险及启动门禁保持 false。
+
+协作 Linux Node.js 22.16.0 实际运行从候选相关函数独立还原的六项原生探针，6/6、0 失败/取消/跳过（319.707009ms）。真实 Node 子进程输出 2 MiB 在原 1 MiB 限额触发 ENOBUFS，在 8 MiB 限额完整捕获；覆盖命令预算隔离、较大 JSON、异常分类脱敏、双流超限及 CVE 旧限额和退出 2。该探针不是完整仓库测试；新增仓库专项三项，预期 13/13，待维护者 Windows 实测。协作环境无法解析 GitHub 域名克隆，未运行全仓 Vite+、文档检查或真实 Scout；错误复盘全文已获取并核对相关条目，未逐段全文通读。共享 Runner 静态回归亦待正式执行。

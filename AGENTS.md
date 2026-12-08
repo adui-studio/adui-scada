@@ -409,3 +409,7 @@ PR #290 保持 Draft，Assignee adui-dev；不改变固定镜像、权限租约�
 实际 Scanner 风险取证与许可材料审核见 [独立运行准入](docs/SPARKPLUG_BROKER_RUN_ADMISSION.md)。
 
 本批新增的是固定组合镜像 Java 风险和实际许可材料取证能力，不是完整 SBOM、完整许可法律结论、漏洞可达性分析、镜像安全通过或风险接受。报告只在维护者显式命令后产生，不自动写入仓库或上传；原文与扫描输出仅供本机审核（分享前核对可能存在的本机路径等信息），不创建容器、网络或秘密，不启动 Broker、不重建、导出、拉取镜像，不重复基础 JRE 历史扫描，不新增第三方依赖，不开放生产和设备写入。licenseReviewComplete、imageSecurityVerified、riskAccepted、extensionCompatibilityVerified、runtimeIsolationVerified、startupAdmitted、brokerStarted 仍 false；SP-B01～08 不关闭。
+
+## 2026-12-08 · A9-14b2 组合镜像 SBOM 读取阻塞与修复候选
+
+PR #294 维护者在 `40e78342` 完成风险专项 10/10、共享配置、中文文案、Vite+ 812/624 零警告错误、113 份文档及 Git 差异检查；真实风险入口在组合镜像 SBOM 读取阶段退出 1，尚未取得实际组件及漏洞证据。E-243 修复候选仅将固定形式本地 CycloneDX 查询的捕获及读取上限提高至 8 MiB，其他 Docker 命令、许可材料和 Maven CVE 仍为 1 MiB，区分外部子进程异常、输出超限、超时、权限及非零退出，保留脱敏计数与原安全边界。协作独立 Node 探针实际 6/6，不是全仓专项；新增风险专项预期 13/13，Windows 真实 Scout 和正式质量链待复验。实际失败根因仍未确定，不重复基础 JRE 扫描，不重建、拉取、启动镜像或自动重试，不放行 Broker。详见 [验收](docs/VALIDATION.md)。

@@ -8,6 +8,7 @@ const IMAGE_ID = "sha256:43e47ec92787b437e9695763ef86e901bf8ff50816a5c7e541206ce
 const MANIFEST = "sha256:c37f41fef9e7790d107eb5b81108b8b388913d99f0a6a96ce534f06bf2a6cdc5";
 const IMAGE = "local://" + IMAGE_ID;
 const MAX_OUTPUT = 1024 * 1024;
+const MAX_SBOM_OUTPUT = 8 * MAX_OUTPUT;
 const BOM = "sbom/bom.json";
 const EXTENSION = "extensions/hivemq-file-rbac-extension/";
 export const SPARKPLUG_RISK_MATERIALS = Object.freeze([
@@ -25,20 +26,52 @@ function fail(reason) {
   throw new SparkplugRiskEvidenceError("Sparkplug 组合镜像风险取证失败：" + reason);
 }
 
-function checked(run, args, stage, allowed = [0], timeout = 30000) {
+function commandFailure(stage, result, outputLimit) {
+  const status =
+    typeof result?.status === "number" && Number.isInteger(result.status)
+      ? String(result.status)
+      : "未取得";
+  const stdoutBytes = typeof result?.stdout === "string" ? Buffer.byteLength(result.stdout) : 0;
+  const stderrBytes = typeof result?.stderr === "string" ? Buffer.byteLength(result.stderr) : 0;
+  const code = result?.error?.code;
+  let reason = "扫描器退出异常或输出格式无效";
+  if (code === "ENOBUFS" || stdoutBytes > outputLimit || stderrBytes > outputLimit)
+    reason = "子进程输出超限";
+  else if (code === "ETIMEDOUT") reason = "子进程执行超时";
+  else if (code === "ENOENT") reason = "Docker 命令不可用";
+  else if (code === "EACCES" || code === "EPERM") reason = "子进程权限不足";
+  else if (result?.error) reason = "子进程执行异常";
+  fail(
+    stage +
+      "（" +
+      reason +
+      "；退出码 " +
+      status +
+      "；标准输出 " +
+      String(stdoutBytes) +
+      " 字节；标准错误 " +
+      String(stderrBytes) +
+      " 字节；上限 " +
+      String(outputLimit) +
+      " 字节）",
+  );
+}
+
+function checked(run, args, stage, allowed = [0], timeout = 30000, outputLimit = MAX_OUTPUT) {
   let result;
   try {
     result = run(args, false, timeout);
   } catch {
-    fail(stage);
+    fail(stage + "（子进程调用异常）");
   }
   if (
     result?.error ||
     !allowed.includes(result?.status) ||
     typeof result.stdout !== "string" ||
-    Buffer.byteLength(result.stdout) > MAX_OUTPUT
+    Buffer.byteLength(result.stdout) > outputLimit ||
+    (typeof result.stderr === "string" && Buffer.byteLength(result.stderr) > outputLimit)
   )
-    fail(stage);
+    commandFailure(stage, result, outputLimit);
   return result;
 }
 
@@ -152,6 +185,7 @@ export async function collectSparkplugJavaRiskEvidence(run, inspectImage, materi
     "组合镜像 SBOM 读取",
     [0],
     300000,
+    MAX_SBOM_OUTPUT,
   ).stdout;
   const projected = projectSparkplugMavenBom(parseJson(sbom, "组合镜像 SBOM 格式无效"));
   const recognized = projected.maven.filter((item) => !item.pomOnly);
@@ -198,6 +232,8 @@ export async function collectSparkplugJavaRiskEvidence(run, inspectImage, materi
     historicalJreScanRepeated: false,
     officialBomSha256: materials.officialBomSha256,
     scoutBomSha256: digest(sbom),
+    scoutBomBytes: Buffer.byteLength(sbom),
+    scoutBomOutputLimit: MAX_SBOM_OUTPUT,
     officialTopLevelComponents: materials.official.topLevelComponents,
     officialMavenNonPom: official.length,
     scoutMavenNonPom: recognized.length,

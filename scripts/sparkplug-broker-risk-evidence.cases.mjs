@@ -4,6 +4,7 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { dockerCommandOutputLimit } from "./docker-opcua-lab.mjs";
 import {
   assertSparkplugRiskConfirmation,
   collectSparkplugJavaRiskEvidence,
@@ -66,6 +67,8 @@ function fixture(options = {}) {
       return {
         status: options.bomExit ?? 0,
         stdout: options.bom ?? JSON.stringify(bom([A, C, POM, "pkg:deb/ubuntu/example@1.0"])),
+        stderr: options.bomStderr,
+        error: options.bomError,
       };
     }
     if (args[1] === "cves") {
@@ -229,6 +232,94 @@ void test("Sparkplug 扫描故障、超限输出和缺失发现原文均脱敏�
       assert.doesNotMatch(error.message, /不得回显/u);
       return true;
     });
+  }
+});
+
+void test("Sparkplug 仅固定本地 CycloneDX 查询使用八 MiB 捕获上限", () => {
+  const args = [
+    "scout",
+    "sbom",
+    "--format",
+    "cyclonedx",
+    "--platform",
+    "linux/amd64",
+    "local://" + ID,
+  ];
+  const limit = dockerCommandOutputLimit(args);
+  assert.equal(limit, 8 * 1024 * 1024);
+  for (const other of [
+    [],
+    ["scout", "cves"],
+    [...args, "--help"],
+    [...args.slice(0, 6), "registry://" + ID],
+    [...args.slice(0, 5), "linux/arm64", args[6]],
+  ])
+    assert.equal(dockerCommandOutputLimit(other), 1024 * 1024);
+  const capture = (maxBuffer) =>
+    spawnSync(process.execPath, ["-e", 'process.stdout.write("a".repeat(2 * 1024 * 1024))'], {
+      encoding: "utf8",
+      timeout: 10000,
+      maxBuffer,
+    });
+  assert.equal(capture(1024 * 1024).error?.code, "ENOBUFS");
+  const child = capture(limit);
+  assert.ifError(child.error);
+  assert.equal(child.status, 0);
+  assert.equal(Buffer.byteLength(child.stdout), 2 * 1024 * 1024);
+});
+
+void test("Sparkplug 大于一 MiB 的合法 SBOM 仍完整解析和记录实际摘要", async () => {
+  const raw = JSON.stringify({
+    ...bom([A]),
+    metadata: { description: "a".repeat(2 * 1024 * 1024) },
+  });
+  const f = fixture({ bom: raw });
+  const report = await f.execute();
+  assert.deepEqual(f.events, ["身份", "组件", "扫描", "身份"]);
+  assert.equal(report.scoutBomBytes, Buffer.byteLength(raw));
+  assert.equal(report.scoutBomOutputLimit, 8 * 1024 * 1024);
+  assert.equal(report.scoutBomSha256, createHash("sha256").update(raw).digest("hex"));
+  assert.equal(report.scoutMavenNonPom, 1);
+  assert.equal(report.startupAdmitted, false);
+});
+
+void test("Sparkplug SBOM 子进程超限、超时、非零退出及权限故障分别脱敏阻断", async () => {
+  const sensitive = "不得回显的外部异常";
+  for (const item of [
+    {
+      options: { bomError: Object.assign(new Error(sensitive), { code: "ENOBUFS" }) },
+      reason: "子进程输出超限",
+    },
+    {
+      options: { bomError: Object.assign(new Error(sensitive), { code: "ETIMEDOUT" }) },
+      reason: "子进程执行超时",
+    },
+    {
+      options: { bomError: Object.assign(new Error(sensitive), { code: "ENOENT" }) },
+      reason: "Docker 命令不可用",
+    },
+    {
+      options: { bomError: Object.assign(new Error(sensitive), { code: "EPERM" }) },
+      reason: "子进程权限不足",
+    },
+    {
+      options: { bomError: Object.assign(new Error(sensitive), { code: sensitive }) },
+      reason: "子进程执行异常",
+    },
+    { options: { bomExit: 1 }, reason: "退出码 1" },
+    { options: { bom: "a".repeat(8 * 1024 * 1024 + 1) }, reason: "子进程输出超限" },
+    { options: { bomStderr: "a".repeat(8 * 1024 * 1024 + 1) }, reason: "子进程输出超限" },
+  ]) {
+    const f = fixture({ bomStderr: sensitive, ...item.options });
+    await assert.rejects(f.execute(), (error) => {
+      assert.ok(error instanceof Error);
+      assert.ok(error.message.includes(item.reason));
+      assert.match(error.message, /组合镜像 SBOM 读取/u);
+      assert.match(error.message, /上限 8388608 字节/u);
+      assert.doesNotMatch(error.message, /不得回显/u);
+      return true;
+    });
+    assert.equal(f.events.includes("扫描"), false);
   }
 });
 
