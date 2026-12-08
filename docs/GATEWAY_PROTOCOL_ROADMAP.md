@@ -4,6 +4,8 @@
 - 状态：研发候选路线；不改变生产准入
 - 关联：[ADR-0077](adr/0077-multiprotocol-gateway-adapter-architecture.md)、[ADR-0079](adr/0079-mqtt-readonly-adapter-poc.md)
 
+> 研发路线治理：项目总路线、阶段编号、执行顺序及变更审批以 [ROADMAP.md](ROADMAP.md) 为准。本文件保留工业协议技术子路线、候选及历史证据。历史 A9-15（HTTP / REST）、A9-16（MC / SLMP）与维护者原计划存在编号冲突，按总路线登记处理；不得继续占用或覆盖原任务编号，不改写历史验收，不由本文件擅自恢复暂停事项或改变生产门禁。
+
 ## 竞品证据
 
 维护者提供 [Voltrus SCADA](https://github.com/VoltrusID/voltrus-scada)。基准为 v0.54.0、2026-12-04 提交 67155b71e382f5d8975f547ed377fd19321ffb1b。核对其 [README](https://github.com/VoltrusID/voltrus-scada/blob/67155b71e382f5d8975f547ed377fd19321ffb1b/README.md)、[Cargo.toml](https://github.com/VoltrusID/voltrus-scada/blob/67155b71e382f5d8975f547ed377fd19321ffb1b/Cargo.toml) 及固定提交 src 中 modbus、opcua.rs、s7、ethernet_ip、dnp3、bacnet、mqtt_broker、asset/snmp 实现目录。其采用 Rust 单二进制、React、SQLite，驱动通过 Cargo feature 编译。以下为竞品自述及源码静态核对，未独立运行，不等于生产成熟度验证。

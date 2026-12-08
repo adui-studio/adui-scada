@@ -2,6 +2,15 @@
 
 项目遵循 [Agent Engineering Kit V1.1 初始化规范](https://github.com/adui-dev/agent-engineering-kit/blob/main/prompts/project-initialization.zh-CN.md)。本文件为统一入口，仓库事实以实际代码与配置为准。
 
+## 研发路线锁定（适用于所有 AI Agent）
+
+**[ROADMAP.md](docs/ROADMAP.md) 是研发路线、阶段编号、任务范围及执行顺序的唯一权威索引。每次接手研发任务、切换会话、验收、合并后继续或提出后续开发建议，必须重新读取该文件、核对最新实际代码与 PR、项目上下文及相关验收证据，再锁定本次任务。** 编码前仍必须按下文阅读 `AI_MISTAKES.md` 全文及适用规范。
+
+- 未经维护者对具体变更的明确批准并记录，不得重排路线、重新编号、替换阶段目标、新增或删除功能、取消或恢复暂停任务；普通继续开发及合并授权不得被解释为路线变更批准。
+- 已验收任务不得重复开发，暂停不等于完成或取消；候选、局部实验、实际验收及生产准入不得混淆。
+- 发现历史编号冲突或阻塞时保留原计划、历史与现有合法成果，仅推进已批准且不受阻塞的范围；不得创建新的冲突编号或重新规划整条路线。
+- 每次 PR 必须说明对应阶段、既定范围、验证与遗留问题；状态变化同步路线和实际进度。重大变更按路线审批及 ADR 处理，不降低安全、Git 或验收门禁。
+
 ## 当前里程碑（2026-12-03）
 
 本地模拟 MVP 已完成维护者集中自动化 1762 项、双端浏览器综合回归、真实 Docker/OIDC/低权限工程事务与 CAS、发布只读安全验证、双端人工 20/20 和最终文档检查 100 份（退出码 0）。PR #262 合并至 feat/mvp-first-integration，PR #198 已经维护者授权合并 main（19671051），随后维护者提交 1de3108c 仅整理验收文档格式。下一阶段 V0.4 采用集中开发与统一验收，A1 独立只读网关候选设计见 [ADR-0074](docs/adr/0074-gateway-readonly-acquisition-contract.md)；A2 已准备共享采集 v1 解析和单会话水位门禁候选及 27 项回归。A3 在 apps/gateway 新增独立有限合成进程及 14 项 Node 原生测试；A4 新增显式持续调度、有界重连、操作超时和隔离退出，原生网关测试累计 31 项及 Linux 输出管道故障局部通过，正式工具链待集中验收。 A5 新增固定私有 stdout 管道接收、实验作用域、会话撤销、平台 Tag 投影与隔离 NestJS 模块候选；原生网关与接收测试累计 48/48，实际三批后 EOF 失效通过，正式 NestJS 装配、双端及生产机器身份待验收。A6a 新增持续进程监督、周期过期、固定回环只读快照/SSE，原生专项累计 58/58；独立 NestJS 实验入口待正式装配，A6b 已准备固定实验工程、独立共享 Runtime、React/Vue 非生产同源实验入口、九项原生回归和实际 TCP 静默浏览器专项；仅代理候选局部实测通过，正式双端、NestJS 与集中质量链待验收。A7 已完成 [发布安全准入评审](docs/GATEWAY_RELEASE_ADMISSION_REVIEW.md)，实际门禁源码配预检替身局部探针 7/7，11 个生产证据维度仍未取得完整准入证明，固定拒绝不放宽；A8 Windows 集中验收在 `8d0d6969` 完成完整 `pnpm run ready`（退出码 0）：Vite+ 619 个文件格式正确、452 个受检文件零警告/Lint/TypeScript 错误，单测 999/999、网关原生 65 通过/2 个 Windows 平台跳过/0 失败、服务端 E2E 71/71、文档 102 份，React/Vue/Server 构建通过；React/Vue 真实 SSE/TCP 故障浏览器专项通过。最新代码 HEAD `b612c47b` 的增量 vp check 619/452 零警告错误、服务端 E2E 7 文件 73/73 通过；维护者随后在文档 HEAD `3860b383` 实际执行 docs:check，102 个 Markdown 通过、退出码 0。三个实验端口 4181/4182/4183 均无 LISTEN 记录。最终评审结论：本机模拟采集功能闭环核心验收通过，按证据完成阶段性验收；A8 全部子门禁不宣告全部通过。A8-03/05 的 Ctrl+C 与子进程退出码未留档，A8-04 人工视觉验收未留档，A8-06 真实 PostgreSQL、IdP/OIDC HTTPS、跨租户追加和工业现场专项未执行。正式发布/回滚固定拒绝，PR #263 保持 Draft、Assignee `adui-dev`，不合并、不发布、不开放设备写入。 维护者随后在 `docs/gateway-trust-design` 分支完成 ADR-0075 文档格式修复：首次 `vp check` 发现 `docs/ARCHITECTURE.md` 与 ADR-0075 格式问题，执行 `vp check --fix` 后提交 `842501d5`（仅两份文档，35 insertions/35 deletions）。在该提交上再次执行 `vp check`：620 个文件格式正确、452 个受检文件零警告/Lint/TypeScript 错误；`pnpm run docs:check`：103 个 Markdown 通过。PR #264 保持 Draft、Assignee `adui-dev`，以 `feat/v0.4-trusted-acquisition` 为 base，仍依赖 PR #263；PR #263 保持 Draft、未合并。ADR-0075 保持 Proposed。维护者确认 A9 第一批无真实设备、先使用模拟器，Gateway 目标部署环境为 Docker，首个协议选择 OPC UA，长期目标为多协议网关。新增 [ADR-0076](docs/adr/0076-docker-protocol-simulator-lab.md) 明确 OPC UA 首个 PoC 和项目自有确定性只读模拟 Server 候选；新增 [ADR-0077](docs/adr/0077-multiprotocol-gateway-adapter-architecture.md) 定义协议驱动、共享运行器、静态注册和统一 Core 采集契约。NodeOPCUA Server/Client 2.189.0 已锁定安装；维护者 Windows 已通过本机真实 OPC UA Server/Client 1/1。A9-03 已完成维护者 Windows 非生产 Docker OPC UA 实验验收：Gateway workspace 锁文件与冻结安装已通过，Gateway 类型检查及本机真实协议 1/1 通过；Docker Runner 16/16、Vite+ 637 文件格式/463 受检零警告错误、中文 492 文件、Markdown 105 份、Git 差异检查通过。Docker Engine 29.10.1 / Compose 5.8.1 实际构建双镜像并完成 18 次 OPC UA 只读读取（72 个 Tag 样本），GOOD/UNCERTAIN/BAD 映射及源时间递增通过，Gateway/Server 正常退出，实验容器和网络清理成功，镜像保留且无持久化卷。A9-03 本机模拟专项关闭；生产身份、mTLS 上行、真实设备授权映射和现场准入仍未实现。未连接真实 PLC/DCS，不创建生产证书或生产身份。网关暂由根目录管理，不连接设备，不作为生产服务；仅独立实验入口可监听本机回环。以最新 [项目上下文](docs/PROJECT_CONTEXT.md) 和 [验收](docs/VALIDATION.md) 为当前事实，下方长篇阶段记录仅为历史背景。当前技术栈以仓库配置为准，禁止回到旧数据库迁移或重新初始化现有库；正式发布固定拒绝，生产安全及工业网关另行验收。
@@ -28,7 +37,7 @@ A9-04 核心运行器、Gateway 回归和零警告质量门禁通过。两个跳
 
 **每次开始编写或修改任何代码之前，必须先重新读取 [AI 编码错误复盘与防复发清单](docs/AI_MISTAKES.md) 全文**，并核对本次修改相关的错误编号。不得以对话记忆、摘要、之前已经读过或只浏览标题替代。配置、Prisma SQL、浏览器脚本、测试、依赖声明和锁文件同样适用。
 
-读取顺序：**本文件 → `docs/AI_MISTAKES.md` 全文 → 本次相关需求/设计/仓库 Skills → 当前目标代码和测试 → 最小改动 → 实际验证**。出现新的 AI 编码错误时，复验后追加编号、现象、根因、规避和验证证据；同步 `docs/VALIDATION.md`，使后续任务能在写代码前规避同类问题。文档更新不意味着测试已通过。
+读取顺序：**本文件 → `docs/ROADMAP.md` → `docs/PROJECT_CONTEXT.md` 与相关验收证据 → `docs/AI_MISTAKES.md` 全文 → 本次相关需求/设计/仓库 Skills → 当前目标代码和测试 → 锁定任务范围 → 最小改动 → 实际验证**。出现新的 AI 编码错误时，复验后追加编号、现象、根因、规避和验证证据；同步 `docs/VALIDATION.md`，使后续任务能在写代码前规避同类问题。文档更新不意味着测试已通过。
 
 ## 1. 定位与事实
 
@@ -101,6 +110,7 @@ Skills 位于仓库根目录 `.agents/skills/`，索引见 [SKILLS](docs/SKILLS.
 
 ## 7. 文档职责和同步
 
+- [ROADMAP](docs/ROADMAP.md)：唯一研发路线索引；只更新可核验的状态及已明确批准的路线变更，历史子路线不得覆盖总路线。
 - [REQUIREMENTS](docs/REQUIREMENTS.md)：需求、优先级、验收变化时更新。
 - [ARCHITECTURE](docs/ARCHITECTURE.md) 和 [ADR](docs/adr/0001-dual-framework-core.md)：模块、选型、部署重大变化时更新。
 - [SDD](docs/SDD.md)：接口、模型、状态、算法变更时更新。
