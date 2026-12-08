@@ -21,16 +21,23 @@ function failure() {
 export function parseSparkplugClientArgs(role, args) {
   if (
     (role !== "edge" && role !== "gateway") ||
-    !Array.isArray(args) || args.length !== 3 || args[0] !== CONFIRM ||
-    typeof args[1] !== "string" || !/^[0-9a-f]{32}$/u.test(args[1]) ||
+    !Array.isArray(args) ||
+    args.length !== 3 ||
+    args[0] !== CONFIRM ||
+    typeof args[1] !== "string" ||
+    !/^[0-9a-f]{32}$/u.test(args[1]) ||
     (args[2] !== "graceful" && args[2] !== "will")
-  ) throw failure();
+  )
+    throw failure();
   return Object.freeze({ role, session: args[1], mode: args[2] });
 }
 
 /** 固定角色秘密文件，不接受宿主路径、环境变量或参数口令。 */
 async function readPassword(role) {
-  const file = await open("/run/secrets/scada_sparkplug_" + role + "_password", constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+  const file = await open(
+    "/run/secrets/scada_sparkplug_" + role + "_password",
+    constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
+  );
   try {
     const stat = await file.stat();
     if (!stat.isFile() || stat.size !== 43) throw failure();
@@ -72,7 +79,11 @@ function createChannel(identity, input, output, lifetime) {
   const abort = () => lifetime.abort();
   let pending = null;
   const onData = (chunk) => {
-    if (!pending || !Buffer.isBuffer(chunk) || chunk.length > pending.bytes.length - pending.offset) {
+    if (
+      !pending ||
+      !Buffer.isBuffer(chunk) ||
+      chunk.length > pending.bytes.length - pending.offset
+    ) {
       abort();
       return;
     }
@@ -99,19 +110,29 @@ function createChannel(identity, input, output, lifetime) {
     if (wait) {
       if (pending) throw failure();
       receipt = new Promise((resolve) => {
-        pending = { bytes: Buffer.from(identity.session + ":" + identity.role + ":" + stage + "\n"), offset: 0, resolve };
+        pending = {
+          bytes: Buffer.from(identity.session + ":" + identity.role + ":" + stage + "\n"),
+          offset: 0,
+          resolve,
+        };
       });
     }
     try {
-      await interruptible(Promise.all([
-        receipt,
-        new Promise((resolve, reject) => {
-          output.write(JSON.stringify({ scope: "SPARKPLUG_CLIENT_CANDIDATE", ...identity, stage }) + "\n", (error) => {
-            if (error) reject(failure());
-            else resolve();
-          });
-        }),
-      ]), signal);
+      await interruptible(
+        Promise.all([
+          receipt,
+          new Promise((resolve, reject) => {
+            output.write(
+              JSON.stringify({ scope: "SPARKPLUG_CLIENT_CANDIDATE", ...identity, stage }) + "\n",
+              (error) => {
+                if (error) reject(failure());
+                else resolve();
+              },
+            );
+          }),
+        ]),
+        signal,
+      );
       signal.throwIfAborted();
     } finally {
       if (wait) pending = null;
@@ -163,7 +184,13 @@ export function createSparkplugClientObservation(transport, mode, abort) {
           },
           message(topic, payload, qos, retain) {
             if (closed || failed) return;
-            if (!ready || index >= expected.length || topic !== expected[index] || retain !== false || qos !== (topic === TOPICS[3] ? 1 : 0)) {
+            if (
+              !ready ||
+              index >= expected.length ||
+              topic !== expected[index] ||
+              retain !== false ||
+              qos !== (topic === TOPICS[3] ? 1 : 0)
+            ) {
               reject(listener);
               return;
             }
@@ -206,7 +233,16 @@ export async function runSparkplugClientCandidate(role, args, ports) {
         await channel.announce(stage, true);
         observed += 1;
       });
-      if (observed !== stages.length || !isDeepStrictEqual(result, { mode: identity.mode, published: 3, socketClosed: true, willVerified: false })) throw failure();
+      if (
+        observed !== stages.length ||
+        !isDeepStrictEqual(result, {
+          mode: identity.mode,
+          published: 3,
+          socketClosed: true,
+          willVerified: false,
+        })
+      )
+        throw failure();
     } else {
       const { driver, assertObserved } = await ports.createGateway(password, identity.mode, stop);
       try {
@@ -217,7 +253,17 @@ export async function runSparkplugClientCandidate(role, args, ports) {
         for (const stage of stages) {
           const value = stage === "birth" ? 21 : stage === "data" ? 22 : null;
           const samples = await driver.read(signal);
-          if (!isDeepStrictEqual(samples, [{ tagId: "lab.sparkplug.level", value, quality: value === null ? "BAD" : "GOOD", sourceTimestamp: null }])) throw failure();
+          if (
+            !isDeepStrictEqual(samples, [
+              {
+                tagId: "lab.sparkplug.level",
+                value,
+                quality: value === null ? "BAD" : "GOOD",
+                sourceTimestamp: null,
+              },
+            ])
+          )
+            throw failure();
           await channel.announce(stage);
         }
         await channel.announce("close", true);
@@ -228,7 +274,11 @@ export async function runSparkplugClientCandidate(role, args, ports) {
       }
     }
     await channel.announce("complete");
-    return Object.freeze({ clientCandidateComplete: true, startupAdmitted: false, protocolInteropVerified: false });
+    return Object.freeze({
+      clientCandidateComplete: true,
+      startupAdmitted: false,
+      protocolInteropVerified: false,
+    });
   } catch {
     throw failure();
   } finally {
@@ -247,7 +297,11 @@ export async function runSparkplugClientMain(role, ports) {
   process.once("SIGTERM", cancel);
   try {
     await runSparkplugClientCandidate(role, process.argv.slice(2), {
-      ...ports, signal: stop.signal, input: process.stdin, output: process.stdout, readPassword,
+      ...ports,
+      signal: stop.signal,
+      input: process.stdin,
+      output: process.stdout,
+      readPassword,
     });
   } catch {
     process.stderr.write("Sparkplug 客户端候选执行失败。\n");

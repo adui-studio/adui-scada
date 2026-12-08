@@ -147,9 +147,14 @@ void test("Sparkplug 客户端镜像复用固定依赖层且默认不授权连�
     const stage = stages.find((value) => value.startsWith(base + " AS " + target + "\n"));
     assert.ok(stage);
     assert.equal(
-      stage.split(/\r?\n/u).filter((line) => /^(?:COPY|CMD) /u.test(line)).join("\n"),
+      stage
+        .split(/\r?\n/u)
+        .filter((line) => /^(?:COPY|CMD) /u.test(line))
+        .join("\n"),
       "COPY --from=build --chown=node:node /workspace/scripts/sparkplug-client-session.mjs /workspace/scripts/sparkplug-client-session.mjs\n" +
-        'CMD ["node", "' + entry + '"]',
+        'CMD ["node", "' +
+        entry +
+        '"]',
     );
     assert.doesNotMatch(stage, /--confirm-sparkplug-client-candidate|^USER |^ENTRYPOINT |^ENV /mu);
   }
