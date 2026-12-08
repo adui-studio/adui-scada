@@ -6940,3 +6940,13 @@ Windows 增量验收：`pnpm run test:sparkplug:broker:read && pnpm run test:spa
 Windows 增量验收：`pnpm run test:sparkplug:broker:read && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`，预期原读取 13 项加 JVM 7 项合计 20/20、零警告错误。质量通过后单次显式执行 `pnpm run sparkplug:broker:jvm --confirm-sparkplug-jvm-preflight`，预期 SPARKPLUG_BROKER_JVM_PREFLIGHT_VERIFIED、jvmParserVerified=true、sdkLinkageVerified=true、parsedUsers=2、parsedRoles=2、parsedPermissions=10、hashingFixtureVerified=true、validatorNegativeControlRejected=true、credentialArchiveCreated=false、credentialReadVerified=true、dockerMountVerified=true、两旧路径不存在、resourcesReclaimed=true、secretsReclaimed=true、residualResources=false，退出 0。固定 JRE 可执行文件、JAR 类布局/链接及资源预算仅候选，缺失或异常即拒绝；不启动 Broker、不自动重试、不修改 ACL 或扩大权限。
 
 独立 URLClassLoader 的链接和 XML 解析不等价于 HiveMQ 实际扩展装载器、SDK Services 生命周期、定时任务、日志、归档、RBAC 认证/授权或 Will。licenseReviewComplete、imageSecurityVerified、extensionCompatibilityVerified、runtimeIsolationVerified、startupAdmitted、brokerStarted 均保持 false，SP-B01～08 仍待独立验证。不得据 JVM 预检成功自动授权 Broker 启动。无需重建镜像、重复扫描/导出或重新安装依赖；不接入真实设备、不开放写入。
+
+## 2026-12-08 · A9-14b3 客户端镜像构建与固定身份取证候选
+
+离线新增 `pnpm run test:sparkplug:client:build`，纳入 ready 与共享配置断言；真实构建独立于 ready。Windows 增量验收：先执行新专项、config:check、messages:check、vp check --fix、vp check、docs:check 和 git diff --check；通过后如有格式改动应提交，以当前已提交源码执行真实构建确认参数。只分享脱敏 JSON 与退出码，无需重复已完成的 Broker 风险、JVM、许可证、挂载及客户端会话专项。
+
+新增固定 Windows 显式构建入口 `pnpm run sparkplug:client:build --confirm-build-sparkplug-clients`。复用本机 Docker Desktop Runner 和既有 `Dockerfile.mqtt-lab` 的两个固定目标；从当前 Git HEAD 生成独立归档与临时上下文，不复制未提交工作区或未跟踪文件，记录提交、归档 Dockerfile 与锁文件 SHA-256。固定 linux/amd64、default builder、两角色及来源标签、--load，不使用可变名称、不上传；本批选择每个构建 600 秒预算，构建网络使用 default 以满足既有固定工具链及冻结依赖安装，缺失的固定基础镜像或依赖可能联网获取。Git 与 tar 须在本机 PATH 可用。请独占本机 Docker；超时不证明后台构建已强制终止。
+
+同次 iidfile、metadata-file 与本地 inspect 绑定，传统存储使用配置摘要，containerd 存储使用目标描述符并允许真实缺省配置摘要；校验平台、层摘要结构、UID/GID、目录、角色与提交标签、默认 CMD/入口、环境白名单、无卷/端口/健康检查。失败不输出成功报告，回收临时源码与元数据，已构建镜像保留，不删除镜像或全局缓存。候选输出 `SPARKPLUG_CLIENT_CANDIDATES_BUILT` 及两种身份、镜像与来源信息。默认命令静态检查不证明实际运行拒绝、独立平台 manifest/配置摘要、固定基础层、完整内容或供应链安全；不得把标签当作签名。未改现有 Dockerfile、Compose、依赖、协议或业务逻辑。
+
+本批仅构建候选，不执行 Docker run/create/start 或 Compose up，不启动 Broker 或客户端，不建立实验运行网络、不创建口令、不重建或重扫 Broker。实际镜像与平台身份取证、UID/NTFS 凭据读取、独占网络、资源回收、宿主监督和真实包级观察仍待验证；SP-B01～08 不关闭，风险接受、完整许可、镜像安全、扩展兼容、运行隔离、互操作、启动准入及生产设备写入均保持拒绝。

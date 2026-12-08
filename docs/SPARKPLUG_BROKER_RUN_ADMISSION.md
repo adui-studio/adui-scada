@@ -220,3 +220,13 @@ PR #297 已经维护者授权 Squash 合入 main `ad3436f7ca8f48dfddae93de715cc9
 在既有 MQTT Dockerfile 中复用 simulator-runtime 与 gateway 固定依赖层新增 `sparkplug-edge`、`sparkplug-gateway` 构建目标，默认 CMD 不携带内部确认；原最终 multiprotocol-gateway 目标、已有 Compose、原 MQTT 实验入口、固定基础镜像摘要、用户和锁文件保持不变。新增 `test:sparkplug:client` 离线测试接入 ready 与共享配置断言，扩展现有 `test:mqtt:docker:config` 静态用例；不新增第三方依赖或公开 Sparkplug 启动命令。
 
 30 秒为本批选择的候选进程协作取消预算，不保证强制终止或已回收全部资源；控制确认和本端 complete 不证明外部观察真实性、实际 Will 来源、无死亡观察窗口、ACL 或认证原因码。实际镜像构建及身份、UID/NTFS 读取、独占网络与资源台账、宿主硬截止和管道监督、原始 MQTT 包级证据、负向对照、风险处置及独立单次启动授权均待完成。未启动 Broker、未创建任何容器或网络、未重建或重扫 Broker 镜像；SP-B01～08 保持未关闭，startupAdmitted、protocolInteropVerified、brokerStarted、riskAccepted 等运行及安全标志仍不得置 true，禁止生产、再分发和真实设备写入。
+
+## 2026-12-08 · A9-14b3 客户端镜像构建与固定身份取证候选
+
+PR #298 经维护者明确授权 Squash 合入 main `4be7245d18169095032ca948d3da1fbbebe655b0`，最终验收提交 `166f30200a9214ac14678637140da419475c9e09` 与合并 Git Tree `72e8374fb04817ef0ea9eeb2780279d7475f23e3` 完全一致。维护者 Windows 增量 Sparkplug 客户端 9/9，Vite+ 819 个格式文件、631 个受检文件零警告、Lint 或类型错误；此前两处方法绑定警告已关闭。首次验收 Docker 静态配置 7/7、共享配置 11 个消费端、中文 666 文件、Markdown 113 份。合并不构成运行或风险授权。
+
+新增固定 Windows 显式构建入口 `pnpm run sparkplug:client:build --confirm-build-sparkplug-clients`。复用本机 Docker Desktop Runner 和既有 `Dockerfile.mqtt-lab` 的两个固定目标；从当前 Git HEAD 生成独立归档与临时上下文，不复制未提交工作区或未跟踪文件，记录提交、归档 Dockerfile 与锁文件 SHA-256。固定 linux/amd64、default builder、两角色及来源标签、--load，不使用可变名称、不上传；本批选择每个构建 600 秒预算，构建网络使用 default 以满足既有固定工具链及冻结依赖安装，缺失的固定基础镜像或依赖可能联网获取。Git 与 tar 须在本机 PATH 可用。请独占本机 Docker；超时不证明后台构建已强制终止。
+
+同次 iidfile、metadata-file 与本地 inspect 绑定，传统存储使用配置摘要，containerd 存储使用目标描述符并允许真实缺省配置摘要；校验平台、层摘要结构、UID/GID、目录、角色与提交标签、默认 CMD/入口、环境白名单、无卷/端口/健康检查。失败不输出成功报告，回收临时源码与元数据，已构建镜像保留，不删除镜像或全局缓存。候选输出 `SPARKPLUG_CLIENT_CANDIDATES_BUILT` 及两种身份、镜像与来源信息。默认命令静态检查不证明实际运行拒绝、独立平台 manifest/配置摘要、固定基础层、完整内容或供应链安全；不得把标签当作签名。未改现有 Dockerfile、Compose、依赖、协议或业务逻辑。
+
+本批仅构建候选，不执行 Docker run/create/start 或 Compose up，不启动 Broker 或客户端，不建立实验运行网络、不创建口令、不重建或重扫 Broker。实际镜像与平台身份取证、UID/NTFS 凭据读取、独占网络、资源回收、宿主监督和真实包级观察仍待验证；SP-B01～08 不关闭，风险接受、完整许可、镜像安全、扩展兼容、运行隔离、互操作、启动准入及生产设备写入均保持拒绝。

@@ -2817,3 +2817,12 @@ A9-14b3 首批新增纯离线固定会话与观察契约：绑定原候选 Image
 - [客户端挂载测试](../scripts/sparkplug-client-mount.cases.mjs)：新增五项纯模型回归，由原挂载专项导入；Edge、Gateway 各新增一个 profile 回归。
 
 不新增第三方依赖、镜像、Compose、真实启动 CLI 或生产配置，不拉取、重建、扫描、创建或启动容器。尚缺实际客户端入口/镜像、固定网络和资源台账、原始 MQTT 包级观察、拒绝原因与观察窗、过期死亡/断线/缺失扩展夹具、风险处置及独立单次授权；SP-B01～08 未关闭，licenseReviewComplete、imageSecurityVerified、riskAccepted、extensionCompatibilityVerified、runtimeIsolationVerified、startupAdmitted、brokerStarted 与 protocolInteropVerified 仍不作通过判断。禁止生产部署、再分发、真实设备与写入。
+
+## 2026-12-08 · A9-14b3 客户端镜像构建与固定身份取证候选
+
+- [客户端镜像构建](../scripts/sparkplug-client-build.mjs)：固定归档、双目标构建、同次镜像身份及静态配置核验、临时文件回收。
+- [客户端镜像构建回归](../scripts/sparkplug-client-build.cases.mjs)：七项原生测试，含真实 Git 归档、默认拒绝子进程及 Docker 替身。
+
+离线新增 `pnpm run test:sparkplug:client:build`，纳入 ready 与共享配置断言；真实构建独立于 ready。Windows 增量验收：先执行新专项、config:check、messages:check、vp check --fix、vp check、docs:check 和 git diff --check；通过后如有格式改动应提交，以当前已提交源码执行真实构建确认参数。只分享脱敏 JSON 与退出码，无需重复已完成的 Broker 风险、JVM、许可证、挂载及客户端会话专项。
+
+本批仅构建候选，不执行 Docker run/create/start 或 Compose up，不启动 Broker 或客户端，不建立实验运行网络、不创建口令、不重建或重扫 Broker。实际镜像与平台身份取证、UID/NTFS 凭据读取、独占网络、资源回收、宿主监督和真实包级观察仍待验证；SP-B01～08 不关闭，风险接受、完整许可、镜像安全、扩展兼容、运行隔离、互操作、启动准入及生产设备写入均保持拒绝。
