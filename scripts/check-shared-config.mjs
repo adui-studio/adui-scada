@@ -94,6 +94,7 @@ assert.equal(
     "apps/gateway/test/sparkplug-lab.cases.mjs",
     "apps/gateway/test/sparkplug-mqtt-lab.cases.mjs",
     "apps/gateway/test/http-rest-lab.cases.mjs",
+    "apps/gateway/test/mc-lab.cases.mjs",
     "apps/server/test/gateway-lab-receiver.cases.mjs",
     "apps/server/test/gateway-lab-supervisor.cases.mjs",
     "packages/runtime/test/gateway-lab-runtime.cases.mjs",
@@ -831,6 +832,11 @@ assert.equal(
   scripts["test:gateway:http-rest"],
   "node --test apps/gateway/test/http-rest-lab.cases.mjs",
   "HTTP / REST 固定实验专项入口不正确",
+);
+assert.equal(
+  scripts["test:gateway:mc"],
+  "node --test apps/gateway/test/mc-lab.cases.mjs",
+  "MC / SLMP 固定实验专项入口不正确",
 );
 assert.ok(scripts.ready?.includes("pnpm run test:gateway &&"));
 for (const name of ["build", "typecheck", "start:dev"]) {
