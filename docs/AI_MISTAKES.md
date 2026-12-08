@@ -2275,3 +2275,7 @@
 ### E-243 / E-244 · 固定组合镜像风险取证最终复验关闭
 
 维护者 Windows 在最终格式化提交 `6f0ef54fd02f4c08eed98c9c1d2c6f0397397769` 风险专项 16/16、共享 OPC UA Runner 16/16、Vite+ 812/624 零警告错误、文档 113 份及 Git 差异检查通过。真实 Scout 创建及复用固定本地别名两次均退出 2，实际 SBOM 708143/708203 字节；不是输出容量问题，别名与旧缓存绕过同时改变，未单独隔离验证 Scanner 唯一内部根因。PR #294 已合并 main `473ba7d0`，Git Tree 与验收一致。完整报告已接收，实际 Maven 37 项、官方缺项 18/额外 10，扫描原文和五份许可材料摘要复核一致。关闭的是取证故障，不是漏洞、安全、完整许可或运行准入；见 [实际风险与许可处置评审](SPARKPLUG_BROKER_RUN_ADMISSION.md)。不重复已完成扫描或 JVM 验收。
+
+### E-245 · Sparkplug 客户端方法脱离接收者触发类型感知警告（PR #298，已复验）
+
+维护者首次专项 9/9，但 Vite+ 报两处 `typescript(unbound-method)`。与 E-016 同类：`apps/gateway/src/sparkplug-client-main.mjs` 直接保存 `observation.assertObserved`，`scripts/sparkplug-client-session.cases.mjs` 直接提取 `f.ports.createGateway`。前者改为箭头函数调用原对象，后者使用 `bind(f.ports)`，仅两行改动，不关闭规则、不修改协议或断言。维护者快进 `166f3020` 后实测 9/9、819 个格式文件及 631 个受检文件零警告、Lint/类型错误。经授权 Squash 合并 `4be7245d`，Git Tree 一致。后续回调传递和测试替身保存方法必须保留接收者；不能仅凭 Node 测试通过判断类型感知 Lint 通过。

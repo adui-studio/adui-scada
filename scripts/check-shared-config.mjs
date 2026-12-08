@@ -445,6 +445,21 @@ assert.ok(
   "完整质量链仅允许 Sparkplug 客户端离线回归",
 );
 assert.equal(
+  scripts["test:sparkplug:client:build"],
+  "node --test scripts/sparkplug-client-build.cases.mjs",
+  "Sparkplug 客户端镜像构建专项入口不正确",
+);
+assert.equal(
+  scripts["sparkplug:client:build"],
+  "node scripts/sparkplug-client-build.mjs",
+  "Sparkplug 客户端镜像真实构建入口不正确",
+);
+assert.ok(
+  scripts.ready?.includes("pnpm run test:sparkplug:client:build &&") &&
+    !scripts.ready?.includes("pnpm run sparkplug:client:build"),
+  "真实客户端镜像构建必须独立确认执行",
+);
+assert.equal(
   scripts["test:mqtt:image"],
   "node --test scripts/docker-mqtt-image-review.cases.mjs",
   "MQTT 镜像审核测试入口不正确",
