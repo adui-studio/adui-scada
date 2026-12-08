@@ -386,6 +386,21 @@ assert.ok(
   "Sparkplug 读取必须复用固定镜像与同一凭据租约",
 );
 assert.equal(
+  scripts["sparkplug:broker:jvm"],
+  "node scripts/sparkplug-broker-jvm.mjs",
+  "Sparkplug 真实 JVM 预检入口不正确",
+);
+assert.ok(
+  !scripts.ready?.includes("pnpm run sparkplug:broker:jvm"),
+  "真实 JVM 容器预检不得进入默认质量链",
+);
+assert.ok(
+  text("scripts/sparkplug-broker-jvm.mjs").includes("inspectFixedSparkplugImage") &&
+    text("scripts/sparkplug-broker-jvm.mjs").includes("createSparkplugSecretLease") &&
+    text("scripts/sparkplug-broker-read.cases.mjs").includes("verifySparkplugJvmArtifact"),
+  "Sparkplug JVM 必须复用固定镜像、凭据及编译产物回归",
+);
+assert.equal(
   scripts["test:mqtt:image"],
   "node --test scripts/docker-mqtt-image-review.cases.mjs",
   "MQTT 镜像审核测试入口不正确",

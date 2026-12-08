@@ -1,17 +1,32 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { Buffer } from "node:buffer";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { SPARKPLUG_CREDENTIAL_TARGET } from "./sparkplug-broker-mount-contract.mjs";
 import {
   assertSparkplugReadConfirmation,
   createSparkplugReadPlan,
+  createSparkplugJvmPlan,
+  parseSparkplugJvmEvidence,
+  runSparkplugJvmProbe,
+  sparkplugJvmArguments,
+  verifySparkplugJvmIsolation,
   parseSparkplugReadDigest,
   runSparkplugReadProbe,
   sparkplugReadArguments,
   SPARKPLUG_READ_PROBE,
   verifySparkplugReadIsolation,
 } from "./sparkplug-broker-read.mjs";
+import {
+  readSparkplugJvmArtifact,
+  verifySparkplugJvmArtifact,
+  SPARKPLUG_JVM_MARKER,
+  SPARKPLUG_JVM_TMPFS,
+} from "./sparkplug-broker-jvm-contract.mjs";
+import { assertSparkplugJvmConfirmation } from "./sparkplug-broker-jvm.mjs";
 
 const SESSION = "a".repeat(32);
 const CONTAINER = "b".repeat(64);
@@ -23,6 +38,8 @@ const IMAGE = {
 };
 const SOURCE = "C:\\Temp\\adui-scada-sparkplug-secret-Ab12Cd\\credentials.xml";
 const PLAN = createSparkplugReadPlan(SESSION, IMAGE, SOURCE);
+const JVM_PLAN = createSparkplugJvmPlan(SESSION, IMAGE, SOURCE);
+const JVM_COMMAND = sparkplugJvmArguments(JVM_PLAN).slice(-2);
 const LABELS = {
   "org.adui.scada.sparkplug.scope": "credential-read-only",
   "org.adui.scada.sparkplug.session": SESSION,
@@ -32,21 +49,28 @@ const CONFIG_TARGET = "/opt/hivemq/extensions/hivemq-file-rbac-extension/conf/co
 const OUTPUT =
   DIGEST + "  " + SPARKPLUG_CREDENTIAL_TARGET + "\n" + CONFIG_DIGEST + "  " + CONFIG_TARGET + "\n";
 
-function model() {
+const JVM_OUTPUT = SPARKPLUG_JVM_MARKER + "\n" + OUTPUT;
+
+function model(jvm = false) {
+  const plan = jvm ? JVM_PLAN : PLAN;
+  const command = jvm ? JVM_COMMAND : ["-c", SPARKPLUG_READ_PROBE];
   return {
     Id: CONTAINER,
-    Name: "/" + PLAN.name,
+    Name: "/" + plan.name,
     Image: IMAGE.imageId,
     ImageManifestDescriptor: { digest: IMAGE.platformManifestDigest },
     Path: "/bin/sh",
-    Args: ["-c", SPARKPLUG_READ_PROBE],
+    Args: [...command],
     Config: {
       Image: IMAGE.imageId,
-      Labels: { ...LABELS },
+      Labels: {
+        ...LABELS,
+        "org.adui.scada.sparkplug.scope": jvm ? "jvm-preflight" : "credential-read-only",
+      },
       User: "10000:10000",
       WorkingDir: "/opt/hivemq",
       Entrypoint: ["/bin/sh"],
-      Cmd: ["-c", SPARKPLUG_READ_PROBE],
+      Cmd: [...command],
       Env: [...IMAGE.env],
       Healthcheck: { Test: ["NONE"] },
       Tty: false,
@@ -63,10 +87,11 @@ function model() {
       Runtime: "runc",
       LogConfig: { Type: "none" },
       RestartPolicy: { Name: "no", MaximumRetryCount: 0 },
-      Memory: 67108864,
-      MemorySwap: 67108864,
-      NanoCpus: 500000000,
-      PidsLimit: 32,
+      Memory: jvm ? 268435456 : 67108864,
+      MemorySwap: jvm ? 268435456 : 67108864,
+      NanoCpus: jvm ? 1000000000 : 500000000,
+      PidsLimit: jvm ? 64 : 32,
+      ...(jvm ? { Tmpfs: { ...SPARKPLUG_JVM_TMPFS } } : {}),
       CapDrop: ["ALL"],
       SecurityOpt: ["no-new-privileges:true"],
       PidMode: "",
@@ -77,7 +102,7 @@ function model() {
       Mounts: [
         {
           Type: "bind",
-          Source: PLAN.source,
+          Source: plan.source,
           Target: SPARKPLUG_CREDENTIAL_TARGET,
           ReadOnly: true,
           BindOptions: { Propagation: "rprivate" },
@@ -88,7 +113,7 @@ function model() {
     Mounts: [
       {
         Type: "bind",
-        Source: PLAN.source,
+        Source: plan.source,
         Destination: SPARKPLUG_CREDENTIAL_TARGET,
         RW: false,
         Propagation: "rprivate",
@@ -115,7 +140,8 @@ function result(stdout = "", status = 0) {
 function fixture(options = {}) {
   const calls = [];
   const events = [];
-  const value = model();
+  const jvm = options.jvm === true;
+  const value = model(jvm);
   let active = false;
   let released = false;
   const exit = (code) => {
@@ -137,7 +163,7 @@ function fixture(options = {}) {
       return result();
     }
     if (args[1] === "create") {
-      assert.deepEqual(args, sparkplugReadArguments(PLAN));
+      assert.deepEqual(args, jvm ? sparkplugJvmArguments(JVM_PLAN) : sparkplugReadArguments(PLAN));
       active = true;
       events.push("容器创建");
       options.afterCreate?.(value);
@@ -162,7 +188,7 @@ function fixture(options = {}) {
       }
       exit(0);
       options.afterExit?.(value);
-      return result(options.output ?? OUTPUT);
+      return result(options.output ?? (jvm ? JVM_OUTPUT : OUTPUT));
     }
     if (args[1] === "stop") {
       assert.deepEqual(args, ["container", "stop", "--time", "3", CONTAINER]);
@@ -204,7 +230,10 @@ function fixture(options = {}) {
     calls,
     events,
     value,
-    execute: () => runSparkplugReadProbe(run, IMAGE, createLease, SESSION),
+    execute: () =>
+      jvm
+        ? runSparkplugJvmProbe(run, IMAGE, createLease, SESSION)
+        : runSparkplugReadProbe(run, IMAGE, createLease, SESSION),
     isActive: () => active,
     isReleased: () => released,
   };
@@ -473,6 +502,194 @@ void test("Sparkplug 正确确认入口只加载固定依赖并在安全替身�
   assert.equal(child.stdout, "");
   if (process.platform === "win32") {
     assert.equal(child.stderr, marker + "\nSparkplug 凭据读取验收未完成，外部异常已脱敏\n");
+  } else {
+    assert.match(child.stderr, /唯一固定确认参数/u);
+    assert.doesNotMatch(child.stderr, /Runner 替身已到达/u);
+  }
+});
+
+void test("Sparkplug JVM 固定源码与编译产物完整性校验拒绝任何漂移", () => {
+  const bytes = readSparkplugJvmArtifact();
+  assert.equal(bytes.length, 10141);
+  assert.equal(bytes.readUInt16BE(6), 55);
+  assert.equal(
+    createHash("sha256").update(bytes).digest("hex"),
+    "1b57b314e38043f257b9affb494c5984c831c81a295ced514a7f79ad87ff0734",
+  );
+  const source = readFileSync(new URL("./sparkplug-jvm/AduiRbacProbe.java", import.meta.url));
+  const compressed = readFileSync(
+    new URL("./sparkplug-jvm/AduiRbacProbe.class.gz", import.meta.url),
+  );
+  assert.deepEqual(verifySparkplugJvmArtifact(source, compressed), bytes);
+  const changed = Buffer.from(compressed);
+  changed[0] ^= 1;
+  assert.throws(() => verifySparkplugJvmArtifact(source, changed), /编译产物校验失败/u);
+  assert.throws(
+    () => verifySparkplugJvmArtifact(Buffer.concat([source, Buffer.from(" ")]), compressed),
+    /编译产物校验失败/u,
+  );
+});
+
+void test("Sparkplug JVM 只允许固定探针临时空间与单文件只读挂载", () => {
+  const args = sparkplugJvmArguments(JVM_PLAN);
+  const program = args.at(-1);
+  for (const flag of [
+    "--network=none",
+    "--entrypoint=/bin/sh",
+    "--user=10000:10000",
+    "--read-only",
+    "--cap-drop=ALL",
+    "--memory=268435456",
+    "--memory-swap=268435456",
+    "--cpus=1",
+    "--pids-limit=64",
+  ])
+    assert.ok(args.includes(flag));
+  assert.equal(args.filter((value) => value === "--mount").length, 1);
+  assert.equal(args.filter((value) => value === "--tmpfs").length, 1);
+  assert.equal(args[args.indexOf("--tmpfs") + 1], "/tmp:" + SPARKPLUG_JVM_TMPFS["/tmp"]);
+  assert.match(program, /\/opt\/java\/openjdk\/bin\/java/u);
+  assert.match(program, /-cp \/tmp AduiRbacProbe/u);
+  assert.match(program, /DisableAttachMechanism/u);
+  assert.doesNotMatch(program, /java -jar|hivemq\.jar|scada_sparkplug_gateway_password/u);
+  assert.ok(program.length < 25000);
+  assert.equal(sparkplugReadArguments(PLAN).includes("--tmpfs"), false);
+  assert.doesNotMatch(SPARKPLUG_READ_PROBE, /AduiRbacProbe/u);
+});
+
+void test("Sparkplug JVM 隔离核验拒绝模式交叉及临时目录或资源限额漂移", () => {
+  assert.doesNotThrow(() => verifySparkplugJvmIsolation(JVM_PLAN, model(true), CONTAINER));
+  assert.throws(() => verifySparkplugReadIsolation(PLAN, model(true), CONTAINER));
+  assert.throws(() => verifySparkplugJvmIsolation(JVM_PLAN, model(), CONTAINER));
+  for (const mutate of [
+    (value) => {
+      value.HostConfig.Tmpfs = {};
+    },
+    (value) => {
+      value.HostConfig.Tmpfs["/opt/hivemq"] = "rw";
+    },
+    (value) => {
+      value.HostConfig.Memory = 536870912;
+    },
+    (value) => {
+      value.Config.Cmd = ["-c", "其他程序"];
+    },
+    (value) => {
+      value.HostConfig.NetworkMode = "bridge";
+    },
+    (value) => {
+      value.Mounts[0].RW = true;
+    },
+  ]) {
+    const value = model(true);
+    mutate(value);
+    assert.throws(() => verifySparkplugJvmIsolation(JVM_PLAN, value, CONTAINER));
+  }
+});
+
+void test("Sparkplug JVM 证据必须含固定成功标记和同一租约的两文件摘要", () => {
+  assert.equal(parseSparkplugJvmEvidence(JVM_OUTPUT), DIGEST);
+  assert.equal(parseSparkplugJvmEvidence(JVM_OUTPUT.replaceAll("\n", "\r\n")), DIGEST);
+  for (const output of [
+    OUTPUT,
+    SPARKPLUG_JVM_MARKER,
+    JVM_OUTPUT + "额外日志",
+    "其他内容\n" + JVM_OUTPUT,
+    JVM_OUTPUT.replace(CONFIG_DIGEST, "f".repeat(64)),
+  ])
+    assert.throws(() => parseSparkplugJvmEvidence(output), /证据不匹配/u);
+});
+
+void test("Sparkplug JVM 预检成功回收且不宣告完整扩展兼容或运行准入", () => {
+  const f = fixture({ jvm: true });
+  const report = f.execute();
+  assert.equal(report.status, "SPARKPLUG_BROKER_JVM_PREFLIGHT_VERIFIED");
+  assert.equal(report.jvmParserVerified, true);
+  assert.equal(report.sdkLinkageVerified, true);
+  assert.equal(report.parsedUsers, 2);
+  assert.equal(report.parsedRoles, 2);
+  assert.equal(report.parsedPermissions, 10);
+  assert.equal(report.hashingFixtureVerified, true);
+  assert.equal(report.validatorNegativeControlRejected, true);
+  assert.equal(report.credentialArchiveCreated, false);
+  assert.equal(report.resourcesReclaimed, true);
+  assert.equal(report.secretsReclaimed, true);
+  assert.equal(report.residualResources, false);
+  for (const key of [
+    "extensionCompatibilityVerified",
+    "imageSecurityVerified",
+    "licenseReviewComplete",
+    "runtimeIsolationVerified",
+    "startupAdmitted",
+    "brokerStarted",
+    "plaintextRolePasswordsMounted",
+  ])
+    assert.equal(report[key], false);
+  assert.equal(f.isActive(), false);
+  assert.equal(f.isReleased(), true);
+  assert.doesNotMatch(JSON.stringify(report), /cccccccc|901db368|credentials\.xml/u);
+});
+
+void test("Sparkplug JVM 缺少标记或创建态隔离失败及超时均拒绝成功并回收", () => {
+  for (const options of [
+    { output: OUTPUT },
+    { startFailed: true },
+    { createLost: true },
+    {
+      afterCreate(value) {
+        value.HostConfig.Tmpfs = {};
+      },
+    },
+    {
+      afterExit(value) {
+        value.HostConfig.ReadonlyRootfs = false;
+      },
+    },
+  ]) {
+    const f = fixture({ ...options, jvm: true });
+    assert.throws(f.execute, /验收未通过/u);
+    assert.equal(f.isActive(), false);
+    assert.equal(f.isReleased(), true);
+  }
+});
+
+void test("Sparkplug JVM 真实入口仅允许 Windows 唯一确认参数并安全加载固定依赖", () => {
+  const confirmation = "--confirm-sparkplug-jvm-preflight";
+  assert.doesNotThrow(() => assertSparkplugJvmConfirmation([confirmation], "win32"));
+  assert.throws(() => assertSparkplugJvmConfirmation([confirmation], "linux"));
+  const entry = fileURLToPath(new URL("./sparkplug-broker-jvm.mjs", import.meta.url));
+  for (const args of [[], [confirmation, "其他"]]) {
+    const child = spawnSync(process.execPath, [entry, ...args], {
+      encoding: "utf8",
+      timeout: 10000,
+    });
+    assert.ifError(child.error);
+    assert.equal(child.status, 1);
+    assert.equal(child.stdout, "");
+    assert.match(child.stderr, /唯一固定确认参数/u);
+  }
+  const runner = new URL("./docker-opcua-lab.mjs", import.meta.url).href;
+  const marker = "Sparkplug JVM Docker Runner 替身已到达";
+  const source =
+    "export function createLocalDockerRunner() { process.stderr.write(" +
+    JSON.stringify(marker + "\n") +
+    '); throw new Error("不得回显的替身异常"); }';
+  const preload =
+    'import { registerHooks } from "node:module"; registerHooks({ load(url, context, nextLoad) { if (url === ' +
+    JSON.stringify(runner) +
+    ') return { format: "module", shortCircuit: true, source: ' +
+    JSON.stringify(source) +
+    " }; return nextLoad(url, context); } });";
+  const child = spawnSync(
+    process.execPath,
+    ["--import", "data:text/javascript," + encodeURIComponent(preload), entry, confirmation],
+    { encoding: "utf8", timeout: 10000 },
+  );
+  assert.ifError(child.error);
+  assert.equal(child.status, 1);
+  assert.equal(child.stdout, "");
+  if (process.platform === "win32") {
+    assert.equal(child.stderr, marker + "\nSparkplug JVM 预检未完成，外部异常已脱敏\n");
   } else {
     assert.match(child.stderr, /唯一固定确认参数/u);
     assert.doesNotMatch(child.stderr, /Runner 替身已到达/u);
