@@ -57,10 +57,19 @@ function declarations(licenses) {
     }
     if (Object.hasOwn(choice, "expression") && !Object.hasOwn(choice, "license")) {
       if (licenses.length !== 1) fail("许可表达式不得与其他声明混用");
-      return { kind: "expression", value: field(choice.expression, true), acknowledgement: field(choice.acknowledgement) };
+      return {
+        kind: "expression",
+        value: field(choice.expression, true),
+        acknowledgement: field(choice.acknowledgement),
+      };
     }
     const license = choice.license;
-    if (Object.hasOwn(choice, "expression") || !license || typeof license !== "object" || Array.isArray(license)) {
+    if (
+      Object.hasOwn(choice, "expression") ||
+      !license ||
+      typeof license !== "object" ||
+      Array.isArray(license)
+    ) {
       fail("许可声明结构无效");
     }
     const hasId = Object.hasOwn(license, "id");
@@ -77,13 +86,20 @@ function declarations(licenses) {
 
 /** 投影固定 CycloneDX 1.6 顶层组件；不等同完整 Schema 校验。 */
 export function projectSparkplugLicenseBom(bom) {
-  if (bom?.bomFormat !== "CycloneDX" || bom.specVersion !== "1.6" || !Array.isArray(bom.components) || bom.components.length === 0 || bom.components.length > 256) {
+  if (
+    bom?.bomFormat !== "CycloneDX" ||
+    bom.specVersion !== "1.6" ||
+    !Array.isArray(bom.components) ||
+    bom.components.length === 0 ||
+    bom.components.length > 256
+  ) {
     fail("CycloneDX 1.6 顶层组件集合无效");
   }
   const rows = new Map();
   const references = new Set();
   for (const component of bom.components) {
-    if (!component || typeof component !== "object" || Array.isArray(component)) fail("组件结构无效");
+    if (!component || typeof component !== "object" || Array.isArray(component))
+      fail("组件结构无效");
     const identity = {
       type: field(component.type, true),
       group: field(component.group),
@@ -93,7 +109,8 @@ export function projectSparkplugLicenseBom(bom) {
       bomRef: field(component["bom-ref"]),
     };
     const key = JSON.stringify(identity);
-    if (rows.has(key) || (identity.bomRef !== null && references.has(identity.bomRef))) fail("组件身份或引用重复");
+    if (rows.has(key) || (identity.bomRef !== null && references.has(identity.bomRef)))
+      fail("组件身份或引用重复");
     if (identity.bomRef !== null) references.add(identity.bomRef);
     rows.set(key, { identity, declarations: declarations(component.licenses) });
   }
@@ -110,13 +127,21 @@ function readJson(bytes) {
 
 /** 先核对同一固定镜像材料，再比较两个独立投影；不推断 SPDX 合法性或合规性。 */
 export function reviewSparkplugLicenses(files, inventory, parseXml) {
-  if (!(files instanceof Map) || files.size !== SPARKPLUG_LICENSE_PATHS.length) fail("固定许可材料集合无效");
+  if (!(files instanceof Map) || files.size !== SPARKPLUG_LICENSE_PATHS.length)
+    fail("固定许可材料集合无效");
   const materials = SPARKPLUG_LICENSE_PATHS.map((path) => {
     const expected = inventory.filter((item) => item.path === path);
     const bytes = files.get(path);
-    if (expected.length !== 1 || !Buffer.isBuffer(bytes) || bytes.length === 0 || bytes.length > 2 * 1024 * 1024) fail("固定许可材料长度或摘要不匹配");
+    if (
+      expected.length !== 1 ||
+      !Buffer.isBuffer(bytes) ||
+      bytes.length === 0 ||
+      bytes.length > 2 * 1024 * 1024
+    )
+      fail("固定许可材料长度或摘要不匹配");
     const sha256 = createHash("sha256").update(bytes).digest("hex");
-    if (bytes.length !== expected[0].size || sha256 !== expected[0].sha256) fail("固定许可材料长度或摘要不匹配");
+    if (bytes.length !== expected[0].size || sha256 !== expected[0].sha256)
+      fail("固定许可材料长度或摘要不匹配");
     return { path, size: bytes.length, sha256 };
   });
   const json = projectSparkplugLicenseBom(readJson(files.get("sbom/bom.json")));
@@ -129,11 +154,18 @@ export function reviewSparkplugLicenses(files, inventory, parseXml) {
       identity: JSON.parse(key),
       jsonDeclarations: left ? left.declarations : null,
       xmlDeclarations: right ? right.declarations : null,
-      matched: !!left && !!right && JSON.stringify(left.declarations) === JSON.stringify(right.declarations),
+      matched:
+        !!left &&
+        !!right &&
+        JSON.stringify(left.declarations) === JSON.stringify(right.declarations),
     };
   });
-  const missingJson = rows.filter((row) => row.jsonDeclarations?.length === 0).map((row) => row.identity);
-  const missingXml = rows.filter((row) => row.xmlDeclarations?.length === 0).map((row) => row.identity);
+  const missingJson = rows
+    .filter((row) => row.jsonDeclarations?.length === 0)
+    .map((row) => row.identity);
+  const missingXml = rows
+    .filter((row) => row.xmlDeclarations?.length === 0)
+    .map((row) => row.identity);
   const mismatches = rows.filter((row) => !row.matched);
   return {
     status: "SPARKPLUG_BROKER_LICENSE_EVIDENCE_COLLECTED",
@@ -142,7 +174,9 @@ export function reviewSparkplugLicenses(files, inventory, parseXml) {
     verifiedMetadataBytes: materials.reduce((sum, item) => sum + item.size, 0),
     jsonTopLevelComponents: json.size,
     xmlTopLevelComponents: xml.size,
-    componentProjectionMatched: rows.every((row) => row.jsonDeclarations !== null && row.xmlDeclarations !== null),
+    componentProjectionMatched: rows.every(
+      (row) => row.jsonDeclarations !== null && row.xmlDeclarations !== null,
+    ),
     licenseDeclarationsMatched: mismatches.length === 0,
     missingJson,
     missingXml,
@@ -220,14 +254,24 @@ export function parseSparkplugWindowsLicenseBom(bytes) {
   const systemRoot = process.env.SystemRoot;
   if (process.platform !== "win32" || !systemRoot) fail("需要本机 Windows XML 校验环境");
   const executable = join(systemRoot, "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
-  const result = spawnSync(executable, ["-NoLogo", "-NoProfile", "-NonInteractive", "-EncodedCommand", Buffer.from(XML_PROJECTION, "utf16le").toString("base64")], {
-    input: bytes.toString("base64"),
-    encoding: "utf8",
-    timeout: 15000,
-    maxBuffer: 2 * 1024 * 1024,
-    windowsHide: true,
-    shell: false,
-  });
+  const result = spawnSync(
+    executable,
+    [
+      "-NoLogo",
+      "-NoProfile",
+      "-NonInteractive",
+      "-EncodedCommand",
+      Buffer.from(XML_PROJECTION, "utf16le").toString("base64"),
+    ],
+    {
+      input: bytes.toString("base64"),
+      encoding: "utf8",
+      timeout: 15000,
+      maxBuffer: 2 * 1024 * 1024,
+      windowsHide: true,
+      shell: false,
+    },
+  );
   if (result.error || result.status !== 0) fail("本机 XML 许可证据读取失败");
   try {
     return JSON.parse(result.stdout);
@@ -239,25 +283,43 @@ export function parseSparkplugWindowsLicenseBom(bytes) {
 async function reviewFixedSources(root) {
   const { readVerifiedSparkplugBrokerSources } = await import("./sparkplug-broker-source.mjs");
   const { readSparkplugZipFiles } = await import("./sparkplug-broker-build.mjs");
-  const { SPARKPLUG_CANDIDATE_ID, SPARKPLUG_CANDIDATE_INVENTORY } = await import("./sparkplug-broker-content.mjs");
+  const { SPARKPLUG_CANDIDATE_ID, SPARKPLUG_CANDIDATE_INVENTORY } =
+    await import("./sparkplug-broker-content.mjs");
   const { brokerBytes, rbacBytes } = readVerifiedSparkplugBrokerSources(root);
   const brokerPaths = SPARKPLUG_LICENSE_PATHS.filter((path) => !path.startsWith("extensions/"));
-  const broker = readSparkplugZipFiles(brokerBytes, brokerPaths.map((path) => ROOT + path));
+  const broker = readSparkplugZipFiles(
+    brokerBytes,
+    brokerPaths.map((path) => ROOT + path),
+  );
   const rbac = readSparkplugZipFiles(rbacBytes, [EXTENSION + "LICENSE"]);
   const files = new Map(brokerPaths.map((path) => [path, broker.get(ROOT + path)]));
   files.set("extensions/" + EXTENSION + "LICENSE", rbac.get(EXTENSION + "LICENSE"));
-  const report = reviewSparkplugLicenses(files, SPARKPLUG_CANDIDATE_INVENTORY, parseSparkplugWindowsLicenseBom);
-  if (report.jsonTopLevelComponents !== 58 || report.xmlTopLevelComponents !== 58 || report.missingJson.length !== 1 || report.missingXml.length !== 1) fail("组件统计与已验收元数据证据不一致");
+  const report = reviewSparkplugLicenses(
+    files,
+    SPARKPLUG_CANDIDATE_INVENTORY,
+    parseSparkplugWindowsLicenseBom,
+  );
+  if (
+    report.jsonTopLevelComponents !== 58 ||
+    report.xmlTopLevelComponents !== 58 ||
+    report.missingJson.length !== 1 ||
+    report.missingXml.length !== 1
+  )
+    fail("组件统计与已验收元数据证据不一致");
   return { imageId: SPARKPLUG_CANDIDATE_ID, ...report };
 }
 
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
   try {
-    if (process.argv.length !== 3 || process.argv[2] !== "--confirm-review-sparkplug-licenses") fail("需要唯一固定确认参数");
+    if (process.argv.length !== 3 || process.argv[2] !== "--confirm-review-sparkplug-licenses")
+      fail("需要唯一固定确认参数");
     const report = await reviewFixedSources(resolve(import.meta.dirname, ".."));
     process.stdout.write(JSON.stringify(report) + "\n");
   } catch (error) {
-    const message = error instanceof SparkplugLicenseError ? error.message : "Sparkplug 固定许可材料读取失败，外部异常已脱敏";
+    const message =
+      error instanceof SparkplugLicenseError
+        ? error.message
+        : "Sparkplug 固定许可材料读取失败，外部异常已脱敏";
     process.stderr.write(message + "\n");
     process.exitCode = 1;
   }

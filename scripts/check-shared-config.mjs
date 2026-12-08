@@ -288,9 +288,7 @@ assert.ok(
   "真实固定发行包许可证据审核不得进入默认质量链",
 );
 assert.ok(
-  text("scripts/sparkplug-broker-license.mjs").includes(
-    'import("./sparkplug-broker-content.mjs")',
-  ),
+  text("scripts/sparkplug-broker-license.mjs").includes('import("./sparkplug-broker-content.mjs")'),
   "Sparkplug 许可证据审核必须复用已验收候选内容摘要",
 );
 assert.equal(

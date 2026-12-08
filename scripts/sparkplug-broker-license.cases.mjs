@@ -48,7 +48,10 @@ void test("Sparkplug 许可投影忽略组件和声明排列顺序并定位缺�
     return xml;
   });
   assert.equal(report.verifiedMetadataFiles, 7);
-  assert.equal(report.verifiedMetadataBytes, inventory.reduce((sum, item) => sum + item.size, 0));
+  assert.equal(
+    report.verifiedMetadataBytes,
+    inventory.reduce((sum, item) => sum + item.size, 0),
+  );
   assert.equal(report.componentProjectionMatched, true);
   assert.equal(report.licenseDeclarationsMatched, true);
   assert.equal(report.missingJson.length, 1);
@@ -66,7 +69,9 @@ void test("Sparkplug 许可投影忽略组件和声明排列顺序并定位缺�
 
 void test("Sparkplug 相同组件数量不能掩盖身份不匹配", () => {
   const { files, inventory } = fixture();
-  const report = reviewSparkplugLicenses(files, inventory, () => bom([first, { ...second, name: "其他" }, third]));
+  const report = reviewSparkplugLicenses(files, inventory, () =>
+    bom([first, { ...second, name: "其他" }, third]),
+  );
   assert.equal(report.jsonTopLevelComponents, report.xmlTopLevelComponents);
   assert.equal(report.componentProjectionMatched, false);
   assert.equal(report.licenseDeclarationsMatched, false);
@@ -77,7 +82,9 @@ void test("Sparkplug 相同组件数量不能掩盖身份不匹配", () => {
 
 void test("Sparkplug 声明数量相同但许可内容变化仍必须报告差异", () => {
   const { files, inventory } = fixture();
-  const report = reviewSparkplugLicenses(files, inventory, () => bom([first, second, { ...third, licenses: [{ expression: "MIT AND Apache-2.0" }] }]));
+  const report = reviewSparkplugLicenses(files, inventory, () =>
+    bom([first, second, { ...third, licenses: [{ expression: "MIT AND Apache-2.0" }] }]),
+  );
   assert.equal(report.componentProjectionMatched, true);
   assert.equal(report.licenseDeclarationsMatched, false);
   assert.equal(report.mismatches.length, 1);
@@ -86,13 +93,28 @@ void test("Sparkplug 声明数量相同但许可内容变化仍必须报告差�
 
 void test("Sparkplug 拒绝重复组件身份及重复 BOM 引用", () => {
   assert.throws(() => projectSparkplugLicenseBom(bom([first, first])), /组件身份或引用重复/u);
-  assert.throws(() => projectSparkplugLicenseBom(bom([first, { ...second, "bom-ref": "alpha" }])), /组件身份或引用重复/u);
+  assert.throws(
+    () => projectSparkplugLicenseBom(bom([first, { ...second, "bom-ref": "alpha" }])),
+    /组件身份或引用重复/u,
+  );
 });
 
 void test("Sparkplug 拒绝非法组件结构、控制字符和混合许可表达式", () => {
-  const invalid = [null, { ...first, name: "" }, { ...first, name: "异常\n名称" }, { ...first, licenses: null }, { ...first, licenses: [{ license: {} }] }, { ...first, licenses: [{ license: { id: "MIT", name: "其他" } }] }, { ...first, licenses: [{ expression: "MIT" }, ...first.licenses] }];
-  for (const component of invalid) assert.throws(() => projectSparkplugLicenseBom(bom([component])), /许可证据审核失败/u);
-  assert.throws(() => projectSparkplugLicenseBom({ ...bom(), specVersion: "1.5" }), /顶层组件集合无效/u);
+  const invalid = [
+    null,
+    { ...first, name: "" },
+    { ...first, name: "异常\n名称" },
+    { ...first, licenses: null },
+    { ...first, licenses: [{ license: {} }] },
+    { ...first, licenses: [{ license: { id: "MIT", name: "其他" } }] },
+    { ...first, licenses: [{ expression: "MIT" }, ...first.licenses] },
+  ];
+  for (const component of invalid)
+    assert.throws(() => projectSparkplugLicenseBom(bom([component])), /许可证据审核失败/u);
+  assert.throws(
+    () => projectSparkplugLicenseBom({ ...bom(), specVersion: "1.5" }),
+    /顶层组件集合无效/u,
+  );
 });
 
 void test("Sparkplug 材料篡改或缺失必须先于 XML 解析失败", () => {
@@ -104,9 +126,18 @@ void test("Sparkplug 材料篡改或缺失必须先于 XML 解析失败", () => 
   const missing = new Map(files);
   missing.delete("sbom/bom.xml");
   for (const candidate of [altered, missing]) {
-    assert.throws(() => reviewSparkplugLicenses(candidate, inventory, () => assert.fail("不得进入 XML 解析")), /固定许可材料/u);
+    assert.throws(
+      () => reviewSparkplugLicenses(candidate, inventory, () => assert.fail("不得进入 XML 解析")),
+      /固定许可材料/u,
+    );
   }
-  assert.throws(() => reviewSparkplugLicenses(files, [...inventory, inventory[0]], () => assert.fail("不得进入 XML 解析")), /固定许可材料/u);
+  assert.throws(
+    () =>
+      reviewSparkplugLicenses(files, [...inventory, inventory[0]], () =>
+        assert.fail("不得进入 XML 解析"),
+      ),
+    /固定许可材料/u,
+  );
 });
 
 void test("Sparkplug 真实许可审核入口拒绝缺失或附加确认参数", () => {
@@ -118,13 +149,31 @@ void test("Sparkplug 真实许可审核入口拒绝缺失或附加确认参数",
   }
 });
 
-void test("Sparkplug 非 Windows 环境拒绝原生许可 XML 解析", { skip: process.platform === "win32" }, () => {
-  assert.throws(() => parseSparkplugWindowsLicenseBom(Buffer.from("测试")), /需要本机 Windows/u);
-});
+void test(
+  "Sparkplug 非 Windows 环境拒绝原生许可 XML 解析",
+  { skip: process.platform === "win32" },
+  () => {
+    assert.throws(() => parseSparkplugWindowsLicenseBom(Buffer.from("测试")), /需要本机 Windows/u);
+  },
+);
 
-void test("Sparkplug Windows 原生 XML 投影保留多许可与缺失项并拒绝 DTD", { skip: process.platform !== "win32" }, () => {
-  const xml = Buffer.from('<bom xmlns="http://cyclonedx.org/schema/bom/1.6"><components><component type="library" bom-ref="alpha"><group>example</group><name>alpha</name><version>1.0.0</version><purl>pkg:maven/example/alpha@1.0.0</purl><licenses><license><id>Apache-2.0</id></license><license><name>示例许可证</name></license></licenses></component><component type="library" bom-ref="beta"><name>beta</name></component><component type="library"><name>gamma</name><licenses><expression>MIT OR Apache-2.0</expression></licenses></component></components></bom>');
-  const actual = projectSparkplugLicenseBom(parseSparkplugWindowsLicenseBom(xml));
-  assert.deepEqual(actual, projectSparkplugLicenseBom(bom()));
-  assert.throws(() => parseSparkplugWindowsLicenseBom(Buffer.from('<!DOCTYPE bom [<!ENTITY x "禁止">]><bom xmlns="http://cyclonedx.org/schema/bom/1.6">&x;</bom>')), /本机 XML 许可证据读取失败/u);
-});
+void test(
+  "Sparkplug Windows 原生 XML 投影保留多许可与缺失项并拒绝 DTD",
+  { skip: process.platform !== "win32" },
+  () => {
+    const xml = Buffer.from(
+      '<bom xmlns="http://cyclonedx.org/schema/bom/1.6"><components><component type="library" bom-ref="alpha"><group>example</group><name>alpha</name><version>1.0.0</version><purl>pkg:maven/example/alpha@1.0.0</purl><licenses><license><id>Apache-2.0</id></license><license><name>示例许可证</name></license></licenses></component><component type="library" bom-ref="beta"><name>beta</name></component><component type="library"><name>gamma</name><licenses><expression>MIT OR Apache-2.0</expression></licenses></component></components></bom>',
+    );
+    const actual = projectSparkplugLicenseBom(parseSparkplugWindowsLicenseBom(xml));
+    assert.deepEqual(actual, projectSparkplugLicenseBom(bom()));
+    assert.throws(
+      () =>
+        parseSparkplugWindowsLicenseBom(
+          Buffer.from(
+            '<!DOCTYPE bom [<!ENTITY x "禁止">]><bom xmlns="http://cyclonedx.org/schema/bom/1.6">&x;</bom>',
+          ),
+        ),
+      /本机 XML 许可证据读取失败/u,
+    );
+  },
+);
