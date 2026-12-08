@@ -29,6 +29,11 @@ CMD ["node", "apps/mqtt-simulator/src/publisher-main.mjs"]
 FROM simulator-runtime AS acl-probe
 CMD ["node", "apps/mqtt-simulator/src/acl-probe-main.mjs"]
 
+# Sparkplug 专用客户端镜像候选，默认缺少内部确认参数时拒绝连接。
+FROM simulator-runtime AS sparkplug-edge
+COPY --from=build --chown=node:node /workspace/scripts/sparkplug-client-session.mjs /workspace/scripts/sparkplug-client-session.mjs
+CMD ["node", "apps/mqtt-simulator/src/sparkplug-client-main.mjs"]
+
 FROM runtime AS gateway
 COPY --from=build --chown=node:node /workspace/apps/gateway/package.json /workspace/apps/gateway/package.json
 COPY --from=build --chown=node:node /workspace/apps/gateway/node_modules/ /workspace/apps/gateway/node_modules/
@@ -36,6 +41,11 @@ COPY --from=build --chown=node:node /workspace/apps/gateway/src/ /workspace/apps
 COPY --from=build --chown=node:node /workspace/packages/core/package.json /workspace/packages/core/package.json
 COPY --from=build --chown=node:node /workspace/packages/core/src/ /workspace/packages/core/src/
 CMD ["node", "apps/gateway/src/mqtt-lab-main.ts"]
+
+# 复用固定 Gateway 依赖，不开放通用注册表或真实启动入口。
+FROM gateway AS sparkplug-gateway
+COPY --from=build --chown=node:node /workspace/scripts/sparkplug-client-session.mjs /workspace/scripts/sparkplug-client-session.mjs
+CMD ["node", "apps/gateway/src/sparkplug-client-main.mjs"]
 
 # 联合 Gateway 复用固定 SDK、Core 和源码层，只替换内部实验入口。
 FROM gateway AS multiprotocol-gateway

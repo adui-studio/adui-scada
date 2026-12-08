@@ -137,3 +137,22 @@ void test("MQTT ACL 真实 SDK 入口只读固定秘密文件并输出脱敏证�
   assert.ok(gatewayEntry.includes("/run/secrets/" + gatewaySecret));
   assert.ok(!gatewayEntry.includes("/run/secrets/" + publisherSecret));
 });
+
+void test("Sparkplug 客户端镜像复用固定依赖层且默认不授权连接", () => {
+  const stages = dockerfile.split(/^FROM /mu);
+  for (const [base, target, entry] of [
+    ["simulator-runtime", "sparkplug-edge", "apps/mqtt-simulator/src/sparkplug-client-main.mjs"],
+    ["gateway", "sparkplug-gateway", "apps/gateway/src/sparkplug-client-main.mjs"],
+  ]) {
+    const stage = stages.find((value) => value.startsWith(base + " AS " + target + "\n"));
+    assert.ok(stage);
+    assert.equal(
+      stage.split(/\r?\n/u).filter((line) => /^(?:COPY|CMD) /u.test(line)).join("\n"),
+      "COPY --from=build --chown=node:node /workspace/scripts/sparkplug-client-session.mjs /workspace/scripts/sparkplug-client-session.mjs\n" +
+        'CMD ["node", "' + entry + '"]',
+    );
+    assert.doesNotMatch(stage, /--confirm-sparkplug-client-candidate|^USER |^ENTRYPOINT |^ENV /mu);
+  }
+  assert.ok(stages.at(-1)?.startsWith("gateway AS multiprotocol-gateway\n"));
+  assert.doesNotMatch(compose, /sparkplug-edge|sparkplug-gateway/u);
+});

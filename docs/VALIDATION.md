@@ -7332,3 +7332,13 @@ PR #296 已经维护者明确授权 Squash 合入 main `71f3a9cc103d9f93bb0b338f
 维护者 Windows 增量验收执行 `pnpm run test:sparkplug:edge && pnpm run test:gateway:sparkplug:mqtt && pnpm run test:sparkplug:broker:mount && pnpm run typecheck:gateway && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`。不要求重复无关 Scout、JVM 或真实 Broker 验收。
 
 不新增第三方依赖、镜像、Compose、真实启动 CLI 或生产配置，不拉取、重建、扫描、创建或启动容器。尚缺实际客户端入口/镜像、固定网络和资源台账、原始 MQTT 包级观察、拒绝原因与观察窗、过期死亡/断线/缺失扩展夹具、风险处置及独立单次授权；SP-B01～08 未关闭，licenseReviewComplete、imageSecurityVerified、riskAccepted、extensionCompatibilityVerified、runtimeIsolationVerified、startupAdmitted、brokerStarted 与 protocolInteropVerified 仍不作通过判断。禁止生产部署、再分发、真实设备与写入。
+
+## 2026-12-08 · A9-14b3 固定客户端会话入口与镜像候选
+
+PR #297 已经维护者授权 Squash 合入 main `ad3436f7ca8f48dfddae93de715cc95df2117a87`，最终验收提交 `ea27255f1aaec2413d48dea67b5ae100fc0cfab9` 的五份文件仅格式化，Git Tree `0fc73793dc242aae6e0f9eeb7868d74c05736534` 与合并树完全一致。Windows Edge 11/11、Gateway Sparkplug MQTT 12/12（含真实 SDK 测试对端）、角色挂载 15/15，合计 38/38；Gateway TypeScript、共享配置 11 个 TSConfig 消费端、中文 662 文件、Vite+ 815 格式/627 受检零警告错误、113 份 Markdown 和 Git 差异检查通过。
+
+协作环境 Node.js 22.16.0 实际运行新专项 9/9（238.516996ms，零失败、取消及跳过），包括两个真实 Node 默认拒绝子进程、角色/阶段确认、管道故障、顺序和关闭故障等用例；正向网络驱动和秘密读取为替身，四份候选文件与实测 Git Blob 一致。新增镜像阶段位置、复制路径、默认 CMD 及保留原最终目标已做局部静态核对；完整 Docker 配置测试、Vite+、中文、共享配置、文档检查及正式 Windows 验收未执行。协作环境未能直连 GitHub 拉取完整工作区，缺固定 pnpm/Vite+ 和 Docker；AI 错误复盘全文已获取并针对本次相关错误筛查，未完成逐段全文通读。
+
+Windows 定向验收：`pnpm run test:sparkplug:client`、`pnpm run test:mqtt:docker:config`、`pnpm run config:check`、`pnpm run messages:check`、`vp check --fix`、`vp check`、`pnpm run docs:check`、`git diff --check`。不重复前批真实 SDK 与挂载回归，不运行实际 Docker。
+
+30 秒为本批选择的候选进程协作取消预算，不保证强制终止或已回收全部资源；控制确认和本端 complete 不证明外部观察真实性、实际 Will 来源、无死亡观察窗口、ACL 或认证原因码。实际镜像构建及身份、UID/NTFS 读取、独占网络与资源台账、宿主硬截止和管道监督、原始 MQTT 包级证据、负向对照、风险处置及独立单次启动授权均待完成。未启动 Broker、未创建任何容器或网络、未重建或重扫 Broker 镜像；SP-B01～08 保持未关闭，startupAdmitted、protocolInteropVerified、brokerStarted、riskAccepted 等运行及安全标志仍不得置 true，禁止生产、再分发和真实设备写入。

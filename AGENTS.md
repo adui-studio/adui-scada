@@ -443,3 +443,11 @@ PR #296 已经维护者明确授权 Squash 合入 main `71f3a9cc103d9f93bb0b338f
 不新增第三方依赖、镜像、Compose、真实启动 CLI 或生产配置，不拉取、重建、扫描、创建或启动容器。尚缺实际客户端入口/镜像、固定网络和资源台账、原始 MQTT 包级观察、拒绝原因与观察窗、过期死亡/断线/缺失扩展夹具、风险处置及独立单次授权；SP-B01～08 未关闭，licenseReviewComplete、imageSecurityVerified、riskAccepted、extensionCompatibilityVerified、runtimeIsolationVerified、startupAdmitted、brokerStarted 与 protocolInteropVerified 仍不作通过判断。禁止生产部署、再分发、真实设备与写入。
 
 详见 [运行准入评审](docs/SPARKPLUG_BROKER_RUN_ADMISSION.md) 与 [验收](docs/VALIDATION.md)。
+
+## 2026-12-08 · A9-14b3 固定客户端会话入口与镜像候选
+
+PR #297 已经维护者授权 Squash 合入 main `ad3436f7ca8f48dfddae93de715cc95df2117a87`，最终验收提交 `ea27255f1aaec2413d48dea67b5ae100fc0cfab9` 的五份文件仅格式化，Git Tree `0fc73793dc242aae6e0f9eeb7868d74c05736534` 与合并树完全一致。Windows Edge 11/11、Gateway Sparkplug MQTT 12/12（含真实 SDK 测试对端）、角色挂载 15/15，合计 38/38；Gateway TypeScript、共享配置 11 个 TSConfig 消费端、中文 662 文件、Vite+ 815 格式/627 受检零警告错误、113 份 Markdown 和 Git 差异检查通过。
+
+在既有 MQTT Dockerfile 中复用 simulator-runtime 与 gateway 固定依赖层新增 `sparkplug-edge`、`sparkplug-gateway` 构建目标，默认 CMD 不携带内部确认；原最终 multiprotocol-gateway 目标、已有 Compose、原 MQTT 实验入口、固定基础镜像摘要、用户和锁文件保持不变。新增 `test:sparkplug:client` 离线测试接入 ready 与共享配置断言，扩展现有 `test:mqtt:docker:config` 静态用例；不新增第三方依赖或公开 Sparkplug 启动命令。
+
+30 秒为本批选择的候选进程协作取消预算，不保证强制终止或已回收全部资源；控制确认和本端 complete 不证明外部观察真实性、实际 Will 来源、无死亡观察窗口、ACL 或认证原因码。实际镜像构建及身份、UID/NTFS 读取、独占网络与资源台账、宿主硬截止和管道监督、原始 MQTT 包级证据、负向对照、风险处置及独立单次启动授权均待完成。未启动 Broker、未创建任何容器或网络、未重建或重扫 Broker 镜像；SP-B01～08 保持未关闭，startupAdmitted、protocolInteropVerified、brokerStarted、riskAccepted 等运行及安全标志仍不得置 true，禁止生产、再分发和真实设备写入。

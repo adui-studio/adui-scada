@@ -435,6 +435,16 @@ assert.ok(
   "完整质量链仅允许 Sparkplug 离线互操作契约测试",
 );
 assert.equal(
+  scripts["test:sparkplug:client"],
+  "node --test scripts/sparkplug-client-session.cases.mjs",
+  "Sparkplug 客户端候选测试入口不正确",
+);
+assert.ok(
+  scripts.ready?.includes("pnpm run test:sparkplug:client &&") &&
+    scripts["sparkplug:client"] === undefined,
+  "完整质量链仅允许 Sparkplug 客户端离线回归",
+);
+assert.equal(
   scripts["test:mqtt:image"],
   "node --test scripts/docker-mqtt-image-review.cases.mjs",
   "MQTT 镜像审核测试入口不正确",
