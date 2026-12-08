@@ -2826,3 +2826,12 @@ A9-14b3 首批新增纯离线固定会话与观察契约：绑定原候选 Image
 离线新增 `pnpm run test:sparkplug:client:build`，纳入 ready 与共享配置断言；真实构建独立于 ready。Windows 增量验收：先执行新专项、config:check、messages:check、vp check --fix、vp check、docs:check 和 git diff --check；通过后如有格式改动应提交，以当前已提交源码执行真实构建确认参数。只分享脱敏 JSON 与退出码，无需重复已完成的 Broker 风险、JVM、许可证、挂载及客户端会话专项。
 
 本批仅构建候选，不执行 Docker run/create/start 或 Compose up，不启动 Broker 或客户端，不建立实验运行网络、不创建口令、不重建或重扫 Broker。实际镜像与平台身份取证、UID/NTFS 凭据读取、独占网络、资源回收、宿主监督和真实包级观察仍待验证；SP-B01～08 不关闭，风险接受、完整许可、镜像安全、扩展兼容、运行隔离、互操作、启动准入及生产设备写入均保持拒绝。
+
+## 2026-12-08 · A9-15 HTTP / REST 固定只读协议候选
+
+- [HTTP / REST 驱动](../apps/gateway/src/drivers/http-rest-lab/http-rest-lab-driver.ts)：固定回环只读、响应与生命周期门禁。
+- [模拟器](../apps/gateway/lab/http-rest-lab-simulator.mjs)：normal/replay 固定实验对端。
+- [HTTP 专项](../apps/gateway/test/http-rest-lab.cases.mjs)：真实本机传输与共享 Host 回归。
+- [静态 Registry](../apps/gateway/src/adapter-registry.ts) 与 [版本化模板](../apps/gateway/src/device-lab-templates.ts)：新增 http-rest/local 与唯一液位 Tag。
+
+仅新增固定非生产只读适配器；不支持任意 REST API、现场认证/TLS、动态 JSON 映射、网络发现、通用设备写入、生产可信上行或发布准入，不修改 Core Schema、双框架 UI、数据库或依赖锁文件。后续优先其他工业协议扩展，具体厂商协议、SDK 和阶段编号仍须按需评审，不将建议升级为已确认选型。A9-07 生产可信身份及 Sparkplug 未完成门禁独立保留。

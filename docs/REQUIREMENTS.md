@@ -770,3 +770,9 @@ FR-003/004/007/009/010 与 NFR-001/002/003/005/006 在固定非生产本机范�
 ## 2026-12-07 · A9-14a Sparkplug B MQTT 5 只读接收候选
 
 FR-003/004/007/009/010 与 NFR-001/002/003/005/006 增加固定非生产本机 Sparkplug MQTT 5 接收候选及独立版本模板；完整订阅授权、消息状态、缓存失效与资源回收门禁复用 Gateway 既有契约，不开放任意目标、控制、写入或生产权限。不提高正式需求完成状态。详见 [工业协议路线](GATEWAY_PROTOCOL_ROADMAP.md) 与 [ADR-0077](adr/0077-multiprotocol-gateway-adapter-architecture.md)。
+
+## 2026-12-08 · A9-15 HTTP / REST 固定只读协议候选
+
+FR-003/004/007/009/010、NFR-001/002/003/005/006 的固定本机实验范围新增 `http-rest/local`；沿用共享 `ReadonlyGatewayDriver`、静态 Registry、Host/Runner 和 Core 采集契约。使用 Node 原生 HTTP，不增依赖。固定 `127.0.0.1:18485`、GET `/health` 和 `/v1/telemetry`，不接受地址、方法、路径、请求头、外部凭据或代理配置，不跟随重定向、不接受压缩。每次独立连接，整次操作 1500ms，响应头 8192 字节、正文 4096 字节上限，拒绝非 200、非 JSON、重复 Content-Type、非 UTF-8、截断、额外解析后字段、错误序号/质量/数值；等待请求和 Socket 关闭才交付。固定会话至多三次读，故障永久关闭，不自动重试；并发读拒绝，取消和 close 销毁在途请求。Tag `lab.http-rest.level` 映射 21/GOOD、22/UNCERTAIN、null/BAD；源时间缺失统一 null。版本化实验模板新增 `http-rest-local-v1`，累计 17 个模板、13 种非合成适配器（12 类接入协议或方式及 MQTT 上的 Sparkplug B）。固定响应序号只用于实验同会话，不证明通用 REST 防重放或来源认证。
+
+仅新增固定非生产只读适配器；不支持任意 REST API、现场认证/TLS、动态 JSON 映射、网络发现、通用设备写入、生产可信上行或发布准入，不修改 Core Schema、双框架 UI、数据库或依赖锁文件。后续优先其他工业协议扩展，具体厂商协议、SDK 和阶段编号仍须按需评审，不将建议升级为已确认选型。A9-07 生产可信身份及 Sparkplug 未完成门禁独立保留。

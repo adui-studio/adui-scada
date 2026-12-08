@@ -391,3 +391,13 @@ PR #292 已合并，固定镜像 JVM 实机证据关闭，退出 0。下一阶�
 Windows 增量验收：`pnpm run test:sparkplug:broker:risk && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`，预期 10/10、零警告错误、113 份 Markdown。质量通过后只需一次显式 `pnpm run sparkplug:broker:risk --confirm-sparkplug-java-risk-review`；亦可直接用 `node scripts/sparkplug-broker-risk-evidence.mjs --confirm-sparkplug-java-risk-review` 将 JSON 标准输出保存至本机非生产临时文件，立即记录退出码，按需提供经审查的报告。预期状态为 SPARKPLUG_JAVA_SCAN_FINDINGS（退出 2）或 SPARKPLUG_JAVA_SCAN_NO_FINDINGS_REPORTED（退出 0），具体包数、缺项和风险数不得预填。两种均不签发启动许可。若退出 1 或报告不完整，保留固定诊断、不自动重扫或换镜像；优先定位实际 Scanner 格式/本地镜像解析或材料问题。默认 ready 仅运行新增离线测试。
 
 本批新增的是固定组合镜像 Java 风险和实际许可材料取证能力，不是完整 SBOM、完整许可法律结论、漏洞可达性分析、镜像安全通过或风险接受。报告只在维护者显式命令后产生，不自动写入仓库或上传；原文与扫描输出仅供本机审核（分享前核对可能存在的本机路径等信息），不创建容器、网络或秘密，不启动 Broker、不重建、导出、拉取镜像，不重复基础 JRE 历史扫描，不新增第三方依赖，不开放生产和设备写入。licenseReviewComplete、imageSecurityVerified、riskAccepted、extensionCompatibilityVerified、runtimeIsolationVerified、startupAdmitted、brokerStarted 仍 false；SP-B01～08 不关闭。
+
+## 2026-12-08 · A9-15 HTTP / REST 固定只读协议候选
+
+维护者明确要求恢复工业协议扩展优先级。PR #299 已授权 Squash 合入 main `45bab004e5c9e0c50fe665f2e15b3c596d41c53a`；最终验收 `e25cc1c4e526d2be852af86ca7befd92f2887124` 与合并 Git Tree `58d38cd085bc4a2a2f2537c88fcb84ae4fc5793b` 完全一致。Windows 镜像构建专项 7/7、共享配置 11 个消费端、中文 668 文件、Vite+ 821 格式/633 受检零警告错误、113 份 Markdown 通过；固定 Edge 目标摘要 sha256:800dce8038ed07fc43b3a8c565c7edb23e9ef9187c004f2678d9cb96406010fa（12 层），Gateway sha256:e06a784e986472efe71d562fc772b2f1f1c15e8c23a762a35232889719a554a7（14 层），两者为 OCI index，配置摘要未取得，临时上下文回收。Sparkplug 深度取证暂缓，不视为 SP-B01～08、风险或运行准入通过，不重新构建或启动。
+
+FR-003/004/007/009/010、NFR-001/002/003/005/006 的固定本机实验范围新增 `http-rest/local`；沿用共享 `ReadonlyGatewayDriver`、静态 Registry、Host/Runner 和 Core 采集契约。使用 Node 原生 HTTP，不增依赖。固定 `127.0.0.1:18485`、GET `/health` 和 `/v1/telemetry`，不接受地址、方法、路径、请求头、外部凭据或代理配置，不跟随重定向、不接受压缩。每次独立连接，整次操作 1500ms，响应头 8192 字节、正文 4096 字节上限，拒绝非 200、非 JSON、重复 Content-Type、非 UTF-8、截断、额外解析后字段、错误序号/质量/数值；等待请求和 Socket 关闭才交付。固定会话至多三次读，故障永久关闭，不自动重试；并发读拒绝，取消和 close 销毁在途请求。Tag `lab.http-rest.level` 映射 21/GOOD、22/UNCERTAIN、null/BAD；源时间缺失统一 null。版本化实验模板新增 `http-rest-local-v1`，累计 17 个模板、13 种非合成适配器（12 类接入协议或方式及 MQTT 上的 Sparkplug B）。固定响应序号只用于实验同会话，不证明通用 REST 防重放或来源认证。
+
+独立模拟器只监听固定回环端口（仓库代码检索无同号结果，实际占用仍由 bind 拒绝），一次就绪、三次读取，normal/replay 两种固定模式；拒绝 POST、其他路由、凭据、请求体与重复就绪，最多八个连接、每 Socket 一个请求，CLI 唯一确认参数及模式，最长三十秒、信号关闭，不创建 Docker 容器。测试使用真实本机 HTTP，端口冲突不接管原进程；Host 联合测试 HTTP 与 Modbus RTU、Sparkplug B 离线驱动，验证正常 7 批及 HTTP 第二次旧序号拒绝时 5 批、三独立会话、snapshot/delta、Tag、值、质量、关闭和零重试。
+
+仅新增固定非生产只读适配器；不支持任意 REST API、现场认证/TLS、动态 JSON 映射、网络发现、通用设备写入、生产可信上行或发布准入，不修改 Core Schema、双框架 UI、数据库或依赖锁文件。后续优先其他工业协议扩展，具体厂商协议、SDK 和阶段编号仍须按需评审，不将建议升级为已确认选型。A9-07 生产可信身份及 Sparkplug 未完成门禁独立保留。

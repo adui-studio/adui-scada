@@ -9,6 +9,7 @@ import { createTelemetryLabCatalog } from "./drivers/telemetry-lab/telemetry-lab
 import { createPeripheralLabCatalog } from "./drivers/peripheral-lab/peripheral-lab-catalog.ts";
 import { createPowerLabCatalog } from "./drivers/power-lab/power-lab-catalog.ts";
 import { SPARKPLUG_LAB_TAG_ID } from "./drivers/sparkplug-lab/sparkplug-lab-frame.ts";
+import { HTTP_REST_LAB_TAG_ID } from "./drivers/http-rest-lab/http-rest-lab-driver.ts";
 
 type Configuration = Exclude<GatewayAdapterConfiguration, { readonly protocol: "synthetic" }>;
 
@@ -37,6 +38,19 @@ export function createSparkplugLabCatalog(): TagDefinitionCatalog {
       dataType: "number",
       unit: "%",
       description: "固定实验设备浮点数值，不包含现场地址、源时间或凭据。",
+    },
+  ]);
+}
+
+/** HTTP / REST 固定只读实验目录，不包含 URL、请求头或凭据。 */
+export function createHttpRestLabCatalog(): TagDefinitionCatalog {
+  return new TagDefinitionCatalog([
+    {
+      tagId: HTTP_REST_LAB_TAG_ID,
+      displayName: "HTTP / REST 模拟液位",
+      dataType: "number",
+      unit: "%",
+      description: "固定实验液位，响应未提供设备源时间。",
     },
   ]);
 }
@@ -105,6 +119,7 @@ const entries: readonly Entry[] = [
     "Sparkplug B 本机 MQTT 接收实验",
     createSparkplugLabCatalog,
   ),
+  entry({ protocol: "http-rest", profile: "local" }, "HTTP / REST 本机模拟设备", createHttpRestLabCatalog),
 ];
 
 function idOf(configuration: Configuration): string {
