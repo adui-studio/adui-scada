@@ -133,3 +133,13 @@ Windows 原 17 项通过但实际 metadata 审核失败，未获得实际字段�
 ## 2026-12-08 · 真实候选身份取证
 
 维护者实际成功候选报告：TARGET_DESCRIPTOR、imageId=imageTargetDigest=sha256:43e47ec92787b437e9695763ef86e901bf8ff50816a5c7e541206ceb49d6fa7f、imageConfigDigest=null、baseLayers=5、addedLayers=2、inventory 15 项、contextReclaimed=true、archiveContentsExtracted=true，退出码 0。E-235/E-236 构建阻塞解除；E-237 仅测试类型警告待正式复验。构建报告的载荷投影详见 [验收](../VALIDATION.md)，尚未独立回读镜像文件内容，不证明 XSD、许可或扩展兼容；下一阶段固定该实际候选身份再取证，不重复构建、不关闭 provenance 或生产安全边界。ADR 保持 Proposed，SP-B01～08 未关闭，四项安全/兼容/启动标志仍 false。
+
+## 2026-12-08 · 已验收候选的独立内容取证
+
+维护者 Windows 在 f6971257c89991550a297826285af0eb3d976ddc 实测专项 22/22（322.6828ms），零失败、取消、跳过；共享配置 11 个 TSConfig 消费端、中文文案 639 个文件、Vite+ 791 个格式文件/604 个受检文件两轮零警告/Lint/类型错误、112 份 Markdown 及 Git 差异检查通过。结合 ae1d8507 实际候选构建退出码 0，E-235/E-236/E-237 对应构建与质量阻塞关闭。维护者明确授权，PR #284 Squash 合入 main c0b5d90362c1c122b79b090132545968e1ef4405，合并树 1572330bc04a8b58bc948d141844c5265001d7b5 与验收树完全一致。
+
+下一批仅对已验收 TARGET_DESCRIPTOR sha256:43e47ec92787b437e9695763ef86e901bf8ff50816a5c7e541206ceb49d6fa7f 做独立只读文件取证，固定十五项构建报告 inventory（116284248 字节），不重建、不重新下载、不拉取或扫描镜像、不启动或创建容器、不推送。沿用 Windows 本机 Docker Desktop Linux 命名管道预检，读取固定基础与候选 inspect，再以完整候选 ID 执行 image save --output 至系统临时目录。不传 --platform，以保留原始目标索引；依据 Moby 固定 [containerd 导出实现](https://github.com/moby/moby/blob/923ba4711318c3acb08e43711860b213e441faff/daemon/containerd/image_exporter.go)，指定单平台会改选平台清单，省略平台保持目标描述符。无名称或路径 CLI 覆盖。核验 OCI 目标索引/清单及选中 Linux AMD64 配置和七层的内容 SHA-256、描述符长度、解码后 DiffID、本地配置与基础层前缀；取得实际平台 manifest/config 摘要，不把缺省 Buildx 配置摘要改写成目标摘要。
+
+仅内存读取受限 TAR，不在宿主提取归档路径。单归档/解码层最多 512 MiB，总解码最多 1 GiB，每 TAR 最多十万条目，JSON 与 PAX 记录最多 2 MiB；兼容未压缩、gzip、zstd、USTAR 前缀、有限 PAX 与 GNU 长名称/链接记录，未知扩展语义失败关闭。基础层拒绝 Broker 目录、相关白化路径与特殊祖先；追加层仅允许十五个固定普通文件及其祖先目录，拒绝额外路径、重复文件、链接、特殊属性、特殊模式、非预期 UID/GID 及长度/摘要漂移。临时文件描述符及归档在正常和异常路径处理，固定中文诊断不回显第三方原文。实际成功才输出 SPARKPLUG_BROKER_IMAGE_CONTENT_VERIFIED、verifiedFileCount=15、verifiedPayloadBytes=116284248、imageContentVerified=true、archiveReclaimed=true、containersCreated=false。
+
+真实 Windows 导出、完整仓库质量检查尚待执行。核验覆盖固定候选所选平台的文件内容，不验证 provenance 签名或其他索引成员，不证明 XSD 语义、许可合规、扩展 ABI、运行隔离或工业安全；configSchemaVerified=false、licenseReviewComplete=false、imageSecurityVerified=false、extensionCompatibilityVerified=false、startupAdmitted=false、brokerStarted=false。ADR 保持 Proposed，SP-B01～08 仍未关闭。

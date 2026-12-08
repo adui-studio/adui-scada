@@ -2766,3 +2766,9 @@ Registry 与设备模板新增独立固定 broker-local，原 offline、三协�
 - [sparkplug-broker-build-identity.mjs](../scripts/sparkplug-broker-build-identity.mjs)：传统配置摘要必需、containerd 合法缺省配置摘要、同次目标描述符及本地 ID 精确绑定；固定字段/配置分阶段诊断。
 - [sparkplug-broker-build-identity.cases.mjs](../scripts/sparkplug-broker-build-identity.cases.mjs)：新增三项缺省 manifest/index、传统拒绝、非法字段及脱敏诊断回归，共十一项。
 - [sparkplug-broker-build.cases.mjs](../scripts/sparkplug-broker-build.cases.mjs)：新增两项缺省字段实际临时上下文流程与元数据失败清理回归，共十一项（另统一导入上述十一项身份测试）；专项总计 22 项。
+
+## 2026-12-08 · A9-14b2 镜像构建验收关闭与独立内容取证候选
+
+- [sparkplug-broker-image-content.mjs](../scripts/sparkplug-broker-image-content.mjs)：固定 OCI 描述符图、选中平台配置、七层实际字节/DiffID、受限 TAR 与十五文件白名单核验，不解包到宿主。
+- [sparkplug-broker-content.mjs](../scripts/sparkplug-broker-content.mjs)：绑定已验收候选身份及载荷、固定本机 image inspect/save、临时归档有界读取与回收。
+- [sparkplug-broker-content.cases.mjs](../scripts/sparkplug-broker-content.cases.mjs)：15 项原生回归；接入 ready 的离线专项，实际导出入口必须另行显式确认。

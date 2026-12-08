@@ -144,3 +144,7 @@ Sparkplug 候选构建需要兼容 Docker 传统镜像存储与 containerd 镜�
 ## 2026-12-08 · Sparkplug 候选真实构建证据
 
 维护者 ae1d8507 实际构建成功，退出码 0，候选镜像 ID 为 sha256:43e47ec92787b437e9695763ef86e901bf8ff50816a5c7e541206ceb49d6fa7f；containerd 目标摘要与本地 ID 一致、配置摘要缺省、5 个基础层与 2 个新增层、15 项载荷、上下文回收成功。保留现有镜像，后续独立核对实际文件内容与运行边界；本轮测试类型警告修复不改变构建命令，不需要重建。构建不是 Broker 启动或生产准入，默认禁止启动策略不变。
+
+## 2026-12-08 · Sparkplug 候选镜像只读内容核验
+
+PR #284 已完成实际构建及最终零警告验收、合入 main c0b5d903。保留已构建候选 sha256:43e47ec92787b437e9695763ef86e901bf8ff50816a5c7e541206ceb49d6fa7f，通过 `pnpm run sparkplug:broker:content --confirm-review-sparkplug-image-content` 使用既有本机 Docker 预检及固定 image inspect/save，核验 OCI 内容、七层和十五个文件后回收临时归档。无需重建、下载、拉取或扫描；不创建容器、不启动 Broker、不授予生产准入。正式 Windows 内容核验尚待执行，XSD、许可、扩展、隔离各自仍需验收。

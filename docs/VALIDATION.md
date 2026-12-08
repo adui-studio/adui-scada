@@ -7102,3 +7102,17 @@ Windows 仅执行最新增量 22 项、配置/中文/Vite+/文档/Git 检查，�
 E-237（E-220 同类复发）：测试异构数组解构导致 reason 联合类型，新增一行 assert.ok(typeof reason === "string")，保留十项非法字段夹具及原精确断言。协作环境恢复与 ae1d8507 一致的八份 MJS 与 .dockerignore，九份 Blob 全部匹配。Node.js 22.16.0 修复前 22/22（260.071796ms），修复后 22/22（240.274133ms），八份 MJS 语法检查通过；TypeScript 5.8.3 编译器 API 配本地 Node 类型实际核对原插值联合类型，修复后为 string。测试修复 Blob 6fc154e5cbc5e9ad1ba532a91bff0ee91e562373。未运行固定 Vite+，正式零警告待复验；不宣告全仓类型检查通过。
 
 Windows 收尾仅运行当前专项、配置、中文、Vite+、文档及差异检查。构建与安全业务代码未改变，无需重建已成功候选镜像、重下载 ZIP、重复扫描或升级工具链。零警告验收后按维护者合并授权完成 PR #284；下一批独立核验实际候选内容、XSD、许可与运行隔离，不自动启动 Broker。
+
+## 2026-12-08 · A9-14b2 镜像构建验收关闭与独立内容取证候选
+
+维护者 Windows 在 f6971257c89991550a297826285af0eb3d976ddc 实测专项 22/22（322.6828ms），零失败、取消、跳过；共享配置 11 个 TSConfig 消费端、中文文案 639 个文件、Vite+ 791 个格式文件/604 个受检文件两轮零警告/Lint/类型错误、112 份 Markdown 及 Git 差异检查通过。结合 ae1d8507 实际候选构建退出码 0，E-235/E-236/E-237 对应构建与质量阻塞关闭。维护者明确授权，PR #284 Squash 合入 main c0b5d90362c1c122b79b090132545968e1ef4405，合并树 1572330bc04a8b58bc948d141844c5265001d7b5 与验收树完全一致。
+
+下一批仅对已验收 TARGET_DESCRIPTOR sha256:43e47ec92787b437e9695763ef86e901bf8ff50816a5c7e541206ceb49d6fa7f 做独立只读文件取证，固定十五项构建报告 inventory（116284248 字节），不重建、不重新下载、不拉取或扫描镜像、不启动或创建容器、不推送。沿用 Windows 本机 Docker Desktop Linux 命名管道预检，读取固定基础与候选 inspect，再以完整候选 ID 执行 image save --output 至系统临时目录。不传 --platform，以保留原始目标索引；依据 Moby 固定 [containerd 导出实现](https://github.com/moby/moby/blob/923ba4711318c3acb08e43711860b213e441faff/daemon/containerd/image_exporter.go)，指定单平台会改选平台清单，省略平台保持目标描述符。无名称或路径 CLI 覆盖。核验 OCI 目标索引/清单及选中 Linux AMD64 配置和七层的内容 SHA-256、描述符长度、解码后 DiffID、本地配置与基础层前缀；取得实际平台 manifest/config 摘要，不把缺省 Buildx 配置摘要改写成目标摘要。
+
+仅内存读取受限 TAR，不在宿主提取归档路径。单归档/解码层最多 512 MiB，总解码最多 1 GiB，每 TAR 最多十万条目，JSON 与 PAX 记录最多 2 MiB；兼容未压缩、gzip、zstd、USTAR 前缀、有限 PAX 与 GNU 长名称/链接记录，未知扩展语义失败关闭。基础层拒绝 Broker 目录、相关白化路径与特殊祖先；追加层仅允许十五个固定普通文件及其祖先目录，拒绝额外路径、重复文件、链接、特殊属性、特殊模式、非预期 UID/GID 及长度/摘要漂移。临时文件描述符及归档在正常和异常路径处理，固定中文诊断不回显第三方原文。实际成功才输出 SPARKPLUG_BROKER_IMAGE_CONTENT_VERIFIED、verifiedFileCount=15、verifiedPayloadBytes=116284248、imageContentVerified=true、archiveReclaimed=true、containersCreated=false。
+
+协作环境 Node.js 22.16.0 实际新增专项 15/15（168.911545ms），零失败/取消/跳过；三份新 MJS node --check 通过。Python 标准库独立生成 USTAR、PAX、GNU 三份归档，Node 读取路径、载荷和所有者均通过。新代码 Blob 与本地实测完全一致：核心 36cf0878f911504795841bec7b99f07a410a9fd3、入口 5a20e27142cd35b14f6573c0a99a80a22e18704f、测试 e0d0253ab7bcc47e4a846399c0441a59223ff9d9；复用身份模块 af7582ef0ddfd048306ff9eeed3ab93ca06f855b。测试包含真实 TAR/压缩与临时文件，Docker 调用是替身。协作无 Docker、固定 pnpm/Vite+；局部 TypeScript 5.8.3 检查仍缺未恢复的 Docker Runner 模块，不能宣告正式类型门禁通过。错误复盘全文已重新获取，相关 E-130/E-171/E-176/E-187/E-204/E-207/E-220/E-221/E-235～237 已审查，未完成逐段全文通读。
+
+Windows 集中增量：`pnpm run test:sparkplug:broker:content && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`。预计新增专项 15/15、Vite+ 零警告错误、Markdown 112 份。通过后实际执行 `pnpm run sparkplug:broker:content --confirm-review-sparkplug-image-content`，保留完整脱敏 JSON 或错误与退出码；不重跑已完成的构建或历史漏洞扫描。
+
+真实 Windows 导出、完整仓库质量检查尚待执行。核验覆盖固定候选所选平台的文件内容，不验证 provenance 签名或其他索引成员，不证明 XSD 语义、许可合规、扩展 ABI、运行隔离或工业安全；configSchemaVerified=false、licenseReviewComplete=false、imageSecurityVerified=false、extensionCompatibilityVerified=false、startupAdmitted=false、brokerStarted=false。ADR 保持 Proposed，SP-B01～08 仍未关闭。
