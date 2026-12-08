@@ -292,6 +292,28 @@ assert.ok(
   "Sparkplug 许可证据审核必须复用已验收候选内容摘要",
 );
 assert.equal(
+  scripts["test:sparkplug:broker:stopped"],
+  "node --test scripts/sparkplug-broker-isolation.cases.mjs",
+  "Sparkplug 停止态隔离测试入口不正确",
+);
+assert.equal(
+  scripts["sparkplug:broker:stopped"],
+  "node scripts/sparkplug-broker-isolation.mjs",
+  "Sparkplug 真实停止态隔离入口不正确",
+);
+assert.ok(
+  scripts.ready?.includes("pnpm run test:sparkplug:broker:stopped &&"),
+  "完整质量链必须包含 Sparkplug 停止态隔离测试",
+);
+assert.ok(
+  !scripts.ready?.includes("pnpm run sparkplug:broker:stopped"),
+  "真实停止态资源创建不得进入默认质量链",
+);
+assert.ok(
+  text("scripts/sparkplug-broker-isolation.mjs").includes('import("./sparkplug-broker-content.mjs")'),
+  "Sparkplug 停止态隔离必须复用已验收候选镜像身份",
+);
+assert.equal(
   scripts["test:mqtt:image"],
   "node --test scripts/docker-mqtt-image-review.cases.mjs",
   "MQTT 镜像审核测试入口不正确",
