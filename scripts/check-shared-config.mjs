@@ -316,6 +316,29 @@ assert.ok(
   "Sparkplug 停止态隔离必须复用已验收候选镜像身份",
 );
 assert.equal(
+  scripts["test:sparkplug:broker:secrets"],
+  "node --test scripts/sparkplug-broker-secrets.cases.mjs",
+  "Sparkplug 临时凭据测试入口不正确",
+);
+assert.equal(
+  scripts["sparkplug:broker:secrets"],
+  "node scripts/sparkplug-broker-secrets.mjs",
+  "Sparkplug 真实临时凭据核验入口不正确",
+);
+assert.ok(
+  scripts.ready?.includes("pnpm run test:sparkplug:broker:secrets &&"),
+  "完整质量链必须包含 Sparkplug 临时凭据测试",
+);
+assert.ok(
+  !scripts.ready?.includes("pnpm run sparkplug:broker:secrets"),
+  "真实 Windows 临时凭据核验不得进入默认质量链",
+);
+assert.ok(
+  text("scripts/sparkplug-broker-secrets.mjs").includes("createWindowsSparkplugNtfsGuard") &&
+    text("scripts/sparkplug-broker-secrets.mjs").includes("createSparkplugRbacCredentials"),
+  "Sparkplug 凭据必须复用固定权限与哈希契约",
+);
+assert.equal(
   scripts["test:mqtt:image"],
   "node --test scripts/docker-mqtt-image-review.cases.mjs",
   "MQTT 镜像审核测试入口不正确",
