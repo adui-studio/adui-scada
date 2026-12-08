@@ -15,6 +15,7 @@ import { createMqttLabCatalog } from "../src/drivers/mqtt/mqtt-lab-catalog.ts";
 import {
   createHttpRestLabCatalog,
   createMcLabCatalog,
+  createFinsLabCatalog,
   createSparkplugLabCatalog,
   getGatewayLabTemplate,
   listGatewayLabTemplates,
@@ -560,7 +561,44 @@ void test("MC / SLMP 仅注册本机固定只读实验且拒绝任意地址、�
   assert.equal(createMcLabCatalog().snapshot()[0].tagId, "lab.mc.level");
 });
 
-void test("十八个版本化设备实验模板复用全部既有协议目录和固定 profile", () => {
+void test("FINS 仅注册本机固定只读实验且拒绝任意地址、写入及访问器", async () => {
+  const first = createGatewayAdapter({ protocol: "fins", profile: "local" });
+  const second = createGatewayAdapter({ protocol: "fins", profile: "local" });
+  assert.notEqual(first, second);
+  assert.deepEqual(
+    Object.keys(first).sort((a, b) => a.localeCompare(b)),
+    ["close", "connect", "read"],
+  );
+  await first.close();
+  await second.close();
+  for (const configuration of [
+    { protocol: "fins", profile: "docker" },
+    { protocol: "fins", profile: "local", host: "192.0.2.10" },
+    { protocol: "fins", profile: "local", port: 1 },
+    { protocol: "fins", profile: "local", address: "DM101" },
+    { protocol: "fins", profile: "local", command: 0x0102 },
+    { protocol: "fins", profile: "local", write: true },
+  ]) {
+    assert.throws(() => createGatewayAdapter(configuration), /网关适配器配置无效/u);
+  }
+  assert.throws(
+    () => createGatewayAdapter({ protocol: "fins", profile: "local" }, "无效凭据"),
+    /网关适配器配置无效/u,
+  );
+  let accessed = false;
+  const accessor = Object.defineProperty({ protocol: "fins" }, "profile", {
+    enumerable: true,
+    get() {
+      accessed = true;
+      return "local";
+    },
+  });
+  assert.throws(() => createGatewayAdapter(accessor), /网关适配器配置无效/u);
+  assert.equal(accessed, false);
+  assert.equal(createFinsLabCatalog().snapshot()[0].tagId, "lab.fins.level");
+});
+
+void test("十九个版本化设备实验模板复用全部既有协议目录和固定 profile", () => {
   const expected = [
     {
       id: "opcua-local-v1",
@@ -650,13 +688,14 @@ void test("十八个版本化设备实验模板复用全部既有协议目录和
       catalog: createHttpRestLabCatalog(),
     },
     { id: "mc-local-v1", protocol: "mc", profile: "local", catalog: createMcLabCatalog() },
+    { id: "fins-local-v1", protocol: "fins", profile: "local", catalog: createFinsLabCatalog() },
   ];
   const templates = listGatewayLabTemplates();
   assert.deepEqual(
     templates.map((item) => item.templateId),
     expected.map(({ id }) => id),
   );
-  assert.equal(new Set(templates.map((item) => item.configuration.protocol)).size, 14);
+  assert.equal(new Set(templates.map((item) => item.configuration.protocol)).size, 15);
   assert.ok(Object.isFrozen(templates));
   for (const { id, protocol, profile, catalog } of expected) {
     const item = getGatewayLabTemplate(id);
