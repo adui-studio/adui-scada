@@ -229,25 +229,53 @@ void test("Sparkplug 读取计划仅允许固定无网络单文件探针且不�
   assert.match(SPARKPLUG_READ_PROBE, /! -L "\$extension\/credentials\.xml"/u);
   assert.throws(() => createSparkplugReadPlan("非法会话", IMAGE, SOURCE));
   assert.throws(() => createSparkplugReadPlan(SESSION, { ...IMAGE, imageId: "latest" }, SOURCE));
-  assert.throws(() => createSparkplugReadPlan(SESSION, IMAGE, SOURCE.replace("credentials.xml", "password")));
+  assert.throws(() =>
+    createSparkplugReadPlan(SESSION, IMAGE, SOURCE.replace("credentials.xml", "password")),
+  );
 });
 
 void test("Sparkplug 读取隔离同时检查命令、镜像、权限、网络与两层只读绑定", () => {
   assert.doesNotThrow(() => verifySparkplugReadIsolation(PLAN, model(), CONTAINER));
   const mutations = [
-    (value) => { value.ImageManifestDescriptor.digest = IMAGE.imageId; },
-    (value) => { value.Config.Cmd = ["-c", "其他命令"]; },
-    (value) => { value.Config.User = "0:0"; },
-    (value) => { value.Config.Env.push("SECRET=不允许的测试值"); },
-    (value) => { value.HostConfig.NetworkMode = "host"; },
-    (value) => { value.HostConfig.ReadonlyRootfs = false; },
-    (value) => { value.HostConfig.CapDrop = []; },
-    (value) => { value.HostConfig.Binds = ["额外挂载"]; },
-    (value) => { value.HostConfig.Mounts[0].ReadOnly = false; },
-    (value) => { value.Mounts[0].RW = true; },
-    (value) => { value.NetworkSettings.Networks.bridge = {}; },
-    (value) => { value.Config.Tty = true; },
-    (value) => { value.HostConfig.MemorySwap = 0; },
+    (value) => {
+      value.ImageManifestDescriptor.digest = IMAGE.imageId;
+    },
+    (value) => {
+      value.Config.Cmd = ["-c", "其他命令"];
+    },
+    (value) => {
+      value.Config.User = "0:0";
+    },
+    (value) => {
+      value.Config.Env.push("SECRET=不允许的测试值");
+    },
+    (value) => {
+      value.HostConfig.NetworkMode = "host";
+    },
+    (value) => {
+      value.HostConfig.ReadonlyRootfs = false;
+    },
+    (value) => {
+      value.HostConfig.CapDrop = [];
+    },
+    (value) => {
+      value.HostConfig.Binds = ["额外挂载"];
+    },
+    (value) => {
+      value.HostConfig.Mounts[0].ReadOnly = false;
+    },
+    (value) => {
+      value.Mounts[0].RW = true;
+    },
+    (value) => {
+      value.NetworkSettings.Networks.bridge = {};
+    },
+    (value) => {
+      value.Config.Tty = true;
+    },
+    (value) => {
+      value.HostConfig.MemorySwap = 0;
+    },
   ];
   for (const mutate of mutations) {
     const value = model();
@@ -317,7 +345,10 @@ void test("Sparkplug 旧残留阻断任何租约或资源创建", () => {
   const f = fixture({ residual: true });
   assert.throws(f.execute, /无残留预检/u);
   assert.deepEqual(f.events, []);
-  assert.equal(f.calls.some((args) => args[1] === "create" || args[1] === "rm"), false);
+  assert.equal(
+    f.calls.some((args) => args[1] === "create" || args[1] === "rm"),
+    false,
+  );
 });
 
 void test("Sparkplug 创建态隔离漂移禁止启动并只回收本次容器", () => {
@@ -367,8 +398,16 @@ void test("Sparkplug 探针启动超时只停止已核实的本次固定读取�
 
 void test("Sparkplug 退出证据、摘要漂移或额外输出一律拒绝成功并回收", () => {
   for (const options of [
-    { afterExit(value) { value.State.ExitCode = 1; } },
-    { afterExit(value) { value.HostConfig.ReadonlyRootfs = false; } },
+    {
+      afterExit(value) {
+        value.State.ExitCode = 1;
+      },
+    },
+    {
+      afterExit(value) {
+        value.HostConfig.ReadonlyRootfs = false;
+      },
+    },
     { output: OUTPUT.replace(DIGEST, "f".repeat(64)) },
     { output: OUTPUT.replace(CONFIG_DIGEST, "f".repeat(64)) },
     { output: OUTPUT + "不得回显的测试内容" },
@@ -398,7 +437,10 @@ void test("Sparkplug 真实读取入口拒绝非法确认及非 Windows 平台",
   assert.throws(() => assertSparkplugReadConfirmation([confirmation], "linux"));
   const entry = fileURLToPath(new URL("./sparkplug-broker-read.mjs", import.meta.url));
   for (const args of [[], [confirmation, "其他"]]) {
-    const child = spawnSync(process.execPath, [entry, ...args], { encoding: "utf8", timeout: 10000 });
+    const child = spawnSync(process.execPath, [entry, ...args], {
+      encoding: "utf8",
+      timeout: 10000,
+    });
     assert.ifError(child.error);
     assert.equal(child.status, 1);
     assert.equal(child.stdout, "");
@@ -411,17 +453,21 @@ void test("Sparkplug 正确确认入口只加载固定依赖并在安全替身�
   const entry = fileURLToPath(new URL("./sparkplug-broker-read.mjs", import.meta.url));
   const runner = new URL("./docker-opcua-lab.mjs", import.meta.url).href;
   const marker = "Sparkplug 读取 Docker Runner 替身已到达";
-  const source = 'export function createLocalDockerRunner() { process.stderr.write(' +
+  const source =
+    "export function createLocalDockerRunner() { process.stderr.write(" +
     JSON.stringify(marker + "\n") +
     '); throw new Error("不得回显的替身异常"); }';
-  const preload = 'import { registerHooks } from "node:module"; registerHooks({ load(url, context, nextLoad) { if (url === ' +
+  const preload =
+    'import { registerHooks } from "node:module"; registerHooks({ load(url, context, nextLoad) { if (url === ' +
     JSON.stringify(runner) +
     ') return { format: "module", shortCircuit: true, source: ' +
     JSON.stringify(source) +
-    ' }; return nextLoad(url, context); } });';
-  const child = spawnSync(process.execPath, [
-    "--import", "data:text/javascript," + encodeURIComponent(preload), entry, confirmation,
-  ], { encoding: "utf8", timeout: 10000 });
+    " }; return nextLoad(url, context); } });";
+  const child = spawnSync(
+    process.execPath,
+    ["--import", "data:text/javascript," + encodeURIComponent(preload), entry, confirmation],
+    { encoding: "utf8", timeout: 10000 },
+  );
   assert.ifError(child.error);
   assert.equal(child.status, 1);
   assert.equal(child.stdout, "");

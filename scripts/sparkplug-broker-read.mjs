@@ -267,7 +267,8 @@ export function runSparkplugReadProbe(
     ]).trim();
     const ids = raw ? raw.split(/\r?\n/u) : [];
     requireEvidence(
-      new Set(ids).size === ids.length && (kind === "volume" || ids.every((value) => ID.test(value))),
+      new Set(ids).size === ids.length &&
+        (kind === "volume" || ids.every((value) => ID.test(value))),
     );
     return ids;
   }

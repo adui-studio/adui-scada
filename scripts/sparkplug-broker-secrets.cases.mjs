@@ -318,7 +318,10 @@ void test("Sparkplug 同一租约只接受原始 XML 摘要且拒绝失效租约
     for (const value of ["", null, "x".repeat(64), changed]) {
       assert.throws(() => lease.assertCredentialDigest(value), /容器读取的凭据摘要不匹配/u);
     }
-    writeFileSync(lease.paths.credentials, Buffer.alloc(lstatSync(lease.paths.credentials).size, 65));
+    writeFileSync(
+      lease.paths.credentials,
+      Buffer.alloc(lstatSync(lease.paths.credentials).size, 65),
+    );
     assert.throws(() => lease.assertCredentialDigest(digest), /秘密文件身份或内容复核失败/u);
   } finally {
     lease.release();
