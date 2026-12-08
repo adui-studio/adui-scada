@@ -104,12 +104,26 @@ function paxFields(bytes) {
     const key = utf8(bytes.subarray(separator + 1, equals));
     if (fields.has(key)) fail("扩展归档记录重复或无效");
     if (
-      !["path", "linkpath", "size", "uid", "gid", "uname", "gname", "mtime", "atime", "ctime"].includes(key) &&
+      ![
+        "path",
+        "linkpath",
+        "size",
+        "uid",
+        "gid",
+        "uname",
+        "gname",
+        "mtime",
+        "atime",
+        "ctime",
+      ].includes(key) &&
       !key.startsWith("SCHILY.xattr.")
     ) {
       fail("归档存在未支持的扩展语义");
     }
-    fields.set(key, key.startsWith("SCHILY.xattr.") ? "" : utf8(bytes.subarray(equals + 1, end - 1)));
+    fields.set(
+      key,
+      key.startsWith("SCHILY.xattr.") ? "" : utf8(bytes.subarray(equals + 1, end - 1)),
+    );
     offset = end;
   }
   return fields;
@@ -117,7 +131,11 @@ function paxFields(bytes) {
 
 /** 固定 OCI 实验的有界 TAR 读取器；只读取内存字节，不执行或解包到文件系统。 */
 export function scanSparkplugTar(bytes, visit) {
-  if (!Buffer.isBuffer(bytes) || bytes.length > SPARKPLUG_ARCHIVE_LIMIT || bytes.length % HEADER_SIZE !== 0) {
+  if (
+    !Buffer.isBuffer(bytes) ||
+    bytes.length > SPARKPLUG_ARCHIVE_LIMIT ||
+    bytes.length % HEADER_SIZE !== 0
+  ) {
     fail("归档长度无效");
   }
   let offset = 0;
@@ -128,7 +146,13 @@ export function scanSparkplugTar(bytes, visit) {
   while (offset + HEADER_SIZE <= bytes.length) {
     const header = bytes.subarray(offset, offset + HEADER_SIZE);
     if (zero(header)) {
-      if (offset + 2 * HEADER_SIZE > bytes.length || !zero(bytes.subarray(offset)) || pax.size || longPath !== undefined || longLink) {
+      if (
+        offset + 2 * HEADER_SIZE > bytes.length ||
+        !zero(bytes.subarray(offset)) ||
+        pax.size ||
+        longPath !== undefined ||
+        longLink
+      ) {
         fail("归档结束标记或尾部无效");
       }
       return;
@@ -155,7 +179,8 @@ export function scanSparkplugTar(bytes, visit) {
       continue;
     }
     if (type === "L" || type === "K") {
-      if (pax.size || data.length > 4096 || data.length === 0 || data.at(-1) !== 0) fail("归档长名称记录无效");
+      if (pax.size || data.length > 4096 || data.length === 0 || data.at(-1) !== 0)
+        fail("归档长名称记录无效");
       if (type === "L") {
         if (longPath !== undefined) fail("归档长路径记录重复");
         longPath = field(data);
@@ -166,11 +191,16 @@ export function scanSparkplugTar(bytes, visit) {
       continue;
     }
     if (!["0", "1", "2", "3", "4", "5", "6"].includes(type)) fail("归档存在未支持的条目类型");
-    if ((longLink || pax.has("linkpath")) && type !== "1" && type !== "2") fail("归档链接扩展语义无效");
+    if ((longLink || pax.has("linkpath")) && type !== "1" && type !== "2")
+      fail("归档链接扩展语义无效");
     if (pax.has("size") && decimal(pax.get("size")) !== size) fail("扩展归档长度不匹配");
-    const prefix = header.subarray(257, 263).equals(Buffer.from("ustar\0")) ? field(header.subarray(345, 500)) : "";
+    const prefix = header.subarray(257, 263).equals(Buffer.from("ustar\0"))
+      ? field(header.subarray(345, 500))
+      : "";
     const name = field(header.subarray(0, 100));
-    const path = normalizedPath(pax.get("path") ?? longPath ?? (prefix ? prefix + "/" + name : name));
+    const path = normalizedPath(
+      pax.get("path") ?? longPath ?? (prefix ? prefix + "/" + name : name),
+    );
     if ((!path && type !== "5") || (type !== "0" && size !== 0)) fail("归档条目结构无效");
     const uid = pax.has("uid") ? decimal(pax.get("uid")) : octal(header.subarray(108, 116));
     const gid = pax.has("gid") ? decimal(pax.get("gid")) : octal(header.subarray(116, 124));
@@ -185,7 +215,8 @@ export function scanSparkplugTar(bytes, visit) {
 }
 
 function readJson(bytes) {
-  if (!Buffer.isBuffer(bytes) || bytes.length === 0 || bytes.length > JSON_LIMIT) fail("OCI 文档长度无效");
+  if (!Buffer.isBuffer(bytes) || bytes.length === 0 || bytes.length > JSON_LIMIT)
+    fail("OCI 文档长度无效");
   let parsed;
   try {
     parsed = JSON.parse(utf8(bytes));
@@ -200,35 +231,60 @@ function archiveFiles(bytes) {
   const files = new Map();
   scanSparkplugTar(bytes, (entry) => {
     if (entry.type === "5") return;
-    if (entry.type !== "0" || entry.extendedAttributes || files.has(entry.path)) fail("OCI 外层归档条目不唯一或不是普通文件");
+    if (entry.type !== "0" || entry.extendedAttributes || files.has(entry.path))
+      fail("OCI 外层归档条目不唯一或不是普通文件");
     files.set(entry.path, entry.data);
   });
   return files;
 }
 
 function readBlob(files, descriptor) {
-  if (!isDigest(descriptor?.digest) || !Number.isSafeInteger(descriptor.size) || descriptor.size <= 0) fail("OCI 描述符无效");
+  if (
+    !isDigest(descriptor?.digest) ||
+    !Number.isSafeInteger(descriptor.size) ||
+    descriptor.size <= 0
+  )
+    fail("OCI 描述符无效");
   const bytes = files.get("blobs/sha256/" + descriptor.digest.slice(7));
-  if (!Buffer.isBuffer(bytes) || bytes.length !== descriptor.size || sha(bytes) !== descriptor.digest) fail("OCI 内容摘要或长度不匹配");
+  if (
+    !Buffer.isBuffer(bytes) ||
+    bytes.length !== descriptor.size ||
+    sha(bytes) !== descriptor.digest
+  )
+    fail("OCI 内容摘要或长度不匹配");
   return bytes;
 }
 
 function descriptorEqual(left, right) {
-  return left?.digest === right?.digest && left?.mediaType === right?.mediaType && left?.size === right?.size;
+  return (
+    left?.digest === right?.digest &&
+    left?.mediaType === right?.mediaType &&
+    left?.size === right?.size
+  );
 }
 
 function platformManifest(files, target) {
   let descriptor = target;
   const root = readJson(readBlob(files, target));
-  if (root.schemaVersion !== 2 || (root.mediaType !== undefined && root.mediaType !== target.mediaType)) fail("OCI 目标文档类型不匹配");
+  if (
+    root.schemaVersion !== 2 ||
+    (root.mediaType !== undefined && root.mediaType !== target.mediaType)
+  )
+    fail("OCI 目标文档类型不匹配");
   if (INDEX.has(target.mediaType)) {
     if (!Array.isArray(root.manifests) || root.manifests.length > 16) fail("OCI 索引结构无效");
-    const matches = root.manifests.filter((item) => item?.platform?.os === "linux" && item.platform.architecture === "amd64");
+    const matches = root.manifests.filter(
+      (item) => item?.platform?.os === "linux" && item.platform.architecture === "amd64",
+    );
     if (matches.length !== 1) fail("OCI Linux AMD64 平台清单不唯一");
     descriptor = matches[0];
     if (!MANIFEST.has(descriptor.mediaType)) fail("OCI 平台描述符类型无效");
     const manifest = readJson(readBlob(files, descriptor));
-    if (manifest.schemaVersion !== 2 || (manifest.mediaType !== undefined && manifest.mediaType !== descriptor.mediaType)) fail("OCI 平台清单结构无效");
+    if (
+      manifest.schemaVersion !== 2 ||
+      (manifest.mediaType !== undefined && manifest.mediaType !== descriptor.mediaType)
+    )
+      fail("OCI 平台清单结构无效");
     return { descriptor, manifest };
   }
   if (!MANIFEST.has(target.mediaType)) fail("OCI 目标描述符类型无效");
@@ -257,7 +313,11 @@ function layerBytes(files, descriptor) {
 }
 
 function matchesBasePath(path) {
-  return path === "opt/hivemq" || path.startsWith("opt/hivemq/") || [".wh.opt", ".wh..wh..opq", "opt/.wh.hivemq", "opt/.wh..wh..opq"].includes(path);
+  return (
+    path === "opt/hivemq" ||
+    path.startsWith("opt/hivemq/") ||
+    [".wh.opt", ".wh..wh..opq", "opt/.wh.hivemq", "opt/.wh..wh..opq"].includes(path)
+  );
 }
 
 /** 仅允许基础层不含 Broker 目录、追加层仅含固定普通文件与其祖先目录。 */
@@ -265,15 +325,29 @@ function verifyLayerContents(bytes, index, expected, directories, seen) {
   const paths = new Set();
   scanSparkplugTar(bytes, (entry) => {
     if (index < 5) {
-      if (matchesBasePath(entry.path) || ((entry.path === "opt" || entry.path === "") && (entry.type !== "5" || entry.extendedAttributes))) fail("基础层包含 Broker 路径或其祖先存在特殊语义");
+      if (
+        matchesBasePath(entry.path) ||
+        ((entry.path === "opt" || entry.path === "") &&
+          (entry.type !== "5" || entry.extendedAttributes))
+      )
+        fail("基础层包含 Broker 路径或其祖先存在特殊语义");
       return;
     }
-    if (paths.has(entry.path) || entry.extendedAttributes || (entry.mode & 0o7000) !== 0) fail("追加层条目重复或存在特殊属性");
+    if (paths.has(entry.path) || entry.extendedAttributes || (entry.mode & 0o7000) !== 0)
+      fail("追加层条目重复或存在特殊属性");
     paths.add(entry.path);
     if (entry.type === "5" && directories.has(entry.path)) return;
     const item = expected.get(entry.path);
-    if (entry.type !== "0" || !item || seen.has(entry.path) || entry.uid !== 10000 || entry.gid !== 10000) fail("追加层载荷路径、类型或所有者不符合白名单");
-    if (entry.data.length !== item.size || sha(entry.data) !== "sha256:" + item.sha256) fail("追加层载荷长度或摘要不匹配");
+    if (
+      entry.type !== "0" ||
+      !item ||
+      seen.has(entry.path) ||
+      entry.uid !== 10000 ||
+      entry.gid !== 10000
+    )
+      fail("追加层载荷路径、类型或所有者不符合白名单");
+    if (entry.data.length !== item.size || sha(entry.data) !== "sha256:" + item.sha256)
+      fail("追加层载荷长度或摘要不匹配");
     seen.add(entry.path);
   });
 }
@@ -284,7 +358,8 @@ export function verifySparkplugImageArchive(bytes, base, image, inventory) {
     "containerimage.digest": image.Id,
     "containerimage.descriptor": image.Descriptor,
   });
-  if (identity.imageIdKind !== "TARGET_DESCRIPTOR" || identity.addedLayers !== 2) fail("本地候选存储模式或层数漂移");
+  if (identity.imageIdKind !== "TARGET_DESCRIPTOR" || identity.addedLayers !== 2)
+    fail("本地候选存储模式或层数漂移");
   const files = archiveFiles(bytes);
   if (readJson(files.get("oci-layout")).imageLayoutVersion !== "1.0.0") fail("OCI 布局版本无效");
   const index = readJson(files.get("index.json"));
@@ -292,7 +367,12 @@ export function verifySparkplugImageArchive(bytes, base, image, inventory) {
   const targets = index.manifests.filter((item) => descriptorEqual(item, image.Descriptor));
   if (targets.length !== 1) fail("OCI 外层索引未精确绑定已验收目标");
   const { descriptor, manifest } = platformManifest(files, targets[0]);
-  if (!CONFIG.has(manifest.config?.mediaType) || !Array.isArray(manifest.layers) || manifest.layers.length !== 7) fail("OCI 配置或文件系统层结构无效");
+  if (
+    !CONFIG.has(manifest.config?.mediaType) ||
+    !Array.isArray(manifest.layers) ||
+    manifest.layers.length !== 7
+  )
+    fail("OCI 配置或文件系统层结构无效");
   const config = readJson(readBlob(files, manifest.config));
   const archivedImage = {
     Id: image.Id,
@@ -306,15 +386,24 @@ export function verifySparkplugImageArchive(bytes, base, image, inventory) {
     "containerimage.digest": image.Id,
     "containerimage.descriptor": image.Descriptor,
   });
-  if (JSON.stringify(archivedImage.RootFS.Layers) !== JSON.stringify(image.RootFS.Layers)) fail("OCI 配置与本地 DiffID 不匹配");
+  if (JSON.stringify(archivedImage.RootFS.Layers) !== JSON.stringify(image.RootFS.Layers))
+    fail("OCI 配置与本地 DiffID 不匹配");
   const expected = new Map();
   const directories = new Set([""]);
   for (const item of inventory) {
     const path = "opt/hivemq/" + item.path;
-    if (normalizedPath(path) !== path || expected.has(path) || !isDigest("sha256:" + item.sha256) || !Number.isSafeInteger(item.size) || item.size <= 0) fail("固定载荷证据结构无效");
+    if (
+      normalizedPath(path) !== path ||
+      expected.has(path) ||
+      !isDigest("sha256:" + item.sha256) ||
+      !Number.isSafeInteger(item.size) ||
+      item.size <= 0
+    )
+      fail("固定载荷证据结构无效");
     expected.set(path, item);
     const parts = path.split("/");
-    for (let depth = 1; depth < parts.length; depth += 1) directories.add(parts.slice(0, depth).join("/"));
+    for (let depth = 1; depth < parts.length; depth += 1)
+      directories.add(parts.slice(0, depth).join("/"));
   }
   if (expected.size !== 15) fail("固定载荷证据数量无效");
   const seen = new Set();
@@ -324,11 +413,14 @@ export function verifySparkplugImageArchive(bytes, base, image, inventory) {
       const decoded = layerBytes(files, layer);
       expandedBytes += decoded.length;
       if (expandedBytes > EXPANDED_LIMIT) fail("OCI 文件系统总解码长度超出范围");
-      if (sha(decoded) !== archivedImage.RootFS.Layers[layerIndex]) fail("OCI 实际文件系统层 DiffID 不匹配");
+      if (sha(decoded) !== archivedImage.RootFS.Layers[layerIndex])
+        fail("OCI 实际文件系统层 DiffID 不匹配");
       verifyLayerContents(decoded, layerIndex, expected, directories, seen);
     } catch (error) {
       if (!(error instanceof SparkplugContentError)) throw error;
-      throw new SparkplugContentError("Sparkplug OCI 第 " + String(layerIndex + 1) + " 层：" + error.message);
+      throw new SparkplugContentError(
+        "Sparkplug OCI 第 " + String(layerIndex + 1) + " 层：" + error.message,
+      );
     }
   }
   if (seen.size !== expected.size) fail("追加层固定载荷缺失");

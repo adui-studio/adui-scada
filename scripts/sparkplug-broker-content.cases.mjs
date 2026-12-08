@@ -49,8 +49,13 @@ function tar(entries) {
     header.write("ustar\0", 257, 6, "ascii");
     header.write("00", 263, 2, "ascii");
     if (entry.prefix) header.write(entry.prefix, 345, 155, "utf8");
-    putNumber(header, 148, 8, header.reduce((sum, byte) => sum + byte, 0));
-    chunks.push(header, data, Buffer.alloc((512 - data.length % 512) % 512));
+    putNumber(
+      header,
+      148,
+      8,
+      header.reduce((sum, byte) => sum + byte, 0),
+    );
+    chunks.push(header, data, Buffer.alloc((512 - (data.length % 512)) % 512));
   }
   return Buffer.concat([...chunks, Buffer.alloc(1024)]);
 }
@@ -58,7 +63,8 @@ function tar(entries) {
 function pax(key, value) {
   const body = Buffer.concat([Buffer.from(key + "="), Buffer.from(value), Buffer.from("\n")]);
   let length = body.length + 2;
-  while (length !== body.length + String(length).length + 1) length = body.length + String(length).length + 1;
+  while (length !== body.length + String(length).length + 1)
+    length = body.length + String(length).length + 1;
   return Buffer.concat([Buffer.from(String(length) + " "), body]);
 }
 
@@ -86,17 +92,24 @@ function fixture(options = {}) {
     if (!files.some((item) => item.path === path)) files.push({ path, data: bytes });
     return { digest: hash, size: bytes.length, mediaType };
   };
-  const rawLayers = Array.from({ length: 5 }, (_, number) => tar([
-    { path: "opt", type: "5", mode: 0o755 },
-    { path: "opt/java/base-" + String(number), data: Buffer.from("基础层") },
-    ...(number === 0 && options.baseEntry ? [options.baseEntry] : []),
-  ]));
-  rawLayers.push(tar(options.entries ?? payload()), tar([{ path: "opt/hivemq", type: "5", mode: 0o755 }]));
-  const layers = rawLayers.map((bytes, index) => index === 0
-    ? addBlob(zstdCompressSync(bytes), layerType + "+zstd")
-    : index === 5
-      ? addBlob(gzipSync(bytes), layerType + "+gzip")
-      : addBlob(bytes, layerType));
+  const rawLayers = Array.from({ length: 5 }, (_, number) =>
+    tar([
+      { path: "opt", type: "5", mode: 0o755 },
+      { path: "opt/java/base-" + String(number), data: Buffer.from("基础层") },
+      ...(number === 0 && options.baseEntry ? [options.baseEntry] : []),
+    ]),
+  );
+  rawLayers.push(
+    tar(options.entries ?? payload()),
+    tar([{ path: "opt/hivemq", type: "5", mode: 0o755 }]),
+  );
+  const layers = rawLayers.map((bytes, index) =>
+    index === 0
+      ? addBlob(zstdCompressSync(bytes), layerType + "+zstd")
+      : index === 5
+        ? addBlob(gzipSync(bytes), layerType + "+gzip")
+        : addBlob(bytes, layerType),
+  );
   const diffIds = rawLayers.map(digest);
   if (options.wrongDiffId) diffIds[5] = digest(Buffer.from("不一致的文件系统层"));
   const config = {
@@ -105,23 +118,55 @@ function fixture(options = {}) {
     Entrypoint: ["/bin/false"],
     Labels: { "org.adui.scada.scope": "sparkplug-nonproduction-lab" },
   };
-  const configDescriptor = addBlob(json({ os: "linux", architecture: "amd64", config, rootfs: { type: "layers", diff_ids: diffIds } }), configType);
-  const manifest = addBlob(json({ schemaVersion: 2, mediaType: manifestType, config: configDescriptor, layers }), manifestType);
-  const target = options.index ? addBlob(json({ schemaVersion: 2, mediaType: indexType, manifests: [
-    { ...manifest, platform: { os: "linux", architecture: "amd64" } },
-    { ...manifest, digest: digest(Buffer.from("不在审核范围的证明材料")), platform: { os: "unknown", architecture: "unknown" } },
-  ] }), indexType) : manifest;
+  const configDescriptor = addBlob(
+    json({
+      os: "linux",
+      architecture: "amd64",
+      config,
+      rootfs: { type: "layers", diff_ids: diffIds },
+    }),
+    configType,
+  );
+  const manifest = addBlob(
+    json({ schemaVersion: 2, mediaType: manifestType, config: configDescriptor, layers }),
+    manifestType,
+  );
+  const target = options.index
+    ? addBlob(
+        json({
+          schemaVersion: 2,
+          mediaType: indexType,
+          manifests: [
+            { ...manifest, platform: { os: "linux", architecture: "amd64" } },
+            {
+              ...manifest,
+              digest: digest(Buffer.from("不在审核范围的证明材料")),
+              platform: { os: "unknown", architecture: "unknown" },
+            },
+          ],
+        }),
+        indexType,
+      )
+    : manifest;
   files.push({ path: "oci-layout", data: json({ imageLayoutVersion: "1.0.0" }) });
-  files.push({ path: "index.json", data: json({ schemaVersion: 2, manifests: [options.wrongIndex ? { ...target, size: target.size + 1 } : target] }) });
-  const layerPath = "blobs/sha256/" + layers[5].digest.slice(7);
-  const altered = files.filter((item) => !(options.omitBlob && item.path === layerPath)).map((item) => {
-    if (options.tamperBlob && item.path === layerPath && item.data) {
-      const bytes = Buffer.from(item.data);
-      bytes[0] ^= 1;
-      return { ...item, data: bytes };
-    }
-    return item;
+  files.push({
+    path: "index.json",
+    data: json({
+      schemaVersion: 2,
+      manifests: [options.wrongIndex ? { ...target, size: target.size + 1 } : target],
+    }),
   });
+  const layerPath = "blobs/sha256/" + layers[5].digest.slice(7);
+  const altered = files
+    .filter((item) => !(options.omitBlob && item.path === layerPath))
+    .map((item) => {
+      if (options.tamperBlob && item.path === layerPath && item.data) {
+        const bytes = Buffer.from(item.data);
+        bytes[0] ^= 1;
+        return { ...item, data: bytes };
+      }
+      return item;
+    });
   const base = {
     Id: baseDigest,
     Descriptor: { digest: baseDigest, size: 100, mediaType: manifestType },
@@ -145,9 +190,15 @@ function review(options) {
 }
 
 void test("Sparkplug 实际固定候选取证常量完整且不接受浮动标签", () => {
-  assert.equal(SPARKPLUG_CANDIDATE_ID, "sha256:43e47ec92787b437e9695763ef86e901bf8ff50816a5c7e541206ceb49d6fa7f");
+  assert.equal(
+    SPARKPLUG_CANDIDATE_ID,
+    "sha256:43e47ec92787b437e9695763ef86e901bf8ff50816a5c7e541206ceb49d6fa7f",
+  );
   assert.equal(SPARKPLUG_CANDIDATE_INVENTORY.length, 15);
-  assert.equal(SPARKPLUG_CANDIDATE_INVENTORY.reduce((sum, item) => sum + item.size, 0), 116284248);
+  assert.equal(
+    SPARKPLUG_CANDIDATE_INVENTORY.reduce((sum, item) => sum + item.size, 0),
+    116284248,
+  );
   assert.equal(new Set(SPARKPLUG_CANDIDATE_INVENTORY.map((item) => item.path)).size, 15);
   assert.ok(SPARKPLUG_CANDIDATE_INVENTORY.every((item) => /^[0-9a-f]{64}$/u.test(item.sha256)));
 });
@@ -155,7 +206,12 @@ void test("Sparkplug 实际固定候选取证常量完整且不接受浮动标�
 void test("Sparkplug 真实解码 OCI 单平台清单和索引并独立核验七层十五文件", () => {
   for (const index of [false, true]) {
     const candidate = fixture({ index });
-    const report = verifySparkplugImageArchive(candidate.bytes, candidate.base, candidate.image, inventory);
+    const report = verifySparkplugImageArchive(
+      candidate.bytes,
+      candidate.base,
+      candidate.image,
+      inventory,
+    );
     assert.equal(report.imageId, candidate.image.Id);
     assert.equal(report.platformManifestDigest, candidate.manifest.digest);
     assert.equal(report.platformConfigDigest, candidate.configDescriptor.digest);
@@ -173,13 +229,22 @@ void test("Sparkplug 真实解码 OCI 单平台清单和索引并独立核验七
 void test("Sparkplug TAR 读取 USTAR 前缀、PAX 路径、二进制扩展属性与 GNU 长名称", () => {
   const bytes = tar([
     { path: "file", prefix: "opt/java", data: Buffer.from("前缀") },
-    { path: "PaxHeaders/file", type: "x", data: Buffer.concat([pax("path", "./opt/java/中文"), pax("SCHILY.xattr.security.capability", Buffer.from([0, 255, 1]))]) },
+    {
+      path: "PaxHeaders/file",
+      type: "x",
+      data: Buffer.concat([
+        pax("path", "./opt/java/中文"),
+        pax("SCHILY.xattr.security.capability", Buffer.from([0, 255, 1])),
+      ]),
+    },
     { path: "short", data: Buffer.from("扩展") },
     { path: "././@LongLink", type: "L", data: Buffer.from("opt/java/" + "a".repeat(120) + "\0") },
     { path: "short", data: Buffer.from("长名称") },
   ]);
   const observed = [];
-  scanSparkplugTar(bytes, (entry) => observed.push({ path: entry.path, extended: entry.extendedAttributes }));
+  scanSparkplugTar(bytes, (entry) =>
+    observed.push({ path: entry.path, extended: entry.extendedAttributes }),
+  );
   assert.deepEqual(observed, [
     { path: "opt/java/file", extended: false },
     { path: "opt/java/中文", extended: true },
@@ -195,16 +260,36 @@ void test("Sparkplug TAR 拒绝路径逃逸、异常尾部与头部校验和漂�
   const bad = Buffer.from(bytes);
   bad[0] ^= 1;
   assert.throws(() => scanSparkplugTar(bad, () => {}), /归档头校验和无效/u);
-  assert.throws(() => scanSparkplugTar(bytes.subarray(0, bytes.length - 512), () => {}), /归档结束标记或尾部无效/u);
+  assert.throws(
+    () => scanSparkplugTar(bytes.subarray(0, bytes.length - 512), () => {}),
+    /归档结束标记或尾部无效/u,
+  );
   const trailing = Buffer.from(bytes);
   trailing[trailing.length - 1] = 1;
   assert.throws(() => scanSparkplugTar(trailing, () => {}), /归档结束标记或尾部无效/u);
 });
 
 void test("Sparkplug TAR 拒绝未消费扩展、稀疏文件及长度覆盖", () => {
-  assert.throws(() => scanSparkplugTar(tar([{ path: "Pax", type: "x", data: pax("path", "file") }]), () => {}), /归档结束标记或尾部无效/u);
-  assert.throws(() => scanSparkplugTar(tar([{ path: "Pax", type: "x", data: pax("GNU.sparse.map", "0,1") }, { path: "file" }]), () => {}), /未支持的扩展语义/u);
-  assert.throws(() => scanSparkplugTar(tar([{ path: "Pax", type: "x", data: pax("size", "99") }, { path: "file" }]), () => {}), /扩展归档长度不匹配/u);
+  assert.throws(
+    () => scanSparkplugTar(tar([{ path: "Pax", type: "x", data: pax("path", "file") }]), () => {}),
+    /归档结束标记或尾部无效/u,
+  );
+  assert.throws(
+    () =>
+      scanSparkplugTar(
+        tar([{ path: "Pax", type: "x", data: pax("GNU.sparse.map", "0,1") }, { path: "file" }]),
+        () => {},
+      ),
+    /未支持的扩展语义/u,
+  );
+  assert.throws(
+    () =>
+      scanSparkplugTar(
+        tar([{ path: "Pax", type: "x", data: pax("size", "99") }, { path: "file" }]),
+        () => {},
+      ),
+    /扩展归档长度不匹配/u,
+  );
 });
 
 void test("Sparkplug OCI 外层索引必须精确匹配本地目标描述符", () => {
@@ -239,7 +324,10 @@ void test("Sparkplug 基础层不得包含 Broker 目录、白化路径或祖先
 void test("Sparkplug 拒绝额外凭据、默认扩展、路径重复、链接和错误所有者", () => {
   const original = payload();
   for (const entries of [
-    [...original, { path: "opt/hivemq/extensions/hivemq-file-rbac-extension/conf/credentials.xml" }],
+    [
+      ...original,
+      { path: "opt/hivemq/extensions/hivemq-file-rbac-extension/conf/credentials.xml" },
+    ],
     [...original, { path: "opt/hivemq/extensions/hivemq-allow-all-extension", type: "5" }],
     [...original, original[0]],
     [{ ...original[0], type: "2", data: Buffer.alloc(0) }, ...original.slice(1)],
@@ -252,9 +340,27 @@ void test("Sparkplug 拒绝额外凭据、默认扩展、路径重复、链接�
 
 void test("Sparkplug 拒绝载荷字节漂移、文件缺失和 PAX 路径覆盖", () => {
   const original = payload();
-  assert.throws(() => review({ entries: [{ ...original[0], data: Buffer.alloc(original[0].data.length, 1) }, ...original.slice(1)] }), /载荷长度或摘要不匹配/u);
+  assert.throws(
+    () =>
+      review({
+        entries: [
+          { ...original[0], data: Buffer.alloc(original[0].data.length, 1) },
+          ...original.slice(1),
+        ],
+      }),
+    /载荷长度或摘要不匹配/u,
+  );
   assert.throws(() => review({ entries: original.slice(1) }), /固定载荷缺失/u);
-  assert.throws(() => review({ entries: [{ path: "Pax", type: "x", data: pax("path", "opt/hivemq/credentials.xml") }, ...original] }), /追加层载荷路径、类型或所有者/u);
+  assert.throws(
+    () =>
+      review({
+        entries: [
+          { path: "Pax", type: "x", data: pax("path", "opt/hivemq/credentials.xml") },
+          ...original,
+        ],
+      }),
+    /追加层载荷路径、类型或所有者/u,
+  );
 });
 
 void test("Sparkplug 只读镜像取证实际写入并回收短命归档，不创建容器", () => {
@@ -263,7 +369,13 @@ void test("Sparkplug 只读镜像取证实际写入并回收短命归档，不�
   const calls = [];
   const run = (args) => {
     calls.push(args.slice(0, 2));
-    if (args[1] === "inspect") return { status: 0, stdout: JSON.stringify(args.at(-1) === SPARKPLUG_BUILD_BASE ? candidate.base : candidate.image) };
+    if (args[1] === "inspect")
+      return {
+        status: 0,
+        stdout: JSON.stringify(
+          args.at(-1) === SPARKPLUG_BUILD_BASE ? candidate.base : candidate.image,
+        ),
+      };
     assert.deepEqual(args.slice(0, 3), ["image", "save", "--output"]);
     assert.equal(args.at(-1), candidate.image.Id);
     archive = args[3];
@@ -278,7 +390,11 @@ void test("Sparkplug 只读镜像取证实际写入并回收短命归档，不�
   assert.equal(report.configSchemaVerified, false);
   assert.equal(report.licenseReviewComplete, false);
   assert.equal(existsSync(dirname(archive)), false);
-  assert.deepEqual(calls, [["image", "inspect"], ["image", "inspect"], ["image", "save"]]);
+  assert.deepEqual(calls, [
+    ["image", "inspect"],
+    ["image", "inspect"],
+    ["image", "save"],
+  ]);
 });
 
 void test("Sparkplug 导出失败或归档校验失败均回收，错误镜像不触发导出", () => {
@@ -288,21 +404,38 @@ void test("Sparkplug 导出失败或归档校验失败均回收，错误镜像�
     const calls = [];
     const run = (args) => {
       calls.push(args[1]);
-      if (args[1] === "inspect") return { status: 0, stdout: JSON.stringify(args.at(-1) === SPARKPLUG_BUILD_BASE ? candidate.base : candidate.image) };
+      if (args[1] === "inspect")
+        return {
+          status: 0,
+          stdout: JSON.stringify(
+            args.at(-1) === SPARKPLUG_BUILD_BASE ? candidate.base : candidate.image,
+          ),
+        };
       archive = args[3];
       writeFileSync(archive, candidate.bytes);
       return { status, stderr: "不应回显的外部内容" };
     };
-    assert.throws(() => reviewSparkplugCandidate(run, candidate.image.Id, inventory), /只读导出失败|OCI 内容摘要或长度不匹配/u);
+    assert.throws(
+      () => reviewSparkplugCandidate(run, candidate.image.Id, inventory),
+      /只读导出失败|OCI 内容摘要或长度不匹配/u,
+    );
     assert.equal(existsSync(dirname(archive)), false);
     assert.deepEqual(calls, ["inspect", "inspect", "save"]);
   }
   const calls = [];
   const run = (args) => {
     calls.push(args[1]);
-    return { status: 0, stdout: JSON.stringify(args.at(-1) === SPARKPLUG_BUILD_BASE ? candidate.base : candidate.image) };
+    return {
+      status: 0,
+      stdout: JSON.stringify(
+        args.at(-1) === SPARKPLUG_BUILD_BASE ? candidate.base : candidate.image,
+      ),
+    };
   };
-  assert.throws(() => reviewSparkplugCandidate(run, SPARKPLUG_CANDIDATE_ID, inventory), /本地候选不是已验收镜像/u);
+  assert.throws(
+    () => reviewSparkplugCandidate(run, SPARKPLUG_CANDIDATE_ID, inventory),
+    /本地候选不是已验收镜像/u,
+  );
   assert.deepEqual(calls, ["inspect", "inspect"]);
 });
 
