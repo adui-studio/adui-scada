@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createSparkplugInteropPlan, verifySparkplugInteropTrace } from "./sparkplug-lab-session.mjs";
+import {
+  createSparkplugInteropPlan,
+  verifySparkplugInteropTrace,
+} from "./sparkplug-lab-session.mjs";
 
 const SESSION = "a".repeat(32);
 const OTHER = "b".repeat(32);
@@ -49,7 +52,12 @@ function fixture() {
         internal: true,
         hostPorts: [],
         volumes: [],
-        containers: roles.map((role, index) => ({ role, id: ids[index + 1], name: plan.names[role], running: false })),
+        containers: roles.map((role, index) => ({
+          role,
+          id: ids[index + 1],
+          name: plan.names[role],
+          running: false,
+        })),
       },
     },
     {
@@ -67,7 +75,11 @@ function fixture() {
       session: SESSION,
       stage: "acl",
       elapsedMs: 300,
-      payload: plan.aclCases.map((probe) => ({ probe, unauthorizedDeliveries: 0, positiveControlDeliveries: 1 })),
+      payload: plan.aclCases.map((probe) => ({
+        probe,
+        unauthorizedDeliveries: 0,
+        positiveControlDeliveries: 1,
+      })),
     },
     { session: SESSION, stage: "graceful", elapsedMs: 400, payload: flow("graceful") },
     { session: SESSION, stage: "will", elapsedMs: 500, payload: flow("will") },
@@ -112,7 +124,8 @@ void test("Sparkplug 拒绝旧会话、阶段缺失、顺序错乱与超时", ()
   variants[2][2].session = OTHER;
   variants[3][3].elapsedMs = 300;
   variants[4][5].elapsedMs = 120001;
-  for (const trace of variants) assert.throws(() => verifySparkplugInteropTrace(SESSION, trace), /证据不匹配/u);
+  for (const trace of variants)
+    assert.throws(() => verifySparkplugInteropTrace(SESSION, trace), /证据不匹配/u);
 });
 
 void test("Sparkplug 拒绝镜像与报告漂移、额外容器、重复身份、端口和卷", () => {
@@ -148,7 +161,11 @@ void test("Sparkplug 正向认证与匿名错误密码实际原因码不可用�
 });
 
 void test("Sparkplug 越权观察必须完整且有合法正向对照", () => {
-  for (const patch of [{ unauthorizedDeliveries: 1 }, { positiveControlDeliveries: 0 }, { probe: "未知" }]) {
+  for (const patch of [
+    { unauthorizedDeliveries: 1 },
+    { positiveControlDeliveries: 0 },
+    { probe: "未知" },
+  ]) {
     const trace = fixture();
     Object.assign(trace[2].payload[0], patch);
     assert.throws(() => verifySparkplugInteropTrace(SESSION, trace), /越权零交付/u);
@@ -163,7 +180,8 @@ void test("Sparkplug 拒绝部分订阅、错误序号和正常断开出现死�
   variants[0][3].payload.subscriptions[1].granted = 0;
   variants[1][3].payload.deliveries[2].seq = 3;
   variants[2][3].payload.deliveries.push(flow("will").deliveries[3]);
-  for (const trace of variants) assert.throws(() => verifySparkplugInteropTrace(SESSION, trace), /正常断开/u);
+  for (const trace of variants)
+    assert.throws(() => verifySparkplugInteropTrace(SESSION, trace), /正常断开/u);
 });
 
 void test("Sparkplug Will 必须关联独立客户端、匹配死亡与唯一 BAD 样本", () => {
@@ -174,7 +192,8 @@ void test("Sparkplug Will 必须关联独立客户端、匹配死亡与唯一 BA
   variants[3][4].payload.edgePublishedDeath = 1;
   variants[4][4].payload.samples.push({ value: null, quality: "BAD" });
   variants[5][4].payload.oldGoodAfterClose = 1;
-  for (const trace of variants) assert.throws(() => verifySparkplugInteropTrace(SESSION, trace), /异常断开/u);
+  for (const trace of variants)
+    assert.throws(() => verifySparkplugInteropTrace(SESSION, trace), /异常断开/u);
 });
 
 void test("Sparkplug 资源回收仅接受本会话确切身份且不能遗漏秘密", () => {
