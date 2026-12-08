@@ -4502,3 +4502,9 @@ PR #290 保持 Draft，Assignee adui-dev；不改变固定镜像、权限租约�
 局部证据及集中验收见 [验收记录](VALIDATION.md)。
 
 独立 URLClassLoader 的链接和 XML 解析不等价于 HiveMQ 实际扩展装载器、SDK Services 生命周期、定时任务、日志、归档、RBAC 认证/授权或 Will。licenseReviewComplete、imageSecurityVerified、extensionCompatibilityVerified、runtimeIsolationVerified、startupAdmitted、brokerStarted 均保持 false，SP-B01～08 仍待独立验证。不得据 JVM 预检成功自动授权 Broker 启动。无需重建镜像、重复扫描/导出或重新安装依赖；不接入真实设备、不开放写入。
+
+## 2026-12-08 · A9-14b2 JVM 实机验收关闭与运行准入评审
+
+维护者 Windows 在 PR #292 完成 Node 原生读取及 JVM 专项 20/20（459.7939ms），零失败、取消、跳过；共享配置 11 个 TSConfig 消费端、中文文案 657 文件、Vite+ 809 个格式文件/622 个受检文件零警告、Lint 与类型错误、112 份 Markdown 及 Git 差异检查通过。最终格式提交 `7b6509a573a467b57744b8c258bc35a977e4af7f` 已推送，三份 MJS 差异审查仅格式调整。真实固定镜像 JVM 报告 `SPARKPLUG_BROKER_JVM_PREFLIGHT_VERIFIED`、退出 0；UID/GID 10000、两份 XML 读取、两处旧路径不存在、实际解析、SDK 链接、2 用户/2 角色/10 权限、哈希金样、缺失用户负向对照、无归档、资源与秘密回收均通过。无网络创建、无残留、无明文口令挂载。维护者明确授权后 PR #292 Squash 合入 main `647ae86e612ddd66b5ec04a558abee90ec2646de`，Git Tree `c5ea081b680698ac704564a855beda7c4e4c1750` 与验收提交一致。
+
+下一阶段见 [Sparkplug 独立 Broker 运行准入评审](SPARKPLUG_BROKER_RUN_ADMISSION.md)。固定版本上游源码核实：run.sh 要求 home 可写且启用 OOM 堆转储；Broker 扩展系统和 RBAC 主类可能记录错误或无认证 provider 警告而不退出进程。后续保持只读根，固定独立启动入口，不能以进程或监听代替正反向认证；缺失扩展按外层门禁失败关闭。历史基础 JRE 风险修复延期不等于组合镜像风险接受；实际制品许可、组合镜像风险处置与独立单次授权仍缺失。本轮仅设计与文档，不创建/启动容器，不改依赖、配置或代码，不重复已通过专项。SP-B01～08 及所有运行/生产准入标志仍 false。

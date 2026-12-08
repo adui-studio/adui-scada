@@ -1,0 +1,89 @@
+# Sparkplug 独立 Broker 运行准入评审
+
+- 日期：2026-12-08
+- 状态：待审议；实际 Broker 启动拒绝
+- 关联：[ADR-0081](adr/0081-sparkplug-independent-broker-lab.md)、[镜像风险登记](SPARKPLUG_LAB_IMAGE_RISK_REVIEW.md)、[验收](VALIDATION.md)
+- 范围：A9-14b2 最终准入设计与 A9-14b3 首次受控互操作的边界；不是生产发布或设备写入许可。
+
+## 1. 固定身份及已取得的证据
+
+维护者 Windows 在 PR #292 完成 Node 原生读取及 JVM 专项 20/20（459.7939ms），零失败、取消、跳过；共享配置 11 个 TSConfig 消费端、中文文案 657 文件、Vite+ 809 个格式文件/622 个受检文件零警告、Lint 与类型错误、112 份 Markdown 及 Git 差异检查通过。最终格式提交 `7b6509a573a467b57744b8c258bc35a977e4af7f` 已推送，三份 MJS 差异审查仅格式调整。真实固定镜像 JVM 报告 `SPARKPLUG_BROKER_JVM_PREFLIGHT_VERIFIED`、退出 0；UID/GID 10000、两份 XML 读取、两处旧路径不存在、实际解析、SDK 链接、2 用户/2 角色/10 权限、哈希金样、缺失用户负向对照、无归档、资源与秘密回收均通过。无网络创建、无残留、无明文口令挂载。维护者明确授权后 PR #292 Squash 合入 main `647ae86e612ddd66b5ec04a558abee90ec2646de`，Git Tree `c5ea081b680698ac704564a855beda7c4e4c1750` 与验收提交一致。
+
+本评审只绑定固定本地候选 `sha256:43e47ec92787b437e9695763ef86e901bf8ff50816a5c7e541206ceb49d6fa7f`、Linux AMD64 平台清单 `sha256:c37f41fef9e7790d107eb5b81108b8b388913d99f0a6a96ce534f06bf2a6cdc5`、HiveMQ CE 2026.5、File RBAC 4.6.20 及 Temurin JRE 21 固定基础镜像。参考 [镜像身份入口](../scripts/sparkplug-broker-isolation.mjs)、[实际文件库存](../scripts/sparkplug-broker-content.mjs) 与 [JVM 探针](../scripts/sparkplug-broker-jvm.mjs)。历史验收记录用于研发证据追踪，不作为可重复消费的单次启动令牌。
+
+已取得：
+
+- 固定发行包、镜像构建和七层实际内容取证，十五个固定载荷文件，原 allow-all 扩展及示例凭据排除。
+- Broker XSD、JSON/XML 58 项顶层组件的限定投影逐项一致，缺失声明上游补证；完整制品许可义务未验证。
+- 停止态 internal 网络及容器隔离、临时 NTFS 租约、独立单文件只读绑定、实际 UID/GID 读取、JVM 解析与部分 SDK 类型链接。
+- JVM 独立加载器的真实解析及金样验证不包含真实 Broker 扩展注册、实际 MQTT 认证、定时任务或协议转发。所有 SP-B01～08 仍未关闭。
+
+## 2. 固定版本实际启动源码审查
+
+下列是 2026-12-08 重新取得的 HiveMQ CE 固定提交 `fcc2244fa3ee9c96dc1c57bda2679328a47756e0` 源码证据，不是实际运行结果。
+
+### 2.1 启动脚本与只读根冲突
+
+[run.sh](https://github.com/hivemq/hivemq-community-edition/blob/fcc2244fa3ee9c96dc1c57bda2679328a47756e0/src/distribution/bin/run.sh)（Blob `f1a7795110d25575928d342006acf38be1a5556b`）要求 HIVEMQ_HOME 可写，默认开启 JMX（除非显式关闭），追加 OOM heap dump，并允许 JAVA_OPTS 环境影响最终参数；最后调用固定 Broker JAR。现有候选镜像未复制该脚本，默认入口为 /bin/false。
+
+因此后续不能直接复用上游脚本或为了通过目录检查放开根权限。建议独立封闭启动入口使用固定 Java 可执行文件、固定 JAR 和固定 home，逐项复核上游 JDK 模块访问参数，明确禁 JMX、Attach、PerfData、heap dump 和外部 Java 参数注入。仅受限 tmpfs 内允许必要 JVM 错误文件；不能仅凭配置宣称不存在秘密写入或内存转储。不得把 JVM 预检的类路径或入口直接替换成可启动 Broker 的通用接口。
+
+[SystemInformationImpl](https://github.com/hivemq/hivemq-community-edition/blob/fcc2244fa3ee9c96dc1c57bda2679328a47756e0/src/main/java/com/hivemq/configuration/info/SystemInformationImpl.java)（`52e24d07624ff23e2055172039f98a98e4593f2a`）解析固定 home、conf、log、data、extensions，部分目录不存在时尝试创建，系统属性优先于环境。 [HiveMQServer](https://github.com/hivemq/hivemq-community-edition/blob/fcc2244fa3ee9c96dc1c57bda2679328a47756e0/src/main/java/com/hivemq/HiveMQServer.java)（`26610f16d37a3260b99d34726e2efe518e461fd2`）初始化日志、清理 data 临时目录、初始化持久化；仅 FILE 模式获取数据目录锁。不因 in-memory 配置推断完全无文件写入。
+
+[发行 logback.xml](https://github.com/hivemq/hivemq-community-edition/blob/fcc2244fa3ee9c96dc1c57bda2679328a47756e0/src/distribution/conf/logback.xml)（`38e4595600926dfafdda7ba66f3f2f5a1940cf`）含控制台、普通日志、迁移日志、事件滚动文件及 60 秒配置扫描；[LoggingBootstrap](https://github.com/hivemq/hivemq-community-edition/blob/fcc2244fa3ee9c96dc1c57bda2679328a47756e0/src/main/java/com/hivemq/bootstrap/LoggingBootstrap.java)（`bfcfba37f0eee327d8466f214d75e3363e083b28`）可能加载 conf 下固定配置，异常时回退默认日志。既有库存 logback.xml 为发行二进制实际摘要，源文件 Git Blob 不冒充镜像文件摘要。后续仅允许本次受限内存日志空间，原始日志在内存或容器 tmpfs 解析，禁止未经脱敏输出、持久 Docker 日志或主机文件挂载；验证日志回退/磁盘容量/进程退出风险，不能假定 -Dlogback.configurationFile 足以覆盖 Broker 自身初始化。
+
+### 2.2 监听成功不等于认证扩展成功
+
+[HiveMQInstance](https://github.com/hivemq/hivemq-community-edition/blob/fcc2244fa3ee9c96dc1c57bda2679328a47756e0/src/main/java/com/hivemq/HiveMQInstance.java)（`f9af1688c9e78af18408795021c8248252f9e19f`）先执行扩展系统，再启动网络监听。[ExtensionBootstrapImpl](https://github.com/hivemq/hivemq-community-edition/blob/fcc2244fa3ee9c96dc1c57bda2679328a47756e0/src/main/java/com/hivemq/extensions/ExtensionBootstrapImpl.java)（`fa4df0241f63d12f3388d9420d47f00eb7f54374`）完成扩展事件后调用认证安全检查。[ExtensionLoaderImpl](https://github.com/hivemq/hivemq-community-edition/blob/fcc2244fa3ee9c96dc1c57bda2679328a47756e0/src/main/java/com/hivemq/extensions/loader/ExtensionLoaderImpl.java)（`7e5ed5f51323074dffb8c4eaa4fcd4ad15b7245b`）包含扩展目录、描述符、禁用标识及隔离加载器逻辑，不等于独立 JVM URLClassLoader。
+
+[AuthenticatorsImpl](https://github.com/hivemq/hivemq-community-edition/blob/fcc2244fa3ee9c96dc1c57bda2679328a47756e0/src/main/java/com/hivemq/extensions/services/auth/AuthenticatorsImpl.java)（`c64c9263ef3850da0d8a759b8a9aac18376f4335`）在默认拒绝模式且 provider 集合为空时仅记录警告，不保证进程退出。[InternalConfigurations](https://github.com/hivemq/hivemq-community-edition/blob/fcc2244fa3ee9c96dc1c57bda2679328a47756e0/src/main/java/com/hivemq/configuration/service/InternalConfigurations.java)（`d2a4cb97b429912121a9edfc8a335d108edd8ee8`）默认 AUTH_DENY_UNAUTHENTICATED_CONNECTIONS=true；[PluginAuthenticatorServiceImpl](https://github.com/hivemq/hivemq-community-edition/blob/fcc2244fa3ee9c96dc1c57bda2679328a47756e0/src/main/java/com/hivemq/extensions/handler/PluginAuthenticatorServiceImpl.java)（`6f24fb93c8b6cd714a8e83d2484d6336d891a34c`）在空 provider 时走未决定分支，[ConnectHandler](https://github.com/hivemq/hivemq-community-edition/blob/fcc2244fa3ee9c96dc1c57bda2679328a47756e0/src/main/java/com/hivemq/mqtt/handler/connect/ConnectHandler.java)（`4ee8441b565a4a799be1187de8f01c0edb7162c3`）在该分支按拒绝开关返回 NOT_AUTHORIZED。源码默认值不等于实际二进制运行时状态；不将 HIVEMQ_ALLOW_ALL_CLIENTS 环境字符串单独作为拒绝证明。
+
+固定 RBAC 的 [FileAuthMain](https://github.com/hivemq/hivemq-file-rbac-extension/blob/7d52639009d67abb65149aac3643872bbae69d88/src/main/java/com/hivemq/extensions/rbac/file/FileAuthMain.java)（`d6f45859d8c7a78c76138b90da4111fe016431ee`）初始化及注册认证 provider 的过程捕获 Exception 并记录日志。因此不能以扩展启动日志、进程存活或 TCP 1883 监听任一单项宣告就绪。
+
+后续将“缺失扩展失败关闭”区分为 Broker 网络协议拒绝和外层实验启动门禁失败：缺失/损坏扩展不得成为可用会话，固定正向角色认证必须成功且匿名/错误密码拒绝，失败立即回收；不能要求上游在所有缺失情况下必然进程退出，也不能以进程继续监听认定匿名放行。缺失扩展真实负向需要独立获准的固定夹具、隔离网络与资源台账；本轮未构建该夹具。
+
+## 3. 准入状态与待补证
+
+| 维度         | 已有                             | 尚缺                                                                 |
+| ------------ | -------------------------------- | -------------------------------------------------------------------- |
+| 固定候选身份 | 构建、内容、平台、JVM            | 启动时同一身份与实际配置复核                                         |
+| 镜像风险     | 固定基础 JRE 历史 260 项         | 实际组合镜像的风险范围和宿主边界评估、维护者明确处置                 |
+| 许可         | 58 项声明投影、唯一缺项上游补证  | 实际制品许可义务，RBAC/JRE 传递组件、NOTICE 等；区分本机使用及再分发 |
+| 运行隔离     | 停止态 internal 网络、无网络探针 | 同会话真正运行时成员、监听、转发、退出和清理                         |
+| 扩展         | 实际独立 JVM 解析与 SDK 类型链接 | 实际扩展装载器、provider、正负认证和授权                             |
+| 单次授权     | 前序 PR 合并与 JVM 预检已授权    | 绑定固定组合镜像、用途、运行时限及启动方案的明确授权                 |
+
+风险登记保留 JRE 260 项历史发现（0 CRITICAL、4 HIGH、213 MEDIUM、43 LOW，扫描退出 2）。维护者此前对非生产漏洞的条件性修复延期不等于对当前组合镜像的运行风险接受，不沿用 Mosquitto 的 22 项接受。现有 .dockerignore 已排除 .artifacts 与自有 JVM 探针目录，正式 Server/Web 最终阶段采用选择性复制；这些是仓库静态隔离证据，不是生产制品实测或完整 SBOM。无需为同一历史报告重复扫描或单纯清零；组合镜像新增载荷/传递依赖风险未评估不得自动忽略。若无法证明风险不跨越实验边界，继续阻断。
+
+本机不再分发与发布制品的许可义务分开，不能以 Apache-2.0 主项目名称概括全部组件或以许可证数量推断合法性。固定许可材料已核对摘要但尚缺实际义务结论。当前无独立风险接受记录，无完整许可结论；不擅自选择多许可分支或登记维护者已批准。该评审是技术证据，不构成法律合规意见。
+
+## 4. 后续实现及集中验收设计
+
+本节是候选设计，无可执行 Broker 启动入口。后续避免重复进行已通过的构建、导出、XSD、临时秘密及 JVM 单项实验。
+
+### 4.1 先于任何真实资源创建
+
+- 将固定镜像和平台身份、风险范围及许可决策与独立非生产会话绑定。默认拒绝，不能由环境变量、单一布尔值、可编辑外部 JSON、CLI 确认参数或前序成功报告自行解除。
+- 明确区分“允许一次受控验证”与“完成运行验收”。不能要求只有运行后才能取得的扩展、运行隔离和 ACL 证据在启动之前已经为 true，也不能以这种依赖关系绕过风险与单次授权。
+- 单次实验授权在维护者明确认可实际风险、许可边界与固定方案后才可进入受控执行；不能复用本次合并授权作为启动授权。
+- 复用本机固定 Docker Runner、只读残留预检及固定候选身份核验。失败不创建、不清理未知资源、不拉取或重建镜像，不自动换版本。
+
+### 4.2 一次有界的隔离实验
+
+- 复用固定 internal IPv4 网络、随机会话、UID/GID 10000、只读根、cap-drop ALL、no-new-privileges、无宿主端口/外网/设备/Socket/生产数据。启动之前必须核对创建态容器身份、固定命令、环境、单文件只读凭据与临时空间。
+- 原停止态 512 MiB、1 CPU、128 PID，/tmp 32 MiB、data 64 MiB、log 32 MiB 作为首次运行预算候选，未证明满足真实 Broker。固定 JVM 预算、GC/直接内存和线程控制须进一步设计并实测；不足即失败，不自动扩容。原 Shell/JVM 探针预算保持不变。
+- 不开放 extension root、conf 或 credentials-archive 可写空间；不变更租约凭据、不热重载。明文角色口令仅供对应短命实验客户端，绝不传入 Broker、命令、环境或日志。
+- 建议先仅启动 Broker，确认证据与监听边界，再从同会话受控客户端完成正反向认证。就绪期限、每次 Docker 操作期限和整个会话期限须在实现中明确，不用固定睡眠、开放外部探测端口或仅 TCP 连接成功代替认证。
+- 扩展、匿名拒绝、错误密码拒绝或角色正向认证任一失败，停止后续 Edge/Gateway；失败时按本次确切已核验归属停止、回收，秘密始终尝试释放。禁止强制删除未知资源、跨会话重试或自动回退到默认允许扩展。
+
+### 4.3 A9-14b3 协议证据
+
+沿 ADR-0081 SP-B01～08 完成真实固定角色授权、五主题 SUBACK、出生/增量、越权零交付与正向对照、正常断开不触发 Will、异常断开触发 Broker 实际 Will、过期死亡/缓存清除、断线和资源回收。
+
+现有 [固定 Edge 入口](../apps/mqtt-simulator/src/sparkplug-edge.mjs) 与 [Gateway 只读驱动](../apps/gateway/src/drivers/sparkplug-lab/sparkplug-mqtt-lab-driver.ts) 是候选组件，不存在经验收的本次 Docker 组合启动器。后续新增固定 profile/客户端装配、台账、日志证据解析与原生回归；不得开放任意 Broker 地址、Topic、命令或设备写入。优先将运行装配与上述八项证据在一个独立批次中实现，不为已经取得的独立 JVM 证据再拆分空转批次。
+
+## 5. 本轮结论
+
+PR #292 已验收关闭。运行准入设计已完成本轮源码审查，未修改可执行代码、构建配置或依赖。未执行 Docker、真实 Broker、扫描、完整许可审查、SP-B01～08 或正式生产构建。
+
+`licenseReviewComplete=false`、`imageSecurityVerified=false`、`extensionCompatibilityVerified=false`、`runtimeIsolationVerified=false`、`startupAdmitted=false`、`brokerStarted=false`。保持 ADR Proposed，不开放实际 Broker 启动。只有独立风险、许可和授权边界明确后进入运行实现和集中验收；不以本文件或 PR 合并本身签发授权。
