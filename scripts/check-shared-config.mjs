@@ -246,6 +246,30 @@ assert.ok(
   "真实镜像内容导出不得进入默认质量链",
 );
 assert.equal(
+  scripts["test:sparkplug:broker:metadata"],
+  "node --test scripts/sparkplug-broker-metadata.cases.mjs",
+  "Sparkplug 固定元数据审核测试入口不正确",
+);
+assert.equal(
+  scripts["sparkplug:broker:metadata"],
+  "node scripts/sparkplug-broker-metadata.mjs",
+  "Sparkplug 真实元数据审核入口不正确",
+);
+assert.ok(
+  scripts.ready?.includes("pnpm run test:sparkplug:broker:metadata &&"),
+  "完整质量链必须包含 Sparkplug 固定元数据审核测试",
+);
+assert.ok(
+  !scripts.ready?.includes("pnpm run sparkplug:broker:metadata"),
+  "真实固定发行包及 Windows Schema 校验不得进入默认质量链",
+);
+assert.ok(
+  text("scripts/sparkplug-broker-metadata.mjs").includes(
+    'import("./sparkplug-broker-content.mjs")',
+  ),
+  "Sparkplug 元数据审核必须复用已验收候选内容摘要",
+);
+assert.equal(
   scripts["test:mqtt:image"],
   "node --test scripts/docker-mqtt-image-review.cases.mjs",
   "MQTT 镜像审核测试入口不正确",
