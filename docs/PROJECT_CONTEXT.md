@@ -4592,3 +4592,15 @@ FR-003/004/007/009/010、NFR-001/002/003/005/006 的固定本机实验范围新�
 协作 Linux Node.js 22.16.0 实际执行 `node --experimental-strip-types --disable-warning=ExperimentalWarning --test --test-name-pattern='^HTTP' apps/gateway/test/http-rest-lab.cases.mjs`，10/10 通过，零失败、取消、跳过（2000.224047ms），包含真实模拟对端、真实 HTTP 异常/取消/截止及回收、绑定冲突、非法 CLI。新增驱动与模拟器语法检查通过，独立 TypeScript 5.8.3 严格检查驱动通过（以最小共享类型声明及本地 Node 类型为夹具，不是仓库正式 typecheck）。新增三份实测源码 Git Blob 与远端一致：driver e8aea4a81143c92beb2815b0061b9ff5c7180b93、simulator 20765fb56db4973d7525d21bb6ab0443c413474f、test 7320f3dc665a57345ad2f973dd68ddf9cee73923。完整仓库无法通过协作环境 DNS 克隆，未运行正式固定 pnpm/Vite+、共享配置、中文、文档、Registry 与两项 Host 集成测试；错误复盘全文重新获取并检查相关条目，未完成逐段全文通读。Windows 须实际执行定向验收，不提前声称全部 12 项通过。
 
 仅新增固定非生产只读适配器；不支持任意 REST API、现场认证/TLS、动态 JSON 映射、网络发现、通用设备写入、生产可信上行或发布准入，不修改 Core Schema、双框架 UI、数据库或依赖锁文件。后续优先其他工业协议扩展，具体厂商协议、SDK 和阶段编号仍须按需评审，不将建议升级为已确认选型。A9-07 生产可信身份及 Sparkplug 未完成门禁独立保留。
+
+## 2026-12-08 · A9-15 HTTP / REST 验收关闭与 A9-16 Mitsubishi MC / SLMP 候选
+
+维护者 Windows 实际通过 HTTP / REST 12/12（含两个真实 HTTP 与两种离线协议共享 Host 场景）、Registry 15/15，累计 27/27、零失败取消或跳过；Core 构建、Gateway TypeScript、共享配置 11 个消费端、中文 671 文件、Vite+ 824 格式文件/636 受检文件零警告、Lint 和类型错误、113 份 Markdown 及 Git 差异检查通过。最终格式提交 `de5c384bdb05fcdadaa10b04484facc40108c719` 五个文件经差异审查未发现业务逻辑或断言变化，维护者授权 PR #300 Squash 合入 main `2835aaa17415461ce69cfb539666ba4f01bb8cd4`；Git Tree `7c993fbb60b3d84e2d2c18f08a91bc81256c72ac` 与验收提交完全一致。HTTP / REST 固定本机模拟专项关闭，不代表任意第三方 API 或生产准入。
+
+A9-16 依 [三菱 SLMP Reference Manual](https://dl.mitsubishielectric.com/dl/fa/document/manual/plc/sh080956eng/sh080956engn.pdf) 第 4 章及 5.2 节，采用 4E 二进制帧、0401/0000 固定读字，使用递增事务序号关联同一 TCP 连接的请求和响应。选择固定自身站路由、D100 一个无符号字、原始值 0～1000 按 0.1 缩放至 0～100% 规范液位 `lab.mc.level`；成功输出 GOOD、sourceTimestamp=null，不虚构设备时间或设备质量。仅开放 `mc/local` 静态 profile，新增 `mc-local-v1` 冻结模板，累计 18 个模板、14 种非合成协议标识（包括 MQTT 上的 Sparkplug B，不将它重复计为新传输协议）。不新增第三方依赖或改变锁文件、Core、双端、正式 Server 与既有协议。
+
+驱动使用 Node 原生 TCP，固定回环 IPv4 127.0.0.1:15016，单连接单在途操作，两次读取预算，监视定时器一秒、宿主单操作 1500ms 为本批候选参数。固定 25 字节请求、17 字节正常响应，逐段检查帧型、事务序号、保留区、路由、长度、结束码；拒绝旧序号、超长、截断、非零结束码、越界值和无请求数据，失败关闭等待 Socket close，不在原实例重连；同一连接内拒绝旧序号不等于跨连接防重放或消息认证。独立模拟器使用手写固定金样，仅允许一个连接、两次读取、normal/replay 固定模式，空闲 2000ms、显式确认 CLI 最长 30 秒，拒绝非固定请求及多余连接；关闭同时等待监听和本次已登记 Socket close，端口可重新绑定。模拟器不提供任意地址、写入、远程控制或生产 PLC 能力。
+
+协作 Linux Node.js 22.16.0 真实本机 TCP 定向测试最终 10/10、零失败/取消/跳过（1786.86484ms）；首轮 9/10，第二项模拟器关闭后 activeConnections 仍为 1，修复监听 close 与 Socket close 事件的先后竞态后复验全部通过。覆盖固定生命周期、实际两次读字、独立端口重绑、非法启动、绑定冲突、写/地址及额外连接拒绝、旧响应重放、分片、非法字段、超限/截断/数值越界、截止、并发和取消。三份本地候选与远端 Git Blob 一致：驱动 `87969b67bd01e257b7f6c0e6c63490f062cbaceb`，模拟器 `2e5facdd5f1b32b546c691b2035de2cc6e2f2255`，专项 `afd26e0df4799f85c77eb9c294493582041e7655`。两份 MJS node --check 通过。局部 TypeScript 5.8.3 使用最小共享 Sample 类型声明夹具、Node 类型及 ES2024 lib 严格检查通过；首次 Node 类型根目录选择错误、随后默认 DOM lib 与本地 Node 声明冲突，纠正本地检查命令后退出 0，不修改仓库 TSConfig。协作环境无法解析 GitHub 克隆域名，缺固定 Vite+/pnpm 与完整依赖；正式 Registry、两项共享 Host 集成、全仓类型及文档/中文质量检查未执行。错误复盘全文已获取并核对相关条目，未完成逐段全文通读。
+
+本批为有限 MC / SLMP 4E 固定本机只读实验候选，不代表 3E、ASCII、其他设备类型、批量多点或任何三菱实际 PLC 兼容性。生产设备、通用写入、正式认证和可信上行仍待独立安全授权；不使用真实现场设备，Sparkplug 深度取证暂缓，原未完成门禁保持拒绝。后续按维护者已确认的扩展方向优先评审 Omron FINS；不凭本批模拟器声称生产级协议支持。

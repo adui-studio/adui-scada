@@ -10,6 +10,7 @@ import { createPeripheralLabCatalog } from "./drivers/peripheral-lab/peripheral-
 import { createPowerLabCatalog } from "./drivers/power-lab/power-lab-catalog.ts";
 import { SPARKPLUG_LAB_TAG_ID } from "./drivers/sparkplug-lab/sparkplug-lab-frame.ts";
 import { HTTP_REST_LAB_TAG_ID } from "./drivers/http-rest-lab/http-rest-lab-driver.ts";
+import { MC_LAB_TAG_ID } from "./drivers/mc-lab/mc-lab-driver.ts";
 
 type Configuration = Exclude<GatewayAdapterConfiguration, { readonly protocol: "synthetic" }>;
 
@@ -51,6 +52,19 @@ export function createHttpRestLabCatalog(): TagDefinitionCatalog {
       dataType: "number",
       unit: "%",
       description: "固定实验液位，响应未提供设备源时间。",
+    },
+  ]);
+}
+
+/** 三菱 MC / SLMP 固定只读实验目录，不包含现场设备地址。 */
+export function createMcLabCatalog(): TagDefinitionCatalog {
+  return new TagDefinitionCatalog([
+    {
+      tagId: MC_LAB_TAG_ID,
+      displayName: "MC / SLMP 模拟液位",
+      dataType: "number",
+      unit: "%",
+      description: "固定实验无符号字按 0.1 缩放，不包含设备源时间。",
     },
   ]);
 }
@@ -124,6 +138,7 @@ const entries: readonly Entry[] = [
     "HTTP / REST 本机模拟设备",
     createHttpRestLabCatalog,
   ),
+  entry({ protocol: "mc", profile: "local" }, "MC / SLMP 本机模拟设备", createMcLabCatalog),
 ];
 
 function idOf(configuration: Configuration): string {

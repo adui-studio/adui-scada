@@ -6958,3 +6958,9 @@ Windows 增量验收：`pnpm run test:sparkplug:broker:read && pnpm run config:c
 独立人工模拟器入口：`node apps/gateway/lab/http-rest-lab-simulator.mjs --confirm-http-rest-lab normal`，另可选择 replay；定向测试不需要手工运行该入口，避免端口冲突。
 
 仅新增固定非生产只读适配器；不支持任意 REST API、现场认证/TLS、动态 JSON 映射、网络发现、通用设备写入、生产可信上行或发布准入，不修改 Core Schema、双框架 UI、数据库或依赖锁文件。后续优先其他工业协议扩展，具体厂商协议、SDK 和阶段编号仍须按需评审，不将建议升级为已确认选型。A9-07 生产可信身份及 Sparkplug 未完成门禁独立保留。
+
+## 2026-12-08 · A9-15 HTTP / REST 验收关闭与 A9-16 Mitsubishi MC / SLMP 候选
+
+Windows 集中增量验收：`pnpm run build:core && pnpm run test:gateway:mc && node --test apps/gateway/test/adapter-registry.cases.mjs && pnpm run typecheck:gateway && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`。预期 MC 专项 12/12（新增两项实际 MC + Modbus RTU 离线 + Sparkplug 离线共享 Host 正常与故障隔离，分别 6/5 批），Registry 16/16，零失败及零警告；新增专项已纳入 test:gateway 与 ready，配置检查断言入口。无需启动外部模拟器或 Docker，无需重复此前通过的 HTTP / REST 或 Sparkplug 专项。
+
+本批为有限 MC / SLMP 4E 固定本机只读实验候选，不代表 3E、ASCII、其他设备类型、批量多点或任何三菱实际 PLC 兼容性。生产设备、通用写入、正式认证和可信上行仍待独立安全授权；不使用真实现场设备，Sparkplug 深度取证暂缓，原未完成门禁保持拒绝。后续按维护者已确认的扩展方向优先评审 Omron FINS；不凭本批模拟器声称生产级协议支持。

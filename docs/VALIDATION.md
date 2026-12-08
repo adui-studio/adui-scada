@@ -7362,3 +7362,13 @@ PR #298 经维护者明确授权 Squash 合入 main `4be7245d18169095032ca948d3d
 新增 `test:gateway:http-rest`（12 项，含两项共享 Host）及一项 Registry 回归；原模板全量断言扩为 17 项模板元数据，不删除既有测试。新专项接入 `test:gateway`、ready 和共享配置检查。Windows 集中增量：`pnpm run build:core && pnpm run test:gateway:http-rest && node --test apps/gateway/test/adapter-registry.cases.mjs && pnpm run typecheck:gateway && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`。测试自动创建并关闭固定 HTTP 模拟服务，不需另开模拟器或 Docker；通过后再经维护者授权合并。无需重复 Sparkplug 专项或此前三协议 Docker 取证。
 
 仅新增固定非生产只读适配器；不支持任意 REST API、现场认证/TLS、动态 JSON 映射、网络发现、通用设备写入、生产可信上行或发布准入，不修改 Core Schema、双框架 UI、数据库或依赖锁文件。后续优先其他工业协议扩展，具体厂商协议、SDK 和阶段编号仍须按需评审，不将建议升级为已确认选型。A9-07 生产可信身份及 Sparkplug 未完成门禁独立保留。
+
+## 2026-12-08 · A9-15 HTTP / REST 验收关闭与 A9-16 Mitsubishi MC / SLMP 候选
+
+维护者 Windows 实际通过 HTTP / REST 12/12（含两个真实 HTTP 与两种离线协议共享 Host 场景）、Registry 15/15，累计 27/27、零失败取消或跳过；Core 构建、Gateway TypeScript、共享配置 11 个消费端、中文 671 文件、Vite+ 824 格式文件/636 受检文件零警告、Lint 和类型错误、113 份 Markdown 及 Git 差异检查通过。最终格式提交 `de5c384bdb05fcdadaa10b04484facc40108c719` 五个文件经差异审查未发现业务逻辑或断言变化，维护者授权 PR #300 Squash 合入 main `2835aaa17415461ce69cfb539666ba4f01bb8cd4`；Git Tree `7c993fbb60b3d84e2d2c18f08a91bc81256c72ac` 与验收提交完全一致。HTTP / REST 固定本机模拟专项关闭，不代表任意第三方 API 或生产准入。
+
+协作 Linux Node.js 22.16.0 真实本机 TCP 定向测试最终 10/10、零失败/取消/跳过（1786.86484ms）；首轮 9/10，第二项模拟器关闭后 activeConnections 仍为 1，修复监听 close 与 Socket close 事件的先后竞态后复验全部通过。覆盖固定生命周期、实际两次读字、独立端口重绑、非法启动、绑定冲突、写/地址及额外连接拒绝、旧响应重放、分片、非法字段、超限/截断/数值越界、截止、并发和取消。三份本地候选与远端 Git Blob 一致：驱动 `87969b67bd01e257b7f6c0e6c63490f062cbaceb`，模拟器 `2e5facdd5f1b32b546c691b2035de2cc6e2f2255`，专项 `afd26e0df4799f85c77eb9c294493582041e7655`。两份 MJS node --check 通过。局部 TypeScript 5.8.3 使用最小共享 Sample 类型声明夹具、Node 类型及 ES2024 lib 严格检查通过；首次 Node 类型根目录选择错误、随后默认 DOM lib 与本地 Node 声明冲突，纠正本地检查命令后退出 0，不修改仓库 TSConfig。协作环境无法解析 GitHub 克隆域名，缺固定 Vite+/pnpm 与完整依赖；正式 Registry、两项共享 Host 集成、全仓类型及文档/中文质量检查未执行。错误复盘全文已获取并核对相关条目，未完成逐段全文通读。
+
+Windows 集中增量验收：`pnpm run build:core && pnpm run test:gateway:mc && node --test apps/gateway/test/adapter-registry.cases.mjs && pnpm run typecheck:gateway && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`。预期 MC 专项 12/12（新增两项实际 MC + Modbus RTU 离线 + Sparkplug 离线共享 Host 正常与故障隔离，分别 6/5 批），Registry 16/16，零失败及零警告；新增专项已纳入 test:gateway 与 ready，配置检查断言入口。无需启动外部模拟器或 Docker，无需重复此前通过的 HTTP / REST 或 Sparkplug 专项。
+
+本批为有限 MC / SLMP 4E 固定本机只读实验候选，不代表 3E、ASCII、其他设备类型、批量多点或任何三菱实际 PLC 兼容性。生产设备、通用写入、正式认证和可信上行仍待独立安全授权；不使用真实现场设备，Sparkplug 深度取证暂缓，原未完成门禁保持拒绝。后续按维护者已确认的扩展方向优先评审 Omron FINS；不凭本批模拟器声称生产级协议支持。

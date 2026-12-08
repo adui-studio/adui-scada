@@ -2835,3 +2835,12 @@ A9-14b3 首批新增纯离线固定会话与观察契约：绑定原候选 Image
 - [静态 Registry](../apps/gateway/src/adapter-registry.ts) 与 [版本化模板](../apps/gateway/src/device-lab-templates.ts)：新增 http-rest/local 与唯一液位 Tag。
 
 仅新增固定非生产只读适配器；不支持任意 REST API、现场认证/TLS、动态 JSON 映射、网络发现、通用设备写入、生产可信上行或发布准入，不修改 Core Schema、双框架 UI、数据库或依赖锁文件。后续优先其他工业协议扩展，具体厂商协议、SDK 和阶段编号仍须按需评审，不将建议升级为已确认选型。A9-07 生产可信身份及 Sparkplug 未完成门禁独立保留。
+
+## 2026-12-08 · A9-15 HTTP / REST 验收关闭与 A9-16 Mitsubishi MC / SLMP 候选
+
+- [MC / SLMP 4E 固定只读驱动](../apps/gateway/src/drivers/mc-lab/mc-lab-driver.ts)：固定字读取、完整响应和单会话生命周期。
+- [MC 独立模拟器](../apps/gateway/lab/mc-lab-simulator.mjs)：固定报文金样、正常及旧响应重放、关闭确认。
+- [MC 专项测试](../apps/gateway/test/mc-lab.cases.mjs)：十项直接驱动/真实回环及两项共享 Host 集成候选。
+- [静态协议注册](../apps/gateway/src/adapter-registry.ts) 与 [版本化设备模板](../apps/gateway/src/device-lab-templates.ts)：新增 mc/local、mc-local-v1 与规范液位 Tag。
+
+本批为有限 MC / SLMP 4E 固定本机只读实验候选，不代表 3E、ASCII、其他设备类型、批量多点或任何三菱实际 PLC 兼容性。生产设备、通用写入、正式认证和可信上行仍待独立安全授权；不使用真实现场设备，Sparkplug 深度取证暂缓，原未完成门禁保持拒绝。后续按维护者已确认的扩展方向优先评审 Omron FINS；不凭本批模拟器声称生产级协议支持。

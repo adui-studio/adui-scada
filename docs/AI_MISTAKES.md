@@ -2279,3 +2279,9 @@
 ### E-245 · Sparkplug 客户端方法脱离接收者触发类型感知警告（PR #298，已复验）
 
 维护者首次专项 9/9，但 Vite+ 报两处 `typescript(unbound-method)`。与 E-016 同类：`apps/gateway/src/sparkplug-client-main.mjs` 直接保存 `observation.assertObserved`，`scripts/sparkplug-client-session.cases.mjs` 直接提取 `f.ports.createGateway`。前者改为箭头函数调用原对象，后者使用 `bind(f.ports)`，仅两行改动，不关闭规则、不修改协议或断言。维护者快进 `166f3020` 后实测 9/9、819 个格式文件及 631 个受检文件零警告、Lint/类型错误。经授权 Squash 合并 `4be7245d`，Git Tree 一致。后续回调传递和测试替身保存方法必须保留接收者；不能仅凭 Node 测试通过判断类型感知 Lint 通过。
+
+### E-246 · MC 模拟器监听关闭不能代替已接受 Socket 的 close 确认（候选阶段局部修复）
+
+- **实际现象**：协作 Linux Node 22.16.0 首轮 MC 定向专项 9/10，第二项在 driver.close 与 simulator.close 返回后断言 activeConnections=0，实际为 1。未提交失败版本；不能把 server.close 回调解释为每个 Socket 的用户态 close 监听均执行完成。
+- **最小修复**：模拟器在关闭前为当前已登记 Socket 建立独立 close 等待，与 server.close 的监听关闭同时收敛，销毁本次已登记连接并等待全部 Promise 完成；保留原资源归属、固定端口及报文。修复后真实定向 10/10、1786.86484ms，零失败、取消及跳过；正常用例再次验证 activeConnections=0 并实际重新绑定固定端口。仅为局部候选，不等同正式 Windows、共享 Host 或生产网络验收。
+- **防复发**：监听关闭、连接关闭事件及端口可重绑分别核对，不能通过 sleep、清空台账、扩大权限或假造资源状态掩盖竞态。正式 Vite+ 与完整仓库专项待复验。

@@ -9,6 +9,7 @@ import { createIec61850LabGatewayDriver } from "./drivers/power-lab/iec61850-mms
 import { createSparkplugLabGatewayDriver } from "./drivers/sparkplug-lab/sparkplug-lab-driver.ts";
 import { createSparkplugMqttLabGatewayDriver } from "./drivers/sparkplug-lab/sparkplug-mqtt-lab-driver.ts";
 import { createHttpRestLabGatewayDriver } from "./drivers/http-rest-lab/http-rest-lab-driver.ts";
+import { createMcLabGatewayDriver } from "./drivers/mc-lab/mc-lab-driver.ts";
 import { SyntheticGatewayDriver } from "./synthetic-driver.ts";
 import type { ReadonlyGatewayDriver } from "./readonly-driver.ts";
 
@@ -23,7 +24,8 @@ export type GatewayAdapterConfiguration =
   | { readonly protocol: "iec104"; readonly profile: "local" }
   | { readonly protocol: "iec61850"; readonly profile: "offline" }
   | { readonly protocol: "sparkplug"; readonly profile: "offline" | "broker-local" }
-  | { readonly protocol: "http-rest"; readonly profile: "local" };
+  | { readonly protocol: "http-rest"; readonly profile: "local" }
+  | { readonly protocol: "mc"; readonly profile: "local" };
 
 function invalidConfiguration(): never {
   throw new TypeError("网关适配器配置无效");
@@ -105,6 +107,15 @@ function parseConfiguration(input: unknown): GatewayAdapterConfiguration {
       return Object.freeze({ protocol, profile: "local" });
     }
     if (
+      protocol === "mc" &&
+      keys.length === 2 &&
+      keys.includes("protocol") &&
+      keys.includes("profile") &&
+      readOwnDataValue(input, "profile") === "local"
+    ) {
+      return Object.freeze({ protocol, profile: "local" });
+    }
+    if (
       protocol === "opcua" &&
       keys.length === 2 &&
       keys.includes("protocol") &&
@@ -159,6 +170,9 @@ export function createGatewayAdapter(
   if (configuration.protocol === "synthetic") return new SyntheticGatewayDriver();
   if (configuration.protocol === "http-rest") {
     return createHttpRestLabGatewayDriver(configuration.profile);
+  }
+  if (configuration.protocol === "mc") {
+    return createMcLabGatewayDriver(configuration.profile);
   }
   if (configuration.protocol === "opcua") {
     return createOpcUaLabGatewayDriver(configuration.profile);

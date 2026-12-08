@@ -14,6 +14,7 @@ import { createModbusLabCatalog } from "../src/drivers/modbus/modbus-lab-catalog
 import { createMqttLabCatalog } from "../src/drivers/mqtt/mqtt-lab-catalog.ts";
 import {
   createHttpRestLabCatalog,
+  createMcLabCatalog,
   createSparkplugLabCatalog,
   getGatewayLabTemplate,
   listGatewayLabTemplates,
@@ -522,7 +523,44 @@ void test("HTTP / REST 仅注册本机只读实验且拒绝任意端点、方法
   assert.equal(createHttpRestLabCatalog().snapshot()[0].tagId, "lab.http-rest.level");
 });
 
-void test("十七个版本化设备实验模板复用全部既有协议目录和固定 profile", () => {
+void test("MC / SLMP 仅注册本机固定只读实验且拒绝任意地址、写入及访问器", async () => {
+  const first = createGatewayAdapter({ protocol: "mc", profile: "local" });
+  const second = createGatewayAdapter({ protocol: "mc", profile: "local" });
+  assert.notEqual(first, second);
+  assert.deepEqual(
+    Object.keys(first).sort((a, b) => a.localeCompare(b)),
+    ["close", "connect", "read"],
+  );
+  await first.close();
+  await second.close();
+  for (const configuration of [
+    { protocol: "mc", profile: "docker" },
+    { protocol: "mc", profile: "local", host: "192.0.2.10" },
+    { protocol: "mc", profile: "local", port: 1 },
+    { protocol: "mc", profile: "local", address: "D101" },
+    { protocol: "mc", profile: "local", command: 0x1401 },
+    { protocol: "mc", profile: "local", write: true },
+  ]) {
+    assert.throws(() => createGatewayAdapter(configuration), /网关适配器配置无效/u);
+  }
+  assert.throws(
+    () => createGatewayAdapter({ protocol: "mc", profile: "local" }, "无效凭据"),
+    /网关适配器配置无效/u,
+  );
+  let accessed = false;
+  const accessor = Object.defineProperty({ protocol: "mc" }, "profile", {
+    enumerable: true,
+    get() {
+      accessed = true;
+      return "local";
+    },
+  });
+  assert.throws(() => createGatewayAdapter(accessor), /网关适配器配置无效/u);
+  assert.equal(accessed, false);
+  assert.equal(createMcLabCatalog().snapshot()[0].tagId, "lab.mc.level");
+});
+
+void test("十八个版本化设备实验模板复用全部既有协议目录和固定 profile", () => {
   const expected = [
     {
       id: "opcua-local-v1",
@@ -611,13 +649,14 @@ void test("十七个版本化设备实验模板复用全部既有协议目录和
       profile: "local",
       catalog: createHttpRestLabCatalog(),
     },
+    { id: "mc-local-v1", protocol: "mc", profile: "local", catalog: createMcLabCatalog() },
   ];
   const templates = listGatewayLabTemplates();
   assert.deepEqual(
     templates.map((item) => item.templateId),
     expected.map(({ id }) => id),
   );
-  assert.equal(new Set(templates.map((item) => item.configuration.protocol)).size, 13);
+  assert.equal(new Set(templates.map((item) => item.configuration.protocol)).size, 14);
   assert.ok(Object.isFrozen(templates));
   for (const { id, protocol, profile, catalog } of expected) {
     const item = getGatewayLabTemplate(id);
