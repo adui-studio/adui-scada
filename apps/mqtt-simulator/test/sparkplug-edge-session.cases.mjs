@@ -253,3 +253,42 @@ void test("Sparkplug SDK 结束回调不代表真实 Socket 已关闭", { timeou
   assert.deepEqual(f.calls.closes, [false]);
   assertClean(f, s);
 });
+
+void test("Sparkplug Docker 发布端只接受固定内部 profile 且保持全部角色选项", async () => {
+  const local = createSparkplugEdgeConnection(password);
+  const docker = createSparkplugEdgeConnection(password, "broker-docker");
+  assert.equal(local.url, "mqtt://127.0.0.1:18884");
+  assert.equal(docker.url, "mqtt://sparkplug-broker:1883");
+  assert.deepEqual(
+    { ...local.options, clientId: "", log: undefined },
+    { ...docker.options, clientId: "", log: undefined },
+  );
+  const f = fixture();
+  const s = signal();
+  const result = await runSparkplugEdgeSession(
+    password,
+    "will",
+    s,
+    f.observe,
+    f.create,
+    "broker-docker",
+  );
+  assert.equal(f.calls.connections[0].url, docker.url);
+  assert.equal(result.published, 3);
+  assert.equal(result.willVerified, false);
+  assert.deepEqual(f.calls.closes, [true]);
+  assertClean(f, s);
+  const never = () => assert.fail("非法 profile 不得创建客户端");
+  for (const profile of [
+    "docker",
+    "local",
+    "mqtt://sparkplug-broker:1883",
+    null,
+    { host: "sparkplug-broker" },
+  ]) {
+    await assert.rejects(
+      runSparkplugEdgeSession(password, "will", signal(), async () => undefined, never, profile),
+      /profile 无效/u,
+    );
+  }
+});

@@ -308,6 +308,73 @@ void test("Sparkplug B 订阅拒绝缺失、乱序、降级与错误确认并拒
   );
 });
 
+void test("Sparkplug B Docker 订阅保持固定五主题且拒绝部分授权和任意地址", async () => {
+  const password = randomBytes(32).toString("base64url");
+  for (const denied of [false, true]) {
+    const client = new EventEmitter();
+    client.stream = new Socket();
+    client.connect = () => undefined;
+    client.endAsync = async () => {
+      client.stream.destroy();
+    };
+    let ready = 0;
+    let failed = 0;
+    client.subscribe = (filter, options, callback) => {
+      assert.deepEqual(filter, topics);
+      assert.deepEqual(options, { qos: 1, rap: true, rh: 2 });
+      callback(
+        null,
+        topics.map((topic) => ({ topic, qos: 1 })),
+        { cmd: "suback", granted: [1, 1, 1, 1, denied ? 128 : 1] },
+      );
+    };
+    const transport = createSparkplugMqttLabSubscription(
+      "broker-docker",
+      password,
+      (url, options) => {
+        assert.equal(url, "mqtt://sparkplug-broker:1883");
+        assert.equal(options.username, "lab-sparkplug-gateway");
+        assert.ok(options.password === password);
+        assert.equal(options.protocolVersion, 5);
+        assert.equal(options.clean, true);
+        assert.equal(options.reconnectPeriod, 0);
+        assert.equal(options.socksProxy, "");
+        return client;
+      },
+    );
+    try {
+      transport.start({
+        ready() {
+          ready += 1;
+        },
+        failed() {
+          failed += 1;
+        },
+        message() {
+          assert.fail("未发送消息不得交付");
+        },
+      });
+      client.emit("connect", { reasonCode: 0, sessionPresent: false });
+      assert.equal(ready, denied ? 0 : 1);
+      assert.equal(failed, denied ? 1 : 0);
+    } finally {
+      await transport.close();
+    }
+    assert.equal(client.stream.closed, true);
+  }
+  const never = () => assert.fail("非法配置不得创建 SDK 客户端");
+  for (const profile of ["mqtt://sparkplug-broker:1883", "mqtt://127.0.0.1:18884", null]) {
+    assert.throws(
+      () => createSparkplugMqttLabSubscription(profile, password, never),
+      /profile 无效/u,
+    );
+  }
+  assert.throws(
+    () => createSparkplugMqttLabSubscription("broker-docker", undefined, never),
+    /凭据格式无效/u,
+  );
+});
+
 /** 固定 MQTT 5 报文测试对端，只验证实际 SDK 线上契约，不充当通用 Broker。 */
 function packet(header, body) {
   let remaining = body.length;

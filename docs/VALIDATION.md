@@ -7318,3 +7318,17 @@ A9-14b3 首批新增纯离线固定会话与观察契约：绑定原候选 Image
 本模块只验证测试夹具的归一化观察结构及约束，不装配真实 Docker 执行端口，不接收外部报告作为授权，不证明任何字段的现场真实性、实际资源所有权、完整容器隔离、认证 provider 或 Broker 原始 ACK、真实 Will、QoS 0 拒绝原因、观察窗口或 SP-B01～08 已通过。120 秒只是累计证据上限，不是操作超时或真实取消保证。实际 Edge 仍仅回环地址、Gateway 仅 broker-local，客户端固定 Docker 镜像/profile、真实包采集、过期死亡/断线/缺失扩展夹具、按实际台账回收及独立授权仍待实现。成功结果明确保留 startupAdmitted、brokerStarted、runtimeIsolationVerified、protocolInteropVerified=false；风险、许可、生产和设备写入门禁不改变，不创建资源、不启动 Broker、不重建或重扫镜像。固定身份和主题来自当前仓库与已评审报告，未修改既有接口或依赖。
 
 协作 Linux Node.js 22.16.0 实际执行新增两份 MJS 的语法检查及 `node --test scripts/sparkplug-lab-session.cases.mjs`，9/9、0 失败/取消/跳过（98.814128ms）；实际测试源码 Blob `16d47e1324a1e2e09002a71157d4f4fe115968b4`、测试 Blob `4502125d11bf07b6a51398c69a4c3ae43ef5d62e` 与远端候选一致。协作容器无法解析 github.com 且无固定 Vite+ 或 pnpm；未执行完整仓库配置、中文检查、Vite+、文档门禁或实际 Docker。错误复盘全文已从固定提交获取并检查相关条目，未能逐段全文通读。Windows 集中验收仅新增专项、共享配置、中文、Vite+、文档与 Git 差异，不重复已完成 Scout 或 JVM。
+
+## 2026-12-08 · A9-14b3 客户端固定 Docker profile 与角色凭据挂载候选
+
+PR #296 已经维护者明确授权 Squash 合入 main `71f3a9cc103d9f93bb0b338ffb2d8aa61dfd614c`。最终验收提交 `f6f41f04c9e5fcf0260a99c03bb94e065eaf2507` 仅格式化两份 MJS，Git Tree `0e5d325e3ee6462a89eb87f7be522707bcb3a2df` 与合并树一致。维护者 Windows 离线会话专项 9/9（75.8633ms），共享配置 11 个 TSConfig 消费端、中文文案 661 个文件、Vite+ 814 格式/626 受检零警告错误、113 份 Markdown 与 Git 差异检查通过。该验收不构成实际 Broker 互操作或启动许可。
+
+本批在既有 Edge 会话、SDK 装配及 Gateway MQTT 订阅内部增加显式 `broker-docker`，唯一固定地址为 `mqtt://sparkplug-broker:1883`。旧 `broker-local` 及 Edge 省略 profile 时仍为 `mqtt://127.0.0.1:18884`；其他 profile、任意地址及对象拒绝。不修改通用 Gateway 注册表、协议金样、MQTT 5 固定角色、五主题 SUBACK、观察屏障、Will、无重连及关闭规则。未来独占 internal 网络必须核验 Broker 别名实际归属，固定 DNS 字符串本身不代表安全隔离。
+
+复用原只读挂载契约内部路径与双层 Mounts 核验，新增固定 Edge/Gateway 角色入口，仅允许同一个 Windows 临时租约目录的三份预期文件；拒绝额外字段、访问器、跨租约、角色交换和路径注入。Broker 仍仅可挂载原 credentials.xml；Edge 仅绑定 `/run/secrets/scada_sparkplug_edge_password`，Gateway 仅绑定 `/run/secrets/scada_sparkplug_gateway_password`。两客户端固定只读单文件 bind、rprivate、不自动创建源路径；核对请求 HostConfig.Mounts 与实际 Mounts，兼容原 Docker Desktop 路径映射，仅允许额外 /tmp tmpfs 目标，不接受其他明文口令、XML、重复或未知挂载、可写 bind。路径契约不证明实际 NTFS 权限、同租约文件身份或内容、UID 读取及 tmpfs 参数；真实执行端口仍须调用原租约 assertCurrent 并验证实际隔离、挂载及回收。
+
+协作 Linux Node.js 22.16.0 实际完成新增挂载测试 5/5（103.650918ms）及两份 MJS 语法检查；Edge 与 Gateway 新增 profile 各 1/1（89.002057ms、235.466314ms）。后两项仅从新增用例提取必要夹具，运行实际候选 Edge 会话源码及 Gateway 订阅 TypeScript 源码；Gateway 使用 Node 实验性类型擦除、固定主题替身及 SDK 替身，不是完整仓库 MQTT.js 线上测试或正式类型检查。三个候选源码 Blob 分别为 `3b50cf43c638d23513a46da32f5a12f4f3fb143a`、`08b40c8e59b07580b405f2271ca46ceef193fd71`、`96ae7fc2b09a784edc9dd6dbe1a33e9af0f775f3`，实际挂载测试 Blob `613662b8886a67707309f7f9232474a647f18318` 与远端候选一致。新挂载测试从既有 mount 测试导入，两个 profile 用例追加原专项，沿用 ready，无新真实命令。协作无法克隆完整仓库（GitHub DNS 不可用），未运行固定 Vite+、pnpm、完整三项回归、正式类型检查、全仓中文及文档门禁或真实 Docker；错误复盘全文已获取并核对相关条目，未逐段全文通读。
+
+维护者 Windows 增量验收执行 `pnpm run test:sparkplug:edge && pnpm run test:gateway:sparkplug:mqtt && pnpm run test:sparkplug:broker:mount && pnpm run typecheck:gateway && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`。不要求重复无关 Scout、JVM 或真实 Broker 验收。
+
+不新增第三方依赖、镜像、Compose、真实启动 CLI 或生产配置，不拉取、重建、扫描、创建或启动容器。尚缺实际客户端入口/镜像、固定网络和资源台账、原始 MQTT 包级观察、拒绝原因与观察窗、过期死亡/断线/缺失扩展夹具、风险处置及独立单次授权；SP-B01～08 未关闭，licenseReviewComplete、imageSecurityVerified、riskAccepted、extensionCompatibilityVerified、runtimeIsolationVerified、startupAdmitted、brokerStarted 与 protocolInteropVerified 仍不作通过判断。禁止生产部署、再分发、真实设备与写入。

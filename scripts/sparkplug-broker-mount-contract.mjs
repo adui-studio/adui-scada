@@ -1,6 +1,11 @@
 export const SPARKPLUG_CREDENTIAL_TARGET =
   "/opt/hivemq/extensions/hivemq-file-rbac-extension/conf/credentials.xml";
 
+const CLIENT_FILES = Object.freeze({
+  edge: "scada_sparkplug_edge_password",
+  gateway: "scada_sparkplug_gateway_password",
+});
+
 export class SparkplugMountError extends Error {}
 
 /** @param {string} reason - 固定中文诊断，不输出路径或凭据。 */
@@ -8,8 +13,8 @@ export function fail(reason) {
   throw new SparkplugMountError("Sparkplug 只读凭据挂载验收失败：" + reason);
 }
 
-/** 仅允许独立租约的 Windows 本机固定文件，不接受目录、旧路径或 CSV 参数注入。 */
-export function sparkplugCredentialSource(value) {
+/** 仅供固定角色装配，不接受任意挂载目标。 */
+function credentialSource(value, fileName) {
   if (typeof value !== "string" || /[,"<>|?*]/u.test(value)) fail("凭据来源路径无效");
   for (let index = 0; index < value.length; index += 1) {
     const code = value.charCodeAt(index);
@@ -22,11 +27,16 @@ export function sparkplugCredentialSource(value) {
   if (
     parts.length < 2 ||
     parts.some((part) => !part || part === "." || part === ".." || /[. ]$/u.test(part)) ||
-    parts.at(-1) !== "credentials.xml" ||
+    parts.at(-1) !== fileName ||
     !/^adui-scada-sparkplug-secret-[A-Za-z0-9]{6}$/u.test(parts.at(-2))
   )
     fail("凭据来源路径无效");
   return source;
+}
+
+/** Broker 仍只接受独立租约的固定 XML。 */
+export function sparkplugCredentialSource(value) {
+  return credentialSource(value, "credentials.xml");
 }
 
 function sourceMatches(actual, source) {
@@ -41,27 +51,59 @@ function sourceMatches(actual, source) {
   ].includes(actual.replaceAll("\\", "/"));
 }
 
-/** 固定单文件绑定，不自动创建源路径，不发布明文角色口令。 */
-export function sparkplugCredentialMountArgument(value) {
-  const source = sparkplugCredentialSource(value);
-  return (
-    "type=bind,src=" +
-    source +
-    ",dst=" +
-    SPARKPLUG_CREDENTIAL_TARGET +
-    ",readonly,bind-propagation=rprivate"
-  );
+function mountArgument(source, target) {
+  return "type=bind,src=" + source + ",dst=" + target + ",readonly,bind-propagation=rprivate";
 }
 
-/** 独立核对 Docker 创建请求与实际挂载记录；不声称已在容器内读取。 */
-export function verifySparkplugCredentialMount(container, value, tmpfsTargets) {
-  const source = sparkplugCredentialSource(value);
+/** 固定单文件绑定，不自动创建源路径，不向 Broker 挂载明文角色口令。 */
+export function sparkplugCredentialMountArgument(value) {
+  return mountArgument(sparkplugCredentialSource(value), SPARKPLUG_CREDENTIAL_TARGET);
+}
+
+/** 只允许两个固定客户端角色，且三份文件必须属于同一租约目录。 */
+function clientMount(role, paths) {
+  if (role !== "edge" && role !== "gateway") fail("客户端角色无效");
+  if (
+    !paths ||
+    typeof paths !== "object" ||
+    Array.isArray(paths) ||
+    Reflect.ownKeys(paths).length !== 3
+  )
+    fail("客户端凭据租约结构无效");
+  const xml = sparkplugCredentialSource(
+    Object.getOwnPropertyDescriptor(paths, "credentials")?.value,
+  );
+  const edge = credentialSource(
+    Object.getOwnPropertyDescriptor(paths, "edge")?.value,
+    CLIENT_FILES.edge,
+  );
+  const gateway = credentialSource(
+    Object.getOwnPropertyDescriptor(paths, "gateway")?.value,
+    CLIENT_FILES.gateway,
+  );
+  const directory = (source) => source.slice(0, source.lastIndexOf("/"));
+  if (directory(edge) !== directory(xml) || directory(gateway) !== directory(xml))
+    fail("客户端凭据租约目录不一致");
+  return {
+    source: role === "edge" ? edge : gateway,
+    target: "/run/secrets/" + CLIENT_FILES[role],
+  };
+}
+
+/** 只构造对应客户端自己的只读单文件绑定，不读取秘密、不执行 Docker。 */
+export function sparkplugClientCredentialMountArgument(role, paths) {
+  const { source, target } = clientMount(role, paths);
+  return mountArgument(source, target);
+}
+
+/** 核对两个挂载记录层，不声称已在容器内读取或运行隔离通过。 */
+function verifySingleMount(container, source, target, tmpfsTargets) {
   const requested = container?.HostConfig?.Mounts;
   if (!Array.isArray(requested) || requested.length !== 1) fail("HostConfig.Mounts 数量无效");
   const entry = requested[0];
   if (
     entry?.Type !== "bind" ||
-    entry.Target !== SPARKPLUG_CREDENTIAL_TARGET ||
+    entry.Target !== target ||
     entry.ReadOnly !== true ||
     !sourceMatches(entry.Source, source) ||
     entry.BindOptions?.Propagation !== "rprivate" ||
@@ -83,7 +125,7 @@ export function verifySparkplugCredentialMount(container, value, tmpfsTargets) {
     if (mount.Type === "tmpfs" && tmpfsTargets.includes(mount.Destination)) continue;
     if (
       mount.Type !== "bind" ||
-      mount.Destination !== SPARKPLUG_CREDENTIAL_TARGET ||
+      mount.Destination !== target ||
       mount.RW !== false ||
       mount.Propagation !== "rprivate" ||
       !sourceMatches(mount.Source, source)
@@ -92,4 +134,20 @@ export function verifySparkplugCredentialMount(container, value, tmpfsTargets) {
     credentials += 1;
   }
   if (credentials !== 1) fail("Mounts 缺少唯一凭据挂载");
+}
+
+/** Broker 原有 XML 挂载核验契约不变。 */
+export function verifySparkplugCredentialMount(container, value, tmpfsTargets) {
+  verifySingleMount(
+    container,
+    sparkplugCredentialSource(value),
+    SPARKPLUG_CREDENTIAL_TARGET,
+    tmpfsTargets,
+  );
+}
+
+/** 客户端只允许本角色口令与候选 /tmp 空间；实际 tmpfs 权限由运行隔离门禁另行核验。 */
+export function verifySparkplugClientCredentialMount(container, role, paths) {
+  const { source, target } = clientMount(role, paths);
+  verifySingleMount(container, source, target, ["/tmp"]);
 }

@@ -29,9 +29,13 @@ export function createSparkplugMqttLabSubscription(
   password: unknown,
   createClient: ClientFactory,
 ): MqttLabSubscription {
-  if (profile !== "broker-local") throw new TypeError("Sparkplug B 实验订阅 profile 无效");
+  if (profile !== "broker-local" && profile !== "broker-docker") {
+    throw new TypeError("Sparkplug B 实验订阅 profile 无效");
+  }
+  const url =
+    profile === "broker-local" ? "mqtt://127.0.0.1:18884" : "mqtt://sparkplug-broker:1883";
   return createFixedSubscription(
-    "mqtt://127.0.0.1:18884",
+    url,
     "lab-sparkplug-gateway",
     Object.values(SPARKPLUG_LAB_TOPICS),
     password,
@@ -39,7 +43,7 @@ export function createSparkplugMqttLabSubscription(
   );
 }
 
-/** 私有装配入口：参数只来自上述两种静态实验定义。 */
+/** 私有装配入口：参数只来自上述静态实验定义。 */
 function createFixedSubscription(
   url: string,
   username: string,
