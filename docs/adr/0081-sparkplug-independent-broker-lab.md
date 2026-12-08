@@ -239,3 +239,7 @@ PR #290 保持 Draft，Assignee adui-dev；不改变固定镜像、权限租约�
 固定 Shell 先按原路径规则拒绝旧 XML，并写入、核验自有 Class 与关闭 Logback 的固定配置于私有 tmpfs；清除 Java 选项环境覆盖，仅调用固定 `/opt/java/openjdk/bin/java`（JRE 21），禁 Attach 与 PerfData、禁外部 DTD/Schema、有限堆/元空间及线程栈。Java 只通过固定 URLClassLoader 装入实际 Broker 和 RBAC JAR，核对 SDK ExtensionMain 与 FileAuthMain 可赋值及方法签名、固定来源 JAR、JAXB 类来源；不实例化 FileAuthMain、不调用 extensionStart/extensionStop 或 Broker 入口。实际 XmlParser 直接反序列化两份 XML，不以默认配置回退冒充解析；校验 HASHED、60 秒、失败不委托、2 用户/2 角色/10 精确 Topic 权限、角色绑定、QoS/Retain/Shared 及独立规范盐/哈希，并调用实际 ConfigCredentialsValidator 拒绝缺失用户负向对照；实际 Hashing 公共金样和 JRE PBKDF2WithHmacSHA512 比对。归档目录前后不存在，不测试修改或归档；实际角色明文口令不传入容器。只捕获固定成功标记和原两文件摘要，最终报告不含凭据、摘要或原始异常。
 
 独立 URLClassLoader 的链接和 XML 解析不等价于 HiveMQ 实际扩展装载器、SDK Services 生命周期、定时任务、日志、归档、RBAC 认证/授权或 Will。licenseReviewComplete、imageSecurityVerified、extensionCompatibilityVerified、runtimeIsolationVerified、startupAdmitted、brokerStarted 均保持 false，SP-B01～08 仍待独立验证。不得据 JVM 预检成功自动授权 Broker 启动。无需重建镜像、重复扫描/导出或重新安装依赖；不接入真实设备、不开放写入。
+
+## 2026-12-08 · A9-14b2 JVM 实机验收关闭与运行准入评审
+
+PR #292 已合并，真实固定 JVM 预检退出 0。下一阶段见 [Sparkplug 独立 Broker 运行准入评审](../SPARKPLUG_BROKER_RUN_ADMISSION.md)。固定版本上游源码核实：run.sh 要求 home 可写且启用 OOM 堆转储；Broker 扩展系统和 RBAC 主类可能记录错误或无认证 provider 警告而不退出进程。后续保持只读根，固定独立启动入口，不能以进程或监听代替正反向认证；缺失扩展按外层门禁失败关闭。历史基础 JRE 风险修复延期不等于组合镜像风险接受；实际制品许可、组合镜像风险处置与独立单次授权仍缺失。本轮仅设计与文档，不创建/启动容器，不改依赖、配置或代码，不重复已通过专项。SP-B01～08 及所有运行/生产准入标志仍 false。
