@@ -2808,3 +2808,12 @@ Registry 与设备模板新增独立固定 broker-local，原 offline、三协�
 A9-14b3 首批新增纯离线固定会话与观察契约：绑定原候选 Image ID、平台 Manifest、已收到的实际风险报告 SHA-256，固定随机会话标识格式、三个角色名称和资源标签、五个主题及 12 项越权观察用例。六阶段记录必须依次为准备、认证、ACL、正常断开、异常断开、回收；校验同一会话、递增累计时刻（120 秒仅为候选预算）、精确资源 ID、内部网络/零发布端口/零卷、正反向认证原因码、五项 SUBACK、固定出生/增量/Will 观察、独立客户端身份、唯一 BAD/null 与旧正常值零交付、逆序容器与同一网络回收。拒绝错代次、顺序、重复 ID、非法身份、额外字段、错误原因码、权限对照缺失、Will 或残留不一致。固定阶段脱敏，不回显外部证据原文。新增 `test:sparkplug:interop` 并接入 ready 与共享配置断言，不设真实运行 CLI。
 
 本模块只验证测试夹具的归一化观察结构及约束，不装配真实 Docker 执行端口，不接收外部报告作为授权，不证明任何字段的现场真实性、实际资源所有权、完整容器隔离、认证 provider 或 Broker 原始 ACK、真实 Will、QoS 0 拒绝原因、观察窗口或 SP-B01～08 已通过。120 秒只是累计证据上限，不是操作超时或真实取消保证。实际 Edge 仍仅回环地址、Gateway 仅 broker-local，客户端固定 Docker 镜像/profile、真实包采集、过期死亡/断线/缺失扩展夹具、按实际台账回收及独立授权仍待实现。成功结果明确保留 startupAdmitted、brokerStarted、runtimeIsolationVerified、protocolInteropVerified=false；风险、许可、生产和设备写入门禁不改变，不创建资源、不启动 Broker、不重建或重扫镜像。固定身份和主题来自当前仓库与已评审报告，未修改既有接口或依赖。
+
+## 2026-12-08 · A9-14b3 客户端固定 Docker profile 与角色凭据挂载候选
+
+- [Edge 固定会话](../apps/mqtt-simulator/src/sparkplug-edge-session.mjs)及 [SDK 装配](../apps/mqtt-simulator/src/sparkplug-edge.mjs)：显式 Docker profile，保持本机默认行为及 Will。
+- [Gateway MQTT 订阅](../apps/gateway/src/drivers/mqtt/mqtt-lab-subscription.ts)：固定内部地址与完整五主题授权，通用注册表不变。
+- [凭据挂载契约](../scripts/sparkplug-broker-mount-contract.mjs)：原 Broker XML 与两个客户端专属口令共享私有路径及双层挂载校验。
+- [客户端挂载测试](../scripts/sparkplug-client-mount.cases.mjs)：新增五项纯模型回归，由原挂载专项导入；Edge、Gateway 各新增一个 profile 回归。
+
+不新增第三方依赖、镜像、Compose、真实启动 CLI 或生产配置，不拉取、重建、扫描、创建或启动容器。尚缺实际客户端入口/镜像、固定网络和资源台账、原始 MQTT 包级观察、拒绝原因与观察窗、过期死亡/断线/缺失扩展夹具、风险处置及独立单次授权；SP-B01～08 未关闭，licenseReviewComplete、imageSecurityVerified、riskAccepted、extensionCompatibilityVerified、runtimeIsolationVerified、startupAdmitted、brokerStarted 与 protocolInteropVerified 仍不作通过判断。禁止生产部署、再分发、真实设备与写入。

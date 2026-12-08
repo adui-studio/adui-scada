@@ -14,7 +14,10 @@ const DATA = "0882d095ffbc31120e10031882d095ffbc31650000b0411802";
 const DEATH = "120b0a05626453657120085807";
 
 /** 固定实验身份与 Will；不接受外部目标、主题、载荷或重连参数。 */
-export function createSparkplugEdgeConnection(password) {
+export function createSparkplugEdgeConnection(password, profile = "broker-local") {
+  if (profile !== "broker-local" && profile !== "broker-docker") {
+    throw new TypeError("Sparkplug 实验发布端 profile 无效");
+  }
   if (
     typeof password !== "string" ||
     password.length !== 43 ||
@@ -23,7 +26,7 @@ export function createSparkplugEdgeConnection(password) {
     throw new TypeError("Sparkplug 实验凭据格式无效");
   }
   return {
-    url: "mqtt://127.0.0.1:18884",
+    url: profile === "broker-local" ? "mqtt://127.0.0.1:18884" : "mqtt://sparkplug-broker:1883",
     options: {
       protocolVersion: 5,
       clientId: `adui-edge-${randomUUID()}`,
@@ -88,10 +91,17 @@ async function closeClient(client, force) {
 }
 
 /** 仅供受控装配与测试：观察屏障由可信调用方确认，QoS 0 回调不证明 Broker 交付。 */
-export async function runSparkplugEdgeSession(password, mode, signal, observe, createClient) {
+export async function runSparkplugEdgeSession(
+  password,
+  mode,
+  signal,
+  observe,
+  createClient,
+  profile = "broker-local",
+) {
   if (mode !== "graceful" && mode !== "will") throw new TypeError("Sparkplug 实验终止模式无效");
   if (typeof observe !== "function") throw new TypeError("Sparkplug 实验缺少观察屏障");
-  const { url, options } = createSparkplugEdgeConnection(password);
+  const { url, options } = createSparkplugEdgeConnection(password, profile);
   if (signal.aborted) throw new Error("Sparkplug 实验已取消");
   let client;
   try {
