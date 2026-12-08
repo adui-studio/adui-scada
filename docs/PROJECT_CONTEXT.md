@@ -24,6 +24,10 @@
 
 见 [ADR-0082](adr/0082-focas-external-sdk-adapter.md)。已完成公开 SDK 接入和平台/许可边界核查，未取得当前厂商 SDK、对应许可或适用模拟器，未开发实际 FOCAS Driver，不新增协议标识或模板。ADS PR #303 仍为 Draft，远端 `831ad521` 无新增验收提交或 check-runs；不合并、不重复已经通过的协议专项。此候选仅变更 Markdown；正式文档和格式检查待执行。
 
+## A9-20 · OPC DA 评审候选（2026-12-08）
+
+[ADR-0083](adr/0083-opc-da-windows-bridge.md) 核查 Windows COM、SDK 候选的实际旧 .NET 目标与依赖、DA 质量字映射、Matrikon 非生产模拟器和 Windows 独立采集桥。缺真实 SDK、COM 及模拟器证据，本轮未实现或注册 OPC DA 驱动，不新增依赖。与 FOCAS PR #304 集中评审；ADS PR #303 仍无新增验收。MTConnect 纳入后续路线，优先评估可跨平台实验。生产准入不变。
+
 ## 尚未交付
 
 完整 Studio 编辑器（V0.2 仅实现首批本地操作）、生产业务后端接口、真实网关、报警/历史、工程发布、Tauri 生产离线运行能力、3D、数据库、认证授权、真实协议与现场性能/安全验证。
