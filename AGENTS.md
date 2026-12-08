@@ -365,3 +365,13 @@ A9-14b2 新增独立 Sparkplug 临时凭据租约与真实 Windows 主机核验�
 A9-14b2 只读凭据挂载候选：新增 `scripts/sparkplug-broker-mount.mjs`，复用真实 Windows NTFS 临时租约、固定候选镜像身份、已验收停止态 Runner 与精确回收。只允许该租约下固定 credentials.xml 单文件，以 `--mount type=bind,src=...,dst=/opt/hivemq/extensions/hivemq-file-rbac-extension/conf/credentials.xml,readonly,bind-propagation=rprivate` 注入。拒绝 UNC、相对路径、路径穿越、CSV 注入、非固定名称、旧凭据目录及明文角色口令文件。按原 MQTT 已审核表示核对 Windows 盘符路径及 `/run/desktop/mnt/host/`、`/host_mnt/` 的精确映射。要求 HostConfig.Mounts 恰为一个固定只读 bind、rprivate、不可自动创建源路径，实际 Mounts 唯一固定目标且 RW=false，允许原三处 tmpfs 声明，不接受未知、重复、额外或可写挂载。默认原停止态模式仍禁止全部宿主绑定。保留固定 `/bin/false`、internal 网络、固定身份、非 root、无端口、资源限额和原回收台账；不调用 start/run/exec/cp。新增独立显式入口，默认 ready 只执行替身测试。
 
 本批只验证 Docker 停止态挂载声明及主机租约联动，不能证明实际挂载可读性、UID/GID 10000 读取权限、JVM 文件访问、扩展配置解析/归档、认证或运行隔离。上游现代路径已在前批核实，旧路径覆盖仍须实际启动前独立检查。源文件权限沿用已通过的 Windows NTFS 核验，不修改全局 Docker 配置、不重新构建、导出或扫描镜像、不重复已独立验收的 XSD、许可和主机真实租约入口，不启动 Broker、不连接真实设备、不开放写入，完整许可、安全和 SP-B01～08 不关闭。临时文件逻辑删除不代表安全擦除，不能抵御同用户恶意并发或强制终止。
+
+## 2026-12-08 · A9-14b2 只读凭据挂载入口阻塞与修复候选
+
+维护者 Windows 在 PR #290 的旧代码上实际通过挂载 8/8、停止态 16/16、临时凭据 11 通过/1 个非 Windows 平台跳过，合计 35 通过、0 失败；共享配置 11 个 TSConfig 消费端、中文 652 文件、Markdown 112 份及 Git 差异检查通过。格式提交 8536856259fa2775baac2a9b29a19a018c5136cb 已推送。Vite+ 804 格式文件/617 受检文件仍有一条 eslint(no-control-regex) 警告，真实挂载入口在动态导入停止态模块时报告 unsettled top-level await、退出 13；维护者再次拉取仍为同一旧提交，重复验证未取得新的挂载证据。不能宣告本批验收通过。
+
+E-241/E-242 修复候选：将原挂载错误类型、目标、来源校验、参数构造及双层挂载核验移至无副作用的 `scripts/sparkplug-broker-mount-contract.mjs`；停止态模块只依赖共享契约，原挂载 CLI 保留旧导出及显式确认参数，消除 CLI 顶层 await 动态导入与反向静态依赖的循环。来源检查逐码元拒绝 ASCII 0～31 和 127，原 CSV/路径/只读检查保持不变；不关闭 Lint 规则。
+
+协作 Node 22.16.0 挂载专项 10/10、四份 MJS 语法通过，正确确认参数的旧代码负向回归实际复现退出 13。正式 Windows Vite+、停止态回归与真实挂载尚待验收。
+
+PR #290 保持 Draft，Assignee adui-dev；不改变固定镜像、权限租约、停止态入口 /bin/false、internal 网络、只读单文件绑定、精确回收或生产安全门禁，不新增依赖，不启动 Broker，不重复镜像构建、内容导出、漏洞扫描或已通过的独立主机凭据验收。

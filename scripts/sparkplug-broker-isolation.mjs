@@ -7,7 +7,7 @@ import {
   SparkplugMountError,
   sparkplugCredentialMountArgument,
   verifySparkplugCredentialMount,
-} from "./sparkplug-broker-mount.mjs";
+} from "./sparkplug-broker-mount-contract.mjs";
 
 const FAILURE_PREFIX = "Sparkplug 停止态验收失败：";
 const PREFIX = "adui-scada-sparkplug-lab-";

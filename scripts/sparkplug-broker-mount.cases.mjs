@@ -307,3 +307,62 @@ void test("Sparkplug 真实挂载入口拒绝缺失或附加确认参数", () =>
     assert.match(result.stderr, /需要唯一固定凭据挂载确认参数/u);
   }
 });
+
+void test("Sparkplug 路径拒绝全部 ASCII 控制字符并保留合法空格", () => {
+  for (let code = 0; code <= 127; code += 1) {
+    if (code >= 32 && code !== 127) continue;
+    const value = NORMAL.replace("Lab User", "Lab" + String.fromCodePoint(code) + "User");
+    assert.throws(() => sparkplugCredentialSource(value), /凭据来源路径无效/u);
+  }
+  assert.equal(sparkplugCredentialSource(SOURCE), NORMAL);
+});
+
+void test("Sparkplug 两个真实停止态入口正确确认后加载模块并在替身处安全终止", () => {
+  const marker = "Sparkplug Docker Runner 替身已到达";
+  const runner = new URL("./docker-opcua-lab.mjs", import.meta.url).href;
+  const source = `
+export function createLocalDockerRunner() {
+  process.stderr.write(${JSON.stringify(marker + "\n")});
+  throw new Error("不得回显的 Docker 替身异常");
+}
+`;
+  const preload = `
+import { registerHooks } from "node:module";
+registerHooks({
+  load(url, context, nextLoad) {
+    if (url === ${JSON.stringify(runner)}) {
+      return { format: "module", shortCircuit: true, source: ${JSON.stringify(source)} };
+    }
+    return nextLoad(url, context);
+  },
+});
+`;
+  for (const [entry, confirmation, diagnostic] of [
+    [
+      "./sparkplug-broker-mount.mjs",
+      "--confirm-sparkplug-credential-mount",
+      "Sparkplug 只读凭据挂载验收未完成，外部异常已脱敏",
+    ],
+    [
+      "./sparkplug-broker-isolation.mjs",
+      "--confirm-sparkplug-stopped-only",
+      "Sparkplug 固定停止态验收未完成，外部异常已脱敏",
+    ],
+  ]) {
+    const result = spawnSync(
+      process.execPath,
+      [
+        "--import",
+        "data:text/javascript," + encodeURIComponent(preload),
+        fileURLToPath(new URL(entry, import.meta.url)),
+        confirmation,
+      ],
+      { encoding: "utf8", timeout: 10000 },
+    );
+    assert.ifError(result.error);
+    assert.equal(result.signal, null);
+    assert.equal(result.status, 1);
+    assert.equal(result.stdout, "");
+    assert.equal(result.stderr, marker + "\n" + diagnostic + "\n");
+  }
+});

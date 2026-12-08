@@ -7216,3 +7216,15 @@ A9-14b2 只读凭据挂载候选：新增 `scripts/sparkplug-broker-mount.mjs`�
 Windows 定向质量链：`pnpm run test:sparkplug:broker:mount && pnpm run test:sparkplug:broker:stopped && pnpm run test:sparkplug:broker:secrets && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`。预期挂载 8/8、停止态 16/16、租约 11 通过/1 个非 Windows 平台跳过、零失败零警告。质量通过后单次显式执行 `pnpm run sparkplug:broker:mount --confirm-sparkplug-credential-mount`，预期 SPARKPLUG_BROKER_CREDENTIAL_MOUNT_VERIFIED、dockerMountVerified=true、credentialMountCount=1、containersCreated=1、networksCreated=1、resourcesReclaimed=true、residualResources=false、secretFilesCreated=true、secretsReclaimed=true、plaintextRolePasswordsMounted=false、credentialReadVerified=false、runtimeIsolationVerified=false、licenseReviewComplete=false、imageSecurityVerified=false、extensionCompatibilityVerified=false、startupAdmitted=false、brokerStarted=false，退出 0。失败保留固定诊断，不自动重试或强制删除。
 
 本批只验证 Docker 停止态挂载声明及主机租约联动，不能证明实际挂载可读性、UID/GID 10000 读取权限、JVM 文件访问、扩展配置解析/归档、认证或运行隔离。上游现代路径已在前批核实，旧路径覆盖仍须实际启动前独立检查。源文件权限沿用已通过的 Windows NTFS 核验，不修改全局 Docker 配置、不重新构建、导出或扫描镜像、不重复已独立验收的 XSD、许可和主机真实租约入口，不启动 Broker、不连接真实设备、不开放写入，完整许可、安全和 SP-B01～08 不关闭。临时文件逻辑删除不代表安全擦除，不能抵御同用户恶意并发或强制终止。
+
+## 2026-12-08 · A9-14b2 只读凭据挂载入口阻塞与修复候选
+
+维护者 Windows 在 PR #290 的旧代码上实际通过挂载 8/8、停止态 16/16、临时凭据 11 通过/1 个非 Windows 平台跳过，合计 35 通过、0 失败；共享配置 11 个 TSConfig 消费端、中文 652 文件、Markdown 112 份及 Git 差异检查通过。格式提交 8536856259fa2775baac2a9b29a19a018c5136cb 已推送。Vite+ 804 格式文件/617 受检文件仍有一条 eslint(no-control-regex) 警告，真实挂载入口在动态导入停止态模块时报告 unsettled top-level await、退出 13；维护者再次拉取仍为同一旧提交，重复验证未取得新的挂载证据。不能宣告本批验收通过。
+
+E-241/E-242 修复候选：将原挂载错误类型、目标、来源校验、参数构造及双层挂载核验移至无副作用的 `scripts/sparkplug-broker-mount-contract.mjs`；停止态模块只依赖共享契约，原挂载 CLI 保留旧导出及显式确认参数，消除 CLI 顶层 await 动态导入与反向静态依赖的循环。来源检查逐码元拒绝 ASCII 0～31 和 127，原 CSV/路径/只读检查保持不变；不关闭 Lint 规则。
+
+协作 Node.js 22.16.0 用与基线 Git Blob 一致的原挂载及停止态源码，在隔离临时目录、Docker Runner 与秘密模块替身下运行新增正确确认参数的子进程回归，旧代码实际失败（13 不等于 1）。修复后四份 MJS 语法检查及挂载专项 10/10（319.179241ms）通过，无失败、取消、跳过；新增穷举 33 个 ASCII 控制字符并保留合法空格，以及两个入口真实 Node 模块加载、替身到达、固定脱敏错误和退出 1 的回归。测试使用实际修改源码及原挂载回归，Docker Runner 和秘密模块在协作临时目录为替身，未执行真实 Docker 或 NTFS。四份源码及测试的 Git Blob 分别为 b4f74dcef27a3543838ca0e3b8de8d334f2cea9c、0cc9bac8f9f829e1de252b7acb52b7d91fbb39a6、e755f04dea0f1f1c3fe432c52ada7b441a4eaedc、36b4416079126afe456282d20a159f4f25afbb42（挂载入口、共享契约、停止态、挂载测试）。正式固定 Windows Node/Vite+、改后停止态全量回归和真实挂载仍待验收。错误复盘全文已取得并筛查 E-010/E-147/E-240 等相关条目，尚未逐段全文通读。
+
+维护者快进到修复提交后执行 `pnpm run test:sparkplug:broker:mount && pnpm run test:sparkplug:broker:stopped && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`，预期挂载 10/10、停止态 16/16、零警告零错误；质量门禁通过后再单次显式执行 `pnpm run sparkplug:broker:mount --confirm-sparkplug-credential-mount`，要求原报告全部约束及退出码 0。
+
+PR #290 保持 Draft，Assignee adui-dev；不改变固定镜像、权限租约、停止态入口 /bin/false、internal 网络、只读单文件绑定、精确回收或生产安全门禁，不新增依赖，不启动 Broker，不重复镜像构建、内容导出、漏洞扫描或已通过的独立主机凭据验收。
