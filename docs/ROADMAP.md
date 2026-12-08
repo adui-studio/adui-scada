@@ -14,16 +14,16 @@
 
 维护者明确批准的最新指令优先。若指令涉及路线变更，须先将变更及批准依据写入本文件，再执行；不得把普通的继续开发、验收或合并授权解释为路线变更批准。任何批准都不能代替独立的工业安全、数据库、部署或发布授权。
 
-| 文档 | 职责 |
-| --- | --- |
-| [AGENTS.md](../AGENTS.md) | Agent 强制行为规范及必读顺序 |
-| 本文件 | 已确认路线、阶段语义、任务顺序、暂停状态、路线变更记录 |
-| [REQUIREMENTS.md](REQUIREMENTS.md) | 产品需求及验收标准 |
-| [ARCHITECTURE.md](ARCHITECTURE.md) / [SDD.md](SDD.md) / ADR | 技术架构、设计及技术决策 |
-| [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) | 实际研发进度、最新状态与阻塞 |
-| [VALIDATION.md](VALIDATION.md) | 已执行的验证、结果、证据与适用边界 |
-| [GATEWAY_PROTOCOL_ROADMAP.md](GATEWAY_PROTOCOL_ROADMAP.md) | 工业协议技术子路线、实验历史及候选，不得另行重定义总路线 |
-| [AI_MISTAKES.md](AI_MISTAKES.md) | AI 错误复盘与防复发规则 |
+| 文档                                                        | 职责                                                     |
+| ----------------------------------------------------------- | -------------------------------------------------------- |
+| [AGENTS.md](../AGENTS.md)                                   | Agent 强制行为规范及必读顺序                             |
+| 本文件                                                      | 已确认路线、阶段语义、任务顺序、暂停状态、路线变更记录   |
+| [REQUIREMENTS.md](REQUIREMENTS.md)                          | 产品需求及验收标准                                       |
+| [ARCHITECTURE.md](ARCHITECTURE.md) / [SDD.md](SDD.md) / ADR | 技术架构、设计及技术决策                                 |
+| [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md)                    | 实际研发进度、最新状态与阻塞                             |
+| [VALIDATION.md](VALIDATION.md)                              | 已执行的验证、结果、证据与适用边界                       |
+| [GATEWAY_PROTOCOL_ROADMAP.md](GATEWAY_PROTOCOL_ROADMAP.md)  | 工业协议技术子路线、实验历史及候选，不得另行重定义总路线 |
+| [AI_MISTAKES.md](AI_MISTAKES.md)                            | AI 错误复盘与防复发规则                                  |
 
 旧文档、历史 PR、聊天记录和技术候选中的阶段称呼，仅用于追溯；出现冲突时按第 5 节处理，不得通过直接覆盖旧记录消除冲突。
 
@@ -69,20 +69,20 @@
 
 状态术语：**已合并（限定范围）**表示 GitHub 已合入且仅承认对应已验收范围；**待验收**表示候选尚未关闭；**暂缓**表示任务保留但当前不主动继续；**待开发**表示对应目标尚未交付；**待核验**表示证据不足以确定状态。不得将这些状态相互替代。
 
-| 原阶段或任务（保持原义） | 截至基线的状态 | 边界及依据 |
-| --- | --- | --- |
-| 固定组合镜像及风险许可证据 | 前序取证与阶段性评审完成 | 不代表完整许可、安全风险接受、运行准入或 Broker 启动许可；[风险评审](SPARKPLUG_LAB_IMAGE_RISK_REVIEW.md) |
-| 固定会话离线互操作契约 | 已合并（离线范围） | [PR #296](https://github.com/adui-studio/adui-scada/pull/296) |
-| 固定 Docker profile 与角色挂载 | 已合并（候选范围） | [PR #297](https://github.com/adui-studio/adui-scada/pull/297) |
-| 客户端会话入口与镜像候选 | 已合并（候选范围） | [PR #298](https://github.com/adui-studio/adui-scada/pull/298) |
-| 客户端实际镜像构建与身份取证 | 已合并（限定范围） | [PR #299](https://github.com/adui-studio/adui-scada/pull/299)；Windows 实际固定 Edge/Gateway OCI index 取证已记录，配置摘要未取得，不等于完整制品安全或互操作 |
-| 独占网络及宿主会话监督器 | 暂缓，未关闭 | 保留在原路线；不启动 Broker 或创造新的执行授权 |
-| 实际认证、ACL、Birth、Data、Will 取证 | 暂缓，未关闭 | SP-B01～08、独立风险/许可/运行准入及单次启动授权均按原门禁保留；[运行准入评审](SPARKPLUG_BROKER_RUN_ADMISSION.md) |
-| A9-14c · Modbus RTU 真实串口 | 待开发真实串口范围 | 已合并 [PR #275](https://github.com/adui-studio/adui-scada/pull/275) 的离线报文子集，不重复实现已验收离线能力 |
-| A9-14d · SNMPv3 真实网络采集 | 待开发真实网络范围 | 已有 PR #275 离线 SNMPv3；未证明真实 UDP、引擎发现及网络安全互操作 |
-| A9-14e · IEC 61850 MMS | 待开发真实关联范围 | 已合并 [PR #276](https://github.com/adui-studio/adui-scada/pull/276) 的离线 MMS 子集，不重复实现已验收离线能力 |
-| A9-15 · Vue / React 设备管理与 Tag 映射 | 保留原计划；具体实现进度待核验 | 已有固定实验模板不等于设备配置管理完成；共享模型与双框架对等，阶段编号原义不变 |
-| A9-16 · 统一采集部署与质量监控 | 保留原计划；具体实现进度待核验 | 已有联合实验和质量模型不等于统一正式部署完成；阶段编号原义不变 |
+| 原阶段或任务（保持原义）                | 截至基线的状态                 | 边界及依据                                                                                                                                                    |
+| --------------------------------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 固定组合镜像及风险许可证据              | 前序取证与阶段性评审完成       | 不代表完整许可、安全风险接受、运行准入或 Broker 启动许可；[风险评审](SPARKPLUG_LAB_IMAGE_RISK_REVIEW.md)                                                      |
+| 固定会话离线互操作契约                  | 已合并（离线范围）             | [PR #296](https://github.com/adui-studio/adui-scada/pull/296)                                                                                                 |
+| 固定 Docker profile 与角色挂载          | 已合并（候选范围）             | [PR #297](https://github.com/adui-studio/adui-scada/pull/297)                                                                                                 |
+| 客户端会话入口与镜像候选                | 已合并（候选范围）             | [PR #298](https://github.com/adui-studio/adui-scada/pull/298)                                                                                                 |
+| 客户端实际镜像构建与身份取证            | 已合并（限定范围）             | [PR #299](https://github.com/adui-studio/adui-scada/pull/299)；Windows 实际固定 Edge/Gateway OCI index 取证已记录，配置摘要未取得，不等于完整制品安全或互操作 |
+| 独占网络及宿主会话监督器                | 暂缓，未关闭                   | 保留在原路线；不启动 Broker 或创造新的执行授权                                                                                                                |
+| 实际认证、ACL、Birth、Data、Will 取证   | 暂缓，未关闭                   | SP-B01～08、独立风险/许可/运行准入及单次启动授权均按原门禁保留；[运行准入评审](SPARKPLUG_BROKER_RUN_ADMISSION.md)                                             |
+| A9-14c · Modbus RTU 真实串口            | 待开发真实串口范围             | 已合并 [PR #275](https://github.com/adui-studio/adui-scada/pull/275) 的离线报文子集，不重复实现已验收离线能力                                                 |
+| A9-14d · SNMPv3 真实网络采集            | 待开发真实网络范围             | 已有 PR #275 离线 SNMPv3；未证明真实 UDP、引擎发现及网络安全互操作                                                                                            |
+| A9-14e · IEC 61850 MMS                  | 待开发真实关联范围             | 已合并 [PR #276](https://github.com/adui-studio/adui-scada/pull/276) 的离线 MMS 子集，不重复实现已验收离线能力                                                |
+| A9-15 · Vue / React 设备管理与 Tag 映射 | 保留原计划；具体实现进度待核验 | 已有固定实验模板不等于设备配置管理完成；共享模型与双框架对等，阶段编号原义不变                                                                                |
+| A9-16 · 统一采集部署与质量监控          | 保留原计划；具体实现进度待核验 | 已有联合实验和质量模型不等于统一正式部署完成；阶段编号原义不变                                                                                                |
 
 Sparkplug 深度取证暂缓的维护者既有决定继续有效；暂缓并不取消上述任务，也不自动恢复实际启动授权。后续按维护者批准的优先级和明确授权继续，**不得因为本文件建立而重新启动已暂缓的实验**。
 
@@ -99,12 +99,12 @@ A9-07 的生产可信身份及上行事务是既有独立工作线，不是本�
 
 仓库中已发生或正在审查的扩展任务如下。暂以实际 PR 作为追踪标识，不重新分配阶段编号，不删除已经合并的源码或历史验收。
 
-| 追踪依据 | 扩展任务 | 当前状态 |
-| --- | --- | --- |
-| [PR #300](https://github.com/adui-studio/adui-scada/pull/300) | HTTP / REST | 已合并，固定本机只读实验 |
-| [PR #301](https://github.com/adui-studio/adui-scada/pull/301) | 三菱 MC / SLMP | 已合并，固定本机只读实验 |
-| [PR #302](https://github.com/adui-studio/adui-scada/pull/302) | 欧姆龙 FINS | 已合并，固定本机只读实验 |
-| [PR #303](https://github.com/adui-studio/adui-scada/pull/303) | 倍福 ADS | 开放 Draft，固定只读候选待验收 |
+| 追踪依据                                                      | 扩展任务                     | 当前状态                               |
+| ------------------------------------------------------------- | ---------------------------- | -------------------------------------- |
+| [PR #300](https://github.com/adui-studio/adui-scada/pull/300) | HTTP / REST                  | 已合并，固定本机只读实验               |
+| [PR #301](https://github.com/adui-studio/adui-scada/pull/301) | 三菱 MC / SLMP               | 已合并，固定本机只读实验               |
+| [PR #302](https://github.com/adui-studio/adui-scada/pull/302) | 欧姆龙 FINS                  | 已合并，固定本机只读实验               |
+| [PR #303](https://github.com/adui-studio/adui-scada/pull/303) | 倍福 ADS                     | 开放 Draft，固定只读候选待验收         |
 | [PR #304](https://github.com/adui-studio/adui-scada/pull/304) | FOCAS、OPC DA 与相关接入评审 | 开放 Draft，评审候选；不等于已实现驱动 |
 
 开放 PR 只在其现有已批准范围内继续审查或验收；不得自动开启新的协议研发、扩大范围、强制关闭或合并 PR。本表不补造尚未批准的独立任务编号。
@@ -123,10 +123,10 @@ A9-07 的生产可信身份及上行事务是既有独立工作线，不是本�
 
 2026-12-08 维护者指出原有后续研发计划被反复调整。已对照实际仓库确认：
 
-| 原阶段编号 | 维护者原定语义 | 仓库历史扩展记录中的语义 | 处置 |
-| --- | --- | --- | --- |
-| A9-15 | Vue / React 设备管理与 Tag 映射 | HTTP / REST（PR #300） | 原计划保留；历史记录保留；扩展暂按 PR 追踪，正式编号调整待批准 |
-| A9-16 | 统一采集部署与质量监控 | 三菱 MC / SLMP（PR #301） | 原计划保留；历史记录保留；扩展暂按 PR 追踪，正式编号调整待批准 |
+| 原阶段编号 | 维护者原定语义                  | 仓库历史扩展记录中的语义  | 处置                                                           |
+| ---------- | ------------------------------- | ------------------------- | -------------------------------------------------------------- |
+| A9-15      | Vue / React 设备管理与 Tag 映射 | HTTP / REST（PR #300）    | 原计划保留；历史记录保留；扩展暂按 PR 追踪，正式编号调整待批准 |
+| A9-16      | 统一采集部署与质量监控          | 三菱 MC / SLMP（PR #301） | 原计划保留；历史记录保留；扩展暂按 PR 追踪，正式编号调整待批准 |
 
 A9-17 及开放 PR 中的 A9-18～A9-20 等扩展标记亦不得被重新分配给其他工作；在制定后续编号前核对全部既有记录与开放分支。此处登记冲突，不擅自改写历史标题或对现有 PR 重编号。
 
