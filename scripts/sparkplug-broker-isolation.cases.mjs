@@ -22,29 +22,72 @@ const PLAN = createSparkplugStoppedPlan(SESSION, IMAGE.imageId);
 function model() {
   return {
     network: {
-      Id: NETWORK, Name: PLAN.networkName, Labels: { ...PLAN.labels }, Driver: "bridge",
-      Scope: "local", Internal: true, Ingress: false, Attachable: false, EnableIPv6: false,
-      EnableIPv4: true, Options: {}, Containers: {},
+      Id: NETWORK,
+      Name: PLAN.networkName,
+      Labels: { ...PLAN.labels },
+      Driver: "bridge",
+      Scope: "local",
+      Internal: true,
+      Ingress: false,
+      Attachable: false,
+      EnableIPv6: false,
+      EnableIPv4: true,
+      Options: {},
+      Containers: {},
     },
     container: {
-      Id: CONTAINER, Name: "/" + PLAN.containerName, Image: IMAGE.imageId,
+      Id: CONTAINER,
+      Name: "/" + PLAN.containerName,
+      Image: IMAGE.imageId,
       ImageManifestDescriptor: { digest: IMAGE.platformManifestDigest },
-      State: { Status: "created", Running: false, Paused: false, Restarting: false, Dead: false,
-        Pid: 0, OOMKilled: false, StartedAt: "0001-01-01T00:00:00Z" },
-      Config: { Image: IMAGE.imageId, Labels: { ...PLAN.labels }, User: "10000:10000",
-        WorkingDir: "/opt/hivemq", Entrypoint: ["/bin/false"], Cmd: null, Env: [...IMAGE.env],
-        Volumes: null, ExposedPorts: null, Healthcheck: { Test: ["NONE"] } },
+      State: {
+        Status: "created",
+        Running: false,
+        Paused: false,
+        Restarting: false,
+        Dead: false,
+        Pid: 0,
+        OOMKilled: false,
+        StartedAt: "0001-01-01T00:00:00Z",
+      },
+      Config: {
+        Image: IMAGE.imageId,
+        Labels: { ...PLAN.labels },
+        User: "10000:10000",
+        WorkingDir: "/opt/hivemq",
+        Entrypoint: ["/bin/false"],
+        Cmd: null,
+        Env: [...IMAGE.env],
+        Volumes: null,
+        ExposedPorts: null,
+        Healthcheck: { Test: ["NONE"] },
+      },
       HostConfig: {
-        ReadonlyRootfs: true, Privileged: false, Init: true, PublishAllPorts: false, AutoRemove: false,
-        NetworkMode: PLAN.networkName, CapDrop: ["ALL"], SecurityOpt: ["no-new-privileges"],
-        Memory: 536870912, MemorySwap: 536870912, NanoCpus: 1000000000, PidsLimit: 128,
-        RestartPolicy: { Name: "no", MaximumRetryCount: 0 }, Runtime: "runc", LogConfig: { Type: "none" },
+        ReadonlyRootfs: true,
+        Privileged: false,
+        Init: true,
+        PublishAllPorts: false,
+        AutoRemove: false,
+        NetworkMode: PLAN.networkName,
+        CapDrop: ["ALL"],
+        SecurityOpt: ["no-new-privileges"],
+        Memory: 536870912,
+        MemorySwap: 536870912,
+        NanoCpus: 1000000000,
+        PidsLimit: 128,
+        RestartPolicy: { Name: "no", MaximumRetryCount: 0 },
+        Runtime: "runc",
+        LogConfig: { Type: "none" },
         Tmpfs: {
           "/tmp": "rw,noexec,nosuid,nodev,size=32m,mode=1777",
           "/opt/hivemq/data": "rw,noexec,nosuid,nodev,size=64m,mode=0700,uid=10000,gid=10000",
           "/opt/hivemq/log": "rw,noexec,nosuid,nodev,size=32m,mode=0700,uid=10000,gid=10000",
         },
-        PidMode: "", UTSMode: "", IpcMode: "private", CgroupnsMode: "private", UsernsMode: "",
+        PidMode: "",
+        UTSMode: "",
+        IpcMode: "private",
+        CgroupnsMode: "private",
+        UsernsMode: "",
       },
       NetworkSettings: { Ports: {}, Networks: { [PLAN.networkName]: { NetworkID: "" } } },
       Mounts: [],
@@ -66,7 +109,13 @@ function fixture(options = {}) {
     if (action === "ls") {
       if (options.invalidList) return ok("不合法资源标识");
       if (options.residual && kind === "container") return ok(CONTAINER);
-      return ok(kind === "container" && container ? CONTAINER : kind === "network" && network ? NETWORK : "");
+      return ok(
+        kind === "container" && container
+          ? CONTAINER
+          : kind === "network" && network
+            ? NETWORK
+            : "",
+      );
     }
     if (kind === "network" && action === "create") {
       assert.deepEqual(args, sparkplugStoppedArguments(PLAN).network);
@@ -76,9 +125,12 @@ function fixture(options = {}) {
     if (kind === "container" && action === "create") {
       assert.deepEqual(args, sparkplugStoppedArguments(PLAN).container);
       container = true;
-      return options.failedContainer ? { status: 1, stdout: "不应输出的第三方诊断" } : ok(CONTAINER);
+      return options.failedContainer
+        ? { status: 1, stdout: "不应输出的第三方诊断" }
+        : ok(CONTAINER);
     }
-    if (action === "inspect") return ok(JSON.stringify(kind === "network" ? values.network : values.container));
+    if (action === "inspect")
+      return ok(JSON.stringify(kind === "network" ? values.network : values.container));
     if (kind === "container" && action === "rm") {
       assert.deepEqual(args, ["container", "rm", CONTAINER]);
       if (options.failedRemove) return { status: 1, stdout: "不应输出的第三方诊断" };
@@ -98,10 +150,26 @@ function fixture(options = {}) {
 
 void test("Sparkplug 停止态参数固定拒绝启动且禁止拉取和端口宿主挂载", () => {
   const { network, container } = sparkplugStoppedArguments(PLAN);
-  assert.deepEqual(network.slice(0, 5), ["network", "create", "--driver=bridge", "--internal", "--ipv6=false"]);
+  assert.deepEqual(network.slice(0, 5), [
+    "network",
+    "create",
+    "--driver=bridge",
+    "--internal",
+    "--ipv6=false",
+  ]);
   assert.equal(container.at(-1), IMAGE.imageId);
-  for (const option of ["--pull=never", "--entrypoint=/bin/false", "--read-only", "--cap-drop=ALL", "--no-healthcheck", "--log-driver=none"]) assert.ok(container.includes(option));
-  assert.ok(!container.some((arg) => /^(?:--publish|--volume|--mount|--env|--privileged)/u.test(arg)));
+  for (const option of [
+    "--pull=never",
+    "--entrypoint=/bin/false",
+    "--read-only",
+    "--cap-drop=ALL",
+    "--no-healthcheck",
+    "--log-driver=none",
+  ])
+    assert.ok(container.includes(option));
+  assert.ok(
+    !container.some((arg) => /^(?:--publish|--volume|--mount|--env|--privileged)/u.test(arg)),
+  );
   assert.throws(() => createSparkplugStoppedPlan("--非法", IMAGE.imageId), /会话或镜像身份无效/u);
   assert.throws(() => createSparkplugStoppedPlan(SESSION, "latest"), /会话或镜像身份无效/u);
 });
@@ -122,8 +190,18 @@ void test("Sparkplug 停止态成功后精确回收且不宣告运行安全", ()
   assert.equal(report.startupAdmitted, false);
   assert.equal(report.brokerStarted, false);
   assert.deepEqual(f.remaining(), { network: false, container: false });
-  assert.deepEqual(f.calls.filter((args) => args[1] === "rm"), [["container", "rm", CONTAINER], ["network", "rm", NETWORK]]);
-  assert.ok(f.calls.every((args) => !args.includes("start") && !args.includes("run") && !args.includes("pull")));
+  assert.deepEqual(
+    f.calls.filter((args) => args[1] === "rm"),
+    [
+      ["container", "rm", CONTAINER],
+      ["network", "rm", NETWORK],
+    ],
+  );
+  assert.ok(
+    f.calls.every(
+      (args) => !args.includes("start") && !args.includes("run") && !args.includes("pull"),
+    ),
+  );
 });
 
 void test("Sparkplug 旧残留或非法资源列表阻断任何创建及删除", () => {
@@ -145,12 +223,15 @@ void test("Sparkplug 非 internal 网络在创建容器前拒绝并回收本次�
 void test("Sparkplug 创建响应丢失后只回收唯一已核实的本次资源并保留失败", () => {
   for (const options of [{ failedNetwork: true }, { failedContainer: true }]) {
     const f = fixture(options);
-    assert.throws(() => runSparkplugStoppedCheck(f.run, IMAGE, SESSION), (error) => {
-      assert.ok(error instanceof Error);
-      assert.match(error.message, /创建未确认完成/u);
-      assert.doesNotMatch(error.message, /第三方诊断/u);
-      return true;
-    });
+    assert.throws(
+      () => runSparkplugStoppedCheck(f.run, IMAGE, SESSION),
+      (error) => {
+        assert.ok(error instanceof Error);
+        assert.match(error.message, /创建未确认完成/u);
+        assert.doesNotMatch(error.message, /第三方诊断/u);
+        return true;
+      },
+    );
     assert.deepEqual(f.remaining(), { network: false, container: false });
   }
 });
@@ -158,9 +239,14 @@ void test("Sparkplug 创建响应丢失后只回收唯一已核实的本次资�
 void test("Sparkplug 不允许已启动或平台清单漂移的容器进入回收白名单", () => {
   for (const mode of ["running", "manifest", "label"]) {
     const f = fixture();
-    if (mode === "running") { f.values.container.State.Status = "running"; f.values.container.State.Running = true; }
-    if (mode === "manifest") f.values.container.ImageManifestDescriptor.digest = "sha256:" + "f".repeat(64);
-    if (mode === "label") f.values.container.Config.Labels["org.adui.scada.sparkplug.session"] = "f".repeat(32);
+    if (mode === "running") {
+      f.values.container.State.Status = "running";
+      f.values.container.State.Running = true;
+    }
+    if (mode === "manifest")
+      f.values.container.ImageManifestDescriptor.digest = "sha256:" + "f".repeat(64);
+    if (mode === "label")
+      f.values.container.Config.Labels["org.adui.scada.sparkplug.session"] = "f".repeat(32);
     assert.throws(() => runSparkplugStoppedCheck(f.run, IMAGE, SESSION), /容器回收未确认/u);
     assert.ok(f.calls.every((args) => args[1] !== "rm"));
     assert.deepEqual(f.remaining(), { network: true, container: true });
@@ -170,13 +256,19 @@ void test("Sparkplug 不允许已启动或平台清单漂移的容器进入回�
 void test("Sparkplug 隔离配置漂移拒绝成功并回收仍属于本次的未启动资源", () => {
   const f = fixture();
   f.values.container.HostConfig.Privileged = true;
-  assert.throws(() => runSparkplugStoppedCheck(f.run, IMAGE, SESSION), /容器权限、资源限制或临时目录不匹配/u);
+  assert.throws(
+    () => runSparkplugStoppedCheck(f.run, IMAGE, SESSION),
+    /容器权限、资源限制或临时目录不匹配/u,
+  );
   assert.deepEqual(f.remaining(), { network: false, container: false });
 });
 
 void test("Sparkplug 容器回收失败不得继续删除仍关联的网络", () => {
   const f = fixture({ failedRemove: true });
-  assert.throws(() => runSparkplugStoppedCheck(f.run, IMAGE, SESSION), /容器回收未确认.*网络回收未确认.*残留查询未确认/u);
+  assert.throws(
+    () => runSparkplugStoppedCheck(f.run, IMAGE, SESSION),
+    /容器回收未确认.*网络回收未确认.*残留查询未确认/u,
+  );
   assert.ok(!f.calls.some((args) => args[0] === "network" && args[1] === "rm"));
   assert.deepEqual(f.remaining(), { network: true, container: true });
 });
@@ -185,22 +277,48 @@ void test("Sparkplug 创建态检查拒绝额外宿主连接与挂载及配置�
   const valid = model();
   verifySparkplugStoppedIsolation(PLAN, valid.network, valid.container, NETWORK, CONTAINER, IMAGE);
   const changes = [
-    (f) => { f.container.HostConfig.PortBindings = { "1883/tcp": [{ HostPort: "1883" }] }; },
-    (f) => { f.container.HostConfig.Binds = ["/var/run/docker.sock:/var/run/docker.sock"]; },
-    (f) => { f.container.HostConfig.PidMode = "host"; },
-    (f) => { f.container.HostConfig.CapDrop = []; },
-    (f) => { f.container.HostConfig.SecurityOpt = ["seccomp=unconfined"]; },
-    (f) => { f.container.HostConfig.Memory = 0; },
-    (f) => { f.container.Config.Entrypoint = ["java"]; },
-    (f) => { f.container.Config.Env.push("额外=值"); },
-    (f) => { f.container.NetworkSettings.Networks["其他"] = { NetworkID: NETWORK }; },
-    (f) => { f.container.Mounts.push({ Type: "bind", Destination: "/tmp" }); },
-    (f) => { f.network.Containers = { ["f".repeat(64)]: {} }; },
+    (f) => {
+      f.container.HostConfig.PortBindings = { "1883/tcp": [{ HostPort: "1883" }] };
+    },
+    (f) => {
+      f.container.HostConfig.Binds = ["/var/run/docker.sock:/var/run/docker.sock"];
+    },
+    (f) => {
+      f.container.HostConfig.PidMode = "host";
+    },
+    (f) => {
+      f.container.HostConfig.CapDrop = [];
+    },
+    (f) => {
+      f.container.HostConfig.SecurityOpt = ["seccomp=unconfined"];
+    },
+    (f) => {
+      f.container.HostConfig.Memory = 0;
+    },
+    (f) => {
+      f.container.Config.Entrypoint = ["java"];
+    },
+    (f) => {
+      f.container.Config.Env.push("额外=值");
+    },
+    (f) => {
+      f.container.NetworkSettings.Networks["其他"] = { NetworkID: NETWORK };
+    },
+    (f) => {
+      f.container.Mounts.push({ Type: "bind", Destination: "/tmp" });
+    },
+    (f) => {
+      f.network.Containers = { ["f".repeat(64)]: {} };
+    },
   ];
   for (const change of changes) {
     const f = model();
     change(f);
-    assert.throws(() => verifySparkplugStoppedIsolation(PLAN, f.network, f.container, NETWORK, CONTAINER, IMAGE), /停止态验收失败/u);
+    assert.throws(
+      () =>
+        verifySparkplugStoppedIsolation(PLAN, f.network, f.container, NETWORK, CONTAINER, IMAGE),
+      /停止态验收失败/u,
+    );
   }
 });
 

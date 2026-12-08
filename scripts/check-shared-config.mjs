@@ -310,7 +310,9 @@ assert.ok(
   "真实停止态资源创建不得进入默认质量链",
 );
 assert.ok(
-  text("scripts/sparkplug-broker-isolation.mjs").includes('import("./sparkplug-broker-content.mjs")'),
+  text("scripts/sparkplug-broker-isolation.mjs").includes(
+    'import("./sparkplug-broker-content.mjs")',
+  ),
   "Sparkplug 停止态隔离必须复用已验收候选镜像身份",
 );
 assert.equal(
