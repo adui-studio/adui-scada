@@ -271,3 +271,7 @@ PR #283 Windows 专项 15/15、零警告及 111 份 Markdown 通过，真实归�
 真实显式入口仅复用既有 Windows 本机 Docker Desktop Linux 命名管道门禁，拒绝外部构建器覆盖，选择默认 Docker driver（[Docker 官方说明](https://docs.docker.com/build/builders/)）。在系统临时目录生成单独 context（Dockerfile 与 payload，不传仓库根、源码、原 ZIP 或凭据），固定获取 Linux AMD64 Temurin 平台清单 sha256:540a2213eec76caba2ed5ec727034267a0537c98e94d0d469003f5db909fee72，核对配置 Image ID sha256:c0354c31371187cc74d3db319eb0d02e4fe5e748a5a680baab9897e1b9e47762 与五层；显式 docker build --builder default --platform linux/amd64 --network none --pull=false --load --metadata-file，不含 RUN/ADD/VOLUME/EXPOSE，不执行安装、升级或第三方入口。仅 COPY 固定 payload 至 /opt/hivemq，UID:GID 10000:10000、默认 ENTRYPOINT 为 /bin/false、候选实验标签、无默认 CMD/端口/卷；构建允许固定基础镜像网络获取及元数据解析，不等于完全离线。由 Buildx 配置摘要读取实际本地候选 Image ID，核对基础 DiffID 前缀与独立追加层、平台及配置；不覆盖固定标签、不推送、不开启运行容器或网络。临时上下文成功或失败均尝试回收，独立保留主故障与回收故障。保留本地构建候选和缓存；仅成功取得上述证据后输出 SPARKPLUG_BROKER_CANDIDATE_BUILT、15 项载荷摘要、contextReclaimed=true，imageSecurityVerified=false、extensionCompatibilityVerified=false、startupAdmitted=false、brokerStarted=false。默认拒绝入口不是恶意宿主覆盖的安全边界，后续实际运行仍须独立准入。
 
 A9-14b2 实际构建后仍须核对固定组合镜像内容、SBOM/许可、XSD、运行时挂载与独立启动许可；A9-14b3 集中执行真实 ACL/Will，不为已登记的非生产 JRE 发现重复清零研发。A9-07 独立推进。
+
+## 2026-12-08 · A9-14b2 Docker 存储身份兼容候选
+
+PR #284 真实构建曾在固定 JRE 基础身份阶段退出 1。根据 Moby 传统与 containerd 两条 ImageInspect 实现，`Id` 在两种存储后端的含义不同；候选修复将配置摘要与目标 Descriptor 分开核验，并用 Buildx metadata 同次绑定候选配置摘要、目标摘要和 descriptor。新增八项身份回归及一项 containerd 构建流程替身测试，保留原八项。最新 Windows 17 项专项、正式质量链及真实 Docker 构建仍待验收；SP-B01～08 不关闭，Broker 不启动。

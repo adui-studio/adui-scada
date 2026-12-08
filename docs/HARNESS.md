@@ -6900,3 +6900,9 @@ Windows 集中增量：`pnpm run test:sparkplug:broker:source && pnpm run test:s
 Windows 集中增量：`pnpm run test:sparkplug:broker:build && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`。预计 8/8，真实构建不得进入 ready。通过后复用已有两份 ZIP，在本机 Docker Desktop Linux 引擎下显式执行 `pnpm run sparkplug:broker:build --confirm-build-sparkplug-lab`，保留完整 JSON 与退出码；不重新下载 ZIP，不重复已登记非生产 JRE 扫描。成功预期 SPARKPLUG_BROKER_CANDIDATE_BUILT、contextReclaimed=true、imageSecurityVerified=false、extensionCompatibilityVerified=false、startupAdmitted=false、brokerStarted=false。
 
 真实构建只允许固定官方 ZIP、固定 JRE 平台清单和本机默认 builder，独立临时构建上下文仅含 Dockerfile 及 15 个固定文件，不含源仓库、原归档、官方默认扩展或凭据。镜像默认入口 /bin/false，不创建 Broker 容器，不推送镜像；实际身份、SBOM/许可、运行隔离及单次许可分别取证。
+
+## 2026-12-08 · Sparkplug 双镜像存储身份回归
+
+`pnpm run test:sparkplug:broker:build && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`
+
+新增八项镜像身份审核与一项 containerd 构建流程替身回归，原八项保留，预计专项 17/17；以实际日志为准。专项测试覆盖传统配置摘要 ID、containerd 目标 Descriptor ID、Buildx metadata 三字段绑定、平台/层/权限/入口漂移及脱敏诊断。实际构建继续独立执行：`pnpm run sparkplug:broker:build --confirm-build-sparkplug-lab`。不重新下载 ZIP、不重复扫描既有 JRE 风险、不启动 Broker。

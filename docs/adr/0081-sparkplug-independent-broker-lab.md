@@ -115,3 +115,11 @@ PR #283 已经维护者 Windows 787 个格式文件、600 个受检文件零警�
 协作 Node 22.16.0 新增 8/8 原生测试及真实临时文件操作通过，Docker 为替身，未运行实际官方 ZIP 载荷装配、Java、Docker 或全仓 Vite+。实际 XSD 验证、SBOM/许可内容审阅、组合镜像内容和固定 Image ID 风险范围、运行挂载及明确单次隔离启动授权仍待取证。ADR 保持 Proposed，SP-B01～08 未关闭。
 
 Windows 集中增量：`pnpm run test:sparkplug:broker:build && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`。预计 8/8，真实构建不得进入 ready。通过后复用已有两份 ZIP，在本机 Docker Desktop Linux 引擎下显式执行 `pnpm run sparkplug:broker:build --confirm-build-sparkplug-lab`，保留完整 JSON 与退出码；不重新下载 ZIP，不重复已登记非生产 JRE 扫描。成功预期 SPARKPLUG_BROKER_CANDIDATE_BUILT、contextReclaimed=true、imageSecurityVerified=false、extensionCompatibilityVerified=false、startupAdmitted=false、brokerStarted=false。
+
+## 2026-12-08 · Docker 镜像存储身份兼容补充
+
+固定基础镜像的 OCI 平台 manifest 摘要与其 config digest 是不同身份。Docker Engine 传统镜像存储的 inspect `Id` 使用配置摘要；containerd 镜像存储的 inspect 返回目标 descriptor digest 作为 `Id`，并提供 `Descriptor`。因此不能将 `Id` 一概与固定 config digest 比较。
+
+候选构建入口现识别两种形状：传统存储必须是固定 config digest 且无 Descriptor；containerd 存储必须是固定平台 manifest digest，并具有摘要、媒体类型与长度均有效且匹配的 Descriptor。Buildx metadata 同次提供 `containerimage.config.digest`、`containerimage.digest` 与 `containerimage.descriptor`；候选本地查询 ID 按已确认的基础存储模式选择，并与本地 inspect 的配置/目标身份绑定。两种路径均继续校验 Linux AMD64、五个基础 DiffID、候选追加层及禁止启动配置。
+
+该修复只解决本地镜像存储身份兼容，不证明候选镜像安全、XSD/扩展兼容、运行隔离或 Broker 准入。Windows 实际构建仍待最新 HEAD 复验，ADR 保持 Proposed，SP-B01～08 未关闭。

@@ -291,3 +291,9 @@ A9-14b2 首批增加固定本机 Sparkplug Edge 发布端与固定发行包字�
 真实显式入口仅复用既有 Windows 本机 Docker Desktop Linux 命名管道门禁，拒绝外部构建器覆盖，选择默认 Docker driver（[Docker 官方说明](https://docs.docker.com/build/builders/)）。在系统临时目录生成单独 context（Dockerfile 与 payload，不传仓库根、源码、原 ZIP 或凭据），固定获取 Linux AMD64 Temurin 平台清单 sha256:540a2213eec76caba2ed5ec727034267a0537c98e94d0d469003f5db909fee72，核对配置 Image ID sha256:c0354c31371187cc74d3db319eb0d02e4fe5e748a5a680baab9897e1b9e47762 与五层；显式 docker build --builder default --platform linux/amd64 --network none --pull=false --load --metadata-file，不含 RUN/ADD/VOLUME/EXPOSE，不执行安装、升级或第三方入口。仅 COPY 固定 payload 至 /opt/hivemq，UID:GID 10000:10000、默认 ENTRYPOINT 为 /bin/false、候选实验标签、无默认 CMD/端口/卷；构建允许固定基础镜像网络获取及元数据解析，不等于完全离线。由 Buildx 配置摘要读取实际本地候选 Image ID，核对基础 DiffID 前缀与独立追加层、平台及配置；不覆盖固定标签、不推送、不开启运行容器或网络。临时上下文成功或失败均尝试回收，独立保留主故障与回收故障。保留本地构建候选和缓存；仅成功取得上述证据后输出 SPARKPLUG_BROKER_CANDIDATE_BUILT、15 项载荷摘要、contextReclaimed=true，imageSecurityVerified=false、extensionCompatibilityVerified=false、startupAdmitted=false、brokerStarted=false。默认拒绝入口不是恶意宿主覆盖的安全边界，后续实际运行仍须独立准入。
 
 本次 8/8 局部，正式工具链与实际构建待验收；继续按 [ADR-0081](docs/adr/0081-sparkplug-independent-broker-lab.md) 保持 SP-B01～08 和生产准入独立关闭门禁。
+
+## 2026-12-08 · A9-14b2 Sparkplug 镜像身份兼容候选
+
+PR #284 原 Windows 实际 Docker 构建在固定基础镜像身份核验阶段退出 1。已审查完整 `docs/AI_MISTAKES.md`，新增 E-235 记录。Moby 源码确认传统镜像存储 inspect ID 使用配置摘要，containerd 镜像存储 inspect ID 使用目标 Descriptor 摘要并返回 Descriptor；Buildx metadata 同次提供 config digest、target digest 和 descriptor。候选实现分别审核两种模式，按基础镜像实际身份形状选择候选查询 ID，并保留五层、Linux AMD64、候选层前缀、非 root、默认拒绝启动及临时上下文回收门禁。
+
+新增八项身份测试、一项 containerd 构建流程替身测试；原八项保留，专项预计 17/17。共享配置检查器已增加身份模块和回归接线断言。Windows 最新专项、配置/中文/Vite+、文档和 Git 检查及真实 Docker 构建仍待验收；不重复下载 ZIP、不重扫已登记 JRE 发现、不启动 Broker。PR #284 保持 Draft、Assignee `adui-dev`，未经明确授权不合并。

@@ -132,3 +132,7 @@ Runner 按 Docker CLI 选择优先级读取 `DOCKER_CONTEXT`、`DOCKER_HOST` 或
 ## 2026-12-07 · A9-14b2 独立候选镜像装配与构建上下文隔离
 
 根构建上下文不应包含 .artifacts 实验 ZIP 或验收产物。Sparkplug 候选独立构建使用 `pnpm run sparkplug:broker:build --confirm-build-sparkplug-lab`，复用维护者已核验的两个固定 ZIP，生成独立系统临时上下文，固定 Linux AMD64 JRE 平台摘要并仅加载到本机镜像存储。不复制官方 allow-all、示例凭据、官方启动脚本或仓库根目录，不含 RUN，默认入口 /bin/false。不启动 Broker、不创建实验容器或网络、不推送；成功仅证明候选构建及身份核验，实际安全准入与互操作另行验收。参见 [ADR-0081](../../docs/adr/0081-sparkplug-independent-broker-lab.md)。
+
+## 2026-12-08 · Sparkplug 候选镜像身份核验
+
+Sparkplug 候选构建需要兼容 Docker 传统镜像存储与 containerd 镜像存储：前者 inspect `Id` 为配置摘要，后者为目标 Descriptor 摘要并附带 Descriptor。候选入口将两者分别绑定固定 JRE 配置摘要/平台 manifest 摘要，并按 Buildx metadata 同次核验候选配置摘要、目标摘要和 Descriptor。该变更不增加 Broker 启动命令、端口、卷或运行入口；默认 `/bin/false`，真实构建仍需独立确认，且不代表启动准入。

@@ -2753,3 +2753,10 @@ Registry 与设备模板新增独立固定 broker-local，原 offline、三协�
 - [sparkplug-broker-build.mjs](../scripts/sparkplug-broker-build.mjs)：同次核验官方 ZIP，15 个固定文件提取、独立临时构建上下文、固定 JRE 和本地候选镜像身份取证，默认启动拒绝。
 - [sparkplug-broker-build.cases.mjs](../scripts/sparkplug-broker-build.cases.mjs)：8 项原生 Node 解码、文件写入清理和 Docker 替身回归。
 - 根 .dockerignore：排除本地实验归档与产物；测试纳入 ready，真实构建显式确认。
+
+## 2026-12-08 · Sparkplug Docker 镜像身份审核
+
+- [sparkplug-broker-build-identity.mjs](../scripts/sparkplug-broker-build-identity.mjs)：按 Docker 传统/containerd 镜像存储分别审核基础镜像 ID、Descriptor 和 Buildx 同次元数据，并绑定候选镜像身份。
+- [sparkplug-broker-build-identity.cases.mjs](../scripts/sparkplug-broker-build-identity.cases.mjs)：八项双存储身份与负向配置回归，由 `test:sparkplug:broker:build` 统一加载。
+- [sparkplug-broker-build.mjs](../scripts/sparkplug-broker-build.mjs)：固定 15 文件装配、独立临时构建上下文及候选镜像本地身份核验。
+- [sparkplug-broker-build.cases.mjs](../scripts/sparkplug-broker-build.cases.mjs)：原八项回归及 containerd 构建流程替身测试；新增后总计预计 17 项。

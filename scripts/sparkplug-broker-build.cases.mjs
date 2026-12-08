@@ -13,6 +13,7 @@ import {
   SPARKPLUG_BUILD_DOCKERFILE,
   verifySparkplugBuildImage,
 } from "./sparkplug-broker-build.mjs";
+import "./sparkplug-broker-build-identity.cases.mjs";
 
 // 独立构造 STORE 与 DEFLATE 夹具，分别覆盖实际解码和中央目录 CRC。
 function zip(names, method = 0) {
@@ -168,10 +169,28 @@ void test("Sparkplug 候选构建固定基础摘要、禁止默认启动且排�
   );
 });
 
+const buildTargetDigest = sha("b");
+const buildDescriptor = {
+  digest: buildTargetDigest,
+  mediaType: "application/vnd.oci.image.manifest.v1+json",
+  size: 1024,
+  annotations: { "config.digest": candidate.Id },
+};
+const buildReport = {
+  "containerimage.config.digest": candidate.Id,
+  "containerimage.digest": buildTargetDigest,
+  "containerimage.descriptor": buildDescriptor,
+};
+
 void test("Sparkplug 镜像身份拒绝基础层、配置或默认入口漂移", () => {
-  assert.deepEqual(verifySparkplugBuildImage(base, candidate, candidate.Id), {
+  assert.deepEqual(verifySparkplugBuildImage(base, candidate, buildReport), {
+    imageIdKind: "CONFIG_DIGEST",
     imageId: candidate.Id,
+    imageConfigDigest: candidate.Id,
+    imageTargetDigest: buildTargetDigest,
     baseImageId: base.Id,
+    baseConfigDigest: base.Id,
+    baseManifestDigest: "sha256:540a2213eec76caba2ed5ec727034267a0537c98e94d0d469003f5db909fee72",
     baseLayers: 5,
     addedLayers: 1,
   });
@@ -187,7 +206,7 @@ void test("Sparkplug 镜像身份拒绝基础层、配置或默认入口漂移",
         verifySparkplugBuildImage(
           base,
           { ...candidate, Config: { ...candidate.Config, ...patch } },
-          candidate.Id,
+          buildReport,
         ),
       /禁止启动配置不匹配/u,
     );
@@ -200,13 +219,13 @@ void test("Sparkplug 镜像身份拒绝基础层、配置或默认入口漂移",
           ...candidate,
           RootFS: { Type: "layers", Layers: [sha("b"), ...candidate.RootFS.Layers.slice(1)] },
         },
-        candidate.Id,
+        buildReport,
       ),
     /来源或禁止启动配置不匹配/u,
   );
   assert.throws(
-    () => verifySparkplugBuildImage({ ...base, Id: sha("b") }, candidate, candidate.Id),
-    /来源或禁止启动配置不匹配/u,
+    () => verifySparkplugBuildImage({ ...base, Id: sha("c") }, candidate, buildReport),
+    /固定基础镜像身份不匹配/u,
   );
 });
 
@@ -226,11 +245,13 @@ void test("Sparkplug 构建真实临时上下文只传固定载荷，绑定本�
     for (const [name, bytes] of files)
       assert.deepEqual(readFileSync(join(context, "payload", name)), bytes);
     assert.equal(readFileSync(join(context, "Dockerfile"), "utf8"), SPARKPLUG_BUILD_DOCKERFILE);
-    writeFileSync(metadata, JSON.stringify({ "containerimage.config.digest": candidate.Id }));
+    writeFileSync(metadata, JSON.stringify(buildReport));
     return { status: 0, stdout: "" };
   };
   const report = buildSparkplugPayload(files, run);
+  assert.equal(report.imageIdKind, "CONFIG_DIGEST");
   assert.equal(report.imageId, candidate.Id);
+  assert.equal(report.imageTargetDigest, buildTargetDigest);
   assert.equal(report.inventory.length, 15);
   assert.equal(report.contextReclaimed, true);
   assert.equal(report.startupAdmitted, false);
@@ -253,6 +274,69 @@ void test("Sparkplug 构建真实临时上下文只传固定载荷，绑定本�
     "--load",
     "--metadata-file",
   ]);
+});
+
+void test("Sparkplug containerd 实际构建按目标描述符查询候选并回收上下文", () => {
+  const baseManifest = "sha256:540a2213eec76caba2ed5ec727034267a0537c98e94d0d469003f5db909fee72";
+  const targetDigest = sha("c");
+  const baseContainerd = {
+    ...base,
+    Id: baseManifest,
+    Descriptor: {
+      digest: baseManifest,
+      mediaType: "application/vnd.oci.image.manifest.v1+json",
+      size: 2048,
+    },
+  };
+  const descriptor = {
+    digest: targetDigest,
+    mediaType: "application/vnd.oci.image.manifest.v1+json",
+    size: 1024,
+    annotations: { "config.digest": candidate.Id },
+  };
+  const candidateContainerd = {
+    ...candidate,
+    Id: targetDigest,
+    Descriptor: descriptor,
+  };
+  const metadataReport = {
+    "containerimage.config.digest": candidate.Id,
+    "containerimage.digest": targetDigest,
+    "containerimage.descriptor": descriptor,
+  };
+  const calls = [];
+  let context;
+  const files = payload();
+  const run = (args) => {
+    calls.push(args);
+    if (args[0] === "pull") return { status: 0, stdout: "" };
+    if (args[0] === "image") {
+      const id = args.at(-1);
+      if (calls.length === 2) {
+        assert.equal(id, `docker.io/library/eclipse-temurin@${baseManifest}`);
+        return { status: 0, stdout: JSON.stringify(baseContainerd) };
+      }
+      assert.equal(id, targetDigest);
+      return { status: 0, stdout: JSON.stringify(candidateContainerd) };
+    }
+    assert.equal(args[0], "build");
+    context = args.at(-1);
+    writeFileSync(
+      args[args.indexOf("--metadata-file") + 1],
+      JSON.stringify(metadataReport),
+    );
+    return { status: 0, stdout: "" };
+  };
+  const result = buildSparkplugPayload(files, run);
+  assert.equal(result.imageIdKind, "TARGET_DESCRIPTOR");
+  assert.equal(result.imageId, targetDigest);
+  assert.equal(result.imageConfigDigest, candidate.Id);
+  assert.equal(result.baseImageId, baseManifest);
+  assert.equal(result.contextReclaimed, true);
+  assert.equal(result.startupAdmitted, false);
+  assert.equal(result.brokerStarted, false);
+  assert.equal(existsSync(context), false);
+  assert.deepEqual(calls.map((args) => args[0]), ["pull", "image", "build", "image"]);
 });
 
 void test("Sparkplug 构建失败回收上下文且不检查或启动候选镜像", () => {

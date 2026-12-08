@@ -7052,3 +7052,13 @@ Windows 集中增量：`pnpm run test:sparkplug:broker:source && pnpm run test:s
 协作 Linux Node.js 22.16.0 原生新专项 8/8、0 失败/取消/跳过（260.332066ms）；真实 STORE、DEFLATE、CRC/破损负向、固定 15 项白名单、入口与基础层漂移、实际临时文件写入及清理、Docker 调用替身和真实 CLI 参数拒绝通过；独立 Python zipfile 生成的 DEFLATE/数据描述符夹具实际提取 600 字节（压缩 11 字节）。两个新 MJS node --check 通过；原中文检查器在含候选和复用模块的隔离目录 12 个代码/配置文件（含空配置占位）通过，非全仓检查。候选三个本地实测 Git Blob 与远端一致：dockerignore 23a794d56f33bc4fafe444834ae029eea785eaf0、build 5de2d23a4619e7250004f6866acffe0ebc98dac1、test d044c43aa1e3a0f57c73eb555c259020d9ce1530；复用布局模块的本地副本为正式格式调整前源码，已审查格式差异，原来源/RBAC/摘要模块一致。没有 Docker 或固定 pnpm/Vite+，未实际装配官方 ZIP 内容、执行 JRE、构建镜像或完成全仓门禁。错误复盘全文已重新获取并筛查相关条目，未完成逐段全文审阅。
 
 Windows 集中增量：`pnpm run test:sparkplug:broker:build && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`。预计 8/8；测试加入 ready，实际构建不进入 ready。通过后使用既有两份 ZIP 与本机 Docker Desktop Linux 引擎，显式执行 `pnpm run sparkplug:broker:build --confirm-build-sparkplug-lab`，保留完整 JSON 和退出码；不重复漏洞扫描、不重下载 ZIP。成功预期 SPARKPLUG_BROKER_CANDIDATE_BUILT，失败保留脱敏阶段、不自动重试或启动。
+
+## 2026-12-08 · A9-14b2 Docker 镜像存储身份兼容修复候选
+
+PR #284 原 Windows 真实构建在基础镜像身份阶段拒绝，退出码 1；前序 8/8 Node 测试及 Vite+ 零警告不能覆盖实际 Docker 行为。Moby 实现区分传统镜像存储和 containerd 存储：传统 `ImageInspect.Id` 是配置摘要；containerd `ImageInspect.Id` 是目标描述符摘要，同时返回 `Descriptor`。固定基础 JRE 平台 manifest 摘要为 `sha256:540a2213eec76caba2ed5ec727034267a0537c98e94d0d469003f5db909fee72`，配置摘要为 `sha256:c0354c31371187cc74d3db319eb0d02e4fe5e748a5a680baab9897e1b9e47762`，仍固定五层。
+
+新增 `scripts/sparkplug-broker-build-identity.mjs` 分别审核两种存储身份；从 Buildx 同次 metadata 读取 config digest、target digest 和 descriptor，按基础存储模式查询本地候选 ID，并绑定候选本地 Descriptor 与同次构建描述符。保留平台、层前缀、非 root、固定入口、无默认 CMD/卷/端口及临时目录回收门禁。新增 8 项身份测试及 1 项 containerd 构建流程测试，原 8 项保留，合计预计 17/17。共享配置检查器新增 helper/test 接线断言。
+
+依据：[Moby 传统镜像存储](https://github.com/moby/moby/blob/923ba4711318c3acb08e43711860b213e441faff/daemon/images/image_inspect.go)、[Moby containerd 镜像存储](https://github.com/moby/moby/blob/923ba4711318c3acb08e43711860b213e441faff/daemon/containerd/image_inspect.go)、[Buildx metadata](https://github.com/docker/buildx/blob/c50d72e5c7474323ce579173263956fafa6921de/docs/reference/buildx_build.md)。
+
+当前仅为代码修复候选。最新 Windows Node 17/17、共享配置、中文、Vite+ 零警告、文档、Git 差异及真实 Docker 构建尚待执行。不得重复扫描固定 JRE 已登记的 260 项发现，不下载 ZIP、不启动 Broker。真实构建成功后仍只保留候选镜像，`imageSecurityVerified=false`、`extensionCompatibilityVerified=false`、`startupAdmitted=false`、`brokerStarted=false`。

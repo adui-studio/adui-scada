@@ -11,10 +11,15 @@ import {
 } from "./sparkplug-broker-layout.mjs";
 import { SPARKPLUG_RBAC_EXTENSION_CONFIG } from "./sparkplug-broker-rbac.mjs";
 import { readVerifiedSparkplugBrokerSources } from "./sparkplug-broker-source.mjs";
+import {
+  readSparkplugBuildIdentity,
+  SparkplugBuildError,
+  SPARKPLUG_BUILD_BASE as BASE,
+  verifySparkplugBaseImage,
+  verifySparkplugBuildImage,
+} from "./sparkplug-broker-build-identity.mjs";
 
-const BASE =
-  "docker.io/library/eclipse-temurin@sha256:540a2213eec76caba2ed5ec727034267a0537c98e94d0d469003f5db909fee72";
-const BASE_ID = "sha256:c0354c31371187cc74d3db319eb0d02e4fe5e748a5a680baab9897e1b9e47762";
+export { verifySparkplugBuildImage };
 const CONFIG_SHA = "2e8dea785e4872b93b69a1a50fce8bb63d207dc3a9a5a6aac04f65676fb82c11";
 const BROKER_ROOT = "hivemq-ce-2026.5/";
 const EXTENSION_ROOT = "hivemq-file-rbac-extension/";
@@ -44,8 +49,6 @@ ENV HOME=/opt/hivemq HIVEMQ_JMX_ENABLED=false HIVEMQ_ALLOW_ALL_CLIENTS=false
 USER 10000:10000
 ENTRYPOINT ["/bin/false"]
 `;
-
-class SparkplugBuildError extends Error {}
 
 function fail(message) {
   throw new SparkplugBuildError(message);
@@ -122,66 +125,14 @@ function digest(value) {
   return createHash("sha256").update(value).digest("hex");
 }
 
-function isImageId(value) {
-  return typeof value === "string" && /^sha256:[0-9a-f]{64}$/u.test(value);
-}
-
-function imageLayers(image) {
-  const layers = image?.RootFS?.Layers;
-  if (
-    image?.Os !== "linux" ||
-    image.Architecture !== "amd64" ||
-    !isImageId(image.Id) ||
-    image.RootFS?.Type !== "layers" ||
-    !Array.isArray(layers) ||
-    !layers.every(isImageId)
-  ) {
-    fail("Sparkplug 本地镜像身份结构无效");
-  }
-  return layers;
-}
-
-/** 本地层前缀与配置绑定；这不是完整签名构建证明或运行态验收。 */
-export function verifySparkplugBuildImage(base, image, expectedId) {
-  const baseLayers = imageLayers(base);
-  const layers = imageLayers(image);
-  const config = image.Config;
-  if (
-    base.Id !== BASE_ID ||
-    baseLayers.length !== 5 ||
-    image.Id !== expectedId ||
-    layers.length <= baseLayers.length ||
-    !baseLayers.every((layer, index) => layer === layers[index]) ||
-    config?.User !== "10000:10000" ||
-    config.WorkingDir !== "/opt/hivemq" ||
-    config.Labels?.["org.adui.scada.scope"] !== "sparkplug-nonproduction-lab" ||
-    JSON.stringify(config.Entrypoint) !== '["/bin/false"]' ||
-    (config.Cmd !== null && !(Array.isArray(config.Cmd) && config.Cmd.length === 0)) ||
-    (config.Volumes !== null &&
-      config.Volumes !== undefined &&
-      Object.keys(config.Volumes).length !== 0) ||
-    (config.ExposedPorts !== null &&
-      config.ExposedPorts !== undefined &&
-      Object.keys(config.ExposedPorts).length !== 0)
-  ) {
-    fail("Sparkplug 候选镜像来源或禁止启动配置不匹配");
-  }
-  return Object.freeze({
-    imageId: image.Id,
-    baseImageId: base.Id,
-    baseLayers: baseLayers.length,
-    addedLayers: layers.length - baseLayers.length,
-  });
-}
-
 function checked(run, args, stage, timeout = 30000) {
   const result = run(args, false, timeout);
   if (result.error || result.status !== 0) fail(`Sparkplug ${stage}失败`);
   return result.stdout;
 }
 
-function inspectImage(run, id) {
-  const raw = checked(run, ["image", "inspect", "--format", "{{json .}}", id], "本地镜像读取");
+function inspectImage(run, id, stage) {
+  const raw = checked(run, ["image", "inspect", "--format", "{{json .}}", id], stage);
   try {
     return JSON.parse(raw);
   } catch {
@@ -241,9 +192,8 @@ export function buildSparkplugPayload(files, run) {
       writeFileSync(target, bytes, { flag: "wx" });
     }
     checked(run, ["pull", "--platform", "linux/amd64", BASE], "固定基础镜像获取", 300000);
-    const base = inspectImage(run, BASE);
-    if (base.Id !== BASE_ID || imageLayers(base).length !== 5)
-      fail("Sparkplug 固定基础镜像身份不匹配");
+    const base = inspectImage(run, BASE, "固定基础镜像读取");
+    verifySparkplugBaseImage(base);
     const metadata = join(temporary, "metadata.json");
     checked(
       run,
@@ -270,9 +220,12 @@ export function buildSparkplugPayload(files, run) {
     } catch {
       fail("Sparkplug 构建元数据读取或解析失败");
     }
-    const id = report?.["containerimage.config.digest"];
-    if (!isImageId(id)) fail("Sparkplug 构建报告镜像标识无效");
-    image = verifySparkplugBuildImage(base, inspectImage(run, id), id);
+    const identity = readSparkplugBuildIdentity(base, report);
+    image = verifySparkplugBuildImage(
+      base,
+      inspectImage(run, identity.imageId, "同次候选镜像读取"),
+      report,
+    );
   } catch (error) {
     failures.push(
       error instanceof SparkplugBuildError

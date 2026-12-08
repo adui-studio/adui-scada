@@ -202,6 +202,18 @@ assert.equal(
   "Sparkplug 真实候选构建入口不正确",
 );
 assert.ok(
+  text("scripts/sparkplug-broker-build.mjs").includes(
+    'from "./sparkplug-broker-build-identity.mjs";',
+  ),
+  "Sparkplug 候选构建必须使用独立镜像身份审核模块",
+);
+assert.ok(
+  text("scripts/sparkplug-broker-build.cases.mjs").includes(
+    'import "./sparkplug-broker-build-identity.cases.mjs";',
+  ),
+  "Sparkplug 双镜像存储身份回归必须接入正式专项",
+);
+assert.ok(
   scripts.ready?.includes("pnpm run test:sparkplug:broker:build &&"),
   "完整质量链必须包含 Sparkplug 候选镜像装配测试",
 );

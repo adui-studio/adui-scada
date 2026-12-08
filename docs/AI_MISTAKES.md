@@ -2176,3 +2176,16 @@
 - **纠正与验证**：正向 ^扩展协议 过滤，新增拒绝预算回归后最终 11/11、0 失败/取消/跳过（1386.651009ms）；两个 MJS 语法通过。启动/运行失败与资源清理结果分别记录，TCP/UDP 冲突实际重新绑定通过。六项完整 Host 回归仍需正式 Windows 测试，不计入局部通过。
 
 > **2026-12-07 · E-234 Windows 正式复验关闭**：维护者 PR #278 原 Gateway 252/254 与新增扩展实验 17/17（含六项实际共享 Host 集成），合计 269/271，0 失败/取消，2 个既有平台专项跳过；Vite+ 769 格式/584 受检零警告错误、110 文档、类型与其他增量门禁通过。格式提交 1bebc299 合入 main b199f0c9，验收与合并文件树一致。仅固定本机实验关闭，不代表真实第三方设备、Broker 或生产准入。
+
+### E-235 · Docker 本地镜像 ID 随镜像存储后端变化，固定配置摘要假设拒绝 containerd 镜像（PR #284，代码候选已修复，Windows 实际构建待复验）
+
+- **维护者实测**：PR #284 在 Windows 完成原 Sparkplug 构建专项 8/8、共享配置、中文、Vite+ 和 112 份 Markdown 检查后，实际 `pnpm run sparkplug:broker:build --confirm-build-sparkplug-lab` 在固定基础镜像身份阶段退出 1，提示“Sparkplug 固定基础镜像身份不匹配”。该错误发生在正式候选镜像构建之前；本轮没有实际 `docker image inspect` JSON，因此尚未取得本机 `Id`、`Descriptor` 和 RootFS 层数原始值。
+- **源码根因**：核对固定 Moby 实现，传统镜像存储的 `daemon/images/image_inspect.go` 通过 `img.ID()` 返回配置内容身份；containerd 存储的 `daemon/containerd/image_inspect.go` 则将 `target.Digest` 返回为 `Id`，并同时返回 `Descriptor`，平台配置及 RootFS 由所选平台 manifest 读取。因此原脚本把固定 JRE 配置摘要 `c0354c31…` 硬编码为所有存储后端的 `Id`，在 containerd 镜像存储下会与固定平台 manifest 描述符 `540a2213…` 冲突。Buildx `--metadata-file` 同次提供 `containerimage.config.digest`、`containerimage.digest` 与 `containerimage.descriptor`，必须区分配置摘要和目标描述符，不能互换。
+- **最小修复**：新增 `sparkplug-broker-build-identity.mjs`，传统存储仅接受固定配置摘要且不允许伪造 Descriptor；containerd 存储仅接受固定平台 manifest 摘要及同摘要、合法媒体类型和正长度 Descriptor。候选镜像查询 ID 按已核验基础存储模式选择：传统存储使用 Buildx 配置摘要，containerd 使用 Buildx 目标摘要；再将同次 Buildx 描述符与本地 inspect 描述符的摘要、媒体类型、长度绑定。保留 Linux AMD64、五个基础 DiffID、候选独立层、非 root、固定工作目录、/bin/false 入口、无 CMD/卷/端口及临时上下文回收门禁。错误只输出经过格式校验的摘要与层数，不回显 Docker 原始输出。
+- **新增回归与防复发**：八项身份专项覆盖两种存储模式、Buildx 元数据、摘要/描述符/平台/层数漂移、运行配置漂移及诊断脱敏；正式构建测试增加 containerd 身份端到端替身路径。Node 测试保持 `void test(...)`，测试入口仍由既有 `test:sparkplug:broker:build` 及 `ready` 调用，不增加真实构建或网络测试进入默认质量链。`check-shared-config.mjs` 独立检查身份模块与回归文件接线。未来 Docker 资源身份须以实际 inspect 返回字段为准，不把单一后端的 `Id` 语义当作通用规则。
+- **证据与边界**：Moby 固定源码及 Buildx 元数据说明见：
+- [Moby 传统镜像存储 inspect](https://github.com/moby/moby/blob/923ba4711318c3acb08e43711860b213e441faff/daemon/images/image_inspect.go)
+- [Moby containerd 镜像存储 inspect](https://github.com/moby/moby/blob/923ba4711318c3acb08e43711860b213e441faff/daemon/containerd/image_inspect.go)
+- [Moby ImageInspect 响应类型](https://github.com/moby/moby/blob/923ba4711318c3acb08e43711860b213e441faff/api/types/image/image_inspect.go)
+- [Buildx 构建元数据格式](https://github.com/docker/buildx/blob/c50d72e5c7474323ce579173263956fafa6921de/docs/reference/buildx_build.md)
+本次新增专项预计 17/17（原 8 项 + 身份 8 项 + containerd 构建流程 1 项），须以实际 Node 运行日志为准。Windows Vite+、中文、文档和 Git 检查及真实 Docker 构建尚待最新 HEAD 复验；本地 Docker 的实际身份形态仍以脱敏诊断为准。未启动容器、未扫描已登记的 260 项非生产 JRE 漏洞，不改变生产准入、startupAdmitted=false、brokerStarted=false。
