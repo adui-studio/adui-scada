@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { isDeepStrictEqual } from "node:util";
 
+const FAILURE_PREFIX = "Sparkplug 停止态验收失败：";
 const PREFIX = "adui-scada-sparkplug-lab-";
 const SCOPE = "org.adui.scada.sparkplug.scope";
 const SESSION = "org.adui.scada.sparkplug.session";
@@ -22,7 +23,7 @@ export class SparkplugIsolationError extends Error {}
 
 /** @param {string} reason - 固定中文诊断，不输出 Docker 原始内容。 */
 function fail(reason) {
-  throw new SparkplugIsolationError("Sparkplug 停止态验收失败：" + reason);
+  throw new SparkplugIsolationError(FAILURE_PREFIX + reason);
 }
 
 function empty(value) {
@@ -66,6 +67,7 @@ export function sparkplugStoppedArguments(plan) {
       "--driver=bridge",
       "--internal",
       "--ipv6=false",
+      "--ipv4=true",
       ...labels,
       plan.networkName,
     ],
@@ -133,20 +135,49 @@ function ownedStoppedContainer(value, plan, id, manifestDigest) {
   );
 }
 
+/** 仅兼容已审核的 Docker 默认 MTU 和端口绑定选项，不接受任意驱动配置。 */
+function networkOptionIssues(options) {
+  if (options == null) return [];
+  if (typeof options !== "object" || Array.isArray(options)) return ["Options.结构"];
+  const issues = [];
+  for (const [key, value] of Object.entries(options)) {
+    if (key === "com.docker.network.driver.mtu") {
+      if (
+        typeof value !== "string" ||
+        (value !== "0" &&
+          (!/^[1-9][0-9]{0,4}$/u.test(value) || Number(value) < 576 || Number(value) > 65535))
+      )
+        issues.push("Options.MTU");
+    } else if (key === "com.docker.network.bridge.host_binding_ipv4") {
+      if (value !== "127.0.0.1" && value !== "0.0.0.0")
+        issues.push("Options.host_binding_ipv4");
+    } else {
+      if (!issues.includes("Options.未知选项")) issues.push("Options.未知选项");
+    }
+  }
+  return issues;
+}
+
 function verifyNetwork(plan, network, networkId, containerId) {
+  const issues = [];
+  if (!ownedNetwork(network, plan, networkId)) issues.push("Id/Name/Labels");
+  if (network?.Driver !== "bridge") issues.push("Driver");
+  if (network?.Scope !== "local") issues.push("Scope");
+  if (network?.Internal !== true) issues.push("Internal");
+  if (network?.Ingress !== false) issues.push("Ingress");
+  if (network?.Attachable !== false) issues.push("Attachable");
+  if (network?.EnableIPv6 !== false) issues.push("EnableIPv6");
+  if (network?.EnableIPv4 !== true) issues.push("EnableIPv4");
+  issues.push(...networkOptionIssues(network?.Options));
+  const attached = network?.Containers;
   if (
-    !ownedNetwork(network, plan, networkId) ||
-    network.Driver !== "bridge" ||
-    network.Scope !== "local" ||
-    network.Internal !== true ||
-    network.Ingress !== false ||
-    network.Attachable !== false ||
-    network.EnableIPv6 !== false ||
-    network.EnableIPv4 === false ||
-    !empty(network.Options) ||
-    !Object.keys(network.Containers ?? {}).every((id) => id === containerId)
+    attached != null &&
+    (typeof attached !== "object" ||
+      Array.isArray(attached) ||
+      !Object.keys(attached).every((id) => id === containerId))
   )
-    fail("独立网络身份或隔离不匹配");
+    issues.push("Containers");
+  if (issues.length) fail("独立网络身份或隔离不匹配：" + issues.join("、"));
 }
 
 /** 只验证创建态检查报告；不以空 NetworkID 或挂载声明证明运行态隔离。 */
@@ -338,7 +369,9 @@ export function runSparkplugStoppedCheck(run, image, session = randomBytes(16).t
     );
   } catch (error) {
     failures.push(
-      error instanceof SparkplugIsolationError ? error.message : "Sparkplug 停止态创建未确认完成",
+      error instanceof SparkplugIsolationError
+        ? error.message.slice(FAILURE_PREFIX.length)
+        : "Sparkplug 停止态创建未确认完成",
     );
   }
   // 仅回收本次已尝试创建、唯一标签命中且身份重新核实的资源；不强制删除或清理其他实验。

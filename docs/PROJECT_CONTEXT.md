@@ -4436,3 +4436,15 @@ A9-14b2 新增独立停止态资源验收候选（FR-003/004/007、NFR-001/003/0
 协作 Node.js 22.16.0 实际新专项 10/10（147.571264ms），零失败、取消、跳过；两份 MJS node --check 通过。原中文扫描器 Git Blob 3b0b0a862ca3b15018d8fbd04cbb8f1eceb99cd9 在独立目录的两份候选及根配置占位实际检查 8 个文件通过。局部 TypeScript 5.8.3 checkJs 首次报告异常断言回调 unknown；加 Error 类型收窄后仅剩三个未恢复的动态导入模块缺失（非正式类型检查）。实际源码 Blob bf730594a40c92bb29087bb8f5e7ed7b3de42917、测试 ed8e0956c9d1ddaf29229a7318eafd5332c807b8 已匹配远端 Blob；真实 Docker 未执行。错误复盘全文已取得并核对 E-103/E-143/E-176/E-187/E-219/E-220/E-221/E-222/E-228/E-235/E-237/E-238 等相关条目，未完成逐段全文通读。协作环境缺少固定 pnpm/Vite+ 和真实 Docker。
 
 停止态配置及回收证据不是实际挂载权限、网络隔离或 JVM/扩展加载证明。512 MiB/1 CPU/128 PID 为停止态实验建议限额，未作 HiveMQ 性能容量承诺；后续真正运行须单独核对 Java 写入目录、JVM 资源、独立秘密租约、扩展和许可义务及镜像安全，独立取得启动授权，不能启动本停止态容器（入口固定 /bin/false，日志关闭）。SP-B01～08 不关闭，不接入现场或开放写入，不重建/重新导出镜像、不重复 XSD、许可证据提取或历史 JRE 扫描。
+
+## 2026-12-08 · E-239 停止态网络核验修复候选
+
+维护者 Windows 在 PR #288 初始候选实际停止态专项 10/10（180.1878ms），零失败/取消/跳过；共享配置 11 个 TSConfig 消费端、中文 648 文件、Vite+ 800 格式文件/613 受检零警告、Lint 与类型错误、112 份 Markdown 和 Git 差异检查通过。三份格式化提交 `1623ac080ecf1df09c3520b4a4538061f57e1bf9` 已推送并核对远端。实际 `pnpm run sparkplug:broker:stopped --confirm-sparkplug-stopped-only` 报告重复前缀的独立网络身份或隔离不匹配，退出 1，未取得停止态验收。按控制流故障位于网络创建后的校验，未进入容器创建；未报告回收失败，不代表独立现场残留复核已取得。
+
+原 verifyNetwork 将十余项检查合并，`!empty(network.Options)` 拒绝所有非空选项。Docker 官方 [dockerd 默认网络选项](https://docs.docker.com/reference/cli/dockerd/#default-network-options) 明确给出自动注入 host_binding_ipv4=127.0.0.1、MTU=1234 的 inspect 示例；[bridge 文档](https://docs.docker.com/engine/network/drivers/bridge/#options) 定义两者用途；[Moby createNetwork](https://github.com/moby/moby/blob/master/daemon/network.go) 已获取源码 Blob `efa72c13f57d604a53f89a1a6259e68b6496a3d6`，确认 daemon DefaultNetworkOpts 与 create.Options 合并后返回 DriverOptions。此为已验证的兼容缺陷，但实际 Windows 网络 inspect 原始字段未提供，不能断言它是现场唯一根因。
+
+仅在已格式化的远端源码补入限定兼容与诊断：Options 仅接受空表示或 MTU 字符串 0/576～65535、默认端口绑定 127.0.0.1/0.0.0.0；未知选项（包括 nat-unprotected）、非法值和数组均拒绝，不回显外部字段名或值。默认绑定地址的兼容只针对该停止态无端口发布契约，不意味着许可发布端口。创建明确 `--ipv4=true` 并要求实际 EnableIPv4=true，保持 Internal=true、EnableIPv6=false、bridge/local、Ingress/Attachable=false、精确身份和网络成员检查，增加固定字段诊断，消除内部重复前缀。其他容器、启动、镜像、资源回收逻辑、依赖和质量脚本不变。
+
+协作 Node.js 22.16.0 从上一次已核验的原始未格式化 Git Blob `bf730594a40c92bb29087bb8f5e7ed7b3de42917` / `ed8e0956c9d1ddaf29229a7318eafd5332c807b8` 恢复局部源码；旧测试 10/10。新增文档默认选项正向用例在旧代码实际复现相同通用错误（0/1），应用同样逻辑补丁后 13/13（152.716296ms），零失败、取消、跳过；两份 node --check 及原中文检查器独立 8 文件通过。局部 TypeScript 5.8.3 checkJs 仅三个未恢复动态导入模块缺失，不是正式类型检查。局部实测源码 Blob `e07aba79ef46790157852e8744b511d23b8b45f9`、测试 `9906f94e565317bff70d1db8c2bfba6ea36b67a0` 为未格式化基线的修补版本；远端在维护者格式化基线上施加相同逻辑和用例，保留原格式，不冒称完整文件字节一致。错误复盘全文已获取并核对相关 E-187/E-204/E-219/E-222/E-235/E-238，未完成逐段全文通读。协作无真实 Docker、固定 pnpm/Vite+。
+
+PR #288 保持 Draft、Assignee adui-dev，E-239 待真实复验。新代码可定位不匹配的固定字段，但不能宣称现场故障已解决。Windows 定向执行 `pnpm run test:sparkplug:broker:stopped && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`，预计 13/13；通过后维护者显式重试一次 `pnpm run sparkplug:broker:stopped --confirm-sparkplug-stopped-only`。脚本仍先查询旧残留，失败时保留诊断，不强制删除或自动重试。未完成真实停止态隔离、完整许可、安全、扩展或启动门禁；不启动 Broker、不重建/扫描/导出镜像、不重复许可证据或 XSD。

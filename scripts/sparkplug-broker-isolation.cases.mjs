@@ -157,6 +157,7 @@ void test("Sparkplug 停止态参数固定拒绝启动且禁止拉取和端口�
     "--internal",
     "--ipv6=false",
   ]);
+  assert.ok(network.includes("--ipv4=true"));
   assert.equal(container.at(-1), IMAGE.imageId);
   for (const option of [
     "--pull=never",
@@ -328,5 +329,69 @@ void test("Sparkplug 真实停止态入口拒绝缺失或附加确认参数", ()
     const result = spawnSync(process.execPath, [entry, ...args], { encoding: "utf8" });
     assert.equal(result.status, 1);
     assert.match(result.stderr, /需要唯一固定停止态确认参数/u);
+  }
+});
+
+void test("Sparkplug 兼容文档明确的默认 MTU 和端口绑定且不改变隔离约束", () => {
+  for (const options of [
+    {},
+    { "com.docker.network.driver.mtu": "0" },
+    { "com.docker.network.driver.mtu": "1234", "com.docker.network.bridge.host_binding_ipv4": "127.0.0.1" },
+    { "com.docker.network.driver.mtu": "1500", "com.docker.network.bridge.host_binding_ipv4": "0.0.0.0" },
+  ]) {
+    const f = fixture();
+    f.values.network.Options = options;
+    const report = runSparkplugStoppedCheck(f.run, IMAGE, SESSION);
+    assert.equal(report.stoppedIsolationVerified, true);
+    assert.equal(report.startupAdmitted, false);
+    assert.deepEqual(f.remaining(), { network: false, container: false });
+  }
+});
+
+void test("Sparkplug 网络选项仅放行已审核值且诊断不泄露外部字段和值", () => {
+  const changes = [
+    { options: { "com.docker.network.driver.mtu": "575" }, field: "Options.MTU" },
+    { options: { "com.docker.network.driver.mtu": "65536" }, field: "Options.MTU" },
+    { options: { "com.docker.network.driver.mtu": "异常敏感值" }, field: "Options.MTU" },
+    { options: { "com.docker.network.driver.mtu": 1500 }, field: "Options.MTU" },
+    { options: { "com.docker.network.bridge.host_binding_ipv4": "异常敏感值" }, field: "Options.host_binding_ipv4" },
+    { options: { "com.docker.network.bridge.gateway_mode_ipv4": "nat-unprotected" }, field: "Options.未知选项" },
+    { options: { "异常敏感键": "异常敏感值" }, field: "Options.未知选项" },
+    { options: [], field: "Options.结构" },
+  ];
+  for (const { options, field } of changes) {
+    const f = fixture();
+    Object.assign(f.values.network, { Options: options });
+    assert.throws(() => runSparkplugStoppedCheck(f.run, IMAGE, SESSION), (error) => {
+      assert.ok(error instanceof Error);
+      assert.equal(error.message, "Sparkplug 停止态验收失败：独立网络身份或隔离不匹配：" + field);
+      assert.doesNotMatch(error.message, /异常敏感|nat-unprotected/u);
+      return true;
+    });
+    assert.ok(!f.calls.some((args) => args[0] === "container" && args[1] === "create"));
+    assert.deepEqual(f.remaining(), { network: false, container: false });
+  }
+});
+
+void test("Sparkplug 网络隔离字段漂移逐项诊断且禁止创建容器", () => {
+  for (const { change, field } of [
+    { change: { Internal: false }, field: "Internal" },
+    { change: { Driver: "host" }, field: "Driver" },
+    { change: { Scope: "swarm" }, field: "Scope" },
+    { change: { Ingress: true }, field: "Ingress" },
+    { change: { Attachable: true }, field: "Attachable" },
+    { change: { EnableIPv6: true }, field: "EnableIPv6" },
+    { change: { EnableIPv4: false }, field: "EnableIPv4" },
+    { change: { EnableIPv4: undefined }, field: "EnableIPv4" },
+  ]) {
+    const f = fixture();
+    Object.assign(f.values.network, change);
+    assert.throws(() => runSparkplugStoppedCheck(f.run, IMAGE, SESSION), (error) => {
+      assert.ok(error instanceof Error);
+      assert.equal(error.message, "Sparkplug 停止态验收失败：独立网络身份或隔离不匹配：" + field);
+      return true;
+    });
+    assert.ok(!f.calls.some((args) => args[0] === "container" && args[1] === "create"));
+    assert.deepEqual(f.remaining(), { network: false, container: false });
   }
 });
