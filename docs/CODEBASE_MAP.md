@@ -2779,3 +2779,11 @@ Registry 与设备模板新增独立固定 broker-local，原 offline、三协�
 - [sparkplug-broker-mount.mjs](../scripts/sparkplug-broker-mount.mjs)：保留原导出及独立确认入口，复用秘密租约、固定镜像和停止态 Runner。
 - [sparkplug-broker-isolation.mjs](../scripts/sparkplug-broker-isolation.mjs)：依赖纯挂载契约，不反向导入挂载 CLI。
 - [sparkplug-broker-mount.cases.mjs](../scripts/sparkplug-broker-mount.cases.mjs)：10 项挂载回归，新增全部 ASCII 控制字符及正确确认参数真实 Node 入口模块加载替身验证。
+
+## 2026-12-08 · A9-14b2 只读挂载验收关闭与独立凭据读取候选
+
+- [sparkplug-broker-read.mjs](../scripts/sparkplug-broker-read.mjs)：独立无网络固定读取探针，UID/GID、旧路径拒绝、双文件摘要、真实创建和退出态安全配置及精确回收。
+- [sparkplug-broker-read.cases.mjs](../scripts/sparkplug-broker-read.cases.mjs)：13 项回归，包括正确确认参数的原生 CLI 替身、漂移拒绝和回收失败。
+- [sparkplug-broker-secrets.mjs](../scripts/sparkplug-broker-secrets.mjs)：新增内部 assertCredentialDigest，同一租约初始摘要比较和身份/内容复核，不返回摘要。
+- [sparkplug-broker-secrets.cases.mjs](../scripts/sparkplug-broker-secrets.cases.mjs)：新增摘要漂移、修改及失效拒绝回归，合计 13 项。
+- [check-shared-config.mjs](../scripts/check-shared-config.mjs)：固定读取测试加入 ready，真实读取入口继续独立确认。

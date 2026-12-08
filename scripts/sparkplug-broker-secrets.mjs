@@ -267,7 +267,17 @@ export function createGuardedSparkplugSecretLease(guard) {
       fail("秘密文件身份或内容复核失败");
     }
   };
-  return Object.freeze({ paths, release, assertCurrent });
+  /** 只比较同一租约内已核验的 XML 摘要，不返回摘要或凭据。 */
+  const assertCredentialDigest = (digest) => {
+    assertCurrent();
+    if (
+      typeof digest !== "string" ||
+      !/^[0-9a-f]{64}$/u.test(digest) ||
+      verified.get(paths.credentials)?.digest !== digest
+    )
+      fail("容器读取的凭据摘要不匹配");
+  };
+  return Object.freeze({ paths, release, assertCurrent, assertCredentialDigest });
 }
 
 /** 真实入口强制本机 Windows NTFS，不以 POSIX 文件模式替代权限证据。 */

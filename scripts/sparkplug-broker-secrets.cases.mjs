@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { Buffer } from "node:buffer";
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import {
   existsSync,
   linkSync,
@@ -303,4 +304,25 @@ void test("Sparkplug 租约挂载前后复核三文件身份与内容并拒绝�
   }
   assert.equal(existsSync(f.getDirectory()), false);
   assert.throws(() => lease.assertCurrent(), /秘密文件租约已失效/u);
+});
+
+void test("Sparkplug 同一租约只接受原始 XML 摘要且拒绝失效租约", () => {
+  const f = fileGuard();
+  const lease = createGuardedSparkplugSecretLease(f.guard);
+  try {
+    const bytes = readFileSync(lease.paths.credentials);
+    const digest = createHash("sha256").update(bytes).digest("hex");
+    bytes.fill(0);
+    assert.doesNotThrow(() => lease.assertCredentialDigest(digest));
+    const changed = (digest[0] === "0" ? "1" : "0") + digest.slice(1);
+    for (const value of ["", null, "x".repeat(64), changed]) {
+      assert.throws(() => lease.assertCredentialDigest(value), /容器读取的凭据摘要不匹配/u);
+    }
+    writeFileSync(lease.paths.credentials, Buffer.alloc(lstatSync(lease.paths.credentials).size, 65));
+    assert.throws(() => lease.assertCredentialDigest(digest), /秘密文件身份或内容复核失败/u);
+  } finally {
+    lease.release();
+  }
+  assert.equal(existsSync(f.getDirectory()), false);
+  assert.throws(() => lease.assertCredentialDigest("a".repeat(64)), /秘密文件租约已失效/u);
 });

@@ -362,6 +362,30 @@ assert.ok(
   "Sparkplug 挂载必须复用固定凭据租约与停止态验收",
 );
 assert.equal(
+  scripts["test:sparkplug:broker:read"],
+  "node --test scripts/sparkplug-broker-read.cases.mjs",
+  "Sparkplug 凭据读取探针测试入口不正确",
+);
+assert.equal(
+  scripts["sparkplug:broker:read"],
+  "node scripts/sparkplug-broker-read.mjs",
+  "Sparkplug 真实凭据读取探针入口不正确",
+);
+assert.ok(
+  scripts.ready?.includes("pnpm run test:sparkplug:broker:read &&"),
+  "完整质量链必须包含 Sparkplug 凭据读取探针测试",
+);
+assert.ok(
+  !scripts.ready?.includes("pnpm run sparkplug:broker:read"),
+  "真实容器读取探针不得进入默认质量链",
+);
+assert.ok(
+  text("scripts/sparkplug-broker-read.mjs").includes("inspectFixedSparkplugImage") &&
+    text("scripts/sparkplug-broker-read.mjs").includes("createSparkplugSecretLease") &&
+    text("scripts/sparkplug-broker-read.mjs").includes("assertCredentialDigest"),
+  "Sparkplug 读取必须复用固定镜像与同一凭据租约",
+);
+assert.equal(
   scripts["test:mqtt:image"],
   "node --test scripts/docker-mqtt-image-review.cases.mjs",
   "MQTT 镜像审核测试入口不正确",
