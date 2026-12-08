@@ -6950,3 +6950,11 @@ Windows 增量验收：`pnpm run test:sparkplug:broker:read && pnpm run config:c
 同次 iidfile、metadata-file 与本地 inspect 绑定，传统存储使用配置摘要，containerd 存储使用目标描述符并允许真实缺省配置摘要；校验平台、层摘要结构、UID/GID、目录、角色与提交标签、默认 CMD/入口、环境白名单、无卷/端口/健康检查。失败不输出成功报告，回收临时源码与元数据，已构建镜像保留，不删除镜像或全局缓存。候选输出 `SPARKPLUG_CLIENT_CANDIDATES_BUILT` 及两种身份、镜像与来源信息。默认命令静态检查不证明实际运行拒绝、独立平台 manifest/配置摘要、固定基础层、完整内容或供应链安全；不得把标签当作签名。未改现有 Dockerfile、Compose、依赖、协议或业务逻辑。
 
 本批仅构建候选，不执行 Docker run/create/start 或 Compose up，不启动 Broker 或客户端，不建立实验运行网络、不创建口令、不重建或重扫 Broker。实际镜像与平台身份取证、UID/NTFS 凭据读取、独占网络、资源回收、宿主监督和真实包级观察仍待验证；SP-B01～08 不关闭，风险接受、完整许可、镜像安全、扩展兼容、运行隔离、互操作、启动准入及生产设备写入均保持拒绝。
+
+## 2026-12-08 · A9-15 HTTP / REST 固定只读协议候选
+
+新增 `test:gateway:http-rest`（12 项，含两项共享 Host）及一项 Registry 回归；原模板全量断言扩为 17 项模板元数据，不删除既有测试。新专项接入 `test:gateway`、ready 和共享配置检查。Windows 集中增量：`pnpm run build:core && pnpm run test:gateway:http-rest && node --test apps/gateway/test/adapter-registry.cases.mjs && pnpm run typecheck:gateway && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`。测试自动创建并关闭固定 HTTP 模拟服务，不需另开模拟器或 Docker；通过后再经维护者授权合并。无需重复 Sparkplug 专项或此前三协议 Docker 取证。
+
+独立人工模拟器入口：`node apps/gateway/lab/http-rest-lab-simulator.mjs --confirm-http-rest-lab normal`，另可选择 replay；定向测试不需要手工运行该入口，避免端口冲突。
+
+仅新增固定非生产只读适配器；不支持任意 REST API、现场认证/TLS、动态 JSON 映射、网络发现、通用设备写入、生产可信上行或发布准入，不修改 Core Schema、双框架 UI、数据库或依赖锁文件。后续优先其他工业协议扩展，具体厂商协议、SDK 和阶段编号仍须按需评审，不将建议升级为已确认选型。A9-07 生产可信身份及 Sparkplug 未完成门禁独立保留。

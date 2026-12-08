@@ -13,6 +13,7 @@ import { createSyntheticGatewayCatalog } from "../../../packages/core/src/gatewa
 import { createModbusLabCatalog } from "../src/drivers/modbus/modbus-lab-catalog.ts";
 import { createMqttLabCatalog } from "../src/drivers/mqtt/mqtt-lab-catalog.ts";
 import {
+  createHttpRestLabCatalog,
   createSparkplugLabCatalog,
   getGatewayLabTemplate,
   listGatewayLabTemplates,
@@ -484,7 +485,44 @@ void test("Sparkplug B 静态注册严格区分离线和独立 Broker 实验", a
   assert.equal(accessed, false);
 });
 
-void test("十六个版本化设备实验模板复用全部既有协议目录和固定 profile", () => {
+void test("HTTP / REST 仅注册本机只读实验且拒绝任意端点、方法、凭据和访问器", async () => {
+  const first = createGatewayAdapter({ protocol: "http-rest", profile: "local" });
+  const second = createGatewayAdapter({ protocol: "http-rest", profile: "local" });
+  assert.notEqual(first, second);
+  assert.deepEqual(
+    Object.keys(first).sort((a, b) => a.localeCompare(b)),
+    ["close", "connect", "read"],
+  );
+  await first.close();
+  await second.close();
+  for (const configuration of [
+    { protocol: "http-rest", profile: "docker" },
+    { protocol: "http-rest", profile: "local", url: "http://192.0.2.10" },
+    { protocol: "http-rest", profile: "local", method: "POST" },
+    { protocol: "http-rest", profile: "local", headers: {} },
+    { protocol: "http-rest", profile: "local", port: 1 },
+    { protocol: "http-rest", profile: "local", path: "/other" },
+  ]) {
+    assert.throws(() => createGatewayAdapter(configuration), /网关适配器配置无效/u);
+  }
+  assert.throws(
+    () => createGatewayAdapter({ protocol: "http-rest", profile: "local" }, "无效凭据"),
+    /网关适配器配置无效/u,
+  );
+  let accessed = false;
+  const accessor = Object.defineProperty({ protocol: "http-rest" }, "profile", {
+    enumerable: true,
+    get() {
+      accessed = true;
+      return "local";
+    },
+  });
+  assert.throws(() => createGatewayAdapter(accessor), /网关适配器配置无效/u);
+  assert.equal(accessed, false);
+  assert.equal(createHttpRestLabCatalog().snapshot()[0].tagId, "lab.http-rest.level");
+});
+
+void test("十七个版本化设备实验模板复用全部既有协议目录和固定 profile", () => {
   const expected = [
     {
       id: "opcua-local-v1",
@@ -567,13 +605,19 @@ void test("十六个版本化设备实验模板复用全部既有协议目录和
       profile: "broker-local",
       catalog: createSparkplugLabCatalog(),
     },
+    {
+      id: "http-rest-local-v1",
+      protocol: "http-rest",
+      profile: "local",
+      catalog: createHttpRestLabCatalog(),
+    },
   ];
   const templates = listGatewayLabTemplates();
   assert.deepEqual(
     templates.map((item) => item.templateId),
     expected.map(({ id }) => id),
   );
-  assert.equal(new Set(templates.map((item) => item.configuration.protocol)).size, 12);
+  assert.equal(new Set(templates.map((item) => item.configuration.protocol)).size, 13);
   assert.ok(Object.isFrozen(templates));
   for (const { id, protocol, profile, catalog } of expected) {
     const item = getGatewayLabTemplate(id);

@@ -7352,3 +7352,13 @@ PR #298 经维护者明确授权 Squash 合入 main `4be7245d18169095032ca948d3d
 离线新增 `pnpm run test:sparkplug:client:build`，纳入 ready 与共享配置断言；真实构建独立于 ready。Windows 增量验收：先执行新专项、config:check、messages:check、vp check --fix、vp check、docs:check 和 git diff --check；通过后如有格式改动应提交，以当前已提交源码执行真实构建确认参数。只分享脱敏 JSON 与退出码，无需重复已完成的 Broker 风险、JVM、许可证、挂载及客户端会话专项。
 
 本批仅构建候选，不执行 Docker run/create/start 或 Compose up，不启动 Broker 或客户端，不建立实验运行网络、不创建口令、不重建或重扫 Broker。实际镜像与平台身份取证、UID/NTFS 凭据读取、独占网络、资源回收、宿主监督和真实包级观察仍待验证；SP-B01～08 不关闭，风险接受、完整许可、镜像安全、扩展兼容、运行隔离、互操作、启动准入及生产设备写入均保持拒绝。
+
+## 2026-12-08 · A9-15 HTTP / REST 固定只读协议候选
+
+维护者明确要求恢复工业协议扩展优先级。PR #299 已授权 Squash 合入 main `45bab004e5c9e0c50fe665f2e15b3c596d41c53a`；最终验收 `e25cc1c4e526d2be852af86ca7befd92f2887124` 与合并 Git Tree `58d38cd085bc4a2a2f2537c88fcb84ae4fc5793b` 完全一致。Windows 镜像构建专项 7/7、共享配置 11 个消费端、中文 668 文件、Vite+ 821 格式/633 受检零警告错误、113 份 Markdown 通过；固定 Edge 目标摘要 sha256:800dce8038ed07fc43b3a8c565c7edb23e9ef9187c004f2678d9cb96406010fa（12 层），Gateway sha256:e06a784e986472efe71d562fc772b2f1f1c15e8c23a762a35232889719a554a7（14 层），两者为 OCI index，配置摘要未取得，临时上下文回收。Sparkplug 深度取证暂缓，不视为 SP-B01～08、风险或运行准入通过，不重新构建或启动。
+
+协作 Linux Node.js 22.16.0 实际执行 `node --experimental-strip-types --disable-warning=ExperimentalWarning --test --test-name-pattern='^HTTP' apps/gateway/test/http-rest-lab.cases.mjs`，10/10 通过，零失败、取消、跳过（2000.224047ms），包含真实模拟对端、真实 HTTP 异常/取消/截止及回收、绑定冲突、非法 CLI。新增驱动与模拟器语法检查通过，独立 TypeScript 5.8.3 严格检查驱动通过（以最小共享类型声明及本地 Node 类型为夹具，不是仓库正式 typecheck）。新增三份实测源码 Git Blob 与远端一致：driver e8aea4a81143c92beb2815b0061b9ff5c7180b93、simulator 20765fb56db4973d7525d21bb6ab0443c413474f、test 7320f3dc665a57345ad2f973dd68ddf9cee73923。完整仓库无法通过协作环境 DNS 克隆，未运行正式固定 pnpm/Vite+、共享配置、中文、文档、Registry 与两项 Host 集成测试；错误复盘全文重新获取并检查相关条目，未完成逐段全文通读。Windows 须实际执行定向验收，不提前声称全部 12 项通过。
+
+新增 `test:gateway:http-rest`（12 项，含两项共享 Host）及一项 Registry 回归；原模板全量断言扩为 17 项模板元数据，不删除既有测试。新专项接入 `test:gateway`、ready 和共享配置检查。Windows 集中增量：`pnpm run build:core && pnpm run test:gateway:http-rest && node --test apps/gateway/test/adapter-registry.cases.mjs && pnpm run typecheck:gateway && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`。测试自动创建并关闭固定 HTTP 模拟服务，不需另开模拟器或 Docker；通过后再经维护者授权合并。无需重复 Sparkplug 专项或此前三协议 Docker 取证。
+
+仅新增固定非生产只读适配器；不支持任意 REST API、现场认证/TLS、动态 JSON 映射、网络发现、通用设备写入、生产可信上行或发布准入，不修改 Core Schema、双框架 UI、数据库或依赖锁文件。后续优先其他工业协议扩展，具体厂商协议、SDK 和阶段编号仍须按需评审，不将建议升级为已确认选型。A9-07 生产可信身份及 Sparkplug 未完成门禁独立保留。

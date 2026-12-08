@@ -1931,3 +1931,11 @@ SparkplugLabFrameGate 顺序 NEW→NODE→DEVICE，错误或匹配死亡进入�
 ## A9-14b2 · 固定 Edge 发布与发行包核验候选
 
 新增固定本机 MQTT 5 Edge 发布端，使用独立固定 Protobuf 金样的 NBIRTH/DBIRTH/DDATA、匹配 NDEATH Will 及两次可信观察屏障；各操作限 3000ms，取消或异常停止发布，正常/Will 模式分别请求 SDK 非强制/强制关闭，必须确认 SDK 及实际 Socket 结束。固定 bdSeq=7 只用于独立清洁实验，未证明跨会话防重放。归档审核仅对固定角色、长度及 SHA-256 的 Buffer 校验，双包符合也不授予启动权限。真实 SDK/Broker、镜像及扩展安全、ACL/Will、Docker 装配未验收，无公开运行入口。
+
+## 2026-12-08 · A9-15 HTTP / REST 固定只读协议候选
+
+FR-003/004/007/009/010、NFR-001/002/003/005/006 的固定本机实验范围新增 `http-rest/local`；沿用共享 `ReadonlyGatewayDriver`、静态 Registry、Host/Runner 和 Core 采集契约。使用 Node 原生 HTTP，不增依赖。固定 `127.0.0.1:18485`、GET `/health` 和 `/v1/telemetry`，不接受地址、方法、路径、请求头、外部凭据或代理配置，不跟随重定向、不接受压缩。每次独立连接，整次操作 1500ms，响应头 8192 字节、正文 4096 字节上限，拒绝非 200、非 JSON、重复 Content-Type、非 UTF-8、截断、额外解析后字段、错误序号/质量/数值；等待请求和 Socket 关闭才交付。固定会话至多三次读，故障永久关闭，不自动重试；并发读拒绝，取消和 close 销毁在途请求。Tag `lab.http-rest.level` 映射 21/GOOD、22/UNCERTAIN、null/BAD；源时间缺失统一 null。版本化实验模板新增 `http-rest-local-v1`，累计 17 个模板、13 种非合成适配器（12 类接入协议或方式及 MQTT 上的 Sparkplug B）。固定响应序号只用于实验同会话，不证明通用 REST 防重放或来源认证。
+
+独立模拟器只监听固定回环端口（仓库代码检索无同号结果，实际占用仍由 bind 拒绝），一次就绪、三次读取，normal/replay 两种固定模式；拒绝 POST、其他路由、凭据、请求体与重复就绪，最多八个连接、每 Socket 一个请求，CLI 唯一确认参数及模式，最长三十秒、信号关闭，不创建 Docker 容器。测试使用真实本机 HTTP，端口冲突不接管原进程；Host 联合测试 HTTP 与 Modbus RTU、Sparkplug B 离线驱动，验证正常 7 批及 HTTP 第二次旧序号拒绝时 5 批、三独立会话、snapshot/delta、Tag、值、质量、关闭和零重试。
+
+仅新增固定非生产只读适配器；不支持任意 REST API、现场认证/TLS、动态 JSON 映射、网络发现、通用设备写入、生产可信上行或发布准入，不修改 Core Schema、双框架 UI、数据库或依赖锁文件。后续优先其他工业协议扩展，具体厂商协议、SDK 和阶段编号仍须按需评审，不将建议升级为已确认选型。A9-07 生产可信身份及 Sparkplug 未完成门禁独立保留。
