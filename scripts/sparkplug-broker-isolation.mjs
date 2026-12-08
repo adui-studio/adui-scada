@@ -3,6 +3,11 @@ import { randomBytes } from "node:crypto";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { isDeepStrictEqual } from "node:util";
+import {
+  SparkplugMountError,
+  sparkplugCredentialMountArgument,
+  verifySparkplugCredentialMount,
+} from "./sparkplug-broker-mount.mjs";
 
 const FAILURE_PREFIX = "Sparkplug 停止态验收失败：";
 const PREFIX = "adui-scada-sparkplug-lab-";
@@ -57,8 +62,9 @@ function labelArgs(plan) {
   return Object.entries(plan.labels).flatMap(([key, value]) => ["--label", key + "=" + value]);
 }
 
-/** 固定停止态 Docker 参数仅供内部 Runner 和回归使用，不提供启动入口。 */
-export function sparkplugStoppedArguments(plan) {
+/** 固定停止态 Docker 参数仅供内部 Runner 和回归使用，不提供启动入口。
+ * @param {string | null} [credentialSource] - 仅独立租约的固定凭据来源。 */
+export function sparkplugStoppedArguments(plan, credentialSource = null) {
   const labels = labelArgs(plan);
   return {
     network: [
@@ -97,6 +103,7 @@ export function sparkplugStoppedArguments(plan) {
       "--no-healthcheck",
       "--log-driver=none",
       ...Object.entries(TMPFS).flatMap(([path, options]) => ["--tmpfs", path + ":" + options]),
+      ...(credentialSource === null ? [] : ["--mount", sparkplugCredentialMountArgument(credentialSource)]),
       plan.imageId,
     ],
   };
@@ -179,7 +186,8 @@ function verifyNetwork(plan, network, networkId, containerId) {
   if (issues.length) fail("独立网络身份或隔离不匹配：" + issues.join("、"));
 }
 
-/** 只验证创建态检查报告；不以空 NetworkID 或挂载声明证明运行态隔离。 */
+/** 只验证创建态检查报告；不以空 NetworkID 或挂载声明证明运行态隔离。
+ * @param {string | null} [credentialSource] - 独立租约来源，默认禁止任何宿主挂载。 */
 export function verifySparkplugStoppedIsolation(
   plan,
   network,
@@ -187,6 +195,7 @@ export function verifySparkplugStoppedIsolation(
   networkId,
   containerId,
   image,
+  credentialSource = null,
 ) {
   verifyNetwork(plan, network, networkId, containerId);
   if (!ownedStoppedContainer(container, plan, containerId, image.platformManifestDigest))
@@ -236,7 +245,6 @@ export function verifySparkplugStoppedIsolation(
       h.DeviceCgroupRules,
       h.VolumesFrom,
       h.Binds,
-      h.Mounts,
       h.ExtraHosts,
       h.Links,
       h.GroupAdd,
@@ -245,6 +253,7 @@ export function verifySparkplugStoppedIsolation(
       h.DnsSearch,
       h.Sysctls,
     ].every(empty) ||
+    (credentialSource === null && !empty(h.Mounts)) ||
     h.PidMode !== "" ||
     h.UTSMode !== "" ||
     h.IpcMode !== "private" ||
@@ -260,19 +269,23 @@ export function verifySparkplugStoppedIsolation(
     ![networkId, ""].includes(attached[plan.networkName]?.NetworkID)
   )
     fail("容器网络配置不匹配");
-  if (
+  if (credentialSource !== null) {
+    verifySparkplugCredentialMount(container, credentialSource, Object.keys(TMPFS));
+  } else if (
     !Array.isArray(container.Mounts) ||
     !container.Mounts.every(
       (mount) => mount.Type === "tmpfs" && Object.hasOwn(TMPFS, mount.Destination),
     )
-  )
+  ) {
     fail("容器存在未知挂载");
+  }
 }
 
-/** 端口注入仅用于测试；真实入口只传已登记的固定镜像和本机 Docker Runner。 */
-export function runSparkplugStoppedCheck(run, image, session = randomBytes(16).toString("hex")) {
+/** 端口注入仅用于测试；真实入口只传已登记的固定镜像和本机 Docker Runner。
+ * @param {string | null} [credentialSource] - 仅独立租约的固定凭据来源。 */
+export function runSparkplugStoppedCheck(run, image, session = randomBytes(16).toString("hex"), credentialSource = null) {
   const plan = createSparkplugStoppedPlan(session, image.imageId);
-  const args = sparkplugStoppedArguments(plan);
+  const args = sparkplugStoppedArguments(plan, credentialSource);
   function checked(command, stage, timeout = 30000) {
     let result;
     try {
@@ -365,12 +378,15 @@ export function runSparkplugStoppedCheck(run, image, session = randomBytes(16).t
       networkId,
       containerId,
       image,
+      credentialSource,
     );
   } catch (error) {
     failures.push(
       error instanceof SparkplugIsolationError
         ? error.message.slice(FAILURE_PREFIX.length)
-        : "Sparkplug 停止态创建未确认完成",
+        : error instanceof SparkplugMountError
+          ? error.message
+          : "Sparkplug 停止态创建未确认完成",
     );
   }
   // 仅回收本次已尝试创建、唯一标签命中且身份重新核实的资源；不强制删除或清理其他实验。
@@ -429,6 +445,7 @@ export function runSparkplugStoppedCheck(run, image, session = randomBytes(16).t
     resourcesReclaimed: true,
     residualResources: false,
     stoppedIsolationVerified: true,
+    ...(credentialSource === null ? {} : { dockerMountVerified: true }),
     runtimeIsolationVerified: false,
     secretFilesCreated: false,
     licenseReviewComplete: false,
@@ -439,7 +456,8 @@ export function runSparkplugStoppedCheck(run, image, session = randomBytes(16).t
   });
 }
 
-async function fixedImage(run) {
+/** 复用已验收固定镜像身份，供无挂载及只读凭据停止态入口使用。 */
+export async function inspectFixedSparkplugImage(run) {
   const { SPARKPLUG_CANDIDATE_ID } = await import("./sparkplug-broker-content.mjs");
   const { SPARKPLUG_BUILD_BASE, verifySparkplugBuildImage } =
     await import("./sparkplug-broker-build-identity.mjs");
@@ -486,7 +504,7 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
       fail("需要唯一固定停止态确认参数");
     const { createLocalDockerRunner } = await import("./docker-opcua-lab.mjs");
     const { run } = createLocalDockerRunner();
-    const report = runSparkplugStoppedCheck(run, await fixedImage(run));
+    const report = runSparkplugStoppedCheck(run, await inspectFixedSparkplugImage(run));
     process.stdout.write(JSON.stringify(report) + "\n");
   } catch (error) {
     const message =

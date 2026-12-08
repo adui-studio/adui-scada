@@ -9,6 +9,8 @@ import {
   verifySparkplugStoppedIsolation,
 } from "./sparkplug-broker-isolation.mjs";
 
+import { SPARKPLUG_CREDENTIAL_TARGET } from "./sparkplug-broker-mount.mjs";
+
 const SESSION = "a".repeat(32);
 const NETWORK = "b".repeat(64);
 const CONTAINER = "c".repeat(64);
@@ -95,8 +97,9 @@ function model() {
   };
 }
 
-/** @param {{residual?: boolean, failedNetwork?: boolean, failedContainer?: boolean, failedRemove?: boolean, invalidList?: boolean}} options - 可控命令故障。 */
-function fixture(options = {}) {
+/** @param {{residual?: boolean, failedNetwork?: boolean, failedContainer?: boolean, failedRemove?: boolean, invalidList?: boolean}} options - 可控命令故障。
+ * @param {string | null} [credentialSource] - 独立凭据挂载来源。 */
+function fixture(options = {}, credentialSource = null) {
   const values = model();
   const calls = [];
   let network = false;
@@ -123,7 +126,7 @@ function fixture(options = {}) {
       return options.failedNetwork ? { status: 1, stdout: "不应输出的第三方诊断" } : ok(NETWORK);
     }
     if (kind === "container" && action === "create") {
-      assert.deepEqual(args, sparkplugStoppedArguments(PLAN).container);
+      assert.deepEqual(args, sparkplugStoppedArguments(PLAN, credentialSource).container);
       container = true;
       return options.failedContainer
         ? { status: 1, stdout: "不应输出的第三方诊断" }
@@ -412,4 +415,65 @@ void test("Sparkplug 网络隔离字段漂移逐项诊断且禁止创建容器",
     assert.ok(!f.calls.some((args) => args[0] === "container" && args[1] === "create"));
     assert.deepEqual(f.remaining(), { network: false, container: false });
   }
+});
+
+const MOUNT_SOURCE = "C:/Temp/adui-scada-sparkplug-secret-aB123z/credentials.xml";
+
+function mountFixture() {
+  const f = fixture({}, MOUNT_SOURCE);
+  const container = f.values.container;
+  Object.assign(container.HostConfig, {
+    Mounts: [{
+      Type: "bind",
+      Source: MOUNT_SOURCE,
+      Target: SPARKPLUG_CREDENTIAL_TARGET,
+      ReadOnly: true,
+      BindOptions: { Propagation: "rprivate", CreateMountpoint: false },
+    }],
+  });
+  Object.assign(container, {
+    Mounts: [{
+      Type: "bind",
+      Source: MOUNT_SOURCE,
+      Destination: SPARKPLUG_CREDENTIAL_TARGET,
+      RW: false,
+      Propagation: "rprivate",
+    }],
+  });
+  return f;
+}
+
+void test("Sparkplug 独立凭据挂载模式仍使用完整停止态核验与精确回收", () => {
+  const f = mountFixture();
+  const report = runSparkplugStoppedCheck(f.run, IMAGE, SESSION, MOUNT_SOURCE);
+  assert.equal(report.dockerMountVerified, true);
+  assert.equal(report.stoppedIsolationVerified, true);
+  assert.equal(report.brokerStarted, false);
+  assert.deepEqual(f.remaining(), { network: false, container: false });
+  const command = f.calls.find((args) => args[0] === "container" && args[1] === "create");
+  assert.ok(command?.includes("--entrypoint=/bin/false"));
+  assert.equal(command?.filter((arg) => arg === "--mount").length, 1);
+  assert.ok(command?.some((arg) => arg.includes("dst=" + SPARKPLUG_CREDENTIAL_TARGET)));
+  assert.ok(!command?.some((arg) => arg.includes("scada_sparkplug_gateway_password") || arg.includes("scada_sparkplug_edge_password")));
+});
+
+void test("Sparkplug 挂载漂移拒绝成功且停止态回收规则不变", () => {
+  const f = mountFixture();
+  Object.assign(f.values.container.Mounts[0], { RW: true });
+  assert.throws(
+    () => runSparkplugStoppedCheck(f.run, IMAGE, SESSION, MOUNT_SOURCE),
+    /Mounts 存在额外或不匹配的挂载/u,
+  );
+  assert.deepEqual(f.remaining(), { network: false, container: false });
+});
+
+void test("Sparkplug 默认无挂载模式仍拒绝独立凭据绑定", () => {
+  const f = mountFixture();
+  assert.throws(
+    () => verifySparkplugStoppedIsolation(PLAN, f.values.network, f.values.container, NETWORK, CONTAINER, IMAGE),
+    /额外权限、端口或宿主挂载/u,
+  );
+  const other = fixture();
+  assert.throws(() => runSparkplugStoppedCheck(other.run, IMAGE, SESSION, "/etc/passwd"), /凭据来源路径无效/u);
+  assert.equal(other.calls.length, 0);
 });

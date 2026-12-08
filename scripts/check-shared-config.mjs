@@ -339,6 +339,29 @@ assert.ok(
   "Sparkplug 凭据必须复用固定权限与哈希契约",
 );
 assert.equal(
+  scripts["test:sparkplug:broker:mount"],
+  "node --test scripts/sparkplug-broker-mount.cases.mjs",
+  "Sparkplug 只读凭据挂载测试入口不正确",
+);
+assert.equal(
+  scripts["sparkplug:broker:mount"],
+  "node scripts/sparkplug-broker-mount.mjs",
+  "Sparkplug 真实只读凭据挂载入口不正确",
+);
+assert.ok(
+  scripts.ready?.includes("pnpm run test:sparkplug:broker:mount &&"),
+  "完整质量链必须包含 Sparkplug 只读凭据挂载测试",
+);
+assert.ok(
+  !scripts.ready?.includes("pnpm run sparkplug:broker:mount"),
+  "真实停止态凭据挂载不得进入默认质量链",
+);
+assert.ok(
+  text("scripts/sparkplug-broker-mount.mjs").includes("createSparkplugSecretLease") &&
+    text("scripts/sparkplug-broker-mount.mjs").includes("runSparkplugStoppedCheck"),
+  "Sparkplug 挂载必须复用固定凭据租约与停止态验收",
+);
+assert.equal(
   scripts["test:mqtt:image"],
   "node --test scripts/docker-mqtt-image-review.cases.mjs",
   "MQTT 镜像审核测试入口不正确",
