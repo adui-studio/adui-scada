@@ -6914,3 +6914,7 @@ Windows 集中增量：`pnpm run test:sparkplug:broker:build && pnpm run config:
 `pnpm run test:sparkplug:broker:build && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`
 
 预期 22/22、零警告错误、112 份文档；不升级固定工具链。随后执行原独立构建命令 `pnpm run sparkplug:broker:build --confirm-build-sparkplug-lab`，保存完整成功 JSON 或固定脱敏原因及退出码。containerd 合法缺省配置摘要时 imageConfigDigest=null，imageId 必须与 imageTargetDigest 及本地 Descriptor 一致；传统模式仍须配置摘要。无需重复下载或扫描，失败不得宣告构建成功或启动 Broker。
+
+## 2026-12-08 · Sparkplug 已成功候选镜像的质量收尾
+
+真实候选镜像构建已在 ae1d8507 实测退出码 0（TARGET_DESCRIPTOR=sha256:43e47ec92787b437e9695763ef86e901bf8ff50816a5c7e541206ceb49d6fa7f）。E-237 只修改测试类型收窄并补文档，协作 22/22；Windows 集中复验 `pnpm run test:sparkplug:broker:build && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`，必须读日志确认两条警告消除。无需重建、下载、扫描、升级或启动；下一批复用已验收候选的固定身份并单独取证实际镜像内容。

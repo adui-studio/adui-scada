@@ -194,6 +194,7 @@ void test("Sparkplug 构建元数据缺失与显式非法字段分开诊断且�
     ],
     [{ ...report, "containerimage.config.digest": sha("c") }, "配置摘要注解无效或不匹配"],
   ]) {
+    assert.ok(typeof reason === "string");
     assert.throws(() => readSparkplugBuildIdentity(baseContainerd, value), {
       message: `Sparkplug 构建报告镜像标识或描述符无效：${reason}`,
     });

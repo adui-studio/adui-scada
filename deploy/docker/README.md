@@ -140,3 +140,7 @@ Sparkplug 候选构建需要兼容 Docker 传统镜像存储与 containerd 镜�
 ## 2026-12-08 · Sparkplug Buildx 元数据缺省兼容
 
 构建报告按已核验基础存储模式处理配置摘要：传统存储必需；containerd 模式可因 Buildx prefer-image-digest 或索引导出合法缺省，报告 imageConfigDigest=null，仍须核对同次目标摘要、描述符及实际本地 ID/Descriptor。若审核失败，仅输出固定脱敏字段原因并退出 1；不将成功的 Docker 构建命令等同完整候选验收，不关闭 provenance、不创建或启动 Broker 容器。实际构建仍使用原显式确认入口。
+
+## 2026-12-08 · Sparkplug 候选真实构建证据
+
+维护者 ae1d8507 实际构建成功，退出码 0，候选镜像 ID 为 sha256:43e47ec92787b437e9695763ef86e901bf8ff50816a5c7e541206ceb49d6fa7f；containerd 目标摘要与本地 ID 一致、配置摘要缺省、5 个基础层与 2 个新增层、15 项载荷、上下文回收成功。保留现有镜像，后续独立核对实际文件内容与运行边界；本轮测试类型警告修复不改变构建命令，不需要重建。构建不是 Broker 启动或生产准入，默认禁止启动策略不变。

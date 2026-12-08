@@ -129,3 +129,7 @@ Windows 集中增量：`pnpm run test:sparkplug:broker:build && pnpm run config:
 前节三字段说明并非两种存储后端的统一必填约束。固定 [Buildx 响应处理](https://github.com/docker/buildx/blob/c50d72e5c7474323ce579173263956fafa6921de/build/build.go) 在 prefer-image-digest 模式有意删除配置摘要；[BuildKit writer](https://github.com/moby/buildkit/blob/697c758a3f8fa670fa4c6e12902ac3d8af08fafe/exporter/containerimage/writer.go) 的 OCI index 分支也不附加单一配置摘要。因此传统存储仍以配置摘要作为本地 ID 并要求其存在；containerd 以同次目标摘要作为本地 ID，配置摘要字段可以真正缺省，报告为 null，不拿索引、清单摘要或注解冒充配置摘要。两者均要求目标摘要和合法描述符，containerd 本地 Descriptor 摘要、媒体类型与长度必须精确匹配；显式非法摘要、注解和冲突拒绝。保留 Linux AMD64、基础 DiffID、候选独立追加层和禁止启动配置审核，不关闭 provenance，不改变原构建或启动边界。
 
 Windows 原 17 项通过但实际 metadata 审核失败，未获得实际字段原文；修复后协作 22 项通过，正式工具链与真实身份取证仍待复验。ADR 仍 Proposed，SP-B01～08 不关闭。
+
+## 2026-12-08 · 真实候选身份取证
+
+维护者实际成功候选报告：TARGET_DESCRIPTOR、imageId=imageTargetDigest=sha256:43e47ec92787b437e9695763ef86e901bf8ff50816a5c7e541206ceb49d6fa7f、imageConfigDigest=null、baseLayers=5、addedLayers=2、inventory 15 项、contextReclaimed=true、archiveContentsExtracted=true，退出码 0。E-235/E-236 构建阻塞解除；E-237 仅测试类型警告待正式复验。构建报告的载荷投影详见 [验收](../VALIDATION.md)，尚未独立回读镜像文件内容，不证明 XSD、许可或扩展兼容；下一阶段固定该实际候选身份再取证，不重复构建、不关闭 provenance 或生产安全边界。ADR 保持 Proposed，SP-B01～08 未关闭，四项安全/兼容/启动标志仍 false。

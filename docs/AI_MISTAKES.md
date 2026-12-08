@@ -2199,3 +2199,12 @@
 - **最小修复**：沿用固定基础镜像身份选择存储模式。传统存储仍要求有效配置摘要；containerd 仅允许该字段真正缺省，必须保留同次目标摘要、合法 manifest/index 描述符及本地 ID/Descriptor 摘要、媒体类型、大小的精确绑定。缺省配置摘要报告为 null，不以目标摘要或注解冒充；显式 null、undefined、非法摘要、非法注解及冲突仍拒绝。目标身份、层前缀、用户/目录/标签、默认入口/命令、卷/端口分别输出固定中文诊断；不回显原始外部 metadata。不关闭 provenance，不改固定 JRE、Docker 命令、白名单、清理或准入条件。
 - **验证**：按维护者 02ff2a91 恢复八份 MJS 与 .dockerignore，九份 Git Blob 逐一匹配；基线 Node 22.16.0 17/17。加入五项针对缺省 manifest/index、传统拒绝、字段诊断、同次临时构建及审核失败清理的回归，旧实现实际 17/22（五项新增失败），修复后实际 22/22、零失败/取消/跳过（240.443079ms）；八份 MJS 语法检查通过。实测三份修改 Blob：identity af7582ef0ddfd048306ff9eeed3ab93ca06f855b、identity cases e7625fea3a9c09c91d0a6bf3daf0e4c8b00573fe、build cases 0b4265d8c15b7768c04deaf8390e5b5bba624ca2。Docker 调用仍为替身。
 - **防复发与边界**：审查第三方 exporter 响应生成和转换源码，按真实后端区分必需、合法缺省与非法显式值，回归必须覆盖这些分支及同次资源清理，不将文档示例当成完整 schema。协作环境没有 Docker、固定 pnpm/Vite+，最新 Windows 22 项与实际镜像审核待复验。错误复盘全文已重新获取并按相关契约与诊断条目检索审查，未完成逐段全文通读。不重复扫描已登记 JRE 260 项发现，不启动 Broker，不关闭 SP-B01～08 或生产门禁。
+
+> **2026-12-08 · E-236 Windows 真实构建复验关闭**：维护者 e10e06ed 专项 22/22、共享配置、中文 639、Markdown 112 与 Git 差异通过；Vite+ 791/604 零错误但仍有两条类型感知警告。纯格式提交 ae1d8507 后实际构建返回 SPARKPLUG_BROKER_CANDIDATE_BUILT、退出码 0、TARGET_DESCRIPTOR、imageConfigDigest=null、imageId=imageTargetDigest=sha256:43e47ec92787b437e9695763ef86e901bf8ff50816a5c7e541206ceb49d6fa7f、五个基础层与两个新增层、15 项载荷、contextReclaimed=true，四个安全/兼容/启动标志仍 false。E-235、E-236 真实构建阻塞解除，零警告问题见 E-237；完整镜像安全及运行准入不关闭。
+
+### E-237 · Sparkplug 异构测试元组 reason 联合类型插值触发两条警告（PR #284，E-220 同类复发）
+
+- **现象**：Windows 22/22（312.2035ms），Vite+ 两轮均报告身份测试第 198 行 typescript(no-base-to-string) 和 typescript(restrict-template-expressions)；604 个受检文件零错误。维护者格式提交 ae1d8507 仅调整身份测试排版，真实镜像构建已通过。
+- **根因与修正**：十项非法字段用例的异构数组未声明固定元组类型，reason 推断为字符串、对象或 null 等联合类型；在原插值断言前加一行 assert.ok(typeof reason === "string")，明确收窄并实际验证原因字段。保留全部夹具、精确中文断言及安全业务代码，不调用 String(object)，不关闭 Lint。
+- **实测**：从当前远端八份 MJS 与 .dockerignore 的九个一致 Blob 复验；Node 22.16.0 修复前后均 22/22，修复后 240.274133ms，零失败/取消/跳过，八份 MJS node --check 通过。TypeScript 5.8.3 编译器 API 加载本地 Node 类型后实际核验同一模板插值：原联合类型，修复后 string；非仓库正式 Vite+ 或全仓类型验收。候选测试 Blob 6fc154e5cbc5e9ad1ba532a91bff0ee91e562373。
+- **防复发与边界**：E-176/E-220 已有同类复盘；异构测试数据优先使用具名字段或明确元组类型，字符串插值前保持实际类型证据。此次复盘全文重新获取并检索审查相关条目，未完成逐段全文通读。固定 Vite+ 未安装，等待正式零警告，不因退出码 0 而忽略警告。仅测试类型修正及文档补证，不重复成功的真实构建，不升级依赖、不重扫已登记风险、不启动 Broker；PR #284 暂不合并。

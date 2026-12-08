@@ -7072,3 +7072,33 @@ E-236 依据固定 [Buildx 导出选项](https://github.com/docker/buildx/blob/c
 协作 Node.js 22.16.0 在九份基线 Git Blob 一致条件下实际运行：基线 17/17；加入五项回归后的旧实现 17/22；修复后 22/22（240.443079ms），零失败、取消、跳过，八份 MJS node --check 通过。三份实测修改 Blob 为 af7582ef0ddfd048306ff9eeed3ab93ca06f855b、e7625fea3a9c09c91d0a6bf3daf0e4c8b00573fe、0b4265d8c15b7768c04deaf8390e5b5bba624ca2。Docker 调用为替身，正式工具链和真实 Docker 待复验。
 
 Windows 仅执行最新增量 22 项、配置/中文/Vite+/文档/Git 检查，成功后复用现有 ZIP 执行原真实候选构建命令，保留完整 JSON 或固定脱敏错误及退出码。无须升级工具链、安装依赖、下载 ZIP、重复扫描或运行 Broker；未通过不合并。即使成功，imageSecurityVerified=false、extensionCompatibilityVerified=false、startupAdmitted=false、brokerStarted=false。
+
+## 2026-12-08 · A9-14b2 真实候选镜像身份验收与零警告收尾
+
+维护者 Windows 从 02ff2a91 快进至 e10e06ed，专项实际 22/22（312.2035ms），零失败、取消、跳过；共享配置 11 个 TSConfig 消费端、中文文案 639 个文件、Markdown 112 份与 Git 差异检查通过。Vite+ 791 个格式文件、604 个受检文件零错误，但两轮均有 typescript(no-base-to-string) 与 typescript(restrict-template-expressions) 警告，不宣告零警告门禁通过。纯格式提交 ae1d8507733f7cace41369b3965c88daf025034b 已核对，仅身份测试文件排版，未修改构建入口或身份业务模块。
+
+维护者在该格式提交实际执行原候选构建命令，返回 SPARKPLUG_BROKER_CANDIDATE_BUILT，退出码 0。imageIdKind=TARGET_DESCRIPTOR，imageId=imageTargetDigest=sha256:43e47ec92787b437e9695763ef86e901bf8ff50816a5c7e541206ceb49d6fa7f，imageConfigDigest=null，baseImageId=baseManifestDigest=sha256:540a2213eec76caba2ed5ec727034267a0537c98e94d0d469003f5db909fee72，baseConfigDigest=sha256:c0354c31371187cc74d3db319eb0d02e4fe5e748a5a680baab9897e1b9e47762，baseLayers=5、addedLayers=2。原两份 ZIP 长度和 SHA-256 再次匹配，contextReclaimed=true、archiveContentsExtracted=true。E-235、E-236 真实构建阻塞解除；imageSecurityVerified=false、extensionCompatibilityVerified=false、startupAdmitted=false、brokerStarted=false，未关闭 SP-B01～08。
+
+以下为维护者实际成功报告的构建输入 inventory 投影（字节数、SHA-256、相对载荷路径，共 15 个文件、116284248 字节）；这是构建时已装配的载荷取证，尚未从镜像文件系统独立回读，不视为镜像内实际文件已独立核验。保留确切候选 ID，后续按同一身份核验，禁止自动选取其他镜像或默认标签。
+
+```text
+105557925 459dddbac7cc60c3ce1cb56b6290b63df2074afa5629882fa1b59d5cab5a8b11 bin/hivemq.jar
+25258 b137b7b1eacee41dc06019a9fee849692761aded0b6e30307fb16877e6083b93 conf/config.xsd
+3542 084b897a7bee65310d33ca26c39de69728d89e7d6959c744a3ee05efa6d867d6 conf/logback.xml
+133931 5adf6aa9fd579755abfbcbc83d74ac46172d7ec64d8ffd3c54b884000b18658e sbom/bom.json
+116733 89492d37e128aea13048c7275838649aaa4d5c0a7f1b5f62dd8f0152e9676632 sbom/bom.xml
+145 8fc7cbd777d12005219b6e15a166dc16cdda49cd73d28b116768210bcdcd42a0 third-party-licenses/LEGAL
+144 18824227ae9655fbd04e3dc3bc8ccea5c15ba2b48266761f99054a660f52d0ad third-party-licenses/NOTICE
+10928 8ea5b1ad2bd89c92c42a440b2b8830d163efd6eeb3ee56ed95f275b14be37cf6 third-party-licenses/licenses
+15206 db44c3027332964bfc849e080f08533c3147330e612f6a3b476342200bfd8190 third-party-licenses/licenses.html
+760 5f2fd70ac31ac79148ba2d63e0e33f7df4941a1987100ae0448d0a4652ed1790 README.txt
+315 2264f5e474d54957712665ec3944b61fe744d68835ae70ef39886f7877a7b25f extensions/hivemq-file-rbac-extension/hivemq-extension.xml
+10405873 28cf231cbd114de5ca11640278c1082a9fe27a08c673210d478ed687de59f6b2 extensions/hivemq-file-rbac-extension/hivemq-file-rbac-extension-4.6.20.jar
+11357 c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4 extensions/hivemq-file-rbac-extension/LICENSE
+1845 2e8dea785e4872b93b69a1a50fce8bb63d207dc3a9a5a6aac04f65676fb82c11 conf/config.xml
+286 901db368ab0b3a88ce256914ac956c3f0cfca101551698762e07a14066f1a5ac extensions/hivemq-file-rbac-extension/conf/config.xml
+```
+
+E-237（E-220 同类复发）：测试异构数组解构导致 reason 联合类型，新增一行 assert.ok(typeof reason === "string")，保留十项非法字段夹具及原精确断言。协作环境恢复与 ae1d8507 一致的八份 MJS 与 .dockerignore，九份 Blob 全部匹配。Node.js 22.16.0 修复前 22/22（260.071796ms），修复后 22/22（240.274133ms），八份 MJS 语法检查通过；TypeScript 5.8.3 编译器 API 配本地 Node 类型实际核对原插值联合类型，修复后为 string。测试修复 Blob 6fc154e5cbc5e9ad1ba532a91bff0ee91e562373。未运行固定 Vite+，正式零警告待复验；不宣告全仓类型检查通过。
+
+Windows 收尾仅运行当前专项、配置、中文、Vite+、文档及差异检查。构建与安全业务代码未改变，无需重建已成功候选镜像、重下载 ZIP、重复扫描或升级工具链。零警告验收后按维护者合并授权完成 PR #284；下一批独立核验实际候选内容、XSD、许可与运行隔离，不自动启动 Broker。
