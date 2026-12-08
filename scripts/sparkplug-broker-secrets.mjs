@@ -208,7 +208,10 @@ export function createGuardedSparkplugSecretLease(guard) {
         }
         if (!timingSafeEqual(actual, expected)) fail("秘密文件回读不匹配");
         assertFile(file, expected.length);
-        verified.set(file.path, { size: expected.length, digest: createHash("sha256").update(expected).digest("hex") });
+        verified.set(file.path, {
+          size: expected.length,
+          digest: createHash("sha256").update(expected).digest("hex"),
+        });
       } finally {
         expected.fill(0);
         actual.fill(0);

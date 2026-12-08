@@ -45,7 +45,13 @@ function sourceMatches(actual, source) {
 /** 固定单文件绑定，不自动创建源路径，不发布明文角色口令。 */
 export function sparkplugCredentialMountArgument(value) {
   const source = sparkplugCredentialSource(value);
-  return "type=bind,src=" + source + ",dst=" + SPARKPLUG_CREDENTIAL_TARGET + ",readonly,bind-propagation=rprivate";
+  return (
+    "type=bind,src=" +
+    source +
+    ",dst=" +
+    SPARKPLUG_CREDENTIAL_TARGET +
+    ",readonly,bind-propagation=rprivate"
+  );
 }
 
 /** 独立核对 Docker 创建请求与实际挂载记录；不声称已在容器内读取。 */
@@ -55,11 +61,16 @@ export function verifySparkplugCredentialMount(container, value, tmpfsTargets) {
   if (!Array.isArray(requested) || requested.length !== 1) fail("HostConfig.Mounts 数量无效");
   const entry = requested[0];
   if (
-    entry?.Type !== "bind" || entry.Target !== SPARKPLUG_CREDENTIAL_TARGET ||
-    entry.ReadOnly !== true || !sourceMatches(entry.Source, source) ||
+    entry?.Type !== "bind" ||
+    entry.Target !== SPARKPLUG_CREDENTIAL_TARGET ||
+    entry.ReadOnly !== true ||
+    !sourceMatches(entry.Source, source) ||
     entry.BindOptions?.Propagation !== "rprivate" ||
-    (entry.BindOptions.CreateMountpoint !== undefined && entry.BindOptions.CreateMountpoint !== false) ||
-    entry.VolumeOptions != null || entry.TmpfsOptions != null || entry.ImageOptions != null
+    (entry.BindOptions.CreateMountpoint !== undefined &&
+      entry.BindOptions.CreateMountpoint !== false) ||
+    entry.VolumeOptions != null ||
+    entry.TmpfsOptions != null ||
+    entry.ImageOptions != null
   )
     fail("HostConfig.Mounts 凭据绑定不匹配");
   const mounts = container?.Mounts;
@@ -72,8 +83,11 @@ export function verifySparkplugCredentialMount(container, value, tmpfsTargets) {
     seen.add(mount.Destination);
     if (mount.Type === "tmpfs" && tmpfsTargets.includes(mount.Destination)) continue;
     if (
-      mount.Type !== "bind" || mount.Destination !== SPARKPLUG_CREDENTIAL_TARGET ||
-      mount.RW !== false || mount.Propagation !== "rprivate" || !sourceMatches(mount.Source, source)
+      mount.Type !== "bind" ||
+      mount.Destination !== SPARKPLUG_CREDENTIAL_TARGET ||
+      mount.RW !== false ||
+      mount.Propagation !== "rprivate" ||
+      !sourceMatches(mount.Source, source)
     )
       fail("Mounts 存在额外或不匹配的挂载");
     credentials += 1;
@@ -93,10 +107,14 @@ export function runSparkplugMountSession(createLease, checkStopped) {
     report = checkStopped(source);
     if (
       report?.status !== "SPARKPLUG_BROKER_STOPPED_ISOLATION_VERIFIED" ||
-      report.dockerMountVerified !== true || report.stoppedIsolationVerified !== true ||
-      report.resourcesReclaimed !== true || report.residualResources !== false ||
-      report.containersCreated !== 1 || report.networksCreated !== 1 ||
-      report.brokerStarted !== false || report.startupAdmitted !== false
+      report.dockerMountVerified !== true ||
+      report.stoppedIsolationVerified !== true ||
+      report.resourcesReclaimed !== true ||
+      report.residualResources !== false ||
+      report.containersCreated !== 1 ||
+      report.networksCreated !== 1 ||
+      report.brokerStarted !== false ||
+      report.startupAdmitted !== false
     )
       fail("停止态挂载及回收证据不完整");
     lease.assertCurrent();
@@ -152,9 +170,10 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
       throw error;
     }
   } catch (error) {
-    const message = error instanceof SparkplugMountError
-      ? error.message
-      : "Sparkplug 只读凭据挂载验收未完成，外部异常已脱敏";
+    const message =
+      error instanceof SparkplugMountError
+        ? error.message
+        : "Sparkplug 只读凭据挂载验收未完成，外部异常已脱敏";
     process.stderr.write(message + "\n");
     process.exitCode = 1;
   }

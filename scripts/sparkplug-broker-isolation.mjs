@@ -103,7 +103,9 @@ export function sparkplugStoppedArguments(plan, credentialSource = null) {
       "--no-healthcheck",
       "--log-driver=none",
       ...Object.entries(TMPFS).flatMap(([path, options]) => ["--tmpfs", path + ":" + options]),
-      ...(credentialSource === null ? [] : ["--mount", sparkplugCredentialMountArgument(credentialSource)]),
+      ...(credentialSource === null
+        ? []
+        : ["--mount", sparkplugCredentialMountArgument(credentialSource)]),
       plan.imageId,
     ],
   };
@@ -283,7 +285,12 @@ export function verifySparkplugStoppedIsolation(
 
 /** 端口注入仅用于测试；真实入口只传已登记的固定镜像和本机 Docker Runner。
  * @param {string | null} [credentialSource] - 仅独立租约的固定凭据来源。 */
-export function runSparkplugStoppedCheck(run, image, session = randomBytes(16).toString("hex"), credentialSource = null) {
+export function runSparkplugStoppedCheck(
+  run,
+  image,
+  session = randomBytes(16).toString("hex"),
+  credentialSource = null,
+) {
   const plan = createSparkplugStoppedPlan(session, image.imageId);
   const args = sparkplugStoppedArguments(plan, credentialSource);
   function checked(command, stage, timeout = 30000) {

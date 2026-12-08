@@ -423,22 +423,26 @@ function mountFixture() {
   const f = fixture({}, MOUNT_SOURCE);
   const container = f.values.container;
   Object.assign(container.HostConfig, {
-    Mounts: [{
-      Type: "bind",
-      Source: MOUNT_SOURCE,
-      Target: SPARKPLUG_CREDENTIAL_TARGET,
-      ReadOnly: true,
-      BindOptions: { Propagation: "rprivate", CreateMountpoint: false },
-    }],
+    Mounts: [
+      {
+        Type: "bind",
+        Source: MOUNT_SOURCE,
+        Target: SPARKPLUG_CREDENTIAL_TARGET,
+        ReadOnly: true,
+        BindOptions: { Propagation: "rprivate", CreateMountpoint: false },
+      },
+    ],
   });
   Object.assign(container, {
-    Mounts: [{
-      Type: "bind",
-      Source: MOUNT_SOURCE,
-      Destination: SPARKPLUG_CREDENTIAL_TARGET,
-      RW: false,
-      Propagation: "rprivate",
-    }],
+    Mounts: [
+      {
+        Type: "bind",
+        Source: MOUNT_SOURCE,
+        Destination: SPARKPLUG_CREDENTIAL_TARGET,
+        RW: false,
+        Propagation: "rprivate",
+      },
+    ],
   });
   return f;
 }
@@ -454,7 +458,13 @@ void test("Sparkplug 独立凭据挂载模式仍使用完整停止态核验与�
   assert.ok(command?.includes("--entrypoint=/bin/false"));
   assert.equal(command?.filter((arg) => arg === "--mount").length, 1);
   assert.ok(command?.some((arg) => arg.includes("dst=" + SPARKPLUG_CREDENTIAL_TARGET)));
-  assert.ok(!command?.some((arg) => arg.includes("scada_sparkplug_gateway_password") || arg.includes("scada_sparkplug_edge_password")));
+  assert.ok(
+    !command?.some(
+      (arg) =>
+        arg.includes("scada_sparkplug_gateway_password") ||
+        arg.includes("scada_sparkplug_edge_password"),
+    ),
+  );
 });
 
 void test("Sparkplug 挂载漂移拒绝成功且停止态回收规则不变", () => {
@@ -470,10 +480,21 @@ void test("Sparkplug 挂载漂移拒绝成功且停止态回收规则不变", ()
 void test("Sparkplug 默认无挂载模式仍拒绝独立凭据绑定", () => {
   const f = mountFixture();
   assert.throws(
-    () => verifySparkplugStoppedIsolation(PLAN, f.values.network, f.values.container, NETWORK, CONTAINER, IMAGE),
+    () =>
+      verifySparkplugStoppedIsolation(
+        PLAN,
+        f.values.network,
+        f.values.container,
+        NETWORK,
+        CONTAINER,
+        IMAGE,
+      ),
     /额外权限、端口或宿主挂载/u,
   );
   const other = fixture();
-  assert.throws(() => runSparkplugStoppedCheck(other.run, IMAGE, SESSION, "/etc/passwd"), /凭据来源路径无效/u);
+  assert.throws(
+    () => runSparkplugStoppedCheck(other.run, IMAGE, SESSION, "/etc/passwd"),
+    /凭据来源路径无效/u,
+  );
   assert.equal(other.calls.length, 0);
 });
