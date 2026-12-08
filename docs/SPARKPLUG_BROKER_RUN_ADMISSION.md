@@ -124,16 +124,16 @@ PR #294 已按维护者授权 Squash 合入 main `473ba7d04ed0f62ba95fd623efc93e
 
 解析原文逐组件及公告编号，与扫描器总计一致：37 项（36 CVE 编号、1 GHSA 编号，37 个不同的报告公告编号），7 个受影响组件。此处为扫描报告统计，不宣称已完成跨公告别名去重或逐项运行可达性证明。基础 JRE 历史 260 项（0C/4H/213M/43L）继续独立登记，不重复扫描，不与 Maven 37 项直接相加当作当前完整镜像唯一漏洞数量。
 
-| 组件 | 实际版本 | 严重 | 高危 | 中危 | 低危 | 原报告最高修复版本 |
-| --- | --- | ---: | ---: | ---: | ---: | --- |
-| io.netty:netty-handler | 4.1.134.Final | 1 | 3 | 1 | 0 | 4.1.137.Final |
-| com.fasterxml.jackson.core:jackson-databind | 2.21.3 | 0 | 5 | 11 | 0 | 2.21.7 |
-| io.netty:netty-codec-http | 4.1.134.Final | 0 | 3 | 6 | 0 | 4.1.137.Final |
-| com.fasterxml.jackson.core:jackson-core | 2.21.3 | 0 | 3 | 0 | 0 | 2.21.7 |
-| io.netty:netty-codec | 4.1.134.Final | 0 | 1 | 0 | 0 | 4.1.136.Final |
-| com.google.guava:guava | 33.6.0-jre | 0 | 1 | 0 | 0 | 33.7.2 |
-| ch.qos.logback:logback-core | 1.5.32 | 0 | 0 | 0 | 2 | 1.5.35 |
-| 合计 | | 1 | 16 | 18 | 2 | |
+| 组件                                        | 实际版本      | 严重 | 高危 | 中危 | 低危 | 原报告最高修复版本 |
+| ------------------------------------------- | ------------- | ---: | ---: | ---: | ---: | ------------------ |
+| io.netty:netty-handler                      | 4.1.134.Final |    1 |    3 |    1 |    0 | 4.1.137.Final      |
+| com.fasterxml.jackson.core:jackson-databind | 2.21.3        |    0 |    5 |   11 |    0 | 2.21.7             |
+| io.netty:netty-codec-http                   | 4.1.134.Final |    0 |    3 |    6 |    0 | 4.1.137.Final      |
+| com.fasterxml.jackson.core:jackson-core     | 2.21.3        |    0 |    3 |    0 |    0 | 2.21.7             |
+| io.netty:netty-codec                        | 4.1.134.Final |    0 |    1 |    0 |    0 | 4.1.136.Final      |
+| com.google.guava:guava                      | 33.6.0-jre    |    0 |    1 |    0 |    0 | 33.7.2             |
+| ch.qos.logback:logback-core                 | 1.5.32        |    0 |    0 |    0 |    2 | 1.5.35             |
+| 合计                                        |               |    1 |   16 |   18 |    2 |                    |
 
 报告编号保留如下，便于风险处置追踪，不复刻扫描器原始输出：
 
