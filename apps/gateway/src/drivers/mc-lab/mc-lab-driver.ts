@@ -133,7 +133,12 @@ export function createMcLabGatewayDriver(profile: unknown): ReadonlyGatewayDrive
         }
         serial += 1;
         return Object.freeze([
-          Object.freeze({ tagId: MC_LAB_TAG_ID, value, quality: "GOOD" as const, sourceTimestamp: null }),
+          Object.freeze({
+            tagId: MC_LAB_TAG_ID,
+            value,
+            quality: "GOOD" as const,
+            sourceTimestamp: null,
+          }),
         ]);
       } catch (error) {
         await close();

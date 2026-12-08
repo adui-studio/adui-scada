@@ -67,8 +67,9 @@ export async function startMcLabSimulator(mode) {
     snapshot: () => Object.freeze({ accepted, reads, rejected, activeConnections: sockets.size }),
     close() {
       if (!closing) {
-        const connections = Array.from(sockets, (socket) =>
-          new Promise((resolve) => socket.once("close", () => resolve(undefined))),
+        const connections = Array.from(
+          sockets,
+          (socket) => new Promise((resolve) => socket.once("close", () => resolve(undefined))),
         );
         const listener = new Promise((resolve, reject) => {
           server.close((error) => {
