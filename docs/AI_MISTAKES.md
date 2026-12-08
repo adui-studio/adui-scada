@@ -2229,3 +2229,22 @@
 - **边界**：PR #288 保持 Draft、Assignee adui-dev，E-239 待真实复验。新代码可定位不匹配的固定字段，但不能宣称现场故障已解决。Windows 定向执行 `pnpm run test:sparkplug:broker:stopped && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`，预计 13/13；通过后维护者显式重试一次 `pnpm run sparkplug:broker:stopped --confirm-sparkplug-stopped-only`。脚本仍先查询旧残留，失败时保留诊断，不强制删除或自动重试。未完成真实停止态隔离、完整许可、安全、扩展或启动门禁；不启动 Broker、不重建/扫描/导出镜像、不重复许可证据或 XSD。
 
 > **2026-12-08 · E-239 Windows 实机复验关闭**：维护者 Windows 在 PR #288 修复候选 5ee36464 实际通过停止态专项 13/13（187.6792ms）、零失败、取消及跳过；中文 648 文件、Vite+ 800 个格式文件/613 个受检文件零警告/Lint/类型错误、112 份 Markdown 和 Git 差异检查通过。最终格式提交 9a4b043b6885720f6220970f4f5d036e8df38294 已推送，两份 MJS 格式差异经审查未发现业务语义或断言变化。该提交对应真实固定镜像 sha256:43e47ec92787b437e9695763ef86e901bf8ff50816a5c7e541206ceb49d6fa7f 返回 SPARKPLUG_BROKER_STOPPED_ISOLATION_VERIFIED、退出码 0；containersCreated=1、networksCreated=1、resourcesReclaimed=true、residualResources=false、stoppedIsolationVerified=true。runtimeIsolationVerified、secretFilesCreated、licenseReviewComplete、imageSecurityVerified、extensionCompatibilityVerified、startupAdmitted、brokerStarted 均 false。经维护者明确授权 PR #288 Squash 合入 main 7085653d3de4b4c921069707e63ead85d3d7a5ae，Git Tree 214a990df48afa1d3f0cb5e8fc93f16f2b82ae85 与验收树完全一致。E-239 实机验收阻塞关闭，不推断首次失败的唯一字段或根因。
+
+### E-240 · Sparkplug 挂载路径正则在 Unicode 模式错误转义（候选阶段局部关闭）
+
+- **现象**：协作新增模块首次实际 node --check 拒绝 Unicode 字符类中的多余双引号转义。
+- **根因与修复**：双引号不需要在正则字符类中转义；移除多余反斜杠，仍拒绝双引号与 CSV 注入，保留 Unicode 模式。不得仅凭肉眼判断正则可解析。
+- **验证**：修复后 node --check 通过，独立 Node 专项 8/8（含双引号注入拒绝）；实际源码与测试 Blob 已核实。正式 Vite+ 及 Windows 待验收。
+
+### E-241 · Sparkplug 正确确认参数触发 ESM 顶层 await 循环等待（PR #290，待 Windows 复验）
+
+- **现象**：维护者旧提交的挂载专项 8/8、停止态 16/16、临时凭据 11 通过/1 跳过，但真实入口退出 13，提示 unsettled top-level await。重复拉取旧分支仍失败。
+- **根因**：挂载 CLI 动态 await 导入停止态模块，而后者静态反向导入挂载 CLI；正确确认参数才触发循环等待。此前只测非法确认参数，未覆盖完整导入路径。
+- **修复与防复发**：纯契约模块无 CLI、无异步模块加载、无 Docker 副作用；停止态模块及挂载 CLI 单向依赖共享契约，保持原导出。针对正确确认参数新增真实 Node 子进程模块加载回归，使用替身固定终止，不接触 Docker 或真实秘密。断言退出 1、无信号、无标准输出、精确替身标记及脱敏诊断，防止退出 13 或假通过。
+- **验证**：协作 Node.js 22.16.0 用与基线 Git Blob 一致的原挂载及停止态源码，在隔离临时目录、Docker Runner 与秘密模块替身下运行新增正确确认参数的子进程回归，旧代码实际失败（13 不等于 1）。修复后四份 MJS 语法检查及挂载专项 10/10（319.179241ms）通过，无失败、取消、跳过；新增穷举 33 个 ASCII 控制字符并保留合法空格，以及两个入口真实 Node 模块加载、替身到达、固定脱敏错误和退出 1 的回归。测试使用实际修改源码及原挂载回归，Docker Runner 和秘密模块在协作临时目录为替身，未执行真实 Docker 或 NTFS。四份源码及测试的 Git Blob 分别为 b4f74dcef27a3543838ca0e3b8de8d334f2cea9c、0cc9bac8f9f829e1de252b7acb52b7d91fbb39a6、e755f04dea0f1f1c3fe432c52ada7b441a4eaedc、36b4416079126afe456282d20a159f4f25afbb42（挂载入口、共享契约、停止态、挂载测试）。正式固定 Windows Node/Vite+、改后停止态全量回归和真实挂载仍待验收。错误复盘全文已取得并筛查 E-010/E-147/E-240 等相关条目，尚未逐段全文通读。
+
+### E-242 · Sparkplug 挂载路径控制字符正则触发 Lint（PR #290，E-010/E-147 同类复发）
+
+- **现象**：维护者 Vite+ 617 个受检文件零错误但一条 eslint(no-control-regex) 警告；重复格式化不能消除该规则。
+- **根因与修复**：原字符类包含 ASCII 控制字符。沿用 E-010 的 charCodeAt 逐码元检查，拒绝 0～31 和 127，保留原非法字符、CSV 注入及路径约束，不关闭 Lint。
+- **验证**：修复后实际 Node 专项 10/10，新增 33 个控制字符穷举及合法空格正向测试。协作环境未运行正式 Vite+；Windows 零警告及真实挂载仍待复验。

@@ -339,3 +339,21 @@ PR #288 真实固定停止态隔离及回收已通过并合并，E-239 实机阻
 Windows 集中质量：`pnpm run test:sparkplug:broker:secrets && pnpm run test:sparkplug:broker:rbac && pnpm run test:mqtt:docker:ntfs && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`。新专项预计 10 通过/1 非 Windows 平台跳过，原 RBAC 4/4、MQTT NTFS 8/8，零失败零警告。质量通过后，维护者若明确选择本机临时凭据核验，执行 `pnpm run sparkplug:broker:secrets --confirm-sparkplug-secret-lease`。预期 SPARKPLUG_BROKER_SECRET_LEASE_VERIFIED、secretFilesVerified=3、directoryProtected=true、independentRolePasswords=true、rbacHashesVerified=true、readbackVerified=true、secretsReclaimed=true；dockerMountVerified、licenseReviewComplete、imageSecurityVerified、extensionCompatibilityVerified、runtimeIsolationVerified、startupAdmitted、brokerStarted、containersCreated 均 false，退出码 0。失败须保留脱敏诊断；如回收未确认，先核查本次目录归属，不自动重试或递归删除。
 
 该阶段仅验证主机侧一次性凭据文件的 ACL、内容与回收，不是容器 UID 10000 文件访问、Docker 挂载、Java 内存/文件行为、实际 Broker 认证/授权或运行隔离验收。回收为逻辑删除，不承诺 SSD、备份或 JS 字符串内存的安全擦除，不抵御本机管理员、同用户恶意并发或进程强制终止。测试使用独立短命随机测试口令、注入的权限替身与本地临时文件，不是 Windows ACL 实测；真实入口不会以 POSIX 模式降级。现有固定候选镜像和停止态入口不改变，不重建、导出、扫描镜像，不重复 XSD、许可或停止态验收；不创建容器、不运行 Broker、不接入现场设备。完整许可义务、镜像安全、扩展兼容、SP-B01～08 与启动准入仍未关闭，下一批须独立准备受控只读挂载和扩展配置兼容证据。
+
+## 2026-12-08 · A9-14b2 临时凭据实机关闭与只读挂载候选
+
+PR #289 已合并，Windows 主机三文件权限、哈希及回收实机通过。新增只读凭据挂载候选，实际 Docker 联动仍待验收。
+
+Windows 定向质量链：`pnpm run test:sparkplug:broker:mount && pnpm run test:sparkplug:broker:stopped && pnpm run test:sparkplug:broker:secrets && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`。预期挂载 8/8、停止态 16/16、租约 11 通过/1 个非 Windows 平台跳过、零失败零警告。质量通过后单次显式执行 `pnpm run sparkplug:broker:mount --confirm-sparkplug-credential-mount`，预期 SPARKPLUG_BROKER_CREDENTIAL_MOUNT_VERIFIED、dockerMountVerified=true、credentialMountCount=1、containersCreated=1、networksCreated=1、resourcesReclaimed=true、residualResources=false、secretFilesCreated=true、secretsReclaimed=true、plaintextRolePasswordsMounted=false、credentialReadVerified=false、runtimeIsolationVerified=false、licenseReviewComplete=false、imageSecurityVerified=false、extensionCompatibilityVerified=false、startupAdmitted=false、brokerStarted=false，退出 0。失败保留固定诊断，不自动重试或强制删除。
+
+本批只验证 Docker 停止态挂载声明及主机租约联动，不能证明实际挂载可读性、UID/GID 10000 读取权限、JVM 文件访问、扩展配置解析/归档、认证或运行隔离。上游现代路径已在前批核实，旧路径覆盖仍须实际启动前独立检查。源文件权限沿用已通过的 Windows NTFS 核验，不修改全局 Docker 配置、不重新构建、导出或扫描镜像、不重复已独立验收的 XSD、许可和主机真实租约入口，不启动 Broker、不连接真实设备、不开放写入，完整许可、安全和 SP-B01～08 不关闭。临时文件逻辑删除不代表安全擦除，不能抵御同用户恶意并发或强制终止。
+
+## 2026-12-08 · A9-14b2 只读凭据挂载入口阻塞与修复候选
+
+维护者 Windows 在 PR #290 的旧代码上实际通过挂载 8/8、停止态 16/16、临时凭据 11 通过/1 个非 Windows 平台跳过，合计 35 通过、0 失败；共享配置 11 个 TSConfig 消费端、中文 652 文件、Markdown 112 份及 Git 差异检查通过。格式提交 8536856259fa2775baac2a9b29a19a018c5136cb 已推送。Vite+ 804 格式文件/617 受检文件仍有一条 eslint(no-control-regex) 警告，真实挂载入口在动态导入停止态模块时报告 unsettled top-level await、退出 13；维护者再次拉取仍为同一旧提交，重复验证未取得新的挂载证据。不能宣告本批验收通过。
+
+E-241/E-242 修复候选：将原挂载错误类型、目标、来源校验、参数构造及双层挂载核验移至无副作用的 `scripts/sparkplug-broker-mount-contract.mjs`；停止态模块只依赖共享契约，原挂载 CLI 保留旧导出及显式确认参数，消除 CLI 顶层 await 动态导入与反向静态依赖的循环。来源检查逐码元拒绝 ASCII 0～31 和 127，原 CSV/路径/只读检查保持不变；不关闭 Lint 规则。
+
+维护者快进到修复提交后执行 `pnpm run test:sparkplug:broker:mount && pnpm run test:sparkplug:broker:stopped && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`，预期挂载 10/10、停止态 16/16、零警告零错误；质量门禁通过后再单次显式执行 `pnpm run sparkplug:broker:mount --confirm-sparkplug-credential-mount`，要求原报告全部约束及退出码 0。
+
+PR #290 保持 Draft，Assignee adui-dev；不改变固定镜像、权限租约、停止态入口 /bin/false、internal 网络、只读单文件绑定、精确回收或生产安全门禁，不新增依赖，不启动 Broker，不重复镜像构建、内容导出、漏洞扫描或已通过的独立主机凭据验收。

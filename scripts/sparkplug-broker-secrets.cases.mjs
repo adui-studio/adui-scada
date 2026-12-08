@@ -289,3 +289,18 @@ void test(
     assert.match(result.stderr, /外部异常已脱敏/u);
   },
 );
+
+void test("Sparkplug 租约挂载前后复核三文件身份与内容并拒绝等长修改", () => {
+  const f = fileGuard();
+  const lease = createGuardedSparkplugSecretLease(f.guard);
+  try {
+    assert.doesNotThrow(() => lease.assertCurrent());
+    const length = lstatSync(lease.paths.credentials).size;
+    writeFileSync(lease.paths.credentials, Buffer.alloc(length, 65));
+    assert.throws(() => lease.assertCurrent(), /秘密文件身份或内容复核失败/u);
+  } finally {
+    lease.release();
+  }
+  assert.equal(existsSync(f.getDirectory()), false);
+  assert.throws(() => lease.assertCurrent(), /秘密文件租约已失效/u);
+});

@@ -2772,3 +2772,10 @@ Registry 与设备模板新增独立固定 broker-local，原 offline、三协�
 - [sparkplug-broker-image-content.mjs](../scripts/sparkplug-broker-image-content.mjs)：固定 OCI 描述符图、选中平台配置、七层实际字节/DiffID、受限 TAR 与十五文件白名单核验，不解包到宿主。
 - [sparkplug-broker-content.mjs](../scripts/sparkplug-broker-content.mjs)：绑定已验收候选身份及载荷、固定本机 image inspect/save、临时归档有界读取与回收。
 - [sparkplug-broker-content.cases.mjs](../scripts/sparkplug-broker-content.cases.mjs)：15 项原生回归；接入 ready 的离线专项，实际导出入口必须另行显式确认。
+
+## 2026-12-08 · A9-14b2 只读凭据挂载入口阻塞与修复候选
+
+- [sparkplug-broker-mount-contract.mjs](../scripts/sparkplug-broker-mount-contract.mjs)：纯挂载契约；固定目标、路径和控制字符拒绝、参数生成及双层只读挂载检查，共享错误类型，无 CLI 或 Docker 副作用。
+- [sparkplug-broker-mount.mjs](../scripts/sparkplug-broker-mount.mjs)：保留原导出及独立确认入口，复用秘密租约、固定镜像和停止态 Runner。
+- [sparkplug-broker-isolation.mjs](../scripts/sparkplug-broker-isolation.mjs)：依赖纯挂载契约，不反向导入挂载 CLI。
+- [sparkplug-broker-mount.cases.mjs](../scripts/sparkplug-broker-mount.cases.mjs)：10 项挂载回归，新增全部 ASCII 控制字符及正确确认参数真实 Node 入口模块加载替身验证。

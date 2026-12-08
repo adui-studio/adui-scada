@@ -1,5 +1,5 @@
 import { Buffer } from "node:buffer";
-import { pbkdf2Sync, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, pbkdf2Sync, randomBytes, timingSafeEqual } from "node:crypto";
 import {
   closeSync,
   fstatSync,
@@ -96,6 +96,7 @@ export function createGuardedSparkplugSecretLease(guard) {
   let identity;
   const files = new Map();
   const descriptors = new Set();
+  const verified = new Map();
   let released = false;
   const assertDirectory = () => {
     const current = lstatSync(directory, { bigint: true });
@@ -126,6 +127,7 @@ export function createGuardedSparkplugSecretLease(guard) {
       failed = true;
     }
     if (failed) fail("秘密文件回收未确认");
+    verified.clear();
     released = true;
   };
   const assertFile = (file, size) => {
@@ -206,6 +208,10 @@ export function createGuardedSparkplugSecretLease(guard) {
         }
         if (!timingSafeEqual(actual, expected)) fail("秘密文件回读不匹配");
         assertFile(file, expected.length);
+        verified.set(file.path, {
+          size: expected.length,
+          digest: createHash("sha256").update(expected).digest("hex"),
+        });
       } finally {
         expected.fill(0);
         actual.fill(0);
@@ -232,7 +238,36 @@ export function createGuardedSparkplugSecretLease(guard) {
     }
     fail("秘密文件创建或核验失败：" + stage);
   }
-  return Object.freeze({ paths, release });
+  const assertCurrent = () => {
+    if (released || files.size !== 3 || verified.size !== 3) fail("秘密文件租约已失效");
+    try {
+      assertDirectory();
+      for (const [path, expected] of verified) {
+        assertDirectory();
+        const fd = openSync(path, "r");
+        const bytes = Buffer.alloc(expected.size);
+        try {
+          assertFile({ path, fd }, expected.size);
+          let offset = 0;
+          while (offset < bytes.length) {
+            const count = readSync(fd, bytes, offset, bytes.length - offset, offset);
+            if (!count) fail("秘密文件复核读取未完成");
+            offset += count;
+          }
+          if (createHash("sha256").update(bytes).digest("hex") !== expected.digest)
+            fail("秘密文件内容已变化");
+          assertFile({ path, fd }, expected.size);
+        } finally {
+          bytes.fill(0);
+          closeSync(fd);
+        }
+      }
+      assertDirectory();
+    } catch {
+      fail("秘密文件身份或内容复核失败");
+    }
+  };
+  return Object.freeze({ paths, release, assertCurrent });
 }
 
 /** 真实入口强制本机 Windows NTFS，不以 POSIX 文件模式替代权限证据。 */

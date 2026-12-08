@@ -199,3 +199,19 @@ A9-14b2 新增独立 Sparkplug 临时凭据租约与真实 Windows 主机核验�
 已复核 HiveMQ File RBAC 4.6.20 固定提交 7d52639009d67abb65149aac3643872bbae69d88 的 [ExtensionConstants](https://github.com/hivemq/hivemq-file-rbac-extension/blob/7d52639009d67abb65149aac3643872bbae69d88/src/main/java/com/hivemq/extensions/rbac/file/ExtensionConstants.java)（Blob 2487e69a53f7375335a049da3141fbe7b038c1ef）及 [ConfigResolver](https://github.com/hivemq/hivemq-file-rbac-extension/blob/7d52639009d67abb65149aac3643872bbae69d88/src/main/java/com/hivemq/extensions/rbac/file/configuration/ConfigResolver.java)（Blob 6a293e88a422eb0b1bd69d3d76dd148848f7ee0b）。现代凭据路径是扩展目录内 conf/credentials.xml，旧根目录 credentials.xml 存在时优先读取。未来实际启动前须继续拒绝旧路径覆盖，并单独核验只读凭据挂载、扩展读取及归档行为。此处只核对源码契约，不声称实际固定 JAR 扩展加载或认证兼容性已验证。
 
 该阶段仅验证主机侧一次性凭据文件的 ACL、内容与回收，不是容器 UID 10000 文件访问、Docker 挂载、Java 内存/文件行为、实际 Broker 认证/授权或运行隔离验收。回收为逻辑删除，不承诺 SSD、备份或 JS 字符串内存的安全擦除，不抵御本机管理员、同用户恶意并发或进程强制终止。测试使用独立短命随机测试口令、注入的权限替身与本地临时文件，不是 Windows ACL 实测；真实入口不会以 POSIX 模式降级。现有固定候选镜像和停止态入口不改变，不重建、导出、扫描镜像，不重复 XSD、许可或停止态验收；不创建容器、不运行 Broker、不接入现场设备。完整许可义务、镜像安全、扩展兼容、SP-B01～08 与启动准入仍未关闭，下一批须独立准备受控只读挂载和扩展配置兼容证据。
+
+## 2026-12-08 · A9-14b2 临时凭据实机关闭与只读挂载候选
+
+A9-14b2 只读凭据挂载候选：新增 `scripts/sparkplug-broker-mount.mjs`，复用真实 Windows NTFS 临时租约、固定候选镜像身份、已验收停止态 Runner 与精确回收。只允许该租约下固定 credentials.xml 单文件，以 `--mount type=bind,src=...,dst=/opt/hivemq/extensions/hivemq-file-rbac-extension/conf/credentials.xml,readonly,bind-propagation=rprivate` 注入。拒绝 UNC、相对路径、路径穿越、CSV 注入、非固定名称、旧凭据目录及明文角色口令文件。按原 MQTT 已审核表示核对 Windows 盘符路径及 `/run/desktop/mnt/host/`、`/host_mnt/` 的精确映射。要求 HostConfig.Mounts 恰为一个固定只读 bind、rprivate、不可自动创建源路径，实际 Mounts 唯一固定目标且 RW=false，允许原三处 tmpfs 声明，不接受未知、重复、额外或可写挂载。默认原停止态模式仍禁止全部宿主绑定。保留固定 `/bin/false`、internal 网络、固定身份、非 root、无端口、资源限额和原回收台账；不调用 start/run/exec/cp。新增独立显式入口，默认 ready 只执行替身测试。
+
+原三文件租约附加 assertCurrent：写入回读后记录各自长度及内存中的 SHA-256，挂载会话前后以文件句柄和 lstat 复核原目录、dev/ino、单硬链接、长度及有界回读摘要，拒绝等长篡改；释放成功后清除摘要记录，回收失败不报告通过。先尝试回收本次 Docker 容器和网络，再回收本次主机秘密；即使停止态失败也尝试释放秘密，不能据此断言失败时 Docker 内部残留或挂载引用已消失。报告只输出固定状态与数量，不输出路径、明文、哈希或 Docker 原始内容。
+
+本批只验证 Docker 停止态挂载声明及主机租约联动，不能证明实际挂载可读性、UID/GID 10000 读取权限、JVM 文件访问、扩展配置解析/归档、认证或运行隔离。上游现代路径已在前批核实，旧路径覆盖仍须实际启动前独立检查。源文件权限沿用已通过的 Windows NTFS 核验，不修改全局 Docker 配置、不重新构建、导出或扫描镜像、不重复已独立验收的 XSD、许可和主机真实租约入口，不启动 Broker、不连接真实设备、不开放写入，完整许可、安全和 SP-B01～08 不关闭。临时文件逻辑删除不代表安全擦除，不能抵御同用户恶意并发或强制终止。
+
+## 2026-12-08 · A9-14b2 只读凭据挂载入口阻塞与修复候选
+
+E-241/E-242 修复候选：将原挂载错误类型、目标、来源校验、参数构造及双层挂载核验移至无副作用的 `scripts/sparkplug-broker-mount-contract.mjs`；停止态模块只依赖共享契约，原挂载 CLI 保留旧导出及显式确认参数，消除 CLI 顶层 await 动态导入与反向静态依赖的循环。来源检查逐码元拒绝 ASCII 0～31 和 127，原 CSV/路径/只读检查保持不变；不关闭 Lint 规则。
+
+真实正确确认参数的两个 CLI 回归由 Node 子进程和 Docker Runner 替身验证模块加载，默认质量链不接触 Docker 或真实秘密。该变更仅修复入口加载和 Lint，不改变本 ADR 的挂载权限、安全边界或运行准入。
+
+PR #290 保持 Draft，Assignee adui-dev；不改变固定镜像、权限租约、停止态入口 /bin/false、internal 网络、只读单文件绑定、精确回收或生产安全门禁，不新增依赖，不启动 Broker，不重复镜像构建、内容导出、漏洞扫描或已通过的独立主机凭据验收。
