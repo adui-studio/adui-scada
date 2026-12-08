@@ -87,7 +87,11 @@ export function reviewSparkplugMetadata(files, inventory, validateXml) {
     verifiedBytes += bytes.length;
   }
   const bom = reviewBom(files.get("sbom/bom.json"));
-  const xml = validateXml(files.get("conf/config.xsd"), files.get("conf/config.xml"), files.get("sbom/bom.xml"));
+  const xml = validateXml(
+    files.get("conf/config.xsd"),
+    files.get("conf/config.xml"),
+    files.get("sbom/bom.xml"),
+  );
   if (
     xml?.schemaValid !== true ||
     xml.negativeControlRejected !== true ||
@@ -107,7 +111,8 @@ export function reviewSparkplugMetadata(files, inventory, validateXml) {
     ...bom,
     xmlTopLevelComponents: xml.xmlTopLevelComponents,
     xmlComponentsWithLicenseDeclaration: xml.xmlComponentsWithLicenseDeclaration,
-    xmlComponentsWithoutLicenseDeclaration: xml.xmlTopLevelComponents - xml.xmlComponentsWithLicenseDeclaration,
+    xmlComponentsWithoutLicenseDeclaration:
+      xml.xmlTopLevelComponents - xml.xmlComponentsWithLicenseDeclaration,
     configSchemaVerified: true,
     licenseInventoryCollected: true,
     licenseReviewComplete: false,
@@ -189,9 +194,19 @@ export function validateSparkplugWindowsXml(schema, config, bom) {
   const executable = join(systemRoot, "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
   const result = spawnSync(
     executable,
-    ["-NoLogo", "-NoProfile", "-NonInteractive", "-EncodedCommand", Buffer.from(XML_CHECK, "utf16le").toString("base64")],
+    [
+      "-NoLogo",
+      "-NoProfile",
+      "-NonInteractive",
+      "-EncodedCommand",
+      Buffer.from(XML_CHECK, "utf16le").toString("base64"),
+    ],
     {
-      input: JSON.stringify({ schema: schema.toString("base64"), config: config.toString("base64"), bom: bom.toString("base64") }),
+      input: JSON.stringify({
+        schema: schema.toString("base64"),
+        config: config.toString("base64"),
+        bom: bom.toString("base64"),
+      }),
       encoding: "utf8",
       timeout: 15000,
       maxBuffer: 65536,
@@ -212,19 +227,35 @@ async function reviewFixedSources(root) {
   const { readVerifiedSparkplugBrokerSources } = await import("./sparkplug-broker-source.mjs");
   const { readSparkplugZipFiles } = await import("./sparkplug-broker-build.mjs");
   const { SPARKPLUG_RBAC_EXTENSION_CONFIG } = await import("./sparkplug-broker-rbac.mjs");
-  const { SPARKPLUG_CANDIDATE_ID, SPARKPLUG_CANDIDATE_INVENTORY } = await import("./sparkplug-broker-content.mjs");
+  const { SPARKPLUG_CANDIDATE_ID, SPARKPLUG_CANDIDATE_INVENTORY } =
+    await import("./sparkplug-broker-content.mjs");
   const { brokerBytes, rbacBytes } = readVerifiedSparkplugBrokerSources(root);
   const brokerRoot = "hivemq-ce-2026.5/";
-  const brokerPaths = SPARKPLUG_METADATA_PATHS.filter((path) => !path.startsWith(EXTENSION) && path !== "conf/config.xml");
+  const brokerPaths = SPARKPLUG_METADATA_PATHS.filter(
+    (path) => !path.startsWith(EXTENSION) && path !== "conf/config.xml",
+  );
   const extensionPaths = ["hivemq-extension.xml", "LICENSE"];
-  const broker = readSparkplugZipFiles(brokerBytes, brokerPaths.map((path) => brokerRoot + path));
-  const rbac = readSparkplugZipFiles(rbacBytes, extensionPaths.map((path) => "hivemq-file-rbac-extension/" + path));
+  const broker = readSparkplugZipFiles(
+    brokerBytes,
+    brokerPaths.map((path) => brokerRoot + path),
+  );
+  const rbac = readSparkplugZipFiles(
+    rbacBytes,
+    extensionPaths.map((path) => "hivemq-file-rbac-extension/" + path),
+  );
   const files = new Map();
   for (const path of brokerPaths) files.set(path, broker.get(brokerRoot + path));
-  for (const path of extensionPaths) files.set(EXTENSION + path, rbac.get("hivemq-file-rbac-extension/" + path));
-  files.set("conf/config.xml", readFileSync(join(root, "deploy/docker/sparkplug-broker-config.xml")));
+  for (const path of extensionPaths)
+    files.set(EXTENSION + path, rbac.get("hivemq-file-rbac-extension/" + path));
+  files.set(
+    "conf/config.xml",
+    readFileSync(join(root, "deploy/docker/sparkplug-broker-config.xml")),
+  );
   files.set(EXTENSION + "conf/config.xml", Buffer.from(SPARKPLUG_RBAC_EXTENSION_CONFIG));
-  return { imageId: SPARKPLUG_CANDIDATE_ID, ...reviewSparkplugMetadata(files, SPARKPLUG_CANDIDATE_INVENTORY, validateSparkplugWindowsXml) };
+  return {
+    imageId: SPARKPLUG_CANDIDATE_ID,
+    ...reviewSparkplugMetadata(files, SPARKPLUG_CANDIDATE_INVENTORY, validateSparkplugWindowsXml),
+  };
 }
 
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
@@ -235,7 +266,10 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
     const report = await reviewFixedSources(resolve(import.meta.dirname, ".."));
     process.stdout.write(JSON.stringify(report) + "\n");
   } catch (error) {
-    const message = error instanceof SparkplugMetadataError ? error.message : "Sparkplug 固定材料读取失败，外部异常已脱敏";
+    const message =
+      error instanceof SparkplugMetadataError
+        ? error.message
+        : "Sparkplug 固定材料读取失败，外部异常已脱敏";
     process.stderr.write(message + "\n");
     process.exitCode = 1;
   }
