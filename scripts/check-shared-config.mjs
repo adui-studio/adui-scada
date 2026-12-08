@@ -96,6 +96,7 @@ assert.equal(
     "apps/gateway/test/http-rest-lab.cases.mjs",
     "apps/gateway/test/mc-lab.cases.mjs",
     "apps/gateway/test/fins-lab.cases.mjs",
+    "apps/gateway/test/ads-lab.cases.mjs",
     "apps/server/test/gateway-lab-receiver.cases.mjs",
     "apps/server/test/gateway-lab-supervisor.cases.mjs",
     "packages/runtime/test/gateway-lab-runtime.cases.mjs",
@@ -843,6 +844,11 @@ assert.equal(
   scripts["test:gateway:fins"],
   "node --test apps/gateway/test/fins-lab.cases.mjs",
   "FINS 固定实验专项入口不正确",
+);
+assert.equal(
+  scripts["test:gateway:ads"],
+  "node --test apps/gateway/test/ads-lab.cases.mjs",
+  "ADS 固定实验专项入口不正确",
 );
 assert.ok(scripts.ready?.includes("pnpm run test:gateway &&"));
 for (const name of ["build", "typecheck", "start:dev"]) {

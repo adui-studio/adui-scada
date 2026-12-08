@@ -2854,3 +2854,13 @@ A9-14b3 首批新增纯离线固定会话与观察契约：绑定原候选 Image
 Windows 增量验收：`pnpm run build:core && pnpm run test:gateway:fins && node --test apps/gateway/test/adapter-registry.cases.mjs && pnpm run typecheck:gateway && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`。预期 FINS 12/12、Registry 17/17，共 29 项，零失败及零警告；新增专项已列入 test:gateway 和 ready，配置校验断言入口。无需手工启动模拟器、构建 Docker 或重复 MC/HTTP/Sparkplug 已通过专项。
 
 固定实验不代表 FINS/TCP、其他内存区域、实际欧姆龙设备或生产互操作；真实设备配置、现场认证、可信上行、正式发布及通用写入仍待独立评审授权。保留 Sparkplug 未完成门禁，不启动 Broker、不连接现场、不扩大生产权限。下一批按维护者已确认的协议扩展方向优先评审 Beckhoff ADS，具体参数与 SDK 尚未确定。
+
+## 2026-12-08 · A9-17 FINS 验收关闭与 A9-18 Beckhoff ADS 候选
+
+- [ADS 固定只读驱动](../apps/gateway/src/drivers/ads-lab/ads-lab-driver.ts)：固定 AMS/TCP 读字、双层错误码及 Invoke ID 校验、有界生命周期。
+- [ADS 模拟器](../apps/gateway/lab/ads-lab-simulator.mjs)：回环固定金样、单连接及重放模式。
+- [ADS 专项](../apps/gateway/test/ads-lab.cases.mjs)：真实 TCP、拒绝路径与共享 Host 联合采集候选。
+
+Windows 集中增量验收：`pnpm run build:core && pnpm run test:gateway:ads && node --test apps/gateway/test/adapter-registry.cases.mjs && pnpm run typecheck:gateway && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`。预期 ADS 12/12、Registry 18/18，共 30 项、零失败及零警告；新增专项已纳入 test:gateway 与 ready，配置检查断言入口。无需手工启动模拟器、重建 Docker 或重复已通过的 FINS/MC/HTTP/Sparkplug 专项。
+
+本批仅固定本机 ADS Read 实验候选，不实现真实 TwinCAT Router 路由注册、Secure ADS、符号解析、通知订阅、任意地址、多点批量、现场认证、通用设备写入或生产准入；不连接真实 PLC、不启动 Broker，保留 Sparkplug 未完成门禁和生产可信上行固定拒绝。后续按维护者已确认方向优先评审 FANUC FOCAS 的官方 SDK、分发许可与平台可行性，不假设开放接口、SDK 或生产级支持。

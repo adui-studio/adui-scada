@@ -6972,3 +6972,11 @@ Windows 增量验收：`pnpm run build:core && pnpm run test:gateway:fins && nod
 协作 Linux Node.js 22.16.0 实际定向执行十项 FINS 回环 UDP 测试，10/10、零失败/取消/跳过（1863.750098ms），含正常、重放、全部十四个响应头字段变更、长度、值域、静默超时、主动关闭与取消、立即连接阶段取消、固定端口冲突及重新绑定、写入/其他对端/超额拒绝。两份 MJS `node --check` 通过；TypeScript 5.8.3 局部严格 NodeNext 检查使用最小共享 Sample 类型声明夹具，退出 0。三份已实测源码 Git Blob 与远端一致：驱动 `21918c8c95f1b5e822a43fc0f8f4941e6dfdeafa`、模拟器 `d9331f46f9364ca0878b06ebe25d39109ad59f9e`、测试 `f4b48b9708d4e43513fc251165e802d86cf36f2f`。完整仓库的 Registry、两项 Host 集成、Windows、正式 Vite+/pnpm、中文及文档检查尚未执行；错误复盘全文已获取并筛查相关项，未逐段通读。
 
 固定实验不代表 FINS/TCP、其他内存区域、实际欧姆龙设备或生产互操作；真实设备配置、现场认证、可信上行、正式发布及通用写入仍待独立评审授权。保留 Sparkplug 未完成门禁，不启动 Broker、不连接现场、不扩大生产权限。下一批按维护者已确认的协议扩展方向优先评审 Beckhoff ADS，具体参数与 SDK 尚未确定。
+
+## 2026-12-08 · A9-17 FINS 验收关闭与 A9-18 Beckhoff ADS 候选
+
+Windows 集中增量验收：`pnpm run build:core && pnpm run test:gateway:ads && node --test apps/gateway/test/adapter-registry.cases.mjs && pnpm run typecheck:gateway && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`。预期 ADS 12/12、Registry 18/18，共 30 项、零失败及零警告；新增专项已纳入 test:gateway 与 ready，配置检查断言入口。无需手工启动模拟器、重建 Docker 或重复已通过的 FINS/MC/HTTP/Sparkplug 专项。
+
+协作 Linux Node.js 22.16.0 实际执行 `node --experimental-strip-types --test --test-name-pattern '^ADS ' apps/gateway/test/ads-lab.cases.mjs`，定向真实回环 TCP 专项 10/10、零失败/取消/跳过（1908.322479ms）。覆盖固定配置、读字次数、冲突监听、非法请求、写入/读写拒绝、重放、真实 TCP 分片、46 个响应头字节逐个篡改及超长、值域及截断、静默超时、在途取消与关闭、端口重新绑定。两份 MJS `node --check` 通过；TypeScript 5.8.3 局部严格 NodeNext 检查最初因本地 Node 类型目录配置错误报 TS2688，改用实际安装目录后退出 0，使用最小共享 Sample 类型声明夹具，非正式仓库类型检查。三份实测源码 Git Blob 与远端一致：驱动 `27ae666b7a376afd6e4023619c8e5ddd45055c97`、模拟器 `f83ed0e7453aec1b41565787f93f304bb879e5c1`、测试 `ff38c472f793e1dd4112a09a0509f96d458c013f`。协作环境无法解析 GitHub 域名直接克隆，缺 pnpm/vp；完整仓库 Registry、两项 Host 联合、Windows Vite+、中文及文档检查未执行。已重新获取错误复盘并核查可见相关条目，未逐段全文通读，不宣称完成该强制审查。
+
+本批仅固定本机 ADS Read 实验候选，不实现真实 TwinCAT Router 路由注册、Secure ADS、符号解析、通知订阅、任意地址、多点批量、现场认证、通用设备写入或生产准入；不连接真实 PLC、不启动 Broker，保留 Sparkplug 未完成门禁和生产可信上行固定拒绝。后续按维护者已确认方向优先评审 FANUC FOCAS 的官方 SDK、分发许可与平台可行性，不假设开放接口、SDK 或生产级支持。

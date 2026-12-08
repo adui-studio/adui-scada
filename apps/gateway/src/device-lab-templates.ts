@@ -12,6 +12,7 @@ import { SPARKPLUG_LAB_TAG_ID } from "./drivers/sparkplug-lab/sparkplug-lab-fram
 import { HTTP_REST_LAB_TAG_ID } from "./drivers/http-rest-lab/http-rest-lab-driver.ts";
 import { MC_LAB_TAG_ID } from "./drivers/mc-lab/mc-lab-driver.ts";
 import { FINS_LAB_TAG_ID } from "./drivers/fins-lab/fins-lab-driver.ts";
+import { ADS_LAB_TAG_ID } from "./drivers/ads-lab/ads-lab-driver.ts";
 
 type Configuration = Exclude<GatewayAdapterConfiguration, { readonly protocol: "synthetic" }>;
 
@@ -76,6 +77,19 @@ export function createFinsLabCatalog(): TagDefinitionCatalog {
     {
       tagId: FINS_LAB_TAG_ID,
       displayName: "FINS 模拟液位",
+      dataType: "number",
+      unit: "%",
+      description: "固定实验无符号字按 0.1 缩放，不包含设备源时间。",
+    },
+  ]);
+}
+
+/** 倍福 ADS 固定只读实验目录，不包含现场设备地址。 */
+export function createAdsLabCatalog(): TagDefinitionCatalog {
+  return new TagDefinitionCatalog([
+    {
+      tagId: ADS_LAB_TAG_ID,
+      displayName: "ADS 模拟液位",
       dataType: "number",
       unit: "%",
       description: "固定实验无符号字按 0.1 缩放，不包含设备源时间。",
@@ -154,6 +168,7 @@ const entries: readonly Entry[] = [
   ),
   entry({ protocol: "mc", profile: "local" }, "MC / SLMP 本机模拟设备", createMcLabCatalog),
   entry({ protocol: "fins", profile: "local" }, "FINS 本机模拟设备", createFinsLabCatalog),
+  entry({ protocol: "ads", profile: "local" }, "ADS 本机模拟设备", createAdsLabCatalog),
 ];
 
 function idOf(configuration: Configuration): string {
