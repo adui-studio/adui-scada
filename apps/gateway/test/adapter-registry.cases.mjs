@@ -16,6 +16,7 @@ import {
   createHttpRestLabCatalog,
   createMcLabCatalog,
   createFinsLabCatalog,
+  createAdsLabCatalog,
   createSparkplugLabCatalog,
   getGatewayLabTemplate,
   listGatewayLabTemplates,
@@ -598,7 +599,46 @@ void test("FINS 仅注册本机固定只读实验且拒绝任意地址、写入�
   assert.equal(createFinsLabCatalog().snapshot()[0].tagId, "lab.fins.level");
 });
 
-void test("十九个版本化设备实验模板复用全部既有协议目录和固定 profile", () => {
+void test("ADS 仅注册本机固定只读实验且拒绝任意地址、写入及访问器", async () => {
+  const first = createGatewayAdapter({ protocol: "ads", profile: "local" });
+  const second = createGatewayAdapter({ protocol: "ads", profile: "local" });
+  assert.notEqual(first, second);
+  assert.deepEqual(
+    Object.keys(first).sort((a, b) => a.localeCompare(b)),
+    ["close", "connect", "read"],
+  );
+  await first.close();
+  await second.close();
+  for (const configuration of [
+    { protocol: "ads", profile: "docker" },
+    { protocol: "ads", profile: "local", host: "192.0.2.10" },
+    { protocol: "ads", profile: "local", port: 1 },
+    { protocol: "ads", profile: "local", indexOffset: 101 },
+    { protocol: "ads", profile: "local", command: 0x0003 },
+    { protocol: "ads", profile: "local", indexGroup: 0x4021 },
+    { protocol: "ads", profile: "local", amsNetId: "127.0.0.1.1.3" },
+    { protocol: "ads", profile: "local", write: true },
+  ]) {
+    assert.throws(() => createGatewayAdapter(configuration), /网关适配器配置无效/u);
+  }
+  assert.throws(
+    () => createGatewayAdapter({ protocol: "ads", profile: "local" }, "无效凭据"),
+    /网关适配器配置无效/u,
+  );
+  let accessed = false;
+  const accessor = Object.defineProperty({ protocol: "ads" }, "profile", {
+    enumerable: true,
+    get() {
+      accessed = true;
+      return "local";
+    },
+  });
+  assert.throws(() => createGatewayAdapter(accessor), /网关适配器配置无效/u);
+  assert.equal(accessed, false);
+  assert.equal(createAdsLabCatalog().snapshot()[0].tagId, "lab.ads.level");
+});
+
+void test("二十个版本化设备实验模板复用全部既有协议目录和固定 profile", () => {
   const expected = [
     {
       id: "opcua-local-v1",
@@ -689,13 +729,14 @@ void test("十九个版本化设备实验模板复用全部既有协议目录和
     },
     { id: "mc-local-v1", protocol: "mc", profile: "local", catalog: createMcLabCatalog() },
     { id: "fins-local-v1", protocol: "fins", profile: "local", catalog: createFinsLabCatalog() },
+    { id: "ads-local-v1", protocol: "ads", profile: "local", catalog: createAdsLabCatalog() },
   ];
   const templates = listGatewayLabTemplates();
   assert.deepEqual(
     templates.map((item) => item.templateId),
     expected.map(({ id }) => id),
   );
-  assert.equal(new Set(templates.map((item) => item.configuration.protocol)).size, 15);
+  assert.equal(new Set(templates.map((item) => item.configuration.protocol)).size, 16);
   assert.ok(Object.isFrozen(templates));
   for (const { id, protocol, profile, catalog } of expected) {
     const item = getGatewayLabTemplate(id);

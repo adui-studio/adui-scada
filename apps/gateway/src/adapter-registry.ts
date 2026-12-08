@@ -11,6 +11,7 @@ import { createSparkplugMqttLabGatewayDriver } from "./drivers/sparkplug-lab/spa
 import { createHttpRestLabGatewayDriver } from "./drivers/http-rest-lab/http-rest-lab-driver.ts";
 import { createMcLabGatewayDriver } from "./drivers/mc-lab/mc-lab-driver.ts";
 import { createFinsLabGatewayDriver } from "./drivers/fins-lab/fins-lab-driver.ts";
+import { createAdsLabGatewayDriver } from "./drivers/ads-lab/ads-lab-driver.ts";
 import { SyntheticGatewayDriver } from "./synthetic-driver.ts";
 import type { ReadonlyGatewayDriver } from "./readonly-driver.ts";
 
@@ -27,7 +28,8 @@ export type GatewayAdapterConfiguration =
   | { readonly protocol: "sparkplug"; readonly profile: "offline" | "broker-local" }
   | { readonly protocol: "http-rest"; readonly profile: "local" }
   | { readonly protocol: "mc"; readonly profile: "local" }
-  | { readonly protocol: "fins"; readonly profile: "local" };
+  | { readonly protocol: "fins"; readonly profile: "local" }
+  | { readonly protocol: "ads"; readonly profile: "local" };
 
 function invalidConfiguration(): never {
   throw new TypeError("网关适配器配置无效");
@@ -109,7 +111,7 @@ function parseConfiguration(input: unknown): GatewayAdapterConfiguration {
       return Object.freeze({ protocol, profile: "local" });
     }
     if (
-      (protocol === "mc" || protocol === "fins") &&
+      (protocol === "mc" || protocol === "fins" || protocol === "ads") &&
       keys.length === 2 &&
       keys.includes("protocol") &&
       keys.includes("profile") &&
@@ -178,6 +180,9 @@ export function createGatewayAdapter(
   }
   if (configuration.protocol === "fins") {
     return createFinsLabGatewayDriver(configuration.profile);
+  }
+  if (configuration.protocol === "ads") {
+    return createAdsLabGatewayDriver(configuration.profile);
   }
   if (configuration.protocol === "opcua") {
     return createOpcUaLabGatewayDriver(configuration.profile);

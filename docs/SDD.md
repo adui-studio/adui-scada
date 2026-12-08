@@ -1955,3 +1955,13 @@ A9-17 参考欧姆龙 [W342 通信命令参考手册](https://assets.omron.eu/do
 独立模拟器使用手写金样，normal/replay 两种模式，仅接受两次固定请求、锁定首个合法回环对端端口，拒绝写入、地址变化、多余报文及其他对端；四次拒绝后关闭，确认 CLI 最长运行 30 秒。新增 `fins/local` 静态 profile、`fins-local-v1` 冻结模板，累计 19 个版本化模板、15 种非合成适配器标识（包括 MQTT 上的 Sparkplug B 数据规范）。复用共享 Host/Runner 和 Core 契约；新增真实 UDP 专项及两项 FINS、Modbus RTU 离线、Sparkplug 离线联合采集用例，正常 6 批、重放时 5 批并独立终态。未新增依赖，未改锁文件、Core、数据库、双端 UI 或其他协议。
 
 固定实验不代表 FINS/TCP、其他内存区域、实际欧姆龙设备或生产互操作；真实设备配置、现场认证、可信上行、正式发布及通用写入仍待独立评审授权。保留 Sparkplug 未完成门禁，不启动 Broker、不连接现场、不扩大生产权限。下一批按维护者已确认的协议扩展方向优先评审 Beckhoff ADS，具体参数与 SDK 尚未确定。
+
+## 2026-12-08 · A9-17 FINS 验收关闭与 A9-18 Beckhoff ADS 候选
+
+A9-18 依据倍福公开 [AMS/TCP Packet](https://infosys.beckhoff.com/content/1033/tcadscommon/12440280843.html)、[AMS/TCP Header](https://infosys.beckhoff.com/content/1033/tcadscommon/12440282379.html)、[AMS Header](https://infosys.beckhoff.com/content/1033/tc3_ads_intro/115847307.html)、[ADS Read](https://infosys.beckhoff.com/content/1033/tc3_ads_intro/115876875.html) 及 [ADS services](https://infosys.beckhoff.com/content/1033/bc9xx0/3740801419.html) 实现固定 AMS/TCP 读字。仅开放本机 IPv4 127.0.0.1:14898（实验端口，不是标准 ADS 端口），目标逻辑 AMSNetId 127.0.0.1.1.1、AMS Port 800，来源逻辑 AMSNetId 127.0.0.1.1.2、AMS Port 30000。仅 ADS Read 0x0002，Index Group 0x4020、Index Offset 100、长度 2，按小端无符号字解析原始值 0～1000，缩放至 0～100% 映射 lab.ads.level，GOOD、sourceTimestamp=null。固定实验逻辑标识与存储地址不代表所有 TwinCAT 或倍福设备支持，不配置实际 AMS 路由。
+
+请求 50 字节、成功响应 48 字节；校验六字节 TCP 头（保留区与长度）、三十二字节 AMS 头（源/目标逻辑标识、端口、命令、方向标记、数据长度、AMS 错误及 Invoke ID）和八字节 ADS Result/Length，拒绝旧 Invoke ID、超长、截断、错误码及越界值。沿用现有只读 TCP 驱动的有界生命周期模式，单连接单在途、两次读取预算、Invoke ID 1/2、整操作 1500ms，失败关闭并等待 Socket close，不在原实例重连；拒绝同连接旧响应不等同于跨会话防重放或认证。独立模拟器固定 normal/replay 两种模式，一个连接、两次读字，拒绝其他报文、额外连接及写入（含 ADS Write 和 ADS ReadWrite）；空闲 2000ms，显式确认 CLI 最长 30 秒，等待监听及已登记 Socket close。以上固定参数均为本批实验选型。
+
+新增 `ads/local` 静态 profile 与 `ads-local-v1` 冻结设备模板，累计 20 个模板、16 种非合成适配器标识（含 MQTT 上的 Sparkplug B 数据规范）。复用共享 Host/Runner、Core 采集契约，新增 ADS 与 Modbus RTU 离线、Sparkplug 离线的正常及重放故障隔离两项联合场景，预期 6/5 批独立终态。未新增依赖、不改锁文件、Core、数据库、双端 UI 或其他协议。
+
+本批仅固定本机 ADS Read 实验候选，不实现真实 TwinCAT Router 路由注册、Secure ADS、符号解析、通知订阅、任意地址、多点批量、现场认证、通用设备写入或生产准入；不连接真实 PLC、不启动 Broker，保留 Sparkplug 未完成门禁和生产可信上行固定拒绝。后续按维护者已确认方向优先评审 FANUC FOCAS 的官方 SDK、分发许可与平台可行性，不假设开放接口、SDK 或生产级支持。
