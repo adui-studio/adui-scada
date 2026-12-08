@@ -307,3 +307,11 @@ PR #284 原 Windows 实际 Docker 构建在固定基础镜像身份核验阶段�
 ## 2026-12-08 · A9-14b2 候选镜像真实构建通过
 
 维护者 Windows 22/22、共享配置、中文 639、112 份 Markdown 与 Git 差异通过；Vite+ 791/604 零错误但身份测试仍有两条类型感知警告。ae1d8507 纯格式提交后真实构建退出码 0，候选 TARGET_DESCRIPTOR 为 sha256:43e47ec92787b437e9695763ef86e901bf8ff50816a5c7e541206ceb49d6fa7f、imageConfigDigest=null、五个基础层加两个新增层、15 项固定载荷、上下文回收成功；四个安全/兼容/启动标志仍 false。E-235/E-236 构建阻塞解除，E-237 仅修改测试的 reason 类型收窄；协作实测 22/22、八份语法检查及 TypeScript 5.8.3 局部类型收窄通过。正式零警告与文档复验待维护者完成，保留现有镜像，不重复构建或已登记漏洞扫描，不升级工具链、不启动 Broker。实际镜像载荷独立回读、许可、XSD、扩展兼容和隔离准入在后续批次验证；PR #284 保持 Draft、Assignee adui-dev，待零警告后按维护者明确授权处理合并。
+
+## 2026-12-08 · A9-14b2 镜像构建验收关闭与独立内容取证候选
+
+维护者 Windows 在 f6971257c89991550a297826285af0eb3d976ddc 实测专项 22/22（322.6828ms），零失败、取消、跳过；共享配置 11 个 TSConfig 消费端、中文文案 639 个文件、Vite+ 791 个格式文件/604 个受检文件两轮零警告/Lint/类型错误、112 份 Markdown 及 Git 差异检查通过。结合 ae1d8507 实际候选构建退出码 0，E-235/E-236/E-237 对应构建与质量阻塞关闭。维护者明确授权，PR #284 Squash 合入 main c0b5d90362c1c122b79b090132545968e1ef4405，合并树 1572330bc04a8b58bc948d141844c5265001d7b5 与验收树完全一致。
+
+下一批仅对已验收 TARGET_DESCRIPTOR sha256:43e47ec92787b437e9695763ef86e901bf8ff50816a5c7e541206ceb49d6fa7f 做独立只读文件取证，固定十五项构建报告 inventory（116284248 字节），不重建、不重新下载、不拉取或扫描镜像、不启动或创建容器、不推送。沿用 Windows 本机 Docker Desktop Linux 命名管道预检，读取固定基础与候选 inspect，再以完整候选 ID 执行 image save --output 至系统临时目录。不传 --platform，以保留原始目标索引；依据 Moby 固定 [containerd 导出实现](https://github.com/moby/moby/blob/923ba4711318c3acb08e43711860b213e441faff/daemon/containerd/image_exporter.go)，指定单平台会改选平台清单，省略平台保持目标描述符。无名称或路径 CLI 覆盖。核验 OCI 目标索引/清单及选中 Linux AMD64 配置和七层的内容 SHA-256、描述符长度、解码后 DiffID、本地配置与基础层前缀；取得实际平台 manifest/config 摘要，不把缺省 Buildx 配置摘要改写成目标摘要。
+
+新增内容取证专项，协作 Node 原生 15/15。保持原归档风险登记、固定依赖及启动门禁；实际内容、XSD、许可、扩展和运行安全仍须分别验收。详见 [验收](docs/VALIDATION.md) 与 [ADR-0081](docs/adr/0081-sparkplug-independent-broker-lab.md)。

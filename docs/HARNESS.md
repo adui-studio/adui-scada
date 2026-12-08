@@ -6918,3 +6918,9 @@ Windows 集中增量：`pnpm run test:sparkplug:broker:build && pnpm run config:
 ## 2026-12-08 · Sparkplug 已成功候选镜像的质量收尾
 
 真实候选镜像构建已在 ae1d8507 实测退出码 0（TARGET_DESCRIPTOR=sha256:43e47ec92787b437e9695763ef86e901bf8ff50816a5c7e541206ceb49d6fa7f）。E-237 只修改测试类型收窄并补文档，协作 22/22；Windows 集中复验 `pnpm run test:sparkplug:broker:build && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`，必须读日志确认两条警告消除。无需重建、下载、扫描、升级或启动；下一批复用已验收候选的固定身份并单独取证实际镜像内容。
+
+## 2026-12-08 · A9-14b2 镜像构建验收关闭与独立内容取证候选
+
+维护者 Windows 在 f6971257c89991550a297826285af0eb3d976ddc 实测专项 22/22（322.6828ms），共享配置 11、中文 639、Vite+ 791/604 零警告错误、112 份 Markdown 通过；结合 ae1d8507 真实构建退出码 0，E-235/E-236/E-237 对应阻塞关闭。明确授权后 PR #284 Squash 合入 main c0b5d90362c1c122b79b090132545968e1ef4405，验收与合并树完全一致。
+
+新增默认质量链离线内容专项，不引入真实 Docker 操作。Windows 增量命令：`pnpm run test:sparkplug:broker:content && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`。新增专项 15/15 局部实测，真实只读导出独立执行 `pnpm run sparkplug:broker:content --confirm-review-sparkplug-image-content`，仅固定候选，使用系统临时归档，成功/失败均回收。保留原镜像及生产安全边界，不重建、下载、扫描或启动。

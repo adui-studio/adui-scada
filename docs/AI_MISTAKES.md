@@ -2208,3 +2208,12 @@
 - **根因与修正**：十项非法字段用例的异构数组未声明固定元组类型，reason 推断为字符串、对象或 null 等联合类型；在原插值断言前加一行 assert.ok(typeof reason === "string")，明确收窄并实际验证原因字段。保留全部夹具、精确中文断言及安全业务代码，不调用 String(object)，不关闭 Lint。
 - **实测**：从当前远端八份 MJS 与 .dockerignore 的九个一致 Blob 复验；Node 22.16.0 修复前后均 22/22，修复后 240.274133ms，零失败/取消/跳过，八份 MJS node --check 通过。TypeScript 5.8.3 编译器 API 加载本地 Node 类型后实际核验同一模板插值：原联合类型，修复后 string；非仓库正式 Vite+ 或全仓类型验收。候选测试 Blob 6fc154e5cbc5e9ad1ba532a91bff0ee91e562373。
 - **防复发与边界**：E-176/E-220 已有同类复盘；异构测试数据优先使用具名字段或明确元组类型，字符串插值前保持实际类型证据。此次复盘全文重新获取并检索审查相关条目，未完成逐段全文通读。固定 Vite+ 未安装，等待正式零警告，不因退出码 0 而忽略警告。仅测试类型修正及文档补证，不重复成功的真实构建，不升级依赖、不重扫已登记风险、不启动 Broker；PR #284 暂不合并。
+
+> **2026-12-08 · E-237 Windows 正式复验关闭**：维护者 Windows 在 f6971257c89991550a297826285af0eb3d976ddc 实测专项 22/22（322.6828ms），零失败、取消、跳过；共享配置 11 个 TSConfig 消费端、中文文案 639 个文件、Vite+ 791 个格式文件/604 个受检文件两轮零警告/Lint/类型错误、112 份 Markdown 及 Git 差异检查通过。结合 ae1d8507 实际候选构建退出码 0，E-235/E-236/E-237 对应构建与质量阻塞关闭。维护者明确授权，PR #284 Squash 合入 main c0b5d90362c1c122b79b090132545968e1ef4405，合并树 1572330bc04a8b58bc948d141844c5265001d7b5 与验收树完全一致。 后续外部归档输入遵循 E-171 的本地/远端字节一致原则、E-187 的读取与解析分段诊断以及 E-235/E-236 的真实身份与条件字段契约。
+
+### E-238 · Sparkplug 镜像内容取证 JSDoc 缺少中文（PR #285，E-103/E-143 同类复发）
+
+- **现象**：维护者 Windows 在 PR #285 分支首次验收：专项 15/15（200.9422ms），零失败、取消、跳过，共享配置 11 个 TSConfig 消费端通过；messages:check 报告五处 JSDoc 缺少中文、退出 1，后续 Vite+、文档及 Git 差异检查未执行。另行真实运行 sparkplug:broker:content 返回 SPARKPLUG_BROKER_IMAGE_CONTENT_VERIFIED，退出码 0。
+- **根因、最小修复与局部验证**：E-238 为 E-103/E-143 同类复发：四处测试 JSDoc（typedef、两个 param、type）和一处核心 param 缺中文。只在原类型标签同行补充中文说明，保留类型、业务代码、原断言及中文检查器。按原扫描器逐行判定规则对两份完整远端源码复现 4+1 处并确认候选 0 处；移除 JSDoc 后逐字比较一致。该局部规则复核不等于运行全仓 messages:check 或正式 Vite+，本批未重新执行 Node 专项。
+- **防复发**：新增或修改任何 JSDoc 类型标签须同行保留中文说明；提交前优先执行原中文检查器，不得因 Node 专项通过而跳过文案门禁。协作环境无法直连 GitHub 拉取工作区、缺少固定 pnpm/Vite+；错误复盘全文已获取并筛查相关条目，未逐段全文通读。
+- **真实证据与边界**：固定候选 ID sha256:43e47ec92787b437e9695763ef86e901bf8ff50816a5c7e541206ceb49d6fa7f，平台 Manifest sha256:c37f41fef9e7790d107eb5b81108b8b388913d99f0a6a96ce534f06bf2a6cdc5，Config sha256:abf37322b4f2db95de240fbf4c6a11ab153fbaef85b995f38c2ea33a12018ae8；5 个基础层、2 个新增层、15 个文件、116284248 字节、归档 208478208 字节，imageContentVerified=true、archiveReclaimed=true、containersCreated=false。 真实镜像内容证据沿用上述首次运行；不冒称修复提交已实际重新导出。保留 configSchemaVerified=false、licenseReviewComplete=false、imageSecurityVerified=false、extensionCompatibilityVerified=false、startupAdmitted=false、brokerStarted=false；不关闭 SP-B01～08。保留镜像，不重复构建、导出、扫描或启动。PR #285 保持 Draft；正式中文、Vite+、文档与差异复验通过后再按维护者授权合并。

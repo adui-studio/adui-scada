@@ -222,6 +222,30 @@ assert.ok(
   "真实候选镜像构建不得进入默认质量链",
 );
 assert.equal(
+  scripts["test:sparkplug:broker:content"],
+  "node --test scripts/sparkplug-broker-content.cases.mjs",
+  "Sparkplug 镜像内容核验测试入口不正确",
+);
+assert.equal(
+  scripts["sparkplug:broker:content"],
+  "node scripts/sparkplug-broker-content.mjs",
+  "Sparkplug 真实镜像内容核验入口不正确",
+);
+assert.ok(
+  text("scripts/sparkplug-broker-content.mjs").includes(
+    'from "./sparkplug-broker-image-content.mjs";',
+  ),
+  "Sparkplug 镜像内容核验必须使用独立归档读取模块",
+);
+assert.ok(
+  scripts.ready?.includes("pnpm run test:sparkplug:broker:content &&"),
+  "完整质量链必须包含 Sparkplug 镜像内容核验测试",
+);
+assert.ok(
+  !scripts.ready?.includes("pnpm run sparkplug:broker:content"),
+  "真实镜像内容导出不得进入默认质量链",
+);
+assert.equal(
   scripts["test:mqtt:image"],
   "node --test scripts/docker-mqtt-image-review.cases.mjs",
   "MQTT 镜像审核测试入口不正确",

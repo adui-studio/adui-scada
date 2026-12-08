@@ -4378,3 +4378,19 @@ PR #284 的真实 Docker 构建在固定基础镜像身份核验阶段失败。�
 ## 2026-12-08 · A9-14b2 真实候选镜像构建通过
 
 维护者 Windows 22/22 与配置、中文、112 份 Markdown 检查通过；Vite+ 仍有两条类型感知警告。ae1d8507 后实际构建 SPARKPLUG_BROKER_CANDIDATE_BUILT、退出码 0，TARGET_DESCRIPTOR=sha256:43e47ec92787b437e9695763ef86e901bf8ff50816a5c7e541206ceb49d6fa7f，配置摘要合法缺省，5+2 层、15 项载荷及临时上下文回收通过。E-235/E-236 实际构建阻塞解除，E-237 类型收窄候选局部 22/22，最新正式零警告待验收。构建成功证据和输入载荷摘要见 VALIDATION；尚未独立回读镜像内容，不等于镜像安全、XSD、许可、扩展兼容或启动准入。保留四个 false 标志和原生产门禁，不重复构建或历史扫描。
+
+## 2026-12-08 · A9-14b2 镜像构建验收关闭与独立内容取证候选
+
+维护者 Windows 在 f6971257c89991550a297826285af0eb3d976ddc 实测专项 22/22（322.6828ms），共享配置 11、中文 639、Vite+ 791/604 零警告错误、112 份 Markdown 通过；结合 ae1d8507 真实构建退出码 0，E-235/E-236/E-237 对应阻塞关闭。明确授权后 PR #284 Squash 合入 main c0b5d90362c1c122b79b090132545968e1ef4405，验收与合并树完全一致。
+
+本批候选独立审核同一 TARGET_DESCRIPTOR sha256:43e47ec92787b437e9695763ef86e901bf8ff50816a5c7e541206ceb49d6fa7f，核对 OCI 目标与选中 Linux AMD64 平台的实际字节、七层、十五个文件，使用只读 image save 与短命临时归档，不启动或创建容器。新增协作专项 15/15，正式 Windows 增量与实际候选取证待验收。XSD/许可语义、扩展兼容、运行隔离与 SP-B01～08 仍未验收，不重复已完成构建或扫描。
+
+## 2026-12-08 · A9-14b2 实际镜像内容取证通过
+
+维护者 Windows 在 PR #285 分支首次验收：专项 15/15（200.9422ms），零失败、取消、跳过，共享配置 11 个 TSConfig 消费端通过；messages:check 报告五处 JSDoc 缺少中文、退出 1，后续 Vite+、文档及 Git 差异检查未执行。另行真实运行 sparkplug:broker:content 返回 SPARKPLUG_BROKER_IMAGE_CONTENT_VERIFIED，退出码 0。
+
+固定候选 ID sha256:43e47ec92787b437e9695763ef86e901bf8ff50816a5c7e541206ceb49d6fa7f，平台 Manifest sha256:c37f41fef9e7790d107eb5b81108b8b388913d99f0a6a96ce534f06bf2a6cdc5，Config sha256:abf37322b4f2db95de240fbf4c6a11ab153fbaef85b995f38c2ea33a12018ae8；5 个基础层、2 个新增层、15 个文件、116284248 字节、归档 208478208 字节，imageContentVerified=true、archiveReclaimed=true、containersCreated=false。
+
+E-238 为 E-103/E-143 同类复发：四处测试 JSDoc（typedef、两个 param、type）和一处核心 param 缺中文。只在原类型标签同行补充中文说明，保留类型、业务代码、原断言及中文检查器。按原扫描器逐行判定规则对两份完整远端源码复现 4+1 处并确认候选 0 处；移除 JSDoc 后逐字比较一致。该局部规则复核不等于运行全仓 messages:check 或正式 Vite+，本批未重新执行 Node 专项。
+
+真实镜像内容证据沿用上述首次运行；不冒称修复提交已实际重新导出。保留 configSchemaVerified=false、licenseReviewComplete=false、imageSecurityVerified=false、extensionCompatibilityVerified=false、startupAdmitted=false、brokerStarted=false；不关闭 SP-B01～08。保留镜像，不重复构建、导出、扫描或启动。PR #285 保持 Draft；正式中文、Vite+、文档与差异复验通过后再按维护者授权合并。
