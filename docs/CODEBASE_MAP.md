@@ -2795,3 +2795,8 @@ Registry 与设备模板新增独立固定 broker-local，原 offline、三协�
 - [AduiRbacProbe.java](../scripts/sparkplug-jvm/AduiRbacProbe.java)：固定来源类链接、实际 JAXB、用户/角色权限、哈希金样及负向校验，不调用 Broker 或扩展启动回调。
 - [sparkplug-broker-read.mjs](../scripts/sparkplug-broker-read.mjs)：两种固定读取模式共享内部隔离、台账、回收，旧模式参数不变。
 - [sparkplug-broker-read.cases.mjs](../scripts/sparkplug-broker-read.cases.mjs)：原 13 项加 7 项 JVM 回归，合计 20 项，默认 ready 只运行替身与产物核验。
+
+## 2026-12-08 · A9-14b2 运行准入评审验收关闭与 Java 风险补证候选
+
+- [sparkplug-broker-risk-evidence.mjs](../scripts/sparkplug-broker-risk-evidence.mjs)：固定组合镜像 Java 风险取证、实际许可原文、Maven PURL 限定投影与差异、Scanner 原始成功报告及前后固定身份，始终拒绝签发启动准入。
+- [sparkplug-broker-risk-evidence.cases.mjs](../scripts/sparkplug-broker-risk-evidence.cases.mjs)：10 项 Node 原生测试，固定 Docker 与镜像身份替身、材料摘要、Maven 投影、异常和 CLI 参数拒绝。

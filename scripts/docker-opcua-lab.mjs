@@ -294,7 +294,22 @@ export function dockerCommandFailureMessage(stage, result) {
   );
 }
 
-function spawnDocker(args, env, showOutput, timeout) {
+/** 仅固定形式的本地 CycloneDX 查询使用较大捕获容量，其他 Docker 调用保持原上限。 */
+export function dockerCommandOutputLimit(args) {
+  return args.length === 7 &&
+    args[0] === "scout" &&
+    args[1] === "sbom" &&
+    args[2] === "--format" &&
+    args[3] === "cyclonedx" &&
+    args[4] === "--platform" &&
+    args[5] === "linux/amd64" &&
+    (/^local:\/\/sha256:[0-9a-f]{64}$/u.test(args[6]) ||
+      /^local:\/\/adui-scada-lab\/sparkplug-risk:sha256-[0-9a-f]{64}$/u.test(args[6]))
+    ? 8 * 1024 * 1024
+    : 1024 * 1024;
+}
+
+function spawnDocker(args, env, showOutput, timeout, maxBuffer = 1024 * 1024) {
   const result = spawnSync("docker", args, {
     cwd: ROOT,
     shell: false,
@@ -303,7 +318,7 @@ function spawnDocker(args, env, showOutput, timeout) {
     env,
     timeout,
     stdio: showOutput ? ["ignore", "inherit", "inherit"] : ["ignore", "pipe", "pipe"],
-    maxBuffer: 1024 * 1024,
+    maxBuffer,
   });
   return {
     status: result.status,
@@ -324,13 +339,13 @@ function dockerContext(args, showOutput = false, timeout = 30000) {
 }
 
 /** 实际操作始终使用已核验的 --host，剥离所有连接覆盖变量。 */
-function docker(args, showOutput = false, timeout = 30000) {
+function docker(args, showOutput = false, timeout = 30000, maxBuffer = 1024 * 1024) {
   const env = Object.fromEntries(
     Object.entries(process.env).filter(
       ([key]) => !/^(SCADA_|COMPOSE_)/u.test(key) && !DOCKER_CONNECTION_BLOCKED_ENV.has(key),
     ),
   );
-  return spawnDocker(args, env, showOutput, timeout);
+  return spawnDocker(args, env, showOutput, timeout, maxBuffer);
 }
 
 function checked(run, args, stage, showOutput = false, timeout = 30000) {
@@ -379,7 +394,7 @@ function requireLocalDocker() {
   }
 
   const run = (args, showOutput, timeout) =>
-    docker(["--host", endpoint, ...args], showOutput, timeout);
+    docker(["--host", endpoint, ...args], showOutput, timeout, dockerCommandOutputLimit(args));
 
   if (checked(run, ["info", "--format", "{{.OSType}}"], "引擎类型查询") !== "linux") {
     throw new DockerLabError("Docker 引擎检查失败：必须使用 Linux 容器引擎");

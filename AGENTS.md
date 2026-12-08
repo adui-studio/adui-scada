@@ -399,3 +399,21 @@ PR #290 保持 Draft，Assignee adui-dev；不改变固定镜像、权限租约�
 维护者 Windows 在 PR #292 完成 Node 原生读取及 JVM 专项 20/20（459.7939ms），零失败、取消、跳过；共享配置 11 个 TSConfig 消费端、中文文案 657 文件、Vite+ 809 个格式文件/622 个受检文件零警告、Lint 与类型错误、112 份 Markdown 及 Git 差异检查通过。最终格式提交 `7b6509a573a467b57744b8c258bc35a977e4af7f` 已推送，三份 MJS 差异审查仅格式调整。真实固定镜像 JVM 报告 `SPARKPLUG_BROKER_JVM_PREFLIGHT_VERIFIED`、退出 0；UID/GID 10000、两份 XML 读取、两处旧路径不存在、实际解析、SDK 链接、2 用户/2 角色/10 权限、哈希金样、缺失用户负向对照、无归档、资源与秘密回收均通过。无网络创建、无残留、无明文口令挂载。维护者明确授权后 PR #292 Squash 合入 main `647ae86e612ddd66b5ec04a558abee90ec2646de`，Git Tree `c5ea081b680698ac704564a855beda7c4e4c1750` 与验收提交一致。
 
 下一阶段见 [Sparkplug 独立 Broker 运行准入评审](docs/SPARKPLUG_BROKER_RUN_ADMISSION.md)。固定版本上游源码核实：run.sh 要求 home 可写且启用 OOM 堆转储；Broker 扩展系统和 RBAC 主类可能记录错误或无认证 provider 警告而不退出进程。后续保持只读根，固定独立启动入口，不能以进程或监听代替正反向认证；缺失扩展按外层门禁失败关闭。历史基础 JRE 风险修复延期不等于组合镜像风险接受；实际制品许可、组合镜像风险处置与独立单次授权仍缺失。本轮仅设计与文档，不创建/启动容器，不改依赖、配置或代码，不重复已通过专项。SP-B01～08 及所有运行/生产准入标志仍 false。
+
+## 2026-12-08 · A9-14b2 运行准入评审验收关闭与 Java 风险补证候选
+
+维护者 Windows 在 PR #293 完成 Vite+ 810 个格式文件、622 个受检文件零警告、Lint 与类型错误，113 份 Markdown 和 Git 差异检查通过。最终格式提交 `3f95f23c9bf5fe34951dd652310c5b3addcd7d0c` 已推送，实际差异仅一份 Markdown 表格排版。经维护者明确授权 Squash 合入 main `42ef6195640827d19d766257bdd9d9b47cb8e373`，Git Tree `2011fea6790e358c720fae43430843fcb9873a6a` 与验收提交完全一致。该文档合并不构成独立风险接受或 Broker 启动授权。
+
+新增 `scripts/sparkplug-broker-risk-evidence.mjs`，只接受 Windows 本机唯一确认参数 `--confirm-sparkplug-java-risk-review`。复用现有固定发行包读取、受限 ZIP 提取和已验收候选库存，核对官方 SBOM JSON 与五份公开许可材料的长度、SHA-256 和 UTF-8 字节解码；确认原官方 SBOM 顶层 58 项，保留五份许可原文，供实际材料义务人工评审，不以摘要或上游 LICENSE 替代实际文件，不擅自选择许可证。复用现有本机 Docker Runner 及 `inspectFixedSparkplugImage` 前后核对固定组合镜像与平台清单，不接受可变标签、任意镜像、任意文件、任意命令或外部报告。
+
+实际 Scanner 风险取证与许可材料审核见 [独立运行准入](docs/SPARKPLUG_BROKER_RUN_ADMISSION.md)。
+
+本批新增的是固定组合镜像 Java 风险和实际许可材料取证能力，不是完整 SBOM、完整许可法律结论、漏洞可达性分析、镜像安全通过或风险接受。报告只在维护者显式命令后产生，不自动写入仓库或上传；原文与扫描输出仅供本机审核（分享前核对可能存在的本机路径等信息），不创建容器、网络或秘密，不启动 Broker、不重建、导出、拉取镜像，不重复基础 JRE 历史扫描，不新增第三方依赖，不开放生产和设备写入。licenseReviewComplete、imageSecurityVerified、riskAccepted、extensionCompatibilityVerified、runtimeIsolationVerified、startupAdmitted、brokerStarted 仍 false；SP-B01～08 不关闭。
+
+## 2026-12-08 · A9-14b2 组合镜像 SBOM 读取阻塞与修复候选
+
+PR #294 维护者在 `40e78342` 完成风险专项 10/10、共享配置、中文文案、Vite+ 812/624 零警告错误、113 份文档及 Git 差异检查；真实风险入口在组合镜像 SBOM 读取阶段退出 1，尚未取得实际组件及漏洞证据。E-243 修复候选仅将固定形式本地 CycloneDX 查询的捕获及读取上限提高至 8 MiB，其他 Docker 命令、许可材料和 Maven CVE 仍为 1 MiB，区分外部子进程异常、输出超限、超时、权限及非零退出，保留脱敏计数与原安全边界。协作独立 Node 探针实际 6/6，不是全仓专项；新增风险专项预期 13/13，Windows 真实 Scout 和正式质量链待复验。实际失败根因仍未确定，不重复基础 JRE 扫描，不重建、拉取、启动镜像或自动重试，不放行 Broker。详见 [验收](docs/VALIDATION.md)。
+
+## 2026-12-08 · A9-14b2 Scout 空镜像引用阻塞与固定本地名称候选
+
+PR #294 在 `00f02b21` 的维护者 Windows 风险专项 13/13、共享 Docker Runner 16/16、Vite+ 812/624 零警告错误、113 份文档和其他增量门禁通过，工作区干净。实际 Scout v1.28.0 缓存索引 244 个全部包后报 `could not parse reference: `，退出 1；未取得实际 Maven 风险证据。原构建没有 `--tag`，E-244 候选使用固定摘要命名的专用本地别名，查询缺失才创建、已有只复用同身份，扫描前后核验，不自动覆盖或删除、不自动重试。新的 Windows 唯一确认参数为 `--confirm-sparkplug-java-risk-review-with-local-alias`；旧参数拒绝。显式执行仅可能增加一个持久本地标签，即使失败也保留；仅本次进程及其子进程请求 `DOCKER_SCOUT_NO_CACHE=true`，不清理全局缓存。要求独占本机 Docker，不与 retag 或清理并发。保留固定目标及平台身份、Maven 限定、300 秒和原安全门禁；不拉取、构建、导出、启动镜像或容器，不重复基础 JRE CVE 扫描。协作独立 Node 探针 6/6；正式风险 16 项、共享 Runner 16 项、Vite+、真实 Scout 待复验。根因解释及新方案兼容性尚未实机闭环。详见 [验收](docs/VALIDATION.md)。

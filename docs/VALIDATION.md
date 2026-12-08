@@ -7266,3 +7266,35 @@ Windows 增量验收：`pnpm run test:sparkplug:broker:read && pnpm run config:c
 下一阶段见 [Sparkplug 独立 Broker 运行准入评审](SPARKPLUG_BROKER_RUN_ADMISSION.md)。固定版本上游源码核实：run.sh 要求 home 可写且启用 OOM 堆转储；Broker 扩展系统和 RBAC 主类可能记录错误或无认证 provider 警告而不退出进程。后续保持只读根，固定独立启动入口，不能以进程或监听代替正反向认证；缺失扩展按外层门禁失败关闭。历史基础 JRE 风险修复延期不等于组合镜像风险接受；实际制品许可、组合镜像风险处置与独立单次授权仍缺失。本轮仅设计与文档，不创建/启动容器，不改依赖、配置或代码，不重复已通过专项。SP-B01～08 及所有运行/生产准入标志仍 false。
 
 本轮为文档变更，未执行完整 Node、Vite+ 或真实 Docker；维护者仅需执行 vp check、docs:check 与 Git 差异检查，无须重复前序实机 JVM 预检。
+
+## 2026-12-08 · A9-14b2 运行准入评审验收关闭与 Java 风险补证候选
+
+维护者 Windows 在 PR #293 完成 Vite+ 810 个格式文件、622 个受检文件零警告、Lint 与类型错误，113 份 Markdown 和 Git 差异检查通过。最终格式提交 `3f95f23c9bf5fe34951dd652310c5b3addcd7d0c` 已推送，实际差异仅一份 Markdown 表格排版。经维护者明确授权 Squash 合入 main `42ef6195640827d19d766257bdd9d9b47cb8e373`，Git Tree `2011fea6790e358c720fae43430843fcb9873a6a` 与验收提交完全一致。该文档合并不构成独立风险接受或 Broker 启动授权。
+
+新增 `scripts/sparkplug-broker-risk-evidence.mjs`，只接受 Windows 本机唯一确认参数 `--confirm-sparkplug-java-risk-review`。复用现有固定发行包读取、受限 ZIP 提取和已验收候选库存，核对官方 SBOM JSON 与五份公开许可材料的长度、SHA-256 和 UTF-8 字节解码；确认原官方 SBOM 顶层 58 项，保留五份许可原文，供实际材料义务人工评审，不以摘要或上游 LICENSE 替代实际文件，不擅自选择许可证。复用现有本机 Docker Runner 及 `inspectFixedSparkplugImage` 前后核对固定组合镜像与平台清单，不接受可变标签、任意镜像、任意文件、任意命令或外部报告。
+
+已核对 [Docker Scout SBOM CLI](https://docs.docker.com/reference/cli/docker/scout/sbom/) 与 [Docker Scout CVE CLI](https://docs.docker.com/reference/cli/docker/scout/cves/) 官方参数：`local://` 只从本地镜像存储解析，不回退镜像注册表；不意味着扫描器完全离线，漏洞数据库查询可能需要网络。先查询版本和固定组合镜像 CycloneDX SBOM，再投影实际识别的 Maven PURL（最多 2048 个组件、8 层嵌套，去除重复 PURL，区分 type=pom）。按原 PURL 的 group/name/version 字段（保持编码原值，忽略 qualifier）比较非 POM 组件与官方顶层 SBOM，保留实际识别清单、官方缺项和额外识别项。额外项不是已证明属于 RBAC 的全部依赖，匹配不证明分类器、制品字节或 shaded JAR 完整覆盖。零非 POM Maven 识别即阻断。只调用固定 `scout cves --exit-code --format packages --only-package-type maven --platform linux/amd64 local://固定组合镜像ID` 取证，不调用原基础 JRE 扫描入口，不使用 --ignore-base、--only-fixed 或严重性过滤；基础 JRE 历史 260 项及退出 2 保持原样。Maven 过滤限定报告范围，不声称扫描器内部不索引基础镜像。扫描器版本、起止时刻、SBOM 摘要、原始标准输出及摘要保留在 JSON；每次查询/扫描有界，SBOM 与扫描分别最多 300 秒，沿用 Runner 1 MiB 输出上限，外部异常和 stderr 不回显。退出 0 仅表示扫描器未报告发现，退出 2 表示扫描发现且须有实际标准输出，其他退出/输出缺失/身份漂移均拒绝并退出 1。
+
+协作 Linux Node.js 22.16.0 已实际执行两份候选源码语法检查与 10 项 Node 原生测试（237.4805ms），10/10、0 失败/取消/跳过。覆盖六份材料摘要与实际 UTF-8 原文、Maven/POM/嵌套/非法结构、实际 SHA-256、镜像身份和架构漂移、扫描错误/空证据/超限、退出 0/2 与拒绝风险标志、非法和正确确认参数子进程；正确确认参数在 Linux 验证平台拒绝，Windows Runner 替身到达路径待本机复验。实际源码 Git Blob `163563a8e29bc0e3fc5fca2ee5bc599c8ef397bc`、测试 `9c155b46c8e0d82bfaad384b3e11a960659ff65a` 与本地实测字节完全一致。Docker、官方固定 ZIP 读取、真实 Scout 输出、正式 Vite+ 与全仓中文及文档检查尚未实测，协作环境 DNS 无法拉取完整工作区。错误复盘全文已获取并核对相关条目，未逐段全文通读。
+
+Windows 增量验收：`pnpm run test:sparkplug:broker:risk && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`，预期 10/10、零警告错误、113 份 Markdown。质量通过后只需一次显式 `pnpm run sparkplug:broker:risk --confirm-sparkplug-java-risk-review`；亦可直接用 `node scripts/sparkplug-broker-risk-evidence.mjs --confirm-sparkplug-java-risk-review` 将 JSON 标准输出保存至本机非生产临时文件，立即记录退出码，按需提供经审查的报告。预期状态为 SPARKPLUG_JAVA_SCAN_FINDINGS（退出 2）或 SPARKPLUG_JAVA_SCAN_NO_FINDINGS_REPORTED（退出 0），具体包数、缺项和风险数不得预填。两种均不签发启动许可。若退出 1 或报告不完整，保留固定诊断、不自动重扫或换镜像；优先定位实际 Scanner 格式/本地镜像解析或材料问题。默认 ready 仅运行新增离线测试。
+
+本批新增的是固定组合镜像 Java 风险和实际许可材料取证能力，不是完整 SBOM、完整许可法律结论、漏洞可达性分析、镜像安全通过或风险接受。报告只在维护者显式命令后产生，不自动写入仓库或上传；原文与扫描输出仅供本机审核（分享前核对可能存在的本机路径等信息），不创建容器、网络或秘密，不启动 Broker、不重建、导出、拉取镜像，不重复基础 JRE 历史扫描，不新增第三方依赖，不开放生产和设备写入。licenseReviewComplete、imageSecurityVerified、riskAccepted、extensionCompatibilityVerified、runtimeIsolationVerified、startupAdmitted、brokerStarted 仍 false；SP-B01～08 不关闭。
+
+## 2026-12-08 · A9-14b2 组合镜像 SBOM 读取阻塞与修复候选
+
+维护者 Windows 在 `40e78342d1dfba8a1714acadcc4eff0b94f7d7bc` 对应工作区通过风险专项 10/10（247.1511ms）、共享配置 11 个 TSConfig 消费端、中文文案 659 文件、Vite+ 812 个格式文件/624 个受检文件零警告、Lint 与类型错误、113 份 Markdown 和 Git 差异检查；格式提交已推送。实际风险入口报告“Sparkplug 组合镜像风险取证失败：组合镜像 SBOM 读取”，退出 1，未取得实际 SBOM 或 Maven CVE 证据，故不关闭 PR #294。原错误合并了非零退出、子进程异常与 1 MiB 输出超限；仅凭旧日志不能确定本机唯一根因。
+
+仅固定形式 `scout sbom --format cyclonedx --platform linux/amd64 local://sha256:固定摘要` 的共享本机 Runner 捕获及风险读取上限提高到 8 MiB，其他 Docker 调用、Maven CVE 与许可材料仍为 1 MiB；保留 300 秒超时、固定身份前后核验、组件数量/深度门禁。诊断区分输出超限、超时、命令缺失、权限、其他子进程异常和扫描器退出异常或输出无效；仅记录固定阶段、退出码与已捕获输出字节数，不回显外部 stderr、路径或原始异常。成功报告补充 `scoutBomBytes` 和 `scoutBomOutputLimit`。不自动重试、切换镜像引用、拉取或重建镜像，不重复基础 JRE 历史 260 项扫描，不创建容器或启动 Broker，风险及启动门禁保持 false。
+
+协作 Linux Node.js 22.16.0 实际运行从候选相关函数独立还原的六项原生探针，6/6、0 失败/取消/跳过（319.707009ms）。真实 Node 子进程输出 2 MiB 在原 1 MiB 限额触发 ENOBUFS，在 8 MiB 限额完整捕获；覆盖命令预算隔离、较大 JSON、异常分类脱敏、双流超限及 CVE 旧限额和退出 2。该探针不是完整仓库测试；新增仓库专项三项，预期 13/13，待维护者 Windows 实测。协作环境无法解析 GitHub 域名克隆，未运行全仓 Vite+、文档检查或真实 Scout；错误复盘全文已获取并核对相关条目，未逐段全文通读。共享 Runner 静态回归亦待正式执行。
+
+## 2026-12-08 · A9-14b2 Scout 空镜像引用阻塞与固定本地名称修复候选
+
+维护者 Windows 在 `00f02b2126dd9cad4800e9eaab34b8711302d26f` 完成风险专项 13/13（351.8078ms）、OPC UA Docker Runner 16/16（78.5007ms）、共享配置 11 个消费端、中文 659 文件、Vite+ 812 格式/624 受检零警告错误、113 份文档及 Git 差异检查；工作区干净，无需格式提交。E-243 容量及诊断代码在上述范围复验通过。真实 SBOM 仍退出 1、stdout 0、stderr 202 字节、无系统错误；2026-12-08 15:04:10+08:00 独立诊断取得 Scout v1.28.0（git cfd5fa8a65edd1216b4a46e6797f1831dc40ae73）原文 `SBOM of image already cached, 244 packages indexed` 与 `could not parse reference: `。244 为缓存索引的全部包计数，不是 Maven 组件数或漏洞数。
+
+E-244 候选：仓库原固定构建命令使用 `--load` 但不传 `--tag`，原 Scout 使用无名称目标摘要；空引用发生于缓存索引之后，命名元数据或旧缓存兼容问题是依据现有日志的解释，尚未获得 Scanner 内部实现或实机根因闭环。依据 [Scout SBOM CLI](https://docs.docker.com/reference/cli/docker/scout/sbom/)、[Docker 镜像标签](https://docs.docker.com/reference/cli/docker/image/tag/) 和 [Scout 缓存配置](https://docs.docker.com/scout/how-tos/configure-cli/)，新增固定本地别名 `adui-scada-lab/sparkplug-risk:sha256-43e47ec92787b437e9695763ef86e901bf8ff50816a5c7e541206ceb49d6fa7f`。先通过原固定镜像身份和架构核验，再查询精确别名；缺失时仅从固定 Image ID 创建、已有时只复用同身份，其他身份、列表异常、创建失败或漂移即拒绝。SBOM 前、Maven CVE 前后均核对别名实际 Id，保留原目标/平台前后检查；仅扫描本地命名引用，不回退 registry。该操作须独占本机 Docker，不与其他 retag 或清理并发；前后核验不声称提供对抗恶意并发的原子标签锁。
+
+真实入口仅在 Windows 接受新的唯一参数 `--confirm-sparkplug-java-risk-review-with-local-alias`，旧参数拒绝；显式执行可能增加一个持久的本地镜像标签，即使取证失败也保留，不主动删除镜像或覆盖已有名称，不改 Docker 全局配置。入口进程及子进程设置 `DOCKER_SCOUT_NO_CACHE=true`，请求绕过旧 SBOM 缓存，不清理全局缓存；可能重新索引组合镜像全部包，但 Maven CVE 仍限定 maven，不执行原 JRE 260 项历史 CVE 扫描。仅精确本地 SBOM 命令形式允许 8 MiB，其他输出、超时、组件门禁不变；新增空引用脱敏故障分类。报告补充 `scannerReference`、`scanAliasCreated`、`scanAliasRetained`；风险接受、完整许可及启动门禁保持 false，不重新构建、下载、导出、启动镜像或容器，不连接设备。
+
+协作 Linux Node.js 22.16.0 使用独立还原的别名函数和容量判断、简化替身 Runner 实际通过六项探针，6/6、零失败/取消/跳过（111.065181ms），覆盖创建、复用、冲突、列表及创建失败、漂移、捕获范围；并非完整仓库专项或真实 Scout 验收。新增三项仓库专项，预期风险 16/16、OPC UA Runner 16/16；正式 Windows Vite+ 与真实扫描仍待复验。协作容器 DNS 不能直接克隆 GitHub；错误复盘全文已获取并核对相关条目，未逐段通读。
