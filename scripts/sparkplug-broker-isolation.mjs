@@ -149,8 +149,7 @@ function networkOptionIssues(options) {
       )
         issues.push("Options.MTU");
     } else if (key === "com.docker.network.bridge.host_binding_ipv4") {
-      if (value !== "127.0.0.1" && value !== "0.0.0.0")
-        issues.push("Options.host_binding_ipv4");
+      if (value !== "127.0.0.1" && value !== "0.0.0.0") issues.push("Options.host_binding_ipv4");
     } else {
       if (!issues.includes("Options.未知选项")) issues.push("Options.未知选项");
     }
