@@ -2188,4 +2188,4 @@
 - [Moby containerd 镜像存储 inspect](https://github.com/moby/moby/blob/923ba4711318c3acb08e43711860b213e441faff/daemon/containerd/image_inspect.go)
 - [Moby ImageInspect 响应类型](https://github.com/moby/moby/blob/923ba4711318c3acb08e43711860b213e441faff/api/types/image/image_inspect.go)
 - [Buildx 构建元数据格式](https://github.com/docker/buildx/blob/c50d72e5c7474323ce579173263956fafa6921de/docs/reference/buildx_build.md)
-本次新增专项预计 17/17（原 8 项 + 身份 8 项 + containerd 构建流程 1 项），须以实际 Node 运行日志为准。Windows Vite+、中文、文档和 Git 检查及真实 Docker 构建尚待最新 HEAD 复验；本地 Docker 的实际身份形态仍以脱敏诊断为准。未启动容器、未扫描已登记的 260 项非生产 JRE 漏洞，不改变生产准入、startupAdmitted=false、brokerStarted=false。
+  本次新增专项预计 17/17（原 8 项 + 身份 8 项 + containerd 构建流程 1 项），须以实际 Node 运行日志为准。Windows Vite+、中文、文档和 Git 检查及真实 Docker 构建尚待最新 HEAD 复验；本地 Docker 的实际身份形态仍以脱敏诊断为准。未启动容器、未扫描已登记的 260 项非生产 JRE 漏洞，不改变生产准入、startupAdmitted=false、brokerStarted=false。

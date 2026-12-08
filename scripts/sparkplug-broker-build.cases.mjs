@@ -321,10 +321,7 @@ void test("Sparkplug containerd 实际构建按目标描述符查询候选并回
     }
     assert.equal(args[0], "build");
     context = args.at(-1);
-    writeFileSync(
-      args[args.indexOf("--metadata-file") + 1],
-      JSON.stringify(metadataReport),
-    );
+    writeFileSync(args[args.indexOf("--metadata-file") + 1], JSON.stringify(metadataReport));
     return { status: 0, stdout: "" };
   };
   const result = buildSparkplugPayload(files, run);
@@ -336,7 +333,10 @@ void test("Sparkplug containerd 实际构建按目标描述符查询候选并回
   assert.equal(result.startupAdmitted, false);
   assert.equal(result.brokerStarted, false);
   assert.equal(existsSync(context), false);
-  assert.deepEqual(calls.map((args) => args[0]), ["pull", "image", "build", "image"]);
+  assert.deepEqual(
+    calls.map((args) => args[0]),
+    ["pull", "image", "build", "image"],
+  );
 });
 
 void test("Sparkplug 构建失败回收上下文且不检查或启动候选镜像", () => {

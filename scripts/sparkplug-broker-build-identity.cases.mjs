@@ -93,7 +93,10 @@ void test("Sparkplug 基础镜像身份拒绝摘要、描述符、平台及层�
     { ...baseContainerd, RootFS: { Type: "layers", Layers: baseLayers.slice(1) } },
     { ...baseContainerd, Architecture: "arm64" },
   ]) {
-    assert.throws(() => verifySparkplugBaseImage(image), /固定基础镜像身份不匹配|本地镜像身份结构无效/u);
+    assert.throws(
+      () => verifySparkplugBaseImage(image),
+      /固定基础镜像身份不匹配|本地镜像身份结构无效/u,
+    );
   }
 });
 
@@ -121,12 +124,7 @@ void test("Sparkplug 构建元数据拒绝缺失或不一致的配置、目标�
 
 void test("Sparkplug 传统镜像存储拒绝容器描述符与候选身份漂移", () => {
   assert.throws(
-    () =>
-      verifySparkplugBuildImage(
-        baseClassic,
-        { ...candidateClassic, Id: targetDigest },
-        report,
-      ),
+    () => verifySparkplugBuildImage(baseClassic, { ...candidateClassic, Id: targetDigest }, report),
     /来源或禁止启动配置不匹配/u,
   );
   assert.throws(
@@ -193,11 +191,7 @@ void test("Sparkplug 固定基础镜像诊断仅输出已校验摘要，不回�
     ...baseContainerd,
     Descriptor: { ...baseContainerd.Descriptor, digest: "外部敏感诊断" },
   };
-  assert.throws(
-    () => verifySparkplugBaseImage(invalid),
-    {
-      message:
-        `Sparkplug 固定基础镜像身份不匹配：本地 ID=${baseManifest}，描述符=无有效摘要，层数=5`,
-    },
-  );
+  assert.throws(() => verifySparkplugBaseImage(invalid), {
+    message: `Sparkplug 固定基础镜像身份不匹配：本地 ID=${baseManifest}，描述符=无有效摘要，层数=5`,
+  });
 });
