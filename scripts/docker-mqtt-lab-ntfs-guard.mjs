@@ -7,9 +7,19 @@ const DIRECTORY = /^adui-scada-mqtt-[A-Za-z0-9]{6}$/u;
 const PUBLISHER = "scada_mqtt_publisher_password";
 const GATEWAY = "scada_mqtt_gateway_password";
 const SUCCESS = "NTFS_ACL_OK";
+const MQTT_FILES = Object.freeze({ publisher: PUBLISHER, gateway: GATEWAY });
+export const SPARKPLUG_SECRET_FILES = Object.freeze({
+  gateway: "scada_sparkplug_gateway_password",
+  edge: "scada_sparkplug_edge_password",
+  credentials: "credentials.xml",
+});
+const SPARKPLUG_DIRECTORY = /^adui-scada-sparkplug-secret-[A-Za-z0-9]{6}$/u;
 
 // 固定 Windows PowerShell 5.1 程序；仅从标准输入读取操作和路径，不接收口令。
-const ACL_SCRIPT = String.raw`
+/** @param {RegExp} directoryPattern - 固定协议目录规则。
+ * @param {Readonly<Record<string, string>>} files - 固定协议文件白名单。 */
+function aclScript(directoryPattern, files) {
+  return String.raw`
 $ErrorActionPreference = 'Stop'
 try {
     [Console]::InputEncoding = [System.Text.UTF8Encoding]::new($false)
@@ -57,7 +67,7 @@ try {
 
     $directoryPath = if ($action -eq 'directory') { $path } else { [System.IO.Path]::GetDirectoryName($path) }
     $dir = [System.IO.DirectoryInfo]::new($directoryPath)
-    if ($dir.Name -cnotmatch '^adui-scada-mqtt-[A-Za-z0-9]{6}$') { throw '目录名称无效' }
+    if ($dir.Name -cnotmatch '${directoryPattern.source}') { throw '目录名称无效' }
     for ($parent = $dir; $null -ne $parent; $parent = $parent.Parent) {
         if (-not $parent.Exists -or ($parent.Attributes -band [System.IO.FileAttributes]::ReparsePoint)) {
             throw '目录路径或重解析点无效'
@@ -77,7 +87,7 @@ try {
     } else {
         Assert-Acl ($dir.GetAccessControl()) $true
         $file = [System.IO.FileInfo]::new($path)
-        if ($file.Name -cnotin @('scada_mqtt_publisher_password', 'scada_mqtt_gateway_password') -or
+        if ($file.Name -cnotin @(${Object.values(files).map((name) => "'" + name + "'").join(", ")}) -or
             -not $file.Exists -or $file.Length -ne 0 -or
             ($file.Attributes -band [System.IO.FileAttributes]::ReparsePoint)) { throw '角色文件无效' }
         Assert-Acl ($file.GetAccessControl()) $false
@@ -89,21 +99,24 @@ try {
     exit 1
 }
 `;
-
-function requireEvidence(condition, message) {
-  if (!condition) throw new Error("MQTT NTFS " + message);
 }
 
 function validPath(path) {
   return typeof path === "string" && /^[A-Za-z]:\\/u.test(path) && !/[\r\n\0]/u.test(path);
 }
 
-/** 固定本机子进程；目录保护和文件核验均在写入口令前执行。 */
-export function createWindowsMqttNtfsGuard({
+/** 仅内部固定协议配置可选择目录与文件白名单，不接受任意路径策略。
+ * @param {string} prefix - 固定协议诊断名称。
+ * @param {RegExp} directoryPattern - 固定协议目录规则。
+ * @param {Readonly<Record<string, string>>} files - 固定协议文件白名单。 */
+function createWindowsLabNtfsGuard(prefix, directoryPattern, files, {
   platform = process.platform,
   systemRoot = process.env.SystemRoot,
   run = spawnSync,
 } = {}) {
+  function requireEvidence(condition, message) {
+    if (!condition) throw new Error(prefix + " NTFS " + message);
+  }
   requireEvidence(platform === "win32" && validPath(systemRoot), "仅允许 Windows 本机权限探针");
   const executable = win32.join(
     systemRoot,
@@ -112,7 +125,7 @@ export function createWindowsMqttNtfsGuard({
     "v1.0",
     "powershell.exe",
   );
-  const encoded = Buffer.from(ACL_SCRIPT, "utf16le").toString("base64");
+  const encoded = Buffer.from(aclScript(directoryPattern, files), "utf16le").toString("base64");
   let directory;
   let stage = "directory";
   const verified = new Set();
@@ -134,7 +147,7 @@ export function createWindowsMqttNtfsGuard({
         },
       );
     } catch {
-      throw new Error("MQTT NTFS 权限子进程未确认完成");
+      throw new Error(prefix + " NTFS 权限子进程未确认完成");
     }
     requireEvidence(
       !result?.error &&
@@ -149,7 +162,7 @@ export function createWindowsMqttNtfsGuard({
 
   function protectDirectory(path) {
     requireEvidence(
-      !directory && validPath(path) && DIRECTORY.test(win32.basename(path)),
+      !directory && validPath(path) && directoryPattern.test(win32.basename(path)),
       "目录无效",
     );
     checked("directory", path);
@@ -157,15 +170,18 @@ export function createWindowsMqttNtfsGuard({
   }
 
   function verifyFile(path) {
+    const role = validPath(path)
+      ? Object.keys(files).find((key) => files[key] === win32.basename(path))
+      : undefined;
     requireEvidence(
       directory &&
         validPath(path) &&
         win32.dirname(path) === directory &&
-        [PUBLISHER, GATEWAY].includes(win32.basename(path)) &&
+        role !== undefined &&
         !verified.has(path),
       "角色文件无效",
     );
-    stage = win32.basename(path) === PUBLISHER ? "publisher" : "gateway";
+    stage = role;
     checked("file", path);
     verified.add(path);
   }
@@ -174,14 +190,24 @@ export function createWindowsMqttNtfsGuard({
     stage = "complete";
     requireEvidence(
       directory &&
-        paths?.publisher === win32.join(directory, PUBLISHER) &&
-        paths?.gateway === win32.join(directory, GATEWAY) &&
-        verified.size === 2 &&
-        verified.has(paths.publisher) &&
-        verified.has(paths.gateway),
-      "双角色权限证据不完整",
+        verified.size === Object.keys(files).length &&
+        (prefix === "MQTT" || Object.keys(paths ?? {}).length === Object.keys(files).length) &&
+        Object.entries(files).every(([role, name]) =>
+          paths?.[role] === win32.join(directory, name) && verified.has(paths[role]),
+        ),
+      prefix === "MQTT" ? "双角色权限证据不完整" : "三文件权限证据不完整",
     );
   }
 
   return Object.freeze({ protectDirectory, verifyFile, assertComplete, getStage: () => stage });
+}
+
+/** 保留原 MQTT 双角色权限契约及阶段诊断。 */
+export function createWindowsMqttNtfsGuard(options = {}) {
+  return createWindowsLabNtfsGuard("MQTT", DIRECTORY, MQTT_FILES, options);
+}
+
+/** 独立 Sparkplug 三文件权限契约，不接受 MQTT 文件或任意配置覆盖。 */
+export function createWindowsSparkplugNtfsGuard(options = {}) {
+  return createWindowsLabNtfsGuard("Sparkplug", SPARKPLUG_DIRECTORY, SPARKPLUG_SECRET_FILES, options);
 }

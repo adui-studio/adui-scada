@@ -331,3 +331,11 @@ Windows 集中验收：`pnpm run test:sparkplug:broker:stopped && pnpm run confi
 仅在已格式化的远端源码补入限定兼容与诊断：Options 仅接受空表示或 MTU 字符串 0/576～65535、默认端口绑定 127.0.0.1/0.0.0.0；未知选项（包括 nat-unprotected）、非法值和数组均拒绝，不回显外部字段名或值。默认绑定地址的兼容只针对该停止态无端口发布契约，不意味着许可发布端口。创建明确 `--ipv4=true` 并要求实际 EnableIPv4=true，保持 Internal=true、EnableIPv6=false、bridge/local、Ingress/Attachable=false、精确身份和网络成员检查，增加固定字段诊断，消除内部重复前缀。其他容器、启动、镜像、资源回收逻辑、依赖和质量脚本不变。
 
 PR #288 保持 Draft、Assignee adui-dev，E-239 待真实复验。新代码可定位不匹配的固定字段，但不能宣称现场故障已解决。Windows 定向执行 `pnpm run test:sparkplug:broker:stopped && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`，预计 13/13；通过后维护者显式重试一次 `pnpm run sparkplug:broker:stopped --confirm-sparkplug-stopped-only`。脚本仍先查询旧残留，失败时保留诊断，不强制删除或自动重试。未完成真实停止态隔离、完整许可、安全、扩展或启动门禁；不启动 Broker、不重建/扫描/导出镜像、不重复许可证据或 XSD。
+
+## 2026-12-08 · A9-14b2 停止态验收关闭与临时凭据租约候选
+
+PR #288 真实固定停止态隔离及回收已通过并合并，E-239 实机阻塞关闭。新增 Windows 临时凭据租约候选，主机权限、哈希与回收待实机，后续只读挂载及扩展兼容另行核验。
+
+Windows 集中质量：`pnpm run test:sparkplug:broker:secrets && pnpm run test:sparkplug:broker:rbac && pnpm run test:mqtt:docker:ntfs && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`。新专项预计 10 通过/1 非 Windows 平台跳过，原 RBAC 4/4、MQTT NTFS 8/8，零失败零警告。质量通过后，维护者若明确选择本机临时凭据核验，执行 `pnpm run sparkplug:broker:secrets --confirm-sparkplug-secret-lease`。预期 SPARKPLUG_BROKER_SECRET_LEASE_VERIFIED、secretFilesVerified=3、directoryProtected=true、independentRolePasswords=true、rbacHashesVerified=true、readbackVerified=true、secretsReclaimed=true；dockerMountVerified、licenseReviewComplete、imageSecurityVerified、extensionCompatibilityVerified、runtimeIsolationVerified、startupAdmitted、brokerStarted、containersCreated 均 false，退出码 0。失败须保留脱敏诊断；如回收未确认，先核查本次目录归属，不自动重试或递归删除。
+
+该阶段仅验证主机侧一次性凭据文件的 ACL、内容与回收，不是容器 UID 10000 文件访问、Docker 挂载、Java 内存/文件行为、实际 Broker 认证/授权或运行隔离验收。回收为逻辑删除，不承诺 SSD、备份或 JS 字符串内存的安全擦除，不抵御本机管理员、同用户恶意并发或进程强制终止。测试使用独立短命随机测试口令、注入的权限替身与本地临时文件，不是 Windows ACL 实测；真实入口不会以 POSIX 模式降级。现有固定候选镜像和停止态入口不改变，不重建、导出、扫描镜像，不重复 XSD、许可或停止态验收；不创建容器、不运行 Broker、不接入现场设备。完整许可义务、镜像安全、扩展兼容、SP-B01～08 与启动准入仍未关闭，下一批须独立准备受控只读挂载和扩展配置兼容证据。
