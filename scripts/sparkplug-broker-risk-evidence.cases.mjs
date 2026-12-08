@@ -16,6 +16,8 @@ import {
 const ID = "sha256:43e47ec92787b437e9695763ef86e901bf8ff50816a5c7e541206ceb49d6fa7f";
 const MANIFEST = "sha256:c37f41fef9e7790d107eb5b81108b8b388913d99f0a6a96ce534f06bf2a6cdc5";
 const IMAGE = { imageId: ID, platformManifestDigest: MANIFEST };
+const ALIAS = "adui-scada-lab/sparkplug-risk:sha256-" + ID.slice(7);
+const LOCAL_ALIAS = "local://" + ALIAS;
 const A = "pkg:maven/example/a@1.0?type=jar";
 const B = "pkg:maven/example/b@2.0";
 const C = "pkg:maven/example/c@3.0";
@@ -51,6 +53,7 @@ function fixture(options = {}) {
   const { files, inventory } = materialFixture();
   const materials = reviewSparkplugRiskMaterials(files, inventory);
   let inspectCount = 0;
+  let aliasInspectCount = 0;
   const inspect = async () => {
     inspectCount++;
     events.push("身份");
@@ -61,6 +64,17 @@ function fixture(options = {}) {
     assert.equal(showOutput, false);
     assert.ok(timeout > 0);
     if (args[0] === "info") return { status: 0, stdout: options.architecture ?? "amd64\n" };
+    if (args[0] === "image" && args[1] === "ls")
+      return {
+        status: options.aliasListExit ?? 0,
+        stdout: options.aliasList ?? (options.aliasExists ? ALIAS + "\n" : ""),
+      };
+    if (args[0] === "image" && args[1] === "tag")
+      return { status: options.tagExit ?? 0, stdout: "" };
+    if (args[0] === "image" && args[1] === "inspect") {
+      const id = options.aliasIds?.[aliasInspectCount++] ?? ID;
+      return { status: 0, stdout: id + "\n" };
+    }
     if (args[1] === "version") return { status: 0, stdout: options.version ?? "v1.0.0\n" };
     if (args[1] === "sbom") {
       events.push("组件");
@@ -135,7 +149,19 @@ void test("Sparkplug 组合镜像取证固定前后身份与 Maven 范围且不�
   assert.deepEqual(f.calls, [
     ["info", "--format", "{{.Architecture}}"],
     ["scout", "version"],
-    ["scout", "sbom", "--format", "cyclonedx", "--platform", "linux/amd64", "local://" + ID],
+    [
+      "image",
+      "ls",
+      "--all",
+      "--filter",
+      "reference=" + ALIAS,
+      "--format",
+      "{{.Repository}}:{{.Tag}}",
+    ],
+    ["image", "tag", ID, ALIAS],
+    ["image", "inspect", "--format", "{{.Id}}", ALIAS],
+    ["scout", "sbom", "--format", "cyclonedx", "--platform", "linux/amd64", LOCAL_ALIAS],
+    ["image", "inspect", "--format", "{{.Id}}", ALIAS],
     [
       "scout",
       "cves",
@@ -146,9 +172,13 @@ void test("Sparkplug 组合镜像取证固定前后身份与 Maven 范围且不�
       "maven",
       "--platform",
       "linux/amd64",
-      "local://" + ID,
+      LOCAL_ALIAS,
     ],
+    ["image", "inspect", "--format", "{{.Id}}", ALIAS],
   ]);
+  assert.equal(report.scannerReference, LOCAL_ALIAS);
+  assert.equal(report.scanAliasCreated, true);
+  assert.equal(report.scanAliasRetained, true);
   assert.equal(report.status, "SPARKPLUG_JAVA_SCAN_FINDINGS");
   assert.equal(report.scannerExitCode, 2);
   assert.equal(report.historicalJreFindings, 260);
@@ -247,11 +277,13 @@ void test("Sparkplug 仅固定本地 CycloneDX 查询使用八 MiB 捕获上限"
   ];
   const limit = dockerCommandOutputLimit(args);
   assert.equal(limit, 8 * 1024 * 1024);
+  assert.equal(dockerCommandOutputLimit([...args.slice(0, 6), LOCAL_ALIAS]), limit);
   for (const other of [
     [],
     ["scout", "cves"],
     [...args, "--help"],
     [...args.slice(0, 6), "registry://" + ID],
+    [...args.slice(0, 6), "local://adui-scada-lab/sparkplug-risk:latest"],
     [...args.slice(0, 5), "linux/arm64", args[6]],
   ])
     assert.equal(dockerCommandOutputLimit(other), 1024 * 1024);
@@ -307,6 +339,13 @@ void test("Sparkplug SBOM 子进程超限、超时、非零退出及权限故障
       reason: "子进程执行异常",
     },
     { options: { bomExit: 1 }, reason: "退出码 1" },
+    {
+      options: {
+        bomExit: 1,
+        bomStderr: '{"level":"error","msg":"could not parse reference: "}\n' + sensitive,
+      },
+      reason: "扫描器无法解析空镜像引用",
+    },
     { options: { bom: "a".repeat(8 * 1024 * 1024 + 1) }, reason: "子进程输出超限" },
     { options: { bomStderr: "a".repeat(8 * 1024 * 1024 + 1) }, reason: "子进程输出超限" },
   ]) {
@@ -323,15 +362,54 @@ void test("Sparkplug SBOM 子进程超限、超时、非零退出及权限故障
   }
 });
 
+void test("Sparkplug 固定本地扫描别名已存在且同身份时复用不覆盖", async () => {
+  const f = fixture({ aliasExists: true });
+  const report = await f.execute();
+  assert.equal(report.scanAliasCreated, false);
+  assert.equal(report.scanAliasRetained, true);
+  assert.equal(report.scannerReference, LOCAL_ALIAS);
+  assert.equal(f.calls.some((args) => args[0] === "image" && args[1] === "tag"), false);
+  assert.equal(f.calls.some((args) => args[0] === "scout" && args[1] === "cves"), true);
+});
+
+void test("Sparkplug 扫描别名冲突、列表异常和创建失败均阻断且不删除镜像", async () => {
+  for (const options of [
+    { aliasExists: true, aliasIds: [MANIFEST] },
+    { aliasList: "非固定别名" },
+    { aliasListExit: 1 },
+    { tagExit: 1 },
+  ]) {
+    const f = fixture(options);
+    await assert.rejects(f.execute(), /扫描别名/u);
+    assert.equal(f.events.includes("组件"), false);
+    assert.equal(f.events.includes("扫描"), false);
+    assert.equal(f.calls.some((args) => args[0] === "image" && args[1] === "rm"), false);
+    assert.equal(
+      f.calls.some((args) => args[0] === "image" && args[1] === "tag"),
+      options.tagExit === 1,
+    );
+  }
+});
+
+void test("Sparkplug 扫描别名在组件读取或漏洞扫描后漂移时拒绝证据", async () => {
+  const beforeCves = fixture({ aliasIds: [ID, MANIFEST] });
+  await assert.rejects(beforeCves.execute(), /扫描别名指向非固定组合镜像/u);
+  assert.equal(beforeCves.events.includes("组件"), true);
+  assert.equal(beforeCves.events.includes("扫描"), false);
+  const afterCves = fixture({ aliasIds: [ID, ID, MANIFEST] });
+  await assert.rejects(afterCves.execute(), /扫描别名指向非固定组合镜像/u);
+  assert.equal(afterCves.events.includes("扫描"), true);
+});
+
 void test("Sparkplug 真实风险取证入口只允许 Windows 唯一确认且拒绝附加参数", () => {
-  const confirmation = "--confirm-sparkplug-java-risk-review";
+  const confirmation = "--confirm-sparkplug-java-risk-review-with-local-alias";
   assert.doesNotThrow(() => assertSparkplugRiskConfirmation([confirmation], "win32"));
   assert.throws(
     () => assertSparkplugRiskConfirmation([confirmation], "linux"),
     /唯一固定确认参数/u,
   );
   const entry = fileURLToPath(new URL("./sparkplug-broker-risk-evidence.mjs", import.meta.url));
-  for (const args of [[], [confirmation, "其他"]]) {
+  for (const args of [[], ["--confirm-sparkplug-java-risk-review"], [confirmation, "其他"]]) {
     const child = spawnSync(process.execPath, [entry, ...args], {
       encoding: "utf8",
       timeout: 10000,
@@ -348,7 +426,7 @@ void test("Sparkplug 正确确认真实入口在固定 Docker Runner 替身处�
   const runner = new URL("./docker-opcua-lab.mjs", import.meta.url).href;
   const marker = "Sparkplug 风险取证 Runner 替身已到达";
   const source =
-    "export function createLocalDockerRunner() { process.stderr.write(" +
+    'export function createLocalDockerRunner() { if (process.env.DOCKER_SCOUT_NO_CACHE !== "true") throw new Error("缓存隔离未启用"); process.stderr.write(' +
     JSON.stringify(marker + "\n") +
     '); throw new Error("不得回显的替身异常"); }';
   const preload =
@@ -363,9 +441,9 @@ void test("Sparkplug 正确确认真实入口在固定 Docker Runner 替身处�
       "--import",
       "data:text/javascript," + encodeURIComponent(preload),
       entry,
-      "--confirm-sparkplug-java-risk-review",
+      "--confirm-sparkplug-java-risk-review-with-local-alias",
     ],
-    { encoding: "utf8", timeout: 10000 },
+    { encoding: "utf8", timeout: 10000, env: { ...process.env, DOCKER_SCOUT_NO_CACHE: "false" } },
   );
   assert.ifError(child.error);
   assert.equal(child.status, 1);

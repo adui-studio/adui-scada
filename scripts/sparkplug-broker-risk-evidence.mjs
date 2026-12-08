@@ -6,7 +6,8 @@ import { isDeepStrictEqual, TextDecoder } from "node:util";
 
 const IMAGE_ID = "sha256:43e47ec92787b437e9695763ef86e901bf8ff50816a5c7e541206ceb49d6fa7f";
 const MANIFEST = "sha256:c37f41fef9e7790d107eb5b81108b8b388913d99f0a6a96ce534f06bf2a6cdc5";
-const IMAGE = "local://" + IMAGE_ID;
+const SCAN_ALIAS = "adui-scada-lab/sparkplug-risk:sha256-" + IMAGE_ID.slice(7);
+const IMAGE = "local://" + SCAN_ALIAS;
 const MAX_OUTPUT = 1024 * 1024;
 const MAX_SBOM_OUTPUT = 8 * MAX_OUTPUT;
 const BOM = "sbom/bom.json";
@@ -41,6 +42,12 @@ function commandFailure(stage, result, outputLimit) {
   else if (code === "ENOENT") reason = "Docker 命令不可用";
   else if (code === "EACCES" || code === "EPERM") reason = "子进程权限不足";
   else if (result?.error) reason = "子进程执行异常";
+  else if (
+    result?.status === 1 &&
+    typeof result.stderr === "string" &&
+    result.stderr.includes('"msg":"could not parse reference: "')
+  )
+    reason = "扫描器无法解析空镜像引用";
   fail(
     stage +
       "（" +
@@ -167,6 +174,38 @@ function verifyIdentity(image) {
     fail("固定组合镜像身份不匹配");
 }
 
+/** 扫描别名只用于本地解析，不能替代固定镜像身份。 */
+function verifyScanAlias(run) {
+  const id = checked(
+    run,
+    ["image", "inspect", "--format", "{{.Id}}", SCAN_ALIAS],
+    "扫描别名身份查询",
+  ).stdout.trim();
+  if (id !== IMAGE_ID) fail("扫描别名指向非固定组合镜像");
+}
+
+/** 独占本机实验期间仅创建缺失的固定名称；绝不主动覆盖已有别名或删除镜像。 */
+function prepareScanAlias(run) {
+  const existing = checked(
+    run,
+    [
+      "image",
+      "ls",
+      "--all",
+      "--filter",
+      "reference=" + SCAN_ALIAS,
+      "--format",
+      "{{.Repository}}:{{.Tag}}",
+    ],
+    "扫描别名存在性查询",
+  ).stdout.trim();
+  if (existing && existing !== SCAN_ALIAS) fail("扫描别名列表结果无效");
+  if (!existing)
+    checked(run, ["image", "tag", IMAGE_ID, SCAN_ALIAS], "固定本地扫描别名创建");
+  verifyScanAlias(run);
+  return !existing;
+}
+
 /** 仅针对实际固定组合镜像的 Maven 组件取证，不扫描基础 JRE 软件包，不签发启动授权。 */
 export async function collectSparkplugJavaRiskEvidence(run, inspectImage, materials) {
   verifyIdentity(await inspectImage(run));
@@ -179,6 +218,7 @@ export async function collectSparkplugJavaRiskEvidence(run, inspectImage, materi
   const scannerVersion = checked(run, ["scout", "version"], "扫描器版本查询").stdout.trim();
   if (!scannerVersion || scannerVersion.length > 4096) fail("扫描器版本证据无效");
   const startedAt = new Date().toISOString();
+  const scanAliasCreated = prepareScanAlias(run);
   const sbom = checked(
     run,
     ["scout", "sbom", "--format", "cyclonedx", "--platform", "linux/amd64", IMAGE],
@@ -195,6 +235,7 @@ export async function collectSparkplugJavaRiskEvidence(run, inspectImage, materi
   const officialCoordinates = new Set(official.map((item) => item.coordinate));
   const missing = official.filter((item) => !recognizedCoordinates.has(item.coordinate));
   const extra = recognized.filter((item) => !officialCoordinates.has(item.coordinate));
+  verifyScanAlias(run);
   const scan = checked(
     run,
     [
@@ -214,6 +255,7 @@ export async function collectSparkplugJavaRiskEvidence(run, inspectImage, materi
     300000,
   );
   if (scan.status === 2 && !scan.stdout.trim()) fail("扫描发现缺少原始标准输出证据");
+  verifyScanAlias(run);
   verifyIdentity(await inspectImage(run));
   return {
     status:
@@ -226,6 +268,9 @@ export async function collectSparkplugJavaRiskEvidence(run, inspectImage, materi
     startedAt,
     completedAt: new Date().toISOString(),
     scannerVersion,
+    scannerReference: IMAGE,
+    scanAliasCreated,
+    scanAliasRetained: true,
     scannerExitCode: scan.status,
     scanScope: "maven",
     historicalJreFindings: 260,
@@ -255,7 +300,7 @@ export async function collectSparkplugJavaRiskEvidence(run, inspectImage, materi
 }
 
 export function assertSparkplugRiskConfirmation(args, platform = process.platform) {
-  if (platform !== "win32" || !isDeepStrictEqual(args, ["--confirm-sparkplug-java-risk-review"]))
+  if (platform !== "win32" || !isDeepStrictEqual(args, ["--confirm-sparkplug-java-risk-review-with-local-alias"]))
     fail("必须在 Windows 使用唯一固定确认参数");
 }
 
@@ -280,6 +325,8 @@ async function loadFixedMaterials(root) {
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
   try {
     assertSparkplugRiskConfirmation(process.argv.slice(2));
+    // 仅本次显式取证进程及其子进程绕过旧 SBOM 缓存，不清理全局缓存。
+    process.env.DOCKER_SCOUT_NO_CACHE = "true";
     const { createLocalDockerRunner } = await import("./docker-opcua-lab.mjs");
     const { inspectFixedSparkplugImage } = await import("./sparkplug-broker-isolation.mjs");
     const { run } = createLocalDockerRunner();

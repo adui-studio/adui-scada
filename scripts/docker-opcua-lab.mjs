@@ -303,7 +303,8 @@ export function dockerCommandOutputLimit(args) {
     args[3] === "cyclonedx" &&
     args[4] === "--platform" &&
     args[5] === "linux/amd64" &&
-    /^local:\/\/sha256:[0-9a-f]{64}$/u.test(args[6])
+    (/^local:\/\/sha256:[0-9a-f]{64}$/u.test(args[6]) ||
+      /^local:\/\/adui-scada-lab\/sparkplug-risk:sha256-[0-9a-f]{64}$/u.test(args[6]))
     ? 8 * 1024 * 1024
     : 1024 * 1024;
 }

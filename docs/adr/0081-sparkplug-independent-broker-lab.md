@@ -255,3 +255,5 @@ PR #292 已合并，真实固定 JVM 预检退出 0。下一阶段见 [Sparkplug
 本批新增的是固定组合镜像 Java 风险和实际许可材料取证能力，不是完整 SBOM、完整许可法律结论、漏洞可达性分析、镜像安全通过或风险接受。报告只在维护者显式命令后产生，不自动写入仓库或上传；原文与扫描输出仅供本机审核（分享前核对可能存在的本机路径等信息），不创建容器、网络或秘密，不启动 Broker、不重建、导出、拉取镜像，不重复基础 JRE 历史扫描，不新增第三方依赖，不开放生产和设备写入。licenseReviewComplete、imageSecurityVerified、riskAccepted、extensionCompatibilityVerified、runtimeIsolationVerified、startupAdmitted、brokerStarted 仍 false；SP-B01～08 不关闭。
 
 2026-12-08 PR #294 实机风险取证在组合镜像 SBOM 读取阶段退出 1，尚未取得 Maven 风险证据。E-243 候选仅将固定形式本地 CycloneDX 查询捕获及读取上限提高至 8 MiB，其余 1 MiB 限额、超时与安全门禁不变，并提供脱敏故障分类。实际根因和正式 Windows 复验待确认；不签发风险接受或 Broker 启动授权。最新状态见 [运行准入评审](../SPARKPLUG_BROKER_RUN_ADMISSION.md)。
+
+2026-12-08 PR #294 维护者正式质量回归 29/29 与零警告通过，但真实 Scout v1.28.0 从缓存索引 244 个全部包后报告空引用解析失败、退出 1。E-244 候选以同一固定镜像的完整摘要命名本地别名、核验同身份才复用或缺失时创建，并仅在显式新确认入口请求绕过旧 SBOM 缓存；别名保留，不删除或覆盖现存镜像标签。实际兼容性、Maven 风险与完整许可仍待实机评审，不签发启动准入。见 [运行准入评审](../SPARKPLUG_BROKER_RUN_ADMISSION.md)。
