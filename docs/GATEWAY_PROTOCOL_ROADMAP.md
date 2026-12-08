@@ -261,3 +261,25 @@ PR #283 Windows 专项 15/15、零警告及 111 份 Markdown 通过，真实归�
 仓库核对：当前 Server/Web/Demo Dockerfile、基础及业务 Compose 无 HiveMQ/Temurin 直接装配引用；但根 .dockerignore 未排除 .artifacts/，Server/Web 构建阶段存在 COPY . .。后续必须补齐实验归档构建上下文排除并复核发布/CI 输入；不能仅凭 Git 忽略宣布生产隔离通过。此为生产相关边界待办，不属于实验漏洞暂缓修复。
 
 下一批聚焦固定内容装配、XSD、SBOM/许可和独立网络；不围绕本次实验 JRE 发现重复修复与扫描。详见 [风险登记](SPARKPLUG_LAB_IMAGE_RISK_REVIEW.md)。SP-B01～08 未关闭，A9-07 独立推进。
+
+## 2026-12-07 · A9-14b2 独立候选镜像装配与正式构建上下文隔离
+
+维护者 Windows 在 PR #283 从 80e7b891 快进至 d96ea544 后，实际 vp check 787 个格式文件、600 个受检文件零警告/Lint/类型错误，docs:check 112 份 Markdown 及 Git 差异检查通过。结合此前 15/15、实际 49/7 归档布局、固定 JRE 平台取证和 260 项风险登记，明确授权后 PR #283 Squash 合入 main 0ca4899886b977a64b51cda749a1eae6f8bbd312，合并树 72fc6aaaeabc5e084a8dfc9da1500f32daa7c7d7 与远端验收提交 d96ea5442ea91eb4515574e7fe12bb13bdfe3a6b 一致。原 JRE_SCAN_FINDINGS 与退出 2 不变，不重新要求同一非生产基线漏洞清零或扫描。
+
+本批修正根 .dockerignore，明确排除 .artifacts 与 **/.artifacts；仓库树无 Dockerfile 专用 dockerignore 覆盖规则。现有根上下文 Server/Web 的 COPY . . 不再按原规则包含实验归档；此为构建上下文配置修复，真实生产镜像与 CI/发布制品仍未重新构建核验。新增独立构建入口复用同次双 ZIP 长度/SHA-256、实际 49/7 目录投影摘要、固定 Broker 配置 SHA-256。按固定上游发行路径提取 10 个 Broker 文件（JAR、XSD、logback、双 SBOM、四个第三方许可材料及 README）、3 个 RBAC 文件（描述符、JAR、LICENSE），替换两份自有配置，共 15 文件；STORE/DEFLATE 仅对选定文件有界解码，验证长度、CRC32、压缩输入消耗，单文件最多 256 MiB，复用既有 512 MiB 每归档膨胀上限。排除 allow-all、官方启动脚本、示例凭据及所有非白名单文件；不提供通用解包路径，不执行 JAR、不生成真实凭据。SBOM 与许可文件仅装配并记录摘要，未完整审阅许可证、实际 XSD 或运行时兼容。
+
+真实显式入口仅复用既有 Windows 本机 Docker Desktop Linux 命名管道门禁，拒绝外部构建器覆盖，选择默认 Docker driver（[Docker 官方说明](https://docs.docker.com/build/builders/)）。在系统临时目录生成单独 context（Dockerfile 与 payload，不传仓库根、源码、原 ZIP 或凭据），固定获取 Linux AMD64 Temurin 平台清单 sha256:540a2213eec76caba2ed5ec727034267a0537c98e94d0d469003f5db909fee72，核对配置 Image ID sha256:c0354c31371187cc74d3db319eb0d02e4fe5e748a5a680baab9897e1b9e47762 与五层；显式 docker build --builder default --platform linux/amd64 --network none --pull=false --load --metadata-file，不含 RUN/ADD/VOLUME/EXPOSE，不执行安装、升级或第三方入口。仅 COPY 固定 payload 至 /opt/hivemq，UID:GID 10000:10000、默认 ENTRYPOINT 为 /bin/false、候选实验标签、无默认 CMD/端口/卷；构建允许固定基础镜像网络获取及元数据解析，不等于完全离线。由 Buildx 配置摘要读取实际本地候选 Image ID，核对基础 DiffID 前缀与独立追加层、平台及配置；不覆盖固定标签、不推送、不开启运行容器或网络。临时上下文成功或失败均尝试回收，独立保留主故障与回收故障。保留本地构建候选和缓存；仅成功取得上述证据后输出 SPARKPLUG_BROKER_CANDIDATE_BUILT、15 项载荷摘要、contextReclaimed=true，imageSecurityVerified=false、extensionCompatibilityVerified=false、startupAdmitted=false、brokerStarted=false。默认拒绝入口不是恶意宿主覆盖的安全边界，后续实际运行仍须独立准入。
+
+A9-14b2 实际构建后仍须核对固定组合镜像内容、SBOM/许可、XSD、运行时挂载与独立启动许可；A9-14b3 集中执行真实 ACL/Will，不为已登记的非生产 JRE 发现重复清零研发。A9-07 独立推进。
+
+## 2026-12-08 · A9-14b2 Docker 存储身份兼容候选
+
+PR #284 真实构建曾在固定 JRE 基础身份阶段退出 1。根据 Moby 传统与 containerd 两条 ImageInspect 实现，`Id` 在两种存储后端的含义不同；候选修复将配置摘要与目标 Descriptor 分开核验，并用 Buildx metadata 同次绑定候选配置摘要、目标摘要和 descriptor。新增八项身份回归及一项 containerd 构建流程替身测试，保留原八项。最新 Windows 17 项专项、正式质量链及真实 Docker 构建仍待验收；SP-B01～08 不关闭，Broker 不启动。
+
+## 2026-12-08 · A9-14b2 候选镜像导出身份修复
+
+Windows 17 项专项及质量链已通过，基础镜像身份阻塞解除；真实构建后 metadata 身份审核未通过。E-236 修复 Buildx prefer-image-digest 与 OCI index 合法缺省配置摘要契约，保持目标摘要与实际本地描述符精确绑定。协作 22 项专项通过，最新正式 Windows 与真实候选身份仍待验收。A9-14b2 未关闭，A9-14b3 启动/ACL/Will 互操作尚未执行，既有非生产 JRE 风险不重复扫描。
+
+## 2026-12-08 · A9-14b2 实际候选构建通过，质量收尾
+
+维护者 ae1d8507 的实际候选构建已通过（退出码 0，sha256:43e47ec92787b437e9695763ef86e901bf8ff50816a5c7e541206ceb49d6fa7f），E-235/E-236 关闭构建阻塞；22 项专项通过，E-237 两条 Vite+ 警告修复候选待正式复验。后续 A9-14b2 内容取证与 A9-14b3 隔离运行/ACL/Will 互操作复用该候选，不重新选型、下载、扫描或重建。先独立核实实际镜像内容、XSD、SBOM/许可和运行隔离，再另行审核启动准入；SP-B01～08 和生产门禁不关闭。

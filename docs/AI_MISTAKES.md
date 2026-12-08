@@ -2176,3 +2176,35 @@
 - **纠正与验证**：正向 ^扩展协议 过滤，新增拒绝预算回归后最终 11/11、0 失败/取消/跳过（1386.651009ms）；两个 MJS 语法通过。启动/运行失败与资源清理结果分别记录，TCP/UDP 冲突实际重新绑定通过。六项完整 Host 回归仍需正式 Windows 测试，不计入局部通过。
 
 > **2026-12-07 · E-234 Windows 正式复验关闭**：维护者 PR #278 原 Gateway 252/254 与新增扩展实验 17/17（含六项实际共享 Host 集成），合计 269/271，0 失败/取消，2 个既有平台专项跳过；Vite+ 769 格式/584 受检零警告错误、110 文档、类型与其他增量门禁通过。格式提交 1bebc299 合入 main b199f0c9，验收与合并文件树一致。仅固定本机实验关闭，不代表真实第三方设备、Broker 或生产准入。
+
+### E-235 · Docker 本地镜像 ID 随镜像存储后端变化，固定配置摘要假设拒绝 containerd 镜像（PR #284，代码候选已修复，Windows 实际构建待复验）
+
+- **维护者实测**：PR #284 在 Windows 完成原 Sparkplug 构建专项 8/8、共享配置、中文、Vite+ 和 112 份 Markdown 检查后，实际 `pnpm run sparkplug:broker:build --confirm-build-sparkplug-lab` 在固定基础镜像身份阶段退出 1，提示“Sparkplug 固定基础镜像身份不匹配”。该错误发生在正式候选镜像构建之前；本轮没有实际 `docker image inspect` JSON，因此尚未取得本机 `Id`、`Descriptor` 和 RootFS 层数原始值。
+- **源码根因**：核对固定 Moby 实现，传统镜像存储的 `daemon/images/image_inspect.go` 通过 `img.ID()` 返回配置内容身份；containerd 存储的 `daemon/containerd/image_inspect.go` 则将 `target.Digest` 返回为 `Id`，并同时返回 `Descriptor`，平台配置及 RootFS 由所选平台 manifest 读取。因此原脚本把固定 JRE 配置摘要 `c0354c31…` 硬编码为所有存储后端的 `Id`，在 containerd 镜像存储下会与固定平台 manifest 描述符 `540a2213…` 冲突。Buildx `--metadata-file` 同次提供 `containerimage.config.digest`、`containerimage.digest` 与 `containerimage.descriptor`，必须区分配置摘要和目标描述符，不能互换。
+- **最小修复**：新增 `sparkplug-broker-build-identity.mjs`，传统存储仅接受固定配置摘要且不允许伪造 Descriptor；containerd 存储仅接受固定平台 manifest 摘要及同摘要、合法媒体类型和正长度 Descriptor。候选镜像查询 ID 按已核验基础存储模式选择：传统存储使用 Buildx 配置摘要，containerd 使用 Buildx 目标摘要；再将同次 Buildx 描述符与本地 inspect 描述符的摘要、媒体类型、长度绑定。保留 Linux AMD64、五个基础 DiffID、候选独立层、非 root、固定工作目录、/bin/false 入口、无 CMD/卷/端口及临时上下文回收门禁。错误只输出经过格式校验的摘要与层数，不回显 Docker 原始输出。
+- **新增回归与防复发**：八项身份专项覆盖两种存储模式、Buildx 元数据、摘要/描述符/平台/层数漂移、运行配置漂移及诊断脱敏；正式构建测试增加 containerd 身份端到端替身路径。Node 测试保持 `void test(...)`，测试入口仍由既有 `test:sparkplug:broker:build` 及 `ready` 调用，不增加真实构建或网络测试进入默认质量链。`check-shared-config.mjs` 独立检查身份模块与回归文件接线。未来 Docker 资源身份须以实际 inspect 返回字段为准，不把单一后端的 `Id` 语义当作通用规则。
+- **证据与边界**：Moby 固定源码及 Buildx 元数据说明见：
+- [Moby 传统镜像存储 inspect](https://github.com/moby/moby/blob/923ba4711318c3acb08e43711860b213e441faff/daemon/images/image_inspect.go)
+- [Moby containerd 镜像存储 inspect](https://github.com/moby/moby/blob/923ba4711318c3acb08e43711860b213e441faff/daemon/containerd/image_inspect.go)
+- [Moby ImageInspect 响应类型](https://github.com/moby/moby/blob/923ba4711318c3acb08e43711860b213e441faff/api/types/image/image_inspect.go)
+- [Buildx 构建元数据格式](https://github.com/docker/buildx/blob/c50d72e5c7474323ce579173263956fafa6921de/docs/reference/buildx_build.md)
+  本次新增专项预计 17/17（原 8 项 + 身份 8 项 + containerd 构建流程 1 项），须以实际 Node 运行日志为准。Windows Vite+、中文、文档和 Git 检查及真实 Docker 构建尚待最新 HEAD 复验；本地 Docker 的实际身份形态仍以脱敏诊断为准。未启动容器、未扫描已登记的 260 项非生产 JRE 漏洞，不改变生产准入、startupAdmitted=false、brokerStarted=false。
+
+> **2026-12-08 · E-235 Windows 基础镜像门禁复验**：维护者从 4f3e5799 快进至 aab1f6c5，专项 17/17（405.95ms）、共享配置 11 个 TSConfig 消费端、中文文案 639 个文件、Vite+ 791 个格式文件及 604 个受检文件零警告/Lint/类型错误、112 份 Markdown 与 Git 差异检查通过；三文件纯格式提交 02ff2a9133d7c420c0af25bb0f8bbd767b36f5ce 已核对。实际构建不再报告固定基础镜像身份错误，进入构建完成后的 metadata 身份审核，仍退出 1。E-235 基础身份阻塞按本次证据解除，完整候选镜像身份取证未完成；后续缺陷见 E-236。
+
+### E-236 · Buildx 导出响应配置摘要被有意省略却按必填字段审核（PR #284，待 Windows 复验）
+
+- **现象**：维护者上述 17/17 与质量链通过后，实际 `pnpm run sparkplug:broker:build --confirm-build-sparkplug-lab` 报“Sparkplug 构建报告镜像标识或描述符无效”，退出 1。按入口控制流，固定归档装配、基础身份审核、Docker 构建命令及 metadata JSON 解析已成功返回；候选本地身份审核尚未完成。失败临时上下文按原清理流程处理，实际 metadata 原文没有取得，不把具体缺失字段冒称实测。
+- **源码证据及根因**：固定 Buildx 提交 c50d72e5c7474323ce579173263956fafa6921de 的 [Docker driver](https://github.com/docker/buildx/blob/c50d72e5c7474323ce579173263956fafa6921de/driver/docker/driver.go) 为 containerd snapshotter 暴露 PreferImageDigest，[导出选项](https://github.com/docker/buildx/blob/c50d72e5c7474323ce579173263956fafa6921de/build/opt.go) 选择 prefer-image-digest，[构建响应](https://github.com/docker/buildx/blob/c50d72e5c7474323ce579173263956fafa6921de/build/build.go) 明确删除配置摘要字段。固定 [BuildKit writer](https://github.com/moby/buildkit/blob/697c758a3f8fa670fa4c6e12902ac3d8af08fafe/exporter/containerimage/writer.go) 仅单平台清单分支附加 config digest 注解；包含证明材料的 OCI index 也可没有单一配置摘要。先前仅依据完整 metadata 示例把三个字段一律设为必填，未覆盖已核实的合法缺省契约。
+- **最小修复**：沿用固定基础镜像身份选择存储模式。传统存储仍要求有效配置摘要；containerd 仅允许该字段真正缺省，必须保留同次目标摘要、合法 manifest/index 描述符及本地 ID/Descriptor 摘要、媒体类型、大小的精确绑定。缺省配置摘要报告为 null，不以目标摘要或注解冒充；显式 null、undefined、非法摘要、非法注解及冲突仍拒绝。目标身份、层前缀、用户/目录/标签、默认入口/命令、卷/端口分别输出固定中文诊断；不回显原始外部 metadata。不关闭 provenance，不改固定 JRE、Docker 命令、白名单、清理或准入条件。
+- **验证**：按维护者 02ff2a91 恢复八份 MJS 与 .dockerignore，九份 Git Blob 逐一匹配；基线 Node 22.16.0 17/17。加入五项针对缺省 manifest/index、传统拒绝、字段诊断、同次临时构建及审核失败清理的回归，旧实现实际 17/22（五项新增失败），修复后实际 22/22、零失败/取消/跳过（240.443079ms）；八份 MJS 语法检查通过。实测三份修改 Blob：identity af7582ef0ddfd048306ff9eeed3ab93ca06f855b、identity cases e7625fea3a9c09c91d0a6bf3daf0e4c8b00573fe、build cases 0b4265d8c15b7768c04deaf8390e5b5bba624ca2。Docker 调用仍为替身。
+- **防复发与边界**：审查第三方 exporter 响应生成和转换源码，按真实后端区分必需、合法缺省与非法显式值，回归必须覆盖这些分支及同次资源清理，不将文档示例当成完整 schema。协作环境没有 Docker、固定 pnpm/Vite+，最新 Windows 22 项与实际镜像审核待复验。错误复盘全文已重新获取并按相关契约与诊断条目检索审查，未完成逐段全文通读。不重复扫描已登记 JRE 260 项发现，不启动 Broker，不关闭 SP-B01～08 或生产门禁。
+
+> **2026-12-08 · E-236 Windows 真实构建复验关闭**：维护者 e10e06ed 专项 22/22、共享配置、中文 639、Markdown 112 与 Git 差异通过；Vite+ 791/604 零错误但仍有两条类型感知警告。纯格式提交 ae1d8507 后实际构建返回 SPARKPLUG_BROKER_CANDIDATE_BUILT、退出码 0、TARGET_DESCRIPTOR、imageConfigDigest=null、imageId=imageTargetDigest=sha256:43e47ec92787b437e9695763ef86e901bf8ff50816a5c7e541206ceb49d6fa7f、五个基础层与两个新增层、15 项载荷、contextReclaimed=true，四个安全/兼容/启动标志仍 false。E-235、E-236 真实构建阻塞解除，零警告问题见 E-237；完整镜像安全及运行准入不关闭。
+
+### E-237 · Sparkplug 异构测试元组 reason 联合类型插值触发两条警告（PR #284，E-220 同类复发）
+
+- **现象**：Windows 22/22（312.2035ms），Vite+ 两轮均报告身份测试第 198 行 typescript(no-base-to-string) 和 typescript(restrict-template-expressions)；604 个受检文件零错误。维护者格式提交 ae1d8507 仅调整身份测试排版，真实镜像构建已通过。
+- **根因与修正**：十项非法字段用例的异构数组未声明固定元组类型，reason 推断为字符串、对象或 null 等联合类型；在原插值断言前加一行 assert.ok(typeof reason === "string")，明确收窄并实际验证原因字段。保留全部夹具、精确中文断言及安全业务代码，不调用 String(object)，不关闭 Lint。
+- **实测**：从当前远端八份 MJS 与 .dockerignore 的九个一致 Blob 复验；Node 22.16.0 修复前后均 22/22，修复后 240.274133ms，零失败/取消/跳过，八份 MJS node --check 通过。TypeScript 5.8.3 编译器 API 加载本地 Node 类型后实际核验同一模板插值：原联合类型，修复后 string；非仓库正式 Vite+ 或全仓类型验收。候选测试 Blob 6fc154e5cbc5e9ad1ba532a91bff0ee91e562373。
+- **防复发与边界**：E-176/E-220 已有同类复盘；异构测试数据优先使用具名字段或明确元组类型，字符串插值前保持实际类型证据。此次复盘全文重新获取并检索审查相关条目，未完成逐段全文通读。固定 Vite+ 未安装，等待正式零警告，不因退出码 0 而忽略警告。仅测试类型修正及文档补证，不重复成功的真实构建，不升级依赖、不重扫已登记风险、不启动 Broker；PR #284 暂不合并。

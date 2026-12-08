@@ -6894,3 +6894,27 @@ Windows 集中增量：`pnpm run test:sparkplug:broker:source && pnpm run test:s
 Windows 集中增量：`pnpm run test:sparkplug:broker:source && pnpm run test:sparkplug:broker:review && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`，预期 6/6 与 9/9。新增回归纳入 ready；两个真实审核动作均不得进入 ready。质量通过后复用已有 ZIP，运行 `pnpm run sparkplug:broker:review --confirm-review-sparkplug-archives`，期望 SPARKPLUG_ARCHIVE_LAYOUT_REVIEWED；独立执行 `pnpm run sparkplug:broker:review --confirm-review-sparkplug-jre`，记录 SPARKPLUG_JRE_PLATFORM_VERIFIED 及完整扫描报告和退出码。两项独立报告，任一拒绝保留现场，不自动重试、换镜像、解包或启动。若扫描发现漏洞，保持拒绝并评审固定替代基线。
 
 归档审核同次重算两个摘要，仅读取 ZIP 目录和本地头。JRE 扫描基线来自固定上游构建配置；任何结果 imageSecurityVerified/startupAdmitted/brokerStarted 均 false。无需重下载 ZIP 或重复无关已通过的 Gateway/Docker 专项。
+
+## 2026-12-07 · A9-14b2 独立候选镜像装配与构建上下文隔离
+
+Windows 集中增量：`pnpm run test:sparkplug:broker:build && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`。预计 8/8，真实构建不得进入 ready。通过后复用已有两份 ZIP，在本机 Docker Desktop Linux 引擎下显式执行 `pnpm run sparkplug:broker:build --confirm-build-sparkplug-lab`，保留完整 JSON 与退出码；不重新下载 ZIP，不重复已登记非生产 JRE 扫描。成功预期 SPARKPLUG_BROKER_CANDIDATE_BUILT、contextReclaimed=true、imageSecurityVerified=false、extensionCompatibilityVerified=false、startupAdmitted=false、brokerStarted=false。
+
+真实构建只允许固定官方 ZIP、固定 JRE 平台清单和本机默认 builder，独立临时构建上下文仅含 Dockerfile 及 15 个固定文件，不含源仓库、原归档、官方默认扩展或凭据。镜像默认入口 /bin/false，不创建 Broker 容器，不推送镜像；实际身份、SBOM/许可、运行隔离及单次许可分别取证。
+
+## 2026-12-08 · Sparkplug 双镜像存储身份回归
+
+`pnpm run test:sparkplug:broker:build && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`
+
+新增八项镜像身份审核与一项 containerd 构建流程替身回归，原八项保留，预计专项 17/17；以实际日志为准。专项测试覆盖传统配置摘要 ID、containerd 目标 Descriptor ID、Buildx metadata 三字段绑定、平台/层/权限/入口漂移及脱敏诊断。实际构建继续独立执行：`pnpm run sparkplug:broker:build --confirm-build-sparkplug-lab`。不重新下载 ZIP、不重复扫描既有 JRE 风险、不启动 Broker。
+
+## 2026-12-08 · Sparkplug Buildx 导出身份回归
+
+此前 Windows 17 项专项及全部增量质量链通过，实际构建仍在 metadata 身份阶段失败。追加五项专项，协作 Node 实测 22/22；最新 Windows 集中执行：
+
+`pnpm run test:sparkplug:broker:build && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`
+
+预期 22/22、零警告错误、112 份文档；不升级固定工具链。随后执行原独立构建命令 `pnpm run sparkplug:broker:build --confirm-build-sparkplug-lab`，保存完整成功 JSON 或固定脱敏原因及退出码。containerd 合法缺省配置摘要时 imageConfigDigest=null，imageId 必须与 imageTargetDigest 及本地 Descriptor 一致；传统模式仍须配置摘要。无需重复下载或扫描，失败不得宣告构建成功或启动 Broker。
+
+## 2026-12-08 · Sparkplug 已成功候选镜像的质量收尾
+
+真实候选镜像构建已在 ae1d8507 实测退出码 0（TARGET_DESCRIPTOR=sha256:43e47ec92787b437e9695763ef86e901bf8ff50816a5c7e541206ceb49d6fa7f）。E-237 只修改测试类型收窄并补文档，协作 22/22；Windows 集中复验 `pnpm run test:sparkplug:broker:build && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`，必须读日志确认两条警告消除。无需重建、下载、扫描、升级或启动；下一批复用已验收候选的固定身份并单独取证实际镜像内容。

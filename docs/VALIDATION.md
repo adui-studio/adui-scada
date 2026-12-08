@@ -7042,3 +7042,63 @@ Windows 集中增量：`pnpm run test:sparkplug:broker:source && pnpm run test:s
 仓库核对：当前 Server/Web/Demo Dockerfile、基础及业务 Compose 无 HiveMQ/Temurin 直接装配引用；但根 .dockerignore 未排除 .artifacts/，Server/Web 构建阶段存在 COPY . .。后续必须补齐实验归档构建上下文排除并复核发布/CI 输入；不能仅凭 Git 忽略宣布生产隔离通过。此为生产相关边界待办，不属于实验漏洞暂缓修复。
 
 [完整风险登记](SPARKPLUG_LAB_IMAGE_RISK_REVIEW.md) 已核对 40 个组件与 260 个唯一 CVE 编号、严重性计数。当前增量仅文档，正式 docs:check、Vite+ 文档格式与差异复核待执行；不要求重跑既有 15 项专项、实际归档或同一固定 JRE 扫描。PR #283 保持 Draft，未取得本次明确合并授权。
+
+## 2026-12-07 · A9-14b2 独立候选镜像装配与正式构建上下文隔离
+
+维护者 Windows 在 PR #283 从 80e7b891 快进至 d96ea544 后，实际 vp check 787 个格式文件、600 个受检文件零警告/Lint/类型错误，docs:check 112 份 Markdown 及 Git 差异检查通过。结合此前 15/15、实际 49/7 归档布局、固定 JRE 平台取证和 260 项风险登记，明确授权后 PR #283 Squash 合入 main 0ca4899886b977a64b51cda749a1eae6f8bbd312，合并树 72fc6aaaeabc5e084a8dfc9da1500f32daa7c7d7 与远端验收提交 d96ea5442ea91eb4515574e7fe12bb13bdfe3a6b 一致。原 JRE_SCAN_FINDINGS 与退出 2 不变，不重新要求同一非生产基线漏洞清零或扫描。
+
+本批修正根 .dockerignore，明确排除 .artifacts 与 **/.artifacts；仓库树无 Dockerfile 专用 dockerignore 覆盖规则。现有根上下文 Server/Web 的 COPY . . 不再按原规则包含实验归档；此为构建上下文配置修复，真实生产镜像与 CI/发布制品仍未重新构建核验。新增独立构建入口复用同次双 ZIP 长度/SHA-256、实际 49/7 目录投影摘要、固定 Broker 配置 SHA-256。按固定上游发行路径提取 10 个 Broker 文件（JAR、XSD、logback、双 SBOM、四个第三方许可材料及 README）、3 个 RBAC 文件（描述符、JAR、LICENSE），替换两份自有配置，共 15 文件；STORE/DEFLATE 仅对选定文件有界解码，验证长度、CRC32、压缩输入消耗，单文件最多 256 MiB，复用既有 512 MiB 每归档膨胀上限。排除 allow-all、官方启动脚本、示例凭据及所有非白名单文件；不提供通用解包路径，不执行 JAR、不生成真实凭据。SBOM 与许可文件仅装配并记录摘要，未完整审阅许可证、实际 XSD 或运行时兼容。
+
+协作 Linux Node.js 22.16.0 原生新专项 8/8、0 失败/取消/跳过（260.332066ms）；真实 STORE、DEFLATE、CRC/破损负向、固定 15 项白名单、入口与基础层漂移、实际临时文件写入及清理、Docker 调用替身和真实 CLI 参数拒绝通过；独立 Python zipfile 生成的 DEFLATE/数据描述符夹具实际提取 600 字节（压缩 11 字节）。两个新 MJS node --check 通过；原中文检查器在含候选和复用模块的隔离目录 12 个代码/配置文件（含空配置占位）通过，非全仓检查。候选三个本地实测 Git Blob 与远端一致：dockerignore 23a794d56f33bc4fafe444834ae029eea785eaf0、build 5de2d23a4619e7250004f6866acffe0ebc98dac1、test d044c43aa1e3a0f57c73eb555c259020d9ce1530；复用布局模块的本地副本为正式格式调整前源码，已审查格式差异，原来源/RBAC/摘要模块一致。没有 Docker 或固定 pnpm/Vite+，未实际装配官方 ZIP 内容、执行 JRE、构建镜像或完成全仓门禁。错误复盘全文已重新获取并筛查相关条目，未完成逐段全文审阅。
+
+Windows 集中增量：`pnpm run test:sparkplug:broker:build && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`。预计 8/8；测试加入 ready，实际构建不进入 ready。通过后使用既有两份 ZIP 与本机 Docker Desktop Linux 引擎，显式执行 `pnpm run sparkplug:broker:build --confirm-build-sparkplug-lab`，保留完整 JSON 和退出码；不重复漏洞扫描、不重下载 ZIP。成功预期 SPARKPLUG_BROKER_CANDIDATE_BUILT，失败保留脱敏阶段、不自动重试或启动。
+
+## 2026-12-08 · A9-14b2 Docker 镜像存储身份兼容修复候选
+
+PR #284 原 Windows 真实构建在基础镜像身份阶段拒绝，退出码 1；前序 8/8 Node 测试及 Vite+ 零警告不能覆盖实际 Docker 行为。Moby 实现区分传统镜像存储和 containerd 存储：传统 `ImageInspect.Id` 是配置摘要；containerd `ImageInspect.Id` 是目标描述符摘要，同时返回 `Descriptor`。固定基础 JRE 平台 manifest 摘要为 `sha256:540a2213eec76caba2ed5ec727034267a0537c98e94d0d469003f5db909fee72`，配置摘要为 `sha256:c0354c31371187cc74d3db319eb0d02e4fe5e748a5a680baab9897e1b9e47762`，仍固定五层。
+
+新增 `scripts/sparkplug-broker-build-identity.mjs` 分别审核两种存储身份；从 Buildx 同次 metadata 读取 config digest、target digest 和 descriptor，按基础存储模式查询本地候选 ID，并绑定候选本地 Descriptor 与同次构建描述符。保留平台、层前缀、非 root、固定入口、无默认 CMD/卷/端口及临时目录回收门禁。新增 8 项身份测试及 1 项 containerd 构建流程测试，原 8 项保留，合计预计 17/17。共享配置检查器新增 helper/test 接线断言。
+
+依据：[Moby 传统镜像存储](https://github.com/moby/moby/blob/923ba4711318c3acb08e43711860b213e441faff/daemon/images/image_inspect.go)、[Moby containerd 镜像存储](https://github.com/moby/moby/blob/923ba4711318c3acb08e43711860b213e441faff/daemon/containerd/image_inspect.go)、[Buildx metadata](https://github.com/docker/buildx/blob/c50d72e5c7474323ce579173263956fafa6921de/docs/reference/buildx_build.md)。
+
+当前仅为代码修复候选。最新 Windows Node 17/17、共享配置、中文、Vite+ 零警告、文档、Git 差异及真实 Docker 构建尚待执行。不得重复扫描固定 JRE 已登记的 260 项发现，不下载 ZIP、不启动 Broker。真实构建成功后仍只保留候选镜像，`imageSecurityVerified=false`、`extensionCompatibilityVerified=false`、`startupAdmitted=false`、`brokerStarted=false`。
+
+## 2026-12-08 · A9-14b2 Windows 基础身份复验与 Buildx 缺省字段修复
+
+维护者 Windows 从 4f3e5799 快进至 aab1f6c5，专项 17/17（405.95ms），零失败、取消、跳过；共享配置 11 个 TSConfig 消费端、中文 639 个文件、Vite+ 791 格式文件/604 受检文件零警告/Lint/类型错误、112 份 Markdown 与 Git 差异检查通过。三文件纯格式提交 02ff2a9133d7c420c0af25bb0f8bbd767b36f5ce 已核对。真实构建通过固定基础身份审核与 Docker 构建调用，随后 metadata 身份审核拒绝，退出 1；未取得实际 metadata 原文及候选本地 Image ID。基础身份阻塞解除，不视为完整候选镜像构建验收通过。
+
+E-236 依据固定 [Buildx 导出选项](https://github.com/docker/buildx/blob/c50d72e5c7474323ce579173263956fafa6921de/build/opt.go)、[响应处理](https://github.com/docker/buildx/blob/c50d72e5c7474323ce579173263956fafa6921de/build/build.go) 以及 [BuildKit writer](https://github.com/moby/buildkit/blob/697c758a3f8fa670fa4c6e12902ac3d8af08fafe/exporter/containerimage/writer.go)，确认 prefer-image-digest 可删除配置摘要且 OCI index 可没有单一配置摘要。传统存储仍须提供配置摘要；containerd 允许配置摘要缺省（报告 imageConfigDigest=null），同次目标摘要及描述符和实际本地 ID/Descriptor 仍严格绑定。显式非法值、摘要不符、非法注解及配置冲突继续拒绝，安全审核各阶段增加固定脱敏原因。保持原 provenance 行为、固定 JRE 和十五文件装配。
+
+协作 Node.js 22.16.0 在九份基线 Git Blob 一致条件下实际运行：基线 17/17；加入五项回归后的旧实现 17/22；修复后 22/22（240.443079ms），零失败、取消、跳过，八份 MJS node --check 通过。三份实测修改 Blob 为 af7582ef0ddfd048306ff9eeed3ab93ca06f855b、e7625fea3a9c09c91d0a6bf3daf0e4c8b00573fe、0b4265d8c15b7768c04deaf8390e5b5bba624ca2。Docker 调用为替身，正式工具链和真实 Docker 待复验。
+
+Windows 仅执行最新增量 22 项、配置/中文/Vite+/文档/Git 检查，成功后复用现有 ZIP 执行原真实候选构建命令，保留完整 JSON 或固定脱敏错误及退出码。无须升级工具链、安装依赖、下载 ZIP、重复扫描或运行 Broker；未通过不合并。即使成功，imageSecurityVerified=false、extensionCompatibilityVerified=false、startupAdmitted=false、brokerStarted=false。
+
+## 2026-12-08 · A9-14b2 真实候选镜像身份验收与零警告收尾
+
+维护者 Windows 从 02ff2a91 快进至 e10e06ed，专项实际 22/22（312.2035ms），零失败、取消、跳过；共享配置 11 个 TSConfig 消费端、中文文案 639 个文件、Markdown 112 份与 Git 差异检查通过。Vite+ 791 个格式文件、604 个受检文件零错误，但两轮均有 typescript(no-base-to-string) 与 typescript(restrict-template-expressions) 警告，不宣告零警告门禁通过。纯格式提交 ae1d8507733f7cace41369b3965c88daf025034b 已核对，仅身份测试文件排版，未修改构建入口或身份业务模块。
+
+维护者在该格式提交实际执行原候选构建命令，返回 SPARKPLUG_BROKER_CANDIDATE_BUILT，退出码 0。imageIdKind=TARGET_DESCRIPTOR，imageId=imageTargetDigest=sha256:43e47ec92787b437e9695763ef86e901bf8ff50816a5c7e541206ceb49d6fa7f，imageConfigDigest=null，baseImageId=baseManifestDigest=sha256:540a2213eec76caba2ed5ec727034267a0537c98e94d0d469003f5db909fee72，baseConfigDigest=sha256:c0354c31371187cc74d3db319eb0d02e4fe5e748a5a680baab9897e1b9e47762，baseLayers=5、addedLayers=2。原两份 ZIP 长度和 SHA-256 再次匹配，contextReclaimed=true、archiveContentsExtracted=true。E-235、E-236 真实构建阻塞解除；imageSecurityVerified=false、extensionCompatibilityVerified=false、startupAdmitted=false、brokerStarted=false，未关闭 SP-B01～08。
+
+以下为维护者实际成功报告的构建输入 inventory 投影（字节数、SHA-256、相对载荷路径，共 15 个文件、116284248 字节）；这是构建时已装配的载荷取证，尚未从镜像文件系统独立回读，不视为镜像内实际文件已独立核验。保留确切候选 ID，后续按同一身份核验，禁止自动选取其他镜像或默认标签。
+
+```text
+105557925 459dddbac7cc60c3ce1cb56b6290b63df2074afa5629882fa1b59d5cab5a8b11 bin/hivemq.jar
+25258 b137b7b1eacee41dc06019a9fee849692761aded0b6e30307fb16877e6083b93 conf/config.xsd
+3542 084b897a7bee65310d33ca26c39de69728d89e7d6959c744a3ee05efa6d867d6 conf/logback.xml
+133931 5adf6aa9fd579755abfbcbc83d74ac46172d7ec64d8ffd3c54b884000b18658e sbom/bom.json
+116733 89492d37e128aea13048c7275838649aaa4d5c0a7f1b5f62dd8f0152e9676632 sbom/bom.xml
+145 8fc7cbd777d12005219b6e15a166dc16cdda49cd73d28b116768210bcdcd42a0 third-party-licenses/LEGAL
+144 18824227ae9655fbd04e3dc3bc8ccea5c15ba2b48266761f99054a660f52d0ad third-party-licenses/NOTICE
+10928 8ea5b1ad2bd89c92c42a440b2b8830d163efd6eeb3ee56ed95f275b14be37cf6 third-party-licenses/licenses
+15206 db44c3027332964bfc849e080f08533c3147330e612f6a3b476342200bfd8190 third-party-licenses/licenses.html
+760 5f2fd70ac31ac79148ba2d63e0e33f7df4941a1987100ae0448d0a4652ed1790 README.txt
+315 2264f5e474d54957712665ec3944b61fe744d68835ae70ef39886f7877a7b25f extensions/hivemq-file-rbac-extension/hivemq-extension.xml
+10405873 28cf231cbd114de5ca11640278c1082a9fe27a08c673210d478ed687de59f6b2 extensions/hivemq-file-rbac-extension/hivemq-file-rbac-extension-4.6.20.jar
+11357 c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4 extensions/hivemq-file-rbac-extension/LICENSE
+1845 2e8dea785e4872b93b69a1a50fce8bb63d207dc3a9a5a6aac04f65676fb82c11 conf/config.xml
+286 901db368ab0b3a88ce256914ac956c3f0cfca101551698762e07a14066f1a5ac extensions/hivemq-file-rbac-extension/conf/config.xml
+```
+
+E-237（E-220 同类复发）：测试异构数组解构导致 reason 联合类型，新增一行 assert.ok(typeof reason === "string")，保留十项非法字段夹具及原精确断言。协作环境恢复与 ae1d8507 一致的八份 MJS 与 .dockerignore，九份 Blob 全部匹配。Node.js 22.16.0 修复前 22/22（260.071796ms），修复后 22/22（240.274133ms），八份 MJS 语法检查通过；TypeScript 5.8.3 编译器 API 配本地 Node 类型实际核对原插值联合类型，修复后为 string。测试修复 Blob 6fc154e5cbc5e9ad1ba532a91bff0ee91e562373。未运行固定 Vite+，正式零警告待复验；不宣告全仓类型检查通过。
+
+Windows 收尾仅运行当前专项、配置、中文、Vite+、文档及差异检查。构建与安全业务代码未改变，无需重建已成功候选镜像、重下载 ZIP、重复扫描或升级工具链。零警告验收后按维护者合并授权完成 PR #284；下一批独立核验实际候选内容、XSD、许可与运行隔离，不自动启动 Broker。

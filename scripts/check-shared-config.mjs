@@ -192,6 +192,36 @@ assert.ok(
   "真实归档与 JRE 审核不得进入默认质量链",
 );
 assert.equal(
+  scripts["test:sparkplug:broker:build"],
+  "node --test scripts/sparkplug-broker-build.cases.mjs",
+  "Sparkplug 镜像装配测试入口不正确",
+);
+assert.equal(
+  scripts["sparkplug:broker:build"],
+  "node scripts/sparkplug-broker-build.mjs",
+  "Sparkplug 真实候选构建入口不正确",
+);
+assert.ok(
+  text("scripts/sparkplug-broker-build.mjs").includes(
+    'from "./sparkplug-broker-build-identity.mjs";',
+  ),
+  "Sparkplug 候选构建必须使用独立镜像身份审核模块",
+);
+assert.ok(
+  text("scripts/sparkplug-broker-build.cases.mjs").includes(
+    'import "./sparkplug-broker-build-identity.cases.mjs";',
+  ),
+  "Sparkplug 双镜像存储身份回归必须接入正式专项",
+);
+assert.ok(
+  scripts.ready?.includes("pnpm run test:sparkplug:broker:build &&"),
+  "完整质量链必须包含 Sparkplug 候选镜像装配测试",
+);
+assert.ok(
+  !scripts.ready?.includes("pnpm run sparkplug:broker:build"),
+  "真实候选镜像构建不得进入默认质量链",
+);
+assert.equal(
   scripts["test:mqtt:image"],
   "node --test scripts/docker-mqtt-image-review.cases.mjs",
   "MQTT 镜像审核测试入口不正确",

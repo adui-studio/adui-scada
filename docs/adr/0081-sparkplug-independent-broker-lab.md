@@ -105,3 +105,31 @@ PR #281 经维护者 Windows 验收通过：Edge 10/10、归档 4/4、Vite+ 零�
 仓库核对：当前 Server/Web/Demo Dockerfile、基础及业务 Compose 无 HiveMQ/Temurin 直接装配引用；但根 .dockerignore 未排除 .artifacts/，Server/Web 构建阶段存在 COPY . .。后续必须补齐实验归档构建上下文排除并复核发布/CI 输入；不能仅凭 Git 忽略宣布生产隔离通过。此为生产相关边界待办，不属于实验漏洞暂缓修复。
 
 [独立风险登记](../SPARKPLUG_LAB_IMAGE_RISK_REVIEW.md) 保留完整报告编号及固定身份。本 ADR 保持 Proposed，未创建或启动 Broker，SP-B01～08 未关闭。
+
+## 2026-12-07 · A9-14b2 独立候选镜像装配与构建上下文隔离
+
+PR #283 已经维护者 Windows 787 个格式文件、600 个受检文件零警告、112 份 Markdown 实测验收并明确授权 Squash 合入 main 0ca48998，与远端验收提交 d96ea544 文件树一致。保持非生产风险修复延期、原始 JRE_SCAN_FINDINGS 和退出码 2，不扩大至生产或自动启动。
+
+根 .dockerignore 新增 .artifacts 和 **/.artifacts，不存在 Dockerfile 专用忽略覆盖；实际正式镜像与 CI 尚未重建取证。固定候选构建复用同次实际官方 ZIP 摘要、49/7 目录投影及固定自有 Broker 配置摘要；仅解码选定 13 个上游文件、核对长度、CRC 与压缩消耗，另加入两份自有固定配置。保留 JAR、实际 XSD、日志配置、SBOM 和许可证材料，不包含 allow-all、run.sh、示例凭据或真实凭据。不使用通用解包器，不执行 JAR。固定 JRE 为已取证 Linux AMD64 平台清单，先核对基础本地 Image ID 与 5 层，使用显式本机默认 builder 和独立临时目录构建，无 RUN/ADD/VOLUME/EXPOSE，非 root、无默认运行入口，ENTRYPOINT 为 /bin/false。仅本地加载，不推送、不覆盖固定标签；按 Buildx 配置摘要核对本地候选 ID、基础层前缀及候选配置，成功或失败均清理临时目录。保留本地候选镜像与缓存；该证据并非签名构建证明、实际运行态隔离或生产安全通过。
+
+协作 Node 22.16.0 新增 8/8 原生测试及真实临时文件操作通过，Docker 为替身，未运行实际官方 ZIP 载荷装配、Java、Docker 或全仓 Vite+。实际 XSD 验证、SBOM/许可内容审阅、组合镜像内容和固定 Image ID 风险范围、运行挂载及明确单次隔离启动授权仍待取证。ADR 保持 Proposed，SP-B01～08 未关闭。
+
+Windows 集中增量：`pnpm run test:sparkplug:broker:build && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`。预计 8/8，真实构建不得进入 ready。通过后复用已有两份 ZIP，在本机 Docker Desktop Linux 引擎下显式执行 `pnpm run sparkplug:broker:build --confirm-build-sparkplug-lab`，保留完整 JSON 与退出码；不重新下载 ZIP，不重复已登记非生产 JRE 扫描。成功预期 SPARKPLUG_BROKER_CANDIDATE_BUILT、contextReclaimed=true、imageSecurityVerified=false、extensionCompatibilityVerified=false、startupAdmitted=false、brokerStarted=false。
+
+## 2026-12-08 · Docker 镜像存储身份兼容补充
+
+固定基础镜像的 OCI 平台 manifest 摘要与其 config digest 是不同身份。Docker Engine 传统镜像存储的 inspect `Id` 使用配置摘要；containerd 镜像存储的 inspect 返回目标 descriptor digest 作为 `Id`，并提供 `Descriptor`。因此不能将 `Id` 一概与固定 config digest 比较。
+
+候选构建入口现识别两种形状：传统存储必须是固定 config digest 且无 Descriptor；containerd 存储必须是固定平台 manifest digest，并具有摘要、媒体类型与长度均有效且匹配的 Descriptor。Buildx metadata 同次提供 `containerimage.config.digest`、`containerimage.digest` 与 `containerimage.descriptor`；候选本地查询 ID 按已确认的基础存储模式选择，并与本地 inspect 的配置/目标身份绑定。两种路径均继续校验 Linux AMD64、五个基础 DiffID、候选追加层及禁止启动配置。
+
+该修复只解决本地镜像存储身份兼容，不证明候选镜像安全、XSD/扩展兼容、运行隔离或 Broker 准入。Windows 实际构建仍待最新 HEAD 复验，ADR 保持 Proposed，SP-B01～08 未关闭。
+
+## 2026-12-08 · Buildx 导出身份字段的条件必需性
+
+前节三字段说明并非两种存储后端的统一必填约束。固定 [Buildx 响应处理](https://github.com/docker/buildx/blob/c50d72e5c7474323ce579173263956fafa6921de/build/build.go) 在 prefer-image-digest 模式有意删除配置摘要；[BuildKit writer](https://github.com/moby/buildkit/blob/697c758a3f8fa670fa4c6e12902ac3d8af08fafe/exporter/containerimage/writer.go) 的 OCI index 分支也不附加单一配置摘要。因此传统存储仍以配置摘要作为本地 ID 并要求其存在；containerd 以同次目标摘要作为本地 ID，配置摘要字段可以真正缺省，报告为 null，不拿索引、清单摘要或注解冒充配置摘要。两者均要求目标摘要和合法描述符，containerd 本地 Descriptor 摘要、媒体类型与长度必须精确匹配；显式非法摘要、注解和冲突拒绝。保留 Linux AMD64、基础 DiffID、候选独立追加层和禁止启动配置审核，不关闭 provenance，不改变原构建或启动边界。
+
+Windows 原 17 项通过但实际 metadata 审核失败，未获得实际字段原文；修复后协作 22 项通过，正式工具链与真实身份取证仍待复验。ADR 仍 Proposed，SP-B01～08 不关闭。
+
+## 2026-12-08 · 真实候选身份取证
+
+维护者实际成功候选报告：TARGET_DESCRIPTOR、imageId=imageTargetDigest=sha256:43e47ec92787b437e9695763ef86e901bf8ff50816a5c7e541206ceb49d6fa7f、imageConfigDigest=null、baseLayers=5、addedLayers=2、inventory 15 项、contextReclaimed=true、archiveContentsExtracted=true，退出码 0。E-235/E-236 构建阻塞解除；E-237 仅测试类型警告待正式复验。构建报告的载荷投影详见 [验收](../VALIDATION.md)，尚未独立回读镜像文件内容，不证明 XSD、许可或扩展兼容；下一阶段固定该实际候选身份再取证，不重复构建、不关闭 provenance 或生产安全边界。ADR 保持 Proposed，SP-B01～08 未关闭，四项安全/兼容/启动标志仍 false。

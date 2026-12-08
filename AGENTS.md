@@ -281,3 +281,29 @@ A9-14b2 首批增加固定本机 Sparkplug Edge 发布端与固定发行包字�
 仓库核对：当前 Server/Web/Demo Dockerfile、基础及业务 Compose 无 HiveMQ/Temurin 直接装配引用；但根 .dockerignore 未排除 .artifacts/，Server/Web 构建阶段存在 COPY . .。后续必须补齐实验归档构建上下文排除并复核发布/CI 输入；不能仅凭 Git 忽略宣布生产隔离通过。此为生产相关边界待办，不属于实验漏洞暂缓修复。
 
 详见 [Sparkplug 实验 JRE 风险登记](docs/SPARKPLUG_LAB_IMAGE_RISK_REVIEW.md) 与 [ADR-0081](docs/adr/0081-sparkplug-independent-broker-lab.md)。
+
+## 2026-12-07 · A9-14b2 独立候选镜像装配与正式构建上下文隔离
+
+维护者 Windows 在 PR #283 从 80e7b891 快进至 d96ea544 后，实际 vp check 787 个格式文件、600 个受检文件零警告/Lint/类型错误，docs:check 112 份 Markdown 及 Git 差异检查通过。结合此前 15/15、实际 49/7 归档布局、固定 JRE 平台取证和 260 项风险登记，明确授权后 PR #283 Squash 合入 main 0ca4899886b977a64b51cda749a1eae6f8bbd312，合并树 72fc6aaaeabc5e084a8dfc9da1500f32daa7c7d7 与远端验收提交 d96ea5442ea91eb4515574e7fe12bb13bdfe3a6b 一致。原 JRE_SCAN_FINDINGS 与退出 2 不变，不重新要求同一非生产基线漏洞清零或扫描。
+
+本批修正根 .dockerignore，明确排除 .artifacts 与 **/.artifacts；仓库树无 Dockerfile 专用 dockerignore 覆盖规则。现有根上下文 Server/Web 的 COPY . . 不再按原规则包含实验归档；此为构建上下文配置修复，真实生产镜像与 CI/发布制品仍未重新构建核验。新增独立构建入口复用同次双 ZIP 长度/SHA-256、实际 49/7 目录投影摘要、固定 Broker 配置 SHA-256。按固定上游发行路径提取 10 个 Broker 文件（JAR、XSD、logback、双 SBOM、四个第三方许可材料及 README）、3 个 RBAC 文件（描述符、JAR、LICENSE），替换两份自有配置，共 15 文件；STORE/DEFLATE 仅对选定文件有界解码，验证长度、CRC32、压缩输入消耗，单文件最多 256 MiB，复用既有 512 MiB 每归档膨胀上限。排除 allow-all、官方启动脚本、示例凭据及所有非白名单文件；不提供通用解包路径，不执行 JAR、不生成真实凭据。SBOM 与许可文件仅装配并记录摘要，未完整审阅许可证、实际 XSD 或运行时兼容。
+
+真实显式入口仅复用既有 Windows 本机 Docker Desktop Linux 命名管道门禁，拒绝外部构建器覆盖，选择默认 Docker driver（[Docker 官方说明](https://docs.docker.com/build/builders/)）。在系统临时目录生成单独 context（Dockerfile 与 payload，不传仓库根、源码、原 ZIP 或凭据），固定获取 Linux AMD64 Temurin 平台清单 sha256:540a2213eec76caba2ed5ec727034267a0537c98e94d0d469003f5db909fee72，核对配置 Image ID sha256:c0354c31371187cc74d3db319eb0d02e4fe5e748a5a680baab9897e1b9e47762 与五层；显式 docker build --builder default --platform linux/amd64 --network none --pull=false --load --metadata-file，不含 RUN/ADD/VOLUME/EXPOSE，不执行安装、升级或第三方入口。仅 COPY 固定 payload 至 /opt/hivemq，UID:GID 10000:10000、默认 ENTRYPOINT 为 /bin/false、候选实验标签、无默认 CMD/端口/卷；构建允许固定基础镜像网络获取及元数据解析，不等于完全离线。由 Buildx 配置摘要读取实际本地候选 Image ID，核对基础 DiffID 前缀与独立追加层、平台及配置；不覆盖固定标签、不推送、不开启运行容器或网络。临时上下文成功或失败均尝试回收，独立保留主故障与回收故障。保留本地构建候选和缓存；仅成功取得上述证据后输出 SPARKPLUG_BROKER_CANDIDATE_BUILT、15 项载荷摘要、contextReclaimed=true，imageSecurityVerified=false、extensionCompatibilityVerified=false、startupAdmitted=false、brokerStarted=false。默认拒绝入口不是恶意宿主覆盖的安全边界，后续实际运行仍须独立准入。
+
+本次 8/8 局部，正式工具链与实际构建待验收；继续按 [ADR-0081](docs/adr/0081-sparkplug-independent-broker-lab.md) 保持 SP-B01～08 和生产准入独立关闭门禁。
+
+## 2026-12-08 · A9-14b2 Sparkplug 镜像身份兼容候选
+
+PR #284 原 Windows 实际 Docker 构建在固定基础镜像身份核验阶段退出 1。已审查完整 `docs/AI_MISTAKES.md`，新增 E-235 记录。Moby 源码确认传统镜像存储 inspect ID 使用配置摘要，containerd 镜像存储 inspect ID 使用目标 Descriptor 摘要并返回 Descriptor；Buildx metadata 同次提供 config digest、target digest 和 descriptor。候选实现分别审核两种模式，按基础镜像实际身份形状选择候选查询 ID，并保留五层、Linux AMD64、候选层前缀、非 root、默认拒绝启动及临时上下文回收门禁。
+
+新增八项身份测试、一项 containerd 构建流程替身测试；原八项保留，专项预计 17/17。共享配置检查器已增加身份模块和回归接线断言。Windows 最新专项、配置/中文/Vite+、文档和 Git 检查及真实 Docker 构建仍待验收；不重复下载 ZIP、不重扫已登记 JRE 发现、不启动 Broker。PR #284 保持 Draft、Assignee `adui-dev`，未经明确授权不合并。
+
+## 2026-12-08 · A9-14b2 Buildx 元数据合法缺省兼容候选
+
+维护者 PR #284 Windows 17/17、共享配置 11、中文 639、Vite+ 791/604 零警告错误、112 份 Markdown 与 Git 差异均通过；纯格式提交 02ff2a91 已核对。真实构建已越过固定基础身份审核和 Docker 构建命令，在同次 metadata 身份审核退出 1。E-235 基础身份阻塞解除，E-236 记录 Buildx prefer-image-digest 可有意省略配置摘要，以及带证明材料的 OCI index 无单一配置摘要的合法契约；实际失败 metadata 未留档，不宣称具体字段已实测。
+
+传统存储配置摘要仍为必需，containerd 缺省配置摘要报告 null，目标摘要、合法描述符及本地身份精确匹配不变；非法显式值和冲突拒绝，失败阶段进一步脱敏区分。协作原生 22/22、八份 MJS 语法检查通过，Docker 为替身。正式最新 Windows 质量链及实际镜像身份仍待验收。PR #284 保持 Draft、Assignee adui-dev，不升级工具链、不重复扫描登记 JRE 风险、不启动 Broker、不降低生产准入。
+
+## 2026-12-08 · A9-14b2 候选镜像真实构建通过
+
+维护者 Windows 22/22、共享配置、中文 639、112 份 Markdown 与 Git 差异通过；Vite+ 791/604 零错误但身份测试仍有两条类型感知警告。ae1d8507 纯格式提交后真实构建退出码 0，候选 TARGET_DESCRIPTOR 为 sha256:43e47ec92787b437e9695763ef86e901bf8ff50816a5c7e541206ceb49d6fa7f、imageConfigDigest=null、五个基础层加两个新增层、15 项固定载荷、上下文回收成功；四个安全/兼容/启动标志仍 false。E-235/E-236 构建阻塞解除，E-237 仅修改测试的 reason 类型收窄；协作实测 22/22、八份语法检查及 TypeScript 5.8.3 局部类型收窄通过。正式零警告与文档复验待维护者完成，保留现有镜像，不重复构建或已登记漏洞扫描，不升级工具链、不启动 Broker。实际镜像载荷独立回读、许可、XSD、扩展兼容和隔离准入在后续批次验证；PR #284 保持 Draft、Assignee adui-dev，待零警告后按维护者明确授权处理合并。
