@@ -417,7 +417,9 @@ assert.ok(
 );
 assert.ok(
   text("scripts/sparkplug-broker-risk-evidence.mjs").includes("inspectFixedSparkplugImage") &&
-    text("scripts/sparkplug-broker-risk-evidence.mjs").includes("readVerifiedSparkplugBrokerSources") &&
+    text("scripts/sparkplug-broker-risk-evidence.mjs").includes(
+      "readVerifiedSparkplugBrokerSources",
+    ) &&
     text("scripts/sparkplug-broker-risk-evidence.mjs").includes("SPARKPLUG_CANDIDATE_INVENTORY") &&
     text("scripts/sparkplug-broker-risk-evidence.mjs").includes('"--only-package-type"'),
   "Sparkplug 组合镜像风险取证必须绑定既有固定身份及材料",

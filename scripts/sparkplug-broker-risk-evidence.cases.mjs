@@ -25,8 +25,15 @@ function bom(purls) {
 }
 
 function materialFixture() {
-  const purls = [A, B, POM, ...Array.from({ length: 55 }, (_, i) => "pkg:maven/example/item-" + i + "@1.0")];
-  const files = new Map(SPARKPLUG_RISK_MATERIALS.map((path) => [path, Buffer.from("固定公开材料：" + path)]));
+  const purls = [
+    A,
+    B,
+    POM,
+    ...Array.from({ length: 55 }, (_, i) => "pkg:maven/example/item-" + i + "@1.0"),
+  ];
+  const files = new Map(
+    SPARKPLUG_RISK_MATERIALS.map((path) => [path, Buffer.from("固定公开材料：" + path)]),
+  );
   files.set("sbom/bom.json", Buffer.from(JSON.stringify(bom(purls))));
   const inventory = Array.from(files, ([path, bytes]) => ({
     path,
@@ -46,7 +53,7 @@ function fixture(options = {}) {
   const inspect = async () => {
     inspectCount++;
     events.push("身份");
-    return inspectCount === 1 ? options.firstImage ?? IMAGE : options.lastImage ?? IMAGE;
+    return inspectCount === 1 ? (options.firstImage ?? IMAGE) : (options.lastImage ?? IMAGE);
   };
   const run = (args, showOutput, timeout) => {
     calls.push(args);
@@ -56,7 +63,10 @@ function fixture(options = {}) {
     if (args[1] === "version") return { status: 0, stdout: options.version ?? "v1.0.0\n" };
     if (args[1] === "sbom") {
       events.push("组件");
-      return { status: options.bomExit ?? 0, stdout: options.bom ?? JSON.stringify(bom([A, C, POM, "pkg:deb/ubuntu/example@1.0"])) };
+      return {
+        status: options.bomExit ?? 0,
+        stdout: options.bom ?? JSON.stringify(bom([A, C, POM, "pkg:deb/ubuntu/example@1.0"])),
+      };
     }
     if (args[1] === "cves") {
       events.push("扫描");
@@ -69,7 +79,11 @@ function fixture(options = {}) {
     }
     throw new Error("不允许的替身命令");
   };
-  return { calls, events, execute: () => collectSparkplugJavaRiskEvidence(run, inspect, materials) };
+  return {
+    calls,
+    events,
+    execute: () => collectSparkplugJavaRiskEvidence(run, inspect, materials),
+  };
 }
 
 void test("Sparkplug 风险材料读取核对六份固定摘要并保留五份实际许可原文", () => {
@@ -77,7 +91,10 @@ void test("Sparkplug 风险材料读取核对六份固定摘要并保留五份�
   const report = reviewSparkplugRiskMaterials(files, inventory);
   assert.equal(report.official.topLevelComponents, 58);
   assert.equal(report.licenseMaterials.length, 5);
-  assert.equal(report.licenseMaterials[0].text, files.get(report.licenseMaterials[0].path).toString("utf8"));
+  assert.equal(
+    report.licenseMaterials[0].text,
+    files.get(report.licenseMaterials[0].path).toString("utf8"),
+  );
   const path = SPARKPLUG_RISK_MATERIALS[1];
   const changed = Buffer.from(files.get(path));
   changed[0] ^= 1;
@@ -116,7 +133,18 @@ void test("Sparkplug 组合镜像取证固定前后身份与 Maven 范围且不�
     ["info", "--format", "{{.Architecture}}"],
     ["scout", "version"],
     ["scout", "sbom", "--format", "cyclonedx", "--platform", "linux/amd64", "local://" + ID],
-    ["scout", "cves", "--exit-code", "--format", "packages", "--only-package-type", "maven", "--platform", "linux/amd64", "local://" + ID],
+    [
+      "scout",
+      "cves",
+      "--exit-code",
+      "--format",
+      "packages",
+      "--only-package-type",
+      "maven",
+      "--platform",
+      "linux/amd64",
+      "local://" + ID,
+    ],
   ]);
   assert.equal(report.status, "SPARKPLUG_JAVA_SCAN_FINDINGS");
   assert.equal(report.scannerExitCode, 2);
@@ -124,9 +152,18 @@ void test("Sparkplug 组合镜像取证固定前后身份与 Maven 范围且不�
   assert.equal(report.historicalJreScanRepeated, false);
   assert.equal(report.officialMavenNonPom, 57);
   assert.equal(report.scoutMavenNonPom, 2);
-  assert.equal(report.missingOfficialCoordinates.some((item) => item.purl === B), true);
-  assert.equal(report.missingOfficialCoordinates.some((item) => item.purl === POM), false);
-  assert.deepEqual(report.additionalRecognizedCoordinates.map((item) => item.purl), [C]);
+  assert.equal(
+    report.missingOfficialCoordinates.some((item) => item.purl === B),
+    true,
+  );
+  assert.equal(
+    report.missingOfficialCoordinates.some((item) => item.purl === POM),
+    false,
+  );
+  assert.deepEqual(
+    report.additionalRecognizedCoordinates.map((item) => item.purl),
+    [C],
+  );
   assert.equal(report.licenseMaterials.length, 5);
   assert.equal(report.licenseMaterialReadVerified, true);
   assert.equal(report.scannerOutput, "示例 Maven 漏洞报告");
@@ -198,10 +235,16 @@ void test("Sparkplug 扫描故障、超限输出和缺失发现原文均脱敏�
 void test("Sparkplug 真实风险取证入口只允许 Windows 唯一确认且拒绝附加参数", () => {
   const confirmation = "--confirm-sparkplug-java-risk-review";
   assert.doesNotThrow(() => assertSparkplugRiskConfirmation([confirmation], "win32"));
-  assert.throws(() => assertSparkplugRiskConfirmation([confirmation], "linux"), /唯一固定确认参数/u);
+  assert.throws(
+    () => assertSparkplugRiskConfirmation([confirmation], "linux"),
+    /唯一固定确认参数/u,
+  );
   const entry = fileURLToPath(new URL("./sparkplug-broker-risk-evidence.mjs", import.meta.url));
   for (const args of [[], [confirmation, "其他"]]) {
-    const child = spawnSync(process.execPath, [entry, ...args], { encoding: "utf8", timeout: 10000 });
+    const child = spawnSync(process.execPath, [entry, ...args], {
+      encoding: "utf8",
+      timeout: 10000,
+    });
     assert.ifError(child.error);
     assert.equal(child.status, 1);
     assert.equal(child.stdout, "");
@@ -213,17 +256,24 @@ void test("Sparkplug 正确确认真实入口在固定 Docker Runner 替身处�
   const entry = fileURLToPath(new URL("./sparkplug-broker-risk-evidence.mjs", import.meta.url));
   const runner = new URL("./docker-opcua-lab.mjs", import.meta.url).href;
   const marker = "Sparkplug 风险取证 Runner 替身已到达";
-  const source = 'export function createLocalDockerRunner() { process.stderr.write(' +
+  const source =
+    "export function createLocalDockerRunner() { process.stderr.write(" +
     JSON.stringify(marker + "\n") +
     '); throw new Error("不得回显的替身异常"); }';
-  const preload = 'import { registerHooks } from "node:module"; registerHooks({ load(url, context, nextLoad) { if (url === ' +
+  const preload =
+    'import { registerHooks } from "node:module"; registerHooks({ load(url, context, nextLoad) { if (url === ' +
     JSON.stringify(runner) +
     ') return { format: "module", shortCircuit: true, source: ' +
     JSON.stringify(source) +
-    ' }; return nextLoad(url, context); } });';
+    " }; return nextLoad(url, context); } });";
   const child = spawnSync(
     process.execPath,
-    ["--import", "data:text/javascript," + encodeURIComponent(preload), entry, "--confirm-sparkplug-java-risk-review"],
+    [
+      "--import",
+      "data:text/javascript," + encodeURIComponent(preload),
+      entry,
+      "--confirm-sparkplug-java-risk-review",
+    ],
     { encoding: "utf8", timeout: 10000 },
   );
   assert.ifError(child.error);

@@ -65,8 +65,7 @@ function decode(bytes) {
 function mavenCoordinate(purl) {
   if (typeof purl !== "string" || !purl.startsWith("pkg:maven/")) return null;
   const match = /^pkg:maven\/([^/@?#]+)\/([^/@?#]+)@([^/?#]+)(?:\?([^#]+))?$/u.exec(purl);
-  if (!match || purl.length > 1024 || /[^\x21-\x7e]/u.test(purl))
-    fail("Maven 组件身份无效");
+  if (!match || purl.length > 1024 || /[^\x21-\x7e]/u.test(purl)) fail("Maven 组件身份无效");
   const coordinate = match.slice(1, 4).join("/");
   const pomOnly = new URLSearchParams(match[4]).get("type") === "pom";
   return { coordinate, pomOnly };
@@ -93,7 +92,9 @@ export function projectSparkplugMavenBom(bom, nested = true) {
   return {
     topLevelComponents: bom.components.length,
     visitedComponents: visited,
-    maven: [...rows.values()].sort((left, right) => left.purl < right.purl ? -1 : left.purl > right.purl ? 1 : 0),
+    maven: [...rows.values()].sort((left, right) =>
+      left.purl < right.purl ? -1 : left.purl > right.purl ? 1 : 0,
+    ),
   };
 }
 
@@ -115,7 +116,10 @@ export function reviewSparkplugRiskMaterials(files, inventory) {
       fail("固定风险材料长度或摘要不匹配");
     return { path, size: bytes.length, sha256: expected[0].sha256, text: decode(bytes) };
   });
-  const official = projectSparkplugMavenBom(parseJson(materials[0].text, "官方 SBOM 格式无效"), false);
+  const official = projectSparkplugMavenBom(
+    parseJson(materials[0].text, "官方 SBOM 格式无效"),
+    false,
+  );
   if (official.topLevelComponents !== 58 || official.maven.length === 0)
     fail("官方 SBOM 与已验收组件数量不一致");
   return {
@@ -133,7 +137,11 @@ function verifyIdentity(image) {
 /** 仅针对实际固定组合镜像的 Maven 组件取证，不扫描基础 JRE 软件包，不签发启动授权。 */
 export async function collectSparkplugJavaRiskEvidence(run, inspectImage, materials) {
   verifyIdentity(await inspectImage(run));
-  const architecture = checked(run, ["info", "--format", "{{.Architecture}}"], "引擎架构查询").stdout.trim();
+  const architecture = checked(
+    run,
+    ["info", "--format", "{{.Architecture}}"],
+    "引擎架构查询",
+  ).stdout.trim();
   if (!["amd64", "x86_64"].includes(architecture)) fail("仅允许 Linux AMD64 引擎");
   const scannerVersion = checked(run, ["scout", "version"], "扫描器版本查询").stdout.trim();
   if (!scannerVersion || scannerVersion.length > 4096) fail("扫描器版本证据无效");
@@ -174,7 +182,10 @@ export async function collectSparkplugJavaRiskEvidence(run, inspectImage, materi
   if (scan.status === 2 && !scan.stdout.trim()) fail("扫描发现缺少原始标准输出证据");
   verifyIdentity(await inspectImage(run));
   return {
-    status: scan.status === 2 ? "SPARKPLUG_JAVA_SCAN_FINDINGS" : "SPARKPLUG_JAVA_SCAN_NO_FINDINGS_REPORTED",
+    status:
+      scan.status === 2
+        ? "SPARKPLUG_JAVA_SCAN_FINDINGS"
+        : "SPARKPLUG_JAVA_SCAN_NO_FINDINGS_REPORTED",
     imageId: IMAGE_ID,
     platformManifestDigest: MANIFEST,
     platform: "linux/amd64",
@@ -219,7 +230,10 @@ async function loadFixedMaterials(root) {
   const { brokerBytes, rbacBytes } = readVerifiedSparkplugBrokerSources(root);
   const prefix = "hivemq-ce-2026.5/";
   const brokerPaths = SPARKPLUG_RISK_MATERIALS.filter((path) => !path.startsWith(EXTENSION));
-  const broker = readSparkplugZipFiles(brokerBytes, brokerPaths.map((path) => prefix + path));
+  const broker = readSparkplugZipFiles(
+    brokerBytes,
+    brokerPaths.map((path) => prefix + path),
+  );
   const rbacPath = "hivemq-file-rbac-extension/LICENSE";
   const rbac = readSparkplugZipFiles(rbacBytes, [rbacPath]);
   const files = new Map(brokerPaths.map((path) => [path, broker.get(prefix + path)]));
@@ -234,7 +248,11 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
     const { inspectFixedSparkplugImage } = await import("./sparkplug-broker-isolation.mjs");
     const { run } = createLocalDockerRunner();
     const materials = await loadFixedMaterials(resolve(import.meta.dirname, ".."));
-    const report = await collectSparkplugJavaRiskEvidence(run, inspectFixedSparkplugImage, materials);
+    const report = await collectSparkplugJavaRiskEvidence(
+      run,
+      inspectFixedSparkplugImage,
+      materials,
+    );
     process.stdout.write(JSON.stringify(report) + "\n");
     process.exitCode = report.scannerExitCode;
   } catch (error) {
