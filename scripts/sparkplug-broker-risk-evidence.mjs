@@ -200,8 +200,7 @@ function prepareScanAlias(run) {
     "扫描别名存在性查询",
   ).stdout.trim();
   if (existing && existing !== SCAN_ALIAS) fail("扫描别名列表结果无效");
-  if (!existing)
-    checked(run, ["image", "tag", IMAGE_ID, SCAN_ALIAS], "固定本地扫描别名创建");
+  if (!existing) checked(run, ["image", "tag", IMAGE_ID, SCAN_ALIAS], "固定本地扫描别名创建");
   verifyScanAlias(run);
   return !existing;
 }
@@ -300,7 +299,10 @@ export async function collectSparkplugJavaRiskEvidence(run, inspectImage, materi
 }
 
 export function assertSparkplugRiskConfirmation(args, platform = process.platform) {
-  if (platform !== "win32" || !isDeepStrictEqual(args, ["--confirm-sparkplug-java-risk-review-with-local-alias"]))
+  if (
+    platform !== "win32" ||
+    !isDeepStrictEqual(args, ["--confirm-sparkplug-java-risk-review-with-local-alias"])
+  )
     fail("必须在 Windows 使用唯一固定确认参数");
 }
 

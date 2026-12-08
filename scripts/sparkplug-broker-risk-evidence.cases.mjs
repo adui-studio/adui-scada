@@ -368,8 +368,14 @@ void test("Sparkplug 固定本地扫描别名已存在且同身份时复用不�
   assert.equal(report.scanAliasCreated, false);
   assert.equal(report.scanAliasRetained, true);
   assert.equal(report.scannerReference, LOCAL_ALIAS);
-  assert.equal(f.calls.some((args) => args[0] === "image" && args[1] === "tag"), false);
-  assert.equal(f.calls.some((args) => args[0] === "scout" && args[1] === "cves"), true);
+  assert.equal(
+    f.calls.some((args) => args[0] === "image" && args[1] === "tag"),
+    false,
+  );
+  assert.equal(
+    f.calls.some((args) => args[0] === "scout" && args[1] === "cves"),
+    true,
+  );
 });
 
 void test("Sparkplug 扫描别名冲突、列表异常和创建失败均阻断且不删除镜像", async () => {
@@ -383,7 +389,10 @@ void test("Sparkplug 扫描别名冲突、列表异常和创建失败均阻断�
     await assert.rejects(f.execute(), /扫描别名/u);
     assert.equal(f.events.includes("组件"), false);
     assert.equal(f.events.includes("扫描"), false);
-    assert.equal(f.calls.some((args) => args[0] === "image" && args[1] === "rm"), false);
+    assert.equal(
+      f.calls.some((args) => args[0] === "image" && args[1] === "rm"),
+      false,
+    );
     assert.equal(
       f.calls.some((args) => args[0] === "image" && args[1] === "tag"),
       options.tagExit === 1,
