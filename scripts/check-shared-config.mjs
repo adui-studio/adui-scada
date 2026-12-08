@@ -401,6 +401,28 @@ assert.ok(
   "Sparkplug JVM 必须复用固定镜像、凭据及编译产物回归",
 );
 assert.equal(
+  scripts["test:sparkplug:broker:risk"],
+  "node --test scripts/sparkplug-broker-risk-evidence.cases.mjs",
+  "Sparkplug 组合镜像风险取证测试入口不正确",
+);
+assert.equal(
+  scripts["sparkplug:broker:risk"],
+  "node scripts/sparkplug-broker-risk-evidence.mjs",
+  "Sparkplug 真实风险取证入口不正确",
+);
+assert.ok(
+  scripts.ready?.includes("pnpm run test:sparkplug:broker:risk &&") &&
+    !scripts.ready?.includes("pnpm run sparkplug:broker:risk"),
+  "完整质量链仅允许 Sparkplug 离线风险取证测试",
+);
+assert.ok(
+  text("scripts/sparkplug-broker-risk-evidence.mjs").includes("inspectFixedSparkplugImage") &&
+    text("scripts/sparkplug-broker-risk-evidence.mjs").includes("readVerifiedSparkplugBrokerSources") &&
+    text("scripts/sparkplug-broker-risk-evidence.mjs").includes("SPARKPLUG_CANDIDATE_INVENTORY") &&
+    text("scripts/sparkplug-broker-risk-evidence.mjs").includes('"--only-package-type"'),
+  "Sparkplug 组合镜像风险取证必须绑定既有固定身份及材料",
+);
+assert.equal(
   scripts["test:mqtt:image"],
   "node --test scripts/docker-mqtt-image-review.cases.mjs",
   "MQTT 镜像审核测试入口不正确",

@@ -1,0 +1,238 @@
+import assert from "node:assert/strict";
+import { Buffer } from "node:buffer";
+import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+import {
+  assertSparkplugRiskConfirmation,
+  collectSparkplugJavaRiskEvidence,
+  projectSparkplugMavenBom,
+  reviewSparkplugRiskMaterials,
+  SPARKPLUG_RISK_MATERIALS,
+} from "./sparkplug-broker-risk-evidence.mjs";
+
+const ID = "sha256:43e47ec92787b437e9695763ef86e901bf8ff50816a5c7e541206ceb49d6fa7f";
+const MANIFEST = "sha256:c37f41fef9e7790d107eb5b81108b8b388913d99f0a6a96ce534f06bf2a6cdc5";
+const IMAGE = { imageId: ID, platformManifestDigest: MANIFEST };
+const A = "pkg:maven/example/a@1.0?type=jar";
+const B = "pkg:maven/example/b@2.0";
+const C = "pkg:maven/example/c@3.0";
+const POM = "pkg:maven/example/parent@1.0?type=pom";
+
+function bom(purls) {
+  return { bomFormat: "CycloneDX", components: purls.map((purl) => ({ purl })) };
+}
+
+function materialFixture() {
+  const purls = [A, B, POM, ...Array.from({ length: 55 }, (_, i) => "pkg:maven/example/item-" + i + "@1.0")];
+  const files = new Map(SPARKPLUG_RISK_MATERIALS.map((path) => [path, Buffer.from("固定公开材料：" + path)]));
+  files.set("sbom/bom.json", Buffer.from(JSON.stringify(bom(purls))));
+  const inventory = Array.from(files, ([path, bytes]) => ({
+    path,
+    size: bytes.length,
+    sha256: createHash("sha256").update(bytes).digest("hex"),
+  }));
+  return { files, inventory };
+}
+
+/** 所有 Docker 与镜像身份端口均为替身，不访问网络、真实镜像或秘密。 */
+function fixture(options = {}) {
+  const calls = [];
+  const events = [];
+  const { files, inventory } = materialFixture();
+  const materials = reviewSparkplugRiskMaterials(files, inventory);
+  let inspectCount = 0;
+  const inspect = async () => {
+    inspectCount++;
+    events.push("身份");
+    return inspectCount === 1 ? options.firstImage ?? IMAGE : options.lastImage ?? IMAGE;
+  };
+  const run = (args, showOutput, timeout) => {
+    calls.push(args);
+    assert.equal(showOutput, false);
+    assert.ok(timeout > 0);
+    if (args[0] === "info") return { status: 0, stdout: options.architecture ?? "amd64\n" };
+    if (args[1] === "version") return { status: 0, stdout: options.version ?? "v1.0.0\n" };
+    if (args[1] === "sbom") {
+      events.push("组件");
+      return { status: options.bomExit ?? 0, stdout: options.bom ?? JSON.stringify(bom([A, C, POM, "pkg:deb/ubuntu/example@1.0"])) };
+    }
+    if (args[1] === "cves") {
+      events.push("扫描");
+      return {
+        status: options.scanExit ?? 2,
+        stdout: options.scanOutput ?? "示例 Maven 漏洞报告",
+        stderr: "不得回显的外部错误",
+        error: options.scanError,
+      };
+    }
+    throw new Error("不允许的替身命令");
+  };
+  return { calls, events, execute: () => collectSparkplugJavaRiskEvidence(run, inspect, materials) };
+}
+
+void test("Sparkplug 风险材料读取核对六份固定摘要并保留五份实际许可原文", () => {
+  const { files, inventory } = materialFixture();
+  const report = reviewSparkplugRiskMaterials(files, inventory);
+  assert.equal(report.official.topLevelComponents, 58);
+  assert.equal(report.licenseMaterials.length, 5);
+  assert.equal(report.licenseMaterials[0].text, files.get(report.licenseMaterials[0].path).toString("utf8"));
+  const path = SPARKPLUG_RISK_MATERIALS[1];
+  const changed = Buffer.from(files.get(path));
+  changed[0] ^= 1;
+  files.set(path, changed);
+  assert.throws(() => reviewSparkplugRiskMaterials(files, inventory), /长度或摘要不匹配/u);
+});
+
+void test("Sparkplug Maven 投影区分 POM、限定坐标、嵌套及重复包", () => {
+  const input = bom([A, B, A, POM, "pkg:deb/ubuntu/example@1"]);
+  input.components[0].components = [{ purl: C }];
+  const report = projectSparkplugMavenBom(input);
+  assert.equal(report.topLevelComponents, 5);
+  assert.equal(report.visitedComponents, 6);
+  assert.equal(report.maven.length, 4);
+  assert.equal(report.maven.find((item) => item.purl === A).coordinate, "example/a/1.0");
+  assert.equal(report.maven.find((item) => item.purl === POM).pomOnly, true);
+  assert.equal(projectSparkplugMavenBom(input, false).maven.length, 3);
+});
+
+void test("Sparkplug Maven 投影拒绝非法结构、身份及超出组件上限", () => {
+  for (const input of [
+    {},
+    bom(["pkg:maven/example/a"]),
+    bom(["pkg:maven/example/a@1.0\n"]),
+    { bomFormat: "CycloneDX", components: [null] },
+    bom(Array.from({ length: 2049 }, () => A)),
+  ])
+    assert.throws(() => projectSparkplugMavenBom(input), /风险取证失败/u);
+});
+
+void test("Sparkplug 组合镜像取证固定前后身份与 Maven 范围且不接受风险", async () => {
+  const f = fixture();
+  const report = await f.execute();
+  assert.deepEqual(f.events, ["身份", "组件", "扫描", "身份"]);
+  assert.deepEqual(f.calls, [
+    ["info", "--format", "{{.Architecture}}"],
+    ["scout", "version"],
+    ["scout", "sbom", "--format", "cyclonedx", "--platform", "linux/amd64", "local://" + ID],
+    ["scout", "cves", "--exit-code", "--format", "packages", "--only-package-type", "maven", "--platform", "linux/amd64", "local://" + ID],
+  ]);
+  assert.equal(report.status, "SPARKPLUG_JAVA_SCAN_FINDINGS");
+  assert.equal(report.scannerExitCode, 2);
+  assert.equal(report.historicalJreFindings, 260);
+  assert.equal(report.historicalJreScanRepeated, false);
+  assert.equal(report.officialMavenNonPom, 57);
+  assert.equal(report.scoutMavenNonPom, 2);
+  assert.equal(report.missingOfficialCoordinates.some((item) => item.purl === B), true);
+  assert.equal(report.missingOfficialCoordinates.some((item) => item.purl === POM), false);
+  assert.deepEqual(report.additionalRecognizedCoordinates.map((item) => item.purl), [C]);
+  assert.equal(report.licenseMaterials.length, 5);
+  assert.equal(report.licenseMaterialReadVerified, true);
+  assert.equal(report.scannerOutput, "示例 Maven 漏洞报告");
+  for (const key of [
+    "licenseReviewComplete",
+    "imageSecurityVerified",
+    "riskAccepted",
+    "extensionCompatibilityVerified",
+    "runtimeIsolationVerified",
+    "startupAdmitted",
+    "brokerStarted",
+  ])
+    assert.equal(report[key], false);
+  assert.doesNotMatch(JSON.stringify(report), /不得回显/u);
+});
+
+void test("Sparkplug 零发现仍不宣称风险或许可通过", async () => {
+  const report = await fixture({ scanExit: 0, scanOutput: "" }).execute();
+  assert.equal(report.status, "SPARKPLUG_JAVA_SCAN_NO_FINDINGS_REPORTED");
+  assert.equal(report.scannerExitCode, 0);
+  assert.equal(report.imageSecurityVerified, false);
+  assert.equal(report.riskAccepted, false);
+  assert.equal(report.startupAdmitted, false);
+});
+
+void test("Sparkplug 镜像或架构漂移阻断扫描，后置漂移阻断报告", async () => {
+  for (const options of [
+    { firstImage: { ...IMAGE, imageId: "sha256:" + "f".repeat(64) } },
+    { firstImage: { ...IMAGE, platformManifestDigest: ID } },
+    { architecture: "arm64" },
+  ]) {
+    const f = fixture(options);
+    await assert.rejects(f.execute(), /风险取证失败/u);
+    assert.equal(f.events.includes("扫描"), false);
+  }
+  const f = fixture({ lastImage: { ...IMAGE, platformManifestDigest: ID } });
+  await assert.rejects(f.execute(), /固定组合镜像身份不匹配/u);
+  assert.equal(f.events.includes("扫描"), true);
+});
+
+void test("Sparkplug 缺失扫描器或 SBOM 未识别 Java 时不扫描且不报告通过", async () => {
+  for (const options of [
+    { version: "" },
+    { bomExit: 1 },
+    { bom: "非法 JSON" },
+    { bom: JSON.stringify(bom([POM, "pkg:deb/ubuntu/example@1"])) },
+  ]) {
+    const f = fixture(options);
+    await assert.rejects(f.execute(), /风险取证失败/u);
+    assert.equal(f.events.includes("扫描"), false);
+  }
+});
+
+void test("Sparkplug 扫描故障、超限输出和缺失发现原文均脱敏拒绝", async () => {
+  for (const options of [
+    { scanExit: 1 },
+    { scanExit: null, scanError: new Error("不得回显的外部错误") },
+    { scanOutput: "a".repeat(1024 * 1024 + 1) },
+    { scanOutput: "" },
+  ]) {
+    await assert.rejects(fixture(options).execute(), (error) => {
+      assert.match(error.message, /风险取证失败/u);
+      assert.doesNotMatch(error.message, /不得回显/u);
+      return true;
+    });
+  }
+});
+
+void test("Sparkplug 真实风险取证入口只允许 Windows 唯一确认且拒绝附加参数", () => {
+  const confirmation = "--confirm-sparkplug-java-risk-review";
+  assert.doesNotThrow(() => assertSparkplugRiskConfirmation([confirmation], "win32"));
+  assert.throws(() => assertSparkplugRiskConfirmation([confirmation], "linux"), /唯一固定确认参数/u);
+  const entry = fileURLToPath(new URL("./sparkplug-broker-risk-evidence.mjs", import.meta.url));
+  for (const args of [[], [confirmation, "其他"]]) {
+    const child = spawnSync(process.execPath, [entry, ...args], { encoding: "utf8", timeout: 10000 });
+    assert.ifError(child.error);
+    assert.equal(child.status, 1);
+    assert.equal(child.stdout, "");
+    assert.match(child.stderr, /唯一固定确认参数/u);
+  }
+});
+
+void test("Sparkplug 正确确认真实入口在固定 Docker Runner 替身处安全拒绝", () => {
+  const entry = fileURLToPath(new URL("./sparkplug-broker-risk-evidence.mjs", import.meta.url));
+  const runner = new URL("./docker-opcua-lab.mjs", import.meta.url).href;
+  const marker = "Sparkplug 风险取证 Runner 替身已到达";
+  const source = 'export function createLocalDockerRunner() { process.stderr.write(' +
+    JSON.stringify(marker + "\n") +
+    '); throw new Error("不得回显的替身异常"); }';
+  const preload = 'import { registerHooks } from "node:module"; registerHooks({ load(url, context, nextLoad) { if (url === ' +
+    JSON.stringify(runner) +
+    ') return { format: "module", shortCircuit: true, source: ' +
+    JSON.stringify(source) +
+    ' }; return nextLoad(url, context); } });';
+  const child = spawnSync(
+    process.execPath,
+    ["--import", "data:text/javascript," + encodeURIComponent(preload), entry, "--confirm-sparkplug-java-risk-review"],
+    { encoding: "utf8", timeout: 10000 },
+  );
+  assert.ifError(child.error);
+  assert.equal(child.status, 1);
+  assert.equal(child.stdout, "");
+  if (process.platform === "win32") {
+    assert.equal(child.stderr, marker + "\nSparkplug 组合镜像风险取证未完成，外部异常已脱敏\n");
+  } else {
+    assert.match(child.stderr, /唯一固定确认参数/u);
+    assert.doesNotMatch(child.stderr, /Runner 替身已到达/u);
+  }
+});
