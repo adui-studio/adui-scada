@@ -7062,3 +7062,13 @@ PR #284 原 Windows 真实构建在基础镜像身份阶段拒绝，退出码 1�
 依据：[Moby 传统镜像存储](https://github.com/moby/moby/blob/923ba4711318c3acb08e43711860b213e441faff/daemon/images/image_inspect.go)、[Moby containerd 镜像存储](https://github.com/moby/moby/blob/923ba4711318c3acb08e43711860b213e441faff/daemon/containerd/image_inspect.go)、[Buildx metadata](https://github.com/docker/buildx/blob/c50d72e5c7474323ce579173263956fafa6921de/docs/reference/buildx_build.md)。
 
 当前仅为代码修复候选。最新 Windows Node 17/17、共享配置、中文、Vite+ 零警告、文档、Git 差异及真实 Docker 构建尚待执行。不得重复扫描固定 JRE 已登记的 260 项发现，不下载 ZIP、不启动 Broker。真实构建成功后仍只保留候选镜像，`imageSecurityVerified=false`、`extensionCompatibilityVerified=false`、`startupAdmitted=false`、`brokerStarted=false`。
+
+## 2026-12-08 · A9-14b2 Windows 基础身份复验与 Buildx 缺省字段修复
+
+维护者 Windows 从 4f3e5799 快进至 aab1f6c5，专项 17/17（405.95ms），零失败、取消、跳过；共享配置 11 个 TSConfig 消费端、中文 639 个文件、Vite+ 791 格式文件/604 受检文件零警告/Lint/类型错误、112 份 Markdown 与 Git 差异检查通过。三文件纯格式提交 02ff2a9133d7c420c0af25bb0f8bbd767b36f5ce 已核对。真实构建通过固定基础身份审核与 Docker 构建调用，随后 metadata 身份审核拒绝，退出 1；未取得实际 metadata 原文及候选本地 Image ID。基础身份阻塞解除，不视为完整候选镜像构建验收通过。
+
+E-236 依据固定 [Buildx 导出选项](https://github.com/docker/buildx/blob/c50d72e5c7474323ce579173263956fafa6921de/build/opt.go)、[响应处理](https://github.com/docker/buildx/blob/c50d72e5c7474323ce579173263956fafa6921de/build/build.go) 以及 [BuildKit writer](https://github.com/moby/buildkit/blob/697c758a3f8fa670fa4c6e12902ac3d8af08fafe/exporter/containerimage/writer.go)，确认 prefer-image-digest 可删除配置摘要且 OCI index 可没有单一配置摘要。传统存储仍须提供配置摘要；containerd 允许配置摘要缺省（报告 imageConfigDigest=null），同次目标摘要及描述符和实际本地 ID/Descriptor 仍严格绑定。显式非法值、摘要不符、非法注解及配置冲突继续拒绝，安全审核各阶段增加固定脱敏原因。保持原 provenance 行为、固定 JRE 和十五文件装配。
+
+协作 Node.js 22.16.0 在九份基线 Git Blob 一致条件下实际运行：基线 17/17；加入五项回归后的旧实现 17/22；修复后 22/22（240.443079ms），零失败、取消、跳过，八份 MJS node --check 通过。三份实测修改 Blob 为 af7582ef0ddfd048306ff9eeed3ab93ca06f855b、e7625fea3a9c09c91d0a6bf3daf0e4c8b00573fe、0b4265d8c15b7768c04deaf8390e5b5bba624ca2。Docker 调用为替身，正式工具链和真实 Docker 待复验。
+
+Windows 仅执行最新增量 22 项、配置/中文/Vite+/文档/Git 检查，成功后复用现有 ZIP 执行原真实候选构建命令，保留完整 JSON 或固定脱敏错误及退出码。无须升级工具链、安装依赖、下载 ZIP、重复扫描或运行 Broker；未通过不合并。即使成功，imageSecurityVerified=false、extensionCompatibilityVerified=false、startupAdmitted=false、brokerStarted=false。

@@ -123,3 +123,9 @@ Windows 集中增量：`pnpm run test:sparkplug:broker:build && pnpm run config:
 候选构建入口现识别两种形状：传统存储必须是固定 config digest 且无 Descriptor；containerd 存储必须是固定平台 manifest digest，并具有摘要、媒体类型与长度均有效且匹配的 Descriptor。Buildx metadata 同次提供 `containerimage.config.digest`、`containerimage.digest` 与 `containerimage.descriptor`；候选本地查询 ID 按已确认的基础存储模式选择，并与本地 inspect 的配置/目标身份绑定。两种路径均继续校验 Linux AMD64、五个基础 DiffID、候选追加层及禁止启动配置。
 
 该修复只解决本地镜像存储身份兼容，不证明候选镜像安全、XSD/扩展兼容、运行隔离或 Broker 准入。Windows 实际构建仍待最新 HEAD 复验，ADR 保持 Proposed，SP-B01～08 未关闭。
+
+## 2026-12-08 · Buildx 导出身份字段的条件必需性
+
+前节三字段说明并非两种存储后端的统一必填约束。固定 [Buildx 响应处理](https://github.com/docker/buildx/blob/c50d72e5c7474323ce579173263956fafa6921de/build/build.go) 在 prefer-image-digest 模式有意删除配置摘要；[BuildKit writer](https://github.com/moby/buildkit/blob/697c758a3f8fa670fa4c6e12902ac3d8af08fafe/exporter/containerimage/writer.go) 的 OCI index 分支也不附加单一配置摘要。因此传统存储仍以配置摘要作为本地 ID 并要求其存在；containerd 以同次目标摘要作为本地 ID，配置摘要字段可以真正缺省，报告为 null，不拿索引、清单摘要或注解冒充配置摘要。两者均要求目标摘要和合法描述符，containerd 本地 Descriptor 摘要、媒体类型与长度必须精确匹配；显式非法摘要、注解和冲突拒绝。保留 Linux AMD64、基础 DiffID、候选独立追加层和禁止启动配置审核，不关闭 provenance，不改变原构建或启动边界。
+
+Windows 原 17 项通过但实际 metadata 审核失败，未获得实际字段原文；修复后协作 22 项通过，正式工具链与真实身份取证仍待复验。ADR 仍 Proposed，SP-B01～08 不关闭。

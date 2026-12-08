@@ -6906,3 +6906,11 @@ Windows 集中增量：`pnpm run test:sparkplug:broker:build && pnpm run config:
 `pnpm run test:sparkplug:broker:build && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`
 
 新增八项镜像身份审核与一项 containerd 构建流程替身回归，原八项保留，预计专项 17/17；以实际日志为准。专项测试覆盖传统配置摘要 ID、containerd 目标 Descriptor ID、Buildx metadata 三字段绑定、平台/层/权限/入口漂移及脱敏诊断。实际构建继续独立执行：`pnpm run sparkplug:broker:build --confirm-build-sparkplug-lab`。不重新下载 ZIP、不重复扫描既有 JRE 风险、不启动 Broker。
+
+## 2026-12-08 · Sparkplug Buildx 导出身份回归
+
+此前 Windows 17 项专项及全部增量质量链通过，实际构建仍在 metadata 身份阶段失败。追加五项专项，协作 Node 实测 22/22；最新 Windows 集中执行：
+
+`pnpm run test:sparkplug:broker:build && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`
+
+预期 22/22、零警告错误、112 份文档；不升级固定工具链。随后执行原独立构建命令 `pnpm run sparkplug:broker:build --confirm-build-sparkplug-lab`，保存完整成功 JSON 或固定脱敏原因及退出码。containerd 合法缺省配置摘要时 imageConfigDigest=null，imageId 必须与 imageTargetDigest 及本地 Descriptor 一致；传统模式仍须配置摘要。无需重复下载或扫描，失败不得宣告构建成功或启动 Broker。

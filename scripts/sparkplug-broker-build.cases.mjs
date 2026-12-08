@@ -339,6 +339,74 @@ void test("Sparkplug containerd 实际构建按目标描述符查询候选并回
   );
 });
 
+void test("Sparkplug containerd 同次构建缺少配置摘要仍绑定目标并回收上下文", () => {
+  const baseManifest = "sha256:540a2213eec76caba2ed5ec727034267a0537c98e94d0d469003f5db909fee72";
+  const targetDigest = sha("c");
+  const baseContainerd = {
+    ...base,
+    Id: baseManifest,
+    Descriptor: {
+      digest: baseManifest,
+      mediaType: "application/vnd.oci.image.manifest.v1+json",
+      size: 2048,
+    },
+  };
+  for (const mediaType of [
+    "application/vnd.oci.image.manifest.v1+json",
+    "application/vnd.oci.image.index.v1+json",
+  ]) {
+    const descriptor = { digest: targetDigest, mediaType, size: 1024 };
+    const metadata = {
+      "containerimage.digest": targetDigest,
+      "containerimage.descriptor": descriptor,
+    };
+    const calls = [];
+    let context;
+    const run = (args) => {
+      calls.push(args[0]);
+      if (args[0] === "pull") return { status: 0, stdout: "" };
+      if (args[0] === "image") {
+        if (calls.length === 2) return { status: 0, stdout: JSON.stringify(baseContainerd) };
+        assert.equal(args.at(-1), targetDigest);
+        return {
+          status: 0,
+          stdout: JSON.stringify({ ...candidate, Id: targetDigest, Descriptor: descriptor }),
+        };
+      }
+      assert.equal(args[0], "build");
+      context = args.at(-1);
+      writeFileSync(args[args.indexOf("--metadata-file") + 1], JSON.stringify(metadata));
+      return { status: 0, stdout: "" };
+    };
+    const result = buildSparkplugPayload(payload(), run);
+    assert.equal(result.imageId, targetDigest);
+    assert.equal(result.imageConfigDigest, null);
+    assert.equal(result.imageTargetDigest, targetDigest);
+    assert.equal(result.contextReclaimed, true);
+    assert.equal(result.startupAdmitted, false);
+    assert.equal(result.brokerStarted, false);
+    assert.equal(existsSync(context), false);
+    assert.deepEqual(calls, ["pull", "image", "build", "image"]);
+  }
+});
+
+void test("Sparkplug 构建成功后元数据身份无效仍回收上下文且不查询候选", () => {
+  let context;
+  const calls = [];
+  const run = (args) => {
+    calls.push(args[0]);
+    if (args[0] === "pull") return { status: 0, stdout: "" };
+    if (args[0] === "image") return { status: 0, stdout: JSON.stringify(base) };
+    assert.equal(args[0], "build");
+    context = args.at(-1);
+    writeFileSync(args[args.indexOf("--metadata-file") + 1], JSON.stringify({}));
+    return { status: 0, stdout: "" };
+  };
+  assert.throws(() => buildSparkplugPayload(payload(), run), /目标摘要缺失或格式无效/u);
+  assert.equal(existsSync(context), false);
+  assert.deepEqual(calls, ["pull", "image", "build"]);
+});
+
 void test("Sparkplug 构建失败回收上下文且不检查或启动候选镜像", () => {
   let context;
   const calls = [];

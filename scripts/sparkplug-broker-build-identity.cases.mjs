@@ -102,7 +102,7 @@ void test("Sparkplug 基础镜像身份拒绝摘要、描述符、平台及层�
 
 void test("Sparkplug 构建元数据拒绝缺失或不一致的配置、目标及描述符", () => {
   for (const metadata of [
-    { "containerimage.digest": targetDigest, "containerimage.descriptor": descriptor },
+    { ...report, "containerimage.config.digest": null },
     { "containerimage.config.digest": configDigest, "containerimage.descriptor": descriptor },
     { ...report, "containerimage.config.digest": "无效摘要" },
     { ...report, "containerimage.digest": sha("c") },
@@ -119,6 +119,90 @@ void test("Sparkplug 构建元数据拒绝缺失或不一致的配置、目标�
       () => readSparkplugBuildIdentity(baseContainerd, metadata),
       /构建报告镜像标识或描述符无效/u,
     );
+  }
+});
+
+void test("Sparkplug containerd 单平台清单兼容 Buildx 主动省略配置摘要", () => {
+  for (const target of [descriptor, { digest: targetDigest, mediaType: manifestType, size: 1024 }]) {
+    const metadata = {
+      "containerimage.digest": targetDigest,
+      "containerimage.descriptor": target,
+    };
+    const identity = verifySparkplugBuildImage(
+      baseContainerd,
+      { ...candidateContainerd, Descriptor: target },
+      metadata,
+    );
+    assert.equal(identity.imageId, targetDigest);
+    assert.equal(identity.imageConfigDigest, null);
+    assert.equal(identity.imageTargetDigest, targetDigest);
+    assert.throws(
+      () => readSparkplugBuildIdentity(baseClassic, metadata),
+      /传统存储缺少配置摘要/u,
+    );
+  }
+});
+
+void test("Sparkplug containerd 索引无需虚构配置摘要且仍精确绑定本地目标", () => {
+  const target = { digest: targetDigest, mediaType: indexType, size: 2048 };
+  const metadata = {
+    "containerimage.digest": targetDigest,
+    "containerimage.descriptor": target,
+  };
+  const image = { ...candidateContainerd, Descriptor: target };
+  const identity = verifySparkplugBuildImage(baseContainerd, image, metadata);
+  assert.equal(identity.imageIdKind, "TARGET_DESCRIPTOR");
+  assert.equal(identity.imageConfigDigest, null);
+  assert.equal(identity.imageTargetDigest, targetDigest);
+  assert.throws(
+    () => verifySparkplugBuildImage(baseContainerd, { ...image, Id: configDigest }, metadata),
+    /本地镜像 ID 或目标描述符/u,
+  );
+  assert.throws(
+    () => verifySparkplugBuildImage(baseContainerd, candidateContainerd, metadata),
+    /本地镜像 ID 或目标描述符/u,
+  );
+  assert.throws(
+    () => readSparkplugBuildIdentity(baseClassic, metadata),
+    /传统存储缺少配置摘要/u,
+  );
+});
+
+void test("Sparkplug 构建元数据缺失与显式非法字段分开诊断且不回显原文", () => {
+  const metadata = {
+    "containerimage.digest": targetDigest,
+    "containerimage.descriptor": descriptor,
+  };
+  for (const [value, reason] of [
+    [null, "报告结构无效"],
+    [{}, "目标摘要缺失或格式无效"],
+    [{ ...metadata, "containerimage.digest": "外部敏感诊断" }, "目标摘要缺失或格式无效"],
+    [{ "containerimage.digest": targetDigest }, "目标描述符缺失或不匹配"],
+    [{ ...metadata, "containerimage.config.digest": null }, "配置摘要格式无效"],
+    [{ ...metadata, "containerimage.config.digest": undefined }, "配置摘要格式无效"],
+    [{ ...metadata, "containerimage.config.digest": "外部敏感诊断" }, "配置摘要格式无效"],
+    [
+      { ...metadata, "containerimage.descriptor": { ...descriptor, annotations: null } },
+      "描述符注解结构无效",
+    ],
+    [
+      {
+        ...metadata,
+        "containerimage.descriptor": {
+          ...descriptor,
+          annotations: { "config.digest": "外部敏感诊断" },
+        },
+      },
+      "配置摘要注解无效或不匹配",
+    ],
+    [
+      { ...report, "containerimage.config.digest": sha("c") },
+      "配置摘要注解无效或不匹配",
+    ],
+  ]) {
+    assert.throws(() => readSparkplugBuildIdentity(baseContainerd, value), {
+      message: `Sparkplug 构建报告镜像标识或描述符无效：${reason}`,
+    });
   }
 });
 

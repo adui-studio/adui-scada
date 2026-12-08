@@ -136,3 +136,7 @@ Runner 按 Docker CLI 选择优先级读取 `DOCKER_CONTEXT`、`DOCKER_HOST` 或
 ## 2026-12-08 · Sparkplug 候选镜像身份核验
 
 Sparkplug 候选构建需要兼容 Docker 传统镜像存储与 containerd 镜像存储：前者 inspect `Id` 为配置摘要，后者为目标 Descriptor 摘要并附带 Descriptor。候选入口将两者分别绑定固定 JRE 配置摘要/平台 manifest 摘要，并按 Buildx metadata 同次核验候选配置摘要、目标摘要和 Descriptor。该变更不增加 Broker 启动命令、端口、卷或运行入口；默认 `/bin/false`，真实构建仍需独立确认，且不代表启动准入。
+
+## 2026-12-08 · Sparkplug Buildx 元数据缺省兼容
+
+构建报告按已核验基础存储模式处理配置摘要：传统存储必需；containerd 模式可因 Buildx prefer-image-digest 或索引导出合法缺省，报告 imageConfigDigest=null，仍须核对同次目标摘要、描述符及实际本地 ID/Descriptor。若审核失败，仅输出固定脱敏字段原因并退出 1；不将成功的 Docker 构建命令等同完整候选验收，不关闭 provenance、不创建或启动 Broker 容器。实际构建仍使用原显式确认入口。

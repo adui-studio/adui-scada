@@ -71,24 +71,47 @@ export function verifySparkplugBaseImage(base) {
   );
 }
 
-/** 校验 Buildx 同次构建元数据，并按当前 Docker 镜像存储模式选取可查询的本地 ID。 */
+/** 校验同次 Buildx 导出响应；containerd 可因 prefer-image-digest 省略配置摘要。 */
 export function readSparkplugBuildIdentity(base, report) {
   const imageIdKind = verifySparkplugBaseImage(base);
-  const configDigest = report?.["containerimage.config.digest"];
-  const targetDigest = report?.["containerimage.digest"];
-  const descriptor = report?.["containerimage.descriptor"];
+  if (report === null || typeof report !== "object" || Array.isArray(report)) {
+    fail("Sparkplug 构建报告镜像标识或描述符无效：报告结构无效");
+  }
+  const targetDigest = report["containerimage.digest"];
+  const descriptor = report["containerimage.descriptor"];
+  if (!isImageId(targetDigest)) {
+    fail("Sparkplug 构建报告镜像标识或描述符无效：目标摘要缺失或格式无效");
+  }
+  if (!descriptorMatches(descriptor, targetDigest)) {
+    fail("Sparkplug 构建报告镜像标识或描述符无效：目标描述符缺失或不匹配");
+  }
+  const hasConfigDigest = Object.hasOwn(report, "containerimage.config.digest");
+  const configDigest = report["containerimage.config.digest"];
+  if (!hasConfigDigest && imageIdKind === "CONFIG_DIGEST") {
+    fail("Sparkplug 构建报告镜像标识或描述符无效：传统存储缺少配置摘要");
+  }
+  if (hasConfigDigest && !isImageId(configDigest)) {
+    fail("Sparkplug 构建报告镜像标识或描述符无效：配置摘要格式无效");
+  }
+  const annotations = descriptor.annotations;
   if (
-    !isImageId(configDigest) ||
-    !descriptorMatches(descriptor, targetDigest) ||
-    (descriptor.annotations?.["config.digest"] !== undefined &&
-      descriptor.annotations["config.digest"] !== configDigest)
+    annotations !== undefined &&
+    (annotations === null || typeof annotations !== "object" || Array.isArray(annotations))
   ) {
-    fail("Sparkplug 构建报告镜像标识或描述符无效");
+    fail("Sparkplug 构建报告镜像标识或描述符无效：描述符注解结构无效");
+  }
+  const annotationDigest = annotations?.["config.digest"];
+  if (
+    annotationDigest !== undefined &&
+    (!isImageId(annotationDigest) || (hasConfigDigest && annotationDigest !== configDigest))
+  ) {
+    fail("Sparkplug 构建报告镜像标识或描述符无效：配置摘要注解无效或不匹配");
   }
   return Object.freeze({
     imageIdKind,
     imageId: imageIdKind === "CONFIG_DIGEST" ? configDigest : targetDigest,
-    imageConfigDigest: configDigest,
+    // 配置摘要缺失时如实报告 null，不以 manifest 或 index 摘要冒充。
+    imageConfigDigest: hasConfigDigest ? configDigest : null,
     imageTargetDigest: targetDigest,
   });
 }
@@ -116,21 +139,32 @@ export function verifySparkplugBuildImage(base, image, report) {
         descriptorMatches(image.Descriptor, identity.imageTargetDigest) &&
         image.Descriptor.mediaType === descriptor.mediaType &&
         image.Descriptor.size === descriptor.size;
+  if (!localIdentityMatches) {
+    fail("Sparkplug 候选镜像来源或禁止启动配置不匹配：本地镜像 ID 或目标描述符");
+  }
   if (
-    !localIdentityMatches ||
     layers.length <= baseLayers.length ||
-    !baseLayers.every((layer, index) => layer === layers[index]) ||
+    !baseLayers.every((layer, index) => layer === layers[index])
+  ) {
+    fail("Sparkplug 候选镜像来源或禁止启动配置不匹配：基础层或追加层");
+  }
+  if (
     config?.User !== "10000:10000" ||
     config.WorkingDir !== "/opt/hivemq" ||
-    config.Labels?.["org.adui.scada.scope"] !== "sparkplug-nonproduction-lab" ||
+    config.Labels?.["org.adui.scada.scope"] !== "sparkplug-nonproduction-lab"
+  ) {
+    fail("Sparkplug 候选镜像来源或禁止启动配置不匹配：用户、工作目录或实验标签");
+  }
+  if (
     JSON.stringify(config.Entrypoint) !== '["/bin/false"]' ||
     (config.Cmd !== null &&
       config.Cmd !== undefined &&
-      !(Array.isArray(config.Cmd) && config.Cmd.length === 0)) ||
-    !isEmptyMap(config.Volumes) ||
-    !isEmptyMap(config.ExposedPorts)
+      !(Array.isArray(config.Cmd) && config.Cmd.length === 0))
   ) {
-    fail("Sparkplug 候选镜像来源或禁止启动配置不匹配");
+    fail("Sparkplug 候选镜像来源或禁止启动配置不匹配：默认入口或命令");
+  }
+  if (!isEmptyMap(config.Volumes) || !isEmptyMap(config.ExposedPorts)) {
+    fail("Sparkplug 候选镜像来源或禁止启动配置不匹配：默认卷或端口");
   }
   return Object.freeze({
     ...identity,

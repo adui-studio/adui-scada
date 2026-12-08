@@ -2760,3 +2760,9 @@ Registry 与设备模板新增独立固定 broker-local，原 offline、三协�
 - [sparkplug-broker-build-identity.cases.mjs](../scripts/sparkplug-broker-build-identity.cases.mjs)：八项双存储身份与负向配置回归，由 `test:sparkplug:broker:build` 统一加载。
 - [sparkplug-broker-build.mjs](../scripts/sparkplug-broker-build.mjs)：固定 15 文件装配、独立临时构建上下文及候选镜像本地身份核验。
 - [sparkplug-broker-build.cases.mjs](../scripts/sparkplug-broker-build.cases.mjs)：原八项回归及 containerd 构建流程替身测试；新增后总计预计 17 项。
+
+## 2026-12-08 · Sparkplug Buildx 缺省元数据兼容
+
+- [sparkplug-broker-build-identity.mjs](../scripts/sparkplug-broker-build-identity.mjs)：传统配置摘要必需、containerd 合法缺省配置摘要、同次目标描述符及本地 ID 精确绑定；固定字段/配置分阶段诊断。
+- [sparkplug-broker-build-identity.cases.mjs](../scripts/sparkplug-broker-build-identity.cases.mjs)：新增三项缺省 manifest/index、传统拒绝、非法字段及脱敏诊断回归，共十一项。
+- [sparkplug-broker-build.cases.mjs](../scripts/sparkplug-broker-build.cases.mjs)：新增两项缺省字段实际临时上下文流程与元数据失败清理回归，共十一项（另统一导入上述十一项身份测试）；专项总计 22 项。

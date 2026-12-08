@@ -275,3 +275,7 @@ A9-14b2 实际构建后仍须核对固定组合镜像内容、SBOM/许可、XSD�
 ## 2026-12-08 · A9-14b2 Docker 存储身份兼容候选
 
 PR #284 真实构建曾在固定 JRE 基础身份阶段退出 1。根据 Moby 传统与 containerd 两条 ImageInspect 实现，`Id` 在两种存储后端的含义不同；候选修复将配置摘要与目标 Descriptor 分开核验，并用 Buildx metadata 同次绑定候选配置摘要、目标摘要和 descriptor。新增八项身份回归及一项 containerd 构建流程替身测试，保留原八项。最新 Windows 17 项专项、正式质量链及真实 Docker 构建仍待验收；SP-B01～08 不关闭，Broker 不启动。
+
+## 2026-12-08 · A9-14b2 候选镜像导出身份修复
+
+Windows 17 项专项及质量链已通过，基础镜像身份阻塞解除；真实构建后 metadata 身份审核未通过。E-236 修复 Buildx prefer-image-digest 与 OCI index 合法缺省配置摘要契约，保持目标摘要与实际本地描述符精确绑定。协作 22 项专项通过，最新正式 Windows 与真实候选身份仍待验收。A9-14b2 未关闭，A9-14b3 启动/ACL/Will 互操作尚未执行，既有非生产 JRE 风险不重复扫描。

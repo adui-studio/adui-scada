@@ -297,3 +297,9 @@ A9-14b2 首批增加固定本机 Sparkplug Edge 发布端与固定发行包字�
 PR #284 原 Windows 实际 Docker 构建在固定基础镜像身份核验阶段退出 1。已审查完整 `docs/AI_MISTAKES.md`，新增 E-235 记录。Moby 源码确认传统镜像存储 inspect ID 使用配置摘要，containerd 镜像存储 inspect ID 使用目标 Descriptor 摘要并返回 Descriptor；Buildx metadata 同次提供 config digest、target digest 和 descriptor。候选实现分别审核两种模式，按基础镜像实际身份形状选择候选查询 ID，并保留五层、Linux AMD64、候选层前缀、非 root、默认拒绝启动及临时上下文回收门禁。
 
 新增八项身份测试、一项 containerd 构建流程替身测试；原八项保留，专项预计 17/17。共享配置检查器已增加身份模块和回归接线断言。Windows 最新专项、配置/中文/Vite+、文档和 Git 检查及真实 Docker 构建仍待验收；不重复下载 ZIP、不重扫已登记 JRE 发现、不启动 Broker。PR #284 保持 Draft、Assignee `adui-dev`，未经明确授权不合并。
+
+## 2026-12-08 · A9-14b2 Buildx 元数据合法缺省兼容候选
+
+维护者 PR #284 Windows 17/17、共享配置 11、中文 639、Vite+ 791/604 零警告错误、112 份 Markdown 与 Git 差异均通过；纯格式提交 02ff2a91 已核对。真实构建已越过固定基础身份审核和 Docker 构建命令，在同次 metadata 身份审核退出 1。E-235 基础身份阻塞解除，E-236 记录 Buildx prefer-image-digest 可有意省略配置摘要，以及带证明材料的 OCI index 无单一配置摘要的合法契约；实际失败 metadata 未留档，不宣称具体字段已实测。
+
+传统存储配置摘要仍为必需，containerd 缺省配置摘要报告 null，目标摘要、合法描述符及本地身份精确匹配不变；非法显式值和冲突拒绝，失败阶段进一步脱敏区分。协作原生 22/22、八份 MJS 语法检查通过，Docker 为替身。正式最新 Windows 质量链及实际镜像身份仍待验收。PR #284 保持 Draft、Assignee adui-dev，不升级工具链、不重复扫描登记 JRE 风险、不启动 Broker、不降低生产准入。

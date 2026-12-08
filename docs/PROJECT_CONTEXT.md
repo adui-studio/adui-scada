@@ -4370,3 +4370,7 @@ A9-14b2 首批增加固定本机 Sparkplug Edge 发布端与固定发行包字�
 PR #284 的真实 Docker 构建在固定基础镜像身份核验阶段失败。根因来自 Docker 两种镜像存储后端的 inspect 身份字段差异：传统存储使用配置摘要 ID；containerd 存储返回目标 Descriptor 摘要作为 ID，并附带 Descriptor。候选代码现按基础镜像的实际返回形状识别存储模式，分别校验固定配置摘要或固定平台 manifest Descriptor；候选镜像按同次 Buildx metadata 的 config digest / target digest / descriptor 选择并核验本地 ID。固定 JRE、平台、五个基础层、15 文件载荷、非 root、/bin/false 默认入口和不启动策略不变。
 
 新增身份审核模块、八项身份回归、一项 containerd 构建流程回归及共享配置接线断言；原八项测试保留，专项预计 17 项。Windows 最新质量链及真实 Docker 重建仍待验收；不重新下载发行 ZIP，不重复扫描 260 项已登记非生产发现，不启动 Broker。
+
+## 2026-12-08 · A9-14b2 Buildx 元数据兼容修复
+
+维护者 Windows 已通过 17/17、共享配置、中文、Vite+ 零警告错误及 112 份 Markdown；格式提交 02ff2a91 后真实构建越过基础身份与 Docker 构建调用，但在 metadata 身份审核退出 1。E-236 核对 Buildx 实际导出响应：containerd 模式可经 prefer-image-digest 删除配置摘要，索引也可无单一配置摘要。候选按已核验基础存储模式区分必填字段：传统必须有配置摘要，containerd 可合法缺省并报告 null；目标摘要、本地描述符及禁止启动配置继续严格匹配，缺省与显式非法值严格区分。新增五项回归与脱敏原因，实际协作 Node 22/22。保持固定 JRE、provenance 和十五文件白名单，正式 Windows 与实际候选镜像身份待复验；不启动、不重扫已登记漏洞，SP-B01～08 未关闭。
