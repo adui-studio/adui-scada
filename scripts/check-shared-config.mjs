@@ -425,6 +425,16 @@ assert.ok(
   "Sparkplug 组合镜像风险取证必须绑定既有固定身份及材料",
 );
 assert.equal(
+  scripts["test:sparkplug:interop"],
+  "node --test scripts/sparkplug-lab-session.cases.mjs",
+  "Sparkplug 离线互操作契约测试入口不正确",
+);
+assert.ok(
+  scripts.ready?.includes("pnpm run test:sparkplug:interop &&") &&
+    scripts["sparkplug:interop"] === undefined,
+  "完整质量链仅允许 Sparkplug 离线互操作契约测试",
+);
+assert.equal(
   scripts["test:mqtt:image"],
   "node --test scripts/docker-mqtt-image-review.cases.mjs",
   "MQTT 镜像审核测试入口不正确",
