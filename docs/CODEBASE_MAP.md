@@ -2787,3 +2787,11 @@ Registry 与设备模板新增独立固定 broker-local，原 offline、三协�
 - [sparkplug-broker-secrets.mjs](../scripts/sparkplug-broker-secrets.mjs)：新增内部 assertCredentialDigest，同一租约初始摘要比较和身份/内容复核，不返回摘要。
 - [sparkplug-broker-secrets.cases.mjs](../scripts/sparkplug-broker-secrets.cases.mjs)：新增摘要漂移、修改及失效拒绝回归，合计 13 项。
 - [check-shared-config.mjs](../scripts/check-shared-config.mjs)：固定读取测试加入 ready，真实读取入口继续独立确认。
+
+## 2026-12-08 · A9-14b2 凭据读取验收关闭与独立 JVM 预检候选
+
+- [sparkplug-broker-jvm.mjs](../scripts/sparkplug-broker-jvm.mjs)：独立 Windows 唯一确认入口，只装配固定镜像、固定租约及独立 JVM 预检。
+- [sparkplug-broker-jvm-contract.mjs](../scripts/sparkplug-broker-jvm-contract.mjs)：自有固定源码、压缩 Class、容器内 Class 摘要及固定 JVM 参数；默认读取不加载字节码。
+- [AduiRbacProbe.java](../scripts/sparkplug-jvm/AduiRbacProbe.java)：固定来源类链接、实际 JAXB、用户/角色权限、哈希金样及负向校验，不调用 Broker 或扩展启动回调。
+- [sparkplug-broker-read.mjs](../scripts/sparkplug-broker-read.mjs)：两种固定读取模式共享内部隔离、台账、回收，旧模式参数不变。
+- [sparkplug-broker-read.cases.mjs](../scripts/sparkplug-broker-read.cases.mjs)：原 13 项加 7 项 JVM 回归，合计 20 项，默认 ready 只运行替身与产物核验。

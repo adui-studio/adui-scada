@@ -40,3 +40,6 @@ apps/server/src/generated/prisma8-runtime/
 # 实验归档与验收产物不得进入仓库根 Docker 构建上下文。
 .artifacts
 **/.artifacts
+
+# 自有实验 JVM 探针字节码及源码不进入正式 Docker 构建上下文。
+scripts/sparkplug-jvm/

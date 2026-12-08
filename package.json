@@ -220,6 +220,7 @@
     "sparkplug:broker:mount": "node scripts/sparkplug-broker-mount.mjs",
     "test:sparkplug:broker:read": "node --test scripts/sparkplug-broker-read.cases.mjs",
     "sparkplug:broker:read": "node scripts/sparkplug-broker-read.mjs",
+    "sparkplug:broker:jvm": "node scripts/sparkplug-broker-jvm.mjs",
     "test:mqtt:image": "node --test scripts/docker-mqtt-image-review.cases.mjs",
     "test:mqtt:frame": "node --test apps/gateway/test/mqtt-lab-frame.cases.mjs",
     "test:mqtt:receive": "node --test apps/gateway/test/mqtt-lab-receive-driver.cases.mjs",

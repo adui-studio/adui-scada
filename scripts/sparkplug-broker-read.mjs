@@ -10,11 +10,17 @@ import {
   verifySparkplugCredentialMount,
 } from "./sparkplug-broker-mount-contract.mjs";
 import { SPARKPLUG_RBAC_EXTENSION_CONFIG } from "./sparkplug-broker-rbac.mjs";
+import {
+  SPARKPLUG_JVM_MARKER,
+  SPARKPLUG_JVM_TMPFS,
+  sparkplugJvmFragment,
+} from "./sparkplug-broker-jvm-contract.mjs";
 
 const PREFIX = "adui-scada-sparkplug-lab-";
 const SCOPE = "org.adui.scada.sparkplug.scope";
 const SESSION = "org.adui.scada.sparkplug.session";
 const SCOPE_VALUE = "credential-read-only";
+const JVM_SCOPE = "jvm-preflight";
 const ID = /^[0-9a-f]{64}$/u;
 const MEMORY = 67108864;
 const CPUS = 500000000;
@@ -45,6 +51,38 @@ export const SPARKPLUG_READ_PROBE = [
   'exec /usr/bin/sha256sum -- "$credential" "$extension/conf/config.xml"',
 ].join("\n");
 const COMMAND = Object.freeze(["-c", SPARKPLUG_READ_PROBE]);
+const READ_PROFILE = Object.freeze({
+  scope: SCOPE_VALUE,
+  namePrefix: "read-",
+  command: COMMAND,
+  memory: MEMORY,
+  cpus: CPUS,
+  cpuFlag: "0.5",
+  pids: PIDS,
+  tmpfs: Object.freeze({}),
+  timeout: 30000,
+});
+
+/** JVM 仅增加固定命令和专用临时空间，不提供任意命令或权限覆盖端口。 */
+function jvmProfile() {
+  const lastLine = SPARKPLUG_READ_PROBE.lastIndexOf("\n");
+  const program =
+    SPARKPLUG_READ_PROBE.slice(0, lastLine) +
+    "\n" +
+    sparkplugJvmFragment() +
+    SPARKPLUG_READ_PROBE.slice(lastLine);
+  return Object.freeze({
+    scope: JVM_SCOPE,
+    namePrefix: "jvm-",
+    command: Object.freeze(["-c", program]),
+    memory: 268435456,
+    cpus: 1000000000,
+    cpuFlag: "1",
+    pids: 64,
+    tmpfs: SPARKPLUG_JVM_TMPFS,
+    timeout: 60000,
+  });
+}
 
 export class SparkplugReadError extends Error {}
 
@@ -62,7 +100,7 @@ export function assertSparkplugReadConfirmation(args, platform = process.platfor
 }
 
 /** 固定镜像身份由真实入口先核验；这里只构造单次无网络读取探针。 */
-export function createSparkplugReadPlan(session, image, source) {
+function createPlan(session, image, source, profile) {
   requireEvidence(
     typeof session === "string" &&
       /^[0-9a-f]{32}$/u.test(session) &&
@@ -73,7 +111,7 @@ export function createSparkplugReadPlan(session, image, source) {
       Array.isArray(image.env) &&
       image.env.every((value) => typeof value === "string"),
   );
-  const name = PREFIX + "read-" + session;
+  const name = PREFIX + profile.namePrefix + session;
   return Object.freeze({
     session,
     name,
@@ -84,7 +122,15 @@ export function createSparkplugReadPlan(session, image, source) {
   });
 }
 
-export function sparkplugReadArguments(plan) {
+export function createSparkplugReadPlan(session, image, source) {
+  return createPlan(session, image, source, READ_PROFILE);
+}
+
+export function createSparkplugJvmPlan(session, image, source) {
+  return createPlan(session, image, source, jvmProfile());
+}
+
+function argumentsFor(plan, profile) {
   return [
     "container",
     "create",
@@ -92,7 +138,7 @@ export function sparkplugReadArguments(plan) {
     "--platform=linux/amd64",
     "--name=" + plan.name,
     "--label",
-    SCOPE + "=" + SCOPE_VALUE,
+    SCOPE + "=" + profile.scope,
     "--label",
     SESSION + "=" + plan.session,
     "--network=none",
@@ -105,22 +151,31 @@ export function sparkplugReadArguments(plan) {
     "--ipc=private",
     "--cgroupns=private",
     "--runtime=runc",
-    "--memory=" + MEMORY,
-    "--memory-swap=" + MEMORY,
-    "--cpus=0.5",
-    "--pids-limit=" + PIDS,
+    "--memory=" + profile.memory,
+    "--memory-swap=" + profile.memory,
+    "--cpus=" + profile.cpuFlag,
+    "--pids-limit=" + profile.pids,
     "--restart=no",
     "--init",
     "--no-healthcheck",
     "--log-driver=none",
+    ...Object.entries(profile.tmpfs).flatMap(([path, options]) => ["--tmpfs", path + ":" + options]),
     "--mount",
     sparkplugCredentialMountArgument(plan.source),
     plan.imageId,
-    ...COMMAND,
+    ...profile.command,
   ];
 }
 
-function owned(plan, value, id) {
+export function sparkplugReadArguments(plan) {
+  return argumentsFor(plan, READ_PROFILE);
+}
+
+export function sparkplugJvmArguments(plan) {
+  return argumentsFor(plan, jvmProfile());
+}
+
+function owned(plan, value, id, profile) {
   return (
     typeof id === "string" &&
     ID.test(id) &&
@@ -129,7 +184,7 @@ function owned(plan, value, id) {
     value.Image === plan.imageId &&
     value.ImageManifestDescriptor?.digest === plan.manifest &&
     value.Config?.Image === plan.imageId &&
-    value.Config.Labels?.[SCOPE] === SCOPE_VALUE &&
+    value.Config.Labels?.[SCOPE] === profile.scope &&
     value.Config.Labels?.[SESSION] === plan.session
   );
 }
@@ -146,15 +201,15 @@ function inactive(state, status) {
 }
 
 /** 创建态和退出态均核对固定命令与全部安全配置，不把探针隔离冒充 Broker 运行准入。 */
-export function verifySparkplugReadIsolation(plan, value, id) {
-  requireEvidence(owned(plan, value, id));
+function verifyIsolation(plan, value, id, profile) {
+  requireEvidence(owned(plan, value, id, profile));
   const c = value.Config;
   const h = value.HostConfig;
   requireEvidence(
     c.User === "10000:10000" &&
       c.WorkingDir === "/opt/hivemq" &&
       isDeepStrictEqual(c.Entrypoint, [ENTRY]) &&
-      isDeepStrictEqual(c.Cmd, COMMAND) &&
+      isDeepStrictEqual(c.Cmd, profile.command) &&
       isDeepStrictEqual(c.Env, plan.env) &&
       isDeepStrictEqual(c.Healthcheck?.Test, ["NONE"]) &&
       c.Tty === false &&
@@ -163,7 +218,7 @@ export function verifySparkplugReadIsolation(plan, value, id) {
       empty(c.Volumes) &&
       empty(c.ExposedPorts) &&
       value.Path === ENTRY &&
-      isDeepStrictEqual(value.Args, COMMAND),
+      isDeepStrictEqual(value.Args, profile.command),
   );
   requireEvidence(
     h?.NetworkMode === "none" &&
@@ -176,10 +231,13 @@ export function verifySparkplugReadIsolation(plan, value, id) {
       h.LogConfig?.Type === "none" &&
       h.RestartPolicy?.Name === "no" &&
       h.RestartPolicy.MaximumRetryCount === 0 &&
-      h.Memory === MEMORY &&
-      h.MemorySwap === MEMORY &&
-      h.NanoCpus === CPUS &&
-      h.PidsLimit === PIDS &&
+      h.Memory === profile.memory &&
+      h.MemorySwap === profile.memory &&
+      h.NanoCpus === profile.cpus &&
+      h.PidsLimit === profile.pids &&
+      (Object.keys(profile.tmpfs).length === 0
+        ? empty(h.Tmpfs)
+        : isDeepStrictEqual(h.Tmpfs, profile.tmpfs)) &&
       isDeepStrictEqual(h.CapDrop, ["ALL"]) &&
       (isDeepStrictEqual(h.SecurityOpt, ["no-new-privileges:true"]) ||
         isDeepStrictEqual(h.SecurityOpt, ["no-new-privileges"])) &&
@@ -203,7 +261,6 @@ export function verifySparkplugReadIsolation(plan, value, id) {
         h.DnsOptions,
         h.DnsSearch,
         h.Sysctls,
-        h.Tmpfs,
       ].every(empty),
   );
   const networks = value.NetworkSettings?.Networks;
@@ -214,7 +271,15 @@ export function verifySparkplugReadIsolation(plan, value, id) {
       Object.keys(networks).every((name) => name === "none") &&
       empty(value.NetworkSettings.Ports),
   );
-  verifySparkplugCredentialMount(value, plan.source, []);
+  verifySparkplugCredentialMount(value, plan.source, Object.keys(profile.tmpfs));
+}
+
+export function verifySparkplugReadIsolation(plan, value, id) {
+  verifyIsolation(plan, value, id, READ_PROFILE);
+}
+
+export function verifySparkplugJvmIsolation(plan, value, id) {
+  verifyIsolation(plan, value, id, jvmProfile());
 }
 
 /** 仅解析固定两行摘要并核对扩展配置原始字节；不输出摘要。 */
@@ -228,13 +293,17 @@ export function parseSparkplugReadDigest(output) {
   return digest;
 }
 
-/** 注入端口仅供回归；真实入口仅装配固定镜像和 Windows 权限租约。 */
-export function runSparkplugReadProbe(
-  run,
-  image,
-  createLease,
-  session = randomBytes(16).toString("hex"),
-) {
+/** JVM 证据必须含固定成功标记及原两文件摘要，拒绝额外日志或缺失结果。 */
+export function parseSparkplugJvmEvidence(output) {
+  requireEvidence(typeof output === "string");
+  for (const separator of ["\n", "\r\n"]) {
+    const prefix = SPARKPLUG_JVM_MARKER + separator;
+    if (output.startsWith(prefix)) return parseSparkplugReadDigest(output.slice(prefix.length));
+  }
+  requireEvidence(false);
+}
+
+function runProbe(run, image, createLease, session, profile) {
   let stage = "无残留预检";
   let failure = "";
   let cleanupFailed = false;
@@ -278,6 +347,7 @@ export function runSparkplugReadProbe(
       for (const filter of [
         "name=" + PREFIX,
         "label=" + SCOPE + "=" + SCOPE_VALUE,
+        "label=" + SCOPE + "=" + JVM_SCOPE,
         "label=" + SCOPE + "=stopped-only",
       ])
         requireEvidence(list(kind, filter).length === 0);
@@ -300,15 +370,15 @@ export function runSparkplugReadProbe(
     stage = "独立凭据租约";
     lease = createLease();
     lease.assertCurrent();
-    plan = createSparkplugReadPlan(session, image, lease.paths.credentials);
+    plan = createPlan(session, image, lease.paths.credentials, profile);
     stage = "固定读取探针创建";
     attempted = true;
-    const created = checked(sparkplugReadArguments(plan), 120000).trim();
+    const created = checked(argumentsFor(plan, profile), 120000).trim();
     requireEvidence(ID.test(created));
     id = created;
     requireEvidence(isDeepStrictEqual(sessionIds(), [id]));
     const prepared = inspect(id);
-    verifySparkplugReadIsolation(plan, prepared, id);
+    verifyIsolation(plan, prepared, id, profile);
     requireEvidence(
       inactive(prepared.State, "created") &&
         prepared.State.StartedAt === "0001-01-01T00:00:00Z" &&
@@ -317,9 +387,9 @@ export function runSparkplugReadProbe(
     lease.assertCurrent();
     stage = "固定读取探针执行";
     startAttempted = true;
-    const output = checked(["container", "start", "--attach", id]);
+    const output = checked(["container", "start", "--attach", id], profile.timeout);
     const exited = inspect(id);
-    verifySparkplugReadIsolation(plan, exited, id);
+    verifyIsolation(plan, exited, id, profile);
     requireEvidence(
       inactive(exited.State, "exited") &&
         exited.State.OOMKilled === false &&
@@ -329,7 +399,9 @@ export function runSparkplugReadProbe(
         exited.State.StartedAt !== "0001-01-01T00:00:00Z",
     );
     stage = "同一凭据内容比对";
-    lease.assertCredentialDigest(parseSparkplugReadDigest(output));
+    lease.assertCredentialDigest(
+      profile.scope === JVM_SCOPE ? parseSparkplugJvmEvidence(output) : parseSparkplugReadDigest(output),
+    );
   } catch {
     failure = stage;
   }
@@ -342,16 +414,16 @@ export function runSparkplugReadProbe(
       if (ids.length === 1) {
         const currentId = ids[0];
         let current = inspect(currentId);
-        requireEvidence(owned(plan, current, currentId));
+        requireEvidence(owned(plan, current, currentId, profile));
         if (
           startAttempted &&
           current.State?.Status === "running" &&
           current.State.Running === true
         ) {
-          verifySparkplugReadIsolation(plan, current, currentId);
+          verifyIsolation(plan, current, currentId, profile);
           checked(["container", "stop", "--time", "3", currentId]);
           current = inspect(currentId);
-          requireEvidence(owned(plan, current, currentId));
+          requireEvidence(owned(plan, current, currentId, profile));
         }
         requireEvidence(
           (inactive(current.State, "created") &&
@@ -388,7 +460,10 @@ export function runSparkplugReadProbe(
     );
 
   return Object.freeze({
-    status: "SPARKPLUG_BROKER_CREDENTIAL_READ_VERIFIED",
+    status:
+      profile.scope === JVM_SCOPE
+        ? "SPARKPLUG_BROKER_JVM_PREFLIGHT_VERIFIED"
+        : "SPARKPLUG_BROKER_CREDENTIAL_READ_VERIFIED",
     imageId: plan.imageId,
     probeUid: 10000,
     probeGid: 10000,
@@ -400,6 +475,18 @@ export function runSparkplugReadProbe(
     legacyCredentialAbsent: true,
     legacyExtensionConfigAbsent: true,
     extensionConfigReadVerified: true,
+    ...(profile.scope === JVM_SCOPE
+      ? {
+          jvmParserVerified: true,
+          sdkLinkageVerified: true,
+          parsedUsers: 2,
+          parsedRoles: 2,
+          parsedPermissions: 10,
+          hashingFixtureVerified: true,
+          validatorNegativeControlRejected: true,
+          credentialArchiveCreated: false,
+        }
+      : {}),
     plaintextRolePasswordsMounted: false,
     resourcesReclaimed: true,
     secretsReclaimed: true,
@@ -411,6 +498,26 @@ export function runSparkplugReadProbe(
     startupAdmitted: false,
     brokerStarted: false,
   });
+}
+
+/** 注入端口仅供回归；原读取模式不执行 Java，不需要 JVM 编译产物。 */
+export function runSparkplugReadProbe(
+  run,
+  image,
+  createLease,
+  session = randomBytes(16).toString("hex"),
+) {
+  return runProbe(run, image, createLease, session, READ_PROFILE);
+}
+
+/** 真实 JVM 入口只复用固定镜像、权限租约及固定 JVM 探针。 */
+export function runSparkplugJvmProbe(
+  run,
+  image,
+  createLease,
+  session = randomBytes(16).toString("hex"),
+) {
+  return runProbe(run, image, createLease, session, jvmProfile());
 }
 
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
