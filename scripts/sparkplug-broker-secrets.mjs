@@ -38,12 +38,21 @@ function sameFile(left, right) {
 
 /** 独立复核固定角色哈希；不把 XML 格式匹配视为扩展实际认证通过。 */
 function verifyHashes(xml, gateway, edge) {
-  const users = Array.from(xml.matchAll(/<user><name>([^<]+)<\/name><password>([^<]+)<\/password><roles><id>([^<]+)<\/id><\/roles><\/user>/gu));
+  const users = Array.from(
+    xml.matchAll(
+      /<user><name>([^<]+)<\/name><password>([^<]+)<\/password><roles><id>([^<]+)<\/id><\/roles><\/user>/gu,
+    ),
+  );
   const roles = [
     { name: "lab-sparkplug-gateway", role: "gateway-read", password: gateway },
     { name: "lab-sparkplug-edge", role: "edge-publish", password: edge },
   ];
-  if (users.length !== roles.length || gateway === edge || xml.includes(gateway) || xml.includes(edge))
+  if (
+    users.length !== roles.length ||
+    gateway === edge ||
+    xml.includes(gateway) ||
+    xml.includes(edge)
+  )
     fail("角色凭据结构不匹配");
   const salts = new Set();
   for (const [index, expected] of roles.entries()) {
@@ -51,9 +60,17 @@ function verifyHashes(xml, gateway, edge) {
     const [salt, iterations, digest] = hash.split(":");
     const saltBytes = Buffer.from(salt ?? "", "base64");
     const digestBytes = Buffer.from(digest ?? "", "base64");
-    if (name !== expected.name || role !== expected.role || hash.split(":").length !== 3 ||
-        iterations !== "210000" || saltBytes.length !== 32 || digestBytes.length !== 64 ||
-        saltBytes.toString("base64") !== salt || digestBytes.toString("base64") !== digest || salts.has(salt))
+    if (
+      name !== expected.name ||
+      role !== expected.role ||
+      hash.split(":").length !== 3 ||
+      iterations !== "210000" ||
+      saltBytes.length !== 32 ||
+      digestBytes.length !== 64 ||
+      saltBytes.toString("base64") !== salt ||
+      digestBytes.toString("base64") !== digest ||
+      salts.has(salt)
+    )
       fail("角色哈希参数不匹配");
     const derived = pbkdf2Sync(expected.password, saltBytes, 210000, 64, "sha512");
     try {
@@ -69,8 +86,12 @@ function verifyHashes(xml, gateway, edge) {
 
 /** 内部权限端口仅供固定 Windows 装配及隔离回归，不接受外部口令、路径或文件名称。 */
 export function createGuardedSparkplugSecretLease(guard) {
-  if (typeof guard?.protectDirectory !== "function" || typeof guard.verifyFile !== "function" ||
-      typeof guard.assertComplete !== "function") fail("权限核验端口不完整");
+  if (
+    typeof guard?.protectDirectory !== "function" ||
+    typeof guard.verifyFile !== "function" ||
+    typeof guard.assertComplete !== "function"
+  )
+    fail("权限核验端口不完整");
   let directory;
   let identity;
   const files = new Map();
@@ -111,8 +132,14 @@ export function createGuardedSparkplugSecretLease(guard) {
     const original = files.get(file.path);
     const handle = fstatSync(file.fd, { bigint: true });
     const named = lstatSync(file.path, { bigint: true });
-    if (!original || !sameFile(original, handle) || !sameFile(original, named) ||
-        handle.size !== BigInt(size) || named.size !== BigInt(size)) fail("秘密文件身份或长度已变化");
+    if (
+      !original ||
+      !sameFile(original, handle) ||
+      !sameFile(original, named) ||
+      handle.size !== BigInt(size) ||
+      named.size !== BigInt(size)
+    )
+      fail("秘密文件身份或长度已变化");
   };
   const create = (name) => {
     assertDirectory();
@@ -142,7 +169,11 @@ export function createGuardedSparkplugSecretLease(guard) {
     const edgeFile = create(SPARKPLUG_SECRET_FILES.edge);
     stage = "RBAC 文件权限";
     const credentialFile = create(SPARKPLUG_SECRET_FILES.credentials);
-    paths = Object.freeze({ gateway: gatewayFile.path, edge: edgeFile.path, credentials: credentialFile.path });
+    paths = Object.freeze({
+      gateway: gatewayFile.path,
+      edge: edgeFile.path,
+      credentials: credentialFile.path,
+    });
     stage = "三文件权限完整性";
     guard.assertComplete(paths);
     assertDirectory();
@@ -238,9 +269,10 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
       fail("需要唯一固定凭据核验确认参数");
     process.stdout.write(JSON.stringify(runSparkplugSecretCheck()) + "\n");
   } catch (error) {
-    const message = error instanceof SparkplugSecretError
-      ? error.message
-      : "Sparkplug 临时凭据核验未完成，外部异常已脱敏";
+    const message =
+      error instanceof SparkplugSecretError
+        ? error.message
+        : "Sparkplug 临时凭据核验未完成，外部异常已脱敏";
     process.stderr.write(message + "\n");
     process.exitCode = 1;
   }

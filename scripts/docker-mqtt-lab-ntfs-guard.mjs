@@ -87,7 +87,9 @@ try {
     } else {
         Assert-Acl ($dir.GetAccessControl()) $true
         $file = [System.IO.FileInfo]::new($path)
-        if ($file.Name -cnotin @(${Object.values(files).map((name) => "'" + name + "'").join(", ")}) -or
+        if ($file.Name -cnotin @(${Object.values(files)
+          .map((name) => "'" + name + "'")
+          .join(", ")}) -or
             -not $file.Exists -or $file.Length -ne 0 -or
             ($file.Attributes -band [System.IO.FileAttributes]::ReparsePoint)) { throw '角色文件无效' }
         Assert-Acl ($file.GetAccessControl()) $false
@@ -109,11 +111,12 @@ function validPath(path) {
  * @param {string} prefix - 固定协议诊断名称。
  * @param {RegExp} directoryPattern - 固定协议目录规则。
  * @param {Readonly<Record<string, string>>} files - 固定协议文件白名单。 */
-function createWindowsLabNtfsGuard(prefix, directoryPattern, files, {
-  platform = process.platform,
-  systemRoot = process.env.SystemRoot,
-  run = spawnSync,
-} = {}) {
+function createWindowsLabNtfsGuard(
+  prefix,
+  directoryPattern,
+  files,
+  { platform = process.platform, systemRoot = process.env.SystemRoot, run = spawnSync } = {},
+) {
   function requireEvidence(condition, message) {
     if (!condition) throw new Error(prefix + " NTFS " + message);
   }
@@ -192,8 +195,9 @@ function createWindowsLabNtfsGuard(prefix, directoryPattern, files, {
       directory &&
         verified.size === Object.keys(files).length &&
         (prefix === "MQTT" || Object.keys(paths ?? {}).length === Object.keys(files).length) &&
-        Object.entries(files).every(([role, name]) =>
-          paths?.[role] === win32.join(directory, name) && verified.has(paths[role]),
+        Object.entries(files).every(
+          ([role, name]) =>
+            paths?.[role] === win32.join(directory, name) && verified.has(paths[role]),
         ),
       prefix === "MQTT" ? "双角色权限证据不完整" : "三文件权限证据不完整",
     );
@@ -209,5 +213,10 @@ export function createWindowsMqttNtfsGuard(options = {}) {
 
 /** 独立 Sparkplug 三文件权限契约，不接受 MQTT 文件或任意配置覆盖。 */
 export function createWindowsSparkplugNtfsGuard(options = {}) {
-  return createWindowsLabNtfsGuard("Sparkplug", SPARKPLUG_DIRECTORY, SPARKPLUG_SECRET_FILES, options);
+  return createWindowsLabNtfsGuard(
+    "Sparkplug",
+    SPARKPLUG_DIRECTORY,
+    SPARKPLUG_SECRET_FILES,
+    options,
+  );
 }

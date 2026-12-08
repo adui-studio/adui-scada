@@ -1,15 +1,30 @@
 import assert from "node:assert/strict";
 import { Buffer } from "node:buffer";
 import { spawnSync } from "node:child_process";
-import { existsSync, linkSync, lstatSync, readFileSync, readdirSync, rmdirSync, unlinkSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  linkSync,
+  lstatSync,
+  readFileSync,
+  readdirSync,
+  rmdirSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { basename, dirname, join, win32 } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { createWindowsMqttNtfsGuard, createWindowsSparkplugNtfsGuard, SPARKPLUG_SECRET_FILES } from "./docker-mqtt-lab-ntfs-guard.mjs";
+import {
+  createWindowsMqttNtfsGuard,
+  createWindowsSparkplugNtfsGuard,
+  SPARKPLUG_SECRET_FILES,
+} from "./docker-mqtt-lab-ntfs-guard.mjs";
 import { createGuardedSparkplugSecretLease } from "./sparkplug-broker-secrets.mjs";
 
 const directory = "C:\\Temp\\adui-scada-sparkplug-secret-aB123z";
-const paths = Object.fromEntries(Object.entries(SPARKPLUG_SECRET_FILES).map(([role, name]) => [role, win32.join(directory, name)]));
+const paths = Object.fromEntries(
+  Object.entries(SPARKPLUG_SECRET_FILES).map(([role, name]) => [role, win32.join(directory, name)]),
+);
 const success = { status: 0, stdout: "NTFS_ACL_OK\r\n", stderr: "", signal: null };
 
 /** @param {number} [failAt] - 指定权限核验失败的调用序号。 */
@@ -48,7 +63,11 @@ function fileGuard(failAt) {
       assertComplete: (actual) => {
         assert.deepEqual(Object.keys(actual), Object.keys(SPARKPLUG_SECRET_FILES));
         assert.deepEqual(checked, Object.values(SPARKPLUG_SECRET_FILES));
-        assert.ok(Object.values(actual).every((path) => typeof path === "string" && lstatSync(path).size === 0));
+        assert.ok(
+          Object.values(actual).every(
+            (path) => typeof path === "string" && lstatSync(path).size === 0,
+          ),
+        );
         if (failAt === 4) throw new Error("原始敏感异常");
       },
     },
@@ -62,7 +81,13 @@ void test("Sparkplug NTFS 固定三文件且子进程只接收路径不接收秘
   guard.assertComplete(paths);
   assert.equal(guard.getStage(), "complete");
   assert.equal(calls.length, 4);
-  assert.deepEqual(calls.map(({ options }) => options.input), ["directory\n" + directory + "\n", ...Object.values(paths).map((path) => "file\n" + path + "\n")]);
+  assert.deepEqual(
+    calls.map(({ options }) => options.input),
+    [
+      "directory\n" + directory + "\n",
+      ...Object.values(paths).map((path) => "file\n" + path + "\n"),
+    ],
+  );
   for (const { exe, args, options } of calls) {
     assert.equal(exe, "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe");
     const program = Buffer.from(args[4], "base64").toString("utf16le");
@@ -70,7 +95,8 @@ void test("Sparkplug NTFS 固定三文件且子进程只接收路径不接收秘
     assert.match(program, /SetAccessRuleProtection\(\$true, \$false\)/u);
     assert.match(program, /GetAccessRules\(\$true, \$true, \$sidType\)/u);
     assert.match(program, /ReparsePoint/u);
-    for (const name of Object.values(SPARKPLUG_SECRET_FILES)) assert.ok(program.includes("'" + name + "'"));
+    for (const name of Object.values(SPARKPLUG_SECRET_FILES))
+      assert.ok(program.includes("'" + name + "'"));
     assert.ok(!program.includes("scada_mqtt_publisher_password") && !program.includes(directory));
     assert.equal(options.shell, false);
     assert.equal(options.timeout, 15000);
@@ -84,12 +110,18 @@ void test("Sparkplug NTFS 拒绝跨协议路径、重复核验和不完整三文
   assert.throws(() => guard.protectDirectory("C:\\Temp\\adui-scada-mqtt-aB123z"), /目录无效/u);
   assert.throws(() => guard.verifyFile(paths.gateway), /角色文件无效/u);
   guard.protectDirectory(directory);
-  assert.throws(() => guard.verifyFile(win32.join(directory, "scada_mqtt_gateway_password")), /角色文件无效/u);
+  assert.throws(
+    () => guard.verifyFile(win32.join(directory, "scada_mqtt_gateway_password")),
+    /角色文件无效/u,
+  );
   guard.verifyFile(paths.gateway);
   assert.throws(() => guard.verifyFile(paths.gateway), /角色文件无效/u);
   assert.throws(() => guard.assertComplete(paths), /三文件权限证据不完整/u);
   assert.equal(calls.length, 2);
-  assert.throws(() => createWindowsSparkplugNtfsGuard({ platform: "linux", systemRoot: "C:\\Windows" }), /仅允许 Windows/u);
+  assert.throws(
+    () => createWindowsSparkplugNtfsGuard({ platform: "linux", systemRoot: "C:\\Windows" }),
+    /仅允许 Windows/u,
+  );
 });
 
 void test("Sparkplug NTFS 子进程故障保留固定诊断而不回显原始错误", () => {
@@ -97,21 +129,34 @@ void test("Sparkplug NTFS 子进程故障保留固定诊断而不回显原始错
   guard.protectDirectory(directory);
   guard.verifyFile(paths.gateway);
   guard.verifyFile(paths.edge);
-  assert.throws(() => guard.verifyFile(paths.credentials), (error) => {
-    assert.ok(error instanceof Error);
-    assert.match(error.message, /权限子进程未确认完成/u);
-    assert.doesNotMatch(error.message, /原始敏感异常/u);
-    return true;
-  });
+  assert.throws(
+    () => guard.verifyFile(paths.credentials),
+    (error) => {
+      assert.ok(error instanceof Error);
+      assert.match(error.message, /权限子进程未确认完成/u);
+      assert.doesNotMatch(error.message, /原始敏感异常/u);
+      return true;
+    },
+  );
   assert.equal(guard.getStage(), "credentials");
   assert.throws(() => guard.assertComplete(paths), /三文件权限证据不完整/u);
 });
 
 void test("Sparkplug 权限扩展不扩大原 MQTT 双角色范围", () => {
   const calls = [];
-  const guard = createWindowsMqttNtfsGuard({ platform: "win32", systemRoot: "C:\\Windows", run: (_exe, args, options) => { calls.push({ args, options }); return success; } });
+  const guard = createWindowsMqttNtfsGuard({
+    platform: "win32",
+    systemRoot: "C:\\Windows",
+    run: (_exe, args, options) => {
+      calls.push({ args, options });
+      return success;
+    },
+  });
   const root = "C:\\Temp\\adui-scada-mqtt-aB123z";
-  const mqtt = { publisher: win32.join(root, "scada_mqtt_publisher_password"), gateway: win32.join(root, "scada_mqtt_gateway_password") };
+  const mqtt = {
+    publisher: win32.join(root, "scada_mqtt_publisher_password"),
+    gateway: win32.join(root, "scada_mqtt_gateway_password"),
+  };
   assert.throws(() => guard.protectDirectory(directory), /目录无效/u);
   guard.protectDirectory(root);
   assert.throws(() => guard.verifyFile(win32.join(root, "credentials.xml")), /角色文件无效/u);
@@ -131,12 +176,17 @@ void test("Sparkplug 三文件租约实际读写、角色独立及幂等回收",
     const gateway = readFileSync(lease.paths.gateway, "utf8");
     const edge = readFileSync(lease.paths.edge, "utf8");
     const xml = readFileSync(lease.paths.credentials, "utf8");
-    assert.ok(/^[A-Za-z0-9_-]{43}$/u.test(gateway) && /^[A-Za-z0-9_-]{43}$/u.test(edge) && gateway !== edge, "角色口令不符合规范");
+    assert.ok(
+      /^[A-Za-z0-9_-]{43}$/u.test(gateway) && /^[A-Za-z0-9_-]{43}$/u.test(edge) && gateway !== edge,
+      "角色口令不符合规范",
+    );
     assert.ok(!xml.includes(gateway) && !xml.includes(edge), "XML 不得包含明文口令");
     assert.ok(xml.includes("lab-sparkplug-gateway") && xml.includes("lab-sparkplug-edge"));
     assert.ok(xml.match(/<permission>/gu)?.length === 10);
     assert.ok(!xml.includes("NCMD") && !xml.includes("DCMD"));
-    if (process.platform !== "win32") for (const path of Object.values(lease.paths)) assert.equal(lstatSync(path).mode & 0o777, 0o600);
+    if (process.platform !== "win32")
+      for (const path of Object.values(lease.paths))
+        assert.equal(lstatSync(path).mode & 0o777, 0o600);
   } finally {
     lease.release();
   }
@@ -145,15 +195,27 @@ void test("Sparkplug 三文件租约实际读写、角色独立及幂等回收",
 });
 
 void test("Sparkplug 任一权限阶段失败均回收且不得写入秘密", () => {
-  const stages = ["秘密目录权限", "网关文件权限", "边缘节点文件权限", "RBAC 文件权限", "三文件权限完整性"];
+  const stages = [
+    "秘密目录权限",
+    "网关文件权限",
+    "边缘节点文件权限",
+    "RBAC 文件权限",
+    "三文件权限完整性",
+  ];
   for (const [stage, expected] of stages.entries()) {
     const f = fileGuard(stage);
-    assert.throws(() => createGuardedSparkplugSecretLease(f.guard), (error) => {
-      assert.ok(error instanceof Error);
-      assert.equal(error.message, "Sparkplug 临时凭据核验失败：秘密文件创建或核验失败：" + expected);
-      assert.doesNotMatch(error.message, /原始敏感异常/u);
-      return true;
-    });
+    assert.throws(
+      () => createGuardedSparkplugSecretLease(f.guard),
+      (error) => {
+        assert.ok(error instanceof Error);
+        assert.equal(
+          error.message,
+          "Sparkplug 临时凭据核验失败：秘密文件创建或核验失败：" + expected,
+        );
+        assert.doesNotMatch(error.message, /原始敏感异常/u);
+        return true;
+      },
+    );
     assert.equal(existsSync(f.getDirectory()), false);
   }
   assert.throws(() => createGuardedSparkplugSecretLease({}), /权限核验端口不完整/u);
@@ -161,7 +223,13 @@ void test("Sparkplug 任一权限阶段失败均回收且不得写入秘密", ()
 
 void test("Sparkplug 空文件被修改则在秘密写入之前拒绝并回收", () => {
   const f = fileGuard();
-  const guard = { ...f.guard, assertComplete: (actual) => { f.guard.assertComplete(actual); writeFileSync(actual.gateway, "非秘密测试内容"); } };
+  const guard = {
+    ...f.guard,
+    assertComplete: (actual) => {
+      f.guard.assertComplete(actual);
+      writeFileSync(actual.gateway, "非秘密测试内容");
+    },
+  };
   assert.throws(() => createGuardedSparkplugSecretLease(guard), /秘密文件创建或核验失败/u);
   assert.equal(existsSync(f.getDirectory()), false);
 });
@@ -208,10 +276,16 @@ void test("Sparkplug 真实凭据入口拒绝无确认或附加参数且不输�
   }
 });
 
-void test("Sparkplug 非 Windows 真实入口拒绝创建秘密且不输出报告", { skip: process.platform === "win32" }, () => {
-  const entry = fileURLToPath(new URL("./sparkplug-broker-secrets.mjs", import.meta.url));
-  const result = spawnSync(process.execPath, [entry, "--confirm-sparkplug-secret-lease"], { encoding: "utf8" });
-  assert.equal(result.status, 1);
-  assert.equal(result.stdout, "");
-  assert.match(result.stderr, /外部异常已脱敏/u);
-});
+void test(
+  "Sparkplug 非 Windows 真实入口拒绝创建秘密且不输出报告",
+  { skip: process.platform === "win32" },
+  () => {
+    const entry = fileURLToPath(new URL("./sparkplug-broker-secrets.mjs", import.meta.url));
+    const result = spawnSync(process.execPath, [entry, "--confirm-sparkplug-secret-lease"], {
+      encoding: "utf8",
+    });
+    assert.equal(result.status, 1);
+    assert.equal(result.stdout, "");
+    assert.match(result.stderr, /外部异常已脱敏/u);
+  },
+);
