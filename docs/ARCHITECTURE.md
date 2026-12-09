@@ -1,5 +1,7 @@
 # ADui SCADA · 系统架构（目标设计）
 
+> 2026-12-09：维护者已批准 [研发路线 RC-20261209-02](ROADMAP.md#rc-20261209-02--面向产品交付的研发路线)，当前任务顺序及版本范围以 ROADMAP 第 3.3 节为准。下文历次实施记录保留历史事实和当时的下一步建议，不作为恢复已暂缓实验的依据。
+
 > 2026-11-27 原生收敛： 正式 NestJS 根模块原生 Provider 已验收。后续只保留 Prisma 8 原生存储路径，不使用旧客户端或旧迁移执行器。保持发布和回滚安全门禁，真实工业写入仍未开放。当前清理分支尚待完整验证。
 
 > 2026-11-27 最新决策：维护者已删除旧开发数据库环境，停止历史迁移接管及专用实例实验。后续以 [ADR-0073](adr/0073-prisma8-fresh-install.md) 为准；下文旧实验记录仅供追溯，不是当前验收前置条件。
@@ -815,3 +817,13 @@ Gateway 新增静态版本化实验模板目录，以现有 Adapter Registry 配
 ## A9-14a 验收关闭与 A9-14b1 独立 Broker 设计（2026-12-07）
 
 A9-14a 固定回环 Sparkplug MQTT 接收已在 Windows 正式验收并合入 main。按 [ADR-0081](adr/0081-sparkplug-independent-broker-lab.md) 评审独立 HiveMQ CE 2026.5 + File RBAC Extension 4.6.20；拟采用专用 internal 网络、精确五主题权限、独立 Edge/只读 Gateway 及短命授权探针。保留 broker-local，固定 broker-docker 仅为待实现实验设计；不嵌入 Broker 或 Java 到生产 Gateway，不改变共享 Core、服务端、数据库及双端接口。实际归档、镜像、安全、扩展兼容及 Will 互操作未验收。
+
+## 2026-12-09 · 面向产品交付的架构约束
+
+[研发路线 RC-20261209-02](ROADMAP.md#rc-20261209-02--面向产品交付的研发路线) 确认现有架构继续沿用，不因竞品单 Rust 二进制/SQLite 方案重写 TypeScript、NestJS 或 PostgreSQL。Vue/React 继续共享 Core、工程 Schema、Runtime、主题和服务端；独立 Gateway 持有批准的采集配置，不持平台数据库凭据。两端不直接连接 PLC/DCS。
+
+V0.4 在现有可信身份与事务基础上补足共享设备配置、逻辑 Tag 与物理地址映射，复用协议 Host/Runner。未来设备类型/实例、SVG 绑定、Faceplate、3D 设备联动共享稳定设备与 Tag 标识，但协议模板和业务图元类型保持职责分离。正式 Runtime 只读取经安全准入的不可变发布快照及可信数据；实验接收器和本地模拟保持隔离。
+
+V0.5 历史先使用当前 PostgreSQL/Prisma 8 原生路径，TimescaleDB 为实际时序负载证明必要后另行评审的候选，现有 Redis、部署组件、版本及连接边界不在本次变更范围内。优先复用既有 SSE/快照增量机制；WebSocket/MessagePack 等替代传输须按实际需求和证据评审。
+
+V0.7 的 Demo、Standalone、Distributed 是交付配置方式，尽量复用 Docker/Tauri 和相同受控运行组件，不引入并行架构。V1.2 Three.js 独立核心与双框架适配、V1.3 只读 MCP/AI 草稿建议、V2.0 多站点与企业能力均为后续目标。现有 [生产准入评审](GATEWAY_RELEASE_ADMISSION_REVIEW.md) 的全部安全证据和正式发布固定拒绝继续有效，本次未变更实际架构装配。
