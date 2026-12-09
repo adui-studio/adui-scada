@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { gatewayTrustDbTarget as target } from "./gateway-trust-db-host.mjs";
-import { verifyGatewayTrustDbReadBoundaries } from "./gateway-trust-db-boundary.mjs";
+import { listGatewayTrustReadStatements, verifyGatewayTrustDbReadBoundaries } from "./gateway-trust-db-boundary.mjs";
 import { loadGatewayTrustBaselineQueries } from "./gateway-trust-db-baseline.mjs";
 
 const cluster = "7654321098765432101";
@@ -60,6 +60,10 @@ function catalogRows(sql, role) {
   }
   if (sql.startsWith("SELECT r.rolname::text AS role, m.rolname")) {
     return ["pg_read_all_settings", "pg_read_all_stats", "pg_stat_scan_tables"].map((role) => ({ role, member: "pg_monitor", grantor: target.owner, admin: false, inherit: true, setRole: true }));
+  }
+  if (sql.includes('AS "empty"') && sql.includes("FROM ONLY public.")) {
+    assert.equal(role, target.owner);
+    return Object.keys(baselineColumns).map((name) => ({ name, empty: true }));
   }
   if (sql.includes('AS "systemAclMatched"')) {
     assert.equal(role, target.owner);
@@ -137,7 +141,12 @@ void test("两种独立连接端口分别执行固定只读事务并确认回滚
     assert.equal(sql.at(-1), "ROLLBACK");
     assert.equal(sql.filter((value) => value.startsWith("SELECT current_database()")).length, 2);
     assert.equal(sql.filter((value) => value.startsWith("SELECT space::text")).length, 2);
-    assert.equal(sql.length, role === target.owner ? 44 : 42);
+    assert.equal(sql.length, role === target.owner ? 46 : 42);
+    const allowed = listGatewayTrustReadStatements(role).map((statement) => statement.sql);
+    assert.equal(new Set(allowed).size, allowed.length);
+    assert.ok(sql.every((statement) => allowed.includes(statement)));
+    assert.ok(allowed.every((statement) => sql.includes(statement)));
+    assert.ok(allowed.every((statement) => !statement.includes(";") && !statement.includes("\\")));
     for (const query of loadGatewayTrustBaselineQueries()) {
       assert.equal(sql.filter((value) => value === query.sql).length, 2);
     }
@@ -155,6 +164,7 @@ void test("两种独立连接端口分别执行固定只读事务并确认回滚
   assert.equal(report.inspectorSharedDependenciesChecked, true);
   assert.equal(report.clusterMembershipsChecked, true);
   assert.equal(report.selectedSystemAclChecked, true);
+  assert.equal(report.ownerEmptyDataChecked, true);
   assert.match(report.catalogFingerprint, /^[0-9a-f]{64}$/u);
   for (const key of ["baselineCatalogVerified", "baselineAclVerified", "databaseAdmissionPassed", "planAdmitted", "databaseWriteAdmitted", "productionAdmitted"]) {
     assert.equal(report[key], false);
@@ -590,5 +600,29 @@ void test("安装身份须为固定初始化权限组合，拒绝任意属性漂
     await assert.rejects(run(f), { message: "可信采集数据库身份、角色或只读事务边界不一致" });
     assert.deepEqual(f.closed, [target.owner]);
     assert.ok(!f.calls.some((call) => call.sql.startsWith("SELECT space::text")));
+  }
+});
+
+void test("安装身份两次核对十二张业务表空数据而检查身份不读取业务表", async () => {
+  const f = fixture();
+  await run(f);
+  const reads = f.calls.filter((call) => call.sql.includes('AS "empty"') && call.sql.includes("FROM ONLY public."));
+  assert.equal(reads.length, 2);
+  assert.ok(reads.every((call) => call.role === target.owner));
+  assert.equal(reads[0].sql.split("UNION ALL").length, 12);
+  for (const change of [
+    (rows) => { rows[0].empty = false; },
+    (rows) => { rows.pop(); },
+    (rows) => { rows.push(rows[0]); },
+    (rows) => { rows[0].unexpected = "模拟敏感业务值"; },
+  ]) {
+    const g = fixture();
+    g.state.modify = (_role, sql, result) => {
+      if (sql.includes('AS "empty"') && sql.includes("FROM ONLY public.")) change(result.rows);
+      return result;
+    };
+    await assert.rejects(run(g), { message: "可信采集十二表存在业务数据或空数据证据不一致" });
+    assert.deepEqual(g.closed, [target.owner]);
+    assert.equal(g.calls.at(-1).sql, "ROLLBACK");
   }
 });

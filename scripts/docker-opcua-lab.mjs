@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import process from "node:process";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -408,7 +408,19 @@ function requireLocalDocker() {
     ["version", "--format", "{{.Server.Version}}"],
     "Engine 版本查询",
   );
-  return Object.freeze({ run, composeVersion, engineVersion });
+  // 持续管道仅供受控内部装配，同步核验与异步进程绑定同一本机命名管道。
+  /** @param {string[]} args 已由调用方固定白名单核验的内部 Docker 参数。 */
+  const startPiped = (args) => spawn("docker", ["--host", endpoint, ...args], {
+    cwd: ROOT,
+    shell: false,
+    windowsHide: true,
+    stdio: ["pipe", "pipe", "pipe"],
+    env: Object.fromEntries(Object.entries(process.env).filter(([key]) => {
+      const normalized = key.toUpperCase();
+      return !/^(SCADA_|COMPOSE_|PG)/u.test(normalized) && normalized !== "DATABASE_URL" && !DOCKER_CONNECTION_BLOCKED_ENV.has(normalized);
+    })),
+  });
+  return Object.freeze({ run, startPiped, composeVersion, engineVersion });
 }
 
 /** 复用严格限定 Windows 本机 Docker Desktop 的连接预检，供独立协议实验调用。 */

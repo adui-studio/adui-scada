@@ -171,6 +171,22 @@ const ownerSecuritySql = `SELECT
   (SELECT count(*) FROM pg_catalog.pg_extension) = 1 AND EXISTS (SELECT 1 FROM pg_catalog.pg_extension WHERE extname = 'plpgsql') AS "fixedExtension",
   NOT EXISTS (SELECT 1 FROM pg_catalog.pg_attribute a JOIN pg_catalog.pg_class c ON c.oid = a.attrelid JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace WHERE ${userSchema} AND c.relkind = 'r' AND a.attnum > 0 AND a.attisdropped) AS "noDroppedColumns"`;
 
+// 仅安装身份读取十二表是否存在行，绝不返回业务行或扩大检查身份授权。
+const emptyDataSql = Object.keys(businessColumns).map((name) =>
+  `SELECT '${name}'::text AS name, NOT EXISTS (SELECT 1 FROM ONLY public."${name}") AS "empty"`
+).join("\nUNION ALL\n");
+
+/** 供固定 psql 传输构造内部精确白名单，不接受操作者 SQL。 */
+export function listGatewayTrustCatalogSql(role) {
+  requireMatch([target.owner, target.inspector].includes(role), "可信采集目录查询身份无效");
+  return [
+    ...catalogQueries(role).map((query) => query.sql),
+    ...loadGatewayTrustBaselineQueries().map((query) => query.sql),
+    membershipSql, dependencySql,
+    ...(role === target.owner ? [ownerSecuritySql, systemAclSql, emptyDataSql] : []),
+  ];
+}
+
 function exactRows(rows, expected, message) {
   requireMatch(Array.isArray(rows) && rows.length === expected.length && expected.every((item) => rows.filter((row) => isDeepStrictEqual(row, item)).length === 1), message);
 }
@@ -243,6 +259,7 @@ export async function readGatewayTrustDbCatalog(read, role) {
       noForeignObjects: true, noReplicationObjects: true, fixedExtension: true, noDroppedColumns: true,
     }], "可信采集安装身份发现未批准角色或目录对象");
     exactRows(await read(systemAclSql, "当前库选定系统对象初始授权"), [{ systemAclMatched: true }], "可信采集当前库系统对象授权漂移");
+    exactRows(await read(emptyDataSql, "十二表空数据检查"), Object.keys(businessColumns).map((name) => ({ name, empty: true })), "可信采集十二表存在业务数据或空数据证据不一致");
   }
   return fingerprint;
 }

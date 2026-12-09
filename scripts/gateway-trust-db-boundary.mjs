@@ -1,6 +1,7 @@
 import { isDeepStrictEqual } from "node:util";
-import { gatewayTrustDbTarget as target } from "./gateway-trust-db-host.mjs";
-import { GatewayTrustCatalogError, readGatewayTrustDbCatalog } from "./gateway-trust-db-catalog.mjs";
+import { gatewayTrustDbTarget as target, verifyPreparedGatewayTrustDbHost } from "./gateway-trust-db-host.mjs";
+import { GatewayTrustCatalogError, listGatewayTrustCatalogSql, readGatewayTrustDbCatalog } from "./gateway-trust-db-catalog.mjs";
+import { buildGatewayTrustPsqlArgs, openGatewayTrustPsql } from "./gateway-trust-db-psql.mjs";
 
 const storageHash = "9ab29293ba3d8ce61b05d057a1bfe85acd0b730793971d16dfaa199d4a514436";
 const begin = "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY";
@@ -197,9 +198,61 @@ export async function verifyGatewayTrustDbReadBoundaries(open, systemIdentifier)
     baselinePhysicalColumnDefinitionsChecked: true,
     markerDefinitionChecked: true, inspectorSharedDependenciesChecked: true,
     clusterMembershipsChecked: true, selectedSystemAclChecked: true,
+    ownerEmptyDataChecked: true,
     catalogFingerprint: ownerFingerprint,
     baselineCatalogVerified: false, baselineAclVerified: false,
     databaseAdmissionPassed: false, planAdmitted: false, databaseWriteAdmitted: false,
     productionAdmitted: false,
+  });
+}
+
+/** @returns {import("./gateway-trust-db-psql.mjs").Statement[]} 固定事务与目录语句的内部精确白名单。 */
+export function listGatewayTrustReadStatements(role) {
+  requireMatch([target.owner, target.inspector].includes(role), "可信采集连接身份无效");
+  return [
+    { sql: begin, command: "BEGIN" },
+    ...settings.map((sql) => ({ sql, command: /** @type {const} 固定设置命令。 */ ("SET") })),
+    ...[identitySql, markerSql, ...(role === target.inspector ? [databasesSql] : []), ...listGatewayTrustCatalogSql(role)]
+      .map((sql) => ({ sql, command: /** @type {const} 固定读取命令。 */ ("SELECT") })),
+    { sql: "ROLLBACK", command: "ROLLBACK" },
+  ];
+}
+
+/**
+ * 仅供未来独立授权的准备编排调用，不提供 CLI，不接受外部创建记录或任意连接参数。
+ * @param {ReturnType<typeof import("./docker-opcua-lab.mjs").createLocalDockerRunner>} runner 同一已核验本机 Docker 连接的受控端口。
+ * @param {{containerId: string, networkId: string, volumeCreatedAt: string, imageId: string, systemIdentifier: string}} record 未来实际创建过程生成的内部记录。
+ */
+export async function verifyPreparedGatewayTrustDbReadBoundaries(runner, record) {
+  requireClusterId(record?.systemIdentifier);
+  const fixed = Object.freeze({
+    containerId: record.containerId, networkId: record.networkId, volumeCreatedAt: record.volumeCreatedAt,
+    imageId: record.imageId, systemIdentifier: record.systemIdentifier,
+  });
+  const readHost = () => verifyPreparedGatewayTrustDbHost((args, showOutput, timeout) => runner.run(args, showOutput, timeout), fixed).hostFingerprint;
+  let before;
+  try { before = readHost(); } catch { throw new GatewayTrustBoundaryError("可信采集连接前宿主核验失败"); }
+  const checkHost = () => {
+    requireMatch(readHost() === before, "可信采集连接期间宿主身份漂移");
+  };
+  let result;
+  const failures = [];
+  try {
+    result = await verifyGatewayTrustDbReadBoundaries(async (role) => {
+      checkHost();
+      const statements = listGatewayTrustReadStatements(role);
+      const args = buildGatewayTrustPsqlArgs(target, fixed.containerId, role);
+      return openGatewayTrustPsql(() => runner.startPiped(args), statements);
+    }, fixed.systemIdentifier);
+  } catch (error) {
+    failures.push(error instanceof GatewayTrustBoundaryError ? error.message : "可信采集隔离连接核验失败，内部诊断已脱敏");
+  }
+  try { checkHost(); } catch { failures.push("可信采集连接后宿主核验失败"); }
+  if (failures.length || !result) throw new GatewayTrustBoundaryError(failures.join("；") || "可信采集隔离连接未完成");
+  // 本机 Docker CLI 正常退出不等同于独立确认远端 psql 与数据库后端消失。
+  return Object.freeze({
+    ...result, status: "GATEWAY_TRUST_PSQL_BOUNDARY_CHECKED",
+    hostFingerprint: before, preparedHostVerified: true, hostRechecked: true,
+    transportProcessesClosed: true, connectionsClosed: false, databaseBackendsReclaimed: false,
   });
 }
