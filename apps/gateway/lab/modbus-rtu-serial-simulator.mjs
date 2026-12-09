@@ -38,6 +38,9 @@ async function run() {
     throw new Error("必须显式确认启动 Modbus RTU 串口模拟器");
   }
   if (existsSync(rootEnv)) process.loadEnvFile(rootEnv);
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("Modbus RTU 本机串口模拟器禁止在生产环境运行");
+  }
   if (process.env.SCADA_GATEWAY_MODBUS_RTU_LAB_ENABLED !== "true") {
     throw new Error("必须显式启用 Modbus RTU 本机实验");
   }
@@ -117,7 +120,13 @@ async function run() {
   }
 }
 
-run().catch(() => {
-  process.stderr.write("Modbus RTU 串口模拟器失败或资源关闭未确认\n");
+run().catch((error) => {
+  const confirmationError =
+    error instanceof Error && error.message === "必须显式确认启动 Modbus RTU 串口模拟器";
+  process.stderr.write(
+    (confirmationError
+      ? "必须显式确认启动 Modbus RTU 串口模拟器"
+      : "Modbus RTU 串口模拟器失败或资源关闭未确认") + "\n",
+  );
   process.exitCode = 1;
 });

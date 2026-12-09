@@ -289,6 +289,17 @@ void test("多余字节在下一次请求前清理，不污染后续固定响应
   await driver.close();
 });
 
+void test("读取开始前已取消也必须关闭已打开的串口", async () => {
+  const port = new FakePort({ response: () => normalResponse() });
+  const { driver } = driverFor(port);
+  await driver.connect(new AbortController().signal);
+  const controller = new AbortController();
+  controller.abort();
+  await assert.rejects(() => driver.read(controller.signal), /读取已取消/u);
+  assert.equal(port.closeCalls, 1);
+  assert.equal(port.isOpen, false);
+});
+
 void test("读取取消会关闭句柄并拒绝迟到数据", async () => {
   const port = new FakePort({ chunkSize: 1 });
   const { driver } = driverFor(port);

@@ -123,6 +123,9 @@ async function run() {
     throw new Error("必须显式确认执行 Modbus RTU 本机串口互操作");
   }
   if (existsSync(rootEnv)) process.loadEnvFile(rootEnv);
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("Modbus RTU 本机串口互操作禁止在生产环境运行");
+  }
   if (process.env.SCADA_GATEWAY_MODBUS_RTU_LAB_ENABLED !== "true") {
     throw new Error("必须显式启用 Modbus RTU 本机实验");
   }
@@ -206,17 +209,28 @@ async function run() {
     );
   } finally {
     host?.stop();
-    if (simulator.exitCode === null && simulator.signalCode === null) simulator.kill();
+    if (simulator.exitCode === null && simulator.signalCode === null) {
+      simulator.kill("SIGTERM");
+    }
     let exited = await Promise.race([exitPromise, delay(2000).then(() => null)]);
     if (!exited) {
-      simulator.kill();
-      exited = await Promise.race([exitPromise, delay(1000).then(() => null)]);
+      simulator.kill("SIGKILL");
+      exited = await Promise.race([exitPromise, delay(2000).then(() => null)]);
     }
-    if (!exited) process.exit(1);
+    if (!exited) {
+      process.stderr.write("模拟器子进程未能确认退出，保留进程句柄等待系统回收\n");
+      process.exitCode = 1;
+    }
   }
 }
 
-run().catch(() => {
-  process.stderr.write("Modbus RTU 串口互操作失败；请检查虚拟串口对及资源回收证据\n");
+run().catch((error) => {
+  const confirmationError =
+    error instanceof Error && error.message === "必须显式确认执行 Modbus RTU 本机串口互操作";
+  process.stderr.write(
+    (confirmationError
+      ? "必须显式确认执行 Modbus RTU 本机串口互操作"
+      : "Modbus RTU 串口互操作失败；请检查虚拟串口对及资源回收证据") + "\n",
+  );
   process.exitCode = 1;
 });

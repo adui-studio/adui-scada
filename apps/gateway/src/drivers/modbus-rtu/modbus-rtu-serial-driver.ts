@@ -114,8 +114,16 @@ export function createModbusRtuSerialGatewayDriver(
     },
 
     async read(signal: AbortSignal): Promise<readonly GatewayAcquisitionSample[]> {
-      if (state !== "OPEN" || !port || reading || signal.aborted) {
+      if (state !== "OPEN" || !port || reading) {
         throw new Error("Modbus RTU 串口读取状态无效");
+      }
+      if (signal.aborted) {
+        try {
+          await close();
+        } catch {
+          throw new Error("Modbus RTU 串口读取取消且资源关闭未确认");
+        }
+        throw new Error("Modbus RTU 串口读取已取消");
       }
       const active = port;
       reading = true;

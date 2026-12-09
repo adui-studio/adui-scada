@@ -59,6 +59,22 @@ assert.equal(coreBuildConfig.extends, "./tsconfig.json", "Core Node 构建必须
 assert.equal(coreBuildConfig.compilerOptions?.rewriteRelativeImportExtensions, true);
 assert.equal(coreBuildConfig.compilerOptions?.noEmit, false);
 const scripts = json("package.json").scripts;
+const workspaceConfig = text("pnpm-workspace.yaml");
+assert.match(
+  workspaceConfig,
+  /^  "@serialport\/bindings-cpp": "13\.0\.1"$/m,
+  "Modbus RTU 原生绑定版本必须固定在 Catalog",
+);
+assert.match(
+  workspaceConfig,
+  /^  "@serialport\/bindings-cpp": false$/m,
+  "Modbus RTU 原生安装脚本默认必须拒绝执行",
+);
+assert.equal(
+  json("apps/gateway/package.json").dependencies?.["@serialport/bindings-cpp"],
+  "catalog:",
+  "Gateway 必须直接声明串口底层绑定",
+);
 assert.equal(scripts["test:deps:archive"], "node --test scripts/dependency-archive.cases.mjs");
 assert.ok(
   scripts.ready?.includes("pnpm run test:deps:archive &&"),
@@ -91,6 +107,7 @@ assert.equal(
     "apps/gateway/test/telemetry-lab.cases.mjs",
     "apps/gateway/test/peripheral-lab.cases.mjs",
     "apps/gateway/test/modbus-rtu-serial.cases.mjs",
+    "apps/gateway/test/modbus-rtu-serial-interop.cases.mjs",
     "apps/gateway/test/power-lab.cases.mjs",
     "apps/gateway/test/sparkplug-lab.cases.mjs",
     "apps/gateway/test/sparkplug-mqtt-lab.cases.mjs",
@@ -847,7 +864,7 @@ assert.equal(
 );
 assert.equal(
   scripts["test:gateway:modbus-rtu:serial"],
-  "node --test apps/gateway/test/modbus-rtu-serial.cases.mjs",
+  "node --test apps/gateway/test/modbus-rtu-serial.cases.mjs apps/gateway/test/modbus-rtu-serial-interop.cases.mjs",
   "Modbus RTU 串口离线回归入口不正确",
 );
 assert.equal(

@@ -81,7 +81,7 @@ allowBuilds:
   "@prisma/engines": true
   "@scarf/scarf": true
   esbuild: true
-  "@serialport/bindings-cpp": true
+  "@serialport/bindings-cpp": false
   prisma: true
 minimumReleaseAgeExclude:
   - "@voidzero-dev/vite-plus-core@8.3.8001"

@@ -18,6 +18,19 @@ export interface SerialPortBinding {
   open(options: SerialPortOpenOptions): Promise<SerialPortHandle>;
 }
 
+function isAutoDetect(value: unknown): value is () => unknown {
+  return typeof value === "function";
+}
+
+function isSerialPortBinding(value: unknown): value is SerialPortBinding {
+  return (
+    value !== null &&
+    typeof value === "object" &&
+    "open" in value &&
+    typeof value.open === "function"
+  );
+}
+
 /** 只接受明确支持的本机设备命名，不枚举或扫描串口。 */
 export function resolveModbusRtuSerialPortPath(
   value: unknown,
@@ -62,18 +75,11 @@ export function loadNativeSerialPortBinding(): SerialPortBinding {
   if (loaded === null || typeof loaded !== "object" || !("autoDetect" in loaded)) {
     throw new Error("SerialPort 原生绑定加载失败");
   }
-  const nativeModule = loaded as { autoDetect?: () => unknown };
-  if (typeof nativeModule.autoDetect !== "function") {
-    throw new Error("SerialPort 原生绑定接口无效");
-  }
-  const binding: unknown = nativeModule.autoDetect();
-  if (binding === null || typeof binding !== "object" || !("open" in binding)) {
-    throw new Error("SerialPort 原生绑定接口无效");
-  }
-  if (typeof (binding as { open?: unknown }).open !== "function") {
-    throw new Error("SerialPort 原生绑定接口无效");
-  }
-  return binding as SerialPortBinding;
+  const autoDetect = loaded.autoDetect;
+  if (!isAutoDetect(autoDetect)) throw new Error("SerialPort 原生绑定接口无效");
+  const binding = autoDetect();
+  if (!isSerialPortBinding(binding)) throw new Error("SerialPort 原生绑定接口无效");
+  return binding;
 }
 
 /** 累计接收指定长度，不能把一次底层 read 当作完整 RTU 帧。 */
