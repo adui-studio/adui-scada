@@ -1,0 +1,112 @@
+import assert from "node:assert/strict";
+import { Buffer } from "node:buffer";
+import { existsSync } from "node:fs";
+import process from "node:process";
+import {
+  createSerialPortOpenOptions,
+  loadNativeSerialPortBinding,
+  readSerialPortBytes,
+  resolveModbusRtuSerialPortPath,
+} from "../src/drivers/modbus-rtu/serialport-binding.ts";
+
+const confirmation = "--confirm-modbus-rtu-serial-simulator";
+const rootEnv = new URL("../../../.env", import.meta.url);
+
+function crc16(data) {
+  let crc = 0xffff;
+  for (const byte of data) {
+    crc ^= byte;
+    for (let bit = 0; bit < 8; bit += 1) {
+      crc = (crc >>> 1) ^ ((crc & 1) === 1 ? 0xa001 : 0);
+    }
+  }
+  return crc;
+}
+
+function response(raw) {
+  const body = Buffer.from([1, 4, 2, (raw >> 8) & 255, raw & 255]);
+  const crc = crc16(body);
+  return Buffer.concat([body, Buffer.from([crc & 255, crc >>> 8])]);
+}
+
+function writeEvent(event, extra = {}) {
+  process.stdout.write(JSON.stringify({ event, ...extra }) + "\n");
+}
+
+async function run() {
+  if (process.argv.length !== 3 || process.argv[2] !== confirmation) {
+    throw new Error("必须显式确认启动 Modbus RTU 串口模拟器");
+  }
+  if (existsSync(rootEnv)) process.loadEnvFile(rootEnv);
+  const path = resolveModbusRtuSerialPortPath(
+    process.env.SCADA_GATEWAY_MODBUS_RTU_SIMULATOR_PORT,
+  );
+  const binding = loadNativeSerialPortBinding();
+  const controller = new AbortController();
+  let port;
+  let openPromise;
+  let closePromise;
+
+  function closePort() {
+    if (closePromise) return closePromise;
+    closePromise = (async () => {
+      let active = port;
+      if (!active && openPromise) {
+        try {
+          active = await openPromise;
+        } catch {
+          active = undefined;
+        }
+      }
+      if (active?.isOpen) await active.close();
+      if (port === active) port = undefined;
+    })();
+    return closePromise;
+  }
+
+  const cancel = () => {
+    void closePort().catch(() => {});
+  };
+  const stop = () => controller.abort();
+  controller.signal.addEventListener("abort", cancel, { once: true });
+  process.once("SIGINT", stop);
+  process.once("SIGTERM", stop);
+
+  try {
+    openPromise = Promise.resolve().then(() =>
+      binding.open(createSerialPortOpenOptions(path)),
+    );
+    port = await openPromise;
+    if (!port?.isOpen || controller.signal.aborted) {
+      await closePort();
+      throw new Error("模拟串口未能安全打开");
+    }
+    writeEvent("READY");
+    const expectedRequest = Buffer.from("01040000000131ca", "hex");
+    for (const raw of [250, 260]) {
+      const request = await readSerialPortBytes(port, 8, controller.signal);
+      assert.ok(request.equals(expectedRequest), "模拟器只接受独立金样 FC04 请求");
+      const reply = response(raw);
+      await port.write(reply);
+      await port.drain();
+    }
+    await closePort();
+    writeEvent("COMPLETED", { requests: 2 });
+  } catch {
+    try {
+      await closePort();
+    } catch {
+      throw new Error("模拟器资源关闭未确认");
+    }
+    throw new Error("Modbus RTU 串口模拟器执行失败");
+  } finally {
+    controller.signal.removeEventListener("abort", cancel);
+    process.removeListener("SIGINT", stop);
+    process.removeListener("SIGTERM", stop);
+  }
+}
+
+run().catch(() => {
+  process.stderr.write("Modbus RTU 串口模拟器失败或资源关闭未确认\n");
+  process.exitCode = 1;
+});
