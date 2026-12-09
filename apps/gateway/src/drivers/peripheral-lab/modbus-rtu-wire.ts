@@ -36,6 +36,23 @@ export function respondRtuLabRequest(request: Buffer, raw: number): Buffer {
   return frame(body);
 }
 
+/** 校验真实串口响应；五字节 FC04 异常帧必须先校验 CRC 再拒绝。 */
+export function readRtuSerialResponse(response: Buffer): number {
+  if (!Buffer.isBuffer(response) || (response.length !== 5 && response.length !== 7)) {
+    throw new Error("Modbus RTU 串口响应长度无效");
+  }
+  const crcOffset = response.length - 2;
+  if (response.readUInt16LE(crcOffset) !== crc16(response.subarray(0, crcOffset))) {
+    throw new Error("Modbus RTU 串口响应 CRC 无效");
+  }
+  if (response[0] !== 1) throw new Error("Modbus RTU 串口响应站号无效");
+  if (response.length === 5 && response[1] === 0x84) {
+    throw new Error("Modbus RTU 设备返回异常响应");
+  }
+  if (response.length !== 7) throw new Error("Modbus RTU 串口响应长度无效");
+  return readRtuLabResponse(response);
+}
+
 /** 严格接收一个完整 RTU ADU，异常响应不得生成正常样本。 */
 export function readRtuLabResponse(response: Buffer): number {
   if (!Buffer.isBuffer(response) || response.length !== 7) {
