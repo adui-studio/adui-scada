@@ -2348,3 +2348,9 @@
 - **根因与修复**：实际 Gateway Manifest 声明 `type: module`；隔离夹具只复制入口和 TS 文件，遗漏最近的 package scope。修复仅在本次新建且 finally 回收的临时目录中写入 `apps/gateway/package.json`（仅 `{"type":"module"}`），恢复真实模块边界，不复制依赖或根环境，不修改仓库 Manifest、业务源码、锁文件、用户主目录配置或全局警告设置。保留原 5000ms 预算、全部 stderr 精确断言及工业安全限制。
 - **防复发**：复制真实 TypeScript/JavaScript 入口到临时目录时，同时建立其原有最小模块类型边界，不依赖用户主目录或 Node 自动语法探测，不关闭警告或放松断言。
 - **验证边界**：协作 Linux Node.js 22.16.0 已核对四份基线文件 Git Blob 与远端一致；使用该版本所需 NODE_OPTIONS='--experimental-strip-types --disable-warning=ExperimentalWarning'，原 CLI 7/7（914.472324ms），未复现 Windows 模块类型警告；修复后 node --check 和相同七项回归 7/7（787.518313ms），零失败、取消或跳过。修改测试文件 Git Blob `d9993cb0f8ae8aaed79fde1e6d1f1ec15a65eca6`。未屏蔽 MODULE_TYPELESS_PACKAGE_JSON 警告，未打开串口。固定 Windows Node 24、完整 Gateway、正式 Vite+、中文及文档检查待复验。错误复盘全文已取得并筛查相关条目，未逐段通读。
+
+### E-253 / E-255 · Windows 自动化复验关闭（2026-12-09）
+
+维护者 Windows 从 `a7d387e7` 快进至 `1d059afbcd44a909efaff6e14bdcb05421228f89`，RTU 串口专项 26/26（1211.4116ms），零失败、取消或跳过；Gateway 主组 330 通过/2 个既有 Windows 跳过（8653.353ms）、扩展组 17/17（3496.722ms），累计 347 通过/2 跳过/0 失败或取消。Registry 18/18（包含在主组），Gateway TypeScript、中文 683 文件、Vite+ 838 个格式文件/648 个受检文件零警告、Lint 及类型错误、115 份 Markdown 和 Git 差异检查全部通过。`vp check --fix` 后两份文件格式变化已由维护者提交并推送 `9f70dcc638e2137fbc455e979b3e3e6909311e75`（Git Tree `63d848b2e08abd51e1979dea7bd8b7dac7c9d927`）；远端审阅确认仅测试路径 join 调用换行及 REQUIREMENTS 表格对齐，未改变业务、配置或断言。冻结安装与 Core 构建沿用上次成功证据，Core 构建在本次全量 Gateway 中亦重新执行。
+
+E-253 与 E-255 自动化验收阻塞关闭：此前两个超时用例在独立组分别 79.6284ms、73.1845ms，在全量组分别 136.7859ms、120.5584ms，均通过；非法端点精确诊断独立 228.5299ms、全量 217.9725ms，均通过。未增加超时或屏蔽 Node 警告；原超时唯一根因仍未证实。E-254 真实虚拟串口互操作仍未取得通过证据，不将原生加载、Mock 驱动或 Host 夹具冒称真实设备验收。无已确认的独立虚拟串口对及端点配置；先由维护者确认实际虚拟串口配对和资源空闲，禁止自动选择或打开现场 COM。PR #306 保持 Draft、Assignee adui-dev；不连接现场 PLC/DCS/RS-485、不开放写入、生产可信上行或部署。

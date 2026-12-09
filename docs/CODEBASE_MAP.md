@@ -2864,4 +2864,4 @@ Windows 增量验收：`pnpm run build:core && pnpm run test:gateway:fins && nod
 - [真实虚拟串口互操作入口](../apps/gateway/test/modbus-rtu-serial-interop.mjs)：独立确认执行，不纳入 ready。
 - [Registry 与模板](../apps/gateway/src/adapter-registry.ts)、[设备模板目录](../apps/gateway/src/device-lab-templates.ts)：新增 `modbus-rtu/local` 与 `modbus-rtu-local-v1`，保留 `modbus-rtu/offline`。
 
-维护者 Windows 锁文件与原生加载已取得证据；独立串口专项首次 21/23，真实互操作退出 1。两 CLI 入口新增门禁前置、动态加载、固定脱敏阶段诊断与 close 收敛，CLI 专项增加三项隔离回归，正式修复后 Windows 与虚拟串口互操作待验收；`allowBuilds:false` 保持不变。
+维护者 Windows 锁文件与原生加载已取得证据；独立串口专项首次 21/23，真实互操作退出 1。两 CLI 入口新增门禁前置、动态加载、固定脱敏阶段诊断与 close 收敛，CLI 专项增加三项隔离回归，E-255 修复后 Windows 串口专项 26/26、Gateway 347 通过/2 跳过、增量质量链通过（最终格式提交 `9f70dcc6`）；真实虚拟串口互操作仍待验收；`allowBuilds:false` 保持不变。

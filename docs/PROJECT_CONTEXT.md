@@ -4630,3 +4630,5 @@ PR #306 保持 Draft，Assignee 为 adui-dev，未合并 main。沿用已有 Mod
 E-253/E-254 修复候选：CLI 门禁前置、动态模块加载、固定脱敏诊断、close 事件及清理定时器；新增三项隔离回归，协作 Node 22 局部 7/7。正式 Windows 修复后增量与全量、虚拟串口实际互操作仍待复验。详见 [验收](VALIDATION.md)。不连接现场 PLC/DCS/RS-485，不开放生产可信上行或写入。
 
 2026-12-09：`a7d387e7` Windows 冻结安装、Core 构建通过，串口专项 25/26；原两项互操作超时用例本次通过，新增非法端点断言因临时目录缺少 ESM package scope 产生 Node 模块类型警告而失败，命令块已停止后续检查。E-255 仅在隔离测试夹具写入最小 Gateway `type: module` Manifest，保留精确断言，协作 Node 22 CLI 7/7，Windows 复验及真实虚拟串口互操作仍待完成。详见 [验收](VALIDATION.md)。
+
+2026-12-09：维护者 Windows 完成 `1d059afb` 对应 RTU 专项 26/26、Gateway 347 通过/2 跳过、类型、中文 683 文件、Vite+ 838/648 零警告错误、115 份 Markdown、Git 差异检查；最终格式提交 `9f70dcc6` 两文件仅排版。E-253/E-255 自动化阻塞关闭，真实虚拟串口互操作及 E-254 实机复验仍待确认独立端点后执行。不提升生产需求状态。详见 [验收](VALIDATION.md)。

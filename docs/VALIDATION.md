@@ -7418,3 +7418,11 @@ PR #306 保持 Draft、Assignee adui-dev；真实互操作失败未关闭，不�
 协作 Linux Node.js 22.16.0 已核对四份基线文件 Git Blob 与远端一致；使用该版本所需 NODE_OPTIONS='--experimental-strip-types --disable-warning=ExperimentalWarning'，原 CLI 7/7（914.472324ms），未复现 Windows 模块类型警告；修复后 node --check 和相同七项回归 7/7（787.518313ms），零失败、取消或跳过。修改测试文件 Git Blob `d9993cb0f8ae8aaed79fde1e6d1f1ec15a65eca6`。未屏蔽 MODULE_TYPELESS_PACKAGE_JSON 警告，未打开串口。固定 Windows Node 24、完整 Gateway、正式 Vite+、中文及文档检查待复验。错误复盘全文已取得并筛查相关条目，未逐段通读。
 
 Windows 复验仍要求串口专项 26/26、Gateway 全量 347 通过/2 个既有跳过、类型、中文、Vite+ 零警告、文档及 Git 差异检查。真实虚拟串口互操作保持未验收，PR #306 保持 Draft，不合并。
+
+### 2026-12-09 · A9-14c Windows 自动化验收通过，真实串口仍待验收
+
+维护者 Windows 从 `a7d387e7` 快进至 `1d059afbcd44a909efaff6e14bdcb05421228f89`，RTU 串口专项 26/26（1211.4116ms），零失败、取消或跳过；Gateway 主组 330 通过/2 个既有 Windows 跳过（8653.353ms）、扩展组 17/17（3496.722ms），累计 347 通过/2 跳过/0 失败或取消。Registry 18/18（包含在主组），Gateway TypeScript、中文 683 文件、Vite+ 838 个格式文件/648 个受检文件零警告、Lint 及类型错误、115 份 Markdown 和 Git 差异检查全部通过。`vp check --fix` 后两份文件格式变化已由维护者提交并推送 `9f70dcc638e2137fbc455e979b3e3e6909311e75`（Git Tree `63d848b2e08abd51e1979dea7bd8b7dac7c9d927`）；远端审阅确认仅测试路径 join 调用换行及 REQUIREMENTS 表格对齐，未改变业务、配置或断言。冻结安装与 Core 构建沿用上次成功证据，Core 构建在本次全量 Gateway 中亦重新执行。
+
+E-253 与 E-255 自动化验收阻塞关闭：此前两个超时用例在独立组分别 79.6284ms、73.1845ms，在全量组分别 136.7859ms、120.5584ms，均通过；非法端点精确诊断独立 228.5299ms、全量 217.9725ms，均通过。未增加超时或屏蔽 Node 警告；原超时唯一根因仍未证实。E-254 真实虚拟串口互操作仍未取得通过证据，不将原生加载、Mock 驱动或 Host 夹具冒称真实设备验收。无已确认的独立虚拟串口对及端点配置；先由维护者确认实际虚拟串口配对和资源空闲，禁止自动选择或打开现场 COM。PR #306 保持 Draft、Assignee adui-dev；不连接现场 PLC/DCS/RS-485、不开放写入、生产可信上行或部署。
+
+本次后续只更新文档，不重复已通过的自动化代码测试。真实互操作前在 Windows 只读检查端口清单，由维护者在虚拟串口软件确认同一对端点及无其他进程占用；明确确认后，仅对这一对虚拟端点设置三个实验环境变量并执行一次既有 `pnpm run lab:gateway:modbus-rtu:serial:interop -- --confirm-modbus-rtu-serial-interop`。要求两批（snapshot 25、delta 26）GOOD、源时间 null、两次固定只读 FC04、零重试、Host CLOSED、模拟器正常退出和进程管道回收，实际退出码 0；失败保留固定阶段诊断，不自动重试。未确认虚拟串口对不得运行。实际归档完整许可、安全及 Linux 原生加载仍待独立验收。
