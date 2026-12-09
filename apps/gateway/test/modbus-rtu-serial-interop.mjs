@@ -22,6 +22,7 @@ function createObserver(child) {
   const waiters = new Map();
   let lineBuffer = "";
   let outputBytes = 0;
+  let stderrBytes = 0;
   let failure;
 
   function fail(error) {
@@ -81,7 +82,8 @@ function createObserver(child) {
     }
   });
   child.stderr.on("data", (chunk) => {
-    if (chunk.length > 2048) {
+    stderrBytes += chunk.length;
+    if (stderrBytes > 2048) {
       fail(new Error("模拟器诊断输出超过固定上限"));
       child.kill();
     }

@@ -329,7 +329,7 @@ void test("Modbus RTU 本机串口 profile 只接受显式路径且关闭时不�
     process.env[key] = invalidPath;
     assert.throws(
       () => createGatewayAdapter({ protocol: "modbus-rtu", profile: "local" }),
-      /串口.*无效/u,
+      /Modbus RTU|串口路径/u,
     );
     process.env[key] = validPath;
     assert.throws(

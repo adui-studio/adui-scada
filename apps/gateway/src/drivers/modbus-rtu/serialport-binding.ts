@@ -62,7 +62,7 @@ export function loadNativeSerialPortBinding(): SerialPortBinding {
   if (loaded === null || typeof loaded !== "object" || !("autoDetect" in loaded)) {
     throw new Error("SerialPort 原生绑定加载失败");
   }
-  const nativeModule = loaded as { autoDetect?: unknown };
+  const nativeModule = loaded as { autoDetect?: () => unknown };
   if (typeof nativeModule.autoDetect !== "function") {
     throw new Error("SerialPort 原生绑定接口无效");
   }
