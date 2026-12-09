@@ -4662,3 +4662,11 @@ PR #307 已合入 main `5d91c8bb08646b8af5c3e7caff5674c10ef982ee`，按 RC-20261
 沿用 [ADR-0080](adr/0080-gateway-trust-postgresql-transaction.md) 11.8.7 和 PR #308；在同一双身份只读事务内核查十二表 85 物理列、四库直接 ACL、两个 Schema、表/列有效权限、marker 两列及固定控制函数授权；安装身份独立检查额外角色、默认 ACL、设置和未批准目录对象。共同标量证据规范化指纹须在事务内及两身份之间一致。原宿主门禁和生产拒绝不变；无依赖、CLI、数据库连接或资源变更。完整索引/约束语义、注释、marker 完整定义、共享角色依赖、原生严格校验及真实操作待完成。
 
 协作 Linux Node.js 22.16.0 实际联合宿主与事务目录专项 27/27（11+16，390.932275ms），零失败/取消/跳过；三份 MJS 语法通过，三份实际源码 Blob 与远端一致。首次 SELECT 换行断言及局部类型收窄问题已修正，见 E-256；局部 checkJs 仍因原宿主模块缺失 Docker Runner 导入无法完成。正式 Windows Vite+、全仓中文、配置及文档检查未执行，SQL 为连接替身测试而非真实 PostgreSQL。当前边界脚本已有 test:gateway:trust:boundary/ready 接线，无需新建脚本或重复离线迁移包。集中验收可使用 `pnpm run test:gateway:trust:host && pnpm run test:gateway:trust:boundary && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`；本轮不要求单独立即验收。保持 Draft 与 c3b2 未完成状态。
+
+## 2026-12-09 · A9-07c3b2 基准定义与注释逐项核查候选
+
+本轮将固定十二表契约和 119 条初始注释源分别绑定 SHA-256，在既有两身份只读事务内前后复核。新增 85 列物理类型、typmod、空值及固定数据库默认值核查（77 个非空列，11 个数据库默认值；运行时生成规则不当作数据库默认值）、12 个主键、36 个 CHECK、13 个外键、32 个物理索引（含主键索引）及 119 条注释的逐项候选检查。包含 PostgreSQL 19 的 NOT NULL 目录约束、约束生效状态、索引列序和排序规则；目录查询拒绝缺失、重复、额外或语义变化。固定有限默认值与原生表达式表示仍须真实 PG19 核验；不把替身结果当作实际数据库证据。
+
+本轮实际取得固定基准源，在协作 V8 中执行候选纯解析函数，得到 61 项 PK/CHECK/FK、32 索引、119 注释、85 列；非空 77、数据库默认值 11（bigint-zero 2、now 8、active 1），并验证改坏模型名、默认值会拒绝。协作 Linux Node.js 22.16.0 对与候选片段 FNV-1a 校验一致的列解析、精确行比较及规范排序函数，执行两份片段语法检查及四项独立 node:test，4/4（126.49262ms），覆盖正常映射、非法默认值、缺失/重复、字段漂移及有序数组；使用独立合成输入，不是完整仓库回归。四份候选在移除 ESM 导入导出并替换 import.meta.url 后通过 V8 语法解析，不冒称完整 MJS 的 Node 检查。原两套专项预计 31 项（宿主 11、事务 20）；完整 Node 专项、Windows Vite+、全仓中文/配置/文档检查和实际 PostgreSQL 查询均未执行。协作环境无法解析 GitHub 域名，未完整克隆仓库；错误复盘重新获取全文并按相关条目核对，未逐段重新通读。
+
+继续在 PR #308 集中开发，不新增依赖、不改变正式 Provider、迁移包、生产准入或路线。marker 完整定义、角色共享依赖、系统 ACL、独立基准准备、真实连接、原生严格核验和空数据证据仍待完成；baselineCatalogVerified、baselineAclVerified、databaseAdmissionPassed、planAdmitted、databaseWriteAdmitted、productionAdmitted 均为 false。未执行数据库连接、DDL/DML、创建资源、授权或现场操作；不要求维护者本轮单独验收，不合并。

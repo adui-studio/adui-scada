@@ -290,3 +290,11 @@ c3b2 成功最多证明本次独立基准只读目录和权限审核通过；仍
 本轮 Linux Node.js 22.16.0 实际运行三份修改/新增 MJS 的 node --check 通过，宿主 11/11、事务和目录 16/16，共 27/27，零失败/取消/跳过（390.932275ms）。新增四项含 17 个目录/ACL 负例、11 个安装身份守卫负例、行序及双身份漂移和 CASE/ACL SQL 结构检查。实测目录 Blob `f8b70f7dbb8d901ad25533501b7c12b8fbb0735a`、事务 `d38410752cd58d356aff9b21230cbd9535cea66d`、测试 `f3549c08c1fc107cdeba50dbd339ab2a66257ab5` 与远端候选一致。首轮 SELECT 后换行导致旧测试断言失败，修正断言并复跑；局部 checkJs 对 owner 字段收窄后仅报未恢复的 Docker Runner 动态导入缺失，未通过正式类型检查，见 E-256。PostgreSQL 权限函数与默认 ACL 参考 [官方文档](https://www.postgresql.org/docs/18/functions-info.html)，实际固定 PG19 SQL 未运行。错误复盘已重新获取全文并按本次 ACL、事务与类型相关条目核对；本轮未重新逐段通读，承接上轮同一 PR 的连续工作。
 
 子报告增加 physicalInventoryChecked、selectedAclChecked、ownerCatalogGuardChecked 与 catalogFingerprint，完整 baselineCatalogVerified、baselineAclVerified、databaseAdmissionPassed、planAdmitted、databaseWriteAdmitted、productionAdmitted 仍 false。未连接数据库、创建资源、执行 DDL/DML 或改变权限。Windows Vite+、全仓中文、共享配置、文档与真实 Docker/数据库验收待完成，不关闭 c3b2。
+
+#### 11.8.8 十二表基准定义及注释核查候选
+
+本轮将固定十二表契约和 119 条初始注释源分别绑定 SHA-256，在既有两身份只读事务内前后复核。新增 85 列物理类型、typmod、空值及固定数据库默认值核查（77 个非空列，11 个数据库默认值；运行时生成规则不当作数据库默认值）、12 个主键、36 个 CHECK、13 个外键、32 个物理索引（含主键索引）及 119 条注释的逐项候选检查。包含 PostgreSQL 19 的 NOT NULL 目录约束、约束生效状态、索引列序和排序规则；目录查询拒绝缺失、重复、额外或语义变化。固定有限默认值与原生表达式表示仍须真实 PG19 核验；不把替身结果当作实际数据库证据。
+
+本轮实际取得固定基准源，在协作 V8 中执行候选纯解析函数，得到 61 项 PK/CHECK/FK、32 索引、119 注释、85 列；非空 77、数据库默认值 11（bigint-zero 2、now 8、active 1），并验证改坏模型名、默认值会拒绝。协作 Linux Node.js 22.16.0 对与候选片段 FNV-1a 校验一致的列解析、精确行比较及规范排序函数，执行两份片段语法检查及四项独立 node:test，4/4（126.49262ms），覆盖正常映射、非法默认值、缺失/重复、字段漂移及有序数组；使用独立合成输入，不是完整仓库回归。四份候选在移除 ESM 导入导出并替换 import.meta.url 后通过 V8 语法解析，不冒称完整 MJS 的 Node 检查。原两套专项预计 31 项（宿主 11、事务 20）；完整 Node 专项、Windows Vite+、全仓中文/配置/文档检查和实际 PostgreSQL 查询均未执行。协作环境无法解析 GitHub 域名，未完整克隆仓库；错误复盘重新获取全文并按相关条目核对，未逐段重新通读。
+
+继续在 PR #308 集中开发，不新增依赖、不改变正式 Provider、迁移包、生产准入或路线。marker 完整定义、角色共享依赖、系统 ACL、独立基准准备、真实连接、原生严格核验和空数据证据仍待完成；baselineCatalogVerified、baselineAclVerified、databaseAdmissionPassed、planAdmitted、databaseWriteAdmitted、productionAdmitted 均为 false。未执行数据库连接、DDL/DML、创建资源、授权或现场操作；不要求维护者本轮单独验收，不合并。

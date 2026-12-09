@@ -192,6 +192,8 @@ export async function verifyGatewayTrustDbReadBoundaries(open, systemIdentifier)
     ownerBoundaryVerified: true, inspectorBoundaryVerified: true,
     inspectorDatabasePrivilegesVerified: true, transactionsRolledBack: true, connectionsClosed: true,
     physicalInventoryChecked: true, selectedAclChecked: true, ownerCatalogGuardChecked: true,
+    baselineConstraintsIndexesCommentsChecked: true,
+    baselinePhysicalColumnDefinitionsChecked: true,
     catalogFingerprint: ownerFingerprint,
     baselineCatalogVerified: false, baselineAclVerified: false,
     databaseAdmissionPassed: false, planAdmitted: false, databaseWriteAdmitted: false,

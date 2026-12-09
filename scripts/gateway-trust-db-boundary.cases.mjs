@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { gatewayTrustDbTarget as target } from "./gateway-trust-db-host.mjs";
 import { verifyGatewayTrustDbReadBoundaries } from "./gateway-trust-db-boundary.mjs";
+import { loadGatewayTrustBaselineQueries } from "./gateway-trust-db-baseline.mjs";
 
 const cluster = "7654321098765432101";
 const storageHash = "9ab29293ba3d8ce61b05d057a1bfe85acd0b730793971d16dfaa199d4a514436";
@@ -58,6 +59,8 @@ function catalogRows(sql, role) {
     assert.equal(role, target.owner);
     return [{ fixedRolesWithPasswords: true, noDefaultAcl: true, noRoleSettings: true, noUserRoutines: true, noUserTriggers: true, noPolicies: true, noEventTriggers: true, noForeignObjects: true, noReplicationObjects: true, fixedExtension: true, noDroppedColumns: true }];
   }
+  const baseline = loadGatewayTrustBaselineQueries().find((query) => query.sql === sql);
+  if (baseline) return baseline.expected;
   throw new Error("未批准的 SQL");
 }
 
@@ -124,7 +127,10 @@ void test("两种独立连接端口分别执行固定只读事务并确认回滚
     assert.equal(sql.at(-1), "ROLLBACK");
     assert.equal(sql.filter((value) => value.startsWith("SELECT current_database()")).length, 2);
     assert.equal(sql.filter((value) => value.startsWith("SELECT space::text")).length, 2);
-    assert.equal(sql.length, 24);
+    assert.equal(sql.length, 32);
+    for (const query of loadGatewayTrustBaselineQueries()) {
+      assert.equal(sql.filter((value) => value === query.sql).length, 2);
+    }
     assert.ok(sql.slice(7, -1).every((value) => /^SELECT\s/u.test(value)));
   }
   assert.equal(report.transactionsRolledBack, true);
@@ -133,6 +139,8 @@ void test("两种独立连接端口分别执行固定只读事务并确认回滚
   assert.equal(report.physicalInventoryChecked, true);
   assert.equal(report.selectedAclChecked, true);
   assert.equal(report.ownerCatalogGuardChecked, true);
+  assert.equal(report.baselineConstraintsIndexesCommentsChecked, true);
+  assert.equal(report.baselinePhysicalColumnDefinitionsChecked, true);
   assert.match(report.catalogFingerprint, /^[0-9a-f]{64}$/u);
   for (const key of ["baselineCatalogVerified", "baselineAclVerified", "databaseAdmissionPassed", "planAdmitted", "databaseWriteAdmitted", "productionAdmitted"]) {
     assert.equal(report[key], false);
@@ -383,5 +391,104 @@ void test("目录规范指纹与行顺序无关但拒绝事务内或跨身份目
     };
     await assert.rejects(run(h), { message: mode === "same" ? "可信采集同一事务前后目录发生漂移" : "可信采集两种身份目录证据不一致" });
     assert.deepEqual(h.closed, h.roles);
+  }
+});
+
+void test("固定基准源逐项提取主键、CHECK、外键、物理索引与中文注释", () => {
+  const [constraints, indexes, comments, columns] = loadGatewayTrustBaselineQueries().map((query) => query.expected);
+  assert.equal(constraints.length, 61);
+  assert.equal(indexes.length, 32);
+  assert.equal(comments.length, 119);
+  assert.equal(columns.length, 85);
+  assert.deepEqual(columns.find((row) => row.table === "scada_projects" && row.name === "tenant_id"), {
+    table: "scada_projects", name: "tenant_id", physicalType: "varchar", typeModifier: 132,
+    notNull: true, defaultKind: "none", valid: true,
+  });
+  assert.deepEqual(columns.find((row) => row.table === "scada_project_release_state" && row.name === "released_revision"), {
+    table: "scada_project_release_state", name: "released_revision", physicalType: "int8", typeModifier: -1,
+    notNull: false, defaultKind: "none", valid: true,
+  });
+  assert.equal(columns.find((row) => row.table === "scada_projects" && row.name === "head_revision")?.defaultKind, "bigint-zero");
+  assert.equal(columns.find((row) => row.table === "scada_projects" && row.name === "created_at")?.defaultKind, "now");
+  assert.equal(columns.find((row) => row.table === "scada_identities" && row.name === "status")?.defaultKind, "active");
+  assert.equal(columns.find((row) => row.table === "scada_project_audit" && row.name === "event_id")?.defaultKind, "none");
+  assert.ok(constraints.some((row) => row.name === "scada_projects_pkey" && row.kind === "p" && JSON.stringify(row.columns) === '["tenant_id","project_id"]'));
+  assert.ok(constraints.some((row) => row.name === "scada_projects_head_revision_check" && row.expression === "((head_revision >= 0) AND (head_revision <= '9007199254740991'::bigint))"));
+  assert.ok(constraints.some((row) => row.name === "scada_project_grants_tenant_id_project_id_fkey" && row.targetTable === "scada_projects" && row.updateAction === "c" && row.deleteAction === "r"));
+  assert.ok(indexes.some((row) => row.name === "scada_project_release_event_generation_key" && row.unique === true && row.primary === false && JSON.stringify(row.columns) === '["tenant_id","project_id","generation"]'));
+  assert.ok(comments.some((row) => row.name === "scada_auth_sessions" && row.column === "csrf_token_hash" && row.description === "Cookie 会话的 CSRF 令牌 SHA-256 摘要；原有 Bearer 会话保持空值。"));
+});
+
+void test("约束、索引、注释及物理列定义的缺失、重复、额外或语义漂移均拒绝并确认资源关闭", async () => {
+  const [constraints, indexes, comments, columns] = loadGatewayTrustBaselineQueries();
+  const changes = [
+    { query: constraints, change: (rows) => { rows[0].columns.reverse(); } },
+    { query: constraints, change: (rows) => { rows.find((row) => row.kind === "c").expression = "(true)"; } },
+    { query: constraints, change: (rows) => { rows.find((row) => row.kind === "f").targetColumns.reverse(); } },
+    { query: constraints, change: (rows) => { rows.find((row) => row.kind === "f").deleteAction = "c"; } },
+    { query: constraints, change: (rows) => { rows[0].valid = false; } },
+    { query: indexes, change: (rows) => { rows[0].columns.reverse(); } },
+    { query: indexes, change: (rows) => { rows[0].unique = false; } },
+    { query: indexes, change: (rows) => { rows[0].valid = false; } },
+    { query: comments, change: (rows) => { rows[0].description += " "; } },
+    { query: comments, change: (rows) => { rows[0].column = "unknown"; } },
+    { query: columns, change: (rows) => { rows[0].physicalType = "text"; } },
+    { query: columns, change: (rows) => { rows[0].typeModifier = -1; } },
+    { query: columns, change: (rows) => { rows[0].notNull = false; } },
+    { query: columns, change: (rows) => { rows[0].defaultKind = "unexpected"; } },
+    { query: columns, change: (rows) => { rows[0].valid = false; } },
+    ...[constraints, indexes, comments, columns].flatMap((query) => [
+      { query, change: (rows) => { rows.pop(); } },
+      { query, change: (rows) => { rows[0] = rows[1]; } },
+      { query, change: (rows) => { rows.push({ ...rows[0], name: "unknown" }); } },
+      { query, change: (rows) => { rows[0].unexpected = "模拟敏感字段"; } },
+    ]),
+  ];
+  for (const { query, change } of changes) {
+    const f = fixture();
+    f.state.modify = (role, sql, result) => {
+      if (role === target.owner && sql === query.sql) change(result.rows);
+      return result;
+    };
+    await assert.rejects(run(f), { message: "可信采集目录不一致：" + query.stage });
+    assert.deepEqual(f.roles, [target.owner]);
+    assert.deepEqual(f.closed, f.roles);
+    assert.equal(f.calls.at(-1).sql, "ROLLBACK");
+  }
+});
+
+void test("固定语义目录两种身份及事务后置均复核，允许行重排但拒绝定义变化", async () => {
+  const good = await run(fixture());
+  const g = fixture();
+  const queries = loadGatewayTrustBaselineQueries();
+  g.state.modify = (_role, sql, result) => {
+    if (queries.some((query) => query.sql === sql)) result.rows.reverse();
+    return result;
+  };
+  assert.equal((await run(g)).catalogFingerprint, good.catalogFingerprint);
+  for (const query of queries) {
+    for (const mode of ["same", "cross"]) {
+      const f = fixture();
+      let reads = 0;
+      f.state.modify = (role, sql, result) => {
+        if (sql === query.sql && (mode === "same" ? role === target.owner && ++reads === 2 : role === target.inspector)) {
+          result.rows[0].name = "unknown";
+        }
+        return result;
+      };
+      await assert.rejects(run(f), { message: "可信采集目录不一致：" + query.stage });
+      assert.deepEqual(f.closed, f.roles);
+      assert.equal(f.calls.at(-1).sql, "ROLLBACK");
+    }
+  }
+});
+
+void test("物理列与索引查询保留 PostgreSQL 19 的非空约束、生成规则及排序规则检查", () => {
+  const [, indexes, , columns] = loadGatewayTrustBaselineQueries();
+  for (const fragment of ["nn.convalidated", "nn.conenforced", "nn.conkey = ARRAY[a.attnum]", "a.attgenerated = ''", "a.attidentity = ''", "a.attcollation = t.typcollation", "pg_catalog.pg_get_expr", "pg_catalog.pg_inherits"]) {
+    assert.ok(columns.sql.includes(fragment));
+  }
+  for (const fragment of ["i.indisvalid", "i.indcheckxmin", "i.indnullsnotdistinct", "i.indcollation", "col.oid IS DISTINCT FROM a.attcollation", "i.indexprs IS NULL", "i.indpred IS NULL"]) {
+    assert.ok(indexes.sql.includes(fragment));
   }
 });

@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { gatewayTrustDbTarget as target } from "./gateway-trust-db-host.mjs";
+import { loadGatewayTrustBaselineQueries } from "./gateway-trust-db-baseline.mjs";
 
 // 固定物理清单与十二表原生契约、既有 B4 物理列清单一致；不从数据库自报名称生成预期权限。
 const businessColumns = Object.freeze({
@@ -104,8 +105,13 @@ function columnRows(rows) {
   exactRows(rows, [...expected, ...markerRows], "可信采集十二表物理列或有效列权限不一致");
 }
 
+/** @param {string} a 左侧文本。 @param {string} b 右侧文本。 */
+function compareText(a, b) {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
 function canonicalRows(rows) {
-  return rows.map((row) => JSON.stringify(Object.fromEntries(Object.keys(row).sort().map((key) => [key, row[key]])))).sort();
+  return rows.map((row) => JSON.stringify(Object.fromEntries(Object.keys(row).sort(compareText).map((key) => [key, row[key]])))).sort(compareText);
 }
 
 /** @param {(sql: string, stage: string) => Promise<Record<string, unknown>[]>} read 当前已验证只读事务中的固定查询端口。 */
@@ -129,7 +135,18 @@ export async function readGatewayTrustDbCatalog(read, role) {
   exactRows(relations, [...Object.keys(businessColumns).map((name) => ({ schema: "public", name })), { schema: "prisma_contract", name: "marker" }].map((item) => ({ ...item, kind: "r", owner: target.owner, rls: false, forceRls: false, access: false, aclMatched: true })), "可信采集业务关系目录或表权限不一致");
   columnRows(columns);
   exactRows(routines, [{ owner: target.owner, securityDefiner: false, execute: true, grantable: false, aclMatched: true }], "可信采集集群身份函数权限不一致");
-  // 复制并规范化全部已核验标量证据，避免驱动复用行对象影响后置比较。
+  let baselineQueries;
+  try {
+    baselineQueries = loadGatewayTrustBaselineQueries();
+  } catch {
+    throw new GatewayTrustCatalogError("可信采集固定基准源读取或内容核验失败");
+  }
+  for (const { sql, stage, expected } of baselineQueries) {
+    const result = await read(sql, stage);
+    exactRows(result, expected, "可信采集目录不一致：" + stage);
+    rows.push(structuredClone(result));
+  }
+  // 复制并规范化全部已核验目录证据，保留有序列及精确注释，避免驱动复用行对象影响后置比较。
   const fingerprint = createHash("sha256").update(JSON.stringify(rows.map(canonicalRows))).digest("hex");
   if (role === target.owner) {
     exactRows(await read(ownerSecuritySql, "安装身份目录防漂移"), [{
