@@ -464,3 +464,9 @@ A9-17 参考欧姆龙 [W342 通信命令参考手册](https://assets.omron.eu/do
 Windows 增量验收：`pnpm run build:core && pnpm run test:gateway:fins && node --test apps/gateway/test/adapter-registry.cases.mjs && pnpm run typecheck:gateway && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`。预期 FINS 12/12、Registry 17/17，共 29 项，零失败及零警告；新增专项已列入 test:gateway 和 ready，配置校验断言入口。无需手工启动模拟器、构建 Docker 或重复 MC/HTTP/Sparkplug 已通过专项。
 
 固定实验不代表 FINS/TCP、其他内存区域、实际欧姆龙设备或生产互操作；真实设备配置、现场认证、可信上行、正式发布及通用写入仍待独立评审授权。保留 Sparkplug 未完成门禁，不启动 Broker、不连接现场、不扩大生产权限。下一批按维护者已确认的协议扩展方向优先评审 Beckhoff ADS，具体参数与 SDK 尚未确定。
+
+## 2026-12-09 · 生产相关研发优先级调整
+
+维护者明确要求不执行 PR #306 的虚拟串口互操作，只推进生产相关研发。PR #306 自动化及文档验收成果保留，真实串口互操作未验收，E-254 不关闭，现有生产拒绝不放宽；其他非生产模拟器扩展、额外实验验收暂缓，开放 PR 保持原 Draft 状态。详见 [研发路线 RC-20261209-01](ROADMAP.md#rc-20261209-01--生产相关任务优先)。
+
+恢复既有 A9-07 可信采集工作线，A9-07b 57/57、c2、c3a 与 c3b1 实际离线迁移包语义审核已经关闭，下一项为 [ADR-0080](adr/0080-gateway-trust-postgresql-transaction.md) 所定 c3b2 隔离 Lab 身份、基准、目录及 ACL 只读核查；不重新生成已验收迁移包，不改阶段编号。A9-15 设备管理与 Tag 映射、A9-16 统一部署和质量监控保留。必要生产安全、数据完整性、真实事务和设备准入验收仍然执行。本次只调整研发优先级，不授权连接数据库、执行迁移、签发证书、连接现场设备、开放写入、正式发布或合并。
