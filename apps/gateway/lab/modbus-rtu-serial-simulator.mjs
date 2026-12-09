@@ -44,16 +44,10 @@ async function run() {
   if (process.env.SCADA_GATEWAY_MODBUS_RTU_LAB_ENABLED !== "true") {
     throw new Error("必须显式启用 Modbus RTU 本机实验");
   }
-  const driverPath = resolveModbusRtuSerialPortPath(
-    process.env.SCADA_GATEWAY_MODBUS_RTU_PORT,
-  );
-  const path = resolveModbusRtuSerialPortPath(
-    process.env.SCADA_GATEWAY_MODBUS_RTU_SIMULATOR_PORT,
-  );
-  const comparableDriverPath =
-    process.platform === "win32" ? driverPath.toUpperCase() : driverPath;
-  const comparableSimulatorPath =
-    process.platform === "win32" ? path.toUpperCase() : path;
+  const driverPath = resolveModbusRtuSerialPortPath(process.env.SCADA_GATEWAY_MODBUS_RTU_PORT);
+  const path = resolveModbusRtuSerialPortPath(process.env.SCADA_GATEWAY_MODBUS_RTU_SIMULATOR_PORT);
+  const comparableDriverPath = process.platform === "win32" ? driverPath.toUpperCase() : driverPath;
+  const comparableSimulatorPath = process.platform === "win32" ? path.toUpperCase() : path;
   if (comparableDriverPath === comparableSimulatorPath) {
     throw new Error("Modbus RTU 驱动与模拟器必须使用不同串口");
   }

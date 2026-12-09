@@ -168,21 +168,11 @@ void test("Windows 与 Linux 串口路径只接受固定设备命名", () => {
 void test("串口读取只接受有进展且未越界的底层字节数", async () => {
   const signal = new AbortController().signal;
   await assert.rejects(
-    () =>
-      readSerialPortBytes(
-        { read: async (buffer) => ({ buffer, bytesRead: 0 }) },
-        1,
-        signal,
-      ),
+    () => readSerialPortBytes({ read: async (buffer) => ({ buffer, bytesRead: 0 }) }, 1, signal),
     /接收字节数无效/u,
   );
   await assert.rejects(
-    () =>
-      readSerialPortBytes(
-        { read: async (buffer) => ({ buffer, bytesRead: 2 }) },
-        1,
-        signal,
-      ),
+    () => readSerialPortBytes({ read: async (buffer) => ({ buffer, bytesRead: 2 }) }, 1, signal),
     /接收字节数无效/u,
   );
   await assert.rejects(
@@ -195,7 +185,12 @@ void test("串口读取只接受有进展且未越界的底层字节数", async 
     /接收字节数无效/u,
   );
   await assert.rejects(
-    () => readSerialPortBytes({ read: async () => ({ buffer: Buffer.alloc(1), bytesRead: 1 }) }, 257, signal),
+    () =>
+      readSerialPortBytes(
+        { read: async () => ({ buffer: Buffer.alloc(1), bytesRead: 1 }) },
+        257,
+        signal,
+      ),
     /读取长度超出限制/u,
   );
 });
@@ -206,10 +201,7 @@ void test("异常响应 CRC 无效或异常功能码不生成正常采样", () =
     /串口响应 CRC 无效/u,
   );
   const wrongException = frame([1, 0x83, 2]);
-  assert.throws(
-    () => readRtuSerialResponse(wrongException),
-    /异常响应功能码无效/u,
-  );
+  assert.throws(() => readRtuSerialResponse(wrongException), /异常响应功能码无效/u);
 });
 
 void test("固定 19200 8E1 独占串口分片读取并输出 RTU Tag", async () => {
@@ -417,7 +409,10 @@ void test("未连接即关闭不会加载原生绑定且不能再次连接", asy
 });
 
 void test("真实串口驱动通过共享 Host 输出连续 snapshot 与 delta", async () => {
-  const port = new FakePort({ response: (count) => normalResponse(240 + count * 10), chunkSize: 3 });
+  const port = new FakePort({
+    response: (count) => normalResponse(240 + count * 10),
+    chunkSize: 3,
+  });
   const { driver, binding } = driverFor(port);
   const catalog = createPeripheralLabCatalog("modbus-rtu");
   const batches = [];

@@ -2855,7 +2855,6 @@ Windows 增量验收：`pnpm run build:core && pnpm run test:gateway:fins && nod
 
 固定实验不代表 FINS/TCP、其他内存区域、实际欧姆龙设备或生产互操作；真实设备配置、现场认证、可信上行、正式发布及通用写入仍待独立评审授权。保留 Sparkplug 未完成门禁，不启动 Broker、不连接现场、不扩大生产权限。下一批按维护者已确认的协议扩展方向优先评审 Beckhoff ADS，具体参数与 SDK 尚未确定。
 
-
 ## 2026-12-09 · A9-14c Modbus RTU 本机串口实现候选
 
 - [底层 SerialPort 类型与加载](../apps/gateway/src/drivers/modbus-rtu/serialport-binding.ts)：固定路径校验、19200 8E1 选项、原生绑定延迟加载及分片读取。

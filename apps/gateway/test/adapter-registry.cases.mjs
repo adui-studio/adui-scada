@@ -361,11 +361,12 @@ void test("Modbus RTU 本机串口 profile 仅允许显式启用的非生产双�
     );
 
     assert.throws(
-      () => createGatewayAdapter({
-        protocol: "modbus-rtu",
-        profile: "local",
-        host: "192.0.2.10",
-      }),
+      () =>
+        createGatewayAdapter({
+          protocol: "modbus-rtu",
+          profile: "local",
+          host: "192.0.2.10",
+        }),
       /网关适配器配置无效/u,
     );
   } finally {

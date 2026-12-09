@@ -426,7 +426,6 @@ Windows 增量验收：`pnpm run build:core && pnpm run test:gateway:fins && nod
 
 固定实验不代表 FINS/TCP、其他内存区域、实际欧姆龙设备或生产互操作；真实设备配置、现场认证、可信上行、正式发布及通用写入仍待独立评审授权。保留 Sparkplug 未完成门禁，不启动 Broker、不连接现场、不扩大生产权限。下一批按维护者已确认的协议扩展方向优先评审 Beckhoff ADS，具体参数与 SDK 尚未确定。
 
-
 ## 2026-12-09 · A9-14c Modbus RTU 固定本机串口实现候选
 
 PR #306 沿用原 A9-14c Draft 分支继续实现，Assignee 为 adui-dev。已在既有离线 RTU 编解码基础上增加底层 SerialPort 绑定、固定只读串口 Driver、\`modbus-rtu/local\` Registry profile、版本化本机模板、独立串口模拟器、离线生命周期/分片/CRC/超时回归及显式虚拟串口互操作入口。原 \`modbus-rtu/offline\` 与 SNMPv3 离线行为保留；Modbus TCP 依赖及 optional override 不改变。

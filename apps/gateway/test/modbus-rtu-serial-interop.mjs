@@ -129,14 +129,11 @@ async function run() {
   if (process.env.SCADA_GATEWAY_MODBUS_RTU_LAB_ENABLED !== "true") {
     throw new Error("必须显式启用 Modbus RTU 本机实验");
   }
-  const driverPath = resolveModbusRtuSerialPortPath(
-    process.env.SCADA_GATEWAY_MODBUS_RTU_PORT,
-  );
+  const driverPath = resolveModbusRtuSerialPortPath(process.env.SCADA_GATEWAY_MODBUS_RTU_PORT);
   const simulatorPath = resolveModbusRtuSerialPortPath(
     process.env.SCADA_GATEWAY_MODBUS_RTU_SIMULATOR_PORT,
   );
-  const comparableDriverPath =
-    process.platform === "win32" ? driverPath.toUpperCase() : driverPath;
+  const comparableDriverPath = process.platform === "win32" ? driverPath.toUpperCase() : driverPath;
   const comparableSimulatorPath =
     process.platform === "win32" ? simulatorPath.toUpperCase() : simulatorPath;
   assert.notEqual(comparableDriverPath, comparableSimulatorPath, "驱动与模拟器必须使用不同串口");
@@ -176,8 +173,7 @@ async function run() {
             maxRetries: 0,
             batchLimit: 2,
           },
-          createDriver: () =>
-            createGatewayAdapter({ protocol: "modbus-rtu", profile: "local" }),
+          createDriver: () => createGatewayAdapter({ protocol: "modbus-rtu", profile: "local" }),
           emit: async (batch) => batches.push(batch),
         },
       ],
@@ -204,9 +200,7 @@ async function run() {
     assert.ok(exited, "模拟器进程必须在固定期限内退出");
     assert.equal(exited.code, 0);
     assert.equal(exited.signal, null);
-    process.stdout.write(
-      "Modbus RTU 本机串口互操作通过：2 批、2 个只读 FC04 响应、资源关闭确认\n",
-    );
+    process.stdout.write("Modbus RTU 本机串口互操作通过：2 批、2 个只读 FC04 响应、资源关闭确认\n");
   } finally {
     host?.stop();
     if (simulator.exitCode === null && simulator.signalCode === null) {

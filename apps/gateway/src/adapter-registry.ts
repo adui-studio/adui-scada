@@ -53,14 +53,11 @@ function resolveModbusRtuSerialLabPortPath(): string {
   if (process.env.SCADA_GATEWAY_MODBUS_RTU_LAB_ENABLED !== "true") {
     throw new Error("Modbus RTU 本机串口实验未显式启用");
   }
-  const driverPath = resolveModbusRtuSerialPortPath(
-    process.env.SCADA_GATEWAY_MODBUS_RTU_PORT,
-  );
+  const driverPath = resolveModbusRtuSerialPortPath(process.env.SCADA_GATEWAY_MODBUS_RTU_PORT);
   const simulatorPath = resolveModbusRtuSerialPortPath(
     process.env.SCADA_GATEWAY_MODBUS_RTU_SIMULATOR_PORT,
   );
-  const comparableDriverPath =
-    process.platform === "win32" ? driverPath.toUpperCase() : driverPath;
+  const comparableDriverPath = process.platform === "win32" ? driverPath.toUpperCase() : driverPath;
   const comparableSimulatorPath =
     process.platform === "win32" ? simulatorPath.toUpperCase() : simulatorPath;
   if (comparableDriverPath === comparableSimulatorPath) {

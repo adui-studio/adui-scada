@@ -114,8 +114,7 @@ if (existsSync(resolve(root, ".env"))) {
       if (value === "") continue;
       const validPath =
         process.platform === "win32"
-          ? /^COM([1-9][0-9]{0,2})$/iu.test(value) &&
-            Number(value.slice(3)) <= 256
+          ? /^COM([1-9][0-9]{0,2})$/iu.test(value) && Number(value.slice(3)) <= 256
           : process.platform === "linux" &&
             /^\/dev\/tty(?:USB|ACM|S)(?:0|[1-9][0-9]{0,2})$/u.test(value);
       assert.ok(validPath, `${key}：必须是当前平台支持的明确串口路径`);

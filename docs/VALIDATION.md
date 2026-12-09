@@ -7383,10 +7383,10 @@ Windows 增量验收：`pnpm run build:core && pnpm run test:gateway:fins && nod
 
 固定实验不代表 FINS/TCP、其他内存区域、实际欧姆龙设备或生产互操作；真实设备配置、现场认证、可信上行、正式发布及通用写入仍待独立评审授权。保留 Sparkplug 未完成门禁，不启动 Broker、不连接现场、不扩大生产权限。下一批按维护者已确认的协议扩展方向优先评审 Beckhoff ADS，具体参数与 SDK 尚未确定。
 
-
 ## 2026-12-09 · A9-14c Modbus RTU 串口实现候选（PR #306，待 Windows 复验）
 
 当前分支增加：
+
 - 固定底层绑定类型与加载：[serialport-binding.ts](../apps/gateway/src/drivers/modbus-rtu/serialport-binding.ts)。
 - 只读 FC04 驱动：[modbus-rtu-serial-driver.ts](../apps/gateway/src/drivers/modbus-rtu/modbus-rtu-serial-driver.ts)；复用既有 RTU 帧与 CRC，不复制解析器。
 - Registry \`modbus-rtu/local\` 与模板 \`modbus-rtu-local-v1\`，原 \`modbus-rtu/offline\` 保持。

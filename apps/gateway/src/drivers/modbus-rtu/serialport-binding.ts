@@ -36,7 +36,12 @@ export function resolveModbusRtuSerialPortPath(
   value: unknown,
   platform: NodeJS.Platform = process.platform,
 ): string {
-  if (typeof value !== "string" || value.length === 0 || value.length > 64 || value.trim() !== value) {
+  if (
+    typeof value !== "string" ||
+    value.length === 0 ||
+    value.length > 64 ||
+    value.trim() !== value
+  ) {
     throw new TypeError("Modbus RTU 串口路径配置无效");
   }
   if (platform === "win32") {

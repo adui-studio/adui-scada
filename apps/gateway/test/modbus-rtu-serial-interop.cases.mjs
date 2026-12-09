@@ -34,7 +34,6 @@ void test("串口互操作缺少唯一确认参数时拒绝启动", () => {
   assert.match(result.stderr, /必须显式确认执行/u);
 });
 
-
 void test("串口模拟器在生产环境拒绝打开任何端口", () => {
   const result = spawnSync(
     process.execPath,

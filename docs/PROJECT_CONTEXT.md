@@ -4617,7 +4617,6 @@ A9-17 参考欧姆龙 [W342 通信命令参考手册](https://assets.omron.eu/do
 
 固定实验不代表 FINS/TCP、其他内存区域、实际欧姆龙设备或生产互操作；真实设备配置、现场认证、可信上行、正式发布及通用写入仍待独立评审授权。保留 Sparkplug 未完成门禁，不启动 Broker、不连接现场、不扩大生产权限。下一批按维护者已确认的协议扩展方向优先评审 Beckhoff ADS，具体参数与 SDK 尚未确定。
 
-
 ## 2026-12-09 · A9-14c Modbus RTU 固定本机串口实现候选
 
 PR #306 保持 Draft，Assignee 为 adui-dev，未合并 main。沿用已有 Modbus RTU 离线请求/CRC/Tag 映射，新增 `@serialport/bindings-cpp@13.0.1` 底层绑定候选、固定 FC04 只读 Driver、`modbus-rtu/local` Registry profile、`modbus-rtu-local-v1` 模板、独立串口模拟器、离线生命周期测试和显式虚拟串口互操作入口。原 `modbus-rtu/offline`、SNMPv3、Modbus TCP 及其 optional override 保持不变；未修改 Core Schema、Server 或 Vue/React UI。

@@ -15,10 +15,7 @@ import type { SerialPortBinding, SerialPortHandle } from "./serialport-binding.t
 export const MODBUS_RTU_SERIAL_TAG_ID = "lab.modbus-rtu.level";
 
 /** 依据固定 FC04 响应头确定长度，不使用任意帧长或可变功能码。 */
-async function readFixedResponse(
-  port: SerialPortHandle,
-  signal: AbortSignal,
-): Promise<Buffer> {
+async function readFixedResponse(port: SerialPortHandle, signal: AbortSignal): Promise<Buffer> {
   const header = await readSerialPortBytes(port, 2, signal);
   if (header[0] !== 1) throw new Error("Modbus RTU 串口响应站号无效");
   if (header[1] === 0x84) {
