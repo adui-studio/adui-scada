@@ -27,21 +27,21 @@
 
 本次基于 Voltrus 仓库 `main` 的固定提交 `0d83c33402e689ffdc0272f3bb106de33c528db2`（提交时间 2026-12-08T00:12:02Z），核对 README、Cargo.toml、源码树、协议驱动、API 路由及 IEC 104 文档。竞品自述成熟度与源码存在情况分别记录；**本次仅静态审阅公开源码，没有构建、部署、连接设备或独立复测，不将竞品声明等同于现场兼容性证明。**
 
-| 协议 / 接入 | Voltrus v0.55.2 源码及公开状态 | ADui SCADA 当前证据（以本仓库验收为准） |
-| --- | --- | --- |
-| Modbus TCP | README 标为 Production；批量读取、重连、类型/字节序处理及命令队列写入和读回；`src/modbus/` | 固定 Local / Docker 只读实验，未达到竞品所述生产读写能力 |
-| OPC UA | 订阅读取、会话、证书信任和写入；`src/opcua.rs` | 固定实验环境只读；真实现场订阅与证书闭环未完成 |
-| Siemens S7 | PDU 分片读取、类型化写入；README 明确仅经内置模拟器测试，未验证真实 PLC；`src/s7/` | 固定本机实验范围，未验证真实 PLC |
-| EtherNet/IP | CIP 非连接消息读取/写入；README 明确未验证真实控制器；`src/ethernet_ip/` | 固定本机实验范围，未验证真实控制器 |
-| DNP3 | README 标为 Beta；Integrity / Event Poll、Unsolicited、SBO / Direct Operate、时钟同步；`src/dnp3/` | 当前已有离线协议实验，不等于真实 Master / Outstation 互操作 |
-| BACnet/IP | README 标为 Experimental；ReadPropertyMultiple / WriteProperty；未支持 COV 与分段；`src/bacnet/` | 当前已有固定本机只读实验，不等于完整 BACnet 客户端 |
-| IEC 60870-5-104 | 有实际 Master 驱动、GI、遥测/遥信、SOE、命令 API 与文档；`src/iec104/`、`src/api/iec104_devices.rs`、`docs/iec104.md`。README 的核心协议摘要未完整列出该能力；文档仍注明缺少 TLS、Web 配置页等 | 未实现 IEC 104 驱动；不得与 IEC 61850 MMS 混为一谈 |
-| MQTT | 内嵌 Broker、客户端/Topic 监控与管理 API；`src/mqtt_broker/`。这是 Broker 能力，不等于独立的通用 MQTT 设备驱动 | 已有受限 MQTT 接收实验与 Broker 风险评审；实际生产 Broker 取证仍按既有决定暂缓 |
-| SNMP | 资产发现使用 SNMPv2c；`src/asset/snmp/client.rs` 使用 `SyncSession` 查询 sysDescr / sysName / sysUpTime。未发现 SNMPv3 采集驱动 | SNMPv3 离线 USM 报文实验；A9-14d 真实网络采集待开发 |
-| Modbus RTU | 在该固定源码树及 Cargo Feature 中未发现真实串口 RTU 驱动；Modbus 依赖仅启用 TCP / TCP Server 特性 | 已有离线 RTU 报文与共享 Host 实验；A9-14c 真实串口待开发 |
-| IEC 61850 MMS | 有后续客户端设计草案 `docs/specs/iec104-driver.md`，文档明确写明尚未实现；未发现实际 MMS 驱动 | 已有离线 MMS PDU 子集；A9-14e 真实关联待开发 |
-| HTTP / REST 设备采集 | 未发现作为工业设备协议的通用 HTTP / REST 驱动 | 固定本机只读 GET 实验 |
-| MC / SLMP、Omron FINS、Beckhoff ADS、FOCAS、OPC DA | 在本次核查的 Voltrus 固定源码树中未发现对应驱动 | ADui 已有 MC / FINS 固定本机只读实验；ADS PR #303 待验收；FOCAS / OPC DA PR #304 仍为评审候选 |
+| 协议 / 接入                                        | Voltrus v0.55.2 源码及公开状态                                                                                                                                                                 | ADui SCADA 当前证据（以本仓库验收为准）                                                       |
+| -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Modbus TCP                                         | README 标为 Production；批量读取、重连、类型/字节序处理及命令队列写入和读回；`src/modbus/`                                                                                                     | 固定 Local / Docker 只读实验，未达到竞品所述生产读写能力                                      |
+| OPC UA                                             | 订阅读取、会话、证书信任和写入；`src/opcua.rs`                                                                                                                                                 | 固定实验环境只读；真实现场订阅与证书闭环未完成                                                |
+| Siemens S7                                         | PDU 分片读取、类型化写入；README 明确仅经内置模拟器测试，未验证真实 PLC；`src/s7/`                                                                                                             | 固定本机实验范围，未验证真实 PLC                                                              |
+| EtherNet/IP                                        | CIP 非连接消息读取/写入；README 明确未验证真实控制器；`src/ethernet_ip/`                                                                                                                       | 固定本机实验范围，未验证真实控制器                                                            |
+| DNP3                                               | README 标为 Beta；Integrity / Event Poll、Unsolicited、SBO / Direct Operate、时钟同步；`src/dnp3/`                                                                                             | 当前已有离线协议实验，不等于真实 Master / Outstation 互操作                                   |
+| BACnet/IP                                          | README 标为 Experimental；ReadPropertyMultiple / WriteProperty；未支持 COV 与分段；`src/bacnet/`                                                                                               | 当前已有固定本机只读实验，不等于完整 BACnet 客户端                                            |
+| IEC 60870-5-104                                    | 有实际 Master 驱动、GI、遥测/遥信、SOE、命令 API 与文档；`src/iec104/`、`src/api/iec104_devices.rs`、`docs/iec104.md`。README 的核心协议摘要未完整列出该能力；文档仍注明缺少 TLS、Web 配置页等 | 未实现 IEC 104 驱动；不得与 IEC 61850 MMS 混为一谈                                            |
+| MQTT                                               | 内嵌 Broker、客户端/Topic 监控与管理 API；`src/mqtt_broker/`。这是 Broker 能力，不等于独立的通用 MQTT 设备驱动                                                                                 | 已有受限 MQTT 接收实验与 Broker 风险评审；实际生产 Broker 取证仍按既有决定暂缓                |
+| SNMP                                               | 资产发现使用 SNMPv2c；`src/asset/snmp/client.rs` 使用 `SyncSession` 查询 sysDescr / sysName / sysUpTime。未发现 SNMPv3 采集驱动                                                                | SNMPv3 离线 USM 报文实验；A9-14d 真实网络采集待开发                                           |
+| Modbus RTU                                         | 在该固定源码树及 Cargo Feature 中未发现真实串口 RTU 驱动；Modbus 依赖仅启用 TCP / TCP Server 特性                                                                                              | 已有离线 RTU 报文与共享 Host 实验；A9-14c 真实串口待开发                                      |
+| IEC 61850 MMS                                      | 有后续客户端设计草案 `docs/specs/iec104-driver.md`，文档明确写明尚未实现；未发现实际 MMS 驱动                                                                                                  | 已有离线 MMS PDU 子集；A9-14e 真实关联待开发                                                  |
+| HTTP / REST 设备采集                               | 未发现作为工业设备协议的通用 HTTP / REST 驱动                                                                                                                                                  | 固定本机只读 GET 实验                                                                         |
+| MC / SLMP、Omron FINS、Beckhoff ADS、FOCAS、OPC DA | 在本次核查的 Voltrus 固定源码树中未发现对应驱动                                                                                                                                                | ADui 已有 MC / FINS 固定本机只读实验；ADS PR #303 待验收；FOCAS / OPC DA PR #304 仍为评审候选 |
 
 ### 竞品架构与产品能力观察
 
