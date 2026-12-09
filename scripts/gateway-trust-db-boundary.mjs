@@ -97,7 +97,7 @@ function verifyIdentity(rows, role, systemIdentifier) {
     rows.length === 1 && typeof row?.backendPid === "number" &&
       Number.isSafeInteger(row.backendPid) && row.backendPid > 0 &&
       typeof row.noMemberships === "boolean" && flags.every((flag) => typeof flag === "boolean") &&
-      (role === target.owner || flags.every((flag) => flag === false)) &&
+      flags.every((flag) => flag === (role === target.owner)) &&
       isDeepStrictEqual(row, expected),
     "可信采集数据库身份、角色或只读事务边界不一致",
   );
@@ -125,13 +125,14 @@ function verifyInspectorDatabases(rows) {
 /** @param {ReadConnection} connection 当前独立连接。 */
 async function readBoundary(connection, role, systemIdentifier) {
   const identity = verifyIdentity(await query(connection, identitySql, "SELECT", "身份与事务边界"), role, systemIdentifier);
-  verifyMarker(await query(connection, markerSql, "SELECT", "十二表基准标记"));
   if (role === target.inspector) {
     verifyInspectorDatabases(await query(connection, databasesSql, "SELECT", "检查身份数据库权限"));
   }
   const catalogFingerprint = await readGatewayTrustDbCatalog(
     (sql, stage) => query(connection, sql, "SELECT", stage), role,
   );
+  // 先确认 marker 是固定原生表且列为内置类型，再读取两列数据。
+  verifyMarker(await query(connection, markerSql, "SELECT", "十二表基准标记"));
   return { identity, catalogFingerprint };
 }
 
@@ -194,6 +195,8 @@ export async function verifyGatewayTrustDbReadBoundaries(open, systemIdentifier)
     physicalInventoryChecked: true, selectedAclChecked: true, ownerCatalogGuardChecked: true,
     baselineConstraintsIndexesCommentsChecked: true,
     baselinePhysicalColumnDefinitionsChecked: true,
+    markerDefinitionChecked: true, inspectorSharedDependenciesChecked: true,
+    clusterMembershipsChecked: true, selectedSystemAclChecked: true,
     catalogFingerprint: ownerFingerprint,
     baselineCatalogVerified: false, baselineAclVerified: false,
     databaseAdmissionPassed: false, planAdmitted: false, databaseWriteAdmitted: false,

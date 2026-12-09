@@ -50,14 +50,24 @@ function catalogRows(sql, role) {
     return [...Object.keys(baselineColumns).map((name) => ({ schema: "public", name })), { schema: "prisma_contract", name: "marker" }].map((item) => ({ ...item, kind: "r", owner: target.owner, rls: false, forceRls: false, access: false, ...flags }));
   }
   if (sql.startsWith('SELECT n.nspname::text AS schema, c.relname::text AS "table"')) {
-    return [...Object.entries(baselineColumns).flatMap(([table, names]) => names.split(" ").map((name) => ({ schema: "public", table, name, select: false, extraPrivilege: false, ...flags }))), ...["space", "core_hash", "fixture_other"].map((name) => ({ schema: "prisma_contract", table: "marker", name, select: name !== "fixture_other", extraPrivilege: false, ...flags }))];
+    return [...Object.entries(baselineColumns).flatMap(([table, names]) => names.split(" ").map((name) => ({ schema: "public", table, name, select: false, extraPrivilege: false, ...flags }))), ...["space", "core_hash", "profile_hash", "contract_json", "canonical_version", "updated_at", "app_tag", "meta", "invariants"].map((name) => ({ schema: "prisma_contract", table: "marker", name, select: ["space", "core_hash"].includes(name), extraPrivilege: false, ...flags }))];
   }
   if (sql.startsWith("SELECT r.rolname::text AS owner, p.prosecdef")) {
     return [{ owner: target.owner, securityDefiner: false, execute: true, grantable: false, ...flags }];
   }
+  if (sql.startsWith("SELECT d.deptype::text AS kind")) {
+    return ["database", "public-schema", "marker-schema", "marker-space", "marker-hash", "cluster-function"].map((object) => ({ kind: "a", object }));
+  }
+  if (sql.startsWith("SELECT r.rolname::text AS role, m.rolname")) {
+    return ["pg_read_all_settings", "pg_read_all_stats", "pg_stat_scan_tables"].map((role) => ({ role, member: "pg_monitor", grantor: target.owner, admin: false, inherit: true, setRole: true }));
+  }
+  if (sql.includes('AS "systemAclMatched"')) {
+    assert.equal(role, target.owner);
+    return [{ systemAclMatched: true }];
+  }
   if (sql.includes('AS "fixedRolesWithPasswords"')) {
     assert.equal(role, target.owner);
-    return [{ fixedRolesWithPasswords: true, noDefaultAcl: true, noRoleSettings: true, noUserRoutines: true, noUserTriggers: true, noPolicies: true, noEventTriggers: true, noForeignObjects: true, noReplicationObjects: true, fixedExtension: true, noDroppedColumns: true }];
+    return [{ fixedRolesWithPasswords: true, bootstrapOwner: true, noDefaultAcl: true, noRoleSettings: true, noUserRoutines: true, noUserTriggers: true, noPolicies: true, noEventTriggers: true, noForeignObjects: true, noReplicationObjects: true, fixedExtension: true, noDroppedColumns: true }];
   }
   const baseline = loadGatewayTrustBaselineQueries().find((query) => query.sql === sql);
   if (baseline) return baseline.expected;
@@ -127,7 +137,7 @@ void test("两种独立连接端口分别执行固定只读事务并确认回滚
     assert.equal(sql.at(-1), "ROLLBACK");
     assert.equal(sql.filter((value) => value.startsWith("SELECT current_database()")).length, 2);
     assert.equal(sql.filter((value) => value.startsWith("SELECT space::text")).length, 2);
-    assert.equal(sql.length, 32);
+    assert.equal(sql.length, role === target.owner ? 44 : 42);
     for (const query of loadGatewayTrustBaselineQueries()) {
       assert.equal(sql.filter((value) => value === query.sql).length, 2);
     }
@@ -141,6 +151,10 @@ void test("两种独立连接端口分别执行固定只读事务并确认回滚
   assert.equal(report.ownerCatalogGuardChecked, true);
   assert.equal(report.baselineConstraintsIndexesCommentsChecked, true);
   assert.equal(report.baselinePhysicalColumnDefinitionsChecked, true);
+  assert.equal(report.markerDefinitionChecked, true);
+  assert.equal(report.inspectorSharedDependenciesChecked, true);
+  assert.equal(report.clusterMembershipsChecked, true);
+  assert.equal(report.selectedSystemAclChecked, true);
   assert.match(report.catalogFingerprint, /^[0-9a-f]{64}$/u);
   for (const key of ["baselineCatalogVerified", "baselineAclVerified", "databaseAdmissionPassed", "planAdmitted", "databaseWriteAdmitted", "productionAdmitted"]) {
     assert.equal(report[key], false);
@@ -320,7 +334,9 @@ void test("直接 ACL 展开保留显式空数组并用对象种类保护权限�
   }
   assert.ok(sql.some((value) => value.includes("CASE WHEN c.relkind = 'r' THEN pg_catalog.has_table_privilege(current_user")));
   assert.ok(sql.some((value) => value.includes("CASE WHEN c.relkind = 'r' THEN pg_catalog.has_column_privilege(current_user")));
-  assert.ok(sql.every((value) => !value.includes("pg_authid") && !value.includes("pg_subscription")));
+  // 允许共享依赖查询引用 pg_authid 的目录身份，但禁止检查角色读取敏感目录。
+  assert.ok(sql.every((value) => !/\b(?:FROM|JOIN)\s+pg_catalog\.(?:pg_authid|pg_subscription)\b/iu.test(value)));
+  assert.ok(sql.some((value) => value.includes("d.refclassid = 'pg_catalog.pg_authid'::regclass")));
 });
 
 void test("直接 ACL、用户 Schema、关系与物理列出现任何未批准变化均拒绝", async () => {
@@ -356,7 +372,7 @@ void test("直接 ACL、用户 Schema、关系与物理列出现任何未批准�
 });
 
 void test("安装身份发现额外角色、默认 ACL、角色设置或未批准目录对象时不进入检查身份", async () => {
-  const fields = ["fixedRolesWithPasswords", "noDefaultAcl", "noRoleSettings", "noUserRoutines", "noUserTriggers", "noPolicies", "noEventTriggers", "noForeignObjects", "noReplicationObjects", "fixedExtension", "noDroppedColumns"];
+  const fields = ["fixedRolesWithPasswords", "bootstrapOwner", "noDefaultAcl", "noRoleSettings", "noUserRoutines", "noUserTriggers", "noPolicies", "noEventTriggers", "noForeignObjects", "noReplicationObjects", "fixedExtension", "noDroppedColumns"];
   for (const field of fields) {
     const f = fixture();
     f.state.modify = (_role, sql, result) => {
@@ -382,9 +398,9 @@ void test("目录规范指纹与行顺序无关但拒绝事务内或跨身份目
     const h = fixture();
     let reads = 0;
     h.state.modify = (role, sql, result) => {
-      if (sql.startsWith('SELECT n.nspname::text AS schema, c.relname::text AS "table"')) {
+      if (sql.startsWith("SELECT n.nspname::text AS name")) {
         if (mode === "same" ? role === target.owner && ++reads === 2 : role === target.inspector) {
-          result.rows.at(-1).name = "fixture_other_changed";
+          result.rows[0].owner = target.owner;
         }
       }
       return result;
@@ -490,5 +506,89 @@ void test("物理列与索引查询保留 PostgreSQL 19 的非空约束、生成
   }
   for (const fragment of ["i.indisvalid", "i.indcheckxmin", "i.indnullsnotdistinct", "i.indcollation", "col.oid IS DISTINCT FROM a.attcollation", "i.indexprs IS NULL", "i.indpred IS NULL"]) {
     assert.ok(indexes.sql.includes(fragment));
+  }
+});
+
+void test("固定原生标记九列、主键、索引及默认值必须在读取标记数据前通过核查", async () => {
+  const markerQueries = loadGatewayTrustBaselineQueries().slice(4);
+  assert.deepEqual(markerQueries[0].expected.map((row) => row.columns), [["space"]]);
+  assert.deepEqual(markerQueries[1].expected.map((row) => [row.name, row.primary, row.unique]), [["marker_pkey", true, true]]);
+  assert.deepEqual(markerQueries[2].expected.map((row) => [row.name, row.physicalType, row.notNull, row.defaultKind]), [
+    ["space", "text", true, "app"], ["core_hash", "text", true, "none"],
+    ["profile_hash", "text", true, "none"], ["contract_json", "jsonb", false, "none"],
+    ["canonical_version", "int4", false, "none"], ["updated_at", "timestamptz", true, "now"],
+    ["app_tag", "text", false, "none"], ["meta", "jsonb", true, "empty-jsonb"],
+    ["invariants", "_text", true, "empty-text-array"],
+  ]);
+  for (const query of markerQueries) {
+    for (const change of [
+      (rows) => { rows.pop(); },
+      (rows) => { rows.push({ ...rows[0], name: "unexpected" }); },
+      (rows) => { rows[0].valid = false; },
+    ]) {
+      const f = fixture();
+      f.state.modify = (_role, sql, result) => {
+        if (sql === query.sql) change(result.rows);
+        return result;
+      };
+      await assert.rejects(run(f), { message: "可信采集目录不一致：" + query.stage });
+      assert.ok(!f.calls.some((call) => call.sql.startsWith("SELECT space::text")));
+      assert.deepEqual(f.closed, [target.owner]);
+      assert.equal(f.calls.at(-1).sql, "ROLLBACK");
+    }
+  }
+});
+
+void test("全集群角色成员与检查身份依赖不得缺失、重复或扩大至其他对象", async () => {
+  for (const [prefix, stage] of [
+    ["SELECT d.deptype::text AS kind", "检查身份共享依赖"],
+    ["SELECT r.rolname::text AS role, m.rolname", "全集群角色成员关系"],
+  ]) {
+    for (const change of [
+      (rows) => { rows.pop(); },
+      (rows) => { rows.push(rows[0]); },
+      (rows) => { rows[0].unexpected = "模拟敏感字段"; },
+      (rows) => { if ("kind" in rows[0]) rows[0].kind = "o"; else rows[0].admin = true; },
+      (rows) => { if ("object" in rows[0]) rows[0].object = "unexpected"; else rows[0].member = "unexpected"; },
+    ]) {
+      for (const role of [target.owner, target.inspector]) {
+        const f = fixture();
+        f.state.modify = (actualRole, sql, result) => {
+          if (actualRole === role && sql.startsWith(prefix)) change(result.rows);
+          return result;
+        };
+        await assert.rejects(run(f), { message: "可信采集目录不一致：" + stage });
+        assert.deepEqual(f.closed, f.roles);
+        assert.equal(f.calls.at(-1).sql, "ROLLBACK");
+      }
+    }
+  }
+});
+
+void test("系统初始授权漂移拒绝且检查身份不读取安装身份专用查询", async () => {
+  const f = fixture();
+  await run(f);
+  const acl = f.calls.filter((call) => call.sql.includes('AS "systemAclMatched"'));
+  assert.equal(acl.length, 2);
+  assert.ok(acl.every((call) => call.role === target.owner));
+  assert.ok(acl[0].sql.includes("pg_catalog.pg_init_privs"));
+  assert.equal(acl[0].sql.split("EXCEPT ALL").length, 3);
+  for (const rows of [[], [{ systemAclMatched: false }], [{ systemAclMatched: true, unexpected: true }]]) {
+    const g = fixture();
+    g.state.modify = (_role, sql, result) => sql.includes('AS "systemAclMatched"') ? { ...result, rows } : result;
+    await assert.rejects(run(g), { message: "可信采集当前库系统对象授权漂移" });
+    assert.deepEqual(g.closed, [target.owner]);
+    assert.equal(g.calls.at(-1).sql, "ROLLBACK");
+  }
+});
+
+void test("安装身份须为固定初始化权限组合，拒绝任意属性漂移", async () => {
+  for (const key of ["superuser", "createDatabase", "createRole", "replication", "bypassRls", "inherit"]) {
+    const f = fixture();
+    f.state.modify = (role, sql, result) => role === target.owner && sql.startsWith("SELECT current_database()")
+      ? { ...result, rows: [{ ...identity(role), [key]: false }] } : result;
+    await assert.rejects(run(f), { message: "可信采集数据库身份、角色或只读事务边界不一致" });
+    assert.deepEqual(f.closed, [target.owner]);
+    assert.ok(!f.calls.some((call) => call.sql.startsWith("SELECT space::text")));
   }
 });

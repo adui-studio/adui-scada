@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { gatewayTrustDbTarget as target } from "./gateway-trust-db-host.mjs";
-import { loadGatewayTrustBaselineQueries } from "./gateway-trust-db-baseline.mjs";
+import { gatewayTrustMarkerColumnNames, loadGatewayTrustBaselineQueries } from "./gateway-trust-db-baseline.mjs";
 
 // 固定物理清单与十二表原生契约、既有 B4 物理列清单一致；不从数据库自报名称生成预期权限。
 const businessColumns = Object.freeze({
@@ -74,9 +74,92 @@ function catalogQueries(role) {
   ];
 }
 
+// pg_shdepend 是全集群共享目录；先分类全部检查角色依赖，不按当前库预过滤。
+const dependencySql = `SELECT d.deptype::text AS kind,
+  CASE
+    WHEN d.dbid = 0 AND d.classid = 'pg_catalog.pg_database'::regclass AND d.objsubid = 0
+      AND d.objid = (SELECT oid FROM pg_catalog.pg_database WHERE datname = '${target.database}') THEN 'database'
+    WHEN d.dbid = (SELECT oid FROM pg_catalog.pg_database WHERE datname = current_database()) THEN
+      CASE
+        WHEN d.classid = 'pg_catalog.pg_namespace'::regclass AND d.objsubid = 0
+          AND d.objid = 'public'::regnamespace THEN 'public-schema'
+        WHEN d.classid = 'pg_catalog.pg_namespace'::regclass AND d.objsubid = 0
+          AND d.objid = 'prisma_contract'::regnamespace THEN 'marker-schema'
+        WHEN d.classid = 'pg_catalog.pg_class'::regclass AND d.objid = 'prisma_contract.marker'::regclass
+          AND d.objsubid = (SELECT a.attnum FROM pg_catalog.pg_attribute a
+            WHERE a.attrelid = d.objid AND a.attname = 'space' AND NOT a.attisdropped) THEN 'marker-space'
+        WHEN d.classid = 'pg_catalog.pg_class'::regclass AND d.objid = 'prisma_contract.marker'::regclass
+          AND d.objsubid = (SELECT a.attnum FROM pg_catalog.pg_attribute a
+            WHERE a.attrelid = d.objid AND a.attname = 'core_hash' AND NOT a.attisdropped) THEN 'marker-hash'
+        WHEN d.classid = 'pg_catalog.pg_proc'::regclass AND d.objsubid = 0
+          AND d.objid = 'pg_catalog.pg_control_system()'::regprocedure THEN 'cluster-function'
+        ELSE 'unexpected'
+      END
+    ELSE 'unexpected'
+  END AS object
+FROM pg_catalog.pg_shdepend d
+WHERE d.refclassid = 'pg_catalog.pg_authid'::regclass AND d.refobjid = ${inspectorOid}`;
+
+// 固定 PG19 初始化成员关系：安装身份只作为三项预定义监控角色的授权者。
+const membershipSql = `SELECT r.rolname::text AS role, m.rolname::text AS member, g.rolname::text AS grantor,
+  a.admin_option AS admin, a.inherit_option AS inherit, a.set_option AS "setRole"
+FROM pg_catalog.pg_auth_members a
+LEFT JOIN pg_catalog.pg_roles r ON r.oid = a.roleid
+LEFT JOIN pg_catalog.pg_roles m ON m.oid = a.member
+LEFT JOIN pg_catalog.pg_roles g ON g.oid = a.grantor`;
+const expectedDependencies = ["database", "public-schema", "marker-schema", "marker-space", "marker-hash", "cluster-function"]
+  .map((object) => ({ kind: "a", object }));
+const expectedMemberships = ["pg_read_all_settings", "pg_read_all_stats", "pg_stat_scan_tables"]
+  .map((role) => ({ role, member: "pg_monitor", grantor: target.owner, admin: false, inherit: true, setRole: true }));
+
+// 当前库系统对象 ACL 与 initdb/扩展初始 ACL 比较；控制函数的唯一额外授权由单独查询核验。
+const systemAclSql = `SELECT NOT EXISTS (
+  WITH system_objects AS (
+    SELECT 'pg_catalog.pg_namespace'::regclass AS classid, n.oid AS objid, 0 AS subid,
+      'n'::"char" AS kind, n.nspowner AS owner, n.nspacl AS acl
+    FROM pg_catalog.pg_namespace n WHERE n.nspname IN ('pg_catalog','pg_toast','information_schema')
+    UNION ALL
+    SELECT 'pg_catalog.pg_class'::regclass, c.oid, 0,
+      CASE WHEN c.relkind = 'S' THEN 's'::"char" ELSE 'r'::"char" END, c.relowner, c.relacl
+    FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+    WHERE n.nspname IN ('pg_catalog','pg_toast','information_schema') AND c.relkind IN ('r','p','v','m','f','S','t')
+    UNION ALL
+    SELECT 'pg_catalog.pg_class'::regclass, c.oid, a.attnum::int, 'c'::"char", c.relowner, a.attacl
+    FROM pg_catalog.pg_attribute a JOIN pg_catalog.pg_class c ON c.oid = a.attrelid
+    JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+    WHERE n.nspname IN ('pg_catalog','pg_toast','information_schema') AND c.relkind IN ('r','p','v','m','f','t')
+      AND a.attnum <> 0 AND NOT a.attisdropped
+    UNION ALL
+    SELECT 'pg_catalog.pg_proc'::regclass, p.oid, 0, 'f'::"char", p.proowner, p.proacl
+    FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+    WHERE n.nspname IN ('pg_catalog','pg_toast','information_schema')
+      AND p.oid <> 'pg_catalog.pg_control_system()'::regprocedure
+    UNION ALL
+    SELECT 'pg_catalog.pg_type'::regclass, t.oid, 0, 'T'::"char", t.typowner, t.typacl
+    FROM pg_catalog.pg_type t JOIN pg_catalog.pg_namespace n ON n.oid = t.typnamespace
+    WHERE n.nspname IN ('pg_catalog','pg_toast','information_schema')
+    UNION ALL
+    SELECT 'pg_catalog.pg_language'::regclass, l.oid, 0, 'l'::"char", l.lanowner, l.lanacl
+    FROM pg_catalog.pg_language l
+  )
+  SELECT 1 FROM system_objects o
+  LEFT JOIN pg_catalog.pg_init_privs i ON i.classoid = o.classid AND i.objoid = o.objid AND i.objsubid = o.subid
+  CROSS JOIN LATERAL (SELECT pg_catalog.acldefault(o.kind, o.owner) AS acl) f
+  WHERE EXISTS (
+    SELECT * FROM pg_catalog.aclexplode(COALESCE(o.acl, f.acl))
+    EXCEPT ALL
+    SELECT * FROM pg_catalog.aclexplode(COALESCE(i.initprivs, f.acl))
+  ) OR EXISTS (
+    SELECT * FROM pg_catalog.aclexplode(COALESCE(i.initprivs, f.acl))
+    EXCEPT ALL
+    SELECT * FROM pg_catalog.aclexplode(COALESCE(o.acl, f.acl))
+  )
+) AS "systemAclMatched"`;
+
 const ownerSecuritySql = `SELECT
   (SELECT count(*) FROM pg_catalog.pg_authid WHERE left(rolname, 3) <> 'pg_') = 2
     AND (SELECT count(*) FROM pg_catalog.pg_authid WHERE rolname IN ('${target.owner}','${target.inspector}') AND rolpassword IS NOT NULL) = 2 AS "fixedRolesWithPasswords",
+  EXISTS (SELECT 1 FROM pg_catalog.pg_roles r WHERE r.oid = 10 AND r.rolname = '${target.owner}' AND r.rolsuper) AS "bootstrapOwner",
   NOT EXISTS (SELECT 1 FROM pg_catalog.pg_default_acl) AS "noDefaultAcl",
   NOT EXISTS (SELECT 1 FROM pg_catalog.pg_db_role_setting) AS "noRoleSettings",
   NOT EXISTS (SELECT 1 FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace WHERE ${userSchema}) AS "noUserRoutines",
@@ -94,14 +177,11 @@ function exactRows(rows, expected, message) {
 
 function columnRows(rows) {
   const expected = Object.entries(businessColumns).flatMap(([table, names]) => names.split(" ").map((name) => ({ schema: "public", table, name, select: false, extraPrivilege: false, aclMatched: true })));
-  const markerRows = rows.filter((row) => row?.schema === "prisma_contract" && row.table === "marker");
-  requireMatch(expected.length === 85 && markerRows.length >= 2 && markerRows.length <= 1600 && markerRows.every((row) =>
-    typeof row.name === "string" && row.name.length > 0 && row.name.length <= 63 && isDeepStrictEqual(row, {
-      schema: "prisma_contract", table: "marker", name: row.name,
-      select: ["space", "core_hash"].includes(row.name), extraPrivilege: false, aclMatched: true,
-    })) && new Set(markerRows.map((row) => row.name)).size === markerRows.length &&
-    ["space", "core_hash"].every((name) => markerRows.some((row) => row.name === name)),
-    "可信采集标记列权限或物理目录不一致");
+  const markerRows = gatewayTrustMarkerColumnNames.map((name) => ({
+    schema: "prisma_contract", table: "marker", name,
+    select: ["space", "core_hash"].includes(name), extraPrivilege: false, aclMatched: true,
+  }));
+  requireMatch(expected.length === 85 && markerRows.length === 9, "可信采集固定物理清单无效");
   exactRows(rows, [...expected, ...markerRows], "可信采集十二表物理列或有效列权限不一致");
 }
 
@@ -146,14 +226,23 @@ export async function readGatewayTrustDbCatalog(read, role) {
     exactRows(result, expected, "可信采集目录不一致：" + stage);
     rows.push(structuredClone(result));
   }
+  for (const { sql, stage, expected } of [
+    { sql: membershipSql, stage: "全集群角色成员关系", expected: expectedMemberships },
+    { sql: dependencySql, stage: "检查身份共享依赖", expected: expectedDependencies },
+  ]) {
+    const result = await read(sql, stage);
+    exactRows(result, expected, "可信采集目录不一致：" + stage);
+    rows.push(structuredClone(result));
+  }
   // 复制并规范化全部已核验目录证据，保留有序列及精确注释，避免驱动复用行对象影响后置比较。
   const fingerprint = createHash("sha256").update(JSON.stringify(rows.map(canonicalRows))).digest("hex");
   if (role === target.owner) {
     exactRows(await read(ownerSecuritySql, "安装身份目录防漂移"), [{
-      fixedRolesWithPasswords: true, noDefaultAcl: true, noRoleSettings: true,
+      fixedRolesWithPasswords: true, bootstrapOwner: true, noDefaultAcl: true, noRoleSettings: true,
       noUserRoutines: true, noUserTriggers: true, noPolicies: true, noEventTriggers: true,
       noForeignObjects: true, noReplicationObjects: true, fixedExtension: true, noDroppedColumns: true,
     }], "可信采集安装身份发现未批准角色或目录对象");
+    exactRows(await read(systemAclSql, "当前库选定系统对象初始授权"), [{ systemAclMatched: true }], "可信采集当前库系统对象授权漂移");
   }
   return fingerprint;
 }

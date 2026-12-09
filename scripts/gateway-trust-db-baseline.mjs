@@ -219,6 +219,45 @@ JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
 LEFT JOIN pg_catalog.pg_attribute a ON a.attrelid = c.oid AND a.attnum = d.objsubid AND d.objsubid > 0 AND NOT a.attisdropped
 WHERE n.nspname = 'public'`;
 
+// 固定 Prisma PostgreSQL RC25 control-bootstrap.ts 的签名 marker 定义，不包含迁移账本。
+/** @type {readonly (readonly [string, string, boolean, string])[]} 固定标记列名、类型、非空状态和默认值类别。 */
+const markerDefinitions = [
+  ["space", "text", true, "app"],
+  ["core_hash", "text", true, "none"],
+  ["profile_hash", "text", true, "none"],
+  ["contract_json", "jsonb", false, "none"],
+  ["canonical_version", "int4", false, "none"],
+  ["updated_at", "timestamptz", true, "now"],
+  ["app_tag", "text", false, "none"],
+  ["meta", "jsonb", true, "empty-jsonb"],
+  ["invariants", "_text", true, "empty-text-array"],
+];
+export const gatewayTrustMarkerColumnNames = Object.freeze(markerDefinitions.map(([name]) => name));
+
+function markerQueries() {
+  const markerConstraint = {
+    table: "marker", name: "marker_pkey", kind: "p", columns: ["space"],
+    expression: null, targetSchema: null, targetTable: null, targetColumns: null,
+    updateAction: null, deleteAction: null, matchType: null, valid: true,
+  };
+  const markerIndex = { table: "marker", name: "marker_pkey", columns: ["space"], primary: true, unique: true, valid: true };
+  const markerColumns = markerDefinitions.map(([name, physicalType, notNull, defaultKind]) => ({
+    table: "marker", name, physicalType, typeModifier: physicalType === "timestamptz" ? 6 : -1,
+    notNull, defaultKind, valid: true,
+  }));
+  return [
+    { stage: "基准标记约束", sql: constraintSql.replace("n.nspname = 'public'", "n.nspname = 'prisma_contract'"), expected: [markerConstraint] },
+    { stage: "基准标记索引", sql: indexSql.replace("n.nspname = 'public'", "n.nspname = 'prisma_contract'"), expected: [markerIndex] },
+    { stage: "基准标记列定义", sql: columnSql
+      .replace("n.nspname = 'public'", "n.nspname = 'prisma_contract'")
+      .replace("a.attndims = 0", "a.attndims = CASE WHEN t.typname = '_text' THEN 1 ELSE 0 END")
+      .replace("    ELSE 'unexpected'", `    WHEN a.atthasdef AND t.typname = 'text' AND pg_catalog.pg_get_expr(d.adbin, d.adrelid, false) = '''app''::text' THEN 'app'
+    WHEN a.atthasdef AND t.typname = 'jsonb' AND pg_catalog.pg_get_expr(d.adbin, d.adrelid, false) = '''{}''::jsonb' THEN 'empty-jsonb'
+    WHEN a.atthasdef AND t.typname = '_text' AND pg_catalog.pg_get_expr(d.adbin, d.adrelid, false) = '''{}''::text[]' THEN 'empty-text-array'
+    ELSE 'unexpected'`), expected: markerColumns },
+  ];
+}
+
 /** 从固定仓库原文构造独立的查询预期；不产生或执行 DDL。 */
 export function loadGatewayTrustBaselineQueries() {
   const contract = readFixedSource("../apps/server/prisma/contract.prisma", contractHash);
@@ -229,5 +268,6 @@ export function loadGatewayTrustBaselineQueries() {
     { stage: "基准物理索引", sql: indexSql, expected: expected.indexes },
     { stage: "基准中文注释", sql: commentSql, expected: parseComments(comments) },
     { stage: "基准物理列定义", sql: columnSql, expected: parsePhysicalColumns(contract) },
+    ...markerQueries(),
   ];
 }
