@@ -2,6 +2,7 @@ import { Buffer } from "node:buffer";
 import { spawnSync } from "node:child_process";
 import { win32 } from "node:path";
 import process from "node:process";
+import { GATEWAY_TRUST_SECRET_FILES } from "./gateway-trust-db-secrets.mjs";
 
 const DIRECTORY = /^adui-scada-mqtt-[A-Za-z0-9]{6}$/u;
 const PUBLISHER = "scada_mqtt_publisher_password";
@@ -14,11 +15,12 @@ export const SPARKPLUG_SECRET_FILES = Object.freeze({
   credentials: "credentials.xml",
 });
 const SPARKPLUG_DIRECTORY = /^adui-scada-sparkplug-secret-[A-Za-z0-9]{6}$/u;
+const GATEWAY_TRUST_DIRECTORY = /^adui-scada-gateway-trust-secret-[A-Za-z0-9]{6}$/u;
 
 // 固定 Windows PowerShell 5.1 程序；仅从标准输入读取操作和路径，不接收口令。
 /** @param {RegExp} directoryPattern - 固定协议目录规则。
  * @param {Readonly<Record<string, string>>} files - 固定协议文件白名单。 */
-function aclScript(directoryPattern, files) {
+function aclScript(directoryPattern, files, verifyCurrent = false) {
   return String.raw`
 $ErrorActionPreference = 'Stop'
 try {
@@ -26,7 +28,7 @@ try {
     $action = [Console]::ReadLine()
     $path = [Console]::ReadLine()
     if ($null -ne [Console]::ReadLine()) { throw '输入无效' }
-    if ($action -notin @('directory', 'file')) { throw '操作无效' }
+    if ($action -notin @('directory', 'file'${verifyCurrent ? ", 'file-current'" : ""})) { throw '操作无效' }
     if ($path -notmatch '^[A-Za-z]:\\') { throw '路径无效' }
     $path = [System.IO.Path]::GetFullPath($path)
     $root = [System.IO.Path]::GetPathRoot($path)
@@ -90,7 +92,7 @@ try {
         if ($file.Name -cnotin @(${Object.values(files)
           .map((name) => "'" + name + "'")
           .join(", ")}) -or
-            -not $file.Exists -or $file.Length -ne 0 -or
+            -not $file.Exists -or $file.Length -ne ${verifyCurrent ? "$(if ($action -eq 'file-current') { 43 } else { 0 })" : "0"} -or
             ($file.Attributes -band [System.IO.FileAttributes]::ReparsePoint)) { throw '角色文件无效' }
         Assert-Acl ($file.GetAccessControl()) $false
     }
@@ -116,6 +118,7 @@ function createWindowsLabNtfsGuard(
   directoryPattern,
   files,
   { platform = process.platform, systemRoot = process.env.SystemRoot, run = spawnSync } = {},
+  verifyCurrent = false,
 ) {
   function requireEvidence(condition, message) {
     if (!condition) throw new Error(prefix + " NTFS " + message);
@@ -128,7 +131,7 @@ function createWindowsLabNtfsGuard(
     "v1.0",
     "powershell.exe",
   );
-  const encoded = Buffer.from(aclScript(directoryPattern, files), "utf16le").toString("base64");
+  const encoded = Buffer.from(aclScript(directoryPattern, files, verifyCurrent), "utf16le").toString("base64");
   let directory;
   let stage = "directory";
   const verified = new Set();
@@ -199,11 +202,22 @@ function createWindowsLabNtfsGuard(
           ([role, name]) =>
             paths?.[role] === win32.join(directory, name) && verified.has(paths[role]),
         ),
-      prefix === "MQTT" ? "双角色权限证据不完整" : "三文件权限证据不完整",
+      prefix === "Sparkplug" ? "三文件权限证据不完整" : "双角色权限证据不完整",
     );
   }
 
-  return Object.freeze({ protectDirectory, verifyFile, assertComplete, getStage: () => stage });
+  function assertCurrent(paths) {
+    assertComplete(paths);
+    for (const [role, name] of Object.entries(files)) {
+      stage = role;
+      checked("file-current", win32.join(directory, name));
+    }
+  }
+
+  return Object.freeze({
+    protectDirectory, verifyFile, assertComplete, getStage: () => stage,
+    ...(verifyCurrent ? { assertCurrent } : {}),
+  });
 }
 
 /** 保留原 MQTT 双角色权限契约及阶段诊断。 */
@@ -219,4 +233,17 @@ export function createWindowsSparkplugNtfsGuard(options = {}) {
     SPARKPLUG_SECRET_FILES,
     options,
   );
+}
+
+/** 独立可信采集双角色固定权限契约，额外支持写入后的只读 ACL 与长度复核。 */
+export function createWindowsGatewayTrustNtfsGuard(options = {}) {
+  const guard = createWindowsLabNtfsGuard(
+    "可信采集",
+    GATEWAY_TRUST_DIRECTORY,
+    GATEWAY_TRUST_SECRET_FILES,
+    options,
+    true,
+  );
+  if (!guard.assertCurrent) throw new Error("可信采集 NTFS 权限复核端口不完整");
+  return Object.freeze({ ...guard, assertCurrent: guard.assertCurrent });
 }

@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual } from "node:util";
@@ -123,11 +123,12 @@ function list(run, kind, filter) {
   return output ? output.split(/\r?\n/u) : [];
 }
 
-function requireResources(run, expected) {
+/** @param {DockerRun} run 已核验本机端口。 @param {{containerId?: string, networkId?: string}} [expected] 已登记资源。 */
+function requireResources(run, expected, volumeExpected = Boolean(expected)) {
   for (const { kind, name, id } of [
     { kind: "container", name: target.container, id: expected?.containerId },
     { kind: "network", name: target.network, id: expected?.networkId },
-    { kind: "volume", name: target.volume, id: expected ? target.volume : undefined },
+    { kind: "volume", name: target.volume, id: volumeExpected ? target.volume : undefined },
   ]) {
     const ids = id === undefined ? [] : [id];
     requireMatch(
@@ -190,6 +191,114 @@ function safeNetworkOptions(options) {
     if (key === "com.docker.network.driver.mtu") return typeof value === "string" && /^\d{1,5}$/u.test(value) && (value === "0" || (Number(value) >= 576 && Number(value) <= 65535));
     return false;
   });
+}
+
+// 一次性创建标签只由本进程产生，不能凭名称或操作者提供的 JSON 接管资源。
+const creationLabel = "com.adui-studio.gateway-trust.creation";
+const reservedNetworkFormat = networkFormat.slice(0, -1) + ',"creation":{{json (index .Labels "' + creationLabel + '")}}}';
+const reservedVolumeFormat = volumeFormat.slice(0, -1) + ',"creation":{{json (index .Labels "' + creationLabel + '")}}}';
+
+/** @typedef {(args: string[], showOutput: boolean, timeout: number) => {status: number | null, stdout: string, error?: unknown}} DockerRun 已核验本机 Docker 运行端口。 */
+/** @typedef {{networkId: string, volumeCreatedAt: string, imageId: string, creationId: string, fingerprint: string}} Reservation 同进程实际创建记录，不是授权凭据。 */
+/** @type {WeakMap<Readonly<Reservation>, DockerRun>} 创建记录与原本机运行端口绑定。 */
+const reservations = new WeakMap();
+
+/** @param {DockerRun} run 已核验本机端口。 @param {Pick<Reservation, "networkId" | "imageId" | "creationId"> & {volumeCreatedAt?: string}} record 本次实际创建身份。 @param {boolean} volumeExpected 是否已创建固定卷。 */
+function reserveSnapshot(run, record, volumeExpected) {
+  requireArchitecture(run);
+  requireResources(run, { networkId: record.networkId }, volumeExpected);
+  const filter = "label=" + creationLabel + "=" + record.creationId;
+  requireMatch(
+    isDeepStrictEqual(list(run, "container", filter), []) &&
+      isDeepStrictEqual(list(run, "network", filter), [record.networkId]) &&
+      isDeepStrictEqual(list(run, "volume", filter), volumeExpected ? [target.volume] : []) &&
+      isDeepStrictEqual(list(run, "container", "volume=" + target.volume), []),
+    "可信采集本次创建标签或独占资源不一致",
+  );
+  const image = readImage(run);
+  requireMatch(image.imageId === record.imageId, "可信采集准备期间镜像身份漂移");
+  const network = inspect(run, "network", record.networkId, reservedNetworkFormat, "本次创建网络");
+  requireMatch(
+    network?.id === record.networkId && network.name === target.network &&
+      network.project === target.project && network.creation === record.creationId &&
+      network.driver === "bridge" && network.scope === "local" && network.internal === true &&
+      network.ipv4 === true && network.ipv6 === false && network.ingress === false &&
+      network.attachable === false && emptyMap(network.members) && safeNetworkOptions(network.options),
+    "可信采集新建网络身份或隔离属性不一致",
+  );
+  let volume = null;
+  if (volumeExpected) {
+    volume = inspect(run, "volume", target.volume, reservedVolumeFormat, "本次创建卷");
+    requireMatch(
+      volume?.name === target.volume && volume.project === target.project && volume.creation === record.creationId &&
+        volume.driver === "local" && volume.scope === "local" && emptyMap(volume.options) &&
+        typeof volume.mountpoint === "string" && volume.mountpoint.startsWith("/") &&
+        typeof volume.createdAt === "string" && Number.isFinite(Date.parse(volume.createdAt)) &&
+        (record.volumeCreatedAt === undefined || volume.createdAt === record.volumeCreatedAt),
+      "可信采集新建卷身份或属性不一致",
+    );
+  }
+  return { image, network, volume };
+}
+
+function reservationFingerprint(snapshot) {
+  return createHash("sha256").update(JSON.stringify(canonical(snapshot))).digest("hex");
+}
+
+/**
+ * 未来独立授权准备器的内部创建步骤：仅创建固定 internal 网络及本地空卷。
+ * 不创建或启动容器、不连接数据库、不拉取镜像；失败保留现场，不重试或自动删除。
+ * @param {DockerRun} run 已核验本机 Docker 运行端口。
+ * @returns {Readonly<Reservation>} 仅在当前进程和同一端口有效的内部创建记录。
+ */
+export function reserveGatewayTrustDbResources(run) {
+  let stage = "新建前核验";
+  try {
+    const preflight = preflightGatewayTrustDbHost(run);
+    const creationId = randomBytes(16).toString("hex");
+    const label = creationLabel + "=" + creationId;
+    for (const kind of ["container", "network", "volume"]) {
+      requireMatch(list(run, kind, "label=" + label).length === 0, "可信采集本次标签已存在");
+    }
+    requireResources(run);
+    stage = "固定网络创建";
+    const networkId = checked(run, ["network", "create", "--driver", "bridge", "--internal",
+      "--ipv4=true", "--ipv6=false", "--label", projectLabel.slice(6), "--label", label, target.network], stage);
+    requireMatch(isId(networkId), "可信采集创建网络 ID 无效");
+    const partial = { networkId, imageId: preflight.imageId, creationId };
+    stage = "网络归属及隔离核验";
+    const networkOnly = reserveSnapshot(run, partial, false);
+    requireMatch(isDeepStrictEqual(reserveSnapshot(run, partial, false), networkOnly), "可信采集创建网络证据漂移");
+    stage = "固定卷创建";
+    requireMatch(checked(run, ["volume", "create", "--driver", "local", "--label", projectLabel.slice(6),
+      "--label", label, "--name", target.volume], stage) === target.volume, "可信采集创建卷名称无效");
+    stage = "新建资源双次核验";
+    const complete = reserveSnapshot(run, partial, true);
+    requireMatch(
+      isDeepStrictEqual(complete.network, networkOnly.network) &&
+        isDeepStrictEqual(complete.image, networkOnly.image) &&
+        isDeepStrictEqual(reserveSnapshot(run, partial, true), complete),
+      "可信采集创建资源证据漂移",
+    );
+    const record = Object.freeze({ ...partial, volumeCreatedAt: complete.volume.createdAt,
+      fingerprint: reservationFingerprint(complete) });
+    reservations.set(record, run);
+    return record;
+  } catch {
+    // 创建返回不确定时不可根据名称清理，保留实际现场供另行核验。
+    throw new GatewayTrustHostError("可信采集资源准备失败：" + stage + "；禁止重试或自动删除");
+  }
+}
+
+/** 在未来容器创建前复核同进程的实际创建记录，不接受复制、序列化或更换运行端口。 */
+export function verifyGatewayTrustDbReservation(run, record) {
+  requireMatch(record && reservations.get(record) === run, "可信采集缺少本次资源创建记录");
+  const before = reserveSnapshot(run, record, true);
+  requireMatch(
+    reservationFingerprint(before) === record.fingerprint &&
+      isDeepStrictEqual(reserveSnapshot(run, record, true), before),
+    "可信采集创建记录或隔离资源已漂移",
+  );
 }
 
 /** 仅供未来经批准的创建流程内部传递实际资源记录；不是用户输入或授权入口。 */

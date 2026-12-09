@@ -1160,7 +1160,7 @@ assert.ok(
 
 assert.equal(
   scripts["test:gateway:trust:host"],
-  "node --test scripts/gateway-trust-db-host.cases.mjs",
+  "node --test scripts/gateway-trust-db-host.cases.mjs scripts/gateway-trust-db-resources.cases.mjs scripts/gateway-trust-db-secrets.cases.mjs scripts/gateway-trust-db-ntfs.cases.mjs",
 );
 assert.equal(
   scripts["db:prisma8:gateway:host:preflight"],
@@ -1177,7 +1177,7 @@ assert.ok(
 
 assert.equal(
   scripts["test:gateway:trust:boundary"],
-  "node --test scripts/gateway-trust-db-boundary.cases.mjs",
+  "node --test scripts/gateway-trust-db-boundary.cases.mjs scripts/gateway-trust-db-psql.cases.mjs",
 );
 assert.ok(
   scripts.ready?.includes("pnpm run test:gateway:trust:boundary &&"),

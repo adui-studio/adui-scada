@@ -2307,3 +2307,9 @@
 - **实际现象**：本轮 V8 适配执行事务套件首轮 23/24，旧断言以 SQL 包含 pg_authid 任意字符串为拒绝条件，新固定 pg_shdepend 查询仅通过 regclass 指定被引用对象类别，也被误判为读取敏感目录。
 - **根因及最小修复**：区分引用目录标识和实际 FROM/JOIN 读取；检查身份仍禁止 FROM/JOIN pg_catalog.pg_authid、pg_subscription，正向额外确认固定 refclassid。未扩大权限、未改变共享依赖 SQL。最终 V8 适配 24/24，使用实际候选原文及有限 Node 内置替身，不是正式 Node 或真实数据库验收。
 - **防复发**：SQL 安全结构断言应识别实际读取对象而非仅检查子串；保护敏感行的读取边界，保留真实低权限连接及系统 ACL 负例，严禁将测试替身视为数据库授权或运行证明。Windows 正式验证待集中执行。
+
+### E-258 · 可信采集专项脚本扩展后共享配置精确断言未同步（PR #308，静态修正待正式复验）
+
+- **实际发现**：远端 d9587e7e 的 package.json 已将 `test:gateway:trust:boundary` 接入 psql 专项，但 `scripts/check-shared-config.mjs` 仍只允许原事务测试文件；本轮扩展 `test:gateway:trust:host` 时复核发现这一遗漏。此为源码逐字比较发现的配置不一致，未执行正式 `config:check`，不虚构失败日志。
+- **最小修正**：仅同步两个入口对应的精确命令字符串，保留既有 ready 包含关系及真实宿主预检禁止接入 ready 的断言；不放宽检查器。实际 JSON 解析和两处精确字符串核对通过，正式 Windows config:check/Vite+ 待集中验收。
+- **防复发**：凡调整 package.json 的固定测试命令，必须同步搜索共享配置检查中的精确约束及相关入口，并在正式环境执行 config:check；替身测试通过不代表配置链路通过。
