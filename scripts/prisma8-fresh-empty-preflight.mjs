@@ -83,7 +83,7 @@ const boundarySql = `SELECT pg_catalog.current_database()::text AS database_name
     pg_catalog.has_schema_privilege(current_user, 'public', 'USAGE') AS public_usage,
     pg_catalog.has_schema_privilege(current_user, 'public', 'CREATE') AS public_create`;
 
-const emptySql = `SELECT
+export const emptySql = `SELECT
     EXISTS (SELECT 1 FROM pg_catalog.pg_namespace WHERE nspname NOT IN ('public', 'pg_catalog', 'information_schema', 'pg_toast')) AS extra_schema,
     EXISTS (SELECT 1 FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public') AS relations,
     EXISTS (SELECT 1 FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'public') AS routines,
@@ -108,7 +108,7 @@ const emptySql = `SELECT
     EXISTS (SELECT 1 FROM pg_catalog.pg_prepared_xacts WHERE database = pg_catalog.current_database()) AS prepared_transactions,
     EXISTS (SELECT 1 FROM pg_catalog.pg_stat_activity WHERE datname = pg_catalog.current_database() AND pid <> pg_catalog.pg_backend_pid()) AS other_sessions`;
 
-const emptyKeys = [
+export const emptyKeys = Object.freeze([
   "extra_schema",
   "relations",
   "routines",
@@ -132,7 +132,7 @@ const emptyKeys = [
   "default_acls",
   "prepared_transactions",
   "other_sessions",
-];
+]);
 
 /** 只读取目录元数据；失败时也回滚、关闭，并且不回显第三方连接异常。 */
 

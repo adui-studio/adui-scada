@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
+import { listGatewayTrustInitialStatements } from "./gateway-trust-db-initial.mjs";
+import { registerGatewayTrustDbInitial, verifyRegisteredGatewayTrustDbInitial } from "./gateway-trust-db-initial-session.mjs";
+import { buildGatewayTrustPsqlArgs } from "./gateway-trust-db-psql.mjs";
+import { emptyKeys } from "./prisma8-fresh-empty-preflight.mjs";
 import { gatewayTrustDbTarget as target, reserveGatewayTrustDbResources, verifyGatewayTrustDbReservation, createStoppedGatewayTrustDbContainer, verifyStoppedGatewayTrustDbContainer, startGatewayTrustDbContainer, verifyRunningGatewayTrustDbContainer } from "./gateway-trust-db-host.mjs";
 import { gatewayTrustBootstrap, gatewayTrustBootstrapCommand } from "./gateway-trust-db-bootstrap.mjs";
 
@@ -331,4 +336,137 @@ void test("运行态二次核验漂移后恢复目录也不能恢复原准入记
     f.state.container.startedAt = createdAt;
     assert.throws(() => verifyRunningGatewayTrustDbContainer(s.runner, record), /缺少本次运行态容器记录/u);
   } finally { await record.closeLocalAttachment(); }
+});
+
+// 实际 Node 管道中的合成 psql 对端，仅接受预期语句序列，不运行任何 SQL。
+const initialPsqlFixture = String.raw`
+const { createHash } = require("node:crypto");
+const readline = require("node:readline");
+const frames = JSON.parse(process.argv[1]);
+let index = 0;
+let lines = [];
+const input = readline.createInterface({ input: process.stdin });
+input.on("line", (line) => {
+  if (line === "\\q") { process.exit(index === frames.length && !lines.length ? 0 : 2); }
+  if (!line.startsWith("\\echo ")) { lines.push(line); return; }
+  const [, token, phase] = line.split(" ");
+  if (phase === "ready") {
+    if (lines.length || index) process.exit(2);
+    process.stdout.write(token + " ready\n");
+    return;
+  }
+  const sql = lines.join("\n");
+  lines = [];
+  if (sql === "ROLLBACK;") index = frames.length - 1;
+  const frame = frames[index++];
+  if (!frame || frame.digest !== createHash("sha256").update(sql).digest("hex")) process.exit(2);
+  if (frame.command === "SELECT") {
+    process.stdout.write(JSON.stringify(frame.row) + "\n" + token + " 00000 1\n");
+  } else process.stdout.write(frame.command + "\n" + token + " 00000 0\n");
+});
+`;
+
+function installInitialProbe(s) {
+  const start = s.runner.startPiped.bind(s.runner);
+  /** @type {string[][]} 实际模拟连接命令。 */
+  const calls = [];
+  /** @type {import("node:child_process").ChildProcessWithoutNullStreams[]} 本次模拟 psql 子进程。 */
+  const children = [];
+  const state = { scram: true, afterOpen: () => {} };
+  s.runner.startPiped = (args) => {
+    if (args[0] !== "exec") return start(args);
+    calls.push(args);
+    assert.deepEqual(args, buildGatewayTrustPsqlArgs(target, containerId, target.owner));
+    const statements = listGatewayTrustInitialStatements();
+    const selects = statements.filter((statement) => statement.command === "SELECT");
+    const rows = [
+      { database: target.database, role: target.owner, sessionRole: target.owner, version: "190000",
+        systemIdentifier: "7654321098765432101", backendPid: 101, scramAuthenticated: state.scram,
+        loopback: true, readBoundaryMatched: true, serverSettingsMatched: true },
+      { initialRolesMatched: true, initialDatabasesMatched: true, noRoleSettings: true,
+        noOtherClientSessions: true, noPreparedTransactions: true, noReplicationSlots: true },
+      { hbaFileMatched: true },
+      Object.fromEntries(emptyKeys.map((key) => [key, false])),
+    ];
+    const frames = [...statements.slice(0, -1), ...selects, ...statements.slice(-1)].map((statement) => ({
+      command: statement.command,
+      digest: createHash("sha256").update(statement.command === "SELECT" ?
+        "SELECT pg_catalog.row_to_json(q)::text FROM (" + statement.sql + ") AS q;" : statement.sql + ";").digest("hex"),
+      row: rows[selects.findIndex((entry) => entry.sql === statement.sql)],
+    }));
+    state.afterOpen();
+    const child = spawn(process.execPath, ["-e", initialPsqlFixture, JSON.stringify(frames)], {
+      stdio: ["pipe", "pipe", "pipe"], shell: false, windowsHide: true,
+    });
+    children.push(child);
+    return child;
+  };
+  return { calls, children, state };
+}
+
+void test("实际集群登记绑定原运行记录和固定安装身份，拒绝复制及重复登记", async () => {
+  const f = fixture();
+  const s = startup(f);
+  const probe = installInitialProbe(s);
+  const running = await startGatewayTrustDbContainer(s.runner, createStoppedGatewayTrustDbContainer(f.run, reserveGatewayTrustDbResources(f.run)), s.lease);
+  try {
+    await assert.rejects(registerGatewayTrustDbInitial(s.runner, { ...running }), /缺少本次有效运行记录/u);
+    assert.equal(probe.calls.length, 0);
+    const record = await registerGatewayTrustDbInitial(s.runner, running);
+    assert.equal(record.ownerScramVerified, true);
+    assert.equal(record.systemIdentifier, "7654321098765432101");
+    assert.equal(record.databaseAdmissionPassed, false);
+    assert.equal(record.databaseBackendsReclaimed, false);
+    assert.deepEqual(verifyRegisteredGatewayTrustDbInitial(s.runner, record), {
+      containerId, systemIdentifier: record.systemIdentifier, hostFingerprint: running.runningFingerprint,
+    });
+    assert.throws(() => verifyRegisteredGatewayTrustDbInitial(s.runner, { ...record }), /缺少实际集群记录/u);
+    assert.throws(() => verifyRegisteredGatewayTrustDbInitial({ ...s.runner }, record), /缺少实际集群记录/u);
+    await assert.rejects(registerGatewayTrustDbInitial(s.runner, running), /运行记录不可重复消费/u);
+    assert.equal(probe.calls.length, 1);
+    assert.equal(probe.children[0]?.exitCode, 0);
+  } finally { await running.closeLocalAttachment(); }
+});
+
+void test("安装身份认证证据异常时关闭本地传输并禁止再次登记", async () => {
+  const f = fixture();
+  const s = startup(f);
+  const probe = installInitialProbe(s);
+  probe.state.scram = false;
+  const running = await startGatewayTrustDbContainer(s.runner, createStoppedGatewayTrustDbContainer(f.run, reserveGatewayTrustDbResources(f.run)), s.lease);
+  try {
+    await assert.rejects(registerGatewayTrustDbInitial(s.runner, running), /安装身份连接或初始核验未完成/u);
+    assert.equal(probe.children[0]?.exitCode, 0);
+    probe.state.scram = true;
+    await assert.rejects(registerGatewayTrustDbInitial(s.runner, running), /运行记录不可重复消费/u);
+    assert.equal(probe.calls.length, 1);
+  } finally { await running.closeLocalAttachment(); }
+});
+
+void test("安装身份核验后的宿主漂移不能登记集群", async () => {
+  const f = fixture();
+  const s = startup(f);
+  const probe = installInitialProbe(s);
+  probe.state.afterOpen = () => { f.state.container.startedAt = "2026-12-09T01:00:00Z"; };
+  const running = await startGatewayTrustDbContainer(s.runner, createStoppedGatewayTrustDbContainer(f.run, reserveGatewayTrustDbResources(f.run)), s.lease);
+  try {
+    await assert.rejects(registerGatewayTrustDbInitial(s.runner, running), /连接后宿主核验未完成/u);
+    assert.equal(probe.children[0]?.exitCode, 0);
+    await assert.rejects(registerGatewayTrustDbInitial(s.runner, running), /运行记录不可重复消费/u);
+    assert.equal(probe.calls.length, 1);
+  } finally { await running.closeLocalAttachment(); }
+});
+
+void test("实际集群记录在运行态漂移或关闭后永久失效", async () => {
+  const f = fixture();
+  const s = startup(f);
+  installInitialProbe(s);
+  const running = await startGatewayTrustDbContainer(s.runner, createStoppedGatewayTrustDbContainer(f.run, reserveGatewayTrustDbResources(f.run)), s.lease);
+  try {
+    const record = await registerGatewayTrustDbInitial(s.runner, running);
+    f.state.container.startedAt = "2026-12-09T01:00:00Z";
+    assert.throws(() => verifyRegisteredGatewayTrustDbInitial(s.runner, record), /实际集群记录已失效/u);
+    f.state.container.startedAt = createdAt;
+    assert.throws(() => verifyRegisteredGatewayTrustDbInitial(s.runner, record), /缺少实际集群记录/u);
+  } finally { await running.closeLocalAttachment(); }
 });

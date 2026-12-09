@@ -218,39 +218,32 @@ void test("真实子进程拒绝额外参数且不进入 Docker", () => {
   assert.equal(result.stderr.trim(), "可信采集宿主只读入口不接受额外参数");
 });
 
-void test("连接装配拒绝无效创建记录，并在打开失败后再次核查同一宿主", async () => {
-  const f = fixture(true);
-  const calls = [];
-  const runner = {
-    run: (args) => f.run(args),
-    startPiped: (args) => { calls.push(args); throw new Error("模拟敏感连接错误 secret"); },
-    composeVersion: "5.8.1", engineVersion: "29.10.1",
-  };
-  const record = { ...f.record, systemIdentifier: "7654321098765432101" };
-  await assert.rejects(verifyPreparedGatewayTrustDbReadBoundaries(runner, { ...record, containerId: "unknown" }), /连接前宿主核验失败/u);
-  assert.equal(calls.length, 0);
-  const previous = f.calls.length;
-  await assert.rejects(verifyPreparedGatewayTrustDbReadBoundaries(runner, record), { message: "可信采集独立数据库连接打开失败，内部诊断已脱敏" });
-  assert.equal(calls.length, 1);
-  assert.deepEqual(calls[0].slice(0, 5), ["exec", "--interactive", "--user", "postgres", containerId]);
-  assert.ok(calls[0].includes("--username=" + target.owner));
-  assert.equal(f.calls.slice(previous).filter((args) => args[0] === "info").length, 3);
-});
-
-void test("连接失败后的宿主漂移独立保留诊断且不打开检查身份", async () => {
+void test("事务连接装配拒绝操作者自报的容器或集群身份，即使宿主目录形状正确", async () => {
   const f = fixture(true);
   let starts = 0;
   const runner = {
     run: (args) => f.run(args),
-    startPiped: () => {
-      starts++;
-      f.network.options = { "com.docker.network.driver.mtu": "1500" };
-      throw new Error("模拟连接失败");
-    },
+    startPiped: () => { starts += 1; throw new Error("模拟敏感连接错误"); },
     composeVersion: "5.8.1", engineVersion: "29.10.1",
   };
-  await assert.rejects(verifyPreparedGatewayTrustDbReadBoundaries(runner, { ...f.record, systemIdentifier: "7654321098765432101" }), {
-    message: "可信采集独立数据库连接打开失败，内部诊断已脱敏；可信采集连接后宿主核验失败",
-  });
-  assert.equal(starts, 1);
+  const record = { ...f.record, systemIdentifier: "7654321098765432101" };
+  for (const value of [null, {}, { ...record, containerId: "unknown" }, record, Object.freeze({ ...record })]) {
+    await assert.rejects(verifyPreparedGatewayTrustDbReadBoundaries(runner, value), /连接前实际集群及宿主核验失败/u);
+  }
+  assert.equal(starts, 0);
+  assert.equal(f.calls.length, 0);
+});
+
+void test("事务连接装配不接受仅有运行指纹或声称认证完成的记录", async () => {
+  const f = fixture(true);
+  const runner = {
+    run: (args) => f.run(args),
+    startPiped: () => { throw new Error("禁止打开连接"); },
+    composeVersion: "5.8.1", engineVersion: "29.10.1",
+  };
+  await assert.rejects(verifyPreparedGatewayTrustDbReadBoundaries(runner, Object.freeze({
+    ...f.record, systemIdentifier: "7654321098765432101", hostFingerprint: "a".repeat(64),
+    ownerScramVerified: true, initialClusterCatalogChecked: true, checkedEmptyCategories: 23,
+  })), /连接前实际集群及宿主核验失败/u);
+  assert.equal(f.calls.length, 0);
 });

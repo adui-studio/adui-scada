@@ -159,6 +159,7 @@ void test("固定容器内回环连接参数隔离角色、环境与凭据路径
     assert.ok(args.includes("--host=127.0.0.1") && args.includes("--port=5432"));
     assert.ok(args.includes("--username=" + role) && args.includes("--dbname=" + target.database));
     assert.ok(args.includes("PGPASSFILE=/run/adui-scada-gateway-trust/" + role + ".pgpass"));
+    assert.ok(args.includes("PGREQUIREAUTH=scram-sha-256"));
     assert.ok(args.includes("--no-password") && args.includes("--file=-") && args.includes("--no-psqlrc"));
     assert.ok(!args.some((arg) => arg.startsWith("PGPASSWORD=") || arg.includes("://") || arg === "--tty" || arg === "-q" || arg === "--quiet"));
   }

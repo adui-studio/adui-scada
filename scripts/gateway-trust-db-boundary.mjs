@@ -1,5 +1,6 @@
 import { isDeepStrictEqual } from "node:util";
-import { gatewayTrustDbTarget as target, verifyPreparedGatewayTrustDbHost } from "./gateway-trust-db-host.mjs";
+import { gatewayTrustDbTarget as target } from "./gateway-trust-db-host.mjs";
+import { verifyRegisteredGatewayTrustDbInitial } from "./gateway-trust-db-initial-session.mjs";
 import { GatewayTrustCatalogError, listGatewayTrustCatalogSql, readGatewayTrustDbCatalog } from "./gateway-trust-db-catalog.mjs";
 import { buildGatewayTrustPsqlArgs, openGatewayTrustPsql } from "./gateway-trust-db-psql.mjs";
 
@@ -18,6 +19,9 @@ const identitySql = `SELECT current_database()::text AS database,
   current_schema()::text AS schema, current_setting('server_version_num') AS version,
   (SELECT system_identifier::text FROM pg_catalog.pg_control_system()) AS "systemIdentifier",
   pg_catalog.pg_backend_pid() AS "backendPid", pg_catalog.pg_is_in_recovery() AS recovery,
+  system_user = ('scram-sha-256:' || current_user::text) AS "scramAuthenticated",
+  pg_catalog.inet_client_addr() = '127.0.0.1'::inet AND pg_catalog.inet_server_addr() = '127.0.0.1'::inet
+    AND pg_catalog.inet_server_port() = 5432 AS loopback,
   current_setting('transaction_read_only') AS "readOnly",
   current_setting('transaction_isolation') AS isolation,
   current_setting('search_path') AS "searchPath", current_setting('TimeZone') AS timezone,
@@ -84,7 +88,7 @@ function verifyIdentity(rows, role, systemIdentifier) {
   const expected = {
     database: target.database, role, sessionRole: role, schema: "pg_catalog",
     version: String(target.serverVersion), systemIdentifier, backendPid: row?.backendPid,
-    recovery: false, readOnly: "on", isolation: "repeatable read", searchPath: "pg_catalog",
+    recovery: false, scramAuthenticated: true, loopback: true, readOnly: "on", isolation: "repeatable read", searchPath: "pg_catalog",
     timezone: "UTC", serverEncoding: "UTF8", clientEncoding: "UTF8", standardStrings: "on",
     statementTimeout: "5s", lockTimeout: "1s", idleTimeout: "5s", login: true,
     superuser: row?.superuser, createDatabase: row?.createDatabase, createRole: row?.createRole,
@@ -221,17 +225,14 @@ export function listGatewayTrustReadStatements(role) {
 /**
  * 仅供未来独立授权的准备编排调用，不提供 CLI，不接受外部创建记录或任意连接参数。
  * @param {ReturnType<typeof import("./docker-opcua-lab.mjs").createLocalDockerRunner>} runner 同一已核验本机 Docker 连接的受控端口。
- * @param {{containerId: string, networkId: string, volumeCreatedAt: string, imageId: string, systemIdentifier: string}} record 未来实际创建过程生成的内部记录。
+ * @param {unknown} record 同进程实际查询登记的集群记录。
  */
 export async function verifyPreparedGatewayTrustDbReadBoundaries(runner, record) {
-  requireClusterId(record?.systemIdentifier);
-  const fixed = Object.freeze({
-    containerId: record.containerId, networkId: record.networkId, volumeCreatedAt: record.volumeCreatedAt,
-    imageId: record.imageId, systemIdentifier: record.systemIdentifier,
-  });
-  const readHost = () => verifyPreparedGatewayTrustDbHost((args, showOutput, timeout) => runner.run(args, showOutput, timeout), fixed).hostFingerprint;
-  let before;
-  try { before = readHost(); } catch { throw new GatewayTrustBoundaryError("可信采集连接前宿主核验失败"); }
+  let fixed;
+  try { fixed = verifyRegisteredGatewayTrustDbInitial(runner, record); } catch { throw new GatewayTrustBoundaryError("可信采集连接前实际集群及宿主核验失败"); }
+  requireClusterId(fixed.systemIdentifier);
+  const before = fixed.hostFingerprint;
+  const readHost = () => verifyRegisteredGatewayTrustDbInitial(runner, record).hostFingerprint;
   const checkHost = () => {
     requireMatch(readHost() === before, "可信采集连接期间宿主身份漂移");
   };

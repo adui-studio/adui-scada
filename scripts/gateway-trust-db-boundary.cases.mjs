@@ -13,7 +13,7 @@ function identity(role) {
   return {
     database: target.database, role, sessionRole: role, schema: "pg_catalog",
     version: "190000", systemIdentifier: cluster, backendPid: owner ? 101 : 102,
-    recovery: false, readOnly: "on", isolation: "repeatable read", searchPath: "pg_catalog",
+    recovery: false, scramAuthenticated: true, loopback: true, readOnly: "on", isolation: "repeatable read", searchPath: "pg_catalog",
     timezone: "UTC", serverEncoding: "UTF8", clientEncoding: "UTF8", standardStrings: "on",
     statementTimeout: "5s", lockTimeout: "1s", idleTimeout: "5s", login: true,
     superuser: owner, createDatabase: owner, createRole: owner, replication: owner,
@@ -184,7 +184,7 @@ void test("实际库名、角色、主从、版本、事务和会话设置逐项
   const patches = [
     { database: "adui_scada" }, { role: target.inspector }, { sessionRole: target.inspector },
     { schema: "public" }, { systemIdentifier: "1" }, { backendPid: 0 }, { version: "190001" },
-    { recovery: true }, { readOnly: "off" }, { isolation: "read committed" },
+    { recovery: true }, { scramAuthenticated: false }, { loopback: false }, { readOnly: "off" }, { isolation: "read committed" },
     { searchPath: "public" }, { timezone: "Asia/Shanghai" }, { serverEncoding: "LATIN1" },
     { clientEncoding: "LATIN1" }, { standardStrings: "off" }, { statementTimeout: "0" },
     { lockTimeout: "0" }, { idleTimeout: "0" }, { login: false }, { databaseOwner: false },
@@ -203,7 +203,8 @@ void test("实际库名、角色、主从、版本、事务和会话设置逐项
 
 void test("低权限检查身份的高权限、成员关系和数据库所有权逐项拒绝", async () => {
   for (const patch of [{ superuser: true }, { createDatabase: true }, { createRole: true },
-    { replication: true }, { bypassRls: true }, { inherit: true }, { noMemberships: false }, { databaseOwner: true }]) {
+    { replication: true }, { bypassRls: true }, { inherit: true }, { noMemberships: false }, { databaseOwner: true },
+    { scramAuthenticated: false }, { loopback: false }]) {
     const f = fixture();
     f.state.modify = (role, sql, result) => role === target.inspector && sql.startsWith("SELECT current_database()") ? { ...result, rows: [{ ...identity(role), ...patch }] } : result;
     await assert.rejects(run(f), /数据库身份、角色或只读事务边界不一致/u);

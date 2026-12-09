@@ -45,6 +45,7 @@ export function buildGatewayTrustPsqlArgs(target, containerId, role) {
     "exec", "--interactive", "--user", "postgres", containerId,
     "/usr/bin/env", "-i", "PATH=/usr/lib/postgresql/19/bin:/usr/bin:/bin", "LC_ALL=C",
     "PGCLIENTENCODING=UTF8", "PGCONNECT_TIMEOUT=5", "PGSSLMODE=disable", "PGGSSENCMODE=disable",
+    "PGREQUIREAUTH=scram-sha-256",
     "PGPASSFILE=/run/adui-scada-gateway-trust/" + role + ".pgpass",
     "PGOPTIONS=-c default_transaction_read_only=on -c statement_timeout=5000 -c lock_timeout=1000 -c idle_in_transaction_session_timeout=5000 -c search_path=pg_catalog",
     "/usr/lib/postgresql/19/bin/psql", "--no-psqlrc", "--no-password", "--no-align", "--tuples-only",
