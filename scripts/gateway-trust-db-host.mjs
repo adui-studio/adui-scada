@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual } from "node:util";
+import { buildGatewayTrustContainerArgs, gatewayTrustBootstrap, gatewayTrustBootstrapCommand } from "./gateway-trust-db-bootstrap.mjs";
 
 const indexDigest = "sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e";
 const manifestDigest = "sha256:3fb624f672a1cb628d0bdc0f533cffad31345421eedf16ab1f85ed1ea0d07d2e";
@@ -203,16 +204,17 @@ const reservedVolumeFormat = volumeFormat.slice(0, -1) + ',"creation":{{json (in
 /** @type {WeakMap<Readonly<Reservation>, DockerRun>} 创建记录与原本机运行端口绑定。 */
 const reservations = new WeakMap();
 
-/** @param {DockerRun} run 已核验本机端口。 @param {Pick<Reservation, "networkId" | "imageId" | "creationId"> & {volumeCreatedAt?: string}} record 本次实际创建身份。 @param {boolean} volumeExpected 是否已创建固定卷。 */
-function reserveSnapshot(run, record, volumeExpected) {
+/** @param {DockerRun} run 已核验本机端口。 @param {Pick<Reservation, "networkId" | "imageId" | "creationId"> & {volumeCreatedAt?: string}} record 本次实际创建身份。 @param {boolean} volumeExpected 是否已创建固定卷。 @param {string} [containerId] 本次已创建的停止态容器。 */
+function reserveSnapshot(run, record, volumeExpected, containerId) {
   requireArchitecture(run);
-  requireResources(run, { networkId: record.networkId }, volumeExpected);
+  requireResources(run, { networkId: record.networkId, containerId }, volumeExpected);
   const filter = "label=" + creationLabel + "=" + record.creationId;
+  const containerIds = containerId === undefined ? [] : [containerId];
   requireMatch(
-    isDeepStrictEqual(list(run, "container", filter), []) &&
+    isDeepStrictEqual(list(run, "container", filter), containerIds) &&
       isDeepStrictEqual(list(run, "network", filter), [record.networkId]) &&
       isDeepStrictEqual(list(run, "volume", filter), volumeExpected ? [target.volume] : []) &&
-      isDeepStrictEqual(list(run, "container", "volume=" + target.volume), []),
+      isDeepStrictEqual(list(run, "container", "volume=" + target.volume), containerIds),
     "可信采集本次创建标签或独占资源不一致",
   );
   const image = readImage(run);
@@ -223,7 +225,9 @@ function reserveSnapshot(run, record, volumeExpected) {
       network.project === target.project && network.creation === record.creationId &&
       network.driver === "bridge" && network.scope === "local" && network.internal === true &&
       network.ipv4 === true && network.ipv6 === false && network.ingress === false &&
-      network.attachable === false && emptyMap(network.members) && safeNetworkOptions(network.options),
+      network.attachable === false && (emptyMap(network.members) || (containerId !== undefined &&
+        isDeepStrictEqual(Object.keys(network.members ?? {}), [containerId]) &&
+        network.members[containerId]?.Name === target.container)) && safeNetworkOptions(network.options),
     "可信采集新建网络身份或隔离属性不一致",
   );
   let volume = null;
@@ -298,6 +302,124 @@ export function verifyGatewayTrustDbReservation(run, record) {
     reservationFingerprint(before) === record.fingerprint &&
       isDeepStrictEqual(reserveSnapshot(run, record, true), before),
     "可信采集创建记录或隔离资源已漂移",
+  );
+}
+
+// 停止态额外审核实际命令、非持久凭据挂载、数据卷禁止复制及启动隔离属性。
+const stoppedContainerFormat = containerFormat.slice(0, -1) + [
+  ',"creation":{{json (index .Config.Labels "' + creationLabel + '")}},',
+  '"entrypoint":{{json .Config.Entrypoint}},"command":{{json .Config.Cmd}},',
+  '"user":{{json .Config.User}},"openStdin":{{json .Config.OpenStdin}},"tty":{{json .Config.Tty}},',
+  '"startedAt":{{json .State.StartedAt}},"dead":{{json .State.Dead}},"restartCount":{{json .RestartCount}},',
+  '"restartPolicy":{{json .HostConfig.RestartPolicy}},"securityOptions":{{json .HostConfig.SecurityOpt}},',
+  '"logConfig":{{json .HostConfig.LogConfig}},"tmpfs":{{json .HostConfig.Tmpfs}},',
+  '"mountConfigs":{{json .HostConfig.Mounts}},"binds":{{json .HostConfig.Binds}},',
+  '"deviceRequests":{{json .HostConfig.DeviceRequests}}}',
+].join("");
+
+/** @typedef {Reservation & {containerId: string, stoppedFingerprint: string}} StoppedRecord 停止态一次性创建证据。 */
+/** @type {WeakMap<Readonly<StoppedRecord>, DockerRun>} 停止态记录只绑定创建端口。 */
+const stoppedRecords = new WeakMap();
+
+/** @param {DockerRun} run 同一运行端口。 @param {Reservation & {containerId: string}} record 本次新建资源身份。 */
+function stoppedSnapshot(run, record) {
+  const resources = reserveSnapshot(run, record, true, record.containerId);
+  const container = inspect(run, "container", record.containerId, stoppedContainerFormat, "本次停止态容器");
+  const secretDirectory = gatewayTrustBootstrap.secretDirectory;
+  requireMatch(
+    container?.id === record.containerId && container.name === "/" + target.container &&
+      container.image === record.imageId && container.project === target.project &&
+      container.service === "postgres" && container.creation === record.creationId &&
+      container.status === "created" && container.running === false && container.paused === false &&
+      container.restarting === false && container.dead === false && container.restartCount === 0 &&
+      container.startedAt === "0001-01-01T00:00:00Z",
+    "可信采集容器不是本次新建且从未启动的停止态",
+  );
+  requireMatch(
+    isDeepStrictEqual(container.entrypoint, [gatewayTrustBootstrap.entrypoint]) &&
+      isDeepStrictEqual(container.command, [...gatewayTrustBootstrapCommand]) &&
+      container.user === "0:0" && container.openStdin === true && container.tty === false &&
+      isDeepStrictEqual(container.restartPolicy, { Name: "no", MaximumRetryCount: 0 }) &&
+      isDeepStrictEqual(container.securityOptions, ["no-new-privileges=true"]) &&
+      container.logConfig?.Type === "none" && emptyMap(container.logConfig.Config),
+    "可信采集固定引导命令或启动策略不一致",
+  );
+  requireMatch(
+    [target.network, record.networkId].includes(container.networkMode) &&
+      (emptyMap(container.networks) || (isDeepStrictEqual(Object.keys(container.networks ?? {}), [target.network]) &&
+        ["", record.networkId].includes(container.networks[target.network]?.NetworkID))) &&
+      emptyMap(container.bindings) && noPublishedPorts(container.ports) && container.publishAll === false &&
+      container.privileged === false && container.pidMode === "" && ["", "private"].includes(container.ipcMode) &&
+      emptyArray(container.capAdd) && emptyArray(container.devices) && emptyArray(container.deviceRequests) &&
+      emptyArray(container.binds),
+    "可信采集停止态容器网络或权限隔离不一致",
+  );
+  const mounts = Array.isArray(container.mounts) ? container.mounts : [];
+  const volumes = mounts.filter((item) => item?.Type === "volume");
+  const memory = mounts.filter((item) => item?.Type === "tmpfs");
+  const mount = volumes[0];
+  const configs = Array.isArray(container.mountConfigs) ? container.mountConfigs : [];
+  const config = configs[0];
+  requireMatch(
+    volumes.length === 1 && memory.length <= 1 && mounts.length === volumes.length + memory.length &&
+      mount.Name === target.volume && mount.Destination === target.dataTarget && mount.Driver === "local" &&
+      mount.RW === true && mount.Source === resources.volume?.mountpoint &&
+      memory.every((item) => item.Destination === secretDirectory && item.RW === true && !item.Source) &&
+      isDeepStrictEqual(container.tmpfs, { [secretDirectory]: gatewayTrustBootstrap.tmpfsOptions }) &&
+      configs.length === 1 && config?.Type === "volume" && config.Source === target.volume &&
+      config.Target === target.dataTarget && config.ReadOnly !== true && config.VolumeOptions?.NoCopy === true,
+    "可信采集停止态数据卷或非持久凭据挂载不一致",
+  );
+  return { ...resources, container };
+}
+
+/**
+ * 消费当前进程实际创建的网络及卷记录，只创建固定停止态容器。
+ * 不启动容器、不读口令、不执行数据库操作；任何结果未知时保留现场且禁止重试。
+ * @param {DockerRun} run 同一本机 Docker 运行端口。
+ * @param {Readonly<Reservation>} record 当前进程登记的资源。
+ * @returns {Readonly<StoppedRecord>} 本次实际创建的停止态记录。
+ */
+export function createStoppedGatewayTrustDbContainer(run, record) {
+  requireMatch(record && reservations.get(record) === run, "可信采集缺少本次资源创建记录");
+  let stage = "创建前资源复核";
+  try {
+    verifyGatewayTrustDbReservation(run, record);
+    const before = reserveSnapshot(run, record, true);
+    requireMatch(reservationFingerprint(before) === record.fingerprint, "可信采集创建前资源已漂移");
+    stage = "固定停止态容器创建";
+    const containerId = checked(run, buildGatewayTrustContainerArgs(record), stage);
+    requireMatch(isId(containerId), "可信采集容器创建 ID 无效");
+    stage = "停止态容器双次核验";
+    const partial = { ...record, containerId };
+    const after = stoppedSnapshot(run, partial);
+    const networkWithoutMembers = (network) => Object.fromEntries(Object.entries(network).filter(([key]) => key !== "members"));
+    requireMatch(
+      isDeepStrictEqual(before.image, after.image) && isDeepStrictEqual(before.volume, after.volume) &&
+        isDeepStrictEqual(networkWithoutMembers(before.network), networkWithoutMembers(after.network)) &&
+        isDeepStrictEqual(stoppedSnapshot(run, partial), after),
+      "可信采集容器创建证据漂移",
+    );
+    const stopped = Object.freeze({ ...partial, stoppedFingerprint: reservationFingerprint(after) });
+    stoppedRecords.set(stopped, run);
+    return stopped;
+  } catch {
+    throw new GatewayTrustHostError("可信采集停止态容器准备失败：" + stage + "；禁止重试或自动删除");
+  } finally {
+    // 即使创建结果未知或后置检查失败，也不可再次消费原记录。
+    reservations.delete(record);
+  }
+}
+
+/** 后续固定启动装配前只读复核实际停止态，不接受复制记录或更换端口。
+ * @param {DockerRun} run 同一本机运行端口。 @param {Readonly<StoppedRecord>} record 本次停止态创建记录。 */
+export function verifyStoppedGatewayTrustDbContainer(run, record) {
+  requireMatch(record && stoppedRecords.get(record) === run, "可信采集缺少本次停止态容器记录");
+  const before = stoppedSnapshot(run, record);
+  requireMatch(
+    reservationFingerprint(before) === record.stoppedFingerprint &&
+      isDeepStrictEqual(stoppedSnapshot(run, record), before),
+    "可信采集停止态容器证据已漂移",
   );
 }
 
