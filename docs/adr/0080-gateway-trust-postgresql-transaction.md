@@ -220,3 +220,47 @@ A9-07c2 先离线发射增量 Contract、声明、中文注释和权限预览，
 协作环境使用 Python 标准库独立从已批准契约生成期望 SQL 及迁移源码词法序列，不导入或执行生成的 migration.ts。两条边 90/90 操作完整匹配：基线 46（1 个 Schema、12 表、20 索引、13 外键）；增量 44（10 表、22 索引、12 外键）。全部 22 表、173 列、22 主键和 82 CHECK 精确 DDL 匹配，字段类型、长度、精度、空值、原表默认值及表达式均无漂移；42 索引和 25 外键的列顺序、唯一性、引用对象和动作与各自契约一致。外键依赖先于引用建立。两份 TypeScript 完整词法序列（基线 4648、增量 4737 个词法单元，忽略注释、空白和尾逗号）与独立生成结果一致，未见额外调用。两个官方输出零诊断、appliedStatements 为空，SQL 预览逐条与 ops.json 相等；输出内建议的 Apply the migration 命令不属于已批准操作。
 
 全部 178 个实际 precheck/postcheck 的查询、参数和 expectation 与独立期望一致。注意建表 postcheck 只确认表关系存在，不能证明列、主键或 CHECK 的实际目录语义；基线 Schema 操作无前后检查，基线包始终仅供本地迁移图装配，不执行。索引和外键 postcheck 核对定义及动作，但不能替代真实库完整目录、权限及事务复验。c3b1 本次实际离线产物语义审核关闭，不重跑同一包；原生成报告的待审核字段保持原样，独立审核结论不改写报告，不令 planAdmitted=true。c3b2 隔离 Lab 身份、基准与 ACL 核查及 c3c/c3d 操作仍未获准，不连接数据库，不修改标记、角色或生产门禁。
+
+### 11.8 A9-07c3b2 · 隔离数据库目标及只读准入实施方案（2026-12-09）
+
+依据维护者 RC-20261209-01 的生产研发优先级，恢复本 ADR 既有工作线。本阶段只证明权威事务开发所依赖的目标数据库、已审阅基准及权限边界，不增加工业协议模拟器，也不重复 c3b1 已完成的离线包审核。当前 main 为 `fb63371a14dbc38b9e67c545e6a73e8af6dd72e5`。路线治理 PR #305 尚未合入，本分支从 main 独立开展，不引入未验收的 PR #303/#304/#306 代码。
+
+#### 11.8.1 固定隔离目标（待维护者批准）
+
+| 项目 | 候选约束 |
+| --- | --- |
+| Docker Compose 项目 | `adui-scada-gateway-trust-lab`，独立于正式七服务项目 |
+| PostgreSQL 容器 | `adui-scada-gateway-trust-postgres`，固定自有标签及容器身份 |
+| 独占网络与数据卷 | `adui-scada-gateway-trust-net`、`adui-scada-gateway-trust-data`；独立 internal 网络与非 external 新卷，无其他项目挂载 |
+| 数据库 | `adui_scada_gateway_trust_lab`；只允许本库与 PostgreSQL 初始系统库，不复制业务、身份、审计或 Keycloak 数据 |
+| 版本与镜像 | 以此前实测 PG 19.0（server_version_num=190000）为首选基线；实际官方镜像平台、manifest digest、image ID 和可用性须单独核实后锁定，禁止以 latest 或未经核实的 digest 运行 |
+| 连接方式 | 不发布宿主端口；目录取证候选为受控 Docker exec 的 psql 非交互模式，使用固定容器 ID、固定库/角色、无 Shell、标准输入传入固定查询。需要原生 Prisma 严格验证时使用独立同网一次性受控验证进程，不调用宿主正式业务库配置 |
+| 凭据 | 独立随机秘密、仅本地 Git 忽略目录或受控挂载；不得继承根环境业务 URL、Keycloak 密码、历史卷、生产凭据或任意用户连接参数 |
+| 安装身份 | `adui_scada_gateway_lab_owner`，仅隔离集群安装与受控目录审核，绝不装配至 Server/Gateway |
+| 只读检查身份 | `adui_scada_gateway_lab_inspector`，LOGIN、NOINHERIT、NOSUPERUSER、NOCREATEDB、NOCREATEROLE、NOREPLICATION、NOBYPASSRLS；不拥有数据库、Schema、业务表、函数或默认权限，不得成为安装身份或未来运行角色成员 |
+
+以上名称为本次待批准的实施选型，不是现有资源或创建授权。现有 `deploy/docker/compose.yaml`、`adui_scada`、`adui_scada_keycloak`、宿主 15432 及 `freshConnection` 专用正式业务库白名单保持原样；不得通过扩展白名单、复制正式连接 URL 或把库名改为候选名来复用正式初始化入口。先确认独立资源不存在或属于本次已批准创建记录，任何同名未知资源、非本机 Docker context、共享网络/卷、已发布端口、未知容器 ID 或镜像不一致均拒绝，不自动接管或删除。
+
+#### 11.8.2 独立基准与权限职责
+
+基准严格复用 [十二表 Contract](../../apps/server/prisma/contract.prisma)、[119 条初始中文注释](../../apps/server/prisma/initial-comments.sql) 及已审阅的原生指纹 `9ab29293ba3d8ce61b05d057a1bfe85acd0b730793971d16dfaa199d4a514436`，不包含十张可信采集候选表。已审核基线迁移包仅供离线图装配，不能因本节而成为实际初始化命令。独立空库准备须另行批准，先确认目标身份并使用实际固定原生工具能力设计合法的十二表初始化及标记生成，禁止直接写入 marker、运行已有业务库初始化入口或应用未经授权的迁移。完成基准后保留实际目录、原生严格校验、注释、身份、ACL 及空数据的独立证据；初始化失败保留现场，不重试、不清卷。
+
+只读检查身份候选只获得目标库 CONNECT、必要 Schema USAGE、marker 的 space/core_hash 两列 SELECT 及精确集群身份函数 EXECUTE；实际授予对象、授权者、有效 PUBLIC 权限和角色设置须先逐项评审。不得授予业务表 SELECT、INSERT、UPDATE、DELETE、TRUNCATE、REFERENCES、TRIGGER、MAINTAIN、列权限、数据库 CREATE/TEMP、Schema CREATE、广泛监控角色或 grant option。系统目录公开读取与安装身份专用敏感目录检查分离：安装身份只在隔离库的固定只读事务内核验密码存在性布尔值、全集群角色、默认 ACL 和所有者证据，不返回 pg_authid 密码字段、业务行或任意 SQL；只读检查身份另行验证真实有效权限和集群/marker 查询，不能以管理员查询模拟低权限会话。四个已定义的 `adui_scada_gateway_owner`、`adui_scada_gateway_admin`、`adui_scada_gateway_ingest`、`adui_scada_gateway_reader` 在基准阶段均应不存在；它们仍是后续 NOLOGIN 职责候选，当前没有授权清单或运行身份。
+
+#### 11.8.3 真实只读核查的最小检查矩阵
+
+复用 [既有角色目录核查](../../scripts/docker-db-role-review.mjs)、[B4 权限审核](../../scripts/docker-db-role-b4-permission-review.mjs) 和 [原生事务边界](../../apps/server/src/database/prisma8-read-transaction.ts) 的经验，不调用其绑定正式业务库的入口，也不改其数据库名、角色名或允许清单。检查器设计分为固定宿主身份核查、安装身份目录证据、独立低权限事务和固定证据汇总四个部分。实际执行入口尚未实现。
+
+- 宿主：检查本机 Docker context、资源 ID/标签/镜像/挂载/网络/无发布端口，登记固定集群 systemIdentifier；命令前后匹配同一资源。不仅凭容器名称或自报 JSON 判定归属。
+- 事务：两种身份各自新建一条连接并使用 REPEATABLE READ READ ONLY，固定短 statement/lock timeout 和 UTC、UTF8、standard_conforming_strings=on；search_path 明确限定 pg_catalog，所有 public、prisma_contract 对象均全限定引用。前后核对 session_user=current_user、数据库、版本、集群 ID、非恢复状态、实际只读和隔离级别、search_path、原生标记及角色状态；必须收到 ROLLBACK 与连接关闭确认。两身份的快照不是同一原子快照，要求独立维护窗口、首尾证据一致，不能声称消除全部外部并发。
+- 基准：按已审核十二表完整集合逐项核对 85 列、12 个有序主键、36 CHECK、20 非主键索引、13 外键、119 注释及原生严格存储校验；数量只作补充证据。核对字段类型、长度、空值、默认值、约束表达式及 validated 状态、索引列序/唯一性/有效性、外键列序和动作、表与索引所有者。只允许实际官方已审核的 marker 结构、系统对象及业务对象；新增十表、额外用户 Schema、未批准触发器、RLS/策略、例程、扩展、FDW、发布/订阅或序列均按未批准漂移处理。不得仅凭 marker 或表数放行。
+- 目录与权限：使用 pg_catalog 的 pg_database、pg_roles、pg_auth_members、pg_db_role_setting、pg_namespace、pg_class、pg_attribute、pg_constraint、pg_index、pg_proc、pg_default_acl、pg_shdepend 等固定目录查询；保留完整对象身份与引用，检查所有者、角色成员及 ADMIN/INHERIT/SET、隐式 PUBLIC、直接及有效权限、列级权限、默认授权、跨库 CONNECT/CREATE/TEMP、grant option 与角色依赖。ACL 为 NULL 时按对象类型 acldefault 展开，显式空 ACL 不替换为默认权限。不同 relkind 使用 CASE 或独立查询调用类型正确的权限函数，避免已发生的 42809；不得读取任意函数体、订阅连接串、密码哈希或业务数据。
+- 负向：错误容器/集群/库/角色、同名异物、marker 缺失/重复/漂移、主从、可写事务、基准对象定义漂移、未知或重复目录项、候选表/角色提前出现、所有者/成员/PUBLIC/默认 ACL/有效列权限或跨库权限异常、前后漂移、查询超时、回滚/关闭未确认均固定脱敏拒绝，不自动重试。低权限实际连接必须证明允许的读取成功、有效写权限不存在；不得为了测试真实拒绝而向正式库或未授权目标发出 DML。
+
+#### 11.8.4 证据与下一步准入
+
+候选汇总报告采用版本化确定性结构，绑定已审核源、实际离线增量包指纹 `2f0d0855be29560bf8875c6c3c418e8b2de51743d5dab6377e2355738cff109e`、目标资源 ID/镜像 digest/集群身份、实际基准语义、角色及直接/有效权限、两次事务边界和回收证据。只从实际固定查询生成，不接受操作者提交的任意目录 JSON 或任意预期哈希作为权威。原始稳定排序及 SHA-256 的规范化方案需实现时明确版本；指纹不等于签名、权限或批准。公开报告仅固定状态、检查类别、计数、批准对象摘要、失败阶段，不输出秘密、连接 URL、业务行、完整原始异常或未经审阅的对象名称。
+
+c3b2 成功最多证明本次独立基准只读目录和权限审核通过；仍保持 `planAdmitted=false`、`databaseWriteAdmitted=false`、`productionAdmitted=false`。c3c 在独立授权后才能对同一确认目标实施真实 DDL/ACL 回滚，c3d 持久化另行批准；c4/c5 继续权威事务、并发与未知提交恢复，d/e/f 继续机器身份与可信上行。本节不批准新增数据库资源、连接、角色、迁移、证书、监听、生产部署或设备操作。
+
+本轮实际交付为具体隔离目标和核查矩阵的 Proposed 设计，不包含可执行数据库工具。协作已读取当前路线、ADR-0080、相关现有基准/角色/事务实现和错误复盘相关原文；错误复盘全文虽已获取，尚未逐段读完，按 AGENTS.md 不开始编写或修改代码。真实镜像 digest、容器和数据库均未取得，未执行实际连接、目录、DDL、ACL、Vite+ 或正式文档命令。

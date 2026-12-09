@@ -7382,3 +7382,7 @@ Windows 集中增量验收：`pnpm run build:core && pnpm run test:gateway:mc &&
 Windows 增量验收：`pnpm run build:core && pnpm run test:gateway:fins && node --test apps/gateway/test/adapter-registry.cases.mjs && pnpm run typecheck:gateway && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`。预期 FINS 12/12、Registry 17/17，共 29 项，零失败及零警告；新增专项已列入 test:gateway 和 ready，配置校验断言入口。无需手工启动模拟器、构建 Docker 或重复 MC/HTTP/Sparkplug 已通过专项。
 
 固定实验不代表 FINS/TCP、其他内存区域、实际欧姆龙设备或生产互操作；真实设备配置、现场认证、可信上行、正式发布及通用写入仍待独立评审授权。保留 Sparkplug 未完成门禁，不启动 Broker、不连接现场、不扩大生产权限。下一批按维护者已确认的协议扩展方向优先评审 Beckhoff ADS，具体参数与 SDK 尚未确定。
+
+## 2026-12-09 · A9-07c3b2 方案及待验收边界
+
+基于实际 main、[ADR-0080](adr/0080-gateway-trust-postgresql-transaction.md) 第 11.8 节及仓库既有原生基准/角色审核实现，准备独立 PostgreSQL 目标和检查矩阵。c3b1 90 项操作及 178 项前后检查的历史实际审核证据继续有效，本轮未重新执行。只读目录、真实低权限角色、隔离镜像、连接与关闭均尚未验证；无数据库访问或写入。错误复盘全文已获取并阅读部分原文与相关约束，尚未逐段完成，未开始编码。正式 Vite+、docs:check 与后续真实专项待验收。
