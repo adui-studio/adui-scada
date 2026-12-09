@@ -4623,4 +4623,8 @@ PR #306 保持 Draft，Assignee 为 adui-dev，未合并 main。沿用已有 Mod
 
 实验默认关闭，要求 `SCADA_GATEWAY_MODBUS_RTU_LAB_ENABLED=true`、两个不同的明确串口路径和单独确认参数；Driver、Registry、模拟器、互操作入口拒绝 `NODE_ENV=production`。必须由维护者确认端点是虚拟串口对或隔离测试设备，环境变量不能证明物理设备属性。固定 19200 8E1 只用于本机实验，只发 FC04；不提供设备写入。RTU 无事务 ID，互操作 Host 不重试；5ms 等待不证明物理层微秒精度。当前 `allowBuilds:false` 拒绝安装脚本，运行时只尝试归档预编译；缺失预编译应失败关闭。
 
-当前锁文件未更新；Windows 原生加载、固定 pnpm 安装、Gateway TypeScript、测试、Vite+、中文、文档和实际虚拟串口互操作均待维护者验收。不得将候选代码描述为已通过，不连接现场 PLC/DCS/RS-485，不开放生产可信上行或写入。
+维护者 Windows 在提交 `4cc54564` 对应格式化前工作区使用 pnpm 12.23.0 生成正式锁文件，依赖检查 17 个清单/59 项 Catalog、冻结安装、Core 构建、Registry 18/18、Gateway TypeScript、环境/共享配置、中文 683 个文件、Vite+ 838 个格式文件/648 个受检文件零警告错误、115 份 Markdown 与 Git 差异检查通过。独立串口专项 21/23，两个互操作 CLI 拒绝用例 spawnSync ETIMEDOUT；随后 Gateway 全量第一组 327 通过/2 跳过/0 失败、扩展组 17/17，累计 344 通过/2 跳过。实际互操作命令退出 1，仅通用失败提示。正式锁文件与 17 个其他文件格式调整已推送；完整验收未通过，不能把后续全量复验或打印的成功提示解释为首次失败已关闭。
+
+锁文件差异经远端复核为六个新增包条目及对应 importer、Catalog 与 snapshots；固定 bindings-cpp 13.0.1、bindings-interface 1.2.2、parser-readline/parser-delimiter 13.0.0、debug 4.4.0、node-addon-api 8.3.0，复用 node-gyp-build 4.8.4 与既有相关依赖。原 Modbus TCP optional override 与 allowBuilds:false 不变，未发现无关依赖升级。Windows 原生绑定加载用例通过，仅证明本机加载，不证明完整归档、许可、安全或物理串口兼容性。
+
+E-253/E-254 修复候选：CLI 门禁前置、动态模块加载、固定脱敏诊断、close 事件及清理定时器；新增三项隔离回归，协作 Node 22 局部 7/7。正式 Windows 修复后增量与全量、虚拟串口实际互操作仍待复验。详见 [验收](VALIDATION.md)。不连接现场 PLC/DCS/RS-485，不开放生产可信上行或写入。

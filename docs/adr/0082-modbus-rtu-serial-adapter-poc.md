@@ -17,7 +17,7 @@ Gateway 直接依赖固定版本 \`@serialport/bindings-cpp@13.0.1\`，只使用
 
 根 `allowBuilds` 对 `@serialport/bindings-cpp` 显式设为 `false`，安装阶段拒绝执行其 `node-gyp-build` 脚本。运行时通过包提供的加载器尝试加载归档内的预编译 N-API 二进制，不自动从源码编译；若 Windows/Linux 目标缺少匹配二进制，原生绑定加载测试应失败关闭。未来若需要源码编译，必须另行取得维护者明确批准后再调整 `allowBuilds`。正式锁文件只能由仓库固定 pnpm 12.23.0 生成，不允许手工编造 integrity 或 snapshots。
 
-上游 npm 页面列出版本 13.0.1、MIT、五项直接依赖及内置 TypeScript 声明；SerialPort 安装指南说明常见平台预编译二进制随包分发，UNPKG 归档目录显示包含 prebuilds 与 LICENSE。当前尚未取得本仓库实际安装归档、逐项预编译文件名、传递依赖锁定图及 Windows 原生加载证据，因此依赖准入仍待复验。参见 [npm 13.0.1](https://www.npmjs.com/package/@serialport/bindings-cpp)、[安装说明](https://serialport.io/docs/guide-installation/)、[归档目录](https://app.unpkg.com/%40serialport/bindings-cpp%4013.0.1)、[直接漏洞查询](https://security.snyk.io/package/npm/%40serialport%2Fbindings-cpp)。
+上游 npm 页面列出版本 13.0.1、MIT、五项直接依赖及内置 TypeScript 声明；SerialPort 安装指南说明常见平台预编译二进制随包分发，UNPKG 归档目录显示包含 prebuilds 与 LICENSE。已取得维护者 Windows 锁文件及原生加载用例证据，实际安装归档、逐项预编译文件名与完整许可和安全审计仍待完成。参见 [npm 13.0.1](https://www.npmjs.com/package/@serialport/bindings-cpp)、[安装说明](https://serialport.io/docs/guide-installation/)、[归档目录](https://app.unpkg.com/%40serialport/bindings-cpp%4013.0.1)、[直接漏洞查询](https://security.snyk.io/package/npm/%40serialport%2Fbindings-cpp)。
 
 ### Registry 与环境边界
 
@@ -44,7 +44,7 @@ Gateway 直接依赖固定版本 \`@serialport/bindings-cpp@13.0.1\`，只使用
 
 ## 当前验收状态
 
-PR #306 当前为 Draft。实现候选已加入 Registry、Driver、独立模拟器、离线回归、显式互操作入口和环境检查；pnpm Catalog 与 Gateway Manifest 已声明。`allowBuilds:false` 明确拒绝安装脚本执行，当前不批准源码编译；运行时预编译加载仍须在 Windows/Linux 实际验证。pnpm-lock.yaml 尚未由固定 pnpm 生成。Windows 依赖安装、NodeNext 类型检查、Vite+ 零警告、Gateway/Registry 测试、中文/文档门禁和实际虚拟串口互操作均待维护者复验。
+PR #306 当前为 Draft。维护者已生成正式 pnpm 12.23.0 锁文件、通过冻结安装与 Windows 原生绑定加载；独立专项两项超时、全量 344 通过/2 跳过，真实互操作退出 1。`allowBuilds:false` 保持不变，不批准源码编译。E-253/E-254 修复候选门禁前置，动态加载，固定阶段诊断，等待子进程 close 并清除等待定时器；保留原测试预算、只读和取消限制。协作 CLI 局部 7/7，正式修复后 Windows 质量链、真实互操作及 Linux 原生加载仍待验收。详见 [验收](../VALIDATION.md)。
 
 ## 安全边界
 

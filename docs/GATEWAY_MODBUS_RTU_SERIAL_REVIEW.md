@@ -1,7 +1,7 @@
 # A9-14c · Modbus RTU 真实串口接入候选
 
 - 日期：2026-12-09
-- 状态：实现候选已提交 PR #306 Draft；依赖锁文件、Windows 原生加载、完整质量链及虚拟串口互操作尚待验收。
+- 状态：PR #306 Draft；Windows 锁文件及原生加载已取得初步证据，CLI 修复后复验与真实虚拟串口互操作仍未完成。
 - 关联：FR-003、FR-004、FR-009、FR-010、NFR-001、NFR-002、NFR-006。
 - 基线：main `fb63371a14dbc38b9e67c545e6a73e8af6dd72e5`；沿用原 A9-14c 编号，由 PR #306 同一 Draft 分支承载实现，不新开 PR、不合并 main。
 
@@ -29,7 +29,7 @@ PR #275 的离线 RTU 已进入 main。实际源码：
 - [Linux 实现](https://github.com/serialport/bindings-cpp/blob/v13.0.1/lib/linux.ts)：关闭会停止并销毁 Poller，再关闭 fd；Linux 行为不能代替 Windows 或真实 RS-485 验收。
 - [npm 发布记录](https://www.npmjs.com/package/@serialport/bindings-cpp/v/13.0.1) 与 [公开直接漏洞查询](https://security.snyk.io/package/npm/%40serialport%2Fbindings-cpp)：当前查询未显示该包直接漏洞，不覆盖传递依赖、原生 ABI、安装脚本或实际归档安全。
 
-现有根 [package.json](../package.json) 固定 Node 24.18.0、pnpm 12.23.0。上游最低 Node 要求与此不冲突，但不能据此断言 Node 24 原生加载成功。仍需取得实际 npm 归档、预编译目标、许可证和完整传递依赖图；使用真实 pnpm 生成锁文件，禁止手工补写 integrity、importer 或 snapshots；冻结安装与依赖检查之后再确认实际运行时导出及 NodeNext 类型。
+现有根 [package.json](../package.json) 固定 Node 24.18.0、pnpm 12.23.0。上游最低 Node 要求与此不冲突，但不能据此断言 Node 24 原生加载成功。正式锁文件及 Windows 原生加载见下节实际证据；仍需完成实际归档、预编译目标、许可证和完整供应链评审，不手工补写锁文件或批准安装脚本。
 
 ## 3. 传输候选约束与负向验收
 
@@ -53,10 +53,11 @@ PR #275 的离线 RTU 已进入 main。实际源码：
 - 2026-12-09 在 PR #306 Draft 中新增实现候选：\`apps/gateway/src/drivers/modbus-rtu/serialport-binding.ts\`、\`modbus-rtu-serial-driver.ts\`、\`apps/gateway/lab/modbus-rtu-serial-simulator.mjs\`、离线回归与显式互操作入口；Registry 新增 \`modbus-rtu/local\`，保留 \`modbus-rtu/offline\`。未修改 Core Schema、Server、双框架 UI、Modbus TCP Driver 或其 optional override。
 - 串口实验默认关闭：\`SCADA_GATEWAY_MODBUS_RTU_LAB_ENABLED=false\`；显式启用后仍须分别配置驱动端与模拟器端串口。路径仅允许 Windows COM1–COM256 或 Linux \`/dev/ttyUSB*\`、\`/dev/ttyACM*\`、\`/dev/ttyS*\` 固定格式，不枚举设备、不设置默认端口、不自动连接。独立互操作命令另需唯一确认参数。
 - 代码候选固定 19200、8E1、独占打开、无硬件/软件流控；复用既有 FC04 请求与 CRC，正常 7 字节帧和异常 5 字节帧分开处理。分片读取累计到固定长度；每次请求前 `flush()` 清理残留输入，读取后采用 5ms 保守帧间等待。由于当前底层 API 没有非阻塞窥读，无法证明所有额外尾随字节都会被拒绝；JavaScript 计时也不证明物理层 t1.5/t3.5 微秒精度。RTU 无事务 ID，互操作 Host 显式 `maxRetries=0`，不宣称跨会话防重放。
-- 新增 `@serialport/bindings-cpp@13.0.1` Catalog 与 Gateway Manifest 候选。根 `allowBuilds:false` 拒绝安装阶段执行 `node-gyp-build` 脚本，不批准自动源码编译；运行时只尝试加载归档预编译二进制，缺少目标平台二进制时失败关闭。**当前 pnpm-lock.yaml 尚未更新**；协作环境 `git ls-remote` 因 GitHub DNS 失败，无法执行固定 pnpm 12.23.0 生成锁文件。npm 页面确认 13.0.1、MIT、五项直接依赖；Windows x64 预编译文件名、归档完整性和本机原生加载尚未实际核验。直接漏洞查询无已知直接漏洞，不替代完整传递依赖审计。
-- Driver、Registry、模拟器与互操作入口均拒绝 `NODE_ENV=production`；Registry 和模拟器分别校验驱动端、模拟器端是两个不同路径。互操作进程清理先发送 SIGTERM，超时再尝试 SIGKILL，不使用 `process.exit()` 绕过子进程句柄。
-- 本轮没有执行 Windows Node、真实原生串口、正式 pnpm 安装、Gateway TypeScript、Vite+、Node 专项、共享配置、中文、文档或 Git 差异检查。不能将候选代码视为已验收；没有连接真实物理设备。
-- 下一步先由维护者在 Windows 使用固定 pnpm 12.23.0 执行 \`pnpm install --lockfile-only\`，审阅并提交正式锁文件；再执行 \`pnpm install --frozen-lockfile\`、\`pnpm run deps:check\`、\`pnpm run build:core\`、\`pnpm run test:gateway:modbus-rtu:serial\`、Registry、Gateway 类型、环境/共享配置、中文、Vite+、文档及 Git 差异检查。全部通过后，另行在已确认的虚拟串口对上显式执行 \`pnpm run lab:gateway:modbus-rtu:serial:interop -- --confirm-modbus-rtu-serial-interop\`。
+- 维护者 Windows 在提交 `4cc54564` 对应格式化前工作区使用 pnpm 12.23.0 生成正式锁文件，依赖检查 17 个清单/59 项 Catalog、冻结安装、Core 构建、Registry 18/18、Gateway TypeScript、环境/共享配置、中文 683 个文件、Vite+ 838 个格式文件/648 个受检文件零警告错误、115 份 Markdown 与 Git 差异检查通过。独立串口专项 21/23，两个互操作 CLI 拒绝用例 spawnSync ETIMEDOUT；随后 Gateway 全量第一组 327 通过/2 跳过/0 失败、扩展组 17/17，累计 344 通过/2 跳过。实际互操作命令退出 1，仅通用失败提示。正式锁文件与 17 个其他文件格式调整已推送；完整验收未通过，不能把后续全量复验或打印的成功提示解释为首次失败已关闭。
+- 锁文件差异经远端复核为六个新增包条目及对应 importer、Catalog 与 snapshots；固定 bindings-cpp 13.0.1、bindings-interface 1.2.2、parser-readline/parser-delimiter 13.0.0、debug 4.4.0、node-addon-api 8.3.0，复用 node-gyp-build 4.8.4 与既有相关依赖。原 Modbus TCP optional override 与 allowBuilds:false 不变，未发现无关依赖升级。Windows 原生绑定加载用例通过，仅证明本机加载，不证明完整归档、许可、安全或物理串口兼容性。
+- 修复候选将模拟器及互操作 CLI 的确认参数、进程生产环境、根环境加载后生产环境和实验开关检查放在业务模块动态加载之前；保持端点白名单、双端点不同、独占打开、FC04、无重试、原 5000ms 拒绝测试预算。互操作在加载 Gateway 前验证端点；固定诊断区分环境、模块、端点、模拟器就绪、原生绑定、打开、请求、响应、排空、关闭、采样、Host 终态及退出。模拟器诊断仅允许完整固定行转发，不打印原始异常、端口或外部 stderr；退出等待改用 close 事件并清除竞争定时器，保留 SIGTERM/SIGKILL 和未确认退出失败，不调用 process.exit。
+- 协作 Linux Node.js 22.16.0 在隔离目录还原三个候选 MJS 及原串口绑定，Git Blob 分别为 `1a2dd8d20f62b4a4fc7880854f996c071a556171`、`4de0c2d728e9a2a83878dbd8ad8941aae6660929`、`e1bbe2f7876696bf876029d37c1d39267acf1b72`、`901a0ce3e63741e2ca943bd468691046fc94ca26`，与远端一致。三份 MJS node --check 通过；首轮 Node 22 未启用 TypeScript 类型擦除导致 6/7，通过 NODE_OPTIONS='--experimental-strip-types --disable-warning=ExperimentalWarning' 修正协作运行参数后，实际 CLI 回归 7/7（933.944639ms），零失败、取消或跳过。三项新增用例在无项目依赖的隔离目录覆盖未确认/生产拒绝、实验开关拒绝、模块缺失及非法端点脱敏；没有打开串口、加载原生模块或运行真实采集。协作无法解析 GitHub 克隆域名，未执行固定 Node 24、完整 Gateway、正式 Vite+、类型、中文或文档检查；错误复盘全文已获取并核对相关条目，未逐段通读。
+- Windows 快进分支后，先执行冻结安装、Core 构建及串口独立专项（预期 26 项，全部通过）；再执行 Gateway TypeScript、messages:check、vp check --fix、vp check、docs:check、git diff --check 及完整 test:gateway（预期 349 项，其中既有 2 项 Windows 跳过，347 通过、0 失败）。只在独立虚拟串口对已明确确认、配置无误且自动回归通过后单独执行真实互操作。不得自动重试、选择现场端口、合并 main 或标记真实互操作完成。
 - 保持 PR #306 Draft、Assignee \`adui-dev\`；不合并 main，不连接现场 PLC/DCS/RS-485，不启用通用写入或生产可信上行。
 
 保持 PR #303/#304/#305 原状态、A9-07 独立工作线及 Sparkplug 暂缓，不开放生产可信上行、设备写入或现场部署，不进入 A9-14d。本记录不构成任何实际设备连接授权。

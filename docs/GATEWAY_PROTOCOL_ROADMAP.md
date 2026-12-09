@@ -430,6 +430,6 @@ Windows 增量验收：`pnpm run build:core && pnpm run test:gateway:fins && nod
 
 PR #306 沿用原 A9-14c Draft 分支继续实现，Assignee 为 adui-dev。已在既有离线 RTU 编解码基础上增加底层 SerialPort 绑定、固定只读串口 Driver、\`modbus-rtu/local\` Registry profile、版本化本机模板、独立串口模拟器、离线生命周期/分片/CRC/超时回归及显式虚拟串口互操作入口。原 \`modbus-rtu/offline\` 与 SNMPv3 离线行为保留；Modbus TCP 依赖及 optional override 不改变。
 
-原生依赖候选为 `@serialport/bindings-cpp@13.0.1`，根 Catalog 和 Gateway Manifest 已声明；`allowBuilds:false` 明确拒绝执行 `node-gyp-build` 安装脚本，不允许自动源码编译，运行时仅尝试加载归档预编译，缺少匹配二进制时失败关闭。正式 `pnpm-lock.yaml` 尚待固定 pnpm 12.23.0 生成；协作环境无法访问 GitHub/npm Registry，因此没有执行安装、NodeNext、Vite+、测试、中文、文档或完整质量链。不能把代码候选描述为已通过验证。
+原生依赖候选为 `@serialport/bindings-cpp@13.0.1`，根 Catalog 和 Gateway Manifest 已声明；`allowBuilds:false` 明确拒绝执行 `node-gyp-build` 安装脚本，不允许自动源码编译，运行时仅尝试加载归档预编译，缺少匹配二进制时失败关闭。维护者已使用固定 pnpm 12.23.0 生成正式锁文件，冻结安装和 Windows 原生绑定加载通过；独立专项 21/23（两项 CLI 超时），随后全量 Gateway 344 通过/2 跳过，实际互操作退出 1。E-253/E-254 候选将门禁前置、动态加载及固定阶段诊断，局部 CLI 7/7，正式 Windows 修复后复验及真实串口互操作仍待完成，不改变协议验收级别。
 
 实验默认关闭，必须设置 `SCADA_GATEWAY_MODBUS_RTU_LAB_ENABLED=true` 并显式指定两个不同的串口端点；Driver、Registry、模拟器及互操作入口拒绝 `NODE_ENV=production`，模拟器自身也核验驱动与模拟器端口不相同。维护者必须确认端点确实是虚拟串口对或隔离测试设备，代码无法证明设备物理属性。固定 19200 8E1 是本机候选参数，不是现场设备默认值；只发 FC04，不开放任何写入。真实互操作需单独确认参数，不进入 ready。未连接现场 PLC/DCS/RS-485；不提高生产设备接入或可信上行准入。详见 [评审记录](GATEWAY_MODBUS_RTU_SERIAL_REVIEW.md) 与 [ADR-0082](adr/0082-modbus-rtu-serial-adapter-poc.md)。
