@@ -7390,12 +7390,12 @@ Windows 增量验收：`pnpm run build:core && pnpm run test:gateway:fins && nod
 - 固定底层绑定类型与加载：[serialport-binding.ts](../apps/gateway/src/drivers/modbus-rtu/serialport-binding.ts)。
 - 只读 FC04 驱动：[modbus-rtu-serial-driver.ts](../apps/gateway/src/drivers/modbus-rtu/modbus-rtu-serial-driver.ts)；复用既有 RTU 帧与 CRC，不复制解析器。
 - Registry \`modbus-rtu/local\` 与模板 \`modbus-rtu-local-v1\`，原 \`modbus-rtu/offline\` 保持。
-- 离线回归：[modbus-rtu-serial.cases.mjs](../apps/gateway/test/modbus-rtu-serial.cases.mjs)，进入 \`test:gateway\`；真实互操作入口 [modbus-rtu-serial-interop.mjs](../apps/gateway/test/modbus-rtu-serial-interop.mjs) 不进入 ready。
+- 离线回归：[modbus-rtu-serial.cases.mjs](../apps/gateway/test/modbus-rtu-serial.cases.mjs) 与 [互操作 CLI 负向回归](../apps/gateway/test/modbus-rtu-serial-interop.cases.mjs)，进入 `test:gateway`；真实互操作入口 [modbus-rtu-serial-interop.mjs](../apps/gateway/test/modbus-rtu-serial-interop.mjs) 不进入 ready。
 - 独立串口模拟器：[modbus-rtu-serial-simulator.mjs](../apps/gateway/lab/modbus-rtu-serial-simulator.mjs)，固定两次 FC04 请求/响应及 30 秒 watchdog。
 
-新增根环境变量默认关闭：\`SCADA_GATEWAY_MODBUS_RTU_LAB_ENABLED=false\`，两个串口路径均为空。只有维护者确认虚拟串口对或隔离设备、设置启用开关和两个不同端口后，才可运行真实互操作。固定 19200 8E1 仅为本机实验参数；RTU 无事务 ID，真实 Host \`maxRetries=0\`。不证明物理层微秒时序或完整 RTU 规范符合性。
+新增根环境变量默认关闭：`SCADA_GATEWAY_MODBUS_RTU_LAB_ENABLED=false`，两个串口路径均为空。只有维护者确认虚拟串口对或隔离设备、设置启用开关和两个不同端口后，才可运行真实互操作；Driver、Registry、模拟器和互操作入口拒绝 `NODE_ENV=production`，模拟器自身再次核对双端口不同。固定 19200 8E1 仅为本机实验参数；RTU 无事务 ID，真实 Host `maxRetries=0`。每次请求前 `flush()` 清理残留输入，但底层 API 无非阻塞窥读，不能宣称所有额外尾随字节均可被检测；5ms JavaScript 等待不证明物理层微秒时序或完整 RTU 规范符合性。
 
-依赖候选 \`@serialport/bindings-cpp@13.0.1\` 已写入 Catalog、Gateway Manifest 与 \`allowBuilds\`，但 **pnpm-lock.yaml 尚未更新**。协作环境无法访问 GitHub/npm Registry，未执行固定 pnpm 安装、冻结安装、原生模块加载、Gateway TypeScript、Node 专项、Registry、config:check、messages:check、Vite+、docs:check 或 git diff --check。所有代码与依赖仍属待验收候选。
+依赖候选 `@serialport/bindings-cpp@13.0.1` 已写入 Catalog 与 Gateway Manifest；根 `allowBuilds:false` 明确拒绝其 `node-gyp-build` 安装脚本执行，不批准源码编译，运行时只尝试加载归档预编译二进制。**pnpm-lock.yaml 尚未更新**。协作环境无法访问 GitHub/npm Registry，未执行固定 pnpm 安装、冻结安装、原生模块加载、Gateway TypeScript、Node 专项、Registry、env/config/shared config、messages、Vite+、docs 或 git diff --check。所有代码与依赖仍属待验收候选。
 
 Windows 集中增量验收（先生成并审阅锁文件）：
 
@@ -7407,6 +7407,7 @@ pnpm run build:core
 pnpm run test:gateway:modbus-rtu:serial
 node --test apps/gateway/test/adapter-registry.cases.mjs
 pnpm run typecheck:gateway
+pnpm run env:check
 pnpm run config:check
 pnpm run messages:check
 vp check --fix

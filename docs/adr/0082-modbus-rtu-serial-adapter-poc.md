@@ -15,7 +15,7 @@
 
 Gateway 直接依赖固定版本 \`@serialport/bindings-cpp@13.0.1\`，只使用其底层 \`autoDetect/open/read/write/drain/flush/close\` API，不引入全量 \`serialport\` 流抽象或第二套 Modbus RTU 解析器。依赖版本由根 pnpm Catalog 管理，保留既有 \`modbus-serial@8.0.25>serialport:optional\` override；不让 Modbus TCP 引入串口原生依赖。
 
-仅为 \`@serialport/bindings-cpp\` 声明 pnpm \`allowBuilds\`。该包含原生 N-API 绑定和预编译资源，安装脚本须经供应链许可门禁；正式锁文件只能由仓库固定 pnpm 12.23.0 生成，不允许手工编造 integrity 或 snapshots。
+根 `allowBuilds` 对 `@serialport/bindings-cpp` 显式设为 `false`，安装阶段拒绝执行其 `node-gyp-build` 脚本。运行时通过包提供的加载器尝试加载归档内的预编译 N-API 二进制，不自动从源码编译；若 Windows/Linux 目标缺少匹配二进制，原生绑定加载测试应失败关闭。未来若需要源码编译，必须另行取得维护者明确批准后再调整 `allowBuilds`。正式锁文件只能由仓库固定 pnpm 12.23.0 生成，不允许手工编造 integrity 或 snapshots。
 
 上游 npm 页面列出版本 13.0.1、MIT、五项直接依赖及内置 TypeScript 声明；SerialPort 安装指南说明常见平台预编译二进制随包分发，UNPKG 归档目录显示包含 prebuilds 与 LICENSE。当前尚未取得本仓库实际安装归档、逐项预编译文件名、传递依赖锁定图及 Windows 原生加载证据，因此依赖准入仍待复验。参见 [npm 13.0.1](https://www.npmjs.com/package/@serialport/bindings-cpp)、[安装说明](https://serialport.io/docs/guide-installation/)、[归档目录](https://app.unpkg.com/%40serialport/bindings-cpp%4013.0.1)、[直接漏洞查询](https://security.snyk.io/package/npm/%40serialport%2Fbindings-cpp)。
 
@@ -34,17 +34,17 @@ Gateway 直接依赖固定版本 \`@serialport/bindings-cpp@13.0.1\`，只使用
 - 参数候选：19200 baud、8 data bits、even parity、1 stop bit（8E1）、lock=true、关闭 RTS/CTS 与 XON/XOFF、HUPCL=false。该值仅用于独立实验，不是现场设备通用配置。
 - 只发送既有固定 FC04 请求：站号 1、起始地址 0、数量 1；不接受任意报文、地址、功能码、广播、写寄存器或控制 API。
 - 复用既有 RTU CRC 与固定 Tag \`lab.modbus-rtu.level\`，原始值 0～1000 按 0.1 缩放；成功样本为 GOOD、sourceTimestamp=null。
-- 串口读按实际 bytesRead 累计到固定帧长；正常帧为 7 字节，异常响应为 5 字节，CRC 必须先验证。截断、额外残留、错误站号/功能/字节数、越界值和异常响应均拒绝并关闭本会话。
-- 每个 Driver 只有一个句柄、一个在途读取。打开阶段取消须等待晚到句柄并关闭；read 超时、取消和协议错误均停止该实例。关闭 Promise 幂等，但底层关闭失败必须向 Runner 暴露，不得伪报 CLOSED。
+- 串口读按实际 bytesRead 累计到固定帧长；正常帧为 7 字节，异常响应为 5 字节，CRC 必须先验证。截断、错误站号/功能/字节数、越界值和异常响应均拒绝并关闭本会话。每次请求前 `flush()` 清理上一轮残留输入，残留不会作为样本交付；但当前底层 API 没有非阻塞窥读，不能证明所有额外尾随字节都会被检测并拒绝，必须保留此实验限制。
+- 每个 Driver 只有一个句柄、一个在途读取。打开阶段取消须等待晚到句柄并关闭；read 超时、取消（包括调用前已取消）和协议错误均停止该实例。关闭 Promise 幂等，但底层关闭失败必须向 Runner 暴露，不得伪报 CLOSED。Driver、Registry、模拟器和互操作入口拒绝 `NODE_ENV=production`；Registry 与模拟器分别校验两个不同的端口。
 - RTU 无事务 ID；实验 Host 使用 maxRetries=0。响应读取后采用 5ms 保守帧间等待，但不声称 JavaScript 计时证明物理层 t1.5/t3.5 精度或完整串行线路规范符合性。
 
 ### 独立模拟器与验证
 
-独立模拟器只接受两次固定 FC04 金样请求，返回两份独立 CRC 正确的固定响应；仅在唯一 CLI 确认参数与环境启用后打开串口，30 秒 watchdog、信号关闭、输出有界且不回显串口路径。真实互操作入口自行启动模拟器子进程，使用共享 Gateway Host 验证 snapshot/delta、值、质量、无重试、关闭和子进程退出。Mock/离线回归进入 ready；真实串口互操作不进入 ready，缺少虚拟端口时不得默认为通过。
+独立模拟器只接受两次固定 FC04 金样请求，返回两份独立 CRC 正确的固定响应；仅在唯一 CLI 确认参数、实验开关、两个不同端口及非生产环境均满足后打开串口，30 秒 watchdog、信号关闭、输出有界且不回显串口路径。真实互操作入口自行启动模拟器子进程，使用共享 Gateway Host 验证 snapshot/delta、值、质量、无重试、关闭和子进程退出。Mock/离线回归进入 ready；真实串口互操作不进入 ready，缺少虚拟端口时不得默认为通过。
 
 ## 当前验收状态
 
-PR #306 当前为 Draft。实现候选已加入 Registry、驱动、独立模拟器、离线回归、显式互操作入口和环境检查；pnpm Catalog、Gateway Manifest 与原生脚本许可已声明，但 pnpm-lock.yaml 尚未由固定 pnpm 生成。Windows 依赖安装、NodeNext 类型检查、Vite+ 零警告、Gateway/Registry 测试、中文/文档门禁和实际虚拟串口互操作均待维护者复验。
+PR #306 当前为 Draft。实现候选已加入 Registry、Driver、独立模拟器、离线回归、显式互操作入口和环境检查；pnpm Catalog 与 Gateway Manifest 已声明。`allowBuilds:false` 明确拒绝安装脚本执行，当前不批准源码编译；运行时预编译加载仍须在 Windows/Linux 实际验证。pnpm-lock.yaml 尚未由固定 pnpm 生成。Windows 依赖安装、NodeNext 类型检查、Vite+ 零警告、Gateway/Registry 测试、中文/文档门禁和实际虚拟串口互操作均待维护者复验。
 
 ## 安全边界
 
