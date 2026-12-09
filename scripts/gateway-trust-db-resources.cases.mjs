@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { gatewayTrustDbTarget as target, reserveGatewayTrustDbResources, verifyGatewayTrustDbReservation, createStoppedGatewayTrustDbContainer, verifyStoppedGatewayTrustDbContainer } from "./gateway-trust-db-host.mjs";
+import { spawn } from "node:child_process";
+import { gatewayTrustDbTarget as target, reserveGatewayTrustDbResources, verifyGatewayTrustDbReservation, createStoppedGatewayTrustDbContainer, verifyStoppedGatewayTrustDbContainer, startGatewayTrustDbContainer, verifyRunningGatewayTrustDbContainer } from "./gateway-trust-db-host.mjs";
 import { gatewayTrustBootstrap, gatewayTrustBootstrapCommand } from "./gateway-trust-db-bootstrap.mjs";
 
 const project = "com.docker.compose.project=" + target.project;
@@ -226,4 +227,108 @@ void test("停止态记录复核拒绝后续目录漂移且不删除资源", () 
   f.state.container.networks[target.network].NetworkID = networkId;
   assert.throws(() => verifyStoppedGatewayTrustDbContainer(f.run, record), /证据已漂移/u);
   assert.deepEqual(writes(f), ["network", "volume", "container"]);
+});
+
+
+// 本地子进程模拟固定引导交接；资源目录仍为替身，不连接 Docker 或数据库。
+function startup(f) {
+  /** @type {{calls: string[][], child: import("node:child_process").ChildProcessWithoutNullStreams | undefined, mutate: () => void, duringRead: () => void}} 本次模拟启动状态。 */
+  const state = { calls: [], child: undefined, mutate: () => {}, duringRead: () => {} };
+  const lease = {
+    assertCurrent() {},
+    async withPassword(role, consume) {
+      const bytes = Buffer.from((role === "owner" ? "a" : "b").repeat(43));
+      try { await consume(bytes); state.duringRead(); } finally { bytes.fill(0); }
+    },
+  };
+  const runner = {
+    run: f.run,
+    composeVersion: "5.8.1",
+    engineVersion: "29.10.1",
+    startPiped(args) {
+      state.calls.push(args);
+      assert.deepEqual(args, ["container", "start", "--attach", "--interactive", containerId]);
+      Object.assign(f.state.container, { running: true, status: "running", startedAt: createdAt });
+      f.state.container.networks[target.network].NetworkID = networkId;
+      f.state.network.members = { [containerId]: { Name: target.container } };
+      f.state.container.mounts.push({ Type: "tmpfs", Destination: gatewayTrustBootstrap.secretDirectory, RW: true, Source: "" });
+      state.mutate();
+      state.child = spawn(process.execPath, ["-e", 'process.stdin.resume(); process.stdin.on("end", () => { process.stdout.write("GATEWAY_TRUST_BOOTSTRAP_HANDOFF\\n"); setInterval(() => {}, 1000); });'], { stdio: ["pipe", "pipe", "pipe"], shell: false, windowsHide: true });
+      return state.child;
+    },
+  };
+  return { state, lease, runner };
+}
+
+void test("停止态记录仅允许同一端口启动一次，运行态交接不代表数据库准入", async () => {
+  const f = fixture();
+  const s = startup(f);
+  const stopped = createStoppedGatewayTrustDbContainer(f.run, reserveGatewayTrustDbResources(f.run));
+  await assert.rejects(startGatewayTrustDbContainer(s.runner, { ...stopped }, s.lease), /缺少本次停止态容器记录/u);
+  await assert.rejects(startGatewayTrustDbContainer({ ...s.runner, run: (...args) => f.run(...args) }, stopped, s.lease), /缺少本次停止态容器记录/u);
+  assert.deepEqual(s.state.calls, []);
+  const record = await startGatewayTrustDbContainer(s.runner, stopped, s.lease);
+  try {
+    const report = verifyRunningGatewayTrustDbContainer(s.runner, record);
+    assert.equal(report.runningHostVerified, true);
+    assert.equal(report.bootstrapHandoff, true);
+    for (const field of ["preparedHostVerified", "databaseAuthenticated", "databaseBackendsReclaimed", "databaseAdmissionPassed", "planAdmitted", "databaseWriteAdmitted", "productionAdmitted"]) assert.equal(report[field], false);
+    assert.match(record.runningFingerprint, /^[a-f0-9]{64}$/u);
+    assert.throws(() => verifyRunningGatewayTrustDbContainer(s.runner, { ...record }), /缺少本次运行态容器记录/u);
+    assert.throws(() => verifyRunningGatewayTrustDbContainer({ ...s.runner }, record), /缺少本次运行态容器记录/u);
+    assert.throws(() => verifyStoppedGatewayTrustDbContainer(f.run, stopped), /缺少本次停止态容器记录/u);
+    await assert.rejects(startGatewayTrustDbContainer(s.runner, stopped, s.lease), /缺少本次停止态容器记录/u);
+    assert.equal(s.state.calls.length, 1);
+  } finally { await record.closeLocalAttachment(); }
+  assert.throws(() => verifyRunningGatewayTrustDbContainer(s.runner, record), /缺少本次运行态容器记录/u);
+  assert.ok(s.state.child);
+  assert.notEqual(s.state.child.signalCode ?? s.state.child.exitCode, null);
+});
+
+void test("口令读取期间停止态漂移时拒绝启动，原记录永久消费", async () => {
+  const f = fixture();
+  const s = startup(f);
+  const stopped = createStoppedGatewayTrustDbContainer(f.run, reserveGatewayTrustDbResources(f.run));
+  s.state.duringRead = () => { f.state.container.tmpfs = {}; };
+  await assert.rejects(startGatewayTrustDbContainer(s.runner, stopped, s.lease), /禁止重试或自动删除/u);
+  assert.deepEqual(s.state.calls, []);
+  f.state.container.tmpfs = { [gatewayTrustBootstrap.secretDirectory]: gatewayTrustBootstrap.tmpfsOptions };
+  await assert.rejects(startGatewayTrustDbContainer(s.runner, stopped, s.lease), /缺少本次停止态容器记录/u);
+});
+
+void test("交接后网络、固定挂载或启动策略漂移拒绝记录并回收本地附着", async () => {
+  for (const change of [
+    (f) => { f.state.container.tmpfs = {}; },
+    (f) => { f.state.container.mounts.push({ Type: "tmpfs", Destination: "/foreign", RW: true }); },
+    (f) => { f.state.container.mounts.push({ Type: "bind", Destination: "/foreign" }); },
+    (f) => { f.state.container.mountConfigs[0].VolumeOptions.NoCopy = false; },
+    (f) => { f.state.container.networks[target.network].NetworkID = ""; },
+    (f) => { f.state.network.members = {}; },
+    (f) => { f.state.container.restartCount = 1; },
+    (f) => { f.state.container.logConfig.Type = "json-file"; },
+    (f) => { f.state.container.command.push("unknown"); },
+  ]) {
+    const f = fixture();
+    const s = startup(f);
+    const stopped = createStoppedGatewayTrustDbContainer(f.run, reserveGatewayTrustDbResources(f.run));
+    s.state.mutate = () => change(f);
+    await assert.rejects(startGatewayTrustDbContainer(s.runner, stopped, s.lease), /禁止重试或自动删除/u);
+    assert.ok(s.state.child);
+    assert.notEqual(s.state.child.signalCode ?? s.state.child.exitCode, null);
+    assert.equal(s.state.calls.length, 1);
+    await assert.rejects(startGatewayTrustDbContainer(s.runner, stopped, s.lease), /缺少本次停止态容器记录/u);
+  }
+});
+
+void test("运行态二次核验漂移后恢复目录也不能恢复原准入记录", async () => {
+  const f = fixture();
+  const s = startup(f);
+  const stopped = createStoppedGatewayTrustDbContainer(f.run, reserveGatewayTrustDbResources(f.run));
+  const record = await startGatewayTrustDbContainer(s.runner, stopped, s.lease);
+  try {
+    f.state.container.startedAt = "2026-12-09T01:00:00Z";
+    assert.throws(() => verifyRunningGatewayTrustDbContainer(s.runner, record), /证据已失效/u);
+    f.state.container.startedAt = createdAt;
+    assert.throws(() => verifyRunningGatewayTrustDbContainer(s.runner, record), /缺少本次运行态容器记录/u);
+  } finally { await record.closeLocalAttachment(); }
 });

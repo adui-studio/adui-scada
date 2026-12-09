@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual } from "node:util";
 import { buildGatewayTrustContainerArgs, gatewayTrustBootstrap, gatewayTrustBootstrapCommand } from "./gateway-trust-db-bootstrap.mjs";
+import { startGatewayTrustBootstrap } from "./gateway-trust-db-start.mjs";
 
 const indexDigest = "sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e";
 const manifestDigest = "sha256:3fb624f672a1cb628d0bdc0f533cffad31345421eedf16ab1f85ed1ea0d07d2e";
@@ -321,19 +322,22 @@ const stoppedContainerFormat = containerFormat.slice(0, -1) + [
 /** @type {WeakMap<Readonly<StoppedRecord>, DockerRun>} 停止态记录只绑定创建端口。 */
 const stoppedRecords = new WeakMap();
 
-/** @param {DockerRun} run 同一运行端口。 @param {Reservation & {containerId: string}} record 本次新建资源身份。 */
-function stoppedSnapshot(run, record) {
+/** @param {DockerRun} run 同一运行端口。 @param {Reservation & {containerId: string}} record 本次新建资源身份。 @param {boolean} running 是否核验已交接的运行态。 */
+function registeredSnapshot(run, record, running = false) {
   const resources = reserveSnapshot(run, record, true, record.containerId);
-  const container = inspect(run, "container", record.containerId, stoppedContainerFormat, "本次停止态容器");
+  const container = inspect(run, "container", record.containerId, stoppedContainerFormat, running ? "本次运行态容器" : "本次停止态容器");
   const secretDirectory = gatewayTrustBootstrap.secretDirectory;
   requireMatch(
     container?.id === record.containerId && container.name === "/" + target.container &&
       container.image === record.imageId && container.project === target.project &&
       container.service === "postgres" && container.creation === record.creationId &&
-      container.status === "created" && container.running === false && container.paused === false &&
-      container.restarting === false && container.dead === false && container.restartCount === 0 &&
-      container.startedAt === "0001-01-01T00:00:00Z",
-    "可信采集容器不是本次新建且从未启动的停止态",
+      container.paused === false && container.restarting === false && container.dead === false &&
+      container.restartCount === 0 && (running ?
+        container.status === "running" && container.running === true &&
+          typeof container.startedAt === "string" && Number.isFinite(Date.parse(container.startedAt)) &&
+          container.startedAt !== "0001-01-01T00:00:00Z" :
+        container.status === "created" && container.running === false && container.startedAt === "0001-01-01T00:00:00Z"),
+    running ? "可信采集容器运行身份或状态不一致" : "可信采集容器不是本次新建且从未启动的停止态",
   );
   requireMatch(
     isDeepStrictEqual(container.entrypoint, [gatewayTrustBootstrap.entrypoint]) &&
@@ -346,13 +350,18 @@ function stoppedSnapshot(run, record) {
   );
   requireMatch(
     [target.network, record.networkId].includes(container.networkMode) &&
-      (emptyMap(container.networks) || (isDeepStrictEqual(Object.keys(container.networks ?? {}), [target.network]) &&
-        ["", record.networkId].includes(container.networks[target.network]?.NetworkID))) &&
+      (running ?
+        isDeepStrictEqual(Object.keys(resources.network.members ?? {}), [record.containerId]) &&
+          resources.network.members[record.containerId]?.Name === target.container &&
+          isDeepStrictEqual(Object.keys(container.networks ?? {}), [target.network]) &&
+          container.networks[target.network]?.NetworkID === record.networkId :
+        emptyMap(container.networks) || (isDeepStrictEqual(Object.keys(container.networks ?? {}), [target.network]) &&
+          ["", record.networkId].includes(container.networks[target.network]?.NetworkID))) &&
       emptyMap(container.bindings) && noPublishedPorts(container.ports) && container.publishAll === false &&
       container.privileged === false && container.pidMode === "" && ["", "private"].includes(container.ipcMode) &&
       emptyArray(container.capAdd) && emptyArray(container.devices) && emptyArray(container.deviceRequests) &&
       emptyArray(container.binds),
-    "可信采集停止态容器网络或权限隔离不一致",
+    running ? "可信采集运行态容器网络或权限隔离不一致" : "可信采集停止态容器网络或权限隔离不一致",
   );
   const mounts = Array.isArray(container.mounts) ? container.mounts : [];
   const volumes = mounts.filter((item) => item?.Type === "volume");
@@ -368,7 +377,7 @@ function stoppedSnapshot(run, record) {
       isDeepStrictEqual(container.tmpfs, { [secretDirectory]: gatewayTrustBootstrap.tmpfsOptions }) &&
       configs.length === 1 && config?.Type === "volume" && config.Source === target.volume &&
       config.Target === target.dataTarget && config.ReadOnly !== true && config.VolumeOptions?.NoCopy === true,
-    "可信采集停止态数据卷或非持久凭据挂载不一致",
+    running ? "可信采集运行态数据卷或非持久凭据挂载不一致" : "可信采集停止态数据卷或非持久凭据挂载不一致",
   );
   return { ...resources, container };
 }
@@ -392,12 +401,12 @@ export function createStoppedGatewayTrustDbContainer(run, record) {
     requireMatch(isId(containerId), "可信采集容器创建 ID 无效");
     stage = "停止态容器双次核验";
     const partial = { ...record, containerId };
-    const after = stoppedSnapshot(run, partial);
+    const after = registeredSnapshot(run, partial);
     const networkWithoutMembers = (network) => Object.fromEntries(Object.entries(network).filter(([key]) => key !== "members"));
     requireMatch(
       isDeepStrictEqual(before.image, after.image) && isDeepStrictEqual(before.volume, after.volume) &&
         isDeepStrictEqual(networkWithoutMembers(before.network), networkWithoutMembers(after.network)) &&
-        isDeepStrictEqual(stoppedSnapshot(run, partial), after),
+        isDeepStrictEqual(registeredSnapshot(run, partial), after),
       "可信采集容器创建证据漂移",
     );
     const stopped = Object.freeze({ ...partial, stoppedFingerprint: reservationFingerprint(after) });
@@ -415,12 +424,113 @@ export function createStoppedGatewayTrustDbContainer(run, record) {
  * @param {DockerRun} run 同一本机运行端口。 @param {Readonly<StoppedRecord>} record 本次停止态创建记录。 */
 export function verifyStoppedGatewayTrustDbContainer(run, record) {
   requireMatch(record && stoppedRecords.get(record) === run, "可信采集缺少本次停止态容器记录");
-  const before = stoppedSnapshot(run, record);
+  requireStoppedSnapshot(run, record);
+}
+
+/** @param {DockerRun} run 同一运行端口。 @param {Readonly<StoppedRecord>} record 原停止态创建记录。 */
+function requireStoppedSnapshot(run, record) {
+  const before = registeredSnapshot(run, record);
   requireMatch(
     reservationFingerprint(before) === record.stoppedFingerprint &&
-      isDeepStrictEqual(stoppedSnapshot(run, record), before),
+      isDeepStrictEqual(registeredSnapshot(run, record), before),
     "可信采集停止态容器证据已漂移",
   );
+  return before;
+}
+
+/** @typedef {ReturnType<typeof import("./docker-opcua-lab.mjs").createLocalDockerRunner>} Runner 同一本机 Docker 端口。 */
+/** @typedef {import("./gateway-trust-db-start.mjs").SecretLease} SecretLease 独立凭据租约。 */
+/** @typedef {Awaited<ReturnType<typeof startGatewayTrustBootstrap>>} Attachment 本机附着生命周期。 */
+/** @typedef {StoppedRecord & {runningFingerprint: string, closeLocalAttachment: () => Promise<void>}} RunningRecord 仅交接与宿主证据，不含数据库认证证明。 */
+/** @type {WeakMap<Readonly<RunningRecord>, {runner: Runner, lease: SecretLease, attachment: Attachment}>} 运行记录绑定原端口及租约。 */
+const runningRecords = new WeakMap();
+
+/**
+ * 内部候选装配：同进程停止态记录仅消费一次；交接不代表数据库就绪或准入。
+ * 不提供 CLI，不允许任意启动参数；失败仅回收本机附着，禁止停止或删除远端资源。
+ * @param {Runner} runner 已核验本机端口。
+ * @param {Readonly<StoppedRecord>} record 本次停止态记录。
+ * @param {SecretLease} lease 本次独立凭据租约，所有权归调用方。
+ * @returns {Promise<Readonly<RunningRecord>>} 已交接且宿主配置复核的内部记录。
+ */
+export async function startGatewayTrustDbContainer(runner, record, lease) {
+  const run = runner.run;
+  requireMatch(record && stoppedRecords.get(record) === run, "可信采集缺少本次停止态容器记录");
+  stoppedRecords.delete(record);
+  /** @type {Attachment | undefined} 本次附着。 */
+  let attachment;
+  try {
+    const before = requireStoppedSnapshot(run, record);
+    attachment = await startGatewayTrustBootstrap(() => {
+      // 凭据读取可能耗时；实际启动前再次核对原停止态。
+      requireStoppedSnapshot(run, record);
+      return runner.startPiped(["container", "start", "--attach", "--interactive", record.containerId]);
+    }, lease);
+    const after = registeredSnapshot(run, record, true);
+    const networkWithoutMembers = (network) => Object.fromEntries(Object.entries(network).filter(([key]) => key !== "members"));
+    requireMatch(
+      isDeepStrictEqual(before.image, after.image) && isDeepStrictEqual(before.volume, after.volume) &&
+        isDeepStrictEqual(networkWithoutMembers(before.network), networkWithoutMembers(after.network)) &&
+        isDeepStrictEqual(registeredSnapshot(run, record, true), after),
+      "可信采集启动前后资源证据漂移",
+    );
+    attachment.assertCurrent();
+    lease.assertCurrent();
+    const currentAttachment = attachment;
+    /** @type {Readonly<RunningRecord>} 本次运行态记录。 */
+    const running = Object.freeze({
+      ...record,
+      runningFingerprint: reservationFingerprint(after),
+      closeLocalAttachment() {
+        runningRecords.delete(running);
+        return currentAttachment.closeLocalAttachment();
+      },
+    });
+    runningRecords.set(running, { runner, lease, attachment: currentAttachment });
+    return running;
+  } catch {
+    if (attachment) {
+      try { await attachment.closeLocalAttachment(); } catch {
+        throw new GatewayTrustHostError("可信采集启动失败且本地附着回收未确认；禁止重试或自动删除");
+      }
+    }
+    throw new GatewayTrustHostError("可信采集受控启动或运行态核验失败；附着及远端状态需独立确认；禁止重试或自动删除");
+  }
+}
+
+/**
+ * 运行态目录只接受本次实际交接记录；任一漂移永久废止该记录。
+ * @param {Runner} runner 同一本机端口。
+ * @param {Readonly<RunningRecord>} record 本次运行态记录。
+ */
+export function verifyRunningGatewayTrustDbContainer(runner, record) {
+  const registered = runningRecords.get(record);
+  if (!registered || registered.runner !== runner) throw new GatewayTrustHostError("可信采集缺少本次运行态容器记录");
+  try {
+    registered.attachment.assertCurrent();
+    registered.lease.assertCurrent();
+    const before = registeredSnapshot(runner.run, record, true);
+    requireMatch(
+      reservationFingerprint(before) === record.runningFingerprint &&
+        isDeepStrictEqual(registeredSnapshot(runner.run, record, true), before),
+      "可信采集运行态容器证据已漂移",
+    );
+    registered.lease.assertCurrent();
+    registered.attachment.assertCurrent();
+    return report("GATEWAY_TRUST_RUNNING_HOST_VERIFIED", {
+      ...before.image,
+      hostFingerprint: record.runningFingerprint,
+      resourcesAbsent: false,
+      runningHostVerified: true,
+      preparedHostVerified: false,
+      bootstrapHandoff: true,
+      databaseAuthenticated: false,
+      databaseBackendsReclaimed: false,
+    });
+  } catch {
+    runningRecords.delete(record);
+    throw new GatewayTrustHostError("可信采集运行态容器或附着证据已失效；禁止重试或自动删除");
+  }
 }
 
 /** 仅供未来经批准的创建流程内部传递实际资源记录；不是用户输入或授权入口。 */
