@@ -65,6 +65,11 @@ function createObserver(child) {
         child.kill();
         return;
       }
+      if (event.event !== "READY" && event.event !== "COMPLETED") {
+        fail(new Error("模拟器发送未知状态"));
+        child.kill();
+        return;
+      }
       if (seen.has(event.event)) {
         fail(new Error("模拟器重复发送状态"));
         child.kill();

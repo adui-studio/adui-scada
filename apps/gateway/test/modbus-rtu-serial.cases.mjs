@@ -157,21 +157,35 @@ void test("Windows 与 Linux 串口路径只接受固定设备命名", () => {
 
 void test("串口读取只接受有进展且未越界的底层字节数", async () => {
   const signal = new AbortController().signal;
-  const buffer = Buffer.alloc(1);
   await assert.rejects(
-    () => readSerialPortBytes({ read: async () => ({ buffer, bytesRead: 0 }) }, 1, signal),
+    () =>
+      readSerialPortBytes(
+        { read: async (buffer) => ({ buffer, bytesRead: 0 }) },
+        1,
+        signal,
+      ),
     /接收字节数无效/u,
   );
   await assert.rejects(
-    () => readSerialPortBytes({ read: async () => ({ buffer, bytesRead: 2 }) }, 1, signal),
+    () =>
+      readSerialPortBytes(
+        { read: async (buffer) => ({ buffer, bytesRead: 2 }) },
+        1,
+        signal,
+      ),
     /接收字节数无效/u,
   );
   await assert.rejects(
-    () => readSerialPortBytes({ read: async (target) => ({ buffer: Buffer.from(target), bytesRead: 1 }) }, 1, signal),
+    () =>
+      readSerialPortBytes(
+        { read: async (buffer) => ({ buffer: Buffer.from(buffer), bytesRead: 1 }) },
+        1,
+        signal,
+      ),
     /接收字节数无效/u,
   );
   await assert.rejects(
-    () => readSerialPortBytes({ read: async () => ({ buffer, bytesRead: 1 }) }, 257, signal),
+    () => readSerialPortBytes({ read: async () => ({ buffer: Buffer.alloc(1), bytesRead: 1 }) }, 257, signal),
     /读取长度超出限制/u,
   );
 });
