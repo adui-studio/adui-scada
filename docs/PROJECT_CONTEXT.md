@@ -4616,3 +4616,12 @@ A9-17 参考欧姆龙 [W342 通信命令参考手册](https://assets.omron.eu/do
 协作 Linux Node.js 22.16.0 实际定向执行十项 FINS 回环 UDP 测试，10/10、零失败/取消/跳过（1863.750098ms），含正常、重放、全部十四个响应头字段变更、长度、值域、静默超时、主动关闭与取消、立即连接阶段取消、固定端口冲突及重新绑定、写入/其他对端/超额拒绝。两份 MJS `node --check` 通过；TypeScript 5.8.3 局部严格 NodeNext 检查使用最小共享 Sample 类型声明夹具，退出 0。三份已实测源码 Git Blob 与远端一致：驱动 `21918c8c95f1b5e822a43fc0f8f4941e6dfdeafa`、模拟器 `d9331f46f9364ca0878b06ebe25d39109ad59f9e`、测试 `f4b48b9708d4e43513fc251165e802d86cf36f2f`。完整仓库的 Registry、两项 Host 集成、Windows、正式 Vite+/pnpm、中文及文档检查尚未执行；错误复盘全文已获取并筛查相关项，未逐段通读。
 
 固定实验不代表 FINS/TCP、其他内存区域、实际欧姆龙设备或生产互操作；真实设备配置、现场认证、可信上行、正式发布及通用写入仍待独立评审授权。保留 Sparkplug 未完成门禁，不启动 Broker、不连接现场、不扩大生产权限。下一批按维护者已确认的协议扩展方向优先评审 Beckhoff ADS，具体参数与 SDK 尚未确定。
+
+
+## 2026-12-09 · A9-14c Modbus RTU 固定本机串口实现候选
+
+PR #306 保持 Draft，Assignee 为 adui-dev，未合并 main。沿用已有 Modbus RTU 离线请求/CRC/Tag 映射，新增 `@serialport/bindings-cpp@13.0.1` 底层绑定候选、固定 FC04 只读 Driver、`modbus-rtu/local` Registry profile、`modbus-rtu-local-v1` 模板、独立串口模拟器、离线生命周期测试和显式虚拟串口互操作入口。原 `modbus-rtu/offline`、SNMPv3、Modbus TCP 及其 optional override 保持不变；未修改 Core Schema、Server 或 Vue/React UI。
+
+实验默认关闭，要求 `SCADA_GATEWAY_MODBUS_RTU_LAB_ENABLED=true`、两个不同的明确串口路径和单独确认参数；Driver、Registry、模拟器、互操作入口拒绝 `NODE_ENV=production`。必须由维护者确认端点是虚拟串口对或隔离测试设备，环境变量不能证明物理设备属性。固定 19200 8E1 只用于本机实验，只发 FC04；不提供设备写入。RTU 无事务 ID，互操作 Host 不重试；5ms 等待不证明物理层微秒精度。当前 `allowBuilds:false` 拒绝安装脚本，运行时只尝试归档预编译；缺失预编译应失败关闭。
+
+当前锁文件未更新；Windows 原生加载、固定 pnpm 安装、Gateway TypeScript、测试、Vite+、中文、文档和实际虚拟串口互操作均待维护者验收。不得将候选代码描述为已通过，不连接现场 PLC/DCS/RS-485，不开放生产可信上行或写入。

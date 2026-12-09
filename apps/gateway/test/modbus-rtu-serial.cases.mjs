@@ -385,6 +385,26 @@ void test("并发读取拒绝且失败后同一驱动不能复活", async () => 
   await assert.rejects(() => driver.connect(new AbortController().signal), /连接状态无效/u);
 });
 
+void test("生产环境禁止创建本机串口驱动且不加载原生绑定", () => {
+  const previous = process.env.NODE_ENV;
+  let loaded = false;
+  try {
+    process.env.NODE_ENV = "production";
+    assert.throws(
+      () =>
+        createModbusRtuSerialGatewayDriver(TEST_PORT_PATH, () => {
+          loaded = true;
+          throw new Error("不应加载原生绑定");
+        }),
+      /生产环境/u,
+    );
+    assert.equal(loaded, false);
+  } finally {
+    if (previous === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = previous;
+  }
+});
+
 void test("未连接即关闭不会加载原生绑定且不能再次连接", async () => {
   let loaded = 0;
   const driver = createModbusRtuSerialGatewayDriver(TEST_PORT_PATH, () => {

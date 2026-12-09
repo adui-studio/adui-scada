@@ -1,4 +1,5 @@
 import { Buffer } from "node:buffer";
+import process from "node:process";
 import { setTimeout as delay } from "node:timers/promises";
 import type { GatewayAcquisitionSample } from "../../../../../packages/core/src/gateway-acquisition.ts";
 import type { ReadonlyGatewayDriver } from "../../readonly-driver.ts";
@@ -39,6 +40,9 @@ export function createModbusRtuSerialGatewayDriver(
   portPath: unknown,
   bindingFactory: () => SerialPortBinding = loadNativeSerialPortBinding,
 ): ReadonlyGatewayDriver {
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("Modbus RTU 本机串口驱动禁止在生产环境运行");
+  }
   const path = resolveModbusRtuSerialPortPath(portPath);
   let state: "NEW" | "OPENING" | "OPEN" | "CLOSING" | "CLOSED" = "NEW";
   let port: SerialPortHandle | undefined;
