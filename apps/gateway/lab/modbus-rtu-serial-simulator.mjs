@@ -44,9 +44,19 @@ async function run() {
   if (process.env.SCADA_GATEWAY_MODBUS_RTU_LAB_ENABLED !== "true") {
     throw new Error("必须显式启用 Modbus RTU 本机实验");
   }
+  const driverPath = resolveModbusRtuSerialPortPath(
+    process.env.SCADA_GATEWAY_MODBUS_RTU_PORT,
+  );
   const path = resolveModbusRtuSerialPortPath(
     process.env.SCADA_GATEWAY_MODBUS_RTU_SIMULATOR_PORT,
   );
+  const comparableDriverPath =
+    process.platform === "win32" ? driverPath.toUpperCase() : driverPath;
+  const comparableSimulatorPath =
+    process.platform === "win32" ? path.toUpperCase() : path;
+  if (comparableDriverPath === comparableSimulatorPath) {
+    throw new Error("Modbus RTU 驱动与模拟器必须使用不同串口");
+  }
   const binding = loadNativeSerialPortBinding();
   const controller = new AbortController();
   let port;
@@ -121,12 +131,14 @@ async function run() {
 }
 
 run().catch((error) => {
-  const confirmationError =
-    error instanceof Error && error.message === "必须显式确认启动 Modbus RTU 串口模拟器";
-  process.stderr.write(
-    (confirmationError
-      ? "必须显式确认启动 Modbus RTU 串口模拟器"
-      : "Modbus RTU 串口模拟器失败或资源关闭未确认") + "\n",
-  );
+  const safeMessage =
+    error instanceof Error &&
+    [
+      "必须显式确认启动 Modbus RTU 串口模拟器",
+      "Modbus RTU 本机串口模拟器禁止在生产环境运行",
+    ].includes(error.message)
+      ? error.message
+      : "Modbus RTU 串口模拟器失败或资源关闭未确认";
+  process.stderr.write(safeMessage + "\n");
   process.exitCode = 1;
 });

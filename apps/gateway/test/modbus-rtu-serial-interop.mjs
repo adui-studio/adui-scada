@@ -225,12 +225,14 @@ async function run() {
 }
 
 run().catch((error) => {
-  const confirmationError =
-    error instanceof Error && error.message === "必须显式确认执行 Modbus RTU 本机串口互操作";
-  process.stderr.write(
-    (confirmationError
-      ? "必须显式确认执行 Modbus RTU 本机串口互操作"
-      : "Modbus RTU 串口互操作失败；请检查虚拟串口对及资源回收证据") + "\n",
-  );
+  const safeMessage =
+    error instanceof Error &&
+    [
+      "必须显式确认执行 Modbus RTU 本机串口互操作",
+      "Modbus RTU 本机串口互操作禁止在生产环境运行",
+    ].includes(error.message)
+      ? error.message
+      : "Modbus RTU 串口互操作失败；请检查虚拟串口对及资源回收证据";
+  process.stderr.write(safeMessage + "\n");
   process.exitCode = 1;
 });
