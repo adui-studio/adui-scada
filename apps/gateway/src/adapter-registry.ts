@@ -205,6 +205,9 @@ export function createGatewayAdapter(
   }
   if (configuration.protocol === "modbus-rtu") {
     if (configuration.profile === "local") {
+      if (process.env.SCADA_GATEWAY_MODBUS_RTU_LAB_ENABLED !== "true") {
+        throw new Error("Modbus RTU 本机串口实验未显式启用");
+      }
       return createModbusRtuSerialGatewayDriver(process.env.SCADA_GATEWAY_MODBUS_RTU_PORT);
     }
     return createPeripheralLabGatewayDriver("modbus-rtu", "offline");

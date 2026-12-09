@@ -299,11 +299,19 @@ void test("Modbus RTU 与 SNMPv3 只允许固定离线 profile 且拒绝外部�
 
 void test("Modbus RTU 本机串口 profile 只接受显式路径且关闭时不加载原生绑定", async () => {
   const key = "SCADA_GATEWAY_MODBUS_RTU_PORT";
+  const enabledKey = "SCADA_GATEWAY_MODBUS_RTU_LAB_ENABLED";
   const previous = process.env[key];
+  const previousEnabled = process.env[enabledKey];
   const validPath = process.platform === "win32" ? "COM10" : "/dev/ttyUSB0";
   const invalidPath = process.platform === "win32" ? "COM257" : "/dev/../etc/passwd";
   try {
     delete process.env[key];
+    delete process.env[enabledKey];
+    assert.throws(
+      () => createGatewayAdapter({ protocol: "modbus-rtu", profile: "local" }),
+      /实验未显式启用/u,
+    );
+    process.env[enabledKey] = "true";
     assert.throws(
       () => createGatewayAdapter({ protocol: "modbus-rtu", profile: "local" }),
       /串口路径配置无效/u,
@@ -335,6 +343,8 @@ void test("Modbus RTU 本机串口 profile 只接受显式路径且关闭时不�
   } finally {
     if (previous === undefined) delete process.env[key];
     else process.env[key] = previous;
+    if (previousEnabled === undefined) delete process.env[enabledKey];
+    else process.env[enabledKey] = previousEnabled;
   }
 });
 

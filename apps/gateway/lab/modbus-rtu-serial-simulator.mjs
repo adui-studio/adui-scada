@@ -38,6 +38,9 @@ async function run() {
     throw new Error("必须显式确认启动 Modbus RTU 串口模拟器");
   }
   if (existsSync(rootEnv)) process.loadEnvFile(rootEnv);
+  if (process.env.SCADA_GATEWAY_MODBUS_RTU_LAB_ENABLED !== "true") {
+    throw new Error("必须显式启用 Modbus RTU 本机实验");
+  }
   const path = resolveModbusRtuSerialPortPath(
     process.env.SCADA_GATEWAY_MODBUS_RTU_SIMULATOR_PORT,
   );
@@ -82,19 +85,19 @@ async function run() {
     const watchdog = setTimeout(() => controller.abort(), 30000);
     try {
       port = await openPromise;
-    if (!port?.isOpen || controller.signal.aborted) {
-      await closePort();
-      throw new Error("模拟串口未能安全打开");
-    }
-    writeEvent("READY");
-    const expectedRequest = Buffer.from("01040000000131ca", "hex");
-    for (const raw of [250, 260]) {
-      const request = await readSerialPortBytes(port, 8, controller.signal);
-      assert.ok(request.equals(expectedRequest), "模拟器只接受独立金样 FC04 请求");
-      const reply = response(raw);
-      await port.write(reply);
-      await port.drain();
-    }
+      if (!port?.isOpen || controller.signal.aborted) {
+        await closePort();
+        throw new Error("模拟串口未能安全打开");
+      }
+      writeEvent("READY");
+      const expectedRequest = Buffer.from("01040000000131ca", "hex");
+      for (const raw of [250, 260]) {
+        const request = await readSerialPortBytes(port, 8, controller.signal);
+        assert.ok(request.equals(expectedRequest), "模拟器只接受独立金样 FC04 请求");
+        const reply = response(raw);
+        await port.write(reply);
+        await port.drain();
+      }
       await closePort();
       writeEvent("COMPLETED", { requests: 2 });
     } finally {
