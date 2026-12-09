@@ -4638,3 +4638,13 @@ A9-17 参考欧姆龙 [W342 通信命令参考手册](https://assets.omron.eu/do
 当前目标是 V0.4 可信采集与设备管理，按 A9-07 → A9-15 → Modbus TCP/OPC UA/MQTT 产品化 → A9-16 → 集中验收推进。后续版本依次补齐实时/报警/历史、工业组态、部署运维、V1.0 只读正式产品，再开展行业扩展、3D、AI 和企业能力。以前的里程碑、阶段编号、已验收成果、原有暂停事项与冲突登记保留。
 
 PR #307 继续 c3b2，沿用 ADR-0080 第 11.8 节设计；当前隔离资源、实际镜像身份和数据库操作仍待独立授权与验证。#303/#304/#306 与 Sparkplug 深度验证暂缓，E-254 未关闭；不得恢复非生产协议扩展替代当前工作。本轮仅登记批准路线、同步需求及设计，未编码、未改依赖、未执行数据库或现场操作，未放宽正式发布与生产门禁。
+
+## 2026-12-09 · A9-07c3b2 固定宿主身份核验候选
+
+PR #307 已合入 main `5d91c8bb08646b8af5c3e7caff5674c10ef982ee`，按 RC-20261209-02 继续 c3b2。维护者本机 `desktop-linux`、`linux/x86_64`、PostgreSQL 19.0-trixie OCI index `sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e` 与 AMD64 manifest `sha256:3fb624f672a1cb628d0bdc0f533cffad31345421eedf16ab1f85ed1ea0d07d2e` 已由实际清单查询核对，同名容器、网络、卷当时为空；证据见 [PR #307 维护者日志登记](https://github.com/adui-studio/adui-scada/pull/307#issuecomment-7543784053)。固定平台镜像配置摘要 `sha256:d4bc84774caeb69f85d1453368c340824392d6ca9bca20ba8594b7f47ffa39e2`、数据卷目标 `/var/lib/postgresql`（PGDATA `/var/lib/postgresql/19/docker`）来自 [官方镜像目录](https://github.com/docker-library/repo-info/blob/master/repos/postgres/remote/19.0-trixie.md)，不是本机实际镜像 ID；本批实际本地拉取或 inspect 未执行。
+
+新增 `scripts/gateway-trust-db-host.mjs`，复用既有 Windows 本机 Docker Runner，固定镜像引用为 AMD64 manifest digest，区分传统配置 ID 与 containerd 平台描述符 ID，不自动拉取或接受 index ID 代替实际平台。新建前分别按固定名称和 Compose 项目标签查询容器、网络、卷，检查本地固定镜像与前后证据；已有运行态核验仅作为未来受控创建入口的内部函数，要求实际完整容器、网络 ID、卷创建时间及镜像 ID，核对固定 Compose 标签、独立 internal bridge、唯一网络成员、无端口发布、无特权/附加能力及设备、唯一独占本地卷与 `/var/lib/postgresql` 实际挂载；两次目录严格一致后按固定 UTF-16 键序规范化实际投影并计算 SHA-256。公开报告不返回外部目录原文、路径、凭据。没有创建记录的同名资源一律拒绝，不支持操作者通过 CLI 传入 ID 或 JSON 接管已有目标。宿主取证不等于原子资源锁、实际数据库身份/权限、安全签名或操作授权，须由后续受控创建流程生成可信记录并在真实操作前后复核。
+
+协作 Linux Node.js 22.16.0 实际运行 `node --check` 两份 MJS 通过，`node --test scripts/gateway-trust-db-host.cases.mjs` 11/11、零失败/取消/跳过（117.09358ms）。包括两个镜像存储后端、平台和查询拒绝、名称/标签冲突、资源与镜像漂移、容器记录、网络/端口/权限、数据卷、双次目录、固定指纹和真实子进程额外参数拒绝；Docker 使用替身。实测源码 Blob `902d964f9a6f38f21820c42b54deee0225f55464`、测试 Blob `8caad39510ff67549558f2090133b3f3d8268e27` 已与远端候选逐字匹配。
+
+实际 Docker CLI、PostgreSQL、Windows 固定 Node/pnpm/Vite+、全仓中文、配置和文档检查尚未执行；新增质量链只运行离线专项，实际宿主预检入口保持独立。`databaseAccessed=false`、`databaseWritten=false`、`databaseAdmissionPassed=false`、`planAdmitted=false`、`databaseWriteAdmitted=false`、`productionAdmitted=false`。没有创建/删除资源、DDL/DML、数据库连接、权限变更或生产部署；尚未实现独立基准安装、两种真实身份事务、完整目录与 ACL 核查，不关闭 c3b2，不重新审核已验收 c3b1。 #303/#304/#306 及 Sparkplug 深度验证继续暂缓，不改变路线。

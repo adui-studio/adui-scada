@@ -1,0 +1,269 @@
+import { createHash } from "node:crypto";
+import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { isDeepStrictEqual } from "node:util";
+
+const indexDigest = "sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e";
+const manifestDigest = "sha256:3fb624f672a1cb628d0bdc0f533cffad31345421eedf16ab1f85ed1ea0d07d2e";
+const configDigest = "sha256:d4bc84774caeb69f85d1453368c340824392d6ca9bca20ba8594b7f47ffa39e2";
+
+// 固定候选资源名称并不代表资源已创建或已获得操作授权。
+export const gatewayTrustDbTarget = Object.freeze({
+  project: "adui-scada-gateway-trust-lab",
+  container: "adui-scada-gateway-trust-postgres",
+  network: "adui-scada-gateway-trust-net",
+  volume: "adui-scada-gateway-trust-data",
+  database: "adui_scada_gateway_trust_lab",
+  owner: "adui_scada_gateway_lab_owner",
+  inspector: "adui_scada_gateway_lab_inspector",
+  image: "docker.io/library/postgres@" + manifestDigest,
+  indexDigest,
+  manifestDigest,
+  configDigest,
+  platform: "linux/amd64",
+  serverVersion: 190000,
+  dataTarget: "/var/lib/postgresql",
+});
+
+const target = gatewayTrustDbTarget;
+const projectLabel = "label=com.docker.compose.project=" + target.project;
+const hexId = /^[0-9a-f]{64}$/u;
+const imageFormat = '{"id":{{json .Id}},"descriptor":{{json .Descriptor}},"os":{{json .Os}},"arch":{{json .Architecture}}}';
+const containerFormat = [
+  '{"id":{{json .Id}},"name":{{json .Name}},"image":{{json .Image}},',
+  '"project":{{json (index .Config.Labels "com.docker.compose.project")}},',
+  '"service":{{json (index .Config.Labels "com.docker.compose.service")}},',
+  '"running":{{json .State.Running}},"paused":{{json .State.Paused}},',
+  '"restarting":{{json .State.Restarting}},"status":{{json .State.Status}},',
+  '"networkMode":{{json .HostConfig.NetworkMode}},"networks":{{json .NetworkSettings.Networks}},',
+  '"bindings":{{json .HostConfig.PortBindings}},"ports":{{json .NetworkSettings.Ports}},',
+  '"publishAll":{{json .HostConfig.PublishAllPorts}},"privileged":{{json .HostConfig.Privileged}},',
+  '"pidMode":{{json .HostConfig.PidMode}},"ipcMode":{{json .HostConfig.IpcMode}},',
+  '"capAdd":{{json .HostConfig.CapAdd}},"devices":{{json .HostConfig.Devices}},',
+  '"mounts":{{json .Mounts}}}',
+].join("");
+const networkFormat = [
+  '{"id":{{json .Id}},"name":{{json .Name}},"driver":{{json .Driver}},',
+  '"scope":{{json .Scope}},"internal":{{json .Internal}},"ipv4":{{json .EnableIPv4}},',
+  '"ipv6":{{json .EnableIPv6}},"ingress":{{json .Ingress}},"attachable":{{json .Attachable}},',
+  '"options":{{json .Options}},"members":{{json .Containers}},',
+  '"project":{{json (index .Labels "com.docker.compose.project")}}}',
+].join("");
+const volumeFormat = [
+  '{"name":{{json .Name}},"createdAt":{{json .CreatedAt}},"driver":{{json .Driver}},',
+  '"scope":{{json .Scope}},"options":{{json .Options}},"mountpoint":{{json .Mountpoint}},',
+  '"project":{{json (index .Labels "com.docker.compose.project")}}}',
+].join("");
+
+class GatewayTrustHostError extends Error {}
+
+function requireMatch(condition, message) {
+  if (!condition) throw new GatewayTrustHostError(message);
+}
+
+function checked(run, args, stage) {
+  let result;
+  try {
+    result = run(args, false, 30000);
+  } catch {
+    throw new GatewayTrustHostError("可信采集宿主查询失败：" + stage);
+  }
+  requireMatch(
+    result?.status === 0 && !result.error && typeof result.stdout === "string",
+    "可信采集宿主查询失败：" + stage,
+  );
+  return result.stdout.trim();
+}
+
+function inspect(run, kind, name, format, stage) {
+  const output = checked(run, [kind, "inspect", "--format", format, name], stage);
+  try {
+    return JSON.parse(output);
+  } catch {
+    throw new GatewayTrustHostError("可信采集宿主目录格式无效：" + stage);
+  }
+}
+
+function isId(value) {
+  return typeof value === "string" && hexId.test(value);
+}
+
+function emptyMap(value) {
+  return value === null || (value && typeof value === "object" && !Array.isArray(value) && Object.keys(value).length === 0);
+}
+
+function emptyArray(value) {
+  return value === null || (Array.isArray(value) && value.length === 0);
+}
+
+function noPublishedPorts(value) {
+  return value === null || (value && typeof value === "object" && !Array.isArray(value) && Object.values(value).every((entry) => entry === null));
+}
+
+function readImage(run) {
+  const image = inspect(run, "image", target.image, imageFormat, "固定本地镜像");
+  requireMatch(image?.os === "linux" && image.arch === "amd64", "可信采集固定镜像平台不一致");
+  const descriptor = image.descriptor;
+  if (image.id === configDigest && (descriptor === null || descriptor === undefined)) {
+    return { imageId: image.id, imageIdKind: "CONFIG_DIGEST", descriptorSize: null, descriptorMediaType: null };
+  }
+  requireMatch(
+    image.id === manifestDigest && descriptor?.digest === manifestDigest &&
+      Number.isSafeInteger(descriptor.size) && descriptor.size > 0 &&
+      ["application/vnd.oci.image.manifest.v1+json", "application/vnd.docker.distribution.manifest.v2+json"].includes(descriptor.mediaType),
+    "可信采集固定镜像身份不一致",
+  );
+  return { imageId: image.id, imageIdKind: "TARGET_DESCRIPTOR", descriptorSize: descriptor.size, descriptorMediaType: descriptor.mediaType };
+}
+
+function list(run, kind, filter) {
+  const args = kind === "container" ? [kind, "ls", "--all", "--no-trunc", "--quiet"] :
+    kind === "network" ? [kind, "ls", "--no-trunc", "--quiet"] : [kind, "ls", "--quiet"];
+  const output = checked(run, [...args, "--filter", filter], "隔离资源列表");
+  return output ? output.split(/\r?\n/u) : [];
+}
+
+function requireResources(run, expected) {
+  for (const { kind, name, id } of [
+    { kind: "container", name: target.container, id: expected?.containerId },
+    { kind: "network", name: target.network, id: expected?.networkId },
+    { kind: "volume", name: target.volume, id: expected ? target.volume : undefined },
+  ]) {
+    const ids = id === undefined ? [] : [id];
+    requireMatch(
+      isDeepStrictEqual(list(run, kind, projectLabel), ids) &&
+        isDeepStrictEqual(list(run, kind, "name=" + name), ids),
+      "可信采集隔离资源身份或数量不一致，禁止接管",
+    );
+  }
+}
+
+function requireArchitecture(run) {
+  const platform = checked(run, ["info", "--format", "{{.OSType}}/{{.Architecture}}"], "引擎平台");
+  requireMatch(["linux/amd64", "linux/x86_64"].includes(platform), "可信采集仅允许 Linux AMD64 引擎");
+}
+
+function canonical(value) {
+  if (Array.isArray(value)) return value.map(canonical);
+  if (value !== null && typeof value === "object") {
+    return Object.fromEntries(Object.keys(value).sort((left, right) => left < right ? -1 : left > right ? 1 : 0).map((key) => [key, canonical(value[key])]));
+  }
+  return value;
+}
+
+function report(status, evidence) {
+  return Object.freeze({
+    version: 1,
+    status,
+    ...evidence,
+    imageManifestDigest: manifestDigest,
+    databaseAccessed: false,
+    databaseWritten: false,
+    resourcesCreated: false,
+    resourcesRemoved: false,
+    databaseAdmissionPassed: false,
+    planAdmitted: false,
+    databaseWriteAdmitted: false,
+    productionAdmitted: false,
+  });
+}
+
+/** 新建前只读检查；不拉取镜像、不创建或接管资源。 */
+export function preflightGatewayTrustDbHost(run) {
+  requireArchitecture(run);
+  requireResources(run);
+  const image = readImage(run);
+  requireResources(run);
+  requireMatch(isDeepStrictEqual(readImage(run), image), "可信采集镜像身份在宿主核验期间变化");
+  return report("GATEWAY_TRUST_HOST_PREFLIGHT_PASS", {
+    ...image,
+    resourcesAbsent: true,
+    preparedHostVerified: false,
+  });
+}
+
+function safeNetworkOptions(options) {
+  if (emptyMap(options)) return true;
+  if (!options || typeof options !== "object" || Array.isArray(options)) return false;
+  return Object.entries(options).every(([key, value]) => {
+    if (key === "com.docker.network.bridge.host_binding_ipv4") return ["127.0.0.1", "0.0.0.0"].includes(value);
+    if (key === "com.docker.network.driver.mtu") return typeof value === "string" && /^\d{1,5}$/u.test(value) && (value === "0" || (Number(value) >= 576 && Number(value) <= 65535));
+    return false;
+  });
+}
+
+/** 仅供未来经批准的创建流程内部传递实际资源记录；不是用户输入或授权入口。 */
+export function verifyPreparedGatewayTrustDbHost(run, record) {
+  requireMatch(
+    isId(record?.containerId) && isId(record?.networkId) &&
+      typeof record.volumeCreatedAt === "string" && Number.isFinite(Date.parse(record.volumeCreatedAt)) &&
+      [configDigest, manifestDigest].includes(record.imageId),
+    "可信采集缺少实际创建资源身份",
+  );
+  const expected = { containerId: record.containerId, networkId: record.networkId, volumeCreatedAt: record.volumeCreatedAt, imageId: record.imageId };
+  requireArchitecture(run);
+  function snapshot() {
+    requireResources(run, expected);
+    const image = readImage(run);
+    const container = inspect(run, "container", expected.containerId, containerFormat, "目标容器");
+    const network = inspect(run, "network", expected.networkId, networkFormat, "目标网络");
+    const volume = inspect(run, "volume", target.volume, volumeFormat, "目标数据卷");
+    requireMatch(
+      image.imageId === expected.imageId && container?.id === expected.containerId &&
+        container.name === "/" + target.container && container.image === image.imageId &&
+        container.project === target.project && container.service === "postgres" &&
+        container.running === true && container.status === "running" &&
+        container.paused === false && container.restarting === false,
+      "可信采集目标容器身份或状态不一致",
+    );
+    requireMatch(
+      network?.id === expected.networkId && network.name === target.network &&
+        network.project === target.project && network.driver === "bridge" && network.scope === "local" &&
+        network.internal === true && network.ipv4 === true && network.ipv6 === false &&
+        network.ingress === false && network.attachable === false && safeNetworkOptions(network.options) &&
+        isDeepStrictEqual(Object.keys(network.members ?? {}), [expected.containerId]) &&
+        network.members[expected.containerId]?.Name === target.container &&
+        [target.network, expected.networkId].includes(container.networkMode) &&
+        isDeepStrictEqual(Object.keys(container.networks ?? {}), [target.network]) &&
+        container.networks[target.network]?.NetworkID === expected.networkId &&
+        emptyMap(container.bindings) && noPublishedPorts(container.ports) && container.publishAll === false &&
+        container.privileged === false && container.pidMode === "" && ["", "private"].includes(container.ipcMode) &&
+        emptyArray(container.capAdd) && emptyArray(container.devices),
+      "可信采集目标网络、端口或运行隔离不一致",
+    );
+    const mount = Array.isArray(container.mounts) && container.mounts.length === 1 ? container.mounts[0] : null;
+    requireMatch(
+      volume?.name === target.volume && volume.createdAt === expected.volumeCreatedAt &&
+        volume.project === target.project && volume.driver === "local" && volume.scope === "local" &&
+        emptyMap(volume.options) && typeof volume.mountpoint === "string" && volume.mountpoint.startsWith("/") &&
+        mount?.Type === "volume" && mount.Name === target.volume && mount.Destination === target.dataTarget &&
+        mount.Driver === "local" && mount.RW === true && mount.Source === volume.mountpoint &&
+        isDeepStrictEqual(list(run, "container", "volume=" + target.volume), [expected.containerId]),
+      "可信采集目标数据卷身份或独占挂载不一致",
+    );
+    return { image, container, network, volume };
+  }
+  const before = snapshot();
+  requireMatch(isDeepStrictEqual(snapshot(), before), "可信采集宿主目录在两次核验之间变化");
+  const hostFingerprint = createHash("sha256").update(JSON.stringify(canonical(before))).digest("hex");
+  return report("GATEWAY_TRUST_PREPARED_HOST_VERIFIED", {
+    ...before.image,
+    hostFingerprint,
+    resourcesAbsent: false,
+    preparedHostVerified: true,
+  });
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  try {
+    requireMatch(process.argv.length === 2, "可信采集宿主只读入口不接受额外参数");
+    requireMatch(process.platform === "win32", "可信采集宿主仅允许 Windows 本机 Docker Desktop");
+    const { createLocalDockerRunner } = await import("./docker-opcua-lab.mjs");
+    const { run } = createLocalDockerRunner();
+    process.stdout.write(JSON.stringify(preflightGatewayTrustDbHost(run)) + "\n");
+  } catch (error) {
+    const message = error instanceof GatewayTrustHostError ? error.message : "可信采集宿主预检未完成，内部诊断已脱敏";
+    process.stderr.write(message + "\n");
+    process.exitCode = 1;
+  }
+}

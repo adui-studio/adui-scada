@@ -264,3 +264,11 @@ A9-07c2 先离线发射增量 Contract、声明、中文注释和权限预览，
 c3b2 成功最多证明本次独立基准只读目录和权限审核通过；仍保持 `planAdmitted=false`、`databaseWriteAdmitted=false`、`productionAdmitted=false`。c3c 在独立授权后才能对同一确认目标实施真实 DDL/ACL 回滚，c3d 持久化另行批准；c4/c5 继续权威事务、并发与未知提交恢复，d/e/f 继续机器身份与可信上行。本节不批准新增数据库资源、连接、角色、迁移、证书、监听、生产部署或设备操作。
 
 本轮实际交付为具体隔离目标和核查矩阵的 Proposed 设计，不包含可执行数据库工具。协作已读取当前路线、ADR-0080、相关现有基准/角色/事务实现和错误复盘相关原文；错误复盘全文虽已获取，尚未逐段读完，按 AGENTS.md 不开始编写或修改代码。真实镜像 digest、容器和数据库均未取得，未执行实际连接、目录、DDL、ACL、Vite+ 或正式文档命令。
+
+#### 11.8.5 固定宿主身份核验实现候选
+
+维护者本机 `desktop-linux`、`linux/x86_64`、PostgreSQL 19.0-trixie OCI index `sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e` 与 AMD64 manifest `sha256:3fb624f672a1cb628d0bdc0f533cffad31345421eedf16ab1f85ed1ea0d07d2e` 已由实际清单查询核对，同名容器、网络、卷当时为空；证据见 [PR #307 维护者日志登记](https://github.com/adui-studio/adui-scada/pull/307#issuecomment-7543784053)。固定平台镜像配置摘要 `sha256:d4bc84774caeb69f85d1453368c340824392d6ca9bca20ba8594b7f47ffa39e2`、数据卷目标 `/var/lib/postgresql`（PGDATA `/var/lib/postgresql/19/docker`）来自 [官方镜像目录](https://github.com/docker-library/repo-info/blob/master/repos/postgres/remote/19.0-trixie.md)，不是本机实际镜像 ID；本批实际本地拉取或 inspect 未执行。
+
+新增 `scripts/gateway-trust-db-host.mjs`，复用既有 Windows 本机 Docker Runner，固定镜像引用为 AMD64 manifest digest，区分传统配置 ID 与 containerd 平台描述符 ID，不自动拉取或接受 index ID 代替实际平台。新建前分别按固定名称和 Compose 项目标签查询容器、网络、卷，检查本地固定镜像与前后证据；已有运行态核验仅作为未来受控创建入口的内部函数，要求实际完整容器、网络 ID、卷创建时间及镜像 ID，核对固定 Compose 标签、独立 internal bridge、唯一网络成员、无端口发布、无特权/附加能力及设备、唯一独占本地卷与 `/var/lib/postgresql` 实际挂载；两次目录严格一致后按固定 UTF-16 键序规范化实际投影并计算 SHA-256。公开报告不返回外部目录原文、路径、凭据。没有创建记录的同名资源一律拒绝，不支持操作者通过 CLI 传入 ID 或 JSON 接管已有目标。宿主取证不等于原子资源锁、实际数据库身份/权限、安全签名或操作授权，须由后续受控创建流程生成可信记录并在真实操作前后复核。
+
+报告版本 1 为宿主子证据，`GATEWAY_TRUST_HOST_PREFLIGHT_PASS` 与 `GATEWAY_TRUST_PREPARED_HOST_VERIFIED` 仅表示对应宿主检查通过。独立准备流程仍须另行授权、生成实际创建记录；当前候选未装配该流程。实际 Docker CLI、PostgreSQL、Windows 固定 Node/pnpm/Vite+、全仓中文、配置和文档检查尚未执行；新增质量链只运行离线专项，实际宿主预检入口保持独立。`databaseAccessed=false`、`databaseWritten=false`、`databaseAdmissionPassed=false`、`planAdmitted=false`、`databaseWriteAdmitted=false`、`productionAdmitted=false`。没有创建/删除资源、DDL/DML、数据库连接、权限变更或生产部署；尚未实现独立基准安装、两种真实身份事务、完整目录与 ACL 核查，不关闭 c3b2，不重新审核已验收 c3b1。

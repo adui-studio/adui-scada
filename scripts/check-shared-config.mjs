@@ -1158,4 +1158,21 @@ assert.ok(
   "实际原生迁移包生成必须独立显式执行",
 );
 
+assert.equal(
+  scripts["test:gateway:trust:host"],
+  "node --test scripts/gateway-trust-db-host.cases.mjs",
+);
+assert.equal(
+  scripts["db:prisma8:gateway:host:preflight"],
+  "node scripts/gateway-trust-db-host.mjs",
+);
+assert.ok(
+  scripts.ready?.includes("pnpm run test:gateway:trust:host &&"),
+  "完整质量链必须包含可信采集宿主核验回归",
+);
+assert.ok(
+  !scripts.ready?.includes("db:prisma8:gateway:host:preflight"),
+  "实际 Docker 宿主核验必须独立显式执行",
+);
+
 console.log(`共享配置检查通过：${expected.size} 个 TSConfig 消费端，根目录统一管理格式化与 Lint`);

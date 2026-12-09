@@ -7392,3 +7392,13 @@ Windows 增量验收：`pnpm run build:core && pnpm run test:gateway:fins && nod
 维护者明确批准 [研发路线 RC-20261209-02](ROADMAP.md#rc-20261209-02--面向产品交付的研发路线)。本轮以 main `e2d94322cb46e23e356d9ec4660b2b17d172ac7f`、PR #307 路线登记前提交 `257b2cf0559fb5fa9cd594fb4499d79bd24519dd` 作为实际基线，登记 V0.4～V2.0 交付范围及原阶段映射，同步需求、架构、设计、项目上下文、协议路线和验收要求。原 c3b1 的 90 项操作和 178 项前后检查、A9-07b 57/57 等已验收证据继续有效，不重新执行；具体隔离资源和镜像、实际目录与权限仍待核验。
 
 各阶段应集中执行适用的正常/负向/恢复、双框架和真实集成测试，保持 GA-01～GA-11 和独立操作授权；V1.0 建议容量/延迟/72 小时指标是验收基准，不是实测结果。此次仅文档更新，未执行正式 Vite+、docs:check、完整质量链、数据库操作、设备互操作或现场验收。路线登记不等于任何业务功能完成或生产准入。
+
+## 2026-12-09 · A9-07c3b2 固定宿主核验专项
+
+维护者本机 `desktop-linux`、`linux/x86_64`、PostgreSQL 19.0-trixie OCI index `sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e` 与 AMD64 manifest `sha256:3fb624f672a1cb628d0bdc0f533cffad31345421eedf16ab1f85ed1ea0d07d2e` 已由实际清单查询核对，同名容器、网络、卷当时为空；证据见 [PR #307 维护者日志登记](https://github.com/adui-studio/adui-scada/pull/307#issuecomment-7543784053)。固定平台镜像配置摘要 `sha256:d4bc84774caeb69f85d1453368c340824392d6ca9bca20ba8594b7f47ffa39e2`、数据卷目标 `/var/lib/postgresql`（PGDATA `/var/lib/postgresql/19/docker`）来自 [官方镜像目录](https://github.com/docker-library/repo-info/blob/master/repos/postgres/remote/19.0-trixie.md)，不是本机实际镜像 ID；本批实际本地拉取或 inspect 未执行。
+
+协作 Linux Node.js 22.16.0 实际运行 `node --check` 两份 MJS 通过，`node --test scripts/gateway-trust-db-host.cases.mjs` 11/11、零失败/取消/跳过（117.09358ms）。包括两个镜像存储后端、平台和查询拒绝、名称/标签冲突、资源与镜像漂移、容器记录、网络/端口/权限、数据卷、双次目录、固定指纹和真实子进程额外参数拒绝；Docker 使用替身。实测源码 Blob `902d964f9a6f38f21820c42b54deee0225f55464`、测试 Blob `8caad39510ff67549558f2090133b3f3d8268e27` 已与远端候选逐字匹配。
+
+Windows 增量质量验收：`pnpm run test:gateway:trust:host && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`。预期专项 11 项；无需重跑已验收的 c3b1 或协议模拟器。实际 `pnpm run db:prisma8:gateway:host:preflight` 只读取本机 Docker 元数据、拒绝缺失本地固定镜像与残留资源，不自动 pull；当前不要求维护者重复已提供的手工查询，后续独立批准的准备流程复用此核验。
+
+实际 Docker CLI、PostgreSQL、Windows 固定 Node/pnpm/Vite+、全仓中文、配置和文档检查尚未执行；新增质量链只运行离线专项，实际宿主预检入口保持独立。`databaseAccessed=false`、`databaseWritten=false`、`databaseAdmissionPassed=false`、`planAdmitted=false`、`databaseWriteAdmitted=false`、`productionAdmitted=false`。没有创建/删除资源、DDL/DML、数据库连接、权限变更或生产部署；尚未实现独立基准安装、两种真实身份事务、完整目录与 ACL 核查，不关闭 c3b2，不重新审核已验收 c3b1。
