@@ -6,6 +6,7 @@
   "dependencies": {
     "modbus-serial": "catalog:",
     "mqtt": "catalog:",
-    "node-opcua-client": "catalog:"
+    "node-opcua-client": "catalog:",
+    "@serialport/bindings-cpp": "catalog:"
   }
 }

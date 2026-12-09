@@ -90,6 +90,7 @@ assert.equal(
     "apps/gateway/test/plc-lab.cases.mjs",
     "apps/gateway/test/telemetry-lab.cases.mjs",
     "apps/gateway/test/peripheral-lab.cases.mjs",
+    "apps/gateway/test/modbus-rtu-serial.cases.mjs",
     "apps/gateway/test/power-lab.cases.mjs",
     "apps/gateway/test/sparkplug-lab.cases.mjs",
     "apps/gateway/test/sparkplug-mqtt-lab.cases.mjs",
@@ -843,6 +844,20 @@ assert.equal(
   scripts["test:gateway:fins"],
   "node --test apps/gateway/test/fins-lab.cases.mjs",
   "FINS 固定实验专项入口不正确",
+);
+assert.equal(
+  scripts["test:gateway:modbus-rtu:serial"],
+  "node --test apps/gateway/test/modbus-rtu-serial.cases.mjs",
+  "Modbus RTU 串口离线回归入口不正确",
+);
+assert.equal(
+  scripts["lab:gateway:modbus-rtu:serial:interop"],
+  "node apps/gateway/test/modbus-rtu-serial-interop.mjs",
+  "Modbus RTU 串口真实互操作入口不正确",
+);
+assert.ok(
+  !scripts.ready?.includes("lab:gateway:modbus-rtu:serial:interop"),
+  "真实串口互操作不得进入默认质量链",
 );
 assert.ok(scripts.ready?.includes("pnpm run test:gateway &&"));
 for (const name of ["build", "typecheck", "start:dev"]) {

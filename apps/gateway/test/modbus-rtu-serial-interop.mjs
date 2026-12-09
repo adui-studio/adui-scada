@@ -195,7 +195,7 @@ async function run() {
     assert.equal(exited.code, 0);
     assert.equal(exited.signal, null);
     process.stdout.write(
-      "Modbus RTU Windows 串口互操作通过：2 批、2 个只读 FC04 响应、资源关闭确认\n",
+      "Modbus RTU 本机串口互操作通过：2 批、2 个只读 FC04 响应、资源关闭确认\n",
     );
   } finally {
     host?.stop();
@@ -205,7 +205,7 @@ async function run() {
       simulator.kill();
       exited = await Promise.race([exitPromise, delay(1000).then(() => null)]);
     }
-    if (!exited) process.exitCode = 1;
+    if (!exited) process.exit(1);
   }
 }
 
