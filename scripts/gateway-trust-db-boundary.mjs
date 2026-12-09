@@ -1,5 +1,6 @@
 import { isDeepStrictEqual } from "node:util";
 import { gatewayTrustDbTarget as target } from "./gateway-trust-db-host.mjs";
+import { GatewayTrustCatalogError, readGatewayTrustDbCatalog } from "./gateway-trust-db-catalog.mjs";
 
 const storageHash = "9ab29293ba3d8ce61b05d057a1bfe85acd0b730793971d16dfaa199d4a514436";
 const begin = "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY";
@@ -128,20 +129,26 @@ async function readBoundary(connection, role, systemIdentifier) {
   if (role === target.inspector) {
     verifyInspectorDatabases(await query(connection, databasesSql, "SELECT", "检查身份数据库权限"));
   }
-  return identity;
+  const catalogFingerprint = await readGatewayTrustDbCatalog(
+    (sql, stage) => query(connection, sql, "SELECT", stage), role,
+  );
+  return { identity, catalogFingerprint };
 }
 
 /** @param {ReadConnection} connection 当前独立连接。 */
 async function verifyConnection(connection, role, systemIdentifier) {
   const failures = [];
+  let fingerprint = "";
   try {
     await query(connection, begin, "BEGIN", "开启只读事务");
     for (const sql of settings) await query(connection, sql, "SET", "固定事务设置");
     const before = await readBoundary(connection, role, systemIdentifier);
     const after = await readBoundary(connection, role, systemIdentifier);
-    requireMatch(isDeepStrictEqual(after, before), "可信采集同一事务前后身份发生漂移");
+    requireMatch(isDeepStrictEqual(after.identity, before.identity), "可信采集同一事务前后身份发生漂移");
+    requireMatch(after.catalogFingerprint === before.catalogFingerprint, "可信采集同一事务前后目录发生漂移");
+    fingerprint = after.catalogFingerprint;
   } catch (error) {
-    failures.push(error instanceof GatewayTrustBoundaryError ? error.message : "可信采集只读事务失败，内部诊断已脱敏");
+    failures.push(error instanceof GatewayTrustBoundaryError || error instanceof GatewayTrustCatalogError ? error.message : "可信采集只读事务失败，内部诊断已脱敏");
   }
   // 即使 BEGIN 结果未知，也尝试回滚并独立关闭；失败不重试、不进入下一身份。
   try {
@@ -155,6 +162,7 @@ async function verifyConnection(connection, role, systemIdentifier) {
     failures.push("可信采集数据库连接关闭未确认");
   }
   if (failures.length) throw new GatewayTrustBoundaryError(failures.join("；"));
+  return fingerprint;
 }
 
 /**
@@ -165,6 +173,7 @@ async function verifyConnection(connection, role, systemIdentifier) {
 export async function verifyGatewayTrustDbReadBoundaries(open, systemIdentifier) {
   requireClusterId(systemIdentifier);
   const connections = new Set();
+  let ownerFingerprint = "";
   for (const role of [target.owner, target.inspector]) {
     let connection;
     try {
@@ -174,12 +183,16 @@ export async function verifyGatewayTrustDbReadBoundaries(open, systemIdentifier)
     }
     requireMatch(connection && !connections.has(connection), "可信采集两种身份必须使用独立连接");
     connections.add(connection);
-    await verifyConnection(connection, role, systemIdentifier);
+    const fingerprint = await verifyConnection(connection, role, systemIdentifier);
+    if (role === target.owner) ownerFingerprint = fingerprint;
+    else requireMatch(fingerprint === ownerFingerprint, "可信采集两种身份目录证据不一致");
   }
   return Object.freeze({
     status: "GATEWAY_TRUST_READ_BOUNDARY_CHECKED", storageHash,
     ownerBoundaryVerified: true, inspectorBoundaryVerified: true,
     inspectorDatabasePrivilegesVerified: true, transactionsRolledBack: true, connectionsClosed: true,
+    physicalInventoryChecked: true, selectedAclChecked: true, ownerCatalogGuardChecked: true,
+    catalogFingerprint: ownerFingerprint,
     baselineCatalogVerified: false, baselineAclVerified: false,
     databaseAdmissionPassed: false, planAdmitted: false, databaseWriteAdmitted: false,
     productionAdmitted: false,

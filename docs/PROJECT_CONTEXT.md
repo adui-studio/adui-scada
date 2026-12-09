@@ -4656,3 +4656,9 @@ PR #307 已合入 main `5d91c8bb08646b8af5c3e7caff5674c10ef982ee`，按 RC-20261
 协作 Linux Node.js 22.16.0 实际执行两份新增 MJS 的 node --check，并联合 `node --test scripts/gateway-trust-db-boundary.cases.mjs scripts/gateway-trust-db-host.cases.mjs`：23/23（新增边界 12/12、宿主 11/11），零失败/取消/跳过，114.395675ms。覆盖固定连接与事务命令、身份与权限负例、marker 缺失/重复、后置漂移及共享行对象、打开/查询/回滚/关闭故障与诊断脱敏。新增代码 Git Blob `b5d74f0b7475310f0c080fda3c54f1d60c97bfe8`、测试 `1685956dd9ddfe471124961f1b37330988710bbf` 与本地实际测试文件一致。测试使用连接与 Docker 替身，不是真实 PostgreSQL 查询。两份新增文件按仓库中文扫描主要规则局部核对无问题；TypeScript 5.8.3 局部 checkJs 在补充 Node 类型路径后仅报原宿主模块未恢复的 Docker Runner 动态导入，不能视为正式类型检查。正式 Vite+、全仓中文、配置和文档检查未执行。
 
 本增量仅实现边界子模块，尚未绑定真实创建记录、宿主首尾复核、真实连接传输和打开/关闭硬截止，未完成十二表逐对象结构、完整 ACL、所有权、默认权限、原生严格校验或空数据核验。内部子报告的 `baselineCatalogVerified`、`baselineAclVerified`、`databaseAdmissionPassed`、`planAdmitted`、`databaseWriteAdmitted`、`productionAdmitted` 均为 false；不将替身子报告当作实际数据库证据。无资源创建、数据库连接、DDL/DML、授权或工业现场操作，不关闭 c3b2，不重复已验收 c3b1。
+
+## 2026-12-09 · A9-07c3b2 物理目录及选定 ACL 核查候选
+
+沿用 [ADR-0080](adr/0080-gateway-trust-postgresql-transaction.md) 11.8.7 和 PR #308；在同一双身份只读事务内核查十二表 85 物理列、四库直接 ACL、两个 Schema、表/列有效权限、marker 两列及固定控制函数授权；安装身份独立检查额外角色、默认 ACL、设置和未批准目录对象。共同标量证据规范化指纹须在事务内及两身份之间一致。原宿主门禁和生产拒绝不变；无依赖、CLI、数据库连接或资源变更。完整索引/约束语义、注释、marker 完整定义、共享角色依赖、原生严格校验及真实操作待完成。
+
+协作 Linux Node.js 22.16.0 实际联合宿主与事务目录专项 27/27（11+16，390.932275ms），零失败/取消/跳过；三份 MJS 语法通过，三份实际源码 Blob 与远端一致。首次 SELECT 换行断言及局部类型收窄问题已修正，见 E-256；局部 checkJs 仍因原宿主模块缺失 Docker Runner 导入无法完成。正式 Windows Vite+、全仓中文、配置及文档检查未执行，SQL 为连接替身测试而非真实 PostgreSQL。当前边界脚本已有 test:gateway:trust:boundary/ready 接线，无需新建脚本或重复离线迁移包。集中验收可使用 `pnpm run test:gateway:trust:host && pnpm run test:gateway:trust:boundary && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`；本轮不要求单独立即验收。保持 Draft 与 c3b2 未完成状态。

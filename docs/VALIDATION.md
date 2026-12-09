@@ -7412,3 +7412,9 @@ Windows 增量质量验收：`pnpm run test:gateway:trust:host && pnpm run confi
 本增量仅实现边界子模块，尚未绑定真实创建记录、宿主首尾复核、真实连接传输和打开/关闭硬截止，未完成十二表逐对象结构、完整 ACL、所有权、默认权限、原生严格校验或空数据核验。内部子报告的 `baselineCatalogVerified`、`baselineAclVerified`、`databaseAdmissionPassed`、`planAdmitted`、`databaseWriteAdmitted`、`productionAdmitted` 均为 false；不将替身子报告当作实际数据库证据。无资源创建、数据库连接、DDL/DML、授权或工业现场操作，不关闭 c3b2，不重复已验收 c3b1。
 
 集中增量验证入口：`pnpm run test:gateway:trust:host && pnpm run test:gateway:trust:boundary && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`。两组预计 23 项，仅离线回归；继续在本 Draft 集中开发，实际资源及数据库操作另行批准。
+
+## 2026-12-09 · A9-07c3b2 物理目录及选定 ACL 核查候选
+
+沿用 [ADR-0080](adr/0080-gateway-trust-postgresql-transaction.md) 11.8.7 和 PR #308；在同一双身份只读事务内核查十二表 85 物理列、四库直接 ACL、两个 Schema、表/列有效权限、marker 两列及固定控制函数授权；安装身份独立检查额外角色、默认 ACL、设置和未批准目录对象。共同标量证据规范化指纹须在事务内及两身份之间一致。原宿主门禁和生产拒绝不变；无依赖、CLI、数据库连接或资源变更。完整索引/约束语义、注释、marker 完整定义、共享角色依赖、原生严格校验及真实操作待完成。
+
+协作 Linux Node.js 22.16.0 实际联合宿主与事务目录专项 27/27（11+16，390.932275ms），零失败/取消/跳过；三份 MJS 语法通过，三份实际源码 Blob 与远端一致。首次 SELECT 换行断言及局部类型收窄问题已修正，见 E-256；局部 checkJs 仍因原宿主模块缺失 Docker Runner 导入无法完成。正式 Windows Vite+、全仓中文、配置及文档检查未执行，SQL 为连接替身测试而非真实 PostgreSQL。当前边界脚本已有 test:gateway:trust:boundary/ready 接线，无需新建脚本或重复离线迁移包。集中验收可使用 `pnpm run test:gateway:trust:host && pnpm run test:gateway:trust:boundary && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`；本轮不要求单独立即验收。保持 Draft 与 c3b2 未完成状态。

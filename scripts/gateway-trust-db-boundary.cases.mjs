@@ -22,6 +22,45 @@ function identity(role) {
   };
 }
 
+const baselineColumns = Object.freeze({
+  scada_projects: "tenant_id project_id head_revision created_at updated_at",
+  scada_project_grants: "tenant_id project_id subject_id permission",
+  scada_project_versions: "tenant_id project_id revision snapshot content_hash created_by created_at",
+  scada_project_audit: "event_id tenant_id project_id revision actor_id action created_at",
+  scada_project_release_state: "tenant_id project_id released_revision released_content_hash release_generation last_release_event_id updated_at",
+  scada_project_release_events: "event_id tenant_id project_id generation action from_revision from_content_hash to_revision to_content_hash actor_id idempotency_key request_semantic_hash created_at",
+  scada_identities: "tenant_id subject_id status created_at updated_at",
+  scada_auth_sessions: "session_id tenant_id subject_id token_hash issued_at expires_at revoked_at csrf_token_hash",
+  scada_external_identities: "issuer subject tenant_id subject_id created_at",
+  scada_oidc_transactions: "state_hash issuer nonce verifier_ciphertext browser_binding_hash return_path created_at expires_at consumed_at",
+  scada_tag_history_batches: "tenant_id project_id stream_id batch_sequence format_version record_count created_at",
+  scada_tag_history_records: "tenant_id project_id stream_id batch_sequence ordinal tag_id timestamp_ms payload",
+});
+
+function catalogRows(sql, role) {
+  const flags = { aclMatched: true };
+  if (sql.startsWith("SELECT r.rolname::text AS owner, d.datname")) {
+    return [target.database, "postgres", "template0", "template1"].map((name) => ({ name, owner: target.owner, ...flags }));
+  }
+  if (sql.startsWith("SELECT n.nspname::text AS name")) {
+    return ["public", "prisma_contract"].map((name) => ({ name, owner: name === "public" ? "pg_database_owner" : target.owner, usage: true, extraPrivilege: false, ...flags }));
+  }
+  if (sql.startsWith("SELECT n.nspname::text AS schema, c.relname::text AS name")) {
+    return [...Object.keys(baselineColumns).map((name) => ({ schema: "public", name })), { schema: "prisma_contract", name: "marker" }].map((item) => ({ ...item, kind: "r", owner: target.owner, rls: false, forceRls: false, access: false, ...flags }));
+  }
+  if (sql.startsWith('SELECT n.nspname::text AS schema, c.relname::text AS "table"')) {
+    return [...Object.entries(baselineColumns).flatMap(([table, names]) => names.split(" ").map((name) => ({ schema: "public", table, name, select: false, extraPrivilege: false, ...flags }))), ...["space", "core_hash", "fixture_other"].map((name) => ({ schema: "prisma_contract", table: "marker", name, select: name !== "fixture_other", extraPrivilege: false, ...flags }))];
+  }
+  if (sql.startsWith("SELECT r.rolname::text AS owner, p.prosecdef")) {
+    return [{ owner: target.owner, securityDefiner: false, execute: true, grantable: false, ...flags }];
+  }
+  if (sql.includes('AS "fixedRolesWithPasswords"')) {
+    assert.equal(role, target.owner);
+    return [{ fixedRolesWithPasswords: true, noDefaultAcl: true, noRoleSettings: true, noUserRoutines: true, noUserTriggers: true, noPolicies: true, noEventTriggers: true, noForeignObjects: true, noReplicationObjects: true, fixedExtension: true, noDroppedColumns: true }];
+  }
+  throw new Error("未批准的 SQL");
+}
+
 function fixture() {
   const calls = [];
   const roles = [];
@@ -51,7 +90,7 @@ function fixture() {
             name, connect: name === target.database, extraPrivilege: false, owner: false,
           })) };
         } else if (sql === "ROLLBACK") result = { command: "ROLLBACK", rows: [] };
-        else throw new Error("未批准的 SQL");
+        else result = { command: "SELECT", rows: catalogRows(sql, role) };
         return state.modify(role, sql, result);
       },
       close: async () => {
@@ -85,12 +124,16 @@ void test("两种独立连接端口分别执行固定只读事务并确认回滚
     assert.equal(sql.at(-1), "ROLLBACK");
     assert.equal(sql.filter((value) => value.startsWith("SELECT current_database()")).length, 2);
     assert.equal(sql.filter((value) => value.startsWith("SELECT space::text")).length, 2);
-    assert.equal(sql.length, role === target.owner ? 12 : 14);
-    assert.ok(sql.slice(7, -1).every((value) => value.startsWith("SELECT ")));
+    assert.equal(sql.length, 24);
+    assert.ok(sql.slice(7, -1).every((value) => /^SELECT\s/u.test(value)));
   }
   assert.equal(report.transactionsRolledBack, true);
   assert.equal(report.connectionsClosed, true);
   assert.equal(report.inspectorDatabasePrivilegesVerified, true);
+  assert.equal(report.physicalInventoryChecked, true);
+  assert.equal(report.selectedAclChecked, true);
+  assert.equal(report.ownerCatalogGuardChecked, true);
+  assert.match(report.catalogFingerprint, /^[0-9a-f]{64}$/u);
   for (const key of ["baselineCatalogVerified", "baselineAclVerified", "databaseAdmissionPassed", "planAdmitted", "databaseWriteAdmitted", "productionAdmitted"]) {
     assert.equal(report[key], false);
   }
@@ -258,4 +301,87 @@ void test("适配器复用同一行对象也不能掩盖后置连接身份漂移
   assert.equal(reads, 2);
   assert.deepEqual(f.closed, [target.owner]);
   assert.equal(f.calls.at(-1).sql, "ROLLBACK");
+});
+
+void test("直接 ACL 展开保留显式空数组并用对象种类保护权限函数", async () => {
+  const f = fixture();
+  await run(f);
+  const sql = f.calls.filter((call) => call.role === target.inspector).map((call) => call.sql);
+  for (const [field, kind] of [["d.datacl", "d"], ["n.nspacl", "n"], ["c.relacl", "r"], ["a.attacl", "c"], ["p.proacl", "f"]]) {
+    assert.ok(sql.some((value) => value.includes("pg_catalog.aclexplode(COALESCE(" + field + ", pg_catalog.acldefault('" + kind + "',")));
+  }
+  assert.ok(sql.some((value) => value.includes("CASE WHEN c.relkind = 'r' THEN pg_catalog.has_table_privilege(current_user")));
+  assert.ok(sql.some((value) => value.includes("CASE WHEN c.relkind = 'r' THEN pg_catalog.has_column_privilege(current_user")));
+  assert.ok(sql.every((value) => !value.includes("pg_authid") && !value.includes("pg_subscription")));
+});
+
+void test("直接 ACL、用户 Schema、关系与物理列出现任何未批准变化均拒绝", async () => {
+  const cases = [
+    { prefix: "SELECT r.rolname::text AS owner, d.datname", change: (rows) => { rows[0].aclMatched = false; } },
+    { prefix: "SELECT n.nspname::text AS name", change: (rows) => { rows[0].extraPrivilege = true; } },
+    { prefix: "SELECT n.nspname::text AS name", change: (rows) => { rows[0].owner = target.inspector; } },
+    { prefix: "SELECT n.nspname::text AS name", change: (rows) => { rows.push({ ...rows[0], name: "other" }); } },
+    { prefix: "SELECT n.nspname::text AS schema, c.relname::text AS name", change: (rows) => { rows[0].access = true; } },
+    { prefix: "SELECT n.nspname::text AS schema, c.relname::text AS name", change: (rows) => { rows[0].rls = true; } },
+    { prefix: "SELECT n.nspname::text AS schema, c.relname::text AS name", change: (rows) => { rows[0].kind = "S"; } },
+    { prefix: "SELECT n.nspname::text AS schema, c.relname::text AS name", change: (rows) => { rows.push({ ...rows[0], name: "scada_gateway_receipts" }); } },
+    { prefix: 'SELECT n.nspname::text AS schema, c.relname::text AS "table"', change: (rows) => { rows[0].select = true; } },
+    { prefix: 'SELECT n.nspname::text AS schema, c.relname::text AS "table"', change: (rows) => { rows[0].extraPrivilege = true; } },
+    { prefix: 'SELECT n.nspname::text AS schema, c.relname::text AS "table"', change: (rows) => { rows[0].aclMatched = false; } },
+    { prefix: 'SELECT n.nspname::text AS schema, c.relname::text AS "table"', change: (rows) => { rows[0].name = "unknown"; } },
+    { prefix: 'SELECT n.nspname::text AS schema, c.relname::text AS "table"', change: (rows) => { rows[0] = rows[1]; } },
+    { prefix: 'SELECT n.nspname::text AS schema, c.relname::text AS "table"', change: (rows) => { rows.at(-1).select = true; } },
+    { prefix: 'SELECT n.nspname::text AS schema, c.relname::text AS "table"', change: (rows) => { rows.splice(rows.length - 3, 1); } },
+    { prefix: "SELECT r.rolname::text AS owner, p.prosecdef", change: (rows) => { rows[0].grantable = true; } },
+    { prefix: "SELECT r.rolname::text AS owner, p.prosecdef", change: (rows) => { rows[0].aclMatched = false; } },
+  ];
+  for (const { prefix, change } of cases) {
+    const f = fixture();
+    f.state.modify = (role, sql, result) => {
+      if (role === target.inspector && sql.startsWith(prefix)) change(result.rows);
+      return result;
+    };
+    await assert.rejects(run(f), /可信采集/u);
+    assert.deepEqual(f.closed, f.roles);
+    assert.equal(f.calls.at(-1).sql, "ROLLBACK");
+  }
+});
+
+void test("安装身份发现额外角色、默认 ACL、角色设置或未批准目录对象时不进入检查身份", async () => {
+  const fields = ["fixedRolesWithPasswords", "noDefaultAcl", "noRoleSettings", "noUserRoutines", "noUserTriggers", "noPolicies", "noEventTriggers", "noForeignObjects", "noReplicationObjects", "fixedExtension", "noDroppedColumns"];
+  for (const field of fields) {
+    const f = fixture();
+    f.state.modify = (_role, sql, result) => {
+      if (sql.includes('AS "fixedRolesWithPasswords"')) result.rows[0][field] = false;
+      return result;
+    };
+    await assert.rejects(run(f), { message: "可信采集安装身份发现未批准角色或目录对象" });
+    assert.deepEqual(f.closed, [target.owner]);
+    assert.deepEqual(f.roles, [target.owner]);
+  }
+});
+
+void test("目录规范指纹与行顺序无关但拒绝事务内或跨身份目录漂移", async () => {
+  const f = fixture();
+  const first = await run(f);
+  const g = fixture();
+  g.state.modify = (_role, sql, result) => {
+    if (sql.includes('AS "aclMatched"')) result.rows.reverse();
+    return result;
+  };
+  assert.equal((await run(g)).catalogFingerprint, first.catalogFingerprint);
+  for (const mode of ["same", "cross"]) {
+    const h = fixture();
+    let reads = 0;
+    h.state.modify = (role, sql, result) => {
+      if (sql.startsWith('SELECT n.nspname::text AS schema, c.relname::text AS "table"')) {
+        if (mode === "same" ? role === target.owner && ++reads === 2 : role === target.inspector) {
+          result.rows.at(-1).name = "fixture_other_changed";
+        }
+      }
+      return result;
+    };
+    await assert.rejects(run(h), { message: mode === "same" ? "可信采集同一事务前后目录发生漂移" : "可信采集两种身份目录证据不一致" });
+    assert.deepEqual(h.closed, h.roles);
+  }
 });

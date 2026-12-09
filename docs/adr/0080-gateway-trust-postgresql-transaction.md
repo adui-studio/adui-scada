@@ -280,3 +280,13 @@ c3b2 成功最多证明本次独立基准只读目录和权限审核通过；仍
 协作 Linux Node.js 22.16.0 实际执行两份新增 MJS 的 node --check，并联合 `node --test scripts/gateway-trust-db-boundary.cases.mjs scripts/gateway-trust-db-host.cases.mjs`：23/23（新增边界 12/12、宿主 11/11），零失败/取消/跳过，114.395675ms。覆盖固定连接与事务命令、身份与权限负例、marker 缺失/重复、后置漂移及共享行对象、打开/查询/回滚/关闭故障与诊断脱敏。新增代码 Git Blob `b5d74f0b7475310f0c080fda3c54f1d60c97bfe8`、测试 `1685956dd9ddfe471124961f1b37330988710bbf` 与本地实际测试文件一致。测试使用连接与 Docker 替身，不是真实 PostgreSQL 查询。两份新增文件按仓库中文扫描主要规则局部核对无问题；TypeScript 5.8.3 局部 checkJs 在补充 Node 类型路径后仅报原宿主模块未恢复的 Docker Runner 动态导入，不能视为正式类型检查。正式 Vite+、全仓中文、配置和文档检查未执行。
 
 本增量仅实现边界子模块，尚未绑定真实创建记录、宿主首尾复核、真实连接传输和打开/关闭硬截止，未完成十二表逐对象结构、完整 ACL、所有权、默认权限、原生严格校验或空数据核验。内部子报告的 `baselineCatalogVerified`、`baselineAclVerified`、`databaseAdmissionPassed`、`planAdmitted`、`databaseWriteAdmitted`、`productionAdmitted` 均为 false；不将替身子报告当作实际数据库证据。无资源创建、数据库连接、DDL/DML、授权或工业现场操作，不关闭 c3b2，不重复已验收 c3b1。
+
+#### 11.8.7 十二表物理目录及选定 ACL 核查候选
+
+新增 `scripts/gateway-trust-db-catalog.mjs` 并接入既有双身份只读事务；不新增真实连接、CLI 或依赖。固定十二表和 85 个物理列逐名与既有 B4 审阅清单一致。两身份各自在事务前后读取四库直接 ACL、两个用户 Schema、十二表及 marker 关系、物理列和固定 pg_control_system 函数。检查角色的有效权限分别由安装身份按固定角色查询、检查身份按 current_user 查询；不允许整表访问、业务列访问、CREATE、TEMP、跨库 CONNECT、额外授权或授权选项。仅允许固定目标库 CONNECT、两个 Schema USAGE、marker 的 space/core_hash 列 SELECT 与固定控制函数 EXECUTE；ACL 仅允许所有者自身及上述明确的检查角色授权，不接受 PUBLIC 或第三方授予。NULL 使用对应对象 acldefault 展开，显式空 ACL 不替换，表/列权限函数以 relkind CASE 保护。具体权限安装仍需真实目标审核和独立授权；不输出授权 SQL。
+
+安装身份单独检查两固定自定义角色具有密码（仅布尔值）、无默认 ACL/角色设置、未批准例程/触发器/策略/FDW/发布订阅/扩展或删除列。共同目录证据按标量键序与行序规范化为 SHA-256 指纹，立即复制查询结果，事务内及两身份间必须一致；ROLLBACK 与关闭确认保持原门禁。指纹仅绑定本轮投影，不是完整目录、ACL、原生存储签名或并发锁。marker 其他列暂仅要求唯一且检查身份无权限，并纳入指纹；尚未证明其完整固定定义。索引、PK/CHECK/FK 的精确语义、注释、角色共享依赖、系统对象 ACL、实际原生严格验证和空数据仍未完成。候选的无额外角色设置及 PUBLIC 授权规则是待真实隔离基准核验的严格条件，不能据此自动改变现有数据库。
+
+本轮 Linux Node.js 22.16.0 实际运行三份修改/新增 MJS 的 node --check 通过，宿主 11/11、事务和目录 16/16，共 27/27，零失败/取消/跳过（390.932275ms）。新增四项含 17 个目录/ACL 负例、11 个安装身份守卫负例、行序及双身份漂移和 CASE/ACL SQL 结构检查。实测目录 Blob `f8b70f7dbb8d901ad25533501b7c12b8fbb0735a`、事务 `d38410752cd58d356aff9b21230cbd9535cea66d`、测试 `f3549c08c1fc107cdeba50dbd339ab2a66257ab5` 与远端候选一致。首轮 SELECT 后换行导致旧测试断言失败，修正断言并复跑；局部 checkJs 对 owner 字段收窄后仅报未恢复的 Docker Runner 动态导入缺失，未通过正式类型检查，见 E-256。PostgreSQL 权限函数与默认 ACL 参考 [官方文档](https://www.postgresql.org/docs/18/functions-info.html)，实际固定 PG19 SQL 未运行。错误复盘已重新获取全文并按本次 ACL、事务与类型相关条目核对；本轮未重新逐段通读，承接上轮同一 PR 的连续工作。
+
+子报告增加 physicalInventoryChecked、selectedAclChecked、ownerCatalogGuardChecked 与 catalogFingerprint，完整 baselineCatalogVerified、baselineAclVerified、databaseAdmissionPassed、planAdmitted、databaseWriteAdmitted、productionAdmitted 仍 false。未连接数据库、创建资源、执行 DDL/DML 或改变权限。Windows Vite+、全仓中文、共享配置、文档与真实 Docker/数据库验收待完成，不关闭 c3b2。
