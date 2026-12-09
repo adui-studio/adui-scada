@@ -227,17 +227,17 @@ A9-07c2 先离线发射增量 Contract、声明、中文注释和权限预览，
 
 #### 11.8.1 固定隔离目标（待维护者批准）
 
-| 项目 | 候选约束 |
-| --- | --- |
-| Docker Compose 项目 | `adui-scada-gateway-trust-lab`，独立于正式七服务项目 |
-| PostgreSQL 容器 | `adui-scada-gateway-trust-postgres`，固定自有标签及容器身份 |
-| 独占网络与数据卷 | `adui-scada-gateway-trust-net`、`adui-scada-gateway-trust-data`；独立 internal 网络与非 external 新卷，无其他项目挂载 |
-| 数据库 | `adui_scada_gateway_trust_lab`；只允许本库与 PostgreSQL 初始系统库，不复制业务、身份、审计或 Keycloak 数据 |
-| 版本与镜像 | 以此前实测 PG 19.0（server_version_num=190000）为首选基线；实际官方镜像平台、manifest digest、image ID 和可用性须单独核实后锁定，禁止以 latest 或未经核实的 digest 运行 |
-| 连接方式 | 不发布宿主端口；目录取证候选为受控 Docker exec 的 psql 非交互模式，使用固定容器 ID、固定库/角色、无 Shell、标准输入传入固定查询。需要原生 Prisma 严格验证时使用独立同网一次性受控验证进程，不调用宿主正式业务库配置 |
-| 凭据 | 独立随机秘密、仅本地 Git 忽略目录或受控挂载；不得继承根环境业务 URL、Keycloak 密码、历史卷、生产凭据或任意用户连接参数 |
-| 安装身份 | `adui_scada_gateway_lab_owner`，仅隔离集群安装与受控目录审核，绝不装配至 Server/Gateway |
-| 只读检查身份 | `adui_scada_gateway_lab_inspector`，LOGIN、NOINHERIT、NOSUPERUSER、NOCREATEDB、NOCREATEROLE、NOREPLICATION、NOBYPASSRLS；不拥有数据库、Schema、业务表、函数或默认权限，不得成为安装身份或未来运行角色成员 |
+| 项目                | 候选约束                                                                                                                                                                                                            |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Docker Compose 项目 | `adui-scada-gateway-trust-lab`，独立于正式七服务项目                                                                                                                                                                |
+| PostgreSQL 容器     | `adui-scada-gateway-trust-postgres`，固定自有标签及容器身份                                                                                                                                                         |
+| 独占网络与数据卷    | `adui-scada-gateway-trust-net`、`adui-scada-gateway-trust-data`；独立 internal 网络与非 external 新卷，无其他项目挂载                                                                                               |
+| 数据库              | `adui_scada_gateway_trust_lab`；只允许本库与 PostgreSQL 初始系统库，不复制业务、身份、审计或 Keycloak 数据                                                                                                          |
+| 版本与镜像          | 以此前实测 PG 19.0（server_version_num=190000）为首选基线；实际官方镜像平台、manifest digest、image ID 和可用性须单独核实后锁定，禁止以 latest 或未经核实的 digest 运行                                             |
+| 连接方式            | 不发布宿主端口；目录取证候选为受控 Docker exec 的 psql 非交互模式，使用固定容器 ID、固定库/角色、无 Shell、标准输入传入固定查询。需要原生 Prisma 严格验证时使用独立同网一次性受控验证进程，不调用宿主正式业务库配置 |
+| 凭据                | 独立随机秘密、仅本地 Git 忽略目录或受控挂载；不得继承根环境业务 URL、Keycloak 密码、历史卷、生产凭据或任意用户连接参数                                                                                              |
+| 安装身份            | `adui_scada_gateway_lab_owner`，仅隔离集群安装与受控目录审核，绝不装配至 Server/Gateway                                                                                                                             |
+| 只读检查身份        | `adui_scada_gateway_lab_inspector`，LOGIN、NOINHERIT、NOSUPERUSER、NOCREATEDB、NOCREATEROLE、NOREPLICATION、NOBYPASSRLS；不拥有数据库、Schema、业务表、函数或默认权限，不得成为安装身份或未来运行角色成员           |
 
 以上名称为本次待批准的实施选型，不是现有资源或创建授权。现有 `deploy/docker/compose.yaml`、`adui_scada`、`adui_scada_keycloak`、宿主 15432 及 `freshConnection` 专用正式业务库白名单保持原样；不得通过扩展白名单、复制正式连接 URL 或把库名改为候选名来复用正式初始化入口。先确认独立资源不存在或属于本次已批准创建记录，任何同名未知资源、非本机 Docker context、共享网络/卷、已发布端口、未知容器 ID 或镜像不一致均拒绝，不自动接管或删除。
 
