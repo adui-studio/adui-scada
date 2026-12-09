@@ -168,7 +168,10 @@ void test("串口两个入口确认后仍先检查实验开关且不依赖项目
 
 void test("串口两个入口拒绝非法端点并输出固定脱敏诊断", () => {
   withIsolatedEntries((directory) => {
-    const bindingPath = join(directory, "apps/gateway/src/drivers/modbus-rtu/serialport-binding.ts");
+    const bindingPath = join(
+      directory,
+      "apps/gateway/src/drivers/modbus-rtu/serialport-binding.ts",
+    );
     mkdirSync(dirname(bindingPath), { recursive: true });
     copyFileSync(
       fileURLToPath(new URL("../src/drivers/modbus-rtu/serialport-binding.ts", import.meta.url)),
