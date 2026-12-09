@@ -2854,3 +2854,14 @@ A9-14b3 首批新增纯离线固定会话与观察契约：绑定原候选 Image
 Windows 增量验收：`pnpm run build:core && pnpm run test:gateway:fins && node --test apps/gateway/test/adapter-registry.cases.mjs && pnpm run typecheck:gateway && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`。预期 FINS 12/12、Registry 17/17，共 29 项，零失败及零警告；新增专项已列入 test:gateway 和 ready，配置校验断言入口。无需手工启动模拟器、构建 Docker 或重复 MC/HTTP/Sparkplug 已通过专项。
 
 固定实验不代表 FINS/TCP、其他内存区域、实际欧姆龙设备或生产互操作；真实设备配置、现场认证、可信上行、正式发布及通用写入仍待独立评审授权。保留 Sparkplug 未完成门禁，不启动 Broker、不连接现场、不扩大生产权限。下一批按维护者已确认的协议扩展方向优先评审 Beckhoff ADS，具体参数与 SDK 尚未确定。
+
+## 2026-12-09 · A9-14c Modbus RTU 本机串口实现候选
+
+- [底层 SerialPort 类型与加载](../apps/gateway/src/drivers/modbus-rtu/serialport-binding.ts)：固定路径校验、19200 8E1 选项、原生绑定延迟加载及分片读取。
+- [只读串口 Driver](../apps/gateway/src/drivers/modbus-rtu/modbus-rtu-serial-driver.ts)：固定 FC04、既有 CRC/Tag 映射、单句柄/单在途、取消与超时关闭。
+- [独立串口模拟器](../apps/gateway/lab/modbus-rtu-serial-simulator.mjs)：只接受固定两次 FC04 金样请求，要求确认参数、实验开关、双端口不同及非生产环境。
+- [离线生命周期专项](../apps/gateway/test/modbus-rtu-serial.cases.mjs) 与 [互操作 CLI 负向专项](../apps/gateway/test/modbus-rtu-serial-interop.cases.mjs)：纳入 Gateway/ready 的离线测试，不打开真实串口。
+- [真实虚拟串口互操作入口](../apps/gateway/test/modbus-rtu-serial-interop.mjs)：独立确认执行，不纳入 ready。
+- [Registry 与模板](../apps/gateway/src/adapter-registry.ts)、[设备模板目录](../apps/gateway/src/device-lab-templates.ts)：新增 `modbus-rtu/local` 与 `modbus-rtu-local-v1`，保留 `modbus-rtu/offline`。
+
+维护者 Windows 锁文件与原生加载已取得证据；独立串口专项首次 21/23，真实互操作退出 1。两 CLI 入口新增门禁前置、动态加载、固定脱敏阶段诊断与 close 收敛，CLI 专项增加三项隔离回归，E-255 修复后 Windows 串口专项 26/26、Gateway 347 通过/2 跳过、增量质量链通过（最终格式提交 `9f70dcc6`）；真实虚拟串口互操作仍待验收；`allowBuilds:false` 保持不变。

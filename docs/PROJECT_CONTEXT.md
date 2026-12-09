@@ -4616,3 +4616,19 @@ A9-17 参考欧姆龙 [W342 通信命令参考手册](https://assets.omron.eu/do
 协作 Linux Node.js 22.16.0 实际定向执行十项 FINS 回环 UDP 测试，10/10、零失败/取消/跳过（1863.750098ms），含正常、重放、全部十四个响应头字段变更、长度、值域、静默超时、主动关闭与取消、立即连接阶段取消、固定端口冲突及重新绑定、写入/其他对端/超额拒绝。两份 MJS `node --check` 通过；TypeScript 5.8.3 局部严格 NodeNext 检查使用最小共享 Sample 类型声明夹具，退出 0。三份已实测源码 Git Blob 与远端一致：驱动 `21918c8c95f1b5e822a43fc0f8f4941e6dfdeafa`、模拟器 `d9331f46f9364ca0878b06ebe25d39109ad59f9e`、测试 `f4b48b9708d4e43513fc251165e802d86cf36f2f`。完整仓库的 Registry、两项 Host 集成、Windows、正式 Vite+/pnpm、中文及文档检查尚未执行；错误复盘全文已获取并筛查相关项，未逐段通读。
 
 固定实验不代表 FINS/TCP、其他内存区域、实际欧姆龙设备或生产互操作；真实设备配置、现场认证、可信上行、正式发布及通用写入仍待独立评审授权。保留 Sparkplug 未完成门禁，不启动 Broker、不连接现场、不扩大生产权限。下一批按维护者已确认的协议扩展方向优先评审 Beckhoff ADS，具体参数与 SDK 尚未确定。
+
+## 2026-12-09 · A9-14c Modbus RTU 固定本机串口实现候选
+
+PR #306 保持 Draft，Assignee 为 adui-dev，未合并 main。沿用已有 Modbus RTU 离线请求/CRC/Tag 映射，新增 `@serialport/bindings-cpp@13.0.1` 底层绑定候选、固定 FC04 只读 Driver、`modbus-rtu/local` Registry profile、`modbus-rtu-local-v1` 模板、独立串口模拟器、离线生命周期测试和显式虚拟串口互操作入口。原 `modbus-rtu/offline`、SNMPv3、Modbus TCP 及其 optional override 保持不变；未修改 Core Schema、Server 或 Vue/React UI。
+
+实验默认关闭，要求 `SCADA_GATEWAY_MODBUS_RTU_LAB_ENABLED=true`、两个不同的明确串口路径和单独确认参数；Driver、Registry、模拟器、互操作入口拒绝 `NODE_ENV=production`。必须由维护者确认端点是虚拟串口对或隔离测试设备，环境变量不能证明物理设备属性。固定 19200 8E1 只用于本机实验，只发 FC04；不提供设备写入。RTU 无事务 ID，互操作 Host 不重试；5ms 等待不证明物理层微秒精度。当前 `allowBuilds:false` 拒绝安装脚本，运行时只尝试归档预编译；缺失预编译应失败关闭。
+
+维护者 Windows 在提交 `4cc54564` 对应格式化前工作区使用 pnpm 12.23.0 生成正式锁文件，依赖检查 17 个清单/59 项 Catalog、冻结安装、Core 构建、Registry 18/18、Gateway TypeScript、环境/共享配置、中文 683 个文件、Vite+ 838 个格式文件/648 个受检文件零警告错误、115 份 Markdown 与 Git 差异检查通过。独立串口专项 21/23，两个互操作 CLI 拒绝用例 spawnSync ETIMEDOUT；随后 Gateway 全量第一组 327 通过/2 跳过/0 失败、扩展组 17/17，累计 344 通过/2 跳过。实际互操作命令退出 1，仅通用失败提示。正式锁文件与 17 个其他文件格式调整已推送；完整验收未通过，不能把后续全量复验或打印的成功提示解释为首次失败已关闭。
+
+锁文件差异经远端复核为六个新增包条目及对应 importer、Catalog 与 snapshots；固定 bindings-cpp 13.0.1、bindings-interface 1.2.2、parser-readline/parser-delimiter 13.0.0、debug 4.4.0、node-addon-api 8.3.0，复用 node-gyp-build 4.8.4 与既有相关依赖。原 Modbus TCP optional override 与 allowBuilds:false 不变，未发现无关依赖升级。Windows 原生绑定加载用例通过，仅证明本机加载，不证明完整归档、许可、安全或物理串口兼容性。
+
+E-253/E-254 修复候选：CLI 门禁前置、动态模块加载、固定脱敏诊断、close 事件及清理定时器；新增三项隔离回归，协作 Node 22 局部 7/7。正式 Windows 修复后增量与全量、虚拟串口实际互操作仍待复验。详见 [验收](VALIDATION.md)。不连接现场 PLC/DCS/RS-485，不开放生产可信上行或写入。
+
+2026-12-09：`a7d387e7` Windows 冻结安装、Core 构建通过，串口专项 25/26；原两项互操作超时用例本次通过，新增非法端点断言因临时目录缺少 ESM package scope 产生 Node 模块类型警告而失败，命令块已停止后续检查。E-255 仅在隔离测试夹具写入最小 Gateway `type: module` Manifest，保留精确断言，协作 Node 22 CLI 7/7，Windows 复验及真实虚拟串口互操作仍待完成。详见 [验收](VALIDATION.md)。
+
+2026-12-09：维护者 Windows 完成 `1d059afb` 对应 RTU 专项 26/26、Gateway 347 通过/2 跳过、类型、中文 683 文件、Vite+ 838/648 零警告错误、115 份 Markdown、Git 差异检查；最终格式提交 `9f70dcc6` 两文件仅排版。E-253/E-255 自动化阻塞关闭，真实虚拟串口互操作及 E-254 实机复验仍待确认独立端点后执行。不提升生产需求状态。详见 [验收](VALIDATION.md)。

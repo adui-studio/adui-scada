@@ -7382,3 +7382,47 @@ Windows 集中增量验收：`pnpm run build:core && pnpm run test:gateway:mc &&
 Windows 增量验收：`pnpm run build:core && pnpm run test:gateway:fins && node --test apps/gateway/test/adapter-registry.cases.mjs && pnpm run typecheck:gateway && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`。预期 FINS 12/12、Registry 17/17，共 29 项，零失败及零警告；新增专项已列入 test:gateway 和 ready，配置校验断言入口。无需手工启动模拟器、构建 Docker 或重复 MC/HTTP/Sparkplug 已通过专项。
 
 固定实验不代表 FINS/TCP、其他内存区域、实际欧姆龙设备或生产互操作；真实设备配置、现场认证、可信上行、正式发布及通用写入仍待独立评审授权。保留 Sparkplug 未完成门禁，不启动 Broker、不连接现场、不扩大生产权限。下一批按维护者已确认的协议扩展方向优先评审 Beckhoff ADS，具体参数与 SDK 尚未确定。
+
+## 2026-12-09 · A9-14c Modbus RTU 串口实现候选（PR #306，待 Windows 复验）
+
+当前分支增加：
+
+- 固定底层绑定类型与加载：[serialport-binding.ts](../apps/gateway/src/drivers/modbus-rtu/serialport-binding.ts)。
+- 只读 FC04 驱动：[modbus-rtu-serial-driver.ts](../apps/gateway/src/drivers/modbus-rtu/modbus-rtu-serial-driver.ts)；复用既有 RTU 帧与 CRC，不复制解析器。
+- Registry \`modbus-rtu/local\` 与模板 \`modbus-rtu-local-v1\`，原 \`modbus-rtu/offline\` 保持。
+- 离线回归：[modbus-rtu-serial.cases.mjs](../apps/gateway/test/modbus-rtu-serial.cases.mjs) 与 [互操作 CLI 负向回归](../apps/gateway/test/modbus-rtu-serial-interop.cases.mjs)，进入 `test:gateway`；真实互操作入口 [modbus-rtu-serial-interop.mjs](../apps/gateway/test/modbus-rtu-serial-interop.mjs) 不进入 ready。
+- 独立串口模拟器：[modbus-rtu-serial-simulator.mjs](../apps/gateway/lab/modbus-rtu-serial-simulator.mjs)，固定两次 FC04 请求/响应及 30 秒 watchdog。
+
+新增根环境变量默认关闭：`SCADA_GATEWAY_MODBUS_RTU_LAB_ENABLED=false`，两个串口路径均为空。只有维护者确认虚拟串口对或隔离设备、设置启用开关和两个不同端口后，才可运行真实互操作；Driver、Registry、模拟器和互操作入口拒绝 `NODE_ENV=production`，模拟器自身再次核对双端口不同。固定 19200 8E1 仅为本机实验参数；RTU 无事务 ID，真实 Host `maxRetries=0`。每次请求前 `flush()` 清理残留输入，但底层 API 无非阻塞窥读，不能宣称所有额外尾随字节均可被检测；5ms JavaScript 等待不证明物理层微秒时序或完整 RTU 规范符合性。
+
+维护者 Windows 在提交 `4cc54564` 对应格式化前工作区使用 pnpm 12.23.0 生成正式锁文件，依赖检查 17 个清单/59 项 Catalog、冻结安装、Core 构建、Registry 18/18、Gateway TypeScript、环境/共享配置、中文 683 个文件、Vite+ 838 个格式文件/648 个受检文件零警告错误、115 份 Markdown 与 Git 差异检查通过。独立串口专项 21/23，两个互操作 CLI 拒绝用例 spawnSync ETIMEDOUT；随后 Gateway 全量第一组 327 通过/2 跳过/0 失败、扩展组 17/17，累计 344 通过/2 跳过。实际互操作命令退出 1，仅通用失败提示。正式锁文件与 17 个其他文件格式调整已推送；完整验收未通过，不能把后续全量复验或打印的成功提示解释为首次失败已关闭。
+
+锁文件差异经远端复核为六个新增包条目及对应 importer、Catalog 与 snapshots；固定 bindings-cpp 13.0.1、bindings-interface 1.2.2、parser-readline/parser-delimiter 13.0.0、debug 4.4.0、node-addon-api 8.3.0，复用 node-gyp-build 4.8.4 与既有相关依赖。原 Modbus TCP optional override 与 allowBuilds:false 不变，未发现无关依赖升级。Windows 原生绑定加载用例通过，仅证明本机加载，不证明完整归档、许可、安全或物理串口兼容性。
+
+### E-253 / E-254 修复候选
+
+修复候选将模拟器及互操作 CLI 的确认参数、进程生产环境、根环境加载后生产环境和实验开关检查放在业务模块动态加载之前；保持端点白名单、双端点不同、独占打开、FC04、无重试、原 5000ms 拒绝测试预算。互操作在加载 Gateway 前验证端点；固定诊断区分环境、模块、端点、模拟器就绪、原生绑定、打开、请求、响应、排空、关闭、采样、Host 终态及退出。模拟器诊断仅允许完整固定行转发，不打印原始异常、端口或外部 stderr；退出等待改用 close 事件并清除竞争定时器，保留 SIGTERM/SIGKILL 和未确认退出失败，不调用 process.exit。
+
+协作 Linux Node.js 22.16.0 在隔离目录还原三个候选 MJS 及原串口绑定，Git Blob 分别为 `1a2dd8d20f62b4a4fc7880854f996c071a556171`、`4de0c2d728e9a2a83878dbd8ad8941aae6660929`、`e1bbe2f7876696bf876029d37c1d39267acf1b72`、`901a0ce3e63741e2ca943bd468691046fc94ca26`，与远端一致。三份 MJS node --check 通过；首轮 Node 22 未启用 TypeScript 类型擦除导致 6/7，通过 NODE_OPTIONS='--experimental-strip-types --disable-warning=ExperimentalWarning' 修正协作运行参数后，实际 CLI 回归 7/7（933.944639ms），零失败、取消或跳过。三项新增用例在无项目依赖的隔离目录覆盖未确认/生产拒绝、实验开关拒绝、模块缺失及非法端点脱敏；没有打开串口、加载原生模块或运行真实采集。协作无法解析 GitHub 克隆域名，未执行固定 Node 24、完整 Gateway、正式 Vite+、类型、中文或文档检查；错误复盘全文已获取并核对相关条目，未逐段通读。
+
+Windows 快进分支后，先执行冻结安装、Core 构建及串口独立专项（预期 26 项，全部通过）；再执行 Gateway TypeScript、messages:check、vp check --fix、vp check、docs:check、git diff --check 及完整 test:gateway（预期 349 项，其中既有 2 项 Windows 跳过，347 通过、0 失败）。只在独立虚拟串口对已明确确认、配置无误且自动回归通过后单独执行真实互操作。不得自动重试、选择现场端口、合并 main 或标记真实互操作完成。
+
+PR #306 保持 Draft、Assignee adui-dev；真实互操作失败未关闭，不连接现场设备、不开放生产上行或写入。
+
+### E-255 · Windows 隔离夹具模块类型修复候选
+
+维护者 Windows 快进至 `a7d387e7` 后，冻结安装与 Core 构建通过；串口专项 26 项中 25 通过、1 失败、零取消或跳过（978.2279ms）。此前两项互操作 CLI 超时用例本次分别 66.0454ms 和 65.0892ms，均通过；其他串口 Driver、原生绑定及 Host 夹具通过。失败项为非法端点固定脱敏诊断，正确输出后附加 Node `MODULE_TYPELESS_PACKAGE_JSON` 警告，stderr 精确断言失败。命令块按非零退出停止，后续类型、中文、Vite+、文档及全量 Gateway 未执行。原超时本次未复现，不证明其唯一根因或所有启动环境均已稳定。
+
+实际 Gateway Manifest 声明 `type: module`；隔离夹具只复制入口和 TS 文件，遗漏最近的 package scope。修复仅在本次新建且 finally 回收的临时目录中写入 `apps/gateway/package.json`（仅 `{"type":"module"}`），恢复真实模块边界，不复制依赖或根环境，不修改仓库 Manifest、业务源码、锁文件、用户主目录配置或全局警告设置。保留原 5000ms 预算、全部 stderr 精确断言及工业安全限制。
+
+协作 Linux Node.js 22.16.0 已核对四份基线文件 Git Blob 与远端一致；使用该版本所需 NODE_OPTIONS='--experimental-strip-types --disable-warning=ExperimentalWarning'，原 CLI 7/7（914.472324ms），未复现 Windows 模块类型警告；修复后 node --check 和相同七项回归 7/7（787.518313ms），零失败、取消或跳过。修改测试文件 Git Blob `d9993cb0f8ae8aaed79fde1e6d1f1ec15a65eca6`。未屏蔽 MODULE_TYPELESS_PACKAGE_JSON 警告，未打开串口。固定 Windows Node 24、完整 Gateway、正式 Vite+、中文及文档检查待复验。错误复盘全文已取得并筛查相关条目，未逐段通读。
+
+Windows 复验仍要求串口专项 26/26、Gateway 全量 347 通过/2 个既有跳过、类型、中文、Vite+ 零警告、文档及 Git 差异检查。真实虚拟串口互操作保持未验收，PR #306 保持 Draft，不合并。
+
+### 2026-12-09 · A9-14c Windows 自动化验收通过，真实串口仍待验收
+
+维护者 Windows 从 `a7d387e7` 快进至 `1d059afbcd44a909efaff6e14bdcb05421228f89`，RTU 串口专项 26/26（1211.4116ms），零失败、取消或跳过；Gateway 主组 330 通过/2 个既有 Windows 跳过（8653.353ms）、扩展组 17/17（3496.722ms），累计 347 通过/2 跳过/0 失败或取消。Registry 18/18（包含在主组），Gateway TypeScript、中文 683 文件、Vite+ 838 个格式文件/648 个受检文件零警告、Lint 及类型错误、115 份 Markdown 和 Git 差异检查全部通过。`vp check --fix` 后两份文件格式变化已由维护者提交并推送 `9f70dcc638e2137fbc455e979b3e3e6909311e75`（Git Tree `63d848b2e08abd51e1979dea7bd8b7dac7c9d927`）；远端审阅确认仅测试路径 join 调用换行及 REQUIREMENTS 表格对齐，未改变业务、配置或断言。冻结安装与 Core 构建沿用上次成功证据，Core 构建在本次全量 Gateway 中亦重新执行。
+
+E-253 与 E-255 自动化验收阻塞关闭：此前两个超时用例在独立组分别 79.6284ms、73.1845ms，在全量组分别 136.7859ms、120.5584ms，均通过；非法端点精确诊断独立 228.5299ms、全量 217.9725ms，均通过。未增加超时或屏蔽 Node 警告；原超时唯一根因仍未证实。E-254 真实虚拟串口互操作仍未取得通过证据，不将原生加载、Mock 驱动或 Host 夹具冒称真实设备验收。无已确认的独立虚拟串口对及端点配置；先由维护者确认实际虚拟串口配对和资源空闲，禁止自动选择或打开现场 COM。PR #306 保持 Draft、Assignee adui-dev；不连接现场 PLC/DCS/RS-485、不开放写入、生产可信上行或部署。
+
+本次后续只更新文档，不重复已通过的自动化代码测试。真实互操作前在 Windows 只读检查端口清单，由维护者在虚拟串口软件确认同一对端点及无其他进程占用；明确确认后，仅对这一对虚拟端点设置三个实验环境变量并执行一次既有 `pnpm run lab:gateway:modbus-rtu:serial:interop -- --confirm-modbus-rtu-serial-interop`。要求两批（snapshot 25、delta 26）GOOD、源时间 null、两次固定只读 FC04、零重试、Host CLOSED、模拟器正常退出和进程管道回收，实际退出码 0；失败保留固定阶段诊断，不自动重试。未确认虚拟串口对不得运行。实际归档完整许可、安全及 Linux 原生加载仍待独立验收。

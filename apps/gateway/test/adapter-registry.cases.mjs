@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import process from "node:process";
 import { test } from "node:test";
 import { createGatewayAdapter } from "../src/adapter-registry.ts";
 import { MqttLabReceiveDriver } from "../src/drivers/mqtt/mqtt-lab-receive-driver.ts";
@@ -245,7 +246,7 @@ void test("DNP3 与 BACnet/IP 仅注册本机只读实验且目录隔离", async
   assert.throws(() => createTelemetryLabCatalog("unknown"), /目录协议无效/u);
 });
 
-void test("Modbus RTU 与 SNMPv3 仅允许离线 profile 且拒绝外部配置", async () => {
+void test("Modbus RTU 与 SNMPv3 只允许固定离线 profile 且拒绝外部配置", async () => {
   for (const protocol of ["modbus-rtu", "snmpv3"]) {
     const first = createGatewayAdapter({ protocol, profile: "offline" });
     const second = createGatewayAdapter({ protocol, profile: "offline" });
@@ -264,11 +265,14 @@ void test("Modbus RTU 与 SNMPv3 仅允许离线 profile 且拒绝外部配置",
     assert.equal(tags[0].unit, protocol === "modbus-rtu" ? "%" : "s");
     await first.close();
     await second.close();
+    const invalidProfiles =
+      protocol === "modbus-rtu" ? ["docker", "remote"] : ["local", "docker", "remote"];
+    for (const profile of invalidProfiles) {
+      assert.throws(() => createGatewayAdapter({ protocol, profile }), /网关适配器配置无效/u);
+    }
     for (const input of [
-      { protocol, profile: "local" },
-      { protocol, profile: "docker" },
       { protocol, profile: "offline", host: "192.0.2.10" },
-      { protocol, profile: "offline", port: "COM1" },
+      { protocol, profile: "offline", port: "COM10" },
       { protocol, profile: "offline", oid: "1.3.6.1" },
       { protocol, profile: "offline", authKey: "无效凭据" },
       { protocol, profile: "offline", write: true },
@@ -291,6 +295,90 @@ void test("Modbus RTU 与 SNMPv3 仅允许离线 profile 且拒绝外部配置",
     assert.equal(accessed, false);
   }
   assert.throws(() => createPeripheralLabCatalog("unknown"), /目录协议无效/u);
+});
+
+void test("Modbus RTU 本机串口 profile 仅允许显式启用的非生产双端点", async () => {
+  const key = "SCADA_GATEWAY_MODBUS_RTU_PORT";
+  const simulatorKey = "SCADA_GATEWAY_MODBUS_RTU_SIMULATOR_PORT";
+  const enabledKey = "SCADA_GATEWAY_MODBUS_RTU_LAB_ENABLED";
+  const previous = process.env[key];
+  const previousSimulator = process.env[simulatorKey];
+  const previousEnabled = process.env[enabledKey];
+  const previousNodeEnv = process.env.NODE_ENV;
+  const validPath = process.platform === "win32" ? "COM10" : "/dev/ttyUSB0";
+  const secondPath = process.platform === "win32" ? "COM11" : "/dev/ttyUSB1";
+  const invalidPath = process.platform === "win32" ? "COM257" : "/dev/../etc/passwd";
+  try {
+    delete process.env[key];
+    delete process.env[simulatorKey];
+    delete process.env[enabledKey];
+    assert.throws(
+      () => createGatewayAdapter({ protocol: "modbus-rtu", profile: "local" }),
+      /实验未显式启用/u,
+    );
+
+    process.env[enabledKey] = "true";
+    assert.throws(
+      () => createGatewayAdapter({ protocol: "modbus-rtu", profile: "local" }),
+      /串口路径配置无效/u,
+    );
+
+    process.env[key] = validPath;
+    assert.throws(
+      () => createGatewayAdapter({ protocol: "modbus-rtu", profile: "local" }),
+      /串口路径配置无效/u,
+    );
+
+    process.env[simulatorKey] = validPath;
+    assert.throws(
+      () => createGatewayAdapter({ protocol: "modbus-rtu", profile: "local" }),
+      /必须使用不同串口/u,
+    );
+
+    process.env[simulatorKey] = secondPath;
+    const first = createGatewayAdapter({ protocol: "modbus-rtu", profile: "local" });
+    const second = createGatewayAdapter({ protocol: "modbus-rtu", profile: "local" });
+    assert.notEqual(first, second);
+    assert.deepEqual(
+      Object.keys(first).sort((a, b) => a.localeCompare(b)),
+      ["close", "connect", "read"],
+    );
+    await first.close();
+    await second.close();
+
+    process.env[key] = invalidPath;
+    assert.throws(
+      () => createGatewayAdapter({ protocol: "modbus-rtu", profile: "local" }),
+      /Modbus RTU|串口路径/u,
+    );
+
+    process.env[key] = validPath;
+    process.env[simulatorKey] = secondPath;
+    process.env.NODE_ENV = "production";
+    assert.throws(
+      () => createGatewayAdapter({ protocol: "modbus-rtu", profile: "local" }),
+      /生产环境/u,
+    );
+
+    assert.throws(
+      () =>
+        createGatewayAdapter({
+          protocol: "modbus-rtu",
+          profile: "local",
+          host: "192.0.2.10",
+        }),
+      /网关适配器配置无效/u,
+    );
+  } finally {
+    if (previous === undefined) delete process.env[key];
+    else process.env[key] = previous;
+    if (previousSimulator === undefined) delete process.env[simulatorKey];
+    else process.env[simulatorKey] = previousSimulator;
+    if (previousEnabled === undefined) delete process.env[enabledKey];
+    else process.env[enabledKey] = previousEnabled;
+    if (previousNodeEnv === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = previousNodeEnv;
+  }
 });
 
 void test("两种离线外围协议通过共享 Host 输出独立快照与增量", async () => {
@@ -598,7 +686,7 @@ void test("FINS 仅注册本机固定只读实验且拒绝任意地址、写入�
   assert.equal(createFinsLabCatalog().snapshot()[0].tagId, "lab.fins.level");
 });
 
-void test("十九个版本化设备实验模板复用全部既有协议目录和固定 profile", () => {
+void test("二十个版本化设备实验模板复用全部既有协议目录和固定 profile", () => {
   const expected = [
     {
       id: "opcua-local-v1",
@@ -649,6 +737,12 @@ void test("十九个版本化设备实验模板复用全部既有协议目录和
       id: "modbus-rtu-offline-v1",
       protocol: "modbus-rtu",
       profile: "offline",
+      catalog: createPeripheralLabCatalog("modbus-rtu"),
+    },
+    {
+      id: "modbus-rtu-local-v1",
+      protocol: "modbus-rtu",
+      profile: "local",
       catalog: createPeripheralLabCatalog("modbus-rtu"),
     },
     {

@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "dependencies": {
+    "@serialport/bindings-cpp": "catalog:",
     "modbus-serial": "catalog:",
     "mqtt": "catalog:",
     "node-opcua-client": "catalog:"

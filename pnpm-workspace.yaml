@@ -59,6 +59,7 @@ catalog:
   node-opcua-server: "2.189.0"
   node-opcua-client: "2.189.0"
   modbus-serial: "8.0.25"
+  "@serialport/bindings-cpp": "13.0.1"
   mqtt: "5.17.0"
 overrides:
   "modbus-serial@8.0.25>serialport:optional": "-"
@@ -80,6 +81,7 @@ allowBuilds:
   "@prisma/engines": true
   "@scarf/scarf": true
   esbuild: true
+  "@serialport/bindings-cpp": false
   prisma: true
 minimumReleaseAgeExclude:
   - "@voidzero-dev/vite-plus-core@8.3.8001"

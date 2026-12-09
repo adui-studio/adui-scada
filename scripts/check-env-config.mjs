@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import process from "node:process";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
@@ -55,6 +56,9 @@ const defaults = {
   SCADA_LAB_KEYCLOAK_PORT: "18443",
   SCADA_LAB_POSTGRES_PORT: "15432",
   SCADA_LAB_REDIS_PORT: "16379",
+  SCADA_GATEWAY_MODBUS_RTU_LAB_ENABLED: "false",
+  SCADA_GATEWAY_MODBUS_RTU_PORT: "",
+  SCADA_GATEWAY_MODBUS_RTU_SIMULATOR_PORT: "",
 };
 const template = parseEnv(".env.example");
 assert.deepEqual({ ...template }, defaults, "根目录 .env.example 的默认值必须与配置契约一致");
@@ -103,7 +107,18 @@ if (existsSync(resolve(root, ".env"))) {
   for (const key of Object.keys(defaults)) {
     if (!(key in configured)) continue;
     const value = configured[key];
-    if (key.endsWith("_PORT")) {
+    if (
+      key === "SCADA_GATEWAY_MODBUS_RTU_PORT" ||
+      key === "SCADA_GATEWAY_MODBUS_RTU_SIMULATOR_PORT"
+    ) {
+      if (value === "") continue;
+      const validPath =
+        process.platform === "win32"
+          ? /^COM([1-9][0-9]{0,2})$/iu.test(value) && Number(value.slice(3)) <= 256
+          : process.platform === "linux" &&
+            /^\/dev\/tty(?:USB|ACM|S)(?:0|[1-9][0-9]{0,2})$/u.test(value);
+      assert.ok(validPath, `${key}：必须是当前平台支持的明确串口路径`);
+    } else if (key.endsWith("_PORT")) {
       const port = Number(value);
       assert.ok(
         Number.isInteger(port) && port >= 1 && port <= 65535,
@@ -124,7 +139,8 @@ if (existsSync(resolve(root, ".env"))) {
       key === "SCADA_LOCAL_DEMO_API_ENABLED" ||
       key === "SCADA_OIDC_ENABLED" ||
       key === "SCADA_OIDC_ALLOW_INSECURE_LOOPBACK" ||
-      key === "SCADA_OIDC_DEV_HTTPS_ENABLED"
+      key === "SCADA_OIDC_DEV_HTTPS_ENABLED" ||
+      key === "SCADA_GATEWAY_MODBUS_RTU_LAB_ENABLED"
     ) {
       assert.ok(["true", "false"].includes(value), `${key}：必须是 true 或 false`);
     } else if (key.startsWith("SCADA_OIDC_")) {
@@ -135,6 +151,18 @@ if (existsSync(resolve(root, ".env"))) {
     } else {
       assert.ok(["127.0.0.1", "0.0.0.0"].includes(value), `${key}：监听地址无效`);
     }
+  }
+  const rtuLabEnabled = configured.SCADA_GATEWAY_MODBUS_RTU_LAB_ENABLED === "true";
+  if (rtuLabEnabled) {
+    const driverPath = configured.SCADA_GATEWAY_MODBUS_RTU_PORT;
+    const simulatorPath = configured.SCADA_GATEWAY_MODBUS_RTU_SIMULATOR_PORT;
+    assert.ok(driverPath && simulatorPath, "启用 Modbus RTU 本机实验时必须明确配置两个串口");
+    assert.ok(
+      process.platform === "win32"
+        ? driverPath.toUpperCase() !== simulatorPath.toUpperCase()
+        : driverPath !== simulatorPath,
+      "Modbus RTU 驱动与模拟器必须使用不同串口",
+    );
   }
   checkDatabaseConnection(configured, ".env");
 }
