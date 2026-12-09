@@ -425,3 +425,12 @@ A9-17 参考欧姆龙 [W342 通信命令参考手册](https://assets.omron.eu/do
 Windows 增量验收：`pnpm run build:core && pnpm run test:gateway:fins && node --test apps/gateway/test/adapter-registry.cases.mjs && pnpm run typecheck:gateway && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`。预期 FINS 12/12、Registry 17/17，共 29 项，零失败及零警告；新增专项已列入 test:gateway 和 ready，配置校验断言入口。无需手工启动模拟器、构建 Docker 或重复 MC/HTTP/Sparkplug 已通过专项。
 
 固定实验不代表 FINS/TCP、其他内存区域、实际欧姆龙设备或生产互操作；真实设备配置、现场认证、可信上行、正式发布及通用写入仍待独立评审授权。保留 Sparkplug 未完成门禁，不启动 Broker、不连接现场、不扩大生产权限。下一批按维护者已确认的协议扩展方向优先评审 Beckhoff ADS，具体参数与 SDK 尚未确定。
+
+
+## 2026-12-09 · A9-14c Modbus RTU 固定本机串口实现候选
+
+PR #306 沿用原 A9-14c Draft 分支继续实现，Assignee 为 adui-dev。已在既有离线 RTU 编解码基础上增加底层 SerialPort 绑定、固定只读串口 Driver、\`modbus-rtu/local\` Registry profile、版本化本机模板、独立串口模拟器、离线生命周期/分片/CRC/超时回归及显式虚拟串口互操作入口。原 \`modbus-rtu/offline\` 与 SNMPv3 离线行为保留；Modbus TCP 依赖及 optional override 不改变。
+
+原生依赖候选为 \`@serialport/bindings-cpp@13.0.1\`，根 Catalog 和 Gateway Manifest 已声明，pnpm 原生脚本许可只限该包。正式 \`pnpm-lock.yaml\` 尚待固定 pnpm 12.23.0 生成；协作环境无法访问 GitHub/npm Registry，因此没有执行安装、NodeNext、Vite+、测试、中文、文档或完整质量链。不能把代码候选描述为已通过验证。
+
+实验默认关闭，必须设置 \`SCADA_GATEWAY_MODBUS_RTU_LAB_ENABLED=true\` 并显式指定两个不同的虚拟串口端点。固定 19200 8E1 是本机候选参数，不是现场设备默认值；只发 FC04，不开放任何写入。真实互操作需单独确认参数，不进入 ready。未连接现场 PLC/DCS/RS-485；不提高生产设备接入或可信上行准入。详见 [评审记录](GATEWAY_MODBUS_RTU_SERIAL_REVIEW.md) 与 [ADR-0082](adr/0082-modbus-rtu-serial-adapter-poc.md)。

@@ -7382,3 +7382,43 @@ Windows 集中增量验收：`pnpm run build:core && pnpm run test:gateway:mc &&
 Windows 增量验收：`pnpm run build:core && pnpm run test:gateway:fins && node --test apps/gateway/test/adapter-registry.cases.mjs && pnpm run typecheck:gateway && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`。预期 FINS 12/12、Registry 17/17，共 29 项，零失败及零警告；新增专项已列入 test:gateway 和 ready，配置校验断言入口。无需手工启动模拟器、构建 Docker 或重复 MC/HTTP/Sparkplug 已通过专项。
 
 固定实验不代表 FINS/TCP、其他内存区域、实际欧姆龙设备或生产互操作；真实设备配置、现场认证、可信上行、正式发布及通用写入仍待独立评审授权。保留 Sparkplug 未完成门禁，不启动 Broker、不连接现场、不扩大生产权限。下一批按维护者已确认的协议扩展方向优先评审 Beckhoff ADS，具体参数与 SDK 尚未确定。
+
+
+## 2026-12-09 · A9-14c Modbus RTU 串口实现候选（PR #306，待 Windows 复验）
+
+当前分支增加：
+- 固定底层绑定类型与加载：[serialport-binding.ts](../apps/gateway/src/drivers/modbus-rtu/serialport-binding.ts)。
+- 只读 FC04 驱动：[modbus-rtu-serial-driver.ts](../apps/gateway/src/drivers/modbus-rtu/modbus-rtu-serial-driver.ts)；复用既有 RTU 帧与 CRC，不复制解析器。
+- Registry \`modbus-rtu/local\` 与模板 \`modbus-rtu-local-v1\`，原 \`modbus-rtu/offline\` 保持。
+- 离线回归：[modbus-rtu-serial.cases.mjs](../apps/gateway/test/modbus-rtu-serial.cases.mjs)，进入 \`test:gateway\`；真实互操作入口 [modbus-rtu-serial-interop.mjs](../apps/gateway/test/modbus-rtu-serial-interop.mjs) 不进入 ready。
+- 独立串口模拟器：[modbus-rtu-serial-simulator.mjs](../apps/gateway/lab/modbus-rtu-serial-simulator.mjs)，固定两次 FC04 请求/响应及 30 秒 watchdog。
+
+新增根环境变量默认关闭：\`SCADA_GATEWAY_MODBUS_RTU_LAB_ENABLED=false\`，两个串口路径均为空。只有维护者确认虚拟串口对或隔离设备、设置启用开关和两个不同端口后，才可运行真实互操作。固定 19200 8E1 仅为本机实验参数；RTU 无事务 ID，真实 Host \`maxRetries=0\`。不证明物理层微秒时序或完整 RTU 规范符合性。
+
+依赖候选 \`@serialport/bindings-cpp@13.0.1\` 已写入 Catalog、Gateway Manifest 与 \`allowBuilds\`，但 **pnpm-lock.yaml 尚未更新**。协作环境无法访问 GitHub/npm Registry，未执行固定 pnpm 安装、冻结安装、原生模块加载、Gateway TypeScript、Node 专项、Registry、config:check、messages:check、Vite+、docs:check 或 git diff --check。所有代码与依赖仍属待验收候选。
+
+Windows 集中增量验收（先生成并审阅锁文件）：
+
+\`\`\`powershell
+pnpm install --lockfile-only
+pnpm run deps:check
+pnpm install --frozen-lockfile
+pnpm run build:core
+pnpm run test:gateway:modbus-rtu:serial
+node --test apps/gateway/test/adapter-registry.cases.mjs
+pnpm run typecheck:gateway
+pnpm run config:check
+pnpm run messages:check
+vp check --fix
+vp check
+pnpm run docs:check
+git diff --check
+\`\`\`
+
+以上全部通过后，另行设置经确认的虚拟串口对并显式运行：
+
+\`\`\`powershell
+pnpm run lab:gateway:modbus-rtu:serial:interop -- --confirm-modbus-rtu-serial-interop
+\`\`\`
+
+不得将该命令用于现场设备；未取得虚拟串口对时跳过真实互操作并保留未验收状态，不将跳过记为通过。

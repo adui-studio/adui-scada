@@ -1,9 +1,9 @@
 # A9-14c · Modbus RTU 真实串口接入候选
 
 - 日期：2026-12-09
-- 状态：SDK 与传输边界初步评审，尚未实现驱动、安装依赖或取得真实串口证据。
+- 状态：实现候选已提交 PR #306 Draft；依赖锁文件、Windows 原生加载、完整质量链及虚拟串口互操作尚待验收。
 - 关联：FR-003、FR-004、FR-009、FR-010、NFR-001、NFR-002、NFR-006。
-- 基线：main `fb63371a14dbc38b9e67c545e6a73e8af6dd72e5`；沿用原 A9-14c 编号。PR #303、#304、#305 保持各自评审状态，不将未合并代码视为主线事实。
+- 基线：main `fb63371a14dbc38b9e67c545e6a73e8af6dd72e5`；沿用原 A9-14c 编号，由 PR #306 同一 Draft 分支承载实现，不新开 PR、不合并 main。
 
 ## 1. 已有能力与最小接入范围
 
@@ -50,9 +50,12 @@ PR #275 的离线 RTU 已进入 main。实际源码：
 
 ## 4. 当前阻塞与验收顺序
 
-- 2026-12-09 已读取实际 RTU 源码、Registry、原生绑定固定标签以及主线依赖配置，并取得未截断的 main Git tree；尚未完成 AGENTS 要求的 AI_MISTAKES.md 逐段全文复盘。本次仅提交评审 Markdown，未修改代码、依赖、脚本、锁文件或安全门禁。
-- 协作容器 Node 22.16.0，`git ls-remote` 因 GitHub DNS 解析失败，`corepack pnpm --version` 因 npm Registry EAI_AGAIN 失败；固定 pnpm/Vite+、Windows 原生加载和独立授权串口均不可用。未执行正式 deps:check、类型检查、测试或 docs:check。
-- 同一个 A9-14c Draft 分支继续承载后续依赖及实现，不将本评审作为已完成阶段、不拆出新的路线或编号。先完成强制复盘和依赖供应链评审，正式生成锁文件、冻结安装及实际 SDK 加载；再实现固定只读串口传输、独立模拟器、集中测试和文档同步。
-- 正式质量门禁：Core 构建、RTU 新专项与原 peripheral/Registry/Host 回归、Gateway 类型检查、共享配置、依赖目录、中文、Vite+ 零警告、文档、Git 差异检查；另行取得 Windows 独立虚拟串口的真实收发及回收证据。相关脚本名称在实现后依据实际仓库核对，不虚构现有测试入口。
+- 2026-12-09 在 PR #306 Draft 中新增实现候选：\`apps/gateway/src/drivers/modbus-rtu/serialport-binding.ts\`、\`modbus-rtu-serial-driver.ts\`、\`apps/gateway/lab/modbus-rtu-serial-simulator.mjs\`、离线回归与显式互操作入口；Registry 新增 \`modbus-rtu/local\`，保留 \`modbus-rtu/offline\`。未修改 Core Schema、Server、双框架 UI、Modbus TCP Driver 或其 optional override。
+- 串口实验默认关闭：\`SCADA_GATEWAY_MODBUS_RTU_LAB_ENABLED=false\`；显式启用后仍须分别配置驱动端与模拟器端串口。路径仅允许 Windows COM1–COM256 或 Linux \`/dev/ttyUSB*\`、\`/dev/ttyACM*\`、\`/dev/ttyS*\` 固定格式，不枚举设备、不设置默认端口、不自动连接。独立互操作命令另需唯一确认参数。
+- 代码候选固定 19200、8E1、独占打开、无硬件/软件流控；复用既有 FC04 请求与 CRC，真实串口解析单独区分正常 7 字节帧和异常 5 字节帧。分片读取累计到固定长度；读取后采用 5ms 保守帧间等待，但 JavaScript 计时不证明物理层 t1.5/t3.5 微秒精度。RTU 无事务 ID，互操作 Host 显式 \`maxRetries=0\`，不宣称跨会话防重放。
+- 新增 \`@serialport/bindings-cpp@13.0.1\` Catalog 与 Gateway Manifest 候选，并仅为该包增加 pnpm 原生安装脚本许可。**当前 pnpm-lock.yaml 尚未更新**；协作环境 \`git ls-remote\` 因 GitHub DNS 失败，无法执行固定 pnpm 12.23.0 生成锁文件。npm 页面确认 13.0.1、MIT、五项直接依赖；UNPKG 列出 prebuilds 目录，但 Windows x64 预编译文件名、归档完整性和本机原生加载尚未实际核验。直接漏洞查询无已知直接漏洞，不替代完整传递依赖审计。
+- 本轮没有执行 Windows Node、真实原生串口、正式 pnpm 安装、Gateway TypeScript、Vite+、Node 专项、共享配置、中文、文档或 Git 差异检查。不能将候选代码视为已验收；也没有连接真实物理设备。
+- 下一步先由维护者在 Windows 使用固定 pnpm 12.23.0 执行 \`pnpm install --lockfile-only\`，审阅并提交正式锁文件；再执行 \`pnpm install --frozen-lockfile\`、\`pnpm run deps:check\`、\`pnpm run build:core\`、\`pnpm run test:gateway:modbus-rtu:serial\`、Registry、Gateway 类型、环境/共享配置、中文、Vite+、文档及 Git 差异检查。全部通过后，另行在已确认的虚拟串口对上显式执行 \`pnpm run lab:gateway:modbus-rtu:serial:interop -- --confirm-modbus-rtu-serial-interop\`。
+- 保持 PR #306 Draft、Assignee \`adui-dev\`；不合并 main，不连接现场 PLC/DCS/RS-485，不启用通用写入或生产可信上行。
 
 保持 PR #303/#304/#305 原状态、A9-07 独立工作线及 Sparkplug 暂缓，不开放生产可信上行、设备写入或现场部署，不进入 A9-14d。本记录不构成任何实际设备连接授权。
