@@ -7402,3 +7402,13 @@ Windows 增量验收：`pnpm run build:core && pnpm run test:gateway:fins && nod
 Windows 增量质量验收：`pnpm run test:gateway:trust:host && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`。预期专项 11 项；无需重跑已验收的 c3b1 或协议模拟器。实际 `pnpm run db:prisma8:gateway:host:preflight` 只读取本机 Docker 元数据、拒绝缺失本地固定镜像与残留资源，不自动 pull；当前不要求维护者重复已提供的手工查询，后续独立批准的准备流程复用此核验。
 
 实际 Docker CLI、PostgreSQL、Windows 固定 Node/pnpm/Vite+、全仓中文、配置和文档检查尚未执行；新增质量链只运行离线专项，实际宿主预检入口保持独立。`databaseAccessed=false`、`databaseWritten=false`、`databaseAdmissionPassed=false`、`planAdmitted=false`、`databaseWriteAdmitted=false`、`productionAdmitted=false`。没有创建/删除资源、DDL/DML、数据库连接、权限变更或生产部署；尚未实现独立基准安装、两种真实身份事务、完整目录与 ACL 核查，不关闭 c3b2，不重新审核已验收 c3b1。
+
+## 2026-12-09 · A9-07c3b2 双身份只读事务边界增量（PR #308）
+
+新增 `scripts/gateway-trust-db-boundary.mjs`，复用宿主模块固定数据库与角色，不增加依赖或真实连接入口。内部连接工厂依次提供安装、检查两个独立连接；固定 REPEATABLE READ READ ONLY、statement/idle timeout 5s、lock timeout 1s、UTC、pg_catalog search_path、UTF8 及 standard_conforming_strings。每个连接前后核对固定库名、实际集群 ID、版本、角色、主从、后端 PID、只读设置及唯一 app marker（原十二表存储指纹）；检查角色须无高权限及成员关系、不是数据库所有者，四个未来采集角色不得提前出现。检查角色仅允许目标库 CONNECT，四库完整集合、跨库连接、CREATE/TEMP 与授权选项异常拒绝。安装角色的属性与成员状态仅检查布尔形状及事务内一致性，不据此宣称安装身份完整权限审核。两次读取的标量身份快照独立复制；查询或命令标签异常仍尝试 ROLLBACK 与独立关闭，错误脱敏并汇总，首个身份未完成不进入下一身份，无 COMMIT、重试或任意 SQL。
+
+协作 Linux Node.js 22.16.0 实际执行两份新增 MJS 的 node --check，并联合 `node --test scripts/gateway-trust-db-boundary.cases.mjs scripts/gateway-trust-db-host.cases.mjs`：23/23（新增边界 12/12、宿主 11/11），零失败/取消/跳过，114.395675ms。覆盖固定连接与事务命令、身份与权限负例、marker 缺失/重复、后置漂移及共享行对象、打开/查询/回滚/关闭故障与诊断脱敏。新增代码 Git Blob `b5d74f0b7475310f0c080fda3c54f1d60c97bfe8`、测试 `1685956dd9ddfe471124961f1b37330988710bbf` 与本地实际测试文件一致。测试使用连接与 Docker 替身，不是真实 PostgreSQL 查询。两份新增文件按仓库中文扫描主要规则局部核对无问题；TypeScript 5.8.3 局部 checkJs 在补充 Node 类型路径后仅报原宿主模块未恢复的 Docker Runner 动态导入，不能视为正式类型检查。正式 Vite+、全仓中文、配置和文档检查未执行。
+
+本增量仅实现边界子模块，尚未绑定真实创建记录、宿主首尾复核、真实连接传输和打开/关闭硬截止，未完成十二表逐对象结构、完整 ACL、所有权、默认权限、原生严格校验或空数据核验。内部子报告的 `baselineCatalogVerified`、`baselineAclVerified`、`databaseAdmissionPassed`、`planAdmitted`、`databaseWriteAdmitted`、`productionAdmitted` 均为 false；不将替身子报告当作实际数据库证据。无资源创建、数据库连接、DDL/DML、授权或工业现场操作，不关闭 c3b2，不重复已验收 c3b1。
+
+集中增量验证入口：`pnpm run test:gateway:trust:host && pnpm run test:gateway:trust:boundary && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`。两组预计 23 项，仅离线回归；继续在本 Draft 集中开发，实际资源及数据库操作另行批准。
