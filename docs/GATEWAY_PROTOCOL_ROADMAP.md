@@ -6,7 +6,7 @@
 
 > 研发路线治理：项目总路线、阶段编号、执行顺序及变更审批以 [ROADMAP.md](ROADMAP.md) 为准。本文件保留工业协议技术子路线、候选及历史证据。历史 A9-15（HTTP / REST）、A9-16（MC / SLMP）与维护者原计划存在编号冲突，按总路线登记处理；不得继续占用或覆盖原任务编号，不改写历史验收，不由本文件擅自恢复暂停事项或改变生产门禁。
 
-## 竞品证据
+## 历史竞品证据（Voltrus v0.54.0 / 2026-12-04）
 
 维护者提供 [Voltrus SCADA](https://github.com/VoltrusID/voltrus-scada)。基准为 v0.54.0、2026-12-04 提交 67155b71e382f5d8975f547ed377fd19321ffb1b。核对其 [README](https://github.com/VoltrusID/voltrus-scada/blob/67155b71e382f5d8975f547ed377fd19321ffb1b/README.md)、[Cargo.toml](https://github.com/VoltrusID/voltrus-scada/blob/67155b71e382f5d8975f547ed377fd19321ffb1b/Cargo.toml) 及固定提交 src 中 modbus、opcua.rs、s7、ethernet_ip、dnp3、bacnet、mqtt_broker、asset/snmp 实现目录。其采用 Rust 单二进制、React、SQLite，驱动通过 Cargo feature 编译。以下为竞品自述及源码静态核对，未独立运行，不等于生产成熟度验证。
 
@@ -22,6 +22,43 @@
 | SNMP        | 网络资产发现                     | 未实现                                          |
 
 竞品 Core 为 AGPL-3.0-or-later，Enterprise 为独立非开源许可。仅对照功能与架构思想；不复制其实现、资源或依赖锁文件。新增自有驱动依赖许可证另行审阅。
+
+## 2026-12-09 · Voltrus SCADA v0.55.2 最新竞品核查
+
+本次基于 Voltrus 仓库 `main` 的固定提交 `0d83c33402e689ffdc0272f3bb106de33c528db2`（提交时间 2026-12-08T00:12:02Z），核对 README、Cargo.toml、源码树、协议驱动、API 路由及 IEC 104 文档。竞品自述成熟度与源码存在情况分别记录；**本次仅静态审阅公开源码，没有构建、部署、连接设备或独立复测，不将竞品声明等同于现场兼容性证明。**
+
+| 协议 / 接入 | Voltrus v0.55.2 源码及公开状态 | ADui SCADA 当前证据（以本仓库验收为准） |
+| --- | --- | --- |
+| Modbus TCP | README 标为 Production；批量读取、重连、类型/字节序处理及命令队列写入和读回；`src/modbus/` | 固定 Local / Docker 只读实验，未达到竞品所述生产读写能力 |
+| OPC UA | 订阅读取、会话、证书信任和写入；`src/opcua.rs` | 固定实验环境只读；真实现场订阅与证书闭环未完成 |
+| Siemens S7 | PDU 分片读取、类型化写入；README 明确仅经内置模拟器测试，未验证真实 PLC；`src/s7/` | 固定本机实验范围，未验证真实 PLC |
+| EtherNet/IP | CIP 非连接消息读取/写入；README 明确未验证真实控制器；`src/ethernet_ip/` | 固定本机实验范围，未验证真实控制器 |
+| DNP3 | README 标为 Beta；Integrity / Event Poll、Unsolicited、SBO / Direct Operate、时钟同步；`src/dnp3/` | 当前已有离线协议实验，不等于真实 Master / Outstation 互操作 |
+| BACnet/IP | README 标为 Experimental；ReadPropertyMultiple / WriteProperty；未支持 COV 与分段；`src/bacnet/` | 当前已有固定本机只读实验，不等于完整 BACnet 客户端 |
+| IEC 60870-5-104 | 有实际 Master 驱动、GI、遥测/遥信、SOE、命令 API 与文档；`src/iec104/`、`src/api/iec104_devices.rs`、`docs/iec104.md`。README 的核心协议摘要未完整列出该能力；文档仍注明缺少 TLS、Web 配置页等 | 未实现 IEC 104 驱动；不得与 IEC 61850 MMS 混为一谈 |
+| MQTT | 内嵌 Broker、客户端/Topic 监控与管理 API；`src/mqtt_broker/`。这是 Broker 能力，不等于独立的通用 MQTT 设备驱动 | 已有受限 MQTT 接收实验与 Broker 风险评审；实际生产 Broker 取证仍按既有决定暂缓 |
+| SNMP | 资产发现使用 SNMPv2c；`src/asset/snmp/client.rs` 使用 `SyncSession` 查询 sysDescr / sysName / sysUpTime。未发现 SNMPv3 采集驱动 | SNMPv3 离线 USM 报文实验；A9-14d 真实网络采集待开发 |
+| Modbus RTU | 在该固定源码树及 Cargo Feature 中未发现真实串口 RTU 驱动；Modbus 依赖仅启用 TCP / TCP Server 特性 | 已有离线 RTU 报文与共享 Host 实验；A9-14c 真实串口待开发 |
+| IEC 61850 MMS | 有后续客户端设计草案 `docs/specs/iec104-driver.md`，文档明确写明尚未实现；未发现实际 MMS 驱动 | 已有离线 MMS PDU 子集；A9-14e 真实关联待开发 |
+| HTTP / REST 设备采集 | 未发现作为工业设备协议的通用 HTTP / REST 驱动 | 固定本机只读 GET 实验 |
+| MC / SLMP、Omron FINS、Beckhoff ADS、FOCAS、OPC DA | 在本次核查的 Voltrus 固定源码树中未发现对应驱动 | ADui 已有 MC / FINS 固定本机只读实验；ADS PR #303 待验收；FOCAS / OPC DA PR #304 仍为评审候选 |
+
+### 竞品架构与产品能力观察
+
+- Voltrus 是 Rust 单二进制 + React Web Client，数据存储以 SQLite 为主；协议通过 Cargo Feature 编译进发行二进制。ADui 继续采用 TypeScript Monorepo、独立 Gateway、NestJS、PostgreSQL 及 Vue / React 共享 Core，不因竞品实现语言改变本项目技术架构。
+- Voltrus README 还列出设备模板（Modbus 可关联更新）、协议流量诊断、报警、Historian、Faceplate、流程自动化、MCP、AI Copilot、项目 YAML 导入导出及轻量部署。这些作为产品差距研究素材，不自动转化为新增研发阶段或当前任务。
+- 竞品 README 自述 Core 为 AGPL-3.0-or-later，Enterprise Add-on 使用独立的 Voltrus Enterprise License。仅研究公开功能、接口与架构思想；不复制实现、资源、代码或依赖锁文件。
+- 关键区分：SNMPv2c 资产发现 ≠ SNMPv3 采集；内嵌 MQTT Broker ≠ MQTT 设备驱动；IEC 104 ≠ IEC 61850 MMS；固定模拟器通过 ≠ 真实设备兼容；竞品 README 的成熟度标签 ≠ 本项目验收证据。
+
+### 固定来源
+
+- [Voltrus README @ 0d83c334](https://github.com/VoltrusID/voltrus-scada/blob/0d83c33402e689ffdc0272f3bb106de33c528db2/README.md)
+- [Cargo.toml @ 0d83c334](https://github.com/VoltrusID/voltrus-scada/blob/0d83c33402e689ffdc0272f3bb106de33c528db2/Cargo.toml)
+- [Modbus](https://github.com/VoltrusID/voltrus-scada/tree/0d83c33402e689ffdc0272f3bb106de33c528db2/src/modbus) · [OPC UA](https://github.com/VoltrusID/voltrus-scada/blob/0d83c33402e689ffdc0272f3bb106de33c528db2/src/opcua.rs) · [S7](https://github.com/VoltrusID/voltrus-scada/tree/0d83c33402e689ffdc0272f3bb106de33c528db2/src/s7) · [EtherNet/IP](https://github.com/VoltrusID/voltrus-scada/tree/0d83c33402e689ffdc0272f3bb106de33c528db2/src/ethernet_ip)
+- [DNP3](https://github.com/VoltrusID/voltrus-scada/tree/0d83c33402e689ffdc0272f3bb106de33c528db2/src/dnp3) · [BACnet](https://github.com/VoltrusID/voltrus-scada/tree/0d83c33402e689ffdc0272f3bb106de33c528db2/src/bacnet) · [IEC 104](https://github.com/VoltrusID/voltrus-scada/tree/0d83c33402e689ffdc0272f3bb106de33c528db2/src/iec104) · [IEC 104 使用说明](https://github.com/VoltrusID/voltrus-scada/blob/0d83c33402e689ffdc0272f3bb106de33c528db2/docs/iec104.md)
+- [SNMPv2c 资产查询](https://github.com/VoltrusID/voltrus-scada/blob/0d83c33402e689ffdc0272f3bb106de33c528db2/src/asset/snmp/client.rs) · [IEC 61850 后续设计草案](https://github.com/VoltrusID/voltrus-scada/blob/0d83c33402e689ffdc0272f3bb106de33c528db2/docs/specs/iec104-driver.md)
+
+本次更新只刷新竞品证据，不改变 A9 阶段编号、既定执行顺序、Sparkplug 暂缓决定或任何生产安全门禁。后续开发仍按 [ROADMAP.md](ROADMAP.md) 的既定路线执行；当前下一项仍为 A9-14c · Modbus RTU 真实串口。
 
 ## 面向矿山及工业现场的优先级候选
 
