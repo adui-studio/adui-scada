@@ -79,6 +79,16 @@
 
 以上 12 类为长期候选，不是 V1 已实现或承诺的协议数量。实际顺序按现场设备需求、可维护依赖、测试设备和安全评审调整。Sparkplug B 是 MQTT 上的工业数据规范，独立评估数据语义，不重复计为新传输协议。
 
+## 2026-12-08 · A9-19 FANUC FOCAS SDK 评审候选
+
+参见 [ADR-0082](adr/0082-focas-external-sdk-adapter.md)。已核查 Windows 厂商产品资料及 Linux 历史库记录；当前 SDK、对应许可及实际设备证据仍缺失。提议独立 SDK 桥接共享只读网关，不伪造线路报文，不增加协议注册或模板数量；暂不阻塞其他工业协议研发。
+
+## 2026-12-08 · A9-20 OPC DA 与后续 MTConnect
+
+[ADR-0083](adr/0083-opc-da-windows-bridge.md) 提议 Windows 独立只读 COM 采集桥，已核对 OPC Foundation 公开质量映射和 TitaniumAS 固定源码，实际 SDK、模拟器、只读权限与 COM 互操作未取得。与 FOCAS 同一原生 SDK 评审 PR 集中交付，不新增协议标识或模板。
+
+维护者已同意纳入 MTConnect，提议优先安排为下一可跨平台实施候选，不替代或宣称支持 FOCAS、OPC DA。[MTConnect 官方站](https://mtconnect.org/) 与 [2.3 REST 模型](https://model.mtconnect.org/Version2.3/Fundamentals/MTConnectProtocol/RESTProtocol/) 支持 HTTP 只读获取结构化数据；候选固定 GET /current、设备及 dataItemId 白名单、源时间、instanceId/sequence 与 UNAVAILABLE 映射。须先核对目标版本的 XML 模型、受维护解析器的许可证和实体/DTD/资源上限、实际参考 Agent 或独立标准夹具；不以自造 JSON 冒充 MTConnect，不预选依赖。不阻塞 PROFINET/EtherCAT 后续可行性评审。
+
 ## 实施策略
 
 保留 TypeScript、NestJS、React/Vue 共享 Core 与独立 Gateway。复用静态 Registry、协议独立映射、共享 Runner/Host、质量与时间模型；不让协议地址进入 Core 或浏览器，不引入动态插件或任意网络目标。先完成现有三协议闭环与独立生产可信身份安全阶段，之后优先评审 S7 和 EtherNet/IP，再评估串口、网络设备和行业电力协议。候选 SDK 必须核对固定版本、许可证、漏洞、类型声明、读取 API、取消/超时/资源回收和真实模拟器；不为增加数量自研完整协议栈或未经评审引入原生服务。性能优化依据实际吞吐、延迟和资源占用，不因竞品 Rust 实现重写现有架构。
