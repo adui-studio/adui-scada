@@ -85,11 +85,13 @@ export function createModbusRtuSerialGatewayDriver(
       };
       signal.addEventListener("abort", cancel, { once: true });
       try {
-        openPromise = Promise.resolve().then(() =>
-          binding.open(createSerialPortOpenOptions(path)),
-        );
+        openPromise = Promise.resolve()
+          .then(() => binding.open(createSerialPortOpenOptions(path)))
+          .then((opened) => {
+            port = opened;
+            return opened;
+          });
         const opened = await openPromise;
-        port = opened;
         if (!opened || opened.isOpen !== true) {
           await close();
           throw new Error("串口未成功打开");

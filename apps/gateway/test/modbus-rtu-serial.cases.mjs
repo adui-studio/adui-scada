@@ -9,6 +9,7 @@ import { createPeripheralLabCatalog } from "../src/drivers/peripheral-lab/periph
 import { readRtuSerialResponse } from "../src/drivers/peripheral-lab/modbus-rtu-wire.ts";
 import { createModbusRtuSerialGatewayDriver } from "../src/drivers/modbus-rtu/modbus-rtu-serial-driver.ts";
 import {
+  loadNativeSerialPortBinding,
   readSerialPortBytes,
   resolveModbusRtuSerialPortPath,
 } from "../src/drivers/modbus-rtu/serialport-binding.ts";
@@ -136,6 +137,15 @@ function schedule(batchLimit, operationTimeoutMs = 1000, cancellationGraceMs = 2
     batchLimit,
   };
 }
+
+void test(
+  "固定 SerialPort 原生绑定只加载底层 API，不枚举或打开设备",
+  { skip: process.platform !== "win32" && process.platform !== "linux" },
+  () => {
+    const binding = loadNativeSerialPortBinding();
+    assert.equal(typeof binding.open, "function");
+  },
+);
 
 void test("Windows 与 Linux 串口路径只接受固定设备命名", () => {
   assert.equal(resolveModbusRtuSerialPortPath("COM10", "win32"), "COM10");
@@ -306,6 +316,39 @@ void test("打开阶段取消会等待晚到句柄并实际关闭", async () => 
   await assert.rejects(connecting);
   assert.equal(port.closeCalls, 1);
   await driver.close();
+});
+
+void test("Runner 打开超时先隔离来源，晚到句柄仍必须关闭", async () => {
+  const gate = deferred();
+  const port = new FakePort();
+  const binding = new FakeBinding(port, gate);
+  const driver = createModbusRtuSerialGatewayDriver(TEST_PORT_PATH, () => binding);
+  const catalog = createPeripheralLabCatalog("modbus-rtu");
+  const host = new GatewayAcquisitionHost(
+    [
+      {
+        sourceId: "rtu-late-open",
+        catalog,
+        mappedTagIds: catalog.snapshot().map((tag) => tag.tagId),
+        schedule: schedule(1, 20, 10),
+        createDriver: () => driver,
+        emit: async () => {
+          throw new Error("打开超时不得交付样本");
+        },
+      },
+    ],
+    1,
+  );
+  const results = await host.run();
+  assert.equal(results[0]?.result.code, "CONNECT_TIMEOUT");
+  assert.equal(results[0]?.result.cleanup, "SKIPPED_PENDING");
+  assert.equal(results[0]?.result.quarantined, true);
+  assert.equal(results[0]?.result.deliveredBatches, 0);
+  assert.equal(binding.openCalls, 1);
+  gate.resolve(port);
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.equal(port.closeCalls, 1);
+  assert.equal(port.isOpen, false);
 });
 
 void test("底层关闭失败必须向 Host 暴露且不得假报回收成功", async () => {
