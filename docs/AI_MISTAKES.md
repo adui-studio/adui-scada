@@ -2341,3 +2341,10 @@
 
 - **现象**：维护者执行显式互操作命令退出 1，原日志不足以区分实验开关、端点、原生绑定、采样、关闭或进程异常。没有取得虚拟串口对已正确配置的证据。
 - **修复与边界**：沿用 E-253 分阶段固定诊断及 close 收敛；未改变协议、原生 Driver、依赖或工业权限。局部 CLI 7/7 不证明实际串口互操作或 Windows 退出行为。真实执行仅限确认的独立虚拟串口对，失败保留证据，禁止自动重试。
+
+### E-255 · 串口 CLI 隔离夹具遗漏 ESM package scope（PR #306，待 Windows 复验）
+
+- **现象**：维护者 Windows 快进至 `a7d387e7` 后，冻结安装与 Core 构建通过；串口专项 26 项中 25 通过、1 失败、零取消或跳过（978.2279ms）。此前两项互操作 CLI 超时用例本次分别 66.0454ms 和 65.0892ms，均通过；其他串口 Driver、原生绑定及 Host 夹具通过。失败项为非法端点固定脱敏诊断，正确输出后附加 Node `MODULE_TYPELESS_PACKAGE_JSON` 警告，stderr 精确断言失败。命令块按非零退出停止，后续类型、中文、Vite+、文档及全量 Gateway 未执行。原超时本次未复现，不证明其唯一根因或所有启动环境均已稳定。
+- **根因与修复**：实际 Gateway Manifest 声明 `type: module`；隔离夹具只复制入口和 TS 文件，遗漏最近的 package scope。修复仅在本次新建且 finally 回收的临时目录中写入 `apps/gateway/package.json`（仅 `{"type":"module"}`），恢复真实模块边界，不复制依赖或根环境，不修改仓库 Manifest、业务源码、锁文件、用户主目录配置或全局警告设置。保留原 5000ms 预算、全部 stderr 精确断言及工业安全限制。
+- **防复发**：复制真实 TypeScript/JavaScript 入口到临时目录时，同时建立其原有最小模块类型边界，不依赖用户主目录或 Node 自动语法探测，不关闭警告或放松断言。
+- **验证边界**：协作 Linux Node.js 22.16.0 已核对四份基线文件 Git Blob 与远端一致；使用该版本所需 NODE_OPTIONS='--experimental-strip-types --disable-warning=ExperimentalWarning'，原 CLI 7/7（914.472324ms），未复现 Windows 模块类型警告；修复后 node --check 和相同七项回归 7/7（787.518313ms），零失败、取消或跳过。修改测试文件 Git Blob `d9993cb0f8ae8aaed79fde1e6d1f1ec15a65eca6`。未屏蔽 MODULE_TYPELESS_PACKAGE_JSON 警告，未打开串口。固定 Windows Node 24、完整 Gateway、正式 Vite+、中文及文档检查待复验。错误复盘全文已取得并筛查相关条目，未逐段通读。

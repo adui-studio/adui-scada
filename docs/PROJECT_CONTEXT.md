@@ -4628,3 +4628,5 @@ PR #306 保持 Draft，Assignee 为 adui-dev，未合并 main。沿用已有 Mod
 锁文件差异经远端复核为六个新增包条目及对应 importer、Catalog 与 snapshots；固定 bindings-cpp 13.0.1、bindings-interface 1.2.2、parser-readline/parser-delimiter 13.0.0、debug 4.4.0、node-addon-api 8.3.0，复用 node-gyp-build 4.8.4 与既有相关依赖。原 Modbus TCP optional override 与 allowBuilds:false 不变，未发现无关依赖升级。Windows 原生绑定加载用例通过，仅证明本机加载，不证明完整归档、许可、安全或物理串口兼容性。
 
 E-253/E-254 修复候选：CLI 门禁前置、动态模块加载、固定脱敏诊断、close 事件及清理定时器；新增三项隔离回归，协作 Node 22 局部 7/7。正式 Windows 修复后增量与全量、虚拟串口实际互操作仍待复验。详见 [验收](VALIDATION.md)。不连接现场 PLC/DCS/RS-485，不开放生产可信上行或写入。
+
+2026-12-09：`a7d387e7` Windows 冻结安装、Core 构建通过，串口专项 25/26；原两项互操作超时用例本次通过，新增非法端点断言因临时目录缺少 ESM package scope 产生 Node 模块类型警告而失败，命令块已停止后续检查。E-255 仅在隔离测试夹具写入最小 Gateway `type: module` Manifest，保留精确断言，协作 Node 22 CLI 7/7，Windows 复验及真实虚拟串口互操作仍待完成。详见 [验收](VALIDATION.md)。

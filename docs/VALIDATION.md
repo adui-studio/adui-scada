@@ -7408,3 +7408,13 @@ Windows 增量验收：`pnpm run build:core && pnpm run test:gateway:fins && nod
 Windows 快进分支后，先执行冻结安装、Core 构建及串口独立专项（预期 26 项，全部通过）；再执行 Gateway TypeScript、messages:check、vp check --fix、vp check、docs:check、git diff --check 及完整 test:gateway（预期 349 项，其中既有 2 项 Windows 跳过，347 通过、0 失败）。只在独立虚拟串口对已明确确认、配置无误且自动回归通过后单独执行真实互操作。不得自动重试、选择现场端口、合并 main 或标记真实互操作完成。
 
 PR #306 保持 Draft、Assignee adui-dev；真实互操作失败未关闭，不连接现场设备、不开放生产上行或写入。
+
+### E-255 · Windows 隔离夹具模块类型修复候选
+
+维护者 Windows 快进至 `a7d387e7` 后，冻结安装与 Core 构建通过；串口专项 26 项中 25 通过、1 失败、零取消或跳过（978.2279ms）。此前两项互操作 CLI 超时用例本次分别 66.0454ms 和 65.0892ms，均通过；其他串口 Driver、原生绑定及 Host 夹具通过。失败项为非法端点固定脱敏诊断，正确输出后附加 Node `MODULE_TYPELESS_PACKAGE_JSON` 警告，stderr 精确断言失败。命令块按非零退出停止，后续类型、中文、Vite+、文档及全量 Gateway 未执行。原超时本次未复现，不证明其唯一根因或所有启动环境均已稳定。
+
+实际 Gateway Manifest 声明 `type: module`；隔离夹具只复制入口和 TS 文件，遗漏最近的 package scope。修复仅在本次新建且 finally 回收的临时目录中写入 `apps/gateway/package.json`（仅 `{"type":"module"}`），恢复真实模块边界，不复制依赖或根环境，不修改仓库 Manifest、业务源码、锁文件、用户主目录配置或全局警告设置。保留原 5000ms 预算、全部 stderr 精确断言及工业安全限制。
+
+协作 Linux Node.js 22.16.0 已核对四份基线文件 Git Blob 与远端一致；使用该版本所需 NODE_OPTIONS='--experimental-strip-types --disable-warning=ExperimentalWarning'，原 CLI 7/7（914.472324ms），未复现 Windows 模块类型警告；修复后 node --check 和相同七项回归 7/7（787.518313ms），零失败、取消或跳过。修改测试文件 Git Blob `d9993cb0f8ae8aaed79fde1e6d1f1ec15a65eca6`。未屏蔽 MODULE_TYPELESS_PACKAGE_JSON 警告，未打开串口。固定 Windows Node 24、完整 Gateway、正式 Vite+、中文及文档检查待复验。错误复盘全文已取得并筛查相关条目，未逐段通读。
+
+Windows 复验仍要求串口专项 26/26、Gateway 全量 347 通过/2 个既有跳过、类型、中文、Vite+ 零警告、文档及 Git 差异检查。真实虚拟串口互操作保持未验收，PR #306 保持 Draft，不合并。

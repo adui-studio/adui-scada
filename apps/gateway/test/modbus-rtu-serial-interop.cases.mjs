@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -103,6 +103,8 @@ function withIsolatedEntries(action) {
       mkdirSync(dirname(target), { recursive: true });
       copyFileSync(fileURLToPath(fixture.source), target);
     }
+    // 保留 Gateway 原有 ESM 模块边界，避免临时目录继承外部模块类型配置。
+    writeFileSync(join(directory, "apps/gateway/package.json"), '{"type":"module"}\n');
     action(directory);
   } finally {
     rmSync(directory, { recursive: true, force: true });

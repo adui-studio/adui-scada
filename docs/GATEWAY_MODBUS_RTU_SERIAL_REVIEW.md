@@ -61,3 +61,11 @@ PR #275 的离线 RTU 已进入 main。实际源码：
 - 保持 PR #306 Draft、Assignee \`adui-dev\`；不合并 main，不连接现场 PLC/DCS/RS-485，不启用通用写入或生产可信上行。
 
 保持 PR #303/#304/#305 原状态、A9-07 独立工作线及 Sparkplug 暂缓，不开放生产可信上行、设备写入或现场部署，不进入 A9-14d。本记录不构成任何实际设备连接授权。
+
+### E-255 Windows 复验阻塞与夹具修复
+
+维护者 Windows 快进至 `a7d387e7` 后，冻结安装与 Core 构建通过；串口专项 26 项中 25 通过、1 失败、零取消或跳过（978.2279ms）。此前两项互操作 CLI 超时用例本次分别 66.0454ms 和 65.0892ms，均通过；其他串口 Driver、原生绑定及 Host 夹具通过。失败项为非法端点固定脱敏诊断，正确输出后附加 Node `MODULE_TYPELESS_PACKAGE_JSON` 警告，stderr 精确断言失败。命令块按非零退出停止，后续类型、中文、Vite+、文档及全量 Gateway 未执行。原超时本次未复现，不证明其唯一根因或所有启动环境均已稳定。
+
+实际 Gateway Manifest 声明 `type: module`；隔离夹具只复制入口和 TS 文件，遗漏最近的 package scope。修复仅在本次新建且 finally 回收的临时目录中写入 `apps/gateway/package.json`（仅 `{"type":"module"}`），恢复真实模块边界，不复制依赖或根环境，不修改仓库 Manifest、业务源码、锁文件、用户主目录配置或全局警告设置。保留原 5000ms 预算、全部 stderr 精确断言及工业安全限制。
+
+修复后协作 Node 22 局部 CLI 7/7；原版本在该环境未复现 Windows 警告，正式验证仍待维护者执行。详见 [验收](VALIDATION.md)。保持 26 项专项与既有全量预期，不执行真实串口互操作直至自动化门禁通过且独立虚拟串口对已确认。
