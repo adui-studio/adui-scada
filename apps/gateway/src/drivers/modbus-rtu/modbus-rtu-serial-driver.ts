@@ -1,4 +1,5 @@
 import { Buffer } from "node:buffer";
+import { setTimeout as delay } from "node:timers/promises";
 import type { GatewayAcquisitionSample } from "../../../../../packages/core/src/gateway-acquisition.ts";
 import type { ReadonlyGatewayDriver } from "../../readonly-driver.ts";
 import { createRtuLabRequest, readRtuSerialResponse } from "../peripheral-lab/modbus-rtu-wire.ts";
@@ -88,15 +89,22 @@ export function createModbusRtuSerialGatewayDriver(
           binding.open(createSerialPortOpenOptions(path)),
         );
         const opened = await openPromise;
-        if (!opened || opened.isOpen !== true) throw new Error("串口未成功打开");
+        port = opened;
+        if (!opened || opened.isOpen !== true) {
+          await close();
+          throw new Error("串口未成功打开");
+        }
         if (signal.aborted || state !== "OPENING") {
           await close();
           throw new Error("Modbus RTU 串口连接已取消");
         }
-        port = opened;
         state = "OPEN";
       } catch {
-        if (state === "OPENING") state = "CLOSED";
+        try {
+          await close();
+        } catch {
+          throw new Error("Modbus RTU 串口打开失败且资源关闭未确认");
+        }
         throw new Error("Modbus RTU 串口打开失败");
       } finally {
         signal.removeEventListener("abort", cancel);
@@ -123,6 +131,8 @@ export function createModbusRtuSerialGatewayDriver(
         if (signal.aborted) throw new Error("Modbus RTU 串口读取已取消");
         const response = await readFixedResponse(active, signal);
         const value = readRtuSerialResponse(response);
+        // 19200 baud 采用保守的 5ms 帧间等待；不宣称 JavaScript 可证明物理层微秒时序。
+        await delay(5, undefined, { signal });
         if (signal.aborted) throw new Error("Modbus RTU 串口读取已取消");
         return Object.freeze([
           Object.freeze({

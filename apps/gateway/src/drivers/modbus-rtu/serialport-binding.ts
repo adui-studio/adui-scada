@@ -1,34 +1,18 @@
-import { Buffer } from "node:buffer";
 import { createRequire } from "node:module";
 import process from "node:process";
+import type { BindingPortInterface, OpenOptions } from "@serialport/bindings-cpp";
 
-export interface SerialPortReadResult {
-  readonly buffer: Buffer;
-  readonly bytesRead: number;
-}
+export type SerialPortHandle = BindingPortInterface;
 
-export interface SerialPortHandle {
-  readonly isOpen: boolean;
-  read(buffer: Buffer, offset: number, length: number): Promise<SerialPortReadResult>;
-  write(buffer: Buffer): Promise<void>;
-  drain(): Promise<void>;
-  flush(): Promise<void>;
-  close(): Promise<void>;
-}
-
-export interface SerialPortOpenOptions {
-  readonly path: string;
+export type SerialPortOpenOptions = Omit<
+  Required<OpenOptions>,
+  "baudRate" | "dataBits" | "parity" | "stopBits"
+> & {
   readonly baudRate: 19200;
   readonly dataBits: 8;
   readonly parity: "even";
   readonly stopBits: 1;
-  readonly lock: true;
-  readonly rtscts: false;
-  readonly xon: false;
-  readonly xoff: false;
-  readonly xany: false;
-  readonly hupcl: false;
-}
+};
 
 export interface SerialPortBinding {
   open(options: SerialPortOpenOptions): Promise<SerialPortHandle>;
@@ -54,7 +38,7 @@ export function resolveModbusRtuSerialPortPath(
   throw new TypeError("当前系统或 Modbus RTU 串口路径不受支持");
 }
 
-/** 固定 19200、8E1、独占打开及关闭硬件/软件流控。 */
+/** 固定 19200、8E1 独占打开及关闭硬件/软件流控。 */
 export function createSerialPortOpenOptions(path: string): SerialPortOpenOptions {
   return Object.freeze({
     path,
@@ -71,16 +55,18 @@ export function createSerialPortOpenOptions(path: string): SerialPortOpenOptions
   });
 }
 
-/** 延迟加载原生模块，使纯协议和替身测试不依赖本机串口驱动。 */
+/** 延迟加载固定版本原生模块，使纯协议和替身测试不依赖本机串口驱动。 */
 export function loadNativeSerialPortBinding(): SerialPortBinding {
   const require = createRequire(import.meta.url);
   const loaded: unknown = require("@serialport/bindings-cpp");
   if (loaded === null || typeof loaded !== "object" || !("autoDetect" in loaded)) {
     throw new Error("SerialPort 原生绑定加载失败");
   }
-  const autoDetect = (loaded as { autoDetect?: unknown }).autoDetect;
-  if (typeof autoDetect !== "function") throw new Error("SerialPort 原生绑定接口无效");
-  const binding: unknown = autoDetect();
+  const nativeModule = loaded as { autoDetect?: unknown };
+  if (typeof nativeModule.autoDetect !== "function") {
+    throw new Error("SerialPort 原生绑定接口无效");
+  }
+  const binding: unknown = nativeModule.autoDetect();
   if (binding === null || typeof binding !== "object" || !("open" in binding)) {
     throw new Error("SerialPort 原生绑定接口无效");
   }
