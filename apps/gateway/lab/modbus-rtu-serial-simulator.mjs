@@ -73,10 +73,15 @@ async function run() {
   process.once("SIGTERM", stop);
 
   try {
-    openPromise = Promise.resolve().then(() =>
-      binding.open(createSerialPortOpenOptions(path)),
-    );
-    port = await openPromise;
+    openPromise = Promise.resolve()
+      .then(() => binding.open(createSerialPortOpenOptions(path)))
+      .then((opened) => {
+        port = opened;
+        return opened;
+      });
+    const watchdog = setTimeout(() => controller.abort(), 30000);
+    try {
+      port = await openPromise;
     if (!port?.isOpen || controller.signal.aborted) {
       await closePort();
       throw new Error("模拟串口未能安全打开");
@@ -90,8 +95,11 @@ async function run() {
       await port.write(reply);
       await port.drain();
     }
-    await closePort();
-    writeEvent("COMPLETED", { requests: 2 });
+      await closePort();
+      writeEvent("COMPLETED", { requests: 2 });
+    } finally {
+      clearTimeout(watchdog);
+    }
   } catch {
     try {
       await closePort();

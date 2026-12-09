@@ -1,9 +1,11 @@
+import process from "node:process";
 import { createOpcUaLabGatewayDriver } from "./drivers/opcua/opcua-driver.ts";
 import { createModbusTcpGatewayDriver } from "./drivers/modbus/modbus-tcp-driver.ts";
 import { createMqttLabGatewayDriver } from "./drivers/mqtt/mqtt-lab-driver.ts";
 import { createPlcLabGatewayDriver } from "./drivers/plc-lab/plc-lab-driver.ts";
 import { createTelemetryLabGatewayDriver } from "./drivers/telemetry-lab/telemetry-lab-driver.ts";
 import { createPeripheralLabGatewayDriver } from "./drivers/peripheral-lab/peripheral-lab-driver.ts";
+import { createModbusRtuSerialGatewayDriver } from "./drivers/modbus-rtu/modbus-rtu-serial-driver.ts";
 import { createIec104LabGatewayDriver } from "./drivers/power-lab/iec104-lab-driver.ts";
 import { createIec61850LabGatewayDriver } from "./drivers/power-lab/iec61850-mms-lab-driver.ts";
 import { createSparkplugLabGatewayDriver } from "./drivers/sparkplug-lab/sparkplug-lab-driver.ts";
@@ -21,7 +23,8 @@ export type GatewayAdapterConfiguration =
   | { readonly protocol: "mqtt"; readonly profile: "local" | "docker" }
   | { readonly protocol: "s7" | "enip"; readonly profile: "local" }
   | { readonly protocol: "dnp3" | "bacnet"; readonly profile: "local" }
-  | { readonly protocol: "modbus-rtu" | "snmpv3"; readonly profile: "offline" }
+  | { readonly protocol: "modbus-rtu"; readonly profile: "offline" | "local" }
+  | { readonly protocol: "snmpv3"; readonly profile: "offline" }
   | { readonly protocol: "iec104"; readonly profile: "local" }
   | { readonly protocol: "iec61850"; readonly profile: "offline" }
   | { readonly protocol: "sparkplug"; readonly profile: "offline" | "broker-local" }
@@ -82,7 +85,19 @@ function parseConfiguration(input: unknown): GatewayAdapterConfiguration {
       return invalidConfiguration();
     }
     if (
-      (protocol === "modbus-rtu" || protocol === "snmpv3") &&
+      protocol === "modbus-rtu" &&
+      keys.length === 2 &&
+      keys.includes("protocol") &&
+      keys.includes("profile")
+    ) {
+      const profile = readOwnDataValue(input, "profile");
+      if (profile === "offline" || profile === "local") {
+        return Object.freeze({ protocol, profile });
+      }
+      return invalidConfiguration();
+    }
+    if (
+      protocol === "snmpv3" &&
       keys.length === 2 &&
       keys.includes("protocol") &&
       keys.includes("profile") &&
@@ -188,8 +203,14 @@ export function createGatewayAdapter(
   if (configuration.protocol === "dnp3" || configuration.protocol === "bacnet") {
     return createTelemetryLabGatewayDriver(configuration.protocol, configuration.profile);
   }
-  if (configuration.protocol === "modbus-rtu" || configuration.protocol === "snmpv3") {
-    return createPeripheralLabGatewayDriver(configuration.protocol, configuration.profile);
+  if (configuration.protocol === "modbus-rtu") {
+    if (configuration.profile === "local") {
+      return createModbusRtuSerialGatewayDriver(process.env.SCADA_GATEWAY_MODBUS_RTU_PORT);
+    }
+    return createPeripheralLabGatewayDriver("modbus-rtu", "offline");
+  }
+  if (configuration.protocol === "snmpv3") {
+    return createPeripheralLabGatewayDriver("snmpv3", "offline");
   }
   if (configuration.protocol === "iec104") {
     return createIec104LabGatewayDriver(configuration.profile);

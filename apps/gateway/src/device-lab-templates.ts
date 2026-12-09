@@ -128,6 +128,9 @@ const entries: readonly Entry[] = [
   entry({ protocol: "modbus-rtu", profile: "offline" }, "Modbus RTU 离线模拟设备", () =>
     createPeripheralLabCatalog("modbus-rtu"),
   ),
+  entry({ protocol: "modbus-rtu", profile: "local" }, "Modbus RTU 本机串口实验设备", () =>
+    createPeripheralLabCatalog("modbus-rtu"),
+  ),
   entry({ protocol: "snmpv3", profile: "offline" }, "SNMPv3 离线模拟设备", () =>
     createPeripheralLabCatalog("snmpv3"),
   ),

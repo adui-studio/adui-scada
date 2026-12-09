@@ -8,7 +8,10 @@ import { SyntheticGatewayDriver } from "../src/synthetic-driver.ts";
 import { createPeripheralLabCatalog } from "../src/drivers/peripheral-lab/peripheral-lab-catalog.ts";
 import { readRtuSerialResponse } from "../src/drivers/peripheral-lab/modbus-rtu-wire.ts";
 import { createModbusRtuSerialGatewayDriver } from "../src/drivers/modbus-rtu/modbus-rtu-serial-driver.ts";
-import { resolveModbusRtuSerialPortPath } from "../src/drivers/modbus-rtu/serialport-binding.ts";
+import {
+  readSerialPortBytes,
+  resolveModbusRtuSerialPortPath,
+} from "../src/drivers/modbus-rtu/serialport-binding.ts";
 
 const TEST_PORT_PATH = process.platform === "win32" ? "COM10" : "/dev/ttyUSB0";
 
@@ -122,11 +125,11 @@ function driverFor(port, options = {}) {
   };
 }
 
-function schedule(batchLimit) {
+function schedule(batchLimit, operationTimeoutMs = 1000, cancellationGraceMs = 200) {
   return {
     intervalMs: 0,
-    operationTimeoutMs: 1000,
-    cancellationGraceMs: 200,
+    operationTimeoutMs,
+    cancellationGraceMs,
     retryBaseMs: 5,
     retryMaxMs: 20,
     maxRetries: 0,
@@ -150,6 +153,39 @@ void test("Windows 与 Linux 串口路径只接受固定设备命名", () => {
   ]) {
     assert.throws(() => resolveModbusRtuSerialPortPath(value, platform));
   }
+});
+
+void test("串口读取只接受有进展且未越界的底层字节数", async () => {
+  const signal = new AbortController().signal;
+  const buffer = Buffer.alloc(1);
+  await assert.rejects(
+    () => readSerialPortBytes({ read: async () => ({ buffer, bytesRead: 0 }) }, 1, signal),
+    /接收字节数无效/u,
+  );
+  await assert.rejects(
+    () => readSerialPortBytes({ read: async () => ({ buffer, bytesRead: 2 }) }, 1, signal),
+    /接收字节数无效/u,
+  );
+  await assert.rejects(
+    () => readSerialPortBytes({ read: async (target) => ({ buffer: Buffer.from(target), bytesRead: 1 }) }, 1, signal),
+    /接收字节数无效/u,
+  );
+  await assert.rejects(
+    () => readSerialPortBytes({ read: async () => ({ buffer, bytesRead: 1 }) }, 257, signal),
+    /读取长度超出限制/u,
+  );
+});
+
+void test("异常响应 CRC 无效或异常功能码不生成正常采样", () => {
+  assert.throws(
+    () => readRtuSerialResponse(Buffer.from("018402c2c0", "hex")),
+    /串口响应 CRC 无效/u,
+  );
+  const wrongException = frame([1, 0x83, 2]);
+  assert.throws(
+    () => readRtuSerialResponse(wrongException),
+    /异常响应功能码无效/u,
+  );
 });
 
 void test("固定 19200 8E1 独占串口分片读取并输出 RTU Tag", async () => {
@@ -323,6 +359,34 @@ void test("真实串口驱动通过共享 Host 输出连续 snapshot 与 delta",
     ],
   );
   assert.equal(binding.openCalls, 1);
+  assert.equal(port.closeCalls, 1);
+});
+
+void test("串口无响应超时后关闭资源且不交付旧值", async () => {
+  const port = new FakePort();
+  const { driver } = driverFor(port);
+  const catalog = createPeripheralLabCatalog("modbus-rtu");
+  const batches = [];
+  const host = new GatewayAcquisitionHost(
+    [
+      {
+        sourceId: "rtu-timeout",
+        catalog,
+        mappedTagIds: catalog.snapshot().map((tag) => tag.tagId),
+        schedule: schedule(1, 20, 200),
+        createDriver: () => driver,
+        emit: async (batch) => batches.push(batch),
+      },
+    ],
+    1,
+  );
+  const results = await host.run();
+  assert.equal(results[0]?.result.code, "READ_TIMEOUT");
+  assert.equal(results[0]?.result.cleanup, "CLOSED");
+  assert.equal(results[0]?.result.quarantined, false);
+  assert.equal(results[0]?.result.deliveredBatches, 0);
+  assert.equal(results[0]?.result.retries, 0);
+  assert.equal(batches.length, 0);
   assert.equal(port.closeCalls, 1);
 });
 
