@@ -591,3 +591,13 @@ GitHub DNS 直连失败、完整工作区及 pnpm/Vite+ 未恢复；未重新逐
 Linux Node 22.16.0 原生专项实际 16/16（原 10 + 新 6，315.800544ms，0 失败、取消、跳过）；含五导入器范围与逐入口关系、其他导入器隔离、直接可选平台分类、跨入口必需提升、链接漂移/缺失/额外、缺失导入器/快照、共享缓冲及同长度篡改、缺失本地对象、真实子进程混合/重复/未知确认及隔离无固定对象的唯一正确确认拒绝。三份变更和原构建辅助模块完整恢复，实际 Git Blob 分别为 lock-graph d03fa30cbf19cf77cca9617dac0e533583bcf532、lock a694de032a6a9098ca5644e610460be9f3338343、lock cases a8612b8ee723cc84f21d5da207f6af16e805c61e、原 build 055ff2389af4869c9f83198eb4ac5987a79fd6f4；四份 node --check 通过。TypeScript 5.8.3 strict checkJs 局部通过（首次指定错误的全局类型目录导致缺 Node 类型，改用已安装 ts-node 的 Node 类型目录重跑成功；未改仓库依赖）。编码前重新逐段通读 AI_MISTAKES.md 全部 2375 行。既有测试文件已接入 test:gateway:trust:boundary，ready 与共享配置精确入口保持不变，集中预计 230 项（224+6）。
 
 完整仓库、固定 Node/pnpm/Vite+、正式全仓检查及真实 Docker/Git 正向 CLI 未执行，GitHub 直接 Git 访问 DNS 不可用；无依赖、锁、构建、链接区域或真实操作授权变更。下一批按同次 OCI 两依赖根进行完整实际槽位和入口名册枚举、快照绑定及额外/缺失/未遍历分类，继续独立包归档与补丁后文件、SBOM/许可、供应链、双容器及同连接 SCRAM。禁止将 533 个候选快照直接升级为已安装白名单。保持 Draft PR #308，不合并。
+
+#### 11.8.33 实际安装名册独立枚举及有限快照绑定
+
+新增独立安装名册核心，枚举两棵复制依赖根及根虚拟存储，核对普通槽位、作用域、清单原始字节与最终身份、直接/传递链接、提升目标及限定辅助项类型。可见 Server 必需外部入口缺失、额外直接入口、工作区入口、未知名称版本、空槽或多包槽、绑定冲突、额外边及可选回退入口均拒绝；根缺失入口、不可由可见入口绑定的候选槽和未匹配快照分项计数，不按槽名或同名版本猜测 peer/补丁身份。
+
+`bindNativeToolInstallationLock` 核对独立构建输入的唯一锁记录、源提交、固定候选报告状态和分类字段，复制候选图并复算 SHA-256。`createNativeToolInstallationRoster` 只接收独立候选图，由观察器保留规范槽位 package.json 原文，单份 256 KiB、最多 3000 份、累计 32 MiB，拒绝共享缓冲、重复观察及非普通文件。封存接口枚举虚拟槽位，要求每槽唯一普通包目录、清单与最终身份一致、无包根内嵌 node_modules；入口为符号链接且目标归属实际槽位。直接入口从根与 Server 的已核对引用绑定，遍历已绑定锁边，建立完整快照到实际目录的双射；不以提升入口猜测快照。缺少根必需直接引用只记录，Server 必需直接引用缺少拒绝；未绑定槽即使名称版本在候选范围也不证明完整身份。有限拓扑摘要涵盖规范槽位记录、清单摘要、绑定快照、链接目标及直接入口与辅助项类型，辅助项内容仍未核验。固定 .bin、.modules.yaml、.pnpm-workspace-state-v1.json、虚拟存储 lock.yaml 仅类型核对；不假定实际 pnpm 产物已符合该有限布局。
+
+Linux Node 22.16.0 实际执行 `node --test scripts/gateway-trust-db-native-installation-roster.cases.mjs` 9/9（79.239435ms，零失败、取消、跳过），两份候选源码语法检查通过；TypeScript 5.8.3 strict checkJs 采用根据当前锁图返回字段建立的独立声明替身局部通过，未恢复正式工具链。测试使用合成锁图和已封存模型接口替身，不是实际 USTAR、OCI 或 Docker 验收。实际本地 Git Blob 与远端上传一致：核心 7b1b930467ab759745e442a685fdaf308d03ab2f，测试 27443135b40a7368e0c1292b9883c3250e850945。编码前逐段重读当前 AI_MISTAKES.md 全部 2375 行。既有边界专项与共享配置精确断言同步追加测试，ready 原命令不变；集中预计 239 项（230+9），本轮仅实际运行新增 9 项。
+
+本批仅独立核心及回归，尚未接入真实归档编排或新增 CLI，不执行 Docker、不改依赖、锁、Dockerfile 或现有三工具审核。未验证实际根安装选择、未绑定槽的完整边、包声明与 peer 范围、提升许可、辅助内容、包文件与补丁真实性；actualInstallationRosterVerified、actualDependencyGraphVerified、dependencyClosureVerified、packageFilesVerified、auxiliaryContentsVerified 及全部运行、安全、数据库/生产准入保持 false。后续先接入同次封存模型和独立前后锁证据，再做真实 USTAR/OCI 回归、独立包归档及补丁后文件、SBOM/许可、供应链、双容器和同连接 SCRAM；不改变既定授权。PR #308 保持 Draft。

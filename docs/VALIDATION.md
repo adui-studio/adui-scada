@@ -7659,3 +7659,11 @@ reviewGatewayTrustNativePreviewOutput 仅接收非空且至多 16 MiB 的 Buffer
 - 五导入器预期安装候选图已实现，原三工具图保持逐字兼容。固定锁原文 V8 复验：533 兼容快照、488 必需关系、45 仅可选、926 兼容边、111 平台排除快照、36 外部直接引用/29 不同快照、5 个工作区链接；不等于实际安装。独立确认 CLI 仅从固定本地 Git Blob 推导，报告与旧三工具图分离，所有真实准入继续 false。
 - 协作 Node 22.16.0 实际锁专项 16/16（原 10+新 6，315.800544ms，无失败、取消、跳过），三份变更和原构建辅助模块 Git Blob 一致、四份语法检查及 TypeScript 5.8.3 strict checkJs 局部通过。首次类型目录选择错误，改用已安装 Node 类型后通过。编码前逐段阅读错误复盘 2375 行。既有测试入口已接入 ready，集中预计 230 项（224+6）。
 - 未恢复完整固定工具链、未运行完整质量链、真实固定锁本地 CLI 正向、Docker、包归档及数据库；固定锁原文计算为 V8 适配。未改锁、依赖、构建或链接门禁。继续同次 OCI 完整实际安装名册、包归档及补丁后文件真实性；保持 Draft 和独立真实操作授权。详见 [ADR-0080 第 11.8.32 节](adr/0080-gateway-trust-postgresql-transaction.md)。
+
+## 2026-12-10 · A9-07c3b2 实际安装名册核心候选
+
+Linux Node 22.16.0 实际执行 `node --test scripts/gateway-trust-db-native-installation-roster.cases.mjs` 9/9（79.239435ms，零失败、取消、跳过），两份候选源码语法检查通过；TypeScript 5.8.3 strict checkJs 采用根据当前锁图返回字段建立的独立声明替身局部通过，未恢复正式工具链。测试使用合成锁图和已封存模型接口替身，不是实际 USTAR、OCI 或 Docker 验收。实际本地 Git Blob 与远端上传一致：核心 7b1b930467ab759745e442a685fdaf308d03ab2f，测试 27443135b40a7368e0c1292b9883c3250e850945。编码前逐段重读当前 AI_MISTAKES.md 全部 2375 行。既有边界专项与共享配置精确断言同步追加测试，ready 原命令不变；集中预计 239 项（230+9），本轮仅实际运行新增 9 项。
+
+本批仅独立核心及回归，尚未接入真实归档编排或新增 CLI，不执行 Docker、不改依赖、锁、Dockerfile 或现有三工具审核。未验证实际根安装选择、未绑定槽的完整边、包声明与 peer 范围、提升许可、辅助内容、包文件与补丁真实性；actualInstallationRosterVerified、actualDependencyGraphVerified、dependencyClosureVerified、packageFilesVerified、auxiliaryContentsVerified 及全部运行、安全、数据库/生产准入保持 false。后续先接入同次封存模型和独立前后锁证据，再做真实 USTAR/OCI 回归、独立包归档及补丁后文件、SBOM/许可、供应链、双容器和同连接 SCRAM；不改变既定授权。PR #308 保持 Draft。
+
+详见 [ADR-0080 第 11.8.33 节](adr/0080-gateway-trust-postgresql-transaction.md)。

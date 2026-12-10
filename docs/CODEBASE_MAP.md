@@ -2854,3 +2854,10 @@ A9-14b3 首批新增纯离线固定会话与观察契约：绑定原候选 Image
 Windows 增量验收：`pnpm run build:core && pnpm run test:gateway:fins && node --test apps/gateway/test/adapter-registry.cases.mjs && pnpm run typecheck:gateway && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`。预期 FINS 12/12、Registry 17/17，共 29 项，零失败及零警告；新增专项已列入 test:gateway 和 ready，配置校验断言入口。无需手工启动模拟器、构建 Docker 或重复 MC/HTTP/Sparkplug 已通过专项。
 
 固定实验不代表 FINS/TCP、其他内存区域、实际欧姆龙设备或生产互操作；真实设备配置、现场认证、可信上行、正式发布及通用写入仍待独立评审授权。保留 Sparkplug 未完成门禁，不启动 Broker、不连接现场、不扩大生产权限。下一批按维护者已确认的协议扩展方向优先评审 Beckhoff ADS，具体参数与 SDK 尚未确定。
+
+## 2026-12-10 · A9-07c3b2 原生工具安装名册核心候选
+
+- [候选名册绑定与枚举](../scripts/gateway-trust-db-native-installation-roster.mjs)：独立固定锁候选图、同次包清单原文、有限槽位及入口拓扑；不签发完整安装、安全或运行准入。
+- [名册核心回归](../scripts/gateway-trust-db-native-installation-roster.cases.mjs)：九项原生 Node 合成图与模型接口替身测试，加入 `test:gateway:trust:boundary`；真实归档编排与完整包内容审核待后续。
+
+详见 [ADR-0080 第 11.8.33 节](adr/0080-gateway-trust-postgresql-transaction.md)。
