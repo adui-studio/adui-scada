@@ -7571,3 +7571,15 @@ reviewGatewayTrustNativePreviewOutput 仅接收非空且至多 16 MiB 的 Buffer
 
 协作 Linux Node 22.16.0 五组实际 45/45（264.964054ms，零失败、取消、跳过），三份修改/新增 MJS 语法通过，TypeScript 5.8.3 局部 checkJs 通过（未恢复的 Docker Runner 仅用局部声明替身）；首次检查发现测试报告字面类型推宽，使用实际准备器返回类型修复，见 E-262。七项新增回归使用实际本机临时文件、原构建回执编排和 Node 子进程；Docker 及正向固定材料加载为替身，不代表两份真实 bootstrap 归档或固定构建已实测。三个实测 Git Blob：receipt e7c84c130e723fa4b41d7176088ab9dd6d39ef0a、cases 817d514525614edcf1c4bc3cbe68939777662e9b、build-run bf1814960afff18fbe2dcb54b7f0a264c904360f（后者仅导出两个既有文件读取 helper）。编码前重新分段读取当前错误复盘至 E-261。同步根脚本及共享配置精确命令，JSON 与入口接线静态核对通过；集中预计 146 项（139+7），未实际运行完整 config:check、Vite+、中文及文档检查。下一步接入完整本地镜像 ID 的实际 docker save 和导出前后 inspect 绑定；独立基础层、内层文件系统及 pnpm 链接/完整依赖、供应链和 SBOM、实际双容器隔离与同连接 SCRAM 仍待完成。内容、安全、启动及六项数据库/生产准入保持 false，不合并、不初始化、不改变路线或独立授权。
 详见 [ADR-0080 第 11.8.24 节](adr/0080-gateway-trust-postgresql-transaction.md)。
+
+## 2026-12-10 · A9-07c3b2 原生工具镜像导出及身份绑定候选
+
+协作 Linux Node 22.16.0 已恢复上一轮两份本地候选，先实际复跑原 12/12，再增加正确确认参数下的真实 CLI 子进程回归。旧回执模块未导出 readOriginalReport，新增用例复现 0/1（退出 1，通用脱敏错误），仅补齐该函数 export 后完整新专项实际 13/13（916.252931ms，零失败、取消、跳过）。三份 MJS node --check 通过；TypeScript 5.8.3 对新增两份 MJS 局部 checkJs 通过（四份依赖声明替身）。CLI 回归使用真实导出和回执源码，其他五个未恢复模块使用调用即退出 97 的局部运行替身；无真实 Docker、固定 Git 材料或数据库访问。三个最终实测 Git Blob：export 35f88675e7ab6f499db71365bc48bc37d0a1604f、cases 3990f26760be3df0cc20c07c870f36c0cfbbcacb、receipt 2bf0eccb4cc9c0d61918f20f2220914b0b36654d。共享配置精确入口及 package JSON 静态核对通过，ready 原命令不变；集中预计 159 项（146+13），本轮仅实际执行上述 13 项，不把上轮历史实测累加为本轮通过。正式 config:check、Vite+、中文、文档、真实 Docker 归档尚待维护者集中验收。
+
+独立入口 `db:prisma8:gateway:native-tool:export` 仅接受固定 `--confirm-review-gateway-trust-native-tool-export`，从标准输入读取独立保留的原构建报告。先复验原四件套及固定输入，再复用共享本机 Docker Runner 的同一命名管道，按完整镜像 ID 执行 inspect、image save、inspect，不使用可变标签、平台筛选、pull、load、构建或启动。两次 inspect 的完整解析对象均须与构建原快照深相等；分别记录原始字节 SHA-256，不要求 JSON 排版相同。原始二进制 stdout 流按 512 MiB 上限写入独占普通临时文件，同时记录长度与 SHA-256；检查输出 2 MiB、诊断 1 MiB，分别设置 30 秒及 900 秒进程截止，超时或超限终止并独立确认关闭，任何额外 stderr、空输出或非零退出拒绝。复读归档核对管道长度及摘要，复用原始 OCI/逐层 DiffID 审核，再复验原回执，删除本次临时归档后才可报告 GATEWAY_TRUST_NATIVE_TOOL_IMAGE_EXPORT_REVIEWED。原构建材料不覆盖、不清理，候选镜像保留。
+
+新增回归覆盖真实二进制管道、输出与诊断容量、空输出/非零退出、真实超时终止、确认参数、回执拒绝、完整 ID 调用顺序、导出前后漂移、部分输出、归档文件变化及审核标志、回执后置变化和 CLI 导入接线。生产 Docker 与正向回执/OCI 审核端口在本地为替身；正式仓库 159 项及真实操作须分开验收。
+
+此次仅完成本机镜像原始归档导出和前后身份绑定代码候选。全量 inspect 对比采取保守策略，标签或其他目录字段变化也拒绝；不自动重新打标签或放宽字段。进程关闭未确认仍失败；临时文件逻辑删除不承诺物理安全擦除或抵御同机管理员。传统存储若不能取得 Buildx 原始目标仍拒绝。基础镜像前缀、内层文件系统及 pnpm 链接、完整依赖闭包、SBOM/许可/漏洞、双容器隔离及同连接 SCRAM 仍待完成。所有内容、安全、启动及数据库/生产准入保持 false；不初始化、不执行真实数据库写入、不合并、不改变 ADR-0080 原路线及独立操作授权。
+
+详见 [ADR-0080 第 11.8.25 节](adr/0080-gateway-trust-postgresql-transaction.md)。

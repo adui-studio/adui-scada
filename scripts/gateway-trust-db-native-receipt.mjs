@@ -125,7 +125,7 @@ export function requireNativeToolReceiptConfirmation(args) {
   if (args.length !== 1 || args[0] !== confirmation) fail("需要唯一固定确认参数");
 }
 
-function readOriginalReport() {
+export function readOriginalReport() {
   if (process.stdin.isTTY) fail("需要独立保留的原构建报告标准输入");
   const buffer = Buffer.alloc(limit + 1);
   let size = 0;
