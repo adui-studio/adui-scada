@@ -7698,3 +7698,9 @@ Linux Node 22.16.0 实际执行 `node --test scripts/gateway-trust-db-native-ins
 - 局部原生执行证据已取得，不等于完整原文件 34 项或全仓集中验收。固定 pnpm/Vite+、全仓类型/中文/文档/246 项、真实 Docker、固定 Git 材料正向 CLI、实际 npm tgz、数据库均未执行；网络仍受限。错误复盘尚未逐段重读，本轮仅更新文档，无生产代码或正式测试改动。集中预计 246 项不变。后续按原路线进入独立包原件及补丁后文件审核，完整集中门禁及独立授权保留。
 
 详见 [ADR-0080 第 11.8.36 节](adr/0080-gateway-trust-postgresql-transaction.md)。
+
+## 2026-12-11 · A9-07c3b2 独立包归档原件审核核心候选
+
+实际隔离验证：Node 22.16.0 原生测试 12/12 通过（143.048282ms，零失败、取消、跳过及 todo），两份 MJS 的 node --check 通过，TypeScript 5.8.3 strict checkJs/noEmit/NodeNext 局部检查通过（真实 Node 类型声明，无类型替身）。原中文检查器在隔离目录检查两份新增源码及六份空配置占位文件，8 文件通过。最终实测源码 Git Blob 与上传一致：核心 20cce0d46f01f7547024d06aa9c1447fe8c3a194，测试 299d58776216adfc9729847fd27255e432dbcb8c。根 package.json 与共享配置精确入口同步追加测试，静态核对一致，ready 原值不变；集中预计 258 项（246+12），并非已运行 258 项。编码前已全文重读当前 AI_MISTAKES.md（2375 行）。完整固定 Node/pnpm/Vite+、真实 npm 原件及安装布局、全仓共享配置/中文/文档检查、真实 Docker 和数据库均未执行；GitHub/npm Registry 直连 DNS 仍受限。
+
+12 项测试覆盖正确原件与清单、独立预期身份及字节类型、先验摘要拒绝、补丁标识隔离、gzip 成员完整性、CRC32/ISIZE、USTAR 路径与类型、重复项与祖先冲突、确定性目录清单、头校验和、数据填充与终止块、package.json 身份及格式拒绝。使用原生 Node 压缩和摘要及独立合成 USTAR 夹具，不是实际 npm Registry 或 Docker 镜像包。压缩、展开及清单预算均有代码门禁，不将局部回归声称为所有极限负载的实测。原件摘要与文件清单证据不替代实际安装文件、补丁后内容、供应链或数据库准入验证。详见 [ADR-0080 第 11.8.37 节](adr/0080-gateway-trust-postgresql-transaction.md)。

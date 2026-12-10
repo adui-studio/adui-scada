@@ -2869,3 +2869,8 @@ Windows 增量验收：`pnpm run build:core && pnpm run test:gateway:fins && nod
 - [归档集成回归](../scripts/gateway-trust-db-native-filesystem.cases.mjs)：原 27 项加 7 项候选，既有边界专项命令不变，完整候选回归待执行。
 
 详见 [ADR-0080 第 11.8.34 节](adr/0080-gateway-trust-postgresql-transaction.md)。
+
+## 2026-12-11 · A9-07c3b2 独立包归档原件审核核心
+
+- [gateway-trust-db-native-package-archive.mjs](../scripts/gateway-trust-db-native-package-archive.mjs)：独立预期包身份、SHA-512 原件先验、有界单成员 gzip/USTAR 原件解析、确定性文件清单及补丁标识隔离；不执行解包或脚本，尚未连接实际安装名册和同次封存文件模型。
+- [gateway-trust-db-native-package-archive.cases.mjs](../scripts/gateway-trust-db-native-package-archive.cases.mjs)：12 项原生 Node 回归，接入既有 `test:gateway:trust:boundary`；根共享配置同步检查精确入口，ready 不变。真实原件收集、实际文件及补丁后内容审核尚待完成。
