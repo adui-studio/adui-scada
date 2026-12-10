@@ -188,6 +188,48 @@ export function reviewGatewayTrustNativeToolBuildOutput(metadataRaw, manifestRaw
   });
 }
 
+/** 仅核对构建回执与本机检查快照；仍须独立取得原始 OCI 字节。 */
+export function reviewGatewayTrustNativeToolBuildReceipt(metadataRaw, inspectRaw, iid) {
+  const metadata = readJson(metadataRaw);
+  const inspect = readJson(inspectRaw).value;
+  const target = metadata.value["containerimage.digest"];
+  const descriptor = metadata.value["containerimage.descriptor"];
+  const hasConfig = Object.hasOwn(metadata.value, "containerimage.config.digest");
+  const configDigest = hasConfig ? metadata.value["containerimage.config.digest"] : null;
+  requireMatch(typeof target === "string" && digestPattern.test(target) &&
+    descriptorValid(descriptor, [...manifestTypes, ...indexTypes]) && descriptor.digest === target &&
+    (!hasConfig || (typeof configDigest === "string" && digestPattern.test(configDigest))), "构建回执形状");
+  const legacy = inspect.Descriptor == null;
+  requireMatch(typeof iid === "string" && digestPattern.test(iid) && inspect.Id === iid &&
+    (legacy ? hasConfig && iid === configDigest && manifestTypes.includes(descriptor.mediaType) :
+      iid === target && descriptorValid(inspect.Descriptor, [...manifestTypes, ...indexTypes]) &&
+      inspect.Descriptor.digest === target && inspect.Descriptor.size === descriptor.size &&
+      inspect.Descriptor.mediaType === descriptor.mediaType), "构建回执本机身份");
+  requireMatch(inspect.Os === "linux" && inspect.Architecture === "amd64", "平台不匹配");
+  configuration(inspect.Config);
+  requireMatch(inspect.RootFS?.Type === "layers" && Array.isArray(inspect.RootFS.Layers) &&
+    inspect.RootFS.Layers.length > 0 && inspect.RootFS.Layers.every((id) => typeof id === "string" && digestPattern.test(id)), "文件系统层标识");
+  return Object.freeze({
+    imageId: iid,
+    imageIdKind: legacy ? "CONFIG_DIGEST" : "TARGET_DESCRIPTOR",
+    targetDigest: target,
+    reportedConfigDigest: configDigest,
+    buildMetadataDigest: metadata.digest,
+    localBuildReceiptMatched: true,
+    buildMetadataBound: false,
+    imageContentVerified: false,
+    imageSecurityVerified: false,
+    toolImageApproved: false,
+    startupAdmitted: false,
+    baselineCatalogVerified: false,
+    baselineAclVerified: false,
+    databaseAdmissionPassed: false,
+    planAdmitted: false,
+    databaseWriteAdmitted: false,
+    productionAdmitted: false,
+  });
+}
+
 function exactIds(actual, expected) {
   return Array.isArray(actual) && actual.length === expected.length && new Set(actual).size === expected.length && expected.every((id) => actual.includes(id));
 }

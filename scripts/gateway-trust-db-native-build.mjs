@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
+import { lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
@@ -192,20 +192,29 @@ export function prepareGatewayTrustNativeToolBuildContext(repoRoot, archives) {
   const recipe = readFileSync(new URL("../deploy/docker/Dockerfile.gateway-trust-native-tool", import.meta.url));
   const checker = readFileSync(new URL(import.meta.url));
   const context = mkdtempSync(join(tmpdir(), "adui-gateway-trust-native-"));
-  for (const { directory, files } of [
-    { directory: "workspace", files: verifiedFiles },
-    { directory: "bootstrap", files: verifiedArchives },
-  ]) {
-    for (const { path, bytes } of files) {
-      const destination = join(context, directory, path);
-      mkdirSync(dirname(destination), { recursive: true });
-      writeFileSync(destination, bytes, { flag: "wx", mode: 0o600 });
+  try {
+    for (const { directory, files } of [
+      { directory: "workspace", files: verifiedFiles },
+      { directory: "bootstrap", files: verifiedArchives },
+    ]) {
+      for (const { path, bytes } of files) {
+        const destination = join(context, directory, path);
+        mkdirSync(dirname(destination), { recursive: true });
+        writeFileSync(destination, bytes, { flag: "wx", mode: 0o600 });
+      }
     }
+    writeFileSync(join(context, "Dockerfile"), recipe, { flag: "wx", mode: 0o600 });
+    writeFileSync(join(context, "build.mjs"), checker, { flag: "wx", mode: 0o600 });
+    const report = reviewGatewayTrustNativeToolBuildContext(join(context, "workspace"), join(context, "bootstrap"));
+    return Object.freeze({ context: resolve(context), report, recipeSha256: digest(recipe), checkerSha256: digest(checker) });
+  } catch {
+    try {
+      rmSync(context, { recursive: true, force: true });
+    } catch {
+      throw new Error("原生工具构建上下文装配及回收均失败");
+    }
+    throw new Error("原生工具构建上下文装配失败");
   }
-  writeFileSync(join(context, "Dockerfile"), recipe, { flag: "wx", mode: 0o600 });
-  writeFileSync(join(context, "build.mjs"), checker, { flag: "wx", mode: 0o600 });
-  const report = reviewGatewayTrustNativeToolBuildContext(join(context, "workspace"), join(context, "bootstrap"));
-  return Object.freeze({ context: resolve(context), report, recipeSha256: digest(recipe), checkerSha256: digest(checker) });
 }
 
 /**

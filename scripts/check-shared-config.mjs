@@ -1177,11 +1177,20 @@ assert.ok(
 
 assert.equal(
   scripts["test:gateway:trust:boundary"],
-  "node --test scripts/gateway-trust-db-boundary.cases.mjs scripts/gateway-trust-db-psql.cases.mjs scripts/gateway-trust-db-initial.cases.mjs scripts/gateway-trust-db-native-review.cases.mjs scripts/gateway-trust-db-native-tool.cases.mjs scripts/gateway-trust-db-native-build.cases.mjs",
+  "node --test scripts/gateway-trust-db-boundary.cases.mjs scripts/gateway-trust-db-psql.cases.mjs scripts/gateway-trust-db-initial.cases.mjs scripts/gateway-trust-db-native-review.cases.mjs scripts/gateway-trust-db-native-tool.cases.mjs scripts/gateway-trust-db-native-build.cases.mjs scripts/gateway-trust-db-native-build-run.cases.mjs",
 );
 assert.ok(
   scripts.ready?.includes("pnpm run test:gateway:trust:boundary &&"),
   "完整质量链必须包含可信采集只读事务边界回归",
+);
+
+assert.equal(
+  scripts["db:prisma8:gateway:native-tool:build"],
+  "node scripts/gateway-trust-db-native-build-run.mjs",
+);
+assert.ok(
+  !scripts.ready?.includes("db:prisma8:gateway:native-tool:build"),
+  "真实原生工具镜像构建必须独立显式执行",
 );
 
 console.log(`共享配置检查通过：${expected.size} 个 TSConfig 消费端，根目录统一管理格式化与 Lint`);
