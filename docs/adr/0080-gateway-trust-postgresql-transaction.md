@@ -636,3 +636,27 @@ Linux Node 22.16.0 实际执行 `node --test scripts/gateway-trust-db-native-ins
 在 4926acc94623cf17958e1540cdb49d962080b0f0 对应仓库源码上，协作 V8 适配直接装配原归档、镜像身份、内层模型、三工具依赖审核、名册、载荷及导出/基础层/载荷/名册编排实现，执行原 filesystem.cases.mjs 的注册测试函数。测试文件 Blob d9d5a2ec88e9df770fd80deea3528d9a3dc32743，名册编排 Blob 9e5050d3221b93a619214af5de6a3fcb13d1d1e1。未修改上述源码或断言。第一次适配初始化因 V8 无 SharedArrayBuffer 全局对象中断，未进入测试；添加协作适配后实际同步五项通过，其中旧三项（OCI 三种编码、恶意内层与篡改 Blob、固定新增载荷）及新增两项。进一步装配原四层编排，新增六项逻辑回归全部通过（前两项重复执行不累计）。四项编排分别覆盖成功后置复验、错误独立锁前置拒绝、三类后置漂移和名册错误拒绝。成功及后置漂移/名册拒绝共模拟 15 个子进程、回收 5 个独占临时目录；前置拒绝未模拟子进程；最终模拟文件、目录和打开描述符均为零。
 
 上述仅为 9 项不同测试函数在 V8 中的受限执行。Buffer、SharedArrayBuffer、SHA-1/SHA-256、gzip 存储块及 Zstd 原始块编解码、断言、深比较均为协作适配；编排另使用内存文件系统、模拟二进制输出与关闭事件、计时器替身，未执行真实 Node 子进程、真实文件回收、原生压缩库或 CLI 模块入口。适配初始化错误不属于仓库代码缺陷。第七项真实 CLI 回归仍未执行，新增七项完整原生 Node 回归均不能计为正式通过。Linux Node 22.16.0/Git 2.47.3 实际重算固定补丁 Git Blob、SHA-256、长度及 git apply --numstat 结果与本节前述记录一致；未应用补丁。当前 GitHub Git 与 npm registry DNS 失败、公开归档无法获取，未恢复固定工具链；正式七项 OCI 回归、完整类型/Vite+/中文/文档/集中质量链、实际包归档与真实 Docker/数据库均待执行。没有修改生产代码、测试、配置、依赖或锁；集中预计 246 项不变。仍按既定顺序完成 OCI 集成原生复验后推进包归档及补丁后文件真实性，不扩大实际操作授权，不签发任何完整内容、运行或数据库准入。
+
+### 11.8.36 同次 OCI 安装名册七项原生隔离复验
+
+本轮在 PR #308 父提交 40178fbd7cbd0d63f5ca688ddb3daa43ae1a0a0e 上，从 GitHub 固定源码恢复 11 份生产模块的本地隔离副本，去除 JSDoc/整行注释及行首尾空白，不改生产控制流、接口或仓库文件。逐份比较远端规范化原文与本地字节数及 FNV-1a 64 位传输校验，全部一致；该比较不是原始 Git Blob 的重新计算或签名验证。11 份本地模块 node --check 全部通过。
+
+| 生产模块（native- 前缀省略） | 规范化字节数 | 传输校验 FNV-1a 64 |
+| --- | ---: | --- |
+| tool | 13991 | 5b8df77ba6f2e324 |
+| filesystem | 14881 | 1960722c5eac3aec |
+| dependencies | 10879 | 66c589726e925a79 |
+| installation-roster | 10706 | 2e557298f511bf19 |
+| payload | 10201 | ade213ebd3ca2ef2 |
+| archive | 13141 | 92dec96e58664edc |
+| export | 8365 | fc92f5dfc6ae1697 |
+| base | 11029 | 4a2b3fb9f1f10387 |
+| payload-run | 4155 | cc782b73bf0f90a9 |
+| installation-roster-run | 4961 | 3d08a4b37a2d5e0a |
+| receipt | 7094 | a75d9c15e8487333 |
+
+从原 filesystem.cases.mjs（Blob d9d5a2ec88e9df770fd80deea3528d9a3dc32743）抽取新增七项测试及关联夹具组成独立本地 selected-oci.cases.mjs；逐项核对完整测试函数原文的长度和 FNV-1a 64 位传输校验，七项全部一致，未修改断言。仅省略无关夹具和原类型注释；本地 runnerFixture 缺省基础层改为 payloadBase，选定用例均明确传入同一个 payloadBase，不改变实际测试路径。固定 Server Manifest 金样仍由生产逻辑复验 1848 字节及固定 Git Blob。四份尚未恢复的 lock、build、build-run、Docker Runner 默认真实材料入口仅在独立本地夹具中使用调用即退出 97 的替身，不上传至仓库。原测试端口继续提供合成固定锁、基础镜像元数据、构建输入和回执；使用真实 Node 子进程输出合成 OCI 二进制而非 Docker。正确确认参数下空标准输入由恢复的原 receipt 模块实际 readSync 拒绝，真实运行未进入默认材料或 Docker 入口。
+
+Linux Node.js 22.16.0 实际运行 node --test selected-oci.cases.mjs：新增七项 7/7（743.711117ms，退出码 0，0 失败、取消、跳过），先行两项 2/2（144.701681ms）为同一批重复复验，不累计。实际使用 Node Buffer、SHA-1/SHA-256、原生 gzip/Zstd、USTAR/OCI、文件描述符、真实二进制子进程管道、独占临时归档和目录回收。七项依次验证同次双图、范围外槽拒绝、独立双锁与输入/回执后置复核、前置锁错误零导出、三类后置漂移拒绝、名册错误回收与不签发、四组真实 CLI 拒绝（退出 1、stdout 为空、固定中文脱敏 stderr）。成功及三类漂移与名册拒绝路径分别涉及 1、3、1 次实际临时归档；原断言确认每次文件已回收，最终专用 TMPDIR 内无任何残留。选定专项 TAP 日志 SHA-256 为 adbc07f77fccdc5e33bc3f636150e5b8fb1d5eb558f3a6a34fe64940f7a263f8（本地临时证据，未上传完整日志）。
+
+本轮取得第 11.8.34 节新增七项的原生 Node 隔离执行证据，解除仅有 V8 模拟证据的局部阻塞；仍未运行完整原仓库 34 项 filesystem.cases.mjs、固定 Node/pnpm/Vite+、正式全仓 246 项集中门禁、真实 Docker、实际固定 Git 材料正向 CLI、实际 npm 归档或数据库。GitHub Git/npm registry DNS 仍失败；公开源码下载未成功，未恢复完整仓库。本轮未逐段重读错误复盘全文，因此不修改生产代码、正式测试、配置、依赖、锁或 Dockerfile。只提交实际隔离复验记录。下一开发边界按原路线进入独立包归档原件 SHA-512 及有界解析，编码前仍需按 AGENTS 全文重读错误复盘；集中原生门禁保留并合并验收，不以局部复验提升生产准入。所有完整名册、实际依赖闭包、包文件、辅助内容、镜像安全、启动及数据库/生产准入继续 false。PR #308 保持 Draft，真实操作独立授权不变。
