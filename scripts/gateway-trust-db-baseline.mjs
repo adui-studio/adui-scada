@@ -271,3 +271,16 @@ export function loadGatewayTrustBaselineQueries() {
     ...markerQueries(),
   ];
 }
+
+/** 从固定十二表源独立推导实际空库预览的对象标识，不生成任何 SQL。 */
+export function loadGatewayTrustBaselineOperationIds() {
+  const source = readFixedSource("../apps/server/prisma/contract.prisma", contractHash);
+  const { constraints, indexes } = parseContract(source);
+  const ids = [
+    ...constraints.filter((row) => row.kind === "p").map((row) => "table." + row.table),
+    ...indexes.filter((row) => !row.primary).map((row) => "index." + row.table + "." + row.name),
+    ...constraints.filter((row) => row.kind === "f").map((row) => "foreignKey." + row.table + "." + row.name),
+  ];
+  requireBaseline(ids.length === 45 && new Set(ids).size === 45);
+  return Object.freeze(ids.sort((left, right) => left < right ? -1 : left > right ? 1 : 0));
+}

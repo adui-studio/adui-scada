@@ -1177,7 +1177,7 @@ assert.ok(
 
 assert.equal(
   scripts["test:gateway:trust:boundary"],
-  "node --test scripts/gateway-trust-db-boundary.cases.mjs scripts/gateway-trust-db-psql.cases.mjs scripts/gateway-trust-db-initial.cases.mjs",
+  "node --test scripts/gateway-trust-db-boundary.cases.mjs scripts/gateway-trust-db-psql.cases.mjs scripts/gateway-trust-db-initial.cases.mjs scripts/gateway-trust-db-native-review.cases.mjs",
 );
 assert.ok(
   scripts.ready?.includes("pnpm run test:gateway:trust:boundary &&"),

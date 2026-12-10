@@ -252,3 +252,22 @@ export function gatewayTrustPlanFailure(stage, error) {
     databaseWriteAdmitted: false,
   };
 }
+
+/**
+ * 只读取已审阅十二表基准材料，不重新审核增量包或运行规划器。
+ * @param {string} root 内部已定位仓库根目录。
+ * @param {string[]} args 原固定离线发射目录参数。
+ */
+export function readGatewayTrustReviewedBaseline(root, args) {
+  const run = parseGatewayTrustPlanArguments(args);
+  const directory = join(root, ".artifacts", run, "baseline");
+  const prisma = join(root, "apps", "server", "prisma");
+  const source = readReviewedPlanFile(join(prisma, "contract.prisma"), sourceHashes["contract.prisma"]);
+  readReviewedPlanFile(join(directory, "contract.prisma"), sourceHashes["contract.prisma"]);
+  return {
+    source,
+    comments: readReviewedPlanFile(join(prisma, "initial-comments.sql"), sourceHashes["initial-comments.sql"]),
+    contract: readReviewedPlanFile(join(directory, "contract.json"), evidenceHashes["baseline/contract.json"]),
+    declaration: readBoundedPlanFile(join(directory, "contract.d.ts")),
+  };
+}

@@ -22,6 +22,7 @@ function fixture() {
       let rows = [];
       if (sql === selects[0]?.sql) rows = [identity()];
       else if (sql === selects[1]?.sql) rows = [{ initialRolesMatched: true, initialDatabasesMatched: true,
+        initialLocaleMatched: true, initialSchemasMatched: true, initialPublicAclMatched: true,
         noRoleSettings: true, noOtherClientSessions: true, noPreparedTransactions: true, noReplicationSlots: true }];
       else if (sql === selects[2]?.sql) rows = [{ hbaFileMatched: true }];
       else if (sql === emptySql) rows = [Object.fromEntries(emptyKeys.map((key) => [key, false]))];
@@ -46,6 +47,10 @@ void test("初始核验仅使用固定只读语句并复用二十三类空库目
   assert.ok(selects[0]?.sql.includes("system_user = 'scram-sha-256:" + target.owner));
   assert.ok(selects[1]?.sql.includes("left(rolpassword, 14) = 'SCRAM-SHA-256$'"));
   assert.ok(selects[2]?.sql.includes("pg_catalog.pg_hba_file_rules"));
+  assert.ok(selects[1]?.sql.includes("pg_catalog.pg_namespace"));
+  assert.ok(selects[1]?.sql.includes("pg_database_owner"));
+  assert.ok(selects[1]?.sql.includes("pg_catalog.aclexplode(n.nspacl)"));
+  assert.ok(selects[1]?.sql.includes("datcollate = 'en_US.utf8' AND datctype = 'en_US.utf8'"));
   assert.ok(statements.every(({ sql }) => !sql.includes(";") && !sql.includes("\\")));
 });
 
@@ -56,6 +61,9 @@ void test("替身查询端口的两次证据一致且回滚关闭后才返回有
   assert.equal(report.ownerScramVerified, true);
   assert.equal(report.checkedEmptyCategories, 23);
   assert.equal(report.hbaFileChecked, true);
+  assert.equal(report.initialSchemasChecked, true);
+  assert.equal(report.initialPublicAclChecked, true);
+  assert.equal(report.initialLocaleChecked, true);
   assert.equal(report.transactionRolledBack, true);
   assert.equal(report.transportClosed, true);
   assert.deepEqual(f.calls, [
@@ -79,7 +87,7 @@ void test("安装身份、SCRAM、回环、事务及集群 ID 异常均拒绝并
 });
 
 void test("初始角色、四库、HBA 或其他集群目录状态异常拒绝", async () => {
-  for (const key of ["initialRolesMatched", "initialDatabasesMatched", "noRoleSettings", "noOtherClientSessions", "noPreparedTransactions", "noReplicationSlots", "hbaFileMatched"]) {
+  for (const key of ["initialRolesMatched", "initialDatabasesMatched", "initialLocaleMatched", "initialSchemasMatched", "initialPublicAclMatched", "noRoleSettings", "noOtherClientSessions", "noPreparedTransactions", "noReplicationSlots", "hbaFileMatched"]) {
     const f = fixture();
     f.state.modify = (sql, result) => result.rows[0] && key in result.rows[0] ? { ...result, rows: [{ ...result.rows[0], [key]: false }] } : result;
     await assert.rejects(verifyGatewayTrustInitialConnection(f.connection), /初始集群目录|固定 HBA 文件/u);
@@ -119,4 +127,17 @@ void test("查询及回滚关闭异常保留固定诊断，不回显原始异常
   await assert.rejects(verifyGatewayTrustInitialConnection(f.connection), { message: "可信采集初始数据库查询失败：实际安装身份与集群；可信采集初始数据库回滚未确认；可信采集初始数据库传输关闭未确认" });
   assert.equal(f.calls.at(-1), "ROLLBACK");
   assert.equal(f.state.closes, 1);
+});
+
+void test("第二轮初始目录缺失或漂移不能沿用第一轮通过证据", async () => {
+  for (const key of ["initialSchemasMatched", "initialPublicAclMatched", "initialLocaleMatched"]) {
+    const f = fixture();
+    let reads = 0;
+    f.state.modify = (sql, result) => sql === selects[1]?.sql && ++reads === 2
+      ? { ...result, rows: [{ ...result.rows[0], [key]: null }] }
+      : result;
+    await assert.rejects(verifyGatewayTrustInitialConnection(f.connection), /初始集群目录/u);
+    assert.equal(f.calls.at(-1), "ROLLBACK");
+    assert.equal(f.state.closes, 1);
+  }
 });

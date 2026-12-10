@@ -43,6 +43,23 @@ const clusterSql = `SELECT
       AND datdba = 10 AND pg_catalog.pg_encoding_to_char(encoding) = 'UTF8' AND datlocprovider = 'c'
       AND datallowconn = (datname <> 'template0') AND datistemplate = (datname IN ('template0', 'template1'))
       AND datconnlimit = -1 AND NOT dathasloginevt) = 4 AS "initialDatabasesMatched",
+  (SELECT count(*) FROM pg_catalog.pg_database WHERE datname IN ('${target.database}', 'postgres', 'template0', 'template1')
+    AND datlocprovider = 'c' AND datcollate = 'en_US.utf8' AND datctype = 'en_US.utf8'
+    AND datlocale IS NULL AND daticurules IS NULL) = 4 AS "initialLocaleMatched",
+  (SELECT count(*) FROM pg_catalog.pg_namespace) = 4
+    AND (SELECT count(*) FROM pg_catalog.pg_namespace WHERE nspname IN ('pg_catalog', 'pg_toast', 'information_schema')
+      AND nspowner = 10) = 3
+    AND EXISTS (SELECT 1 FROM pg_catalog.pg_namespace n WHERE n.nspname = 'public'
+      AND pg_catalog.pg_get_userbyid(n.nspowner) = 'pg_database_owner') AS "initialSchemasMatched",
+  EXISTS (SELECT 1 FROM pg_catalog.pg_namespace n WHERE n.nspname = 'public' AND n.nspacl IS NOT NULL
+    AND (SELECT count(*) = 3
+      AND count(*) FILTER (WHERE a.grantor = n.nspowner AND a.grantee = n.nspowner
+        AND a.privilege_type IN ('USAGE', 'CREATE') AND NOT a.is_grantable) = 2
+      AND count(*) FILTER (WHERE a.grantor = n.nspowner AND a.grantee = n.nspowner
+        AND a.privilege_type = 'USAGE' AND NOT a.is_grantable) = 1
+      AND count(*) FILTER (WHERE a.grantor = n.nspowner AND a.grantee = 0
+        AND a.privilege_type = 'USAGE' AND NOT a.is_grantable) = 1
+      FROM pg_catalog.aclexplode(n.nspacl) a)) AS "initialPublicAclMatched",
   NOT EXISTS (SELECT 1 FROM pg_catalog.pg_db_role_setting) AS "noRoleSettings",
   NOT EXISTS (SELECT 1 FROM pg_catalog.pg_stat_activity WHERE backend_type = 'client backend' AND pid <> pg_catalog.pg_backend_pid())
     AS "noOtherClientSessions",
@@ -64,7 +81,8 @@ const hbaSql = `SELECT count(*) = 4
     AND user_name = ARRAY['all']::text[] AND address = '::' AND netmask = '::' AND auth_method = 'reject') = 1
   AS "hbaFileMatched" FROM pg_catalog.pg_hba_file_rules`;
 
-const expectedCluster = Object.freeze({ initialRolesMatched: true, initialDatabasesMatched: true, noRoleSettings: true,
+const expectedCluster = Object.freeze({ initialRolesMatched: true, initialDatabasesMatched: true,
+  initialLocaleMatched: true, initialSchemasMatched: true, initialPublicAclMatched: true, noRoleSettings: true,
   noOtherClientSessions: true, noPreparedTransactions: true, noReplicationSlots: true });
 const expectedEmpty = Object.freeze(Object.fromEntries(emptyKeys.map((key) => [key, false])));
 
@@ -135,6 +153,7 @@ export async function verifyGatewayTrustInitialConnection(connection) {
   return Object.freeze({
     status: "GATEWAY_TRUST_INITIAL_DATABASE_CHECKED", systemIdentifier: evidence.systemIdentifier,
     ownerScramVerified: true, initialClusterCatalogChecked: true, hbaFileChecked: true,
+    initialSchemasChecked: true, initialPublicAclChecked: true, initialLocaleChecked: true,
     checkedEmptyCategories: 23, transactionRolledBack: true, transportClosed: true,
     inspectorAuthenticated: false, baselineCatalogVerified: false, baselineAclVerified: false,
     databaseBackendsReclaimed: false, databaseAdmissionPassed: false, planAdmitted: false,

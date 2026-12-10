@@ -3,7 +3,7 @@ import test from "node:test";
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { listGatewayTrustInitialStatements } from "./gateway-trust-db-initial.mjs";
-import { registerGatewayTrustDbInitial, verifyRegisteredGatewayTrustDbInitial } from "./gateway-trust-db-initial-session.mjs";
+import { registerGatewayTrustDbInitial, verifyRegisteredGatewayTrustDbInitial, refreshGatewayTrustDbInitial } from "./gateway-trust-db-initial-session.mjs";
 import { buildGatewayTrustPsqlArgs } from "./gateway-trust-db-psql.mjs";
 import { emptyKeys } from "./prisma8-fresh-empty-preflight.mjs";
 import { gatewayTrustDbTarget as target, reserveGatewayTrustDbResources, verifyGatewayTrustDbReservation, createStoppedGatewayTrustDbContainer, verifyStoppedGatewayTrustDbContainer, startGatewayTrustDbContainer, verifyRunningGatewayTrustDbContainer } from "./gateway-trust-db-host.mjs";
@@ -372,7 +372,7 @@ function installInitialProbe(s) {
   const calls = [];
   /** @type {import("node:child_process").ChildProcessWithoutNullStreams[]} 本次模拟 psql 子进程。 */
   const children = [];
-  const state = { scram: true, afterOpen: () => {} };
+  const state = { scram: true, systemIdentifier: "7654321098765432101", schemaMatched: true, empty: true, afterOpen: () => {} };
   s.runner.startPiped = (args) => {
     if (args[0] !== "exec") return start(args);
     calls.push(args);
@@ -381,12 +381,13 @@ function installInitialProbe(s) {
     const selects = statements.filter((statement) => statement.command === "SELECT");
     const rows = [
       { database: target.database, role: target.owner, sessionRole: target.owner, version: "190000",
-        systemIdentifier: "7654321098765432101", backendPid: 101, scramAuthenticated: state.scram,
+        systemIdentifier: state.systemIdentifier, backendPid: 101, scramAuthenticated: state.scram,
         loopback: true, readBoundaryMatched: true, serverSettingsMatched: true },
-      { initialRolesMatched: true, initialDatabasesMatched: true, noRoleSettings: true,
+      { initialRolesMatched: true, initialDatabasesMatched: true, initialLocaleMatched: true,
+        initialSchemasMatched: state.schemaMatched, initialPublicAclMatched: true, noRoleSettings: true,
         noOtherClientSessions: true, noPreparedTransactions: true, noReplicationSlots: true },
       { hbaFileMatched: true },
-      Object.fromEntries(emptyKeys.map((key) => [key, false])),
+      Object.fromEntries(emptyKeys.map((key) => [key, key === "relations" && !state.empty])),
     ];
     const frames = [...statements.slice(0, -1), ...selects, ...statements.slice(-1)].map((statement) => ({
       command: statement.command,
@@ -469,4 +470,50 @@ void test("实际集群记录在运行态漂移或关闭后永久失效", async 
     f.state.container.startedAt = createdAt;
     assert.throws(() => verifyRegisteredGatewayTrustDbInitial(s.runner, record), /缺少实际集群记录/u);
   } finally { await running.closeLocalAttachment(); }
+});
+
+void test("原生预览阶段必须重新查询当前空库，同一登记的并行复核被拒绝", async () => {
+  const f = fixture();
+  const s = startup(f);
+  const probe = installInitialProbe(s);
+  const running = await startGatewayTrustDbContainer(s.runner, createStoppedGatewayTrustDbContainer(f.run, reserveGatewayTrustDbResources(f.run)), s.lease);
+  try {
+    const record = await registerGatewayTrustDbInitial(s.runner, running);
+    await assert.rejects(refreshGatewayTrustDbInitial(s.runner, { ...record }), /缺少实际集群记录/u);
+    const pending = refreshGatewayTrustDbInitial(s.runner, record);
+    await assert.rejects(refreshGatewayTrustDbInitial(s.runner, record), /空库复核正在进行/u);
+    const current = await pending;
+    assert.equal(current.status, "GATEWAY_TRUST_INITIAL_DATABASE_RECHECKED");
+    assert.equal(current.systemIdentifier, record.systemIdentifier);
+    assert.equal(current.initialSchemasChecked, true);
+    assert.equal(current.databaseAdmissionPassed, false);
+    assert.equal(current.databaseBackendsReclaimed, false);
+    assert.throws(() => verifyRegisteredGatewayTrustDbInitial(s.runner, current), /缺少实际集群记录/u);
+    assert.equal(probe.calls.length, 2);
+    assert.equal(probe.children[1]?.exitCode, 0);
+    await refreshGatewayTrustDbInitial(s.runner, record);
+    assert.equal(probe.calls.length, 3);
+  } finally { await running.closeLocalAttachment(); }
+});
+
+void test("当前空库、初始 Schema 或实际集群变化永久废止原登记", async () => {
+  for (const change of [
+    (probe) => { probe.state.empty = false; },
+    (probe) => { probe.state.schemaMatched = false; },
+    (probe) => { probe.state.systemIdentifier = "7654321098765432102"; },
+  ]) {
+    const f = fixture();
+    const s = startup(f);
+    const probe = installInitialProbe(s);
+    const running = await startGatewayTrustDbContainer(s.runner, createStoppedGatewayTrustDbContainer(f.run, reserveGatewayTrustDbResources(f.run)), s.lease);
+    try {
+      const record = await registerGatewayTrustDbInitial(s.runner, running);
+      change(probe);
+      await assert.rejects(refreshGatewayTrustDbInitial(s.runner, record), /本次空库连接或核验未完成|实际集群身份漂移/u);
+      assert.equal(probe.children[1]?.exitCode, 0);
+      assert.throws(() => verifyRegisteredGatewayTrustDbInitial(s.runner, record), /缺少实际集群记录/u);
+      await assert.rejects(refreshGatewayTrustDbInitial(s.runner, record), /缺少实际集群记录/u);
+      assert.equal(probe.calls.length, 2);
+    } finally { await running.closeLocalAttachment(); }
+  }
 });
