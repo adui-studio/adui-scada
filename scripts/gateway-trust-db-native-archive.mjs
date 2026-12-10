@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { constants, gunzipSync, zstdDecompressSync } from "node:zlib";
 import { reviewGatewayTrustNativeToolBuildOutput } from "./gateway-trust-db-native-tool.mjs";
 import { createNativeToolFilesystemModel } from "./gateway-trust-db-native-filesystem.mjs";
+import { createNativeToolPayloadModel } from "./gateway-trust-db-native-payload.mjs";
 
 const manifestTypes = ["application/vnd.oci.image.manifest.v1+json", "application/vnd.docker.distribution.manifest.v2+json"];
 const indexTypes = ["application/vnd.oci.image.index.v1+json", "application/vnd.docker.distribution.manifest.list.v2+json"];
@@ -174,7 +175,7 @@ function unpackLayer(bytes, mediaType, budget) {
   return result.buffer;
 }
 
-/** @param {Buffer} archiveRaw 原始归档 @param {Buffer} metadataRaw 原构建证据 @param {Buffer} inspectRaw 本机镜像检查 @param {ReturnType<typeof createNativeToolFilesystemModel>} [model] 可选的同次内层文件系统模型 */
+/** @param {Buffer} archiveRaw 原始归档 @param {Buffer} metadataRaw 原构建证据 @param {Buffer} inspectRaw 本机镜像检查 @param {Pick<ReturnType<typeof createNativeToolFilesystemModel>, "apply">} [model] 可选的同次内层文件系统模型 */
 function reviewArchive(archiveRaw, metadataRaw, inspectRaw, model) {
   const files = readArchive(archiveRaw);
   const used = new Set();
@@ -246,4 +247,20 @@ export function reviewGatewayTrustNativeToolFilesystemArchive(archiveRaw, metada
   const model = createNativeToolFilesystemModel();
   const archive = reviewArchive(archiveRaw, metadataRaw, inspectRaw, model);
   return Object.freeze({ ...archive, ...model.finish(), status: "GATEWAY_TRUST_NATIVE_TOOL_FILESYSTEM_MODEL_REVIEWED" });
+}
+
+/** 同次归档绑定独立基础层、固定新增路径及实际工具文件，不执行归档内容。
+ * @param {Buffer} archiveRaw 原始归档
+ * @param {Buffer} metadataRaw 原构建元数据
+ * @param {Buffer} inspectRaw 镜像检查原文
+ * @param {readonly string[]} baseDiffIds 独立运行基础证据中的有序 DiffID
+ * @param {unknown} expectedInput 独立固定输入报告
+ */
+export function reviewGatewayTrustNativeToolPayloadArchive(archiveRaw, metadataRaw, inspectRaw, baseDiffIds, expectedInput) {
+  requireMatch(Array.isArray(baseDiffIds) && baseDiffIds.length > 0 && baseDiffIds.length < 128, "固定载荷基础层范围");
+  for (const id of baseDiffIds) requireMatch(typeof id === "string" && digestPattern.test(id), "固定载荷基础层摘要");
+  const model = createNativeToolPayloadModel(baseDiffIds.length, expectedInput);
+  const archive = reviewArchive(archiveRaw, metadataRaw, inspectRaw, model);
+  requireMatch(baseDiffIds.every((id, index) => id === archive.layers[index]?.diffId), "固定载荷基础层前缀");
+  return Object.freeze({ ...archive, ...model.finish(), status: "GATEWAY_TRUST_NATIVE_TOOL_FIXED_PAYLOAD_REVIEWED" });
 }

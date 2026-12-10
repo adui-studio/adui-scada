@@ -1229,4 +1229,13 @@ assert.ok(
   "真实原生工具文件系统复验必须独立显式执行",
 );
 
+assert.equal(
+  scripts["db:prisma8:gateway:native-tool:payload"],
+  "node scripts/gateway-trust-db-native-payload-run.mjs",
+);
+assert.ok(
+  !scripts.ready?.includes("db:prisma8:gateway:native-tool:payload"),
+  "真实原生工具载荷复验必须独立显式执行",
+);
+
 console.log(`共享配置检查通过：${expected.size} 个 TSConfig 消费端，根目录统一管理格式化与 Lint`);

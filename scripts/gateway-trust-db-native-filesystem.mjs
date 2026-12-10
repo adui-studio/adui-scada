@@ -132,8 +132,11 @@ function readPax(bytes) {
 
 /** @typedef {{path: string, kind: "file" | "directory" | "symlink" | "hardlink" | "whiteout" | "opaque", mode: number, uid: number, gid: number, size: number, digest: string | null, target: string | null}} LayerEntry 内层归档条目 */
 
-/** 仅审核普通 USTAR 及局部 PAX 路径/链接扩展，不解包、不保留文件内容。 @param {Buffer} bytes 已解压层 */
-function readLayer(bytes) {
+/** 仅审核普通 USTAR 及局部 PAX 路径/链接扩展，不解包；固定载荷审核可在同次解析读取有限字节。
+ * @param {Buffer} bytes 已解压层
+ * @param {(entry: Readonly<LayerEntry>, payload: Buffer) => void} [visit] 内部载荷条目观察器
+ */
+function readLayer(bytes, visit) {
   if (!Buffer.isBuffer(bytes) || bytes.buffer instanceof SharedArrayBuffer || bytes.length < 2 * block || bytes.length > layerLimit || bytes.length % block !== 0) fail("内层 TAR 字节范围");
   /** @type {LayerEntry[]} 按原始顺序保留的条目 */
   const entries = [];
@@ -212,7 +215,9 @@ function readLayer(bytes) {
       target = link;
     } else fail("内层 TAR 未支持的条目类型");
     if ((kind !== "file" && size !== 0) || ((kind !== "symlink" && kind !== "hardlink") && link)) fail("内层 TAR 条目数据与类型不匹配");
-    entries.push({ path, kind, mode, uid, gid, size, digest: kind === "file" ? sha(payload) : null, target });
+    const entry = Object.freeze({ path, kind, mode, uid, gid, size, digest: kind === "file" ? sha(payload) : null, target });
+    visit?.(entry, payload);
+    entries.push(entry);
   }
   return fail("内层 TAR 结束标记");
 }
@@ -291,12 +296,14 @@ export function createNativeToolFilesystemModel() {
     children.get(parentOf(path))?.delete(path);
   }
 
-  /** @param {Buffer} raw 已由归档层摘要核验的解压原文 */
-  function apply(raw) {
+  /** @param {Buffer} raw 已由归档层摘要核验的解压原文
+   * @param {(entry: Readonly<LayerEntry>, payload: Buffer) => void} [visit] 内部载荷条目观察器
+   */
+  function apply(raw, visit) {
     usable();
     failed = true;
     if (++layers > 128 || !Buffer.isBuffer(raw) || (bytes += raw.length) > expandedLimit) fail("内存文件系统层预算");
-    const parsed = readLayer(raw);
+    const parsed = readLayer(raw, visit);
     if ((headers += parsed.headers) > entryLimit || (pathBytes += parsed.pathBytes) > pathBudget) fail("内存文件系统条目预算");
     // 本层声明的非目录不能同时作为任何普通条目或 whiteout 的父路径。
     const declared = new Map(parsed.entries.map((entry) => [entry.path, entry.kind]));
@@ -380,6 +387,12 @@ export function createNativeToolFilesystemModel() {
     return nodes.get(path);
   }
 
+  /** @param {string} path 依赖区内已存在的规范入口，父路径必须是实际目录 */
+  function resolveDependencyPath(path) {
+    if (!sealed || failed || !inDependency(path) || !parents(path, false) || !nodes.has(path)) fail("依赖入口未封存或不存在");
+    return resolveDependency(path);
+  }
+
   function finish() {
     usable();
     failed = true;
@@ -409,5 +422,5 @@ export function createNativeToolFilesystemModel() {
       dependencyLinkCount: dependencyLinks, whiteoutCount: whiteouts, opaqueWhiteoutCount: opaque, privilegedEntryCount: privilegedEntries,
       filesystemInventoryDigest: "sha256:" + inventory.digest("hex"), innerTarModelVerified: true, dependencyLinkTargetsVerified: true });
   }
-  return Object.freeze({ apply, inspect, finish });
+  return Object.freeze({ apply, inspect, finish, resolveDependencyPath });
 }

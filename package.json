@@ -147,6 +147,7 @@
     "db:prisma8:gateway:native-tool:export": "node scripts/gateway-trust-db-native-export.mjs",
     "db:prisma8:gateway:native-tool:base": "node scripts/gateway-trust-db-native-base.mjs",
     "db:prisma8:gateway:native-tool:filesystem": "node scripts/gateway-trust-db-native-filesystem-run.mjs",
+    "db:prisma8:gateway:native-tool:payload": "node scripts/gateway-trust-db-native-payload-run.mjs",
     "db:prisma8:gateway:host:preflight": "node scripts/gateway-trust-db-host.mjs",
     "test:deps:archive": "node --test scripts/dependency-archive.cases.mjs",
     "build:core": "pnpm --filter @adui/scada-core run build:node",

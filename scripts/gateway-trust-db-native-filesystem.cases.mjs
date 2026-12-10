@@ -6,9 +6,10 @@ import { fileURLToPath } from "node:url";
 import { gzipSync, zstdCompressSync } from "node:zlib";
 import test from "node:test";
 import { createNativeToolFilesystemModel } from "./gateway-trust-db-native-filesystem.mjs";
-import { reviewGatewayTrustNativeToolArchive, reviewGatewayTrustNativeToolFilesystemArchive } from "./gateway-trust-db-native-archive.mjs";
+import { reviewGatewayTrustNativeToolArchive, reviewGatewayTrustNativeToolFilesystemArchive, reviewGatewayTrustNativeToolPayloadArchive } from "./gateway-trust-db-native-archive.mjs";
 import { reviewNativeToolBaseMetadata } from "./gateway-trust-db-native-base.mjs";
 import { runGatewayTrustNativeToolFilesystem } from "./gateway-trust-db-native-filesystem-run.mjs";
+import { runGatewayTrustNativeToolPayload } from "./gateway-trust-db-native-payload-run.mjs";
 
 /** @typedef {{type?: string, target?: string, mode?: number, uid?: number, gid?: number, prefix?: string}} EntryOptions 归档测试条目选项 */
 
@@ -279,11 +280,11 @@ void test("自洽的恶意内层摘要仍被文件系统审核拒绝，篡改 Bl
   assert.throws(() => reviewGatewayTrustNativeToolFilesystemArchive(g.archive(), g.metadata, g.inspect), /归档 Blob 摘要或长度/u);
 });
 
-/** @param {ReturnType<typeof ociFixture>} fixture 合成候选归档 */
-function runnerFixture(fixture) {
+/** @param {ReturnType<typeof ociFixture>} fixture 合成候选归档 @param {Buffer} runtimeLayer 独立运行基础层夹具 */
+function runnerFixture(fixture, runtimeLayer = baseLayer) {
   const original = Buffer.from("原构建报告");
   const buildBase = ociFixture([layer(file("build-only"))]).material;
-  const runtimeBase = ociFixture([baseLayer]).material;
+  const runtimeBase = ociFixture([runtimeLayer]).material;
   const materials = { bookworm: buildBase, "bookworm-slim": runtimeBase };
   /** @type {string[][]} 实际命令参数顺序 */
   const calls = [];
@@ -304,7 +305,7 @@ function runnerFixture(fixture) {
       createRunner: () => ({ startPiped: (args) => {
         calls.push(args);
         const raw = args[1] === "save" ? fixture.archive() : fixture.inspect;
-        return spawn(process.execPath, ["-e", "process.stdout.write(Buffer.from(process.argv[1], 'base64'))", raw.toString("base64")], { stdio: ["pipe", "pipe", "pipe"], shell: false, windowsHide: true });
+        return spawn(process.execPath, ["-e", "process.stdout.write(require('node:zlib').gunzipSync(Buffer.from(process.argv[1], 'base64')))", gzipSync(raw).toString("base64")], { stdio: ["pipe", "pipe", "pipe"], shell: false, windowsHide: true });
       } }),
       readBounded: (path, limit) => {
         paths.push(path);
@@ -351,5 +352,223 @@ void test("真实 CLI 不允许缺少确认、替代确认或正确确认下空�
     assert.equal(result.signal, null);
     assert.equal(result.stdout, "");
     assert.equal(result.stderr, "可信采集原生工具文件系统复验失败：" + (args.length === 1 && args[0] === flag ? "原构建报告标准输入" : "需要唯一固定确认参数") + "\n");
+  }
+});
+
+// 真实固定 Git Blob 的原始文本金样，不从当前工作区 Manifest 推断构建输入。
+const fixedServerManifest = Buffer.from(`{
+  "name": "@adui/scada-server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "pnpm --filter @adui/scada-core run build:node && pnpm run db:generate && nest build",
+    "typecheck": "pnpm --filter @adui/scada-core run build:node && pnpm run db:generate && tsc --noEmit -p tsconfig.json",
+    "start": "pnpm --filter @adui/scada-core run build:node && pnpm run db:generate && nest start",
+    "start:dev": "pnpm --filter @adui/scada-core run build:node && pnpm run db:generate && nest start --watch",
+    "start:prod": "node dist/main.js",
+    "test": "vp test run --config vitest.config.ts",
+    "test:watch": "vp test --config vitest.config.ts",
+    "test:e2e": "vp test run --config vitest.config.e2e.ts",
+    "db:generate": "node prisma8-fresh-install.mjs --runtime-emit",
+    "db:prisma8:emit": "pnpm run db:generate"
+  },
+  "dependencies": {
+    "@adui/scada-core": "workspace:*",
+    "@nestjs/common": "catalog:",
+    "@nestjs/config": "catalog:",
+    "@nestjs/core": "catalog:",
+    "@nestjs/platform-express": "catalog:",
+    "@nestjs/swagger": "catalog:",
+    "@nestjs/terminus": "catalog:",
+    "@prisma/orm-postgres": "catalog:",
+    "helmet": "catalog:",
+    "nestjs-pino": "catalog:",
+    "openid-client": "catalog:",
+    "pg": "catalog:",
+    "pino": "catalog:",
+    "pino-http": "catalog:",
+    "reflect-metadata": "catalog:",
+    "rxjs": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@adui/tsconfig": "workspace:*",
+    "@nestjs/cli": "catalog:",
+    "@nestjs/schematics": "catalog:",
+    "@nestjs/testing": "catalog:",
+    "@types/node": "catalog:",
+    "@types/pg": "catalog:",
+    "@types/supertest": "catalog:",
+    "pino-pretty": "catalog:",
+    "prisma": "catalog:",
+    "supertest": "catalog:",
+    "typescript": "catalog:",
+    "vite-plus": "catalog:"
+  }
+}
+`);
+const nativeNode = "合成基础 Node 可执行文件";
+const nativeCli = "合成 Prisma 入口文件";
+const payloadBase = layer(file("usr/local/bin/node", nativeNode, { mode: 0o755 }));
+const payloadBaseIds = [describe(layerType, payloadBase).digest];
+const fixedInput = {
+  sourceCommit: "380b605e2f292128df17b0db56c5062bd3f4bf08",
+  files: [{ path: "apps/server/package.json", blob: "58880a329e51501bbcb4b72d0288da1f4e30d2af", size: fixedServerManifest.length, sha256: createHash("sha256").update(fixedServerManifest).digest("hex") }],
+};
+const payloadPackages = [
+  { name: "prisma", version: "8.0.0-rc.35" },
+  { name: "@prisma/orm-postgres", version: "8.0.0-rc.25" },
+  { name: "pg", version: "8.23.1" },
+];
+/** @param {string} name 固定包名称 @param {string} version 固定包版本 */
+const packageRoot = (name, version) => root + "/.pnpm/" + name.replace("/", "+") + "@" + version + "/node_modules/" + name;
+const prismaRoot = packageRoot("prisma", "8.0.0-rc.35");
+const payloadManifestPath = "workspace/apps/server/package.json";
+const payloadInputPath = "workspace/input-evidence.json";
+const payloadProbePath = "workspace/evidence/tool-payload.json";
+/** @param {string} path 合成规范长路径 @param {Buffer} raw 原始字节 @param {EntryOptions} options 头字段 */
+function longEntry(path, raw, options = {}) {
+  if (Buffer.byteLength(path) <= 100) return entry(path, raw, options);
+  const split = path.lastIndexOf("/");
+  return entry(path.slice(split + 1), raw, { ...options, prefix: path.slice(0, split) });
+}
+
+/** @typedef {{raw: Buffer, options: EntryOptions}} PayloadFixtureEntry 固定载荷夹具条目 */
+/** @param {(entries: Map<string, PayloadFixtureEntry>) => void} [edit] 合成载荷故障变换 @param {Buffer[]} [extraLayers] 附加恶意层 @param {Buffer} [base] 候选实际基础层 */
+function payloadFixture(edit, extraLayers = [], base = payloadBase) {
+  /** @type {Map<string, PayloadFixtureEntry>} 合成实际路径及文件字节 */
+  const entries = new Map();
+  /** @param {string} path 归档路径 @param {Buffer} raw 原始字节 @param {EntryOptions} options 归档属性 */
+  const add = (path, raw, options = {}) => entries.set(path, { raw, options });
+  for (const path of ["workspace", "workspace/apps", "workspace/apps/server", root, server]) add(path, Buffer.alloc(0), { type: "5", mode: 0o755 });
+  add("workspace/evidence", Buffer.alloc(0), { type: "5", mode: 0o755, uid: 10000, gid: 10000 });
+  add(payloadManifestPath, fixedServerManifest, { mode: 0o444 });
+  add(payloadInputPath, json(fixedInput));
+  const manifests = payloadPackages.map(({ name, version }) => {
+    const location = packageRoot(name, version);
+    const raw = json({ name, version, ...(name === "prisma" ? { bin: { prisma: "./build/index.js" } } : {}) });
+    add(location + "/package.json", raw);
+    const target = (name.startsWith("@") ? "../../../../" : "../../../") + location.slice("workspace/".length);
+    add(server + "/" + name, Buffer.alloc(0), { type: "2", target, mode: 0o777 });
+    return { name, version, manifestSha256: createHash("sha256").update(raw).digest("hex") };
+  });
+  add(prismaRoot + "/build/index.js", Buffer.from(nativeCli));
+  add(payloadProbePath, json({ nodeVersion: "24.18.0", nodeSha256: digest(nativeNode).slice(7), packages: manifests, cliSha256: digest(nativeCli).slice(7),
+    versionStdoutSha256: "a".repeat(64), versionStderrSha256: "b".repeat(64), imageContentVerified: false, baselineCatalogVerified: false,
+    baselineAclVerified: false, planAdmitted: false, databaseAdmissionPassed: false, databaseWriteAdmitted: false, productionAdmitted: false }), { uid: 10000, gid: 10000 });
+  edit?.(entries);
+  return ociFixture([base, layer(...Array.from(entries, ([path, { raw, options }]) => longEntry(path, raw, options))), ...extraLayers]);
+}
+
+/** @param {ReturnType<typeof payloadFixture>} candidate 合成 OCI 实际字节 */
+function reviewPayload(candidate) {
+  return reviewGatewayTrustNativeToolPayloadArchive(candidate.archive(), candidate.metadata, candidate.inspect, payloadBaseIds, fixedInput);
+}
+
+void test("固定新增载荷从实际 OCI 核对 Server 原文、三包、Node 与 CLI，不执行版本探针", () => {
+  assert.equal(fixedServerManifest.length, 1848);
+  assert.equal(createHash("sha1").update("blob 1848\0").update(fixedServerManifest).digest("hex"), fixedInput.files[0].blob);
+  const report = reviewPayload(payloadFixture());
+  assert.equal(report.addedPayloadLayerCount, 1);
+  assert.equal(report.addedPayloadPolicyVerified, true);
+  assert.equal(report.fixedInputEvidenceMatched, true);
+  assert.equal(report.fixedToolFilesMatched, true);
+  assert.equal(report.nodeSha256, digest(nativeNode).slice(7));
+  assert.equal(report.cliSha256, digest(nativeCli).slice(7));
+  assert.deepEqual(report.packages.map(({ name, version }) => ({ name, version })), payloadPackages);
+  for (const key of ["versionProbeOutputVerified", "filesystemSemanticsVerified", "dependencyClosureVerified", "imageContentVerified", "imageSecurityVerified", "startupAdmitted", "databaseAdmissionPassed", "databaseWriteAdmitted", "productionAdmitted"]) assert.equal(Object.getOwnPropertyDescriptor(report, key)?.value, false);
+});
+
+void test("新增层越出固定目录、whiteout、敏感名称及基础工作区注入必须拒绝", () => {
+  for (const item of [file("etc/passwd"), file("workspace/apps/server/src/main.ts"), file("workspace/evidence/other.json"), file(root + "/pkg/.env"), file(root + "/pkg/.npmrc"), entry(root + "/.wh.pkg"), entry(root + "/.wh..wh..opq")]) {
+    assert.throws(() => reviewPayload(payloadFixture(undefined, [layer(item)])), /新增层路径或删除标记/u);
+  }
+  assert.throws(() => reviewPayload(payloadFixture(undefined, [], layer(file("usr/local/bin/node", nativeNode, { mode: 0o755 }), dir("workspace")))), /基础镜像已包含候选工作区/u);
+});
+
+void test("新增层提权、额外写权限、错误所有者与固定目录隐式属性必须拒绝", () => {
+  for (const options of [{ mode: 0o4755 }, { mode: 0o666 }, { uid: 10000, gid: 10000 }]) {
+    assert.throws(() => reviewPayload(payloadFixture(undefined, [layer(file(root + "/extra", "内容", options))])), /新增层权限|新增层所有者/u);
+  }
+  assert.throws(() => reviewPayload(payloadFixture((entries) => entries.delete("workspace/apps"))), /固定目录缺少显式属性/u);
+  assert.throws(() => reviewPayload(payloadFixture((entries) => entries.set(payloadProbePath, { raw: Buffer.from("{}"), options: {} }))), /版本探针证据所有者/u);
+});
+
+void test("Server 原始 Git Blob、固定权限及同路径再覆盖不得由自报摘要替代", () => {
+  assert.throws(() => reviewPayload(payloadFixture((entries) => entries.set(payloadManifestPath, { raw: Buffer.concat([fixedServerManifest, Buffer.from(" ")]), options: { mode: 0o444 } }))), /固定 Server 清单原文或权限/u);
+  assert.throws(() => reviewPayload(payloadFixture((entries) => entries.set(payloadManifestPath, { raw: fixedServerManifest, options: { mode: 0o644 } }))), /固定 Server 清单原文或权限/u);
+  assert.throws(() => reviewPayload(payloadFixture(undefined, [layer(entry(payloadManifestPath, fixedServerManifest, { mode: 0o444 }))])), /原始字节范围或重复路径/u);
+});
+
+void test("三包名称版本、虚拟存储位置及实际 Prisma 入口越界均独立拒绝", () => {
+  const path = prismaRoot + "/package.json";
+  for (const value of [{ name: "wrong", version: "8.0.0-rc.35" }, { name: "prisma", version: "8.0.0-rc.34" }]) {
+    assert.throws(() => reviewPayload(payloadFixture((entries) => entries.set(path, { raw: json(value), options: {} }))), /固定依赖名称或版本/u);
+  }
+  for (const bin of ["../outside.js", "/bin/false", "build/../index.js", "build//index.js"]) {
+    assert.throws(() => reviewPayload(payloadFixture((entries) => entries.set(path, { raw: json({ name: "prisma", version: "8.0.0-rc.35", bin }), options: {} }))), /固定 Prisma 入口路径/u);
+  }
+  assert.throws(() => reviewPayload(payloadFixture((entries) => entries.delete(prismaRoot + "/build/index.js"))), /固定 Prisma 入口文件身份/u);
+  assert.throws(() => reviewPayload(payloadFixture((entries) => {
+    entries.set(root + "/fake/package.json", { raw: json(payloadPackages[0]), options: {} });
+    entries.set(server + "/prisma", { raw: Buffer.alloc(0), options: { type: "2", target: "../../../node_modules/fake" } });
+  })), /固定依赖虚拟存储位置/u);
+});
+
+void test("独立输入证据与镜像探针的实际文件摘要或准入标志不一致均拒绝", () => {
+  assert.throws(() => reviewPayload(payloadFixture((entries) => entries.set(payloadInputPath, { raw: json({ ...fixedInput, extra: true }), options: {} }))), /镜像输入证据与独立原件不一致/u);
+  for (const change of [{ nodeSha256: "0".repeat(64) }, { cliSha256: "0".repeat(64) }, { packages: [] }, { imageContentVerified: true }, { versionStdoutSha256: "伪造" }]) {
+    assert.throws(() => reviewPayload(payloadFixture((entries) => {
+      const old = entries.get(payloadProbePath);
+      assert.ok(old);
+      entries.set(payloadProbePath, { ...old, raw: json({ ...JSON.parse(old.raw.toString("utf8")), ...change }) });
+    })), /版本探针与实际镜像文件摘要不一致/u);
+  }
+  assert.throws(() => reviewPayload(payloadFixture((entries) => entries.set(prismaRoot + "/build/index.js", { raw: Buffer.from("篡改入口"), options: {} }))), /版本探针与实际镜像文件摘要不一致/u);
+});
+
+void test("新增载荷不能使用错误或稀疏的独立基础层 DiffID 列表", () => {
+  const candidate = payloadFixture();
+  for (const base of [[], ["sha256:" + "0".repeat(64)], Array.from({ length: 1 }), [...payloadBaseIds, ...payloadBaseIds]]) {
+    assert.throws(() => reviewGatewayTrustNativeToolPayloadArchive(candidate.archive(), candidate.metadata, candidate.inspect, base, fixedInput), /固定载荷基础层|基础镜像已包含候选工作区/u);
+  }
+});
+
+void test("固定载荷真实子进程编排绑定独立基础与回执，成功后回收", async () => {
+  const candidate = payloadFixture();
+  const f = runnerFixture(candidate, payloadBase);
+  const report = await runGatewayTrustNativeToolPayload("固定仓库", f.original, { ...f.ports, readInput: () => fixedInput });
+  assert.equal(report.status, "GATEWAY_TRUST_NATIVE_TOOL_FIXED_PAYLOAD_REVIEWED");
+  assert.equal(report.runtimeBaseLayerPrefixVerified, true);
+  assert.equal(report.fixedToolFilesMatched, true);
+  assert.equal(report.baseEvidenceRechecked, true);
+  assert.equal(Object.getOwnPropertyDescriptor(report, "archiveReclaimed")?.value, true);
+  assert.deepEqual(f.counts(), { reads: 2, receipts: 2 });
+  assert.equal(f.paths.length, 1);
+  assert.equal(existsSync(f.paths[0]), false);
+});
+
+void test("固定输入读取失败先于 Docker，实际恶意新增载荷拒绝仍回收", async () => {
+  const candidate = payloadFixture();
+  const f = runnerFixture(candidate, payloadBase);
+  await assert.rejects(runGatewayTrustNativeToolPayload("固定仓库", f.original, { ...f.ports, readInput: () => { throw new Error("敏感外部异常"); } }), /独立固定构建输入复验/u);
+  assert.deepEqual(f.calls, []);
+  const g = runnerFixture(payloadFixture(undefined, [layer(file("etc/evil"))]), payloadBase);
+  await assert.rejects(runGatewayTrustNativeToolPayload("固定仓库", g.original, { ...g.ports, readInput: () => fixedInput }), /同次原始 OCI 与固定新增载荷审核/u);
+  assert.equal(g.paths.length, 1);
+  assert.equal(existsSync(g.paths[0]), false);
+});
+
+void test("固定载荷真实 CLI 只接受唯一确认参数，空原报告仍拒绝", () => {
+  const script = fileURLToPath(new URL("./gateway-trust-db-native-payload-run.mjs", import.meta.url));
+  const flag = "--confirm-review-gateway-trust-native-tool-payload";
+  for (const args of [[], [flag, flag], ["--confirm-review-gateway-trust-native-tool-filesystem"], [flag]]) {
+    const result = spawnSync(process.execPath, [script, ...args], { input: "", encoding: "utf8", timeout: 10000, windowsHide: true, shell: false });
+    assert.equal(result.error, undefined);
+    assert.equal(result.status, 1);
+    assert.equal(result.signal, null);
+    assert.equal(result.stdout, "");
+    assert.equal(result.stderr, "可信采集原生工具载荷复验失败：" + (args.length === 1 && args[0] === flag ? "原构建报告标准输入" : "需要唯一固定确认参数") + "\n");
   }
 });
