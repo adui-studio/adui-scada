@@ -7629,3 +7629,13 @@ reviewGatewayTrustNativePreviewOutput 仅接收非空且至多 16 MiB 的 Buffer
 本批仅固定预期图，不把推导结果作为真实安装图或完整依赖闭包通过。actualDependencyGraphVerified、dependencyClosureVerified、packageFilesVerified、imageContentVerified、imageSecurityVerified、toolImageApproved、startupAdmitted 和六项数据库/生产准入保持 false；不改固定锁、构建定义、真实载荷审核或原路线。下一批按实际虚拟存储包清单和链接逐边比对预期完整快照，明确平台不符、缺失可选包、同名不同 peer 上下文、workspace 悬空及额外载荷的边界，再进入包文件/SBOM/供应链及双容器和同连接 SCRAM。仍需独立真实操作授权，PR #308 保持 Draft、不合并。
 
 详见 [ADR-0080 第 11.8.29 节](adr/0080-gateway-trust-postgresql-transaction.md)。
+
+## 2026-12-10 · A9-07c3b2 三工具实际依赖图结构比对候选
+
+协作 Linux Node 22.16.0 实际运行新增比较核心 12/12，再按真实远端 Blob 恢复原内层模型并增加封存目录、真实 USTAR 相对符号链接、悬空 workspace 与多余入口回归，14/14；补齐独立锁绑定与同槽位普通目录替代拒绝，最终两组实际 26/26（新增 16、既有固定锁 10；265.362996ms，0 失败、取消、跳过）。真实锁解析器及真实内层 TAR 模型参与新增测试；锁、包清单、归档层为合成夹具，部分纯比较用例使用封存接口替身。四份本地变更 MJS node --check 通过，核心、测试及其导入的锁图/文件系统模块 TypeScript 5.8.3 strict checkJs 局部通过。原构建模块仍为前批精简固定材料校验副本，仅用于旧锁专项。恢复文件时一次 Base64 传输截断导致 Incorrect padding，未生成候选文件；改用原文恢复并重算原 Blob b8cd334d1b8d164e9e5b4c956666c50a0ed59013，增加目录接口后精确匹配远端 Blob，记录 E-267。未恢复完整 OCI、载荷及 Docker 编排源码到本地；这三份接线的变更通过远端原文锚点逐项静态核对，未实际运行新 CLI 全导入、正向 OCI 编排、正式全仓类型/Lint/中文/文档、真实 Docker、实际包和数据库。已获取当前错误复盘并筛查相关条目，未逐段重新通读全文。
+
+本地最终实测/检查字节 Blob：dependencies ebaca580c01f5c5c0b857ecc7818112519a99ded、cases 22c42660c4f75a93430f9213b8ba21de0e94f3e0、filesystem af5c20a0ec4314d1404ec81380cb7efe849081a2、dependencies-run 49ab9c1afb06668f8ceb4f657ca911b1d14cd672（该入口仅语法检查）；远端静态接线 payload 7590f6f37c1e0589c40eadcc01098c744de61e3d、archive fc252860eee62652e50cd7e2ce40adcd505fbdf0、payload-run 2adf41bc8dc7d90c024a51c890893d4da3dc869c。同步 test:gateway:trust:boundary 与共享配置精确断言；ready 原命令不变，实际入口独立确认。集中预计 224 项（208+16），本轮实际仅 26 项。
+
+真实入口成功须同时满足同次三工具图结构、原载荷、独立基础层前缀、原回执及归档回收，最后再次读取并深比较独立固定锁报告；签发 GATEWAY_TRUST_NATIVE_TOOL_ACTUAL_GRAPH_REVIEWED、actualToolGraphMatched、实际图 SHA-256、各类边及未遍历清单数量、expectedLockEvidenceRechecked。所有 actualDependencyGraphVerified、dependencyClosureVerified、packageFilesVerified、imageContentVerified、imageSecurityVerified、toolImageApproved、startupAdmitted 及六项数据库/生产准入继续 false；固定 workspace 悬空链接按原内层模型拒绝，不复制源码、不删除链接、不改锁或构建定义。下一批优先完成真实归档编排离线回归和完整安装名册边界，再推进独立包归档完整性及补丁后文件审核、SBOM/许可、供应链、双容器隔离与同连接 SCRAM；真实操作独立授权不变。PR #308 保持 Draft，不合并。
+
+详见 [ADR-0080 第 11.8.30 节](adr/0080-gateway-trust-postgresql-transaction.md)。

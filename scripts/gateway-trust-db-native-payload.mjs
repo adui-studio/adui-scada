@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { createNativeToolFilesystemModel } from "./gateway-trust-db-native-filesystem.mjs";
+import { createNativeToolDependencyAudit } from "./gateway-trust-db-native-dependencies.mjs";
 
 const root = "workspace/node_modules";
 const server = "workspace/apps/server/node_modules";
@@ -81,14 +82,16 @@ function relativeEntry(value) {
 /** 只对独立运行基础镜像之后的层实施固定载荷策略；仍不签发完整依赖闭包、安全或运行准入。
  * @param {number} baseLayerCount 独立运行基础证据中的层数
  * @param {unknown} expectedInput 独立复验得到的构建输入报告对象
+ * @param {ReturnType<typeof import("./gateway-trust-db-native-lock-graph.mjs").deriveNativeToolLockGraph>} [expectedGraph] 独立固定锁预期图
  */
-export function createNativeToolPayloadModel(baseLayerCount, expectedInput) {
+export function createNativeToolPayloadModel(baseLayerCount, expectedInput, expectedGraph) {
   if (!Number.isSafeInteger(baseLayerCount) || baseLayerCount < 1 || baseLayerCount >= 128 || !record(expectedInput) || expectedInput.sourceCommit !== sourceCommit || !Array.isArray(expectedInput.files)) fail("独立基础层或构建输入证据");
   const rows = expectedInput.files.filter((row) => record(row) && row.path === "apps/server/package.json");
   const pinned = rows[0];
   if (rows.length !== 1 || !record(pinned) || pinned.blob !== serverBlob || pinned.size !== serverSize || typeof pinned.sha256 !== "string" || !shaPattern.test(pinned.sha256)) fail("固定 Server 清单证据");
   const pinnedSha256 = pinned.sha256;
   const model = createNativeToolFilesystemModel();
+  const dependencies = expectedGraph === undefined ? undefined : createNativeToolDependencyAudit(expectedGraph);
   /** @type {Map<string, Buffer>} 有界原始载荷清单和证据字节 */
   const retained = new Map();
   let retainedBytes = 0;
@@ -115,6 +118,7 @@ export function createNativeToolPayloadModel(baseLayerCount, expectedInput) {
       if ((mode & 0o7000) !== 0 || (kind !== "symlink" && (mode & 0o022) !== 0)) fail("新增层权限");
       addedEntries++;
       if (kind === "file" && (mode & 0o111) !== 0) addedExecutables++;
+      dependencies?.observe(entry, bytes);
       if (fixedFiles.includes(path) || selectedManifest(path)) {
         const limit = path === inputPath ? 2 * 1024 * 1024 : path === probePath ? 64 * 1024 : 256 * 1024;
         if (kind !== "file" || bytes.length === 0 || bytes.length > limit || retained.has(path) || (retainedBytes += bytes.length) > 16 * 1024 * 1024 || retained.size >= 64) fail("固定载荷原始字节范围或重复路径");
@@ -174,13 +178,14 @@ export function createNativeToolPayloadModel(baseLayerCount, expectedInput) {
       imageContentVerified: false, baselineCatalogVerified: false, baselineAclVerified: false, planAdmitted: false,
       databaseAdmissionPassed: false, databaseWriteAdmitted: false, productionAdmitted: false,
     })) fail("版本探针与实际镜像文件摘要不一致");
+    const dependencyProof = dependencies?.finish(model);
     retained.clear();
     failed = false;
     sealed = true;
     return Object.freeze({ ...filesystem, addedPayloadLayerCount: layerCount - baseLayerCount, addedPayloadEntryCount: addedEntries,
       addedPayloadExecutableFileCount: addedExecutables, serverManifestSha256: sha(manifest), inputEvidenceSha256: sha(input),
       nodeSha256, cliSha256, packages: Object.freeze(reviewedPackages), addedPayloadPolicyVerified: true, fixedInputEvidenceMatched: true,
-      fixedToolFilesMatched: true, versionProbeOutputVerified: false, dependencyClosureVerified: false, imageContentVerified: false, imageSecurityVerified: false });
+      fixedToolFilesMatched: true, versionProbeOutputVerified: false, dependencyClosureVerified: false, imageContentVerified: false, imageSecurityVerified: false, ...dependencyProof });
   }
   return Object.freeze({ apply, finish });
 }

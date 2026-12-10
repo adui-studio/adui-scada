@@ -422,5 +422,11 @@ export function createNativeToolFilesystemModel() {
       dependencyLinkCount: dependencyLinks, whiteoutCount: whiteouts, opaqueWhiteoutCount: opaque, privilegedEntryCount: privilegedEntries,
       filesystemInventoryDigest: "sha256:" + inventory.digest("hex"), innerTarModelVerified: true, dependencyLinkTargetsVerified: true });
   }
-  return Object.freeze({ apply, inspect, finish, resolveDependencyPath });
+  /** @param {string} path 已封存依赖区内的实际普通目录 */
+  function listDependencyChildren(path) {
+    if (!sealed || failed || !inDependency(path) || nodes.get(path)?.kind !== "directory") fail("依赖目录未封存或不存在");
+    return Object.freeze([...(children.get(path) ?? [])].map((child) => child.slice(path.length + 1)).sort((a, b) => a < b ? -1 : a > b ? 1 : 0));
+  }
+
+  return Object.freeze({ apply, inspect, finish, resolveDependencyPath, listDependencyChildren });
 }

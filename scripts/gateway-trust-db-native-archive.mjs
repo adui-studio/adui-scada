@@ -255,11 +255,12 @@ export function reviewGatewayTrustNativeToolFilesystemArchive(archiveRaw, metada
  * @param {Buffer} inspectRaw 镜像检查原文
  * @param {readonly string[]} baseDiffIds 独立运行基础证据中的有序 DiffID
  * @param {unknown} expectedInput 独立固定输入报告
+ * @param {Parameters<typeof createNativeToolPayloadModel>[2]} [expectedGraph] 独立固定锁预期图
  */
-export function reviewGatewayTrustNativeToolPayloadArchive(archiveRaw, metadataRaw, inspectRaw, baseDiffIds, expectedInput) {
+export function reviewGatewayTrustNativeToolPayloadArchive(archiveRaw, metadataRaw, inspectRaw, baseDiffIds, expectedInput, expectedGraph) {
   requireMatch(Array.isArray(baseDiffIds) && baseDiffIds.length > 0 && baseDiffIds.length < 128, "固定载荷基础层范围");
   for (const id of baseDiffIds) requireMatch(typeof id === "string" && digestPattern.test(id), "固定载荷基础层摘要");
-  const model = createNativeToolPayloadModel(baseDiffIds.length, expectedInput);
+  const model = createNativeToolPayloadModel(baseDiffIds.length, expectedInput, expectedGraph);
   const archive = reviewArchive(archiveRaw, metadataRaw, inspectRaw, model);
   requireMatch(baseDiffIds.every((id, index) => id === archive.layers[index]?.diffId), "固定载荷基础层前缀");
   return Object.freeze({ ...archive, ...model.finish(), status: "GATEWAY_TRUST_NATIVE_TOOL_FIXED_PAYLOAD_REVIEWED" });

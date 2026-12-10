@@ -18,8 +18,9 @@ function fail(reason) {
  * @param {string} root 固定仓库根目录
  * @param {Buffer} originalReport 原构建报告
  * @param {PayloadPorts} ports 内部装配及离线测试依赖
+ * @param {Parameters<typeof reviewGatewayTrustNativeToolPayloadArchive>[5]} [expectedGraph] 独立固定锁预期图
  */
-export async function runGatewayTrustNativeToolPayload(root, originalReport, ports) {
+export async function runGatewayTrustNativeToolPayload(root, originalReport, ports, expectedGraph) {
   let stage = "独立固定构建输入复验";
   /** @type {readonly string[] | undefined} 独立运行基础层 DiffID */
   let baseDiffIds;
@@ -40,13 +41,14 @@ export async function runGatewayTrustNativeToolPayload(root, originalReport, por
         reviewArchive: (archive, metadata, inspect) => {
           stage = "同次原始 OCI 与固定新增载荷审核";
           if (proof || !baseDiffIds) fail("缺少独立基础层或重复审核");
-          proof = reviewGatewayTrustNativeToolPayloadArchive(archive, metadata, inspect, baseDiffIds, input);
+          proof = reviewGatewayTrustNativeToolPayloadArchive(archive, metadata, inspect, baseDiffIds, input, expectedGraph);
           stage = "镜像身份、原始回执与基础证据后置复核及归档回收";
           return proof;
         },
       },
     });
     if (!proof || proof.addedPayloadPolicyVerified !== true || proof.fixedInputEvidenceMatched !== true || proof.fixedToolFilesMatched !== true || proof.addedPayloadLayerCount !== report.candidateAddedLayerCount || report.runtimeBaseLayerPrefixVerified !== true) fail("缺少同次固定载荷证据");
+    if (expectedGraph !== undefined && proof.actualToolGraphMatched !== true) fail("缺少同次实际工具依赖图证据");
     return Object.freeze({ ...proof, ...report, status: "GATEWAY_TRUST_NATIVE_TOOL_FIXED_PAYLOAD_REVIEWED",
       filesystemSemanticsVerified: false, dependencyClosureVerified: false, imageContentVerified: false, imageSecurityVerified: false,
       toolImageApproved: false, startupAdmitted: false, databaseAdmissionPassed: false, databaseWriteAdmitted: false, productionAdmitted: false });
