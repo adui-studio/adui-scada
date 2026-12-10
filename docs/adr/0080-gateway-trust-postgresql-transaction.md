@@ -472,3 +472,11 @@ reviewGatewayTrustNativePreviewOutput 仅接收非空且至多 16 MiB 的 Buffer
 实际协作 Node 22.16.0 首轮新增 8/8；局部 TypeScript 5.8.3 checkJs 报两条解压 info 返回类型诊断（TS2339），修改为 unknown 及实际结构收窄后通过。独立 Node 探针观察到 Zstd 带校验帧截断最后 1、2、4 字节仍可返回完整解压内容且报告全部截断输入已消费，不能只靠该返回值证明完整帧；新增单帧边界门禁及回归，详见 AI_MISTAKES E-261。最终原三组与新归档专项实际 38/38（207.319446ms，零失败、取消、跳过），两份新增 MJS node --check 与局部 checkJs 通过；测试使用合成 OCI 及真实 Node 哈希、gzip/Zstd 压缩/解压，不是实际 Docker 归档。最终新增源码 Git Blob c0dd435bf2c889a7a62e73fb74aafafc98efcff1，测试 07b7c071f0e0fd5431192e37e07276e260b789d0，与本地实测字节一致；既有六份原生工具文件与已核验父提交 Blob 不变。同步根只读边界专项与共享配置精确入口，JSON 及字符串一致性检查通过，集中预计 139 项（129+10）；正式 config:check、Vite+、中文及文档检查未执行。编码前重新读取错误复盘至 E-260。协作无真实 Docker、固定 pnpm/Vite+、真实工具镜像及实机存储证据。
 
 本轮仅产出原始目标/层摘要审核纯函数，`layerDigestsVerified` 不代表 `imageContentVerified`；完整基础镜像前缀、内层文件及 pnpm 链接语义/依赖闭包、实际构建回执目录读取与 docker save 前后身份绑定、完整 SBOM/供应链/许可及漏洞审查、双容器隔离和原生同连接 SCRAM 仍待完成。真实工具内容、安全、启动及六项数据库/生产准入均保持 false。独立操作授权、原路线及 Draft PR #308 不变。
+
+#### 11.8.24 原生工具构建回执四件套独立复验
+
+原 Draft PR #308 新增 `scripts/gateway-trust-db-native-receipt.mjs` 及七项回归；仅从标准输入读取独立保留的原构建报告，固定确认参数 `--confirm-review-gateway-trust-native-tool-receipt`。严格限制随机证据目录名、普通有界单链接文件、四件名册及原报告 SHA-256，重新执行原 Buildx/inspect 回执审核并逐字段比较，再独立核对 20 项固定 Git Blob、两份包管理器归档和当前 Dockerfile/构建检查器字节摘要；读取后再次核对原始四件字节，不搜索任意路径或覆盖证据。Git 读取请求禁止延迟拉取，不自动下载材料；固定对象缺失或当前构建定义变化应拒绝。报告仅证明与独立提供的原回执及固定材料一致，`sourceAuthenticated=false`，不是签名、同机恶意修改防护或实际镜像证据。未调用 Docker、数据库或写入原证据。
+
+协作 Linux Node 22.16.0 五组实际 45/45（264.964054ms，零失败、取消、跳过），三份修改/新增 MJS 语法通过，TypeScript 5.8.3 局部 checkJs 通过（未恢复的 Docker Runner 仅用局部声明替身）；首次检查发现测试报告字面类型推宽，使用实际准备器返回类型修复，见 E-262。七项新增回归使用实际本机临时文件、原构建回执编排和 Node 子进程；Docker 及正向固定材料加载为替身，不代表两份真实 bootstrap 归档或固定构建已实测。三个实测 Git Blob：receipt e7c84c130e723fa4b41d7176088ab9dd6d39ef0a、cases 817d514525614edcf1c4bc3cbe68939777662e9b、build-run bf1814960afff18fbe2dcb54b7f0a264c904360f（后者仅导出两个既有文件读取 helper）。编码前重新分段读取当前错误复盘至 E-261。同步根脚本及共享配置精确命令，JSON 与入口接线静态核对通过；集中预计 146 项（139+7），未实际运行完整 config:check、Vite+、中文及文档检查。下一步接入完整本地镜像 ID 的实际 docker save 和导出前后 inspect 绑定；独立基础层、内层文件系统及 pnpm 链接/完整依赖、供应链和 SBOM、实际双容器隔离与同连接 SCRAM 仍待完成。内容、安全、启动及六项数据库/生产准入保持 false，不合并、不初始化、不改变路线或独立授权。
+
+使用时由维护者另行保留原构建输出 JSON 并通过标准输入交给 `pnpm run db:prisma8:gateway:native-tool:receipt --confirm-review-gateway-trust-native-tool-receipt`。实际入口不进入默认 ready；只有离线回归进入原只读边界专项。无原回执不得自动重构、选择最近目录或直接启动后续动作。

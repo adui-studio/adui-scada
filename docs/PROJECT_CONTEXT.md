@@ -4808,3 +4808,10 @@ reviewGatewayTrustNativePreviewOutput 仅接收非空且至多 16 MiB 的 Buffer
 ## 2026-12-10 · A9-07c3b2 原生工具 OCI 归档身份与逐层摘要审核
 
 在原 Draft PR #308 新增 gateway-trust-db-native-archive.mjs 和十项独立测试。仅内存审核有界 USTAR 外层归档，实际 Blob 字节、唯一原始目标、Buildx/inspect 绑定、按序压缩摘要及解压 DiffID、证明 Blob 存在性与摘要均需核验；不解包、不执行归档、不访问 Docker 或数据库。保守限制 512 MiB 外层/单层解压、1 GiB 累计解压；不支持外层特殊 TAR 扩展及多帧/字典 Zstd，真实格式和容量待实机。协作 Node 22.16.0 原三组与新增十项实际 38/38（207.319446ms，零失败、取消、跳过），两份语法检查、TypeScript 5.8.3 局部 checkJs 通过，最终 Blob c0dd435bf2c889a7a62e73fb74aafafc98efcff1、07b7c071f0e0fd5431192e37e07276e260b789d0 与实测一致；修复 info 返回类型收窄及实际 Zstd 截断探针发现的完整帧边界问题，见 E-261。新增十项接入既有只读边界专项及共享配置精确断言，预计集中 139 项（129+10），未执行全仓质量链。详见 [ADR-0080 第 11.8.23 节](adr/0080-gateway-trust-postgresql-transaction.md)。真实归档导出及回执前后绑定、基础层、内层文件系统/链接与完整依赖、供应链和 SBOM、双容器及同连接认证仍待完成；内容、安全、启动及六项准入均保持 false，不合并、不初始化、不改变路线。
+
+## 2026-12-10 · A9-07c3b2 原生工具构建回执独立复验
+
+原 Draft PR #308 新增 `scripts/gateway-trust-db-native-receipt.mjs` 及七项回归；仅从标准输入读取独立保留的原构建报告，固定确认参数 `--confirm-review-gateway-trust-native-tool-receipt`。严格限制随机证据目录名、普通有界单链接文件、四件名册及原报告 SHA-256，重新执行原 Buildx/inspect 回执审核并逐字段比较，再独立核对 20 项固定 Git Blob、两份包管理器归档和当前 Dockerfile/构建检查器字节摘要；读取后再次核对原始四件字节，不搜索任意路径或覆盖证据。Git 读取请求禁止延迟拉取，不自动下载材料；固定对象缺失或当前构建定义变化应拒绝。报告仅证明与独立提供的原回执及固定材料一致，`sourceAuthenticated=false`，不是签名、同机恶意修改防护或实际镜像证据。未调用 Docker、数据库或写入原证据。
+
+协作 Linux Node 22.16.0 五组实际 45/45（264.964054ms，零失败、取消、跳过），三份修改/新增 MJS 语法通过，TypeScript 5.8.3 局部 checkJs 通过（未恢复的 Docker Runner 仅用局部声明替身）；首次检查发现测试报告字面类型推宽，使用实际准备器返回类型修复，见 E-262。七项新增回归使用实际本机临时文件、原构建回执编排和 Node 子进程；Docker 及正向固定材料加载为替身，不代表两份真实 bootstrap 归档或固定构建已实测。三个实测 Git Blob：receipt e7c84c130e723fa4b41d7176088ab9dd6d39ef0a、cases 817d514525614edcf1c4bc3cbe68939777662e9b、build-run bf1814960afff18fbe2dcb54b7f0a264c904360f（后者仅导出两个既有文件读取 helper）。编码前重新分段读取当前错误复盘至 E-261。同步根脚本及共享配置精确命令，JSON 与入口接线静态核对通过；集中预计 146 项（139+7），未实际运行完整 config:check、Vite+、中文及文档检查。下一步接入完整本地镜像 ID 的实际 docker save 和导出前后 inspect 绑定；独立基础层、内层文件系统及 pnpm 链接/完整依赖、供应链和 SBOM、实际双容器隔离与同连接 SCRAM 仍待完成。内容、安全、启动及六项数据库/生产准入保持 false，不合并、不初始化、不改变路线或独立授权。
+详见 [ADR-0080 第 11.8.24 节](adr/0080-gateway-trust-postgresql-transaction.md)。

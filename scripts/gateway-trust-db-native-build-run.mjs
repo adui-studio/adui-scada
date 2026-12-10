@@ -34,7 +34,7 @@ export function requireNativeToolBuildConfirmation(args, env) {
   }
 }
 
-function fixedDirectory(path) {
+export function fixedDirectory(path) {
   if (!lstatSync(path).isDirectory() || relative(path, realpathSync(path)) !== "") fail("固定目录身份");
   return path;
 }
@@ -45,7 +45,7 @@ function sameFile(left, right) {
 }
 
 /** 仅读取固定、普通、有界文件；不回显外部文件名或正文。 */
-function readBounded(path, limit) {
+export function readBounded(path, limit) {
   const before = lstatSync(path);
   if (!before.isFile() || before.nlink !== 1 || before.size <= 0 || before.size > limit ||
     relative(path, realpathSync(path)) !== "") fail("固定文件身份或长度");
