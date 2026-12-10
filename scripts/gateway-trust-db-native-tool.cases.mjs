@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import test from "node:test";
-import { reviewGatewayTrustNativeToolImage, reviewGatewayTrustNativeToolStopped } from "./gateway-trust-db-native-tool.mjs";
+import { reviewGatewayTrustNativeToolBuildOutput, reviewGatewayTrustNativeToolImage, reviewGatewayTrustNativeToolStopped } from "./gateway-trust-db-native-tool.mjs";
 
 const manifestType = "application/vnd.oci.image.manifest.v1+json";
 const indexType = "application/vnd.oci.image.index.v1+json";
@@ -201,4 +201,90 @@ void test("候选共享网络必须精确绑定数据库且保持权限和非持
   const g = stopped();
   g.tool.Mounts = [{ Type: "tmpfs", Destination: "/tmp", RW: true }];
   assert.equal(g.review().candidateIsolationMatched, true);
+});
+
+/** @param {ReturnType<typeof fixture>} f 原始镜像测试夹具。 */
+function buildMetadata(f, includeConfig = true) {
+  const target = descriptor(f.indexRaw ? indexType : manifestType, f.indexRaw ?? f.manifestRaw);
+  return {
+    "containerimage.digest": target.digest,
+    "containerimage.descriptor": target,
+    ...(includeConfig ? { "containerimage.config.digest": digest(f.configRaw) } : {}),
+  };
+}
+
+/** @param {ReturnType<typeof fixture>} f 原始镜像测试夹具。 @param {Buffer} raw 构建报告字节。 */
+function reviewBuild(f, raw) {
+  return reviewGatewayTrustNativeToolBuildOutput(raw, f.manifestRaw, f.configRaw, encode(f.inspect), f.indexRaw);
+}
+
+void test("构建报告绑定传统存储及目标描述符，合法缺省不冒充配置摘要", () => {
+  for (const mode of ["legacy", "manifest", "index"]) {
+    const f = fixture(mode);
+    for (const includeConfig of mode === "legacy" ? [true] : [true, false]) {
+      const raw = encode(buildMetadata(f, includeConfig));
+      const result = reviewBuild(f, raw);
+      assert.equal(result.status, "GATEWAY_TRUST_NATIVE_TOOL_BUILD_METADATA_REVIEWED");
+      assert.equal(result.buildMetadataBound, true);
+      assert.equal(result.buildMetadataDigest, digest(raw));
+      assert.equal(result.reportedConfigDigest, includeConfig ? digest(f.configRaw) : null);
+      assert.equal(result.imageId, f.inspect.Id);
+      assert.equal(result.targetDigest, digest(f.indexRaw ?? f.manifestRaw));
+      assert.equal(result.imageContentVerified, false);
+      assert.equal(result.imageSecurityVerified, false);
+      assert.equal(result.toolImageApproved, false);
+      assert.equal(result.startupAdmitted, false);
+      assert.equal(result.databaseAdmissionPassed, false);
+      assert.equal(result.databaseWriteAdmitted, false);
+      assert.equal(result.productionAdmitted, false);
+      assert.ok(Object.isFrozen(result));
+    }
+  }
+});
+
+void test("构建目标拒绝摘要、描述符大小及媒体类型漂移", () => {
+  const f = fixture();
+  const original = buildMetadata(f);
+  const wrong = "sha256:" + "0".repeat(64);
+  for (const candidate of [
+    { ...original, "containerimage.digest": wrong },
+    { ...original, "containerimage.descriptor": null },
+    { ...original, "containerimage.descriptor": { ...original["containerimage.descriptor"], digest: wrong } },
+    { ...original, "containerimage.descriptor": { ...original["containerimage.descriptor"], size: 1 } },
+    { ...original, "containerimage.descriptor": { ...original["containerimage.descriptor"], mediaType: "application/vnd.docker.distribution.manifest.v2+json" } },
+    { ...original, "containerimage.descriptor": { ...original["containerimage.descriptor"], urls: [] } },
+  ]) deny(() => reviewBuild(f, encode(candidate)), "构建目标描述符绑定");
+  const g = fixture("index");
+  deny(() => reviewBuild(g, encode(original)), "构建目标描述符绑定");
+});
+
+void test("传统存储不得缺省配置摘要，目标存储也拒绝非法显式值与冲突注解", () => {
+  const legacy = fixture("legacy");
+  deny(() => reviewBuild(legacy, encode(buildMetadata(legacy, false))), "构建配置摘要绑定");
+  const f = fixture("index");
+  const original = buildMetadata(f, false);
+  for (const value of [null, "", "sha256:" + "0".repeat(64)]) {
+    deny(() => reviewBuild(f, encode({ ...original, "containerimage.config.digest": value })), "构建配置摘要绑定");
+  }
+  const target = original["containerimage.descriptor"];
+  const withAnnotation = (annotations) => encode({ ...original, "containerimage.descriptor": { ...target, annotations } });
+  const accepted = reviewBuild(f, withAnnotation({ "containerimage.config.digest": digest(f.configRaw) }));
+  assert.equal(accepted.reportedConfigDigest, null);
+  for (const annotations of [null, [], { "containerimage.config.digest": null }, { "containerimage.config.digest": "合成敏感值" }]) {
+    deny(() => reviewBuild(f, withAnnotation(annotations)), "构建配置摘要注解");
+  }
+});
+
+void test("构建报告拒绝非法原始输入与本地身份或媒体类型漂移", () => {
+  const f = fixture();
+  deny(() => reviewBuild(f, Buffer.alloc(0)), "元数据字节范围");
+  deny(() => reviewBuild(f, Buffer.from([0xff])), "元数据编码");
+  deny(() => reviewBuild(f, Buffer.from("{")), "元数据格式");
+  deny(() => reviewBuild(f, Buffer.from("[]")), "元数据对象");
+  const raw = encode(buildMetadata(f));
+  assert.ok(f.inspect.Descriptor);
+  f.inspect.Descriptor.mediaType = "application/vnd.docker.distribution.manifest.v2+json";
+  deny(() => reviewBuild(f, raw), "构建与本地描述符绑定");
+  f.inspect.Id = "sha256:" + "0".repeat(64);
+  deny(() => reviewBuild(f, raw), "本地镜像身份");
 });

@@ -147,6 +147,47 @@ export function reviewGatewayTrustNativeToolImage(manifestRaw, configRaw, inspec
   return report;
 }
 
+/** 绑定同次构建报告与原始镜像元数据；不证明构建来源、层内容或启动许可。 */
+export function reviewGatewayTrustNativeToolBuildOutput(metadataRaw, manifestRaw, configRaw, inspectRaw, indexRaw) {
+  const metadata = readJson(metadataRaw);
+  const image = reviewGatewayTrustNativeToolImage(manifestRaw, configRaw, inspectRaw, indexRaw);
+  const target = readJson(indexRaw ?? manifestRaw);
+  const descriptor = metadata.value["containerimage.descriptor"];
+  const types = indexRaw === undefined ? manifestTypes : indexTypes;
+  requireMatch(
+    Object.hasOwn(metadata.value, "containerimage.digest") &&
+      metadata.value["containerimage.digest"] === target.digest &&
+      Object.hasOwn(metadata.value, "containerimage.descriptor") &&
+      binds(descriptor, target, types) && descriptor.mediaType === target.value.mediaType,
+    "构建目标描述符绑定",
+  );
+  const hasConfigDigest = Object.hasOwn(metadata.value, "containerimage.config.digest");
+  const reportedConfigDigest = hasConfigDigest ? metadata.value["containerimage.config.digest"] : null;
+  requireMatch(
+    hasConfigDigest ? reportedConfigDigest === image.configDigest : image.imageIdKind === "TARGET_DESCRIPTOR",
+    "构建配置摘要绑定",
+  );
+  if (Object.hasOwn(descriptor, "annotations")) {
+    const annotations = descriptor.annotations;
+    requireMatch(
+      annotations !== null && typeof annotations === "object" && !Array.isArray(annotations) &&
+        (!Object.hasOwn(annotations, "containerimage.config.digest") ||
+          annotations["containerimage.config.digest"] === image.configDigest),
+      "构建配置摘要注解",
+    );
+  }
+  const inspect = readJson(inspectRaw).value;
+  requireMatch(image.imageIdKind === "CONFIG_DIGEST" || inspect.Descriptor?.mediaType === descriptor.mediaType,
+    "构建与本地描述符绑定");
+  return Object.freeze({
+    ...image,
+    status: "GATEWAY_TRUST_NATIVE_TOOL_BUILD_METADATA_REVIEWED",
+    buildMetadataBound: true,
+    buildMetadataDigest: metadata.digest,
+    reportedConfigDigest,
+  });
+}
+
 function exactIds(actual, expected) {
   return Array.isArray(actual) && actual.length === expected.length && new Set(actual).size === expected.length && expected.every((id) => actual.includes(id));
 }

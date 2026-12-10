@@ -133,3 +133,13 @@ void test("独立构建定义固定平台与摘要、离线装配及禁止默认
   assert.doesNotMatch(recipe, /^COPY\s+\.\s|^EXPOSE\s|^VOLUME\s|^RUN\s+npm\s/mu);
   assert.doesNotMatch(recipe, /prisma\s+db\s+update|\.env|prisma8-fresh-install/u);
 });
+
+void test("镜像内检查器只读且非 root 探针可读取，宿主材料仍保持私有", () => {
+  const recipe = readFileSync(new URL("../deploy/docker/Dockerfile.gateway-trust-native-tool", import.meta.url), "utf8");
+  const source = readFileSync(new URL("./gateway-trust-db-native-build.mjs", import.meta.url), "utf8");
+  assert.ok(source.includes('writeFileSync(join(context, "build.mjs"), checker, { flag: "wx", mode: 0o600 });'));
+  assert.ok(recipe.includes("COPY --chmod=0444 build.mjs /materials/build.mjs\n"));
+  const user = recipe.indexOf("USER 10000:10000\n");
+  const probe = recipe.indexOf("RUN --network=none --mount=type=bind,from=dependency-install,source=/materials/build.mjs,target=/tmp/build.mjs,ro");
+  assert.ok(user >= 0 && probe > user);
+});

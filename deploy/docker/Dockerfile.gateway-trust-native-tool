@@ -4,7 +4,7 @@ FROM --platform=linux/amd64 node:24.18.0-bookworm@sha256:5711a0d445a1af54af95890
 WORKDIR /workspace
 COPY workspace/ /workspace/
 COPY bootstrap/ /materials/bootstrap/
-COPY build.mjs /materials/build.mjs
+COPY --chmod=0444 build.mjs /materials/build.mjs
 RUN --network=none node --input-type=module -e 'import { reviewGatewayTrustNativeToolBuildContext } from "/materials/build.mjs"; import { writeFileSync } from "node:fs"; writeFileSync("/materials/input-evidence.json", JSON.stringify(reviewGatewayTrustNativeToolBuildContext("/workspace", "/materials/bootstrap")));'
 # 先核对锁定归档再解包，直接执行固定 glibc 平台二进制，不使用 npm 全局安装或下载回退。
 RUN --network=none mkdir -p /opt/pnpm /opt/pnpm-platform \
