@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { createNativeToolFilesystemModel } from "./gateway-trust-db-native-filesystem.mjs";
 import { createNativeToolDependencyAudit } from "./gateway-trust-db-native-dependencies.mjs";
+import { createNativeToolInstallationRoster } from "./gateway-trust-db-native-installation-roster.mjs";
 
 const root = "workspace/node_modules";
 const server = "workspace/apps/server/node_modules";
@@ -83,8 +84,10 @@ function relativeEntry(value) {
  * @param {number} baseLayerCount 独立运行基础证据中的层数
  * @param {unknown} expectedInput 独立复验得到的构建输入报告对象
  * @param {ReturnType<typeof import("./gateway-trust-db-native-lock-graph.mjs").deriveNativeToolLockGraph>} [expectedGraph] 独立固定锁预期图
+ * @param {Parameters<typeof createNativeToolInstallationRoster>[0]} [expectedInstallationGraph] 独立五导入器候选图
  */
-export function createNativeToolPayloadModel(baseLayerCount, expectedInput, expectedGraph) {
+export function createNativeToolPayloadModel(baseLayerCount, expectedInput, expectedGraph, expectedInstallationGraph) {
+  if (expectedInstallationGraph !== undefined && expectedGraph === undefined) fail("安装名册审核缺少独立三工具图");
   if (!Number.isSafeInteger(baseLayerCount) || baseLayerCount < 1 || baseLayerCount >= 128 || !record(expectedInput) || expectedInput.sourceCommit !== sourceCommit || !Array.isArray(expectedInput.files)) fail("独立基础层或构建输入证据");
   const rows = expectedInput.files.filter((row) => record(row) && row.path === "apps/server/package.json");
   const pinned = rows[0];
@@ -92,6 +95,7 @@ export function createNativeToolPayloadModel(baseLayerCount, expectedInput, expe
   const pinnedSha256 = pinned.sha256;
   const model = createNativeToolFilesystemModel();
   const dependencies = expectedGraph === undefined ? undefined : createNativeToolDependencyAudit(expectedGraph);
+  const roster = expectedInstallationGraph === undefined ? undefined : createNativeToolInstallationRoster(expectedInstallationGraph);
   /** @type {Map<string, Buffer>} 有界原始载荷清单和证据字节 */
   const retained = new Map();
   let retainedBytes = 0;
@@ -119,6 +123,7 @@ export function createNativeToolPayloadModel(baseLayerCount, expectedInput, expe
       addedEntries++;
       if (kind === "file" && (mode & 0o111) !== 0) addedExecutables++;
       dependencies?.observe(entry, bytes);
+      roster?.observe(entry, bytes);
       if (fixedFiles.includes(path) || selectedManifest(path)) {
         const limit = path === inputPath ? 2 * 1024 * 1024 : path === probePath ? 64 * 1024 : 256 * 1024;
         if (kind !== "file" || bytes.length === 0 || bytes.length > limit || retained.has(path) || (retainedBytes += bytes.length) > 16 * 1024 * 1024 || retained.size >= 64) fail("固定载荷原始字节范围或重复路径");
@@ -179,13 +184,21 @@ export function createNativeToolPayloadModel(baseLayerCount, expectedInput, expe
       databaseAdmissionPassed: false, databaseWriteAdmitted: false, productionAdmitted: false,
     })) fail("版本探针与实际镜像文件摘要不一致");
     const dependencyProof = dependencies?.finish(model);
+    const rosterProof = roster?.finish(model);
     retained.clear();
     failed = false;
     sealed = true;
     return Object.freeze({ ...filesystem, addedPayloadLayerCount: layerCount - baseLayerCount, addedPayloadEntryCount: addedEntries,
       addedPayloadExecutableFileCount: addedExecutables, serverManifestSha256: sha(manifest), inputEvidenceSha256: sha(input),
       nodeSha256, cliSha256, packages: Object.freeze(reviewedPackages), addedPayloadPolicyVerified: true, fixedInputEvidenceMatched: true,
-      fixedToolFilesMatched: true, versionProbeOutputVerified: false, dependencyClosureVerified: false, imageContentVerified: false, imageSecurityVerified: false, ...dependencyProof });
+      fixedToolFilesMatched: true, versionProbeOutputVerified: false, dependencyClosureVerified: false, imageContentVerified: false, imageSecurityVerified: false, ...dependencyProof,
+      ...(rosterProof === undefined ? {} : {
+        actualInstallationRosterEnumerated: rosterProof.actualInstallationRosterEnumerated,
+        actualInstallationRosterVerified: rosterProof.actualInstallationRosterVerified,
+        installationRosterSha256: rosterProof.installationRosterSha256,
+        installationRosterEvidence: rosterProof,
+      }),
+    });
   }
   return Object.freeze({ apply, finish });
 }

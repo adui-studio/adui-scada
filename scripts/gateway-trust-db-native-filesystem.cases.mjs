@@ -10,6 +10,7 @@ import { reviewGatewayTrustNativeToolArchive, reviewGatewayTrustNativeToolFilesy
 import { reviewNativeToolBaseMetadata } from "./gateway-trust-db-native-base.mjs";
 import { runGatewayTrustNativeToolFilesystem } from "./gateway-trust-db-native-filesystem-run.mjs";
 import { runGatewayTrustNativeToolPayload } from "./gateway-trust-db-native-payload-run.mjs";
+import { runGatewayTrustNativeToolInstallationRoster } from "./gateway-trust-db-native-installation-roster-run.mjs";
 
 /** @typedef {{type?: string, target?: string, mode?: number, uid?: number, gid?: number, prefix?: string}} EntryOptions 归档测试条目选项 */
 
@@ -570,5 +571,156 @@ void test("固定载荷真实 CLI 只接受唯一确认参数，空原报告仍�
     assert.equal(result.signal, null);
     assert.equal(result.stdout, "");
     assert.equal(result.stderr, "可信采集原生工具载荷复验失败：" + (args.length === 1 && args[0] === flag ? "原构建报告标准输入" : "需要唯一固定确认参数") + "\n");
+  }
+});
+
+/** @typedef {Parameters<typeof runGatewayTrustNativeToolInstallationRoster>[2]} RosterPorts 名册内部取证接口 */
+
+function installationFixture() {
+  const lock = { path: "pnpm-lock.yaml", blob: "1".repeat(40), size: 1024, sha256: "2".repeat(64) };
+  const input = { ...fixedInput, files: [...fixedInput.files, lock] };
+  const extraPackage = { name: "roster-extra", version: "1.0.0" };
+  const nodes = [...payloadPackages, extraPackage].map(({ name, version }, index) => ({
+    name, version, snapshot: name + "@" + version, integrity: "sha512-" + "A".repeat(86) + "==", patchHash: null,
+    markedOptional: index === 3, platforms: {}, peers: [], transitivePeers: [], edges: [], required: index !== 3,
+  }));
+  const roots = nodes.slice(0, 3).map(({ name, snapshot }) => ({ name, snapshot }));
+  const counts = { reachableSnapshots: 3, requiredSnapshots: 3, optionalOnlySnapshots: 0, compatibleEdges: 0, compatiblePeerEdges: 0,
+    compatibleOptionalEdges: 0, platformExcludedSnapshots: 0, platformExcludedEdges: 0, workspaceLinks: 0 };
+  const targetPlatform = { os: "linux", cpu: "x64", libc: "glibc" };
+  /** @type {ReturnType<RosterPorts["readLock"]>} 三工具独立报告 */
+  const toolProof = { sourceCommit: input.sourceCommit, lock, graphSha256: "", expectedLockGraphVerified: true,
+    graph: { targetPlatform, roots, nodes: nodes.slice(0, 3), directDependencies: payloadPackages.map(({ name, version }) => ({ name, group: "dependencies", ref: version })), excludedSnapshots: [], counts } };
+  toolProof.graphSha256 = createHash("sha256").update(JSON.stringify(toolProof.graph)).digest("hex");
+  /** @type {ReturnType<RosterPorts["readInstallationLock"]>} 五导入器独立报告 */
+  const installationProof = {
+    status: "GATEWAY_TRUST_NATIVE_TOOL_EXPECTED_INSTALLATION_CANDIDATE_REVIEWED", sourceCommit: input.sourceCommit, lock,
+    installationGraphSha256: "", expectedInstallationCandidateVerified: true, expectedLockGraphVerified: false,
+    actualInstallationRosterVerified: false,
+    installationGraph: { scope: "FIVE_IMPORTER_CANDIDATE", targetPlatform, importers: [".", "apps/server", "packages/core", "packages/tooling", "packages/tsconfig"],
+      nodes, rootReferences: [
+        ...nodes.slice(0, 3).map(({ name, version, snapshot }) => ({ importer: "apps/server", name, group: "dependencies", ref: version, snapshot, optional: false, platformExcluded: false })),
+        { importer: ".", name: extraPackage.name, group: "optionalDependencies", ref: extraPackage.version, snapshot: extraPackage.name + "@" + extraPackage.version, optional: true, platformExcluded: false },
+      ], workspaceLinks: [], excludedSnapshots: [],
+      counts: { ...counts, reachableSnapshots: 4, optionalOnlySnapshots: 1, directExternalReferences: 4, distinctDirectSnapshots: 4, platformExcludedDirectReferences: 0 },
+    },
+  };
+  installationProof.installationGraphSha256 = createHash("sha256").update(JSON.stringify(installationProof.installationGraph)).digest("hex");
+  /** @param {string} [extraName] 合成附加包目录名 */
+  const candidate = (extraName = extraPackage.name) => payloadFixture(
+    (entries) => entries.set(payloadInputPath, { raw: json(input), options: {} }),
+    [layer(longEntry(packageRoot(extraName, extraPackage.version) + "/package.json", json({ name: extraName, version: extraPackage.version })))],
+  );
+  return { input, toolProof, installationProof, candidate };
+}
+
+/** @param {ReturnType<typeof installationFixture>} fixture 独立输入与预期图 @param {ReturnType<typeof payloadFixture>} candidate 合成实际 OCI */
+function installationRunnerFixture(fixture, candidate) {
+  const runner = runnerFixture(candidate, payloadBase);
+  const reads = { input: 0, tool: 0, installation: 0 };
+  /** @type {RosterPorts} 内部编排替身，原 OCI 与文件系统实现仍真实执行 */
+  const ports = { ...runner.ports, readInput: () => { reads.input++; return structuredClone(fixture.input); },
+    readLock: () => { reads.tool++; return structuredClone(fixture.toolProof); },
+    readInstallationLock: () => { reads.installation++; return structuredClone(fixture.installationProof); } };
+  return { ...runner, ports, reads };
+}
+
+void test("同次三层 OCI 保留原三工具证据并独立枚举未绑定安装槽位", () => {
+  const f = installationFixture();
+  const candidate = f.candidate();
+  const raw = candidate.archive();
+  const old = reviewGatewayTrustNativeToolPayloadArchive(raw, candidate.metadata, candidate.inspect, payloadBaseIds, f.input, f.toolProof.graph);
+  const both = reviewGatewayTrustNativeToolPayloadArchive(raw, candidate.metadata, candidate.inspect, payloadBaseIds, f.input, f.toolProof.graph, f.installationProof.installationGraph);
+  assert.equal(old.actualInstallationRosterEnumerated, undefined);
+  assert.equal(old.actualToolGraphMatched, true);
+  assert.equal(both.actualToolGraphSha256, old.actualToolGraphSha256);
+  assert.equal(both.absentOptionalEdgeCount, old.absentOptionalEdgeCount);
+  assert.equal(both.actualInstallationRosterEnumerated, true);
+  assert.equal(both.installationRosterEvidence?.actualSlotCount, 4);
+  assert.equal(both.installationRosterEvidence?.boundSnapshotCount, 3);
+  assert.equal(both.installationRosterEvidence?.unboundCandidateSlotCount, 1);
+  assert.equal(both.installationRosterEvidence?.absentOptionalReferenceCount, 1);
+  assert.match(both.installationRosterSha256 ?? "", /^[a-f0-9]{64}$/u);
+  assert.equal(both.actualInstallationRosterVerified, false);
+  assert.equal(both.dependencyClosureVerified, false);
+});
+
+void test("新名册不得替代三工具图审核或接受候选范围之外的槽位", () => {
+  const f = installationFixture();
+  const candidate = f.candidate("unknown-slot");
+  const raw = candidate.archive();
+  assert.equal(reviewGatewayTrustNativeToolPayloadArchive(raw, candidate.metadata, candidate.inspect, payloadBaseIds, f.input, f.toolProof.graph).actualToolGraphMatched, true);
+  assert.throws(() => reviewGatewayTrustNativeToolPayloadArchive(raw, candidate.metadata, candidate.inspect, payloadBaseIds, f.input, undefined, f.installationProof.installationGraph), /安装名册审核缺少独立三工具图/u);
+  assert.throws(() => reviewGatewayTrustNativeToolPayloadArchive(raw, candidate.metadata, candidate.inspect, payloadBaseIds, f.input, f.toolProof.graph, f.installationProof.installationGraph), /安装名册审核失败/u);
+});
+
+void test("名册编排成功后独立复核双锁、输入、原回执并回收真实临时归档", async () => {
+  const fixture = installationFixture();
+  const f = installationRunnerFixture(fixture, fixture.candidate());
+  const report = await runGatewayTrustNativeToolInstallationRoster("固定仓库", f.original, f.ports);
+  assert.equal(report.status, "GATEWAY_TRUST_NATIVE_TOOL_INSTALLATION_ROSTER_REVIEWED");
+  assert.equal(report.actualToolGraphMatched, true);
+  assert.equal(report.actualInstallationRosterEnumerated, true);
+  assert.equal(report.expectedLockGraphSha256, fixture.toolProof.graphSha256);
+  assert.equal(report.expectedInstallationGraphSha256, fixture.installationProof.installationGraphSha256);
+  assert.equal(report.expectedInstallationLockEvidenceRechecked, true);
+  assert.equal(report.fixedInputEvidenceRechecked, true);
+  assert.equal(report.expectedLockEvidenceRechecked, true);
+  assert.equal(report.runtimeBaseLayerPrefixVerified, true);
+  assert.equal(Object.getOwnPropertyDescriptor(report, "archiveReclaimed")?.value, true);
+  assert.deepEqual(f.reads, { input: 2, tool: 2, installation: 2 });
+  assert.equal(f.calls.filter((args) => args[1] === "save").length, 1);
+  assert.equal(f.paths.length, 1);
+  assert.equal(existsSync(f.paths[0]), false);
+  for (const key of ["actualInstallationRosterVerified", "actualDependencyGraphVerified", "dependencyClosureVerified", "packageFilesVerified", "auxiliaryContentsVerified", "imageContentVerified", "imageSecurityVerified", "toolImageApproved", "startupAdmitted", "databaseAdmissionPassed", "databaseWriteAdmitted", "productionAdmitted"]) assert.equal(Object.getOwnPropertyDescriptor(report, key)?.value, false);
+});
+
+void test("独立名册锁原件或摘要不一致先于 Docker 导出拒绝", async () => {
+  const fixture = installationFixture();
+  for (const proof of [
+    { ...fixture.installationProof, lock: { ...fixture.installationProof.lock, sha256: "3".repeat(64) } },
+    { ...fixture.installationProof, installationGraphSha256: "4".repeat(64) },
+  ]) {
+    const f = installationRunnerFixture(fixture, fixture.candidate());
+    await assert.rejects(runGatewayTrustNativeToolInstallationRoster("固定仓库", f.original, { ...f.ports, readInstallationLock: () => proof }), /独立固定锁与构建输入复验/u);
+    assert.deepEqual(f.calls, []);
+  }
+});
+
+void test("同次导出后双锁或固定输入任一变化均拒绝且归档已回收", async () => {
+  const fixture = installationFixture();
+  for (const changed of ["tool", "installation", "input"]) {
+    const f = installationRunnerFixture(fixture, fixture.candidate());
+    const ports = { ...f.ports,
+      readLock: () => { const proof = f.ports.readLock("固定仓库"); return changed === "tool" && f.reads.tool === 2 ? { ...proof, graphSha256: "5".repeat(64) } : proof; },
+      readInstallationLock: () => { const proof = f.ports.readInstallationLock("固定仓库"); return changed === "installation" && f.reads.installation === 2 ? { ...proof, installationGraphSha256: "6".repeat(64) } : proof; },
+      readInput: () => { const input = f.ports.readInput("固定仓库"); return changed === "input" && f.reads.input === 2 ? null : input; },
+    };
+    await assert.rejects(runGatewayTrustNativeToolInstallationRoster("固定仓库", f.original, ports), /独立固定锁或构建输入证据变化/u);
+    assert.deepEqual(f.reads, { input: 2, tool: 2, installation: 2 });
+    assert.equal(f.paths.length, 1);
+    assert.equal(existsSync(f.paths[0]), false);
+  }
+});
+
+void test("名册槽位审核失败仍关闭临时归档且不签发后置报告", async () => {
+  const fixture = installationFixture();
+  const f = installationRunnerFixture(fixture, fixture.candidate("unknown-slot"));
+  await assert.rejects(runGatewayTrustNativeToolInstallationRoster("固定仓库", f.original, f.ports), /同次原始 OCI 三工具图及安装名册复验/u);
+  assert.equal(f.paths.length, 1);
+  assert.equal(existsSync(f.paths[0]), false);
+  assert.deepEqual(f.reads, { input: 1, tool: 1, installation: 1 });
+});
+
+void test("安装名册真实 CLI 拒绝缺失或替代确认及空原报告", () => {
+  const script = fileURLToPath(new URL("./gateway-trust-db-native-installation-roster-run.mjs", import.meta.url));
+  const flag = "--confirm-review-gateway-trust-native-tool-installation-roster";
+  for (const args of [[], [flag, flag], ["--confirm-review-gateway-trust-native-tool-payload"], [flag]]) {
+    const result = spawnSync(process.execPath, [script, ...args], { input: "", encoding: "utf8", timeout: 10000, windowsHide: true, shell: false });
+    assert.equal(result.error, undefined);
+    assert.equal(result.status, 1);
+    assert.equal(result.signal, null);
+    assert.equal(result.stdout, "");
+    assert.equal(result.stderr, "可信采集原生工具安装名册复验失败：" + (args.length === 1 && args[0] === flag ? "原构建报告标准输入" : "需要唯一固定确认参数") + "\n");
   }
 });

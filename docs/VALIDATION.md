@@ -7667,3 +7667,13 @@ Linux Node 22.16.0 实际执行 `node --test scripts/gateway-trust-db-native-ins
 本批仅独立核心及回归，尚未接入真实归档编排或新增 CLI，不执行 Docker、不改依赖、锁、Dockerfile 或现有三工具审核。未验证实际根安装选择、未绑定槽的完整边、包声明与 peer 范围、提升许可、辅助内容、包文件与补丁真实性；actualInstallationRosterVerified、actualDependencyGraphVerified、dependencyClosureVerified、packageFilesVerified、auxiliaryContentsVerified 及全部运行、安全、数据库/生产准入保持 false。后续先接入同次封存模型和独立前后锁证据，再做真实 USTAR/OCI 回归、独立包归档及补丁后文件、SBOM/许可、供应链、双容器和同连接 SCRAM；不改变既定授权。PR #308 保持 Draft。
 
 详见 [ADR-0080 第 11.8.33 节](adr/0080-gateway-trust-postgresql-transaction.md)。
+
+## 2026-12-10 · A9-07c3b2 同次 OCI 双证据接线候选
+
+- 原固定载荷、OCI 描述符/层摘要/压缩边界、三工具图和原回执审核均保留。仅增加独立五导入器图参数，同一次新增层观察、同一个封存模型先核对三工具图再枚举安装名册；缺失三工具图时不得单独启用名册。完整名册结果置于 installationRosterEvidence，保留原三工具 absentOptionalEdgeCount 等计数语义。
+- 独立入口 gateway-trust-db-native-installation-roster-run.mjs 仅接受 --confirm-review-gateway-trust-native-tool-installation-roster 和原构建报告标准输入。固定三工具图、五导入器图与构建输入分别绑定唯一固定锁记录及各图摘要；沿用原镜像身份、临时归档回收和原回执/基础层复验，成功后重新读取并精确核对两份锁证据和构建输入。只签发有限枚举与摘要证据，actualInstallationRosterVerified、actualDependencyGraphVerified、dependencyClosureVerified、packageFilesVerified、auxiliaryContentsVerified 及全部运行、安全、数据库/生产准入仍为 false。
+- 新增 7 项 USTAR/OCI 与编排回归候选至原 filesystem.cases.mjs（旧 27 项+新 7 项，集中预计 246 项），原 test:gateway:trust:boundary、共享配置和 ready 命令未改变。测试夹具覆盖三种层编码、未绑定槽位、旧三工具报告兼容、范围外槽位、双图绑定与归档回收、双锁/输入漂移及 CLI 参数拒绝；完整候选回归尚未实际执行。
+- 协作 Node 22.16.0 实际复跑旧名册核心 9/9（112.058433ms），新入口源码 Git Blob 9e5050d3221b93a619214af5de6a3fcb13d1d1e1 与本地一致并通过 node --check。独立本地编排探针 6/6（90.767937ms，实际入口和名册绑定、提取的原三工具绑定函数、载荷/基础/本地锁替身），覆盖成功、错误双图、三类后置漂移、七项前置条件、异常脱敏、确认参数；不是仓库新增 7 项回归或完整 OCI 验收。受限网络未恢复完整工作区和固定工具链，未执行 Vite+、完整类型检查、质量链、真实 Docker 或数据库。编码前已逐段重读错误复盘 2375 行。
+- 未变更依赖、锁、Dockerfile、旧真实操作门禁或 main；PR #308 保持 Draft。下一步优先补齐原生 OCI 集成复验、包归档原件和补丁后文件真实性，后续 SBOM/许可、供应链、双容器隔离和同连接 SCRAM。
+
+详见 [ADR-0080 第 11.8.34 节](adr/0080-gateway-trust-postgresql-transaction.md)。

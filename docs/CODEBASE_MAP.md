@@ -2861,3 +2861,11 @@ Windows 增量验收：`pnpm run build:core && pnpm run test:gateway:fins && nod
 - [名册核心回归](../scripts/gateway-trust-db-native-installation-roster.cases.mjs)：九项原生 Node 合成图与模型接口替身测试，加入 `test:gateway:trust:boundary`；真实归档编排与完整包内容审核待后续。
 
 详见 [ADR-0080 第 11.8.33 节](adr/0080-gateway-trust-postgresql-transaction.md)。
+
+## 2026-12-10 · A9-07c3b2 同次 OCI 双证据接线候选
+
+- [独立安装名册编排](../scripts/gateway-trust-db-native-installation-roster-run.mjs)：独立双锁/输入前置绑定，原 OCI/载荷/回执/基础层和归档回收，双锁及构建输入后置复验。
+- [固定载荷模型](../scripts/gateway-trust-db-native-payload.mjs)、[OCI 归档审核](../scripts/gateway-trust-db-native-archive.mjs)、[固定载荷编排](../scripts/gateway-trust-db-native-payload-run.mjs)：独立候选图可选参数，同一封存模型的双观察器；原三工具入口不变，安装名册证据独立嵌套。
+- [归档集成回归](../scripts/gateway-trust-db-native-filesystem.cases.mjs)：原 27 项加 7 项候选，既有边界专项命令不变，完整候选回归待执行。
+
+详见 [ADR-0080 第 11.8.34 节](adr/0080-gateway-trust-postgresql-transaction.md)。

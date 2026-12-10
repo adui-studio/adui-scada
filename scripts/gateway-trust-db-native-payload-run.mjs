@@ -19,14 +19,16 @@ function fail(reason) {
  * @param {Buffer} originalReport 原构建报告
  * @param {PayloadPorts} ports 内部装配及离线测试依赖
  * @param {Parameters<typeof reviewGatewayTrustNativeToolPayloadArchive>[5]} [expectedGraph] 独立固定锁预期图
+ * @param {Parameters<typeof reviewGatewayTrustNativeToolPayloadArchive>[6]} [expectedInstallationGraph] 独立五导入器候选图
  */
-export async function runGatewayTrustNativeToolPayload(root, originalReport, ports, expectedGraph) {
+export async function runGatewayTrustNativeToolPayload(root, originalReport, ports, expectedGraph, expectedInstallationGraph) {
   let stage = "独立固定构建输入复验";
   /** @type {readonly string[] | undefined} 独立运行基础层 DiffID */
   let baseDiffIds;
   /** @type {ReturnType<typeof reviewGatewayTrustNativeToolPayloadArchive> | undefined} 同次实际归档载荷证据 */
   let proof;
   try {
+    if (expectedInstallationGraph !== undefined && expectedGraph === undefined) fail("安装名册审核缺少独立三工具图");
     const input = ports.readInput(root);
     stage = "原构建及独立基础镜像证据复验";
     const report = await runGatewayTrustNativeToolBase(root, originalReport, {
@@ -41,7 +43,7 @@ export async function runGatewayTrustNativeToolPayload(root, originalReport, por
         reviewArchive: (archive, metadata, inspect) => {
           stage = "同次原始 OCI 与固定新增载荷审核";
           if (proof || !baseDiffIds) fail("缺少独立基础层或重复审核");
-          proof = reviewGatewayTrustNativeToolPayloadArchive(archive, metadata, inspect, baseDiffIds, input, expectedGraph);
+          proof = reviewGatewayTrustNativeToolPayloadArchive(archive, metadata, inspect, baseDiffIds, input, expectedGraph, expectedInstallationGraph);
           stage = "镜像身份、原始回执与基础证据后置复核及归档回收";
           return proof;
         },
@@ -49,6 +51,7 @@ export async function runGatewayTrustNativeToolPayload(root, originalReport, por
     });
     if (!proof || proof.addedPayloadPolicyVerified !== true || proof.fixedInputEvidenceMatched !== true || proof.fixedToolFilesMatched !== true || proof.addedPayloadLayerCount !== report.candidateAddedLayerCount || report.runtimeBaseLayerPrefixVerified !== true) fail("缺少同次固定载荷证据");
     if (expectedGraph !== undefined && proof.actualToolGraphMatched !== true) fail("缺少同次实际工具依赖图证据");
+    if (expectedInstallationGraph !== undefined && proof.actualInstallationRosterEnumerated !== true) fail("缺少同次安装名册证据");
     return Object.freeze({ ...proof, ...report, status: "GATEWAY_TRUST_NATIVE_TOOL_FIXED_PAYLOAD_REVIEWED",
       filesystemSemanticsVerified: false, dependencyClosureVerified: false, imageContentVerified: false, imageSecurityVerified: false,
       toolImageApproved: false, startupAdmitted: false, databaseAdmissionPassed: false, databaseWriteAdmitted: false, productionAdmitted: false });
