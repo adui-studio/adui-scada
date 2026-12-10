@@ -4780,3 +4780,7 @@ reviewGatewayTrustNativePreviewOutput 仅接收非空且至多 16 MiB 的 Buffer
 实际验证：协作 Linux Node v22.16.0，对两个新增完整文件 node --check 通过，node --test 专项 7/7 通过（0 失败、0 跳过；合成 OCI/Docker 字节和资源快照，真实 Node SHA-256/assert，无 Docker 或数据库）；TypeScript 5.8.3 局部 checkJs 首轮夹具回调形参与联合类型属性两处诊断，修正为显式回调形参及 annotations 存在性收窄后局部 checkJs 退出 0（E-259）。源码与测试本地 Git Blob SHA 分别 428e9f93bca3323b8950c21e230b88444d11f704、f54bcbf6b6b8ed205fdddf1fc03228f1b056cd60。package.json 与共享配置检查器同步精确命令，预计集中专项 108 项（原 101 + 新增 7），未执行完整联合专项、正式固定工具链/Vite+/配置/中文/文档检查。编写代码前已按当前分支逐段完整阅读 docs/AI_MISTAKES.md 原文 2316 行（父提交 Blob f571b6c225e924afee3360b4c0d35a2d827e0f9f），并核对适用仓库规范。
 
 本轮未取得或构建真实独立原生工具镜像，未固定新工具镜像摘要、核验镜像层/供应链、创建/启动/停止/删除容器、传入真实凭据或连接数据库，未执行 Prisma、DDL/DML 或授权。继续固定工具镜像材料和内容证明、实际双容器阶段宿主登记及复核、固定命令和安全 STDIN 装配、真实 SCRAM 与原生只读预览及回收，随后按独立授权完成基准初始化、检查角色、完整 ACL 与严格核验。六项 baselineCatalogVerified、baselineAclVerified、databaseAdmissionPassed、planAdmitted、databaseWriteAdmitted、productionAdmitted 保持 false。无依赖或原 PostgreSQL 宿主门禁变更，不改变路线，不另开 PR、不合并。
+
+## 2026-12-10 · A9-07c3b2 固定原生工具构建材料及认证审查
+
+固定工具构建材料与同连接认证审查：已核对当前完整 pnpm 锁（两个 YAML 文档）、固定 Linux 包管理器 integrity、CLI 为 Server devDependency、实际 Provider/pg 依赖及传递依赖。不能使用 --prod 构建替代 CLI 验证，不能假定 psql 的 PGREQUIREAUTH 被原生 pg Driver 支持；固定 rc.25 上游控制 Driver、pg@8.23.1 客户端与会话配置提供了明确的源码证据，仍须以实际 RC 公开 API 验证同一控制连接认证及后端回收。详见 [ADR-0080 第 11.8.18 节](adr/0080-gateway-trust-postgresql-transaction.md)。本轮仅源码/锁证据审查及文档，未重新完整通读错误复盘，未修改代码或执行测试、构建、Docker、数据库；集中预计 108 项不变，所有准入保持 false。
