@@ -7617,3 +7617,15 @@ reviewGatewayTrustNativePreviewOutput 仅接收非空且至多 16 MiB 的 Buffer
 实际入口成功才签发 GATEWAY_TRUST_NATIVE_TOOL_FIXED_PAYLOAD_REVIEWED、addedPayloadPolicyVerified、fixedInputEvidenceMatched、fixedToolFilesMatched 等有限证据。保留原基础前缀、内层模型、原始回执及临时归档回收证据；拒绝路径回收但不宣称后置复核完成。filesystemSemanticsVerified、dependencyClosureVerified、baseImageVerified、buildStageExecutionVerified、imageContentVerified、imageSecurityVerified、toolImageApproved、startupAdmitted 及六项数据库/生产准入保持 false。下一批继续按固定双文档锁核对实际包清单、peer/optional 及依赖链接闭包、实际包身份与文件完整性，再推进 SBOM、许可/供应链、双容器隔离与同连接 SCRAM。真实 workspace 链接仍未核验，不复制业务源码、不删链接、不改锁、构建定义或既定路线；不自动 pull/build/load、启动容器、连接或初始化数据库；PR #308 保持 Draft，不合并。
 
 详见 [ADR-0080 第 11.8.28 节](adr/0080-gateway-trust-postgresql-transaction.md)。
+
+## 2026-12-10 · A9-07c3b2 固定锁预期依赖图候选
+
+固定源提交 380b605e2f292128df17b0db56c5062bd3f4bf08 的锁原文 335065 字节，Blob c84d33e449f228fee0e2818966603a8713d78efb。协作连接器取得该原文并重新创建同内容 Blob，实际 SHA 一致；以生成候选源码的同一纯解析函数在 V8 执行实际原文，240 个兼容可达快照（200 必需边可达、40 仅经可选关系可达）、364 条兼容边（含 43 peer、33 optional）、68 个被平台排除的快照/68 条平台排除边、29 项 Server 直接依赖含 2 条 workspace link，命中固定 @mapbox/node-pre-gyp@2.0.3 补丁上下文。这是三固定工具的预期图，不是全部 Server/根工作区安装名册或实际镜像包数量；未验证可选包是否真实安装、peer 版本范围是否满足、包归档原件、补丁后文件及实际链接。
+
+协作 Linux Node 22.16.0 新增十项专项首次实际 9/10，正向夹具预期少算 optional 返回 Prisma 的循环边，实际兼容边 8 条；修正预期计数及无效重复字符串替换后实际 10/10（215.899735ms，0 失败、取消、跳过），三份新增 MJS node --check 通过，TypeScript 5.8.3 strict checkJs 局部通过。Graph 模块为本地完整实测源码；固定锁 CLI 局部依赖使用原固定材料记录及实际校验函数的精简副本，未恢复完整构建模块；本地真实 Git 缺失对象拒绝及 Node CLI 缺确认拒绝通过，真实完整固定 Git 对象正向 CLI 未执行。完整实际锁的纯函数执行为 V8 而非 Node 全入口；未实际复跑旧 198 项、全仓 Vite+、中文文案、config:check、docs:check、Docker 或数据库。已重新读取当前相关文档与错误复盘相关条目，未逐段重新通读全文。新增测试已接入既有 test:gateway:trust:boundary，并同步共享配置精确断言，package JSON 静态核对通过；ready 原字符串不变，真实固定 Git 复验独立执行。集中预计 208 项（198+10），本轮实际仅 10 项。
+
+本地最终 Git Blob：lock-graph 078afd78f0e42b77d913eae0b734f0aaca1e3355、lock a5727b0c3dc1f19c2443d9272a7d4299cd849a05、lock cases f58c804f51b9309abb38c53a6c2613c597b7a24f，均与创建的远端 Blob 一致。
+
+本批仅固定预期图，不把推导结果作为真实安装图或完整依赖闭包通过。actualDependencyGraphVerified、dependencyClosureVerified、packageFilesVerified、imageContentVerified、imageSecurityVerified、toolImageApproved、startupAdmitted 和六项数据库/生产准入保持 false；不改固定锁、构建定义、真实载荷审核或原路线。下一批按实际虚拟存储包清单和链接逐边比对预期完整快照，明确平台不符、缺失可选包、同名不同 peer 上下文、workspace 悬空及额外载荷的边界，再进入包文件/SBOM/供应链及双容器和同连接 SCRAM。仍需独立真实操作授权，PR #308 保持 Draft、不合并。
+
+详见 [ADR-0080 第 11.8.29 节](adr/0080-gateway-trust-postgresql-transaction.md)。
