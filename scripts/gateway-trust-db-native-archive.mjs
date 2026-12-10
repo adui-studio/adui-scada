@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { constants, gunzipSync, zstdDecompressSync } from "node:zlib";
 import { reviewGatewayTrustNativeToolBuildOutput } from "./gateway-trust-db-native-tool.mjs";
+import { createNativeToolFilesystemModel } from "./gateway-trust-db-native-filesystem.mjs";
 
 const manifestTypes = ["application/vnd.oci.image.manifest.v1+json", "application/vnd.docker.distribution.manifest.v2+json"];
 const indexTypes = ["application/vnd.oci.image.index.v1+json", "application/vnd.docker.distribution.manifest.list.v2+json"];
@@ -173,8 +174,8 @@ function unpackLayer(bytes, mediaType, budget) {
   return result.buffer;
 }
 
-/** 审核传入的归档与构建证据原始字节，不认证其来源或签发内容及运行准入。 */
-export function reviewGatewayTrustNativeToolArchive(archiveRaw, metadataRaw, inspectRaw) {
+/** @param {Buffer} archiveRaw 原始归档 @param {Buffer} metadataRaw 原构建证据 @param {Buffer} inspectRaw 本机镜像检查 @param {ReturnType<typeof createNativeToolFilesystemModel>} [model] 可选的同次内层文件系统模型 */
+function reviewArchive(archiveRaw, metadataRaw, inspectRaw, model) {
   const files = readArchive(archiveRaw);
   const used = new Set();
   const layout = readJson(files.get("oci-layout"));
@@ -215,6 +216,7 @@ export function reviewGatewayTrustNativeToolArchive(archiveRaw, metadataRaw, ins
     const decoded = unpackLayer(compressed, descriptor.mediaType, Math.min(layerLimit, expandedLimit - expandedBytes));
     const diffId = digest(decoded);
     requireMatch(decoded.length > 0 && diffId === config.rootfs.diff_ids[index], "文件系统层 DiffID");
+    model?.apply(decoded);
     expandedBytes += decoded.length;
     layers.push(Object.freeze({ digest: descriptor.digest, size: compressed.length, diffId, expandedBytes: decoded.length }));
   }
@@ -232,4 +234,16 @@ export function reviewGatewayTrustNativeToolArchive(archiveRaw, metadataRaw, ins
     layers: Object.freeze(layers), expandedBytes, attestationCount: attestations.length,
     attestationBlobDigestsVerified: attestations.length > 0, attestationTrustVerified: false,
     baseImageVerified: false, filesystemSemanticsVerified: false, dependencyClosureVerified: false });
+}
+
+/** 审核传入的归档与构建证据原始字节，不认证其来源或签发内容及运行准入。 */
+export function reviewGatewayTrustNativeToolArchive(archiveRaw, metadataRaw, inspectRaw) {
+  return reviewArchive(archiveRaw, metadataRaw, inspectRaw);
+}
+
+/** 仅在同次完整归档摘要审核通过后签发受支持的内层模型与依赖链接证据。 */
+export function reviewGatewayTrustNativeToolFilesystemArchive(archiveRaw, metadataRaw, inspectRaw) {
+  const model = createNativeToolFilesystemModel();
+  const archive = reviewArchive(archiveRaw, metadataRaw, inspectRaw, model);
+  return Object.freeze({ ...archive, ...model.finish(), status: "GATEWAY_TRUST_NATIVE_TOOL_FILESYSTEM_MODEL_REVIEWED" });
 }
