@@ -4,6 +4,16 @@ const versionPattern = /^[0-9]+\.[0-9]+\.[0-9]+(?:[-+][a-zA-Z0-9.+-]+)?$/u;
 /** @type {ReadonlyArray<readonly [string, string, string]>} 固定工具名称、版本与导入器分组 */
 const toolRoots = [["prisma","8.0.0-rc.35","devDependencies"],["@prisma/orm-postgres","8.0.0-rc.25","dependencies"],["pg","8.23.1","dependencies"]];
 
+// 固定构建筛选范围的候选并集；不声称 pnpm 实际装配了全部导入器。
+const installationImporters = [".", "apps/server", "packages/core", "packages/tooling", "packages/tsconfig"];
+const installationWorkspaceLinks = [
+  { importer: ".", name: "@adui/tooling", group: "devDependencies", ref: "link:packages/tooling" },
+  { importer: ".", name: "@adui/tsconfig", group: "devDependencies", ref: "link:packages/tsconfig" },
+  { importer: "apps/server", name: "@adui/scada-core", group: "dependencies", ref: "link:../../packages/core" },
+  { importer: "apps/server", name: "@adui/tsconfig", group: "devDependencies", ref: "link:../../packages/tsconfig" },
+  { importer: "packages/core", name: "@adui/tsconfig", group: "devDependencies", ref: "link:../tsconfig" },
+];
+
 /** @param {string} reason 固定脱敏拒绝原因 @returns {never} 不返回 */
 function fail(reason) {
   throw new Error("可信采集原生工具固定锁审核失败：" + reason);
@@ -202,8 +212,11 @@ function compatible(platforms) {
   return Object.entries({ os: "linux", cpu: "x64", libc: "glibc" }).every(([key, value]) => !platforms[key] || platforms[key].includes(value));
 }
 
-/** 仅处理固定双文档锁的已审查子集；不解释任意 YAML，也不签发镜像准入。 @param {string} source 固定锁原文或测试夹具 */
-export function deriveNativeToolLockGraph(source) {
+/** 共享固定锁解析和遍历，保留原三工具图序列化格式。
+ * @param {string} source 固定锁原文或测试夹具
+ * @param {boolean} installation 是否推导五导入器候选范围
+ */
+function deriveGraph(source, installation) {
   if (typeof source !== "string" || !source.length || source.length > 512 * 1024 || source.includes("\r") || source.includes("\0")) fail("固定锁文本范围");
   const lines = source.split("\n");
   if (lines.length > 20_000 || lines.some((line) => line.length > 8192)) fail("固定锁行预算");
@@ -258,9 +271,35 @@ export function deriveNativeToolLockGraph(source) {
   });
   /** @type {Map<string, {snapshot: string, name: string, version: string, integrity: string, patchHash: string | null, markedOptional: boolean, platforms: Record<string, string[]>, peers: {name: string, optional: boolean, range: string}[], transitivePeers: string[], edges: {name: string, target: string, optional: boolean, peer: boolean, platformExcluded: boolean}[]}>} 已可达的完整快照 */
   const nodes = new Map();
-  const pending = roots.map((root) => root.snapshot);
+  /** @type {{importer: string, name: string, group: string, ref: string, snapshot: string, optional: boolean, platformExcluded: boolean}[]} 独立导入器外部引用 */
+  const installationRoots = [];
+  /** @type {{importer: string, name: string, group: string, ref: string}[]} 固定工作区引用，未批准实际链接 */
+  const workspaceLinks = [];
+  if (installation) {
+    for (const importerName of installationImporters) {
+      const refs = importer(imports.get(importerName));
+      for (const [name, row] of [...refs].sort(([a], [b]) => compare(a, b))) {
+        const expected = installationWorkspaceLinks.find((link) => link.importer === importerName && link.name === name);
+        if (expected || row.ref.startsWith("link:")) {
+          if (!expected || expected.ref !== row.ref || expected.group !== row.group) fail("固定安装范围工作区链接不匹配");
+          workspaceLinks.push({ importer: importerName, name, ...row });
+        } else {
+          const key = lookup(name, row.ref);
+          const optional = row.group === "optionalDependencies";
+          const platformExcluded = !compatible(meta(key).platforms);
+          if (platformExcluded && !optional) fail("必需直接依赖平台不匹配");
+          installationRoots.push({ importer: importerName, name, ...row, snapshot: key, optional, platformExcluded });
+        }
+      }
+    }
+    if (workspaceLinks.length !== installationWorkspaceLinks.length) fail("固定安装范围工作区链接缺失");
+  }
+  const pending = installation
+    ? [...new Set(installationRoots.filter((root) => !root.platformExcluded).map((root) => root.snapshot))]
+    : roots.map((root) => root.snapshot);
+  if (pending.length > 3000) fail("依赖快照预算");
   const queued = new Set(pending);
-  const excluded = new Set();
+  const excluded = new Set(installationRoots.filter((root) => root.platformExcluded).map((root) => root.snapshot));
   let edgeCount = 0;
   for (let index = 0; index < pending.length; index++) {
     const key = pending[index];
@@ -289,7 +328,9 @@ export function deriveNativeToolLockGraph(source) {
     nodes.set(key, { snapshot: key, name: m.name, version: m.version, integrity: m.integrity, patchHash: m.patchHash,
       markedOptional: s.markedOptional, platforms: m.platforms, peers, transitivePeers: s.hints, edges });
   }
-  const required = new Set(roots.map((root) => root.snapshot));
+  const required = new Set(installation
+    ? installationRoots.filter((root) => !root.optional && !root.platformExcluded).map((root) => root.snapshot)
+    : roots.map((root) => root.snapshot));
   const queue = [...required];
   for (let i = 0; i < queue.length; i++) {
     const node = nodes.get(queue[i]);
@@ -304,11 +345,38 @@ export function deriveNativeToolLockGraph(source) {
   const reachable = [...nodes.values()].sort((a, b) => compare(a.snapshot, b.snapshot)).map((node) => ({ ...node, required: required.has(node.snapshot) }));
   const directDependencies = [...direct].sort(([a], [b]) => compare(a, b)).map(([name, row]) => ({ name, ...row }));
   const edges = reachable.flatMap((node) => node.edges);
-  return { targetPlatform: { os: "linux", cpu: "x64", libc: "glibc" }, roots, directDependencies, nodes: reachable,
+  const graph = { targetPlatform: { os: "linux", cpu: "x64", libc: "glibc" }, roots, directDependencies, nodes: reachable,
     excludedSnapshots: [...excluded].sort(compare), counts: {
       reachableSnapshots: reachable.length, requiredSnapshots: required.size, optionalOnlySnapshots: reachable.length - required.size,
       compatibleEdges: edges.filter((edge) => !edge.platformExcluded).length, compatiblePeerEdges: edges.filter((edge) => !edge.platformExcluded && edge.peer).length,
       compatibleOptionalEdges: edges.filter((edge) => !edge.platformExcluded && edge.optional).length, platformExcludedSnapshots: excluded.size,
       platformExcludedEdges: edges.filter((edge) => edge.platformExcluded).length, workspaceLinks: directDependencies.filter((row) => row.ref.startsWith("link:")).length,
     } };
+  return { graph, installationRoots, workspaceLinks };
+}
+
+/** 仅处理固定双文档锁的已审查子集；不解释任意 YAML，也不签发镜像准入。 @param {string} source 固定锁原文或测试夹具 */
+export function deriveNativeToolLockGraph(source) {
+  return deriveGraph(source, false).graph;
+}
+
+/** 推导固定五导入器候选图，不作为实际装配白名单；原三工具审核不得接受此图。 @param {string} source 固定锁原文或测试夹具 */
+export function deriveNativeToolInstallationGraph(source) {
+  const { graph, installationRoots, workspaceLinks } = deriveGraph(source, true);
+  return {
+    scope: "FIVE_IMPORTER_CANDIDATE",
+    targetPlatform: graph.targetPlatform,
+    importers: [...installationImporters],
+    rootReferences: installationRoots,
+    workspaceLinks,
+    nodes: graph.nodes,
+    excludedSnapshots: graph.excludedSnapshots,
+    counts: {
+      ...graph.counts,
+      workspaceLinks: workspaceLinks.length,
+      directExternalReferences: installationRoots.length,
+      distinctDirectSnapshots: new Set(installationRoots.map((root) => root.snapshot)).size,
+      platformExcludedDirectReferences: installationRoots.filter((root) => root.platformExcluded).length,
+    },
+  };
 }

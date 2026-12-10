@@ -579,3 +579,15 @@ GitHub DNS 直连失败、完整工作区及 pnpm/Vite+ 未恢复；未重新逐
 包原件独立取证候选按锁的名称/版本/integrity 管理原始 tgz，先比对 SHA-512 再执行有界纯解析；不安装、不执行归档脚本、不从候选镜像取回原件作为独立证据。每个实际槽位逐项比对规范相对路径、类型、普通文件长度/SHA-256、必要执行模式及受支持链接关系；区分官方原始归档、包管理器生成的已审核辅助文件和补丁后文件。针对固定补丁先核对实际 Git Blob 与锁补丁标识，再另行验证固定 pnpm 的实际补丁语义、完整补丁后文件名册和拒绝部分应用/额外文件，不把补丁 ID 直接等同于包文件摘要。独立原件尚未取得，下载来源、真实装配差异与允许的生成物须按真实证据审查；SBOM、许可证及供应链仍为独立后续门禁。
 
 本轮只完成固定原件范围取证、候选设计及临时离线探针；没有修改生产代码、正式测试、配置、锁、Dockerfile 或 ready，集中预计 224 项不变。已取得当前 AI_MISTAKES 2375 行全文并定位相关历史条目，尚未逐段重新通读，按 AGENTS 不编写仓库代码。Linux Node 22.16.0 可用，直接 GitHub Git 访问 DNS 失败，完整工作区、pnpm/Vite+、真实镜像及原始包归档未取得。未运行正式全仓质量门禁、真实 Docker 或数据库。所有完整名册、依赖闭包、包文件、内容、安全、启动及数据库/生产准入继续 false，原路线及独立操作授权不变；PR #308 保持 Draft。
+
+#### 11.8.32 固定五导入器预期安装候选图
+
+保留原三工具锁图的序列化字段、顺序、快照语义及报告，抽取内部共用遍历；新导出 deriveNativeToolInstallationGraph 固定选择根、Server、Core、Tooling、TSConfig 五导入器，不接受调用方追加范围。逐导入器保留外部直接引用的名称、分组、锁引用、完整快照和可选/平台排除分类，精确比较五项 workspace 引用（导入器、名称、分组和目标），缺少、漂移或额外链接均拒绝。工作区链接只是锁关系证据，不代表允许实际链接越出批准区域。独立引导文档、其他工作区不可达包不纳入候选名册；从兼容直接根递归遍历全部锁定边，同一快照去重，任何必需路径到达均不标为仅可选，必需平台不兼容、缺失/歧义快照、未支持内置包和必需 peer 缺失沿用拒绝，保留完整 peer 上下文及补丁标识和原有预算。
+
+原锁入口保留；新增同一脚本独立确认入口 `node scripts/gateway-trust-db-native-lock.mjs --confirm-review-gateway-trust-native-tool-installation-lock`，唯一参数，不接收路径、标准输入或可选范围，使用既有固定本地 Git Blob、禁止延迟获取、原始长度/Git SHA-1/独立 SHA-256/UTF-8 检查。新报告状态 GATEWAY_TRUST_NATIVE_TOOL_EXPECTED_INSTALLATION_CANDIDATE_REVIEWED，scope 为 FIVE_IMPORTER_CANDIDATE，独立 installationGraph 和 installationGraphSha256，不提供旧 graph/graphSha256，expectedInstallationCandidateVerified=true、expectedLockGraphVerified=false、actualInstallationRosterVerified=false。全部实际依赖闭包、包文件、镜像内容安全、工具审批、启动与六项数据库/生产准入继续 false。不能作为真实安装名册或原三工具实际图复验的报告替代。
+
+对固定锁 Blob c84d33e449f228fee0e2818966603a8713d78efb 的实际远端原文，在 V8 适配中以最终候选源码计算：533 兼容快照（488 必需关系、45 仅可选），926 兼容边（109 peer、71 optional），111 平台排除快照、118 平台排除边，36 外部直接引用/29 不同直接快照、5 工作区链接。原三工具图与父提交原函数 JSON 逐字相同，240 个快照全部包含在新候选图中。这里不是本地固定 Git 原件 CLI 正向实测，也不是镜像安装结果。
+
+Linux Node 22.16.0 原生专项实际 16/16（原 10 + 新 6，315.800544ms，0 失败、取消、跳过）；含五导入器范围与逐入口关系、其他导入器隔离、直接可选平台分类、跨入口必需提升、链接漂移/缺失/额外、缺失导入器/快照、共享缓冲及同长度篡改、缺失本地对象、真实子进程混合/重复/未知确认及隔离无固定对象的唯一正确确认拒绝。三份变更和原构建辅助模块完整恢复，实际 Git Blob 分别为 lock-graph d03fa30cbf19cf77cca9617dac0e533583bcf532、lock a694de032a6a9098ca5644e610460be9f3338343、lock cases a8612b8ee723cc84f21d5da207f6af16e805c61e、原 build 055ff2389af4869c9f83198eb4ac5987a79fd6f4；四份 node --check 通过。TypeScript 5.8.3 strict checkJs 局部通过（首次指定错误的全局类型目录导致缺 Node 类型，改用已安装 ts-node 的 Node 类型目录重跑成功；未改仓库依赖）。编码前重新逐段通读 AI_MISTAKES.md 全部 2375 行。既有测试文件已接入 test:gateway:trust:boundary，ready 与共享配置精确入口保持不变，集中预计 230 项（224+6）。
+
+完整仓库、固定 Node/pnpm/Vite+、正式全仓检查及真实 Docker/Git 正向 CLI 未执行，GitHub 直接 Git 访问 DNS 不可用；无依赖、锁、构建、链接区域或真实操作授权变更。下一批按同次 OCI 两依赖根进行完整实际槽位和入口名册枚举、快照绑定及额外/缺失/未遍历分类，继续独立包归档与补丁后文件、SBOM/许可、供应链、双容器及同连接 SCRAM。禁止将 533 个候选快照直接升级为已安装白名单。保持 Draft PR #308，不合并。

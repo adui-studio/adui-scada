@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { deriveNativeToolLockGraph } from "./gateway-trust-db-native-lock-graph.mjs";
-import { readPinnedNativeToolLock, requireNativeToolLockConfirmation, reviewPinnedNativeToolLock } from "./gateway-trust-db-native-lock.mjs";
+import { deriveNativeToolInstallationGraph, deriveNativeToolLockGraph } from "./gateway-trust-db-native-lock-graph.mjs";
+import { readPinnedNativeToolInstallationLock, readPinnedNativeToolLock, requireNativeToolLockConfirmation, reviewPinnedNativeToolInstallationLock, reviewPinnedNativeToolLock } from "./gateway-trust-db-native-lock.mjs";
 
 const integrity = "sha512-" + "A".repeat(86) + "==";
 const patch = "a".repeat(64);
@@ -169,4 +169,124 @@ void test("只允许唯一确认参数，真实 CLI 缺少确认时不签发报�
   assert.equal(result.status, 1);
   assert.equal(result.stdout, "");
   assert.match(result.stderr, /固定锁复验未完成/u);
+});
+
+const installationFixture = fixture.replace("importers:\n  apps/server:", `importers:
+  .:
+    devDependencies:
+      '@adui/tooling':
+        specifier: workspace:*
+        version: link:packages/tooling
+      '@adui/tsconfig':
+        specifier: workspace:*
+        version: link:packages/tsconfig
+      root-only:
+        specifier: 1.0.0
+        version: 1.0.0
+    optionalDependencies:
+      foreign:
+        specifier: 1.0.0
+        version: 1.0.0
+      optional-root:
+        specifier: 1.0.0
+        version: 1.0.0
+  apps/server:`).replace("packages:\n  prisma@8.0.0-rc.35:", `  packages/core:
+    devDependencies:
+      '@adui/tsconfig':
+        specifier: workspace:*
+        version: link:../tsconfig
+      optional:
+        specifier: 1.0.0
+        version: 1.0.0
+  packages/tooling:
+    devDependencies:
+      root-only:
+        specifier: 1.0.0
+        version: 1.0.0
+  packages/tsconfig:
+    dependencies:
+      pg:
+        specifier: 8.23.1
+        version: 8.23.1
+  apps/other:
+    dependencies:
+      unrelated:
+        specifier: 1.0.0
+        version: 1.0.0
+packages:
+  root-only@1.0.0:
+    resolution: {integrity: ${integrity}}
+  optional-root@1.0.0:
+    resolution: {integrity: ${integrity}}
+  unrelated@1.0.0:
+    resolution: {integrity: ${integrity}}
+  prisma@8.0.0-rc.35:`) + "  root-only@1.0.0: {}\n  optional-root@1.0.0: {}\n  unrelated@1.0.0: {}\n";
+
+void test("安装候选图固定五导入器并保留逐入口引用与独立工作区链接", () => {
+  const graph = deriveNativeToolInstallationGraph(installationFixture);
+  assert.equal(graph.scope, "FIVE_IMPORTER_CANDIDATE");
+  assert.deepEqual(graph.importers, [".", "apps/server", "packages/core", "packages/tooling", "packages/tsconfig"]);
+  assert.deepEqual(graph.counts, { reachableSnapshots: 9, requiredSnapshots: 8, optionalOnlySnapshots: 1,
+    compatibleEdges: 8, compatiblePeerEdges: 2, compatibleOptionalEdges: 1, platformExcludedSnapshots: 1,
+    platformExcludedEdges: 1, workspaceLinks: 5, directExternalReferences: 9, distinctDirectSnapshots: 7,
+    platformExcludedDirectReferences: 1 });
+  assert.equal(graph.rootReferences.filter((row) => row.snapshot === "root-only@1.0.0").length, 2);
+  assert.equal(graph.workspaceLinks.find((row) => row.importer === "packages/core")?.ref, "link:../tsconfig");
+  assert.equal(graph.nodes.some((node) => ["boot-only", "unrelated"].includes(node.name)), false);
+  assert.equal(Object.hasOwn(graph, "roots"), false);
+  assert.deepEqual(deriveNativeToolInstallationGraph(installationFixture), graph);
+  assert.deepEqual(deriveNativeToolLockGraph(installationFixture), deriveNativeToolLockGraph(fixture));
+});
+
+void test("直接可选平台排除及跨导入器必需到达分别分类", () => {
+  const graph = deriveNativeToolInstallationGraph(installationFixture);
+  assert.equal(graph.rootReferences.find((row) => row.name === "foreign")?.platformExcluded, true);
+  assert.equal(graph.rootReferences.find((row) => row.name === "foreign")?.optional, true);
+  assert.equal(graph.nodes.find((node) => node.name === "optional")?.required, true);
+  assert.equal(graph.nodes.find((node) => node.name === "optional-root")?.required, false);
+  assert.deepEqual(graph.excludedSnapshots, ["foreign@1.0.0"]);
+  assert.throws(() => deriveNativeToolInstallationGraph(installationFixture.replace("    optionalDependencies:\n      foreign:\n        specifier:", "    dependencies:\n      foreign:\n        specifier:")), /必需直接依赖平台不匹配/u);
+});
+
+void test("安装候选工作区链接目标、缺失与额外链接均拒绝", () => {
+  assert.throws(() => deriveNativeToolInstallationGraph(installationFixture.replace("version: link:../tsconfig", "version: link:../other")), /固定安装范围工作区链接不匹配/u);
+  assert.throws(() => deriveNativeToolInstallationGraph(installationFixture.replace("      '@adui/tsconfig':\n        specifier: workspace:*\n        version: link:../tsconfig\n", "")), /固定安装范围工作区链接缺失/u);
+  assert.throws(() => deriveNativeToolInstallationGraph(installationFixture.replace("      root-only:\n        specifier: 1.0.0\n        version: 1.0.0", "      root-only:\n        specifier: workspace:*\n        version: link:packages/other")), /固定安装范围工作区链接不匹配/u);
+});
+
+void test("安装候选拒绝缺失固定导入器和额外范围内的缺失快照", () => {
+  assert.throws(() => deriveNativeToolInstallationGraph(installationFixture.replace("  packages/tooling:", "  packages/tooling-missing:")), /导入器/u);
+  const drift = installationFixture.replace("      root-only:\n        specifier: 1.0.0\n        version: 1.0.0", "      root-only:\n        specifier: 1.0.0\n        version: 9.0.0");
+  assert.throws(() => deriveNativeToolInstallationGraph(drift), /快照引用缺失/u);
+  assert.deepEqual(deriveNativeToolLockGraph(drift), deriveNativeToolLockGraph(fixture));
+});
+
+void test("固定安装锁入口拒绝共享原件、篡改及缺失对象", (t) => {
+  assert.throws(() => reviewPinnedNativeToolInstallationLock(installationFixture), /固定锁原始字节/u);
+  assert.throws(() => reviewPinnedNativeToolInstallationLock(Buffer.from(new SharedArrayBuffer(335065))), /固定锁原始字节/u);
+  assert.throws(() => reviewPinnedNativeToolInstallationLock(Buffer.alloc(335065)), /Git 对象不匹配/u);
+  const root = mkdtempSync(join(tmpdir(), "adui-installation-lock-test-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  assert.throws(() => readPinnedNativeToolInstallationLock(root), /固定 Git 锁不可读取/u);
+});
+
+void test("安装候选 CLI 不接受混合确认参数或无原件的独立确认", (t) => {
+  const root = mkdtempSync(join(tmpdir(), "adui-installation-cli-test-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const scripts = join(root, "scripts");
+  mkdirSync(scripts);
+  for (const name of ["gateway-trust-db-native-lock.mjs", "gateway-trust-db-native-lock-graph.mjs", "gateway-trust-db-native-build.mjs"]) {
+    copyFileSync(new URL("./" + name, import.meta.url), join(scripts, name));
+  }
+  const cli = join(scripts, "gateway-trust-db-native-lock.mjs");
+  const installation = "--confirm-review-gateway-trust-native-tool-installation-lock";
+  const legacy = "--confirm-review-gateway-trust-native-tool-lock";
+  for (const args of [[installation, legacy], [installation, installation], ["--unknown-installation"], [installation]]) {
+    const result = spawnSync(process.execPath, [cli, ...args], { cwd: root, encoding: "utf8", shell: false, timeout: 5000 });
+    assert.equal(result.status, 1);
+    assert.equal(result.signal, null);
+    assert.equal(result.stdout, "");
+    assert.match(result.stderr, /固定锁复验未完成/u);
+  }
+  assert.throws(() => readPinnedNativeToolInstallationLock(root), /固定 Git 锁不可读取/u);
 });
