@@ -4825,3 +4825,13 @@ reviewGatewayTrustNativePreviewOutput 仅接收非空且至多 16 MiB 的 Buffer
 此次仅完成本机镜像原始归档导出和前后身份绑定代码候选。全量 inspect 对比采取保守策略，标签或其他目录字段变化也拒绝；不自动重新打标签或放宽字段。进程关闭未确认仍失败；临时文件逻辑删除不承诺物理安全擦除或抵御同机管理员。传统存储若不能取得 Buildx 原始目标仍拒绝。基础镜像前缀、内层文件系统及 pnpm 链接、完整依赖闭包、SBOM/许可/漏洞、双容器隔离及同连接 SCRAM 仍待完成。所有内容、安全、启动及数据库/生产准入保持 false；不初始化、不执行真实数据库写入、不合并、不改变 ADR-0080 原路线及独立操作授权。
 
 详见 [ADR-0080 第 11.8.25 节](adr/0080-gateway-trust-postgresql-transaction.md)。
+
+## 2026-12-10 · A9-07c3b2 独立基础镜像层前缀核验候选
+
+新增 `scripts/gateway-trust-db-native-base.mjs` 及独立入口 `db:prisma8:gateway:native-tool:base`，唯一确认参数 `--confirm-review-gateway-trust-native-tool-base`，标准输入仍为独立保留的原构建报告。固定两组原始证据分别为 `.artifacts/gateway-trust-native-tool/base-evidence/bookworm/` 和 `.artifacts/gateway-trust-native-tool/base-evidence/bookworm-slim/`，每组严格只允许 `index.json`、`manifest.json`、`config.json` 三个普通单链接文件，每份最多 2 MiB，复用原固定目录/文件身份读取器；已有目录被 Git 及 Docker 构建上下文忽略。先于 Docker 读取并审核两组证据，原构建报告和候选归档沿 11.8.24/25 同次复核，按完整 ID 导出，不使用标签或平台筛选；只在同次真实归档的 buildMetadataBound、layerDigestsVerified 均成立、层数一致且存在新增层时，对运行基础镜像的完整有序 DiffID 与候选归档前缀逐一比较。压缩层描述符摘要及大小是否完全相同另行报告，不将正常重压缩等同于 DiffID 漂移。基础前缀失败仍让原只读导出完成回执后置复核及临时归档回收，随后拒绝；原导出失败不冒称回收完成。成功返回前再次读取并比较两组六份原始字节；任何漂移、额外文件、身份或摘要异常均拒绝。
+
+协作 Linux Node 22.16.0 首轮新增 12/12；强化正确确认参数下真实 CLI 空回执的固定诊断后，实际复跑新增基础层 12 项与既有导出 13 项，共 25/25（1014.674464ms，0 失败、取消、跳过），两份新增 MJS node --check 通过。真实 Node 子进程、临时文件、硬链接拒绝、既有 readBounded/fixedDirectory、原镜像导出编排及原回执读取入口实际执行；正向基础元数据为独立合成 JSON，候选 OCI 审核端口、Docker 与正向回执为替身，真实材料和归档尚未取证。局部 TypeScript 5.8.3 checkJs 通过（四份依赖声明替身），原中文检查器实际扫描新两文件加六个空配置占位，8 个受检文件通过，不能代替全仓 messages:check。实测新增源码 Blob 375649292e1e6b228d90c2da55450082c48a0432、测试 Blob 93af1824ca22533a43657028c0111e965849135c；既有导出源码 35f88675e7ab6f499db71365bc48bc37d0a1604f、导出测试 3990f26760be3df0cc20c07c870f36c0cfbbcacb、回执 2bf0eccb4cc9c0d61918f20f2220914b0b36654d、构建读取器 bf1814960afff18fbe2dcb54b7f0a264c904360f、Dockerfile 5ec7335892d146701eac357049b4fea3dd523dc3 与当前父提交一致。未恢复的模块仅用于无副作用拒绝替身，不纳入 Git。同步根 package 与共享配置精确断言，ready 原命令不变，真实入口不接入默认质量链；集中预计 171 项（159+12），本轮实际仅 25 项，正式 config:check、Vite+、全仓中文及 docs:check 待集中验收。重新取得当前 AI_MISTAKES 全文并筛查 E-169/E-171/E-235/E-236/E-258/E-261/E-263 等相关条目，未逐段通读全文；本轮无新增已确认代码事故，不虚构 E 编号。
+
+实际成功时才报告 GATEWAY_TRUST_NATIVE_TOOL_BASE_PREFIX_REVIEWED、buildBaseMetadataVerified、runtimeBaseMetadataVerified、runtimeBaseLayerPrefixVerified、baseEvidenceRechecked；此为固定元数据与候选实际解压层的前缀证据，不表示独立基础层全部 Blob 已取得、构建阶段执行已认证、签名/SBOM、内层文件系统语义或完整供应链安全。baseImageVerified、buildStageExecutionVerified、imageContentVerified、imageSecurityVerified、toolImageApproved、startupAdmitted 及六项数据库/生产准入仍为 false。不自动 pull、build、load、启动容器或连接/初始化数据库，不更改既有构建定义、锁文件、导出入口或原路线。下一批继续内层文件系统、whiteout/链接及 pnpm 依赖语义审核，后续完整依赖/SBOM、双容器和同连接 SCRAM；真实操作独立授权，PR #308 保持 Draft，不合并。
+
+详见 [ADR-0080 第 11.8.26 节](adr/0080-gateway-trust-postgresql-transaction.md)。

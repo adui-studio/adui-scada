@@ -262,3 +262,5 @@ A9-17 及开放 PR 中的 A9-18～A9-20 等扩展标记亦不得被重新分配�
 
 - PR #308 续作：固定构建回执四件套独立复验及七项回归（局部 Node 五组 45/45，集中预计 146 项），见 [ADR-0080 第 11.8.24 节](adr/0080-gateway-trust-postgresql-transaction.md)。继续完整本机镜像导出前后身份绑定、基础层及载荷/依赖、供应链与双容器认证，保持实际操作独立授权，所有准入未变。
 - PR #308 续作：原始镜像导出及前后完整身份绑定候选，独立 CLI 回归补齐，局部 Node 13/13，集中预计 159 项，见 [ADR-0080 第 11.8.25 节](adr/0080-gateway-trust-postgresql-transaction.md)。下一步独立基础镜像层前缀审核，随后内层载荷、依赖闭包及供应链、双容器与同连接认证；真实 Docker 及数据库准入保持关闭。
+
+- PR #308 续作：独立 bookworm/bookworm-slim 原始索引、AMD64 manifest、config 与候选实际有序 DiffID 前缀复验候选，新增 12 项，协作两组 25/25，集中预计 171 项。见 [ADR-0080 第 11.8.26 节](adr/0080-gateway-trust-postgresql-transaction.md)。官方六份真实元数据及实际导出待集中验收；继续内层载荷与链接/依赖语义，不改变路线及独立授权。
