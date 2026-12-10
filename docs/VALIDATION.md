@@ -7639,3 +7639,11 @@ reviewGatewayTrustNativePreviewOutput 仅接收非空且至多 16 MiB 的 Buffer
 真实入口成功须同时满足同次三工具图结构、原载荷、独立基础层前缀、原回执及归档回收，最后再次读取并深比较独立固定锁报告；签发 GATEWAY_TRUST_NATIVE_TOOL_ACTUAL_GRAPH_REVIEWED、actualToolGraphMatched、实际图 SHA-256、各类边及未遍历清单数量、expectedLockEvidenceRechecked。所有 actualDependencyGraphVerified、dependencyClosureVerified、packageFilesVerified、imageContentVerified、imageSecurityVerified、toolImageApproved、startupAdmitted 及六项数据库/生产准入继续 false；固定 workspace 悬空链接按原内层模型拒绝，不复制源码、不删除链接、不改锁或构建定义。下一批优先完成真实归档编排离线回归和完整安装名册边界，再推进独立包归档完整性及补丁后文件审核、SBOM/许可、供应链、双容器隔离与同连接 SCRAM；真实操作独立授权不变。PR #308 保持 Draft，不合并。
 
 详见 [ADR-0080 第 11.8.30 节](adr/0080-gateway-trust-postgresql-transaction.md)。
+
+
+### PR #308 实际依赖图原生 Node 离线集成补充验证
+
+- 固定源码提交 `1755d620a12cb2f5de61ced5623cc66adfc7d9f2`：Linux Node 22.16.0，恢复 15 份原始生产 MJS，逐一重算 Git Blob 与远端一致，node --check 15/15。Server Manifest 金样 1848 字节，Blob 58880a329e51501bbcb4b72d0288da1f4e30d2af，SHA-256 918e812b2d3b57aa4b771a4ede9ca678a5b4653ebe7735b18af1f501cda65d23。
+- 实际 dependencies-run 子进程负向 4/4：缺确认、重复确认、其他入口确认、正确确认但空标准输入；退出 1、空标准输出和脱敏错误均符合预期。不进入 Docker runner 动态导入。
+- 临时 node --test 探针采用实际恢复的生产模块、固定 Server 原文、合成双文档锁/包清单/原回执/独立基础和 OCI 三层 raw/gzip/zstd，注入只读端口并以真实 Node 子进程产生归档字节。完整图 7 快照 8 边，传统身份缺省可选图 6 快照 6 边；平台排除 1、缺省可选 peer 2，缺省图另有可选边 1。错误锁导出前拒绝；三项后置漂移（锁、回执、基础）、额外槽位入口及压缩层 Blob 篡改拒绝；旧载荷入口兼容。断言实际阶段次数、固定导出参数、临时归档回收以及成功证据和 false 准入标志。首轮 6/9 为临时探针错误字段 aclBaselineVerified，修正为 baselineAclVerified 并加强负向阶段断言，最终 9/9（1015.055529ms，0 失败、取消、跳过），临时归档均回收。
+- 原生补充取证 13/13，不与此前 V8 适配探针 8/8 或正式专项混计；临时探针未入仓，集中预计仍 224 项。完整工作区、pnpm/Vite+ 未恢复，GitHub DNS 直连失败，未逐段通读错误复盘全文；本轮仅文档、无生产代码/正式测试/配置/锁文件变更。未执行真实 Docker、真实 240 快照全装配、完整包和供应链、正式全仓质量链或数据库。所有真实操作仍须独立授权，不合并 Draft PR #308。详见 [ADR-0080 第 11.8.30 节补充](adr/0080-gateway-trust-postgresql-transaction.md)。

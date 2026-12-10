@@ -548,3 +548,12 @@ reviewGatewayTrustNativePreviewOutput 仅接收非空且至多 16 MiB 的 Buffer
 本地最终实测/检查字节 Blob：dependencies ebaca580c01f5c5c0b857ecc7818112519a99ded、cases 22c42660c4f75a93430f9213b8ba21de0e94f3e0、filesystem af5c20a0ec4314d1404ec81380cb7efe849081a2、dependencies-run 49ab9c1afb06668f8ceb4f657ca911b1d14cd672（该入口仅语法检查）；远端静态接线 payload 7590f6f37c1e0589c40eadcc01098c744de61e3d、archive fc252860eee62652e50cd7e2ce40adcd505fbdf0、payload-run 2adf41bc8dc7d90c024a51c890893d4da3dc869c。同步 test:gateway:trust:boundary 与共享配置精确断言；ready 原命令不变，实际入口独立确认。集中预计 224 项（208+16），本轮实际仅 26 项。
 
 真实入口成功须同时满足同次三工具图结构、原载荷、独立基础层前缀、原回执及归档回收，最后再次读取并深比较独立固定锁报告；签发 GATEWAY_TRUST_NATIVE_TOOL_ACTUAL_GRAPH_REVIEWED、actualToolGraphMatched、实际图 SHA-256、各类边及未遍历清单数量、expectedLockEvidenceRechecked。所有 actualDependencyGraphVerified、dependencyClosureVerified、packageFilesVerified、imageContentVerified、imageSecurityVerified、toolImageApproved、startupAdmitted 及六项数据库/生产准入继续 false；固定 workspace 悬空链接按原内层模型拒绝，不复制源码、不删除链接、不改锁或构建定义。下一批优先完成真实归档编排离线回归和完整安装名册边界，再推进独立包归档完整性及补丁后文件审核、SBOM/许可、供应链、双容器隔离与同连接 SCRAM；真实操作独立授权不变。PR #308 保持 Draft，不合并。
+
+
+##### 11.8.30 补充：原生 Node 同次归档离线集成复验
+
+对 PR #308 源码提交 `1755d620a12cb2f5de61ced5623cc66adfc7d9f2` 补齐协作环境取证。上次 V8 适配探针 8/8 未落入分支文档，不作为原生 Node 测试证据。本次 GitHub 连接器恢复原始生产 MJS 15 份并逐一重算 Git Blob 后写入独立临时目录：dependencies-run、lock、lock-graph、dependencies、payload-run、payload、filesystem-run、filesystem、archive、tool、base、export、build、receipt、build-run；Linux Node 22.16.0 的 node --check 15/15。未恢复 docker-opcua-lab.mjs，不执行会进入真实 Docker 装配的有效输入 CLI。真实 dependencies-run CLI 以缺失确认、重复确认、替代确认和正确确认但空标准输入四种方式执行，4/4 均退出 1、标准输出为空、固定脱敏错误符合预期。
+
+本地临时 node --test 集成探针使用实际恢复模块、固定 Server 清单 1848 字节（Git Blob 58880a329e51501bbcb4b72d0288da1f4e30d2af，SHA-256 918e812b2d3b57aa4b771a4ede9ca678a5b4653ebe7735b18af1f501cda65d23）、合成双文档锁及同次 USTAR/OCI 三层（raw、gzip、zstd）；独立输入、锁报告、基础材料及原回执为测试夹具，导出端口使用真实 Node 子进程输出合成字节，不连接 Docker。完整装配匹配 7 快照、8 边；缺省可选包的传统镜像身份匹配 6 快照、6 边、缺省可选边 1；两者平台排除边 1、未装配可选 peer 2。覆盖别名、补丁身份、不同 peer 槽位、可选依赖环路和 Linux 平台限制。成功验证实际图、固定载荷、基础前缀、回执后置、锁后置及归档回收；全部闭包、包文件、安全及准入标志仍 false。错误锁摘要在任何导出前拒绝；锁、原回执及基础材料后置漂移分别拒绝并回收；额外槽位入口与压缩层 Blob 篡改拒绝并回收；原载荷入口保持兼容且不产生实际图匹配标记。首次探针 6/9，因临时合成版本探针 ACL 字段误名导致三项正向场景拒绝，仅修正临时夹具字段为 baselineAclVerified；进一步精确核对负向阶段计数与导出参数，最终 9/9，0 失败、取消、跳过（1015.055529ms）；临时归档均回收。原始模块不改，未将临时探针写入仓库，既有集中预计 224 项不变，本轮额外实际取证 13/13（CLI 4 + 集成探针 9），不得计作 224 项完整通过。
+
+GitHub DNS 直连失败、完整工作区及 pnpm/Vite+ 未恢复；未重新逐段通读错误复盘全文，故本轮不修改生产代码、正式测试、配置或锁，仅补充文档。未执行固定真实锁 240 快照全装配、真实 Docker、真实包、全仓质量链或数据库；测试报告中模拟端口的 Docker 相关字段不构成真实访问证明。后续按既定次序推进完整安装名册边界、独立包归档及补丁后文件、SBOM/许可和供应链审核，再推进隔离与 SCRAM。独立真实操作授权不变；PR #308 保持 Draft，不合并。

@@ -4893,3 +4893,10 @@ reviewGatewayTrustNativePreviewOutput 仅接收非空且至多 16 MiB 的 Buffer
 真实入口成功须同时满足同次三工具图结构、原载荷、独立基础层前缀、原回执及归档回收，最后再次读取并深比较独立固定锁报告；签发 GATEWAY_TRUST_NATIVE_TOOL_ACTUAL_GRAPH_REVIEWED、actualToolGraphMatched、实际图 SHA-256、各类边及未遍历清单数量、expectedLockEvidenceRechecked。所有 actualDependencyGraphVerified、dependencyClosureVerified、packageFilesVerified、imageContentVerified、imageSecurityVerified、toolImageApproved、startupAdmitted 及六项数据库/生产准入继续 false；固定 workspace 悬空链接按原内层模型拒绝，不复制源码、不删除链接、不改锁或构建定义。下一批优先完成真实归档编排离线回归和完整安装名册边界，再推进独立包归档完整性及补丁后文件审核、SBOM/许可、供应链、双容器隔离与同连接 SCRAM；真实操作独立授权不变。PR #308 保持 Draft，不合并。
 
 详见 [ADR-0080 第 11.8.30 节](adr/0080-gateway-trust-postgresql-transaction.md)。
+
+
+### PR #308 补充：原生 Node 实际依赖图集成取证
+
+固定源码 `1755d620a12cb2f5de61ced5623cc66adfc7d9f2` 的 15 份生产 MJS 已恢复、逐份重算 Git Blob 与远端一致，Linux Node 22.16.0 语法检查 15/15。真实新 CLI 负向 4/4；真实 Node 同次 OCI 集成临时探针 9/9，完整合成图 7 快照 8 边、缺省可选图 6 快照 6 边，raw/gzip/zstd、实际子进程、后置漂移拒绝及归档回收通过；旧载荷入口兼容。首次探针 6/9 为临时夹具 ACL 字段误名，修正并加强阶段计数后 9/9。上次 V8 适配 8/8 不等于原生测试，文档未落入分支；本轮独立记录原生取证 13/13，不变更集中预计 224 项。详见 [ADR-0080 第 11.8.30 节](adr/0080-gateway-trust-postgresql-transaction.md) 补充记录。
+
+仅文档提交；GitHub DNS 直连、完整工作区和 pnpm/Vite+ 未恢复，未重新逐段通读错误复盘全文，临时探针不进入仓库。未恢复真实 Docker runner、未执行实际 Docker/真实锁全装配、完整包与供应链审核、全仓质量链或数据库。闭包、文件真实性、安全、启动及数据库/生产准入保持 false；下一批继续完整安装名册边界，不扩大授权；PR #308 保持 Draft。
