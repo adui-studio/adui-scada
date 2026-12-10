@@ -398,3 +398,13 @@ reviewGatewayTrustNativePreviewOutput 仅接收非空且至多 16 MiB 的 Buffer
 实际验证：从本轮候选 Git Blob 在协作 V8 适配执行初始核验 8/8、原生预览范围审核 6/6（共 14/14，Node fs/Buffer/assert 等替身，SHA-256 JS 实现通过 abc 标准向量并核对实际仓库 PSL 固定摘要）；资源及登记组合 20/20（使用 Docker 目录、子进程、随机数、摘要等替身，资源适配摘要并非实际 SHA-256）。合计 34/34 V8 适配回归，无失败，非原生 Node 或真实数据库测试。集中预计 101 项（宿主 13、资源 20、凭据 8、NTFS 3、引导 5、启动 6、事务 25、psql 7、初始 8、原生审核 6）。test:gateway:trust:boundary 同步新增原生审核专项，共享配置精确命令及 package.json JSON 解析静态一致；完整 Node、正式 Vite+、类型、中文、配置与文档检查未运行。协作容器有 Node 22.16.0，但 GitHub DNS 解析失败无法克隆完整仓库，缺少固定 pnpm、Docker、psql、Prisma RC 和原件。错误复盘全文 2316 行已重新取得并对全文程序化扫描，阅读首段及相关原文，未逐段完整通读；仓库强制全文阅读要求仍未完整满足，不宣称已完成。 
 
 未实际创建、启动、停止、删除资源或连接数据库；未执行 Prisma 命令、DDL/DML、授权。独立工具镜像固定摘要、供应链证据、双容器阶段宿主核验、STDIN 安全凭据装配、真实原生会话身份与 SCRAM、实际只读预览、后端回收、原生初始化、完整 ACL 和严格验证待完成。六项 baselineCatalogVerified、baselineAclVerified、databaseAdmissionPassed、planAdmitted、databaseWriteAdmitted、productionAdmitted 均保持 false；不改依赖、正式业务库白名单、HBA、监听地址或已审核离线迁移包。不另开 PR、不合并。
+
+#### 11.8.17 原生工具镜像元数据与候选双容器隔离审核
+
+新增独立纯审核模块 scripts/gateway-trust-db-native-tool.mjs：只接受调用方提供的有界原始元数据 Buffer（单份 2 MiB），核对 UTF-8、JSON、清单/配置/目标索引的 SHA-256 与字节大小、Linux AMD64、层描述符及配置 diff_ids 与 inspect 层标识。区分传统存储 CONFIG_DIGEST 和 containerd TARGET_DESCRIPTOR；后者支持平台清单及唯一 AMD64 平台的索引，额外条目仅允许形状符合并指向该平台清单的 Buildx 证明描述符，不证明其内容或签名。传统存储候选不接受索引。参考既有 Sparkplug E-235/E-236 及 OCI 1.1.1 清单和配置规范。
+
+工具镜像候选默认 /bin/false、无实际执行命令、非 root（本轮选定 UID/GID 10000:10000）、工作目录 /workspace、无卷/端口/OnBuild/活动健康检查、固定 scope 标签及最小环境白名单。NODE_VERSION 字段只是配置匹配，不证明 Node、pnpm、Prisma 或依赖实际内容。双容器停止态纯审核绑定同一模块的冻结镜像报告对象，拒绝复制报告、重复/额外资源、错名错标签、错误共享网络目标、已启动状态及越权配置；仅允许数据库独占网络端点与卷引用，工具候选使用 container:<完整数据库容器 ID>、只读根、无额外能力/设备/绑定、禁止端口发布、禁止重启与自动删除、日志驱动 none；本轮选定仅 /tmp 的 64 MiB 非持久 tmpfs（noexec/nosuid/nodev/0700）。这些候选值及真实 inspect 表示尚待实际 Docker 证据复核。输入名册与元数据可由调用方合成，不能认证宿主归属、真实隔离或供应链；不接入旧单库宿主门禁，不增加任何真实执行入口。
+
+实际验证：协作 Linux Node v22.16.0，对两个新增完整文件 node --check 通过，node --test 专项 7/7 通过（0 失败、0 跳过；合成 OCI/Docker 字节和资源快照，真实 Node SHA-256/assert，无 Docker 或数据库）；TypeScript 5.8.3 局部 checkJs 首轮夹具回调形参与联合类型属性两处诊断，修正为显式回调形参及 annotations 存在性收窄后局部 checkJs 退出 0（E-259）。源码与测试本地 Git Blob SHA 分别 428e9f93bca3323b8950c21e230b88444d11f704、f54bcbf6b6b8ed205fdddf1fc03228f1b056cd60。package.json 与共享配置检查器同步精确命令，预计集中专项 108 项（原 101 + 新增 7），未执行完整联合专项、正式固定工具链/Vite+/配置/中文/文档检查。编写代码前已按当前分支逐段完整阅读 docs/AI_MISTAKES.md 原文 2316 行（父提交 Blob f571b6c225e924afee3360b4c0d35a2d827e0f9f），并核对适用仓库规范。
+
+本轮未取得或构建真实独立原生工具镜像，未固定新工具镜像摘要、核验镜像层/供应链、创建/启动/停止/删除容器、传入真实凭据或连接数据库，未执行 Prisma、DDL/DML 或授权。继续固定工具镜像材料和内容证明、实际双容器阶段宿主登记及复核、固定命令和安全 STDIN 装配、真实 SCRAM 与原生只读预览及回收，随后按独立授权完成基准初始化、检查角色、完整 ACL 与严格核验。六项 baselineCatalogVerified、baselineAclVerified、databaseAdmissionPassed、planAdmitted、databaseWriteAdmitted、productionAdmitted 保持 false。无依赖或原 PostgreSQL 宿主门禁变更，不改变路线，不另开 PR、不合并。

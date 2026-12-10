@@ -1,0 +1,204 @@
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import test from "node:test";
+import { reviewGatewayTrustNativeToolImage, reviewGatewayTrustNativeToolStopped } from "./gateway-trust-db-native-tool.mjs";
+
+const manifestType = "application/vnd.oci.image.manifest.v1+json";
+const indexType = "application/vnd.oci.image.index.v1+json";
+const configType = "application/vnd.oci.image.config.v1+json";
+const dbId = "a".repeat(64);
+const toolId = "b".repeat(64);
+const creationId = "c".repeat(32);
+const encode = (value) => Buffer.from(JSON.stringify(value), "utf8");
+const digest = (bytes) => "sha256:" + createHash("sha256").update(bytes).digest("hex");
+const descriptor = (mediaType, bytes) => ({ mediaType, digest: digest(bytes), size: bytes.length });
+const deny = (action, reason) => assert.throws(action, { name: "Error", message: "可信采集原生工具审核失败：" + reason });
+
+function fixture(mode = "manifest", changeConfig = (_config) => {}) {
+  const config = {
+    os: "linux", architecture: "amd64", rootfs: { type: "layers", diff_ids: ["sha256:" + "1".repeat(64)] },
+    config: { User: "10000:10000", WorkingDir: "/workspace", Entrypoint: ["/bin/false"], Cmd: null,
+      Labels: { "org.adui.scada.scope": "gateway-trust-native-tool" },
+      Env: ["PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin", "NODE_VERSION=24.18.0", "HOME=/tmp"] },
+  };
+  changeConfig(config);
+  const configRaw = encode(config);
+  const manifest = { schemaVersion: 2, mediaType: manifestType, config: descriptor(configType, configRaw),
+    layers: [descriptor("application/vnd.oci.image.layer.v1.tar+gzip", Buffer.from("合成层"))] };
+  const manifestRaw = encode(manifest);
+  const index = { schemaVersion: 2, mediaType: indexType, manifests: [
+    { ...descriptor(manifestType, manifestRaw), platform: { os: "linux", architecture: "amd64" } },
+    { ...descriptor(manifestType, Buffer.from("合成证明")), platform: { os: "unknown", architecture: "unknown" },
+      annotations: { "vnd.docker.reference.type": "attestation-manifest", "vnd.docker.reference.digest": digest(manifestRaw) } },
+  ] };
+  const indexRaw = mode === "index" ? encode(index) : undefined;
+  const target = indexRaw ? descriptor(indexType, indexRaw) : descriptor(manifestType, manifestRaw);
+  const inspect = { Id: mode === "legacy" ? digest(configRaw) : target.digest, Descriptor: mode === "legacy" ? null : target,
+    Os: config.os, Architecture: config.architecture, RootFS: { Type: "layers", Layers: config.rootfs.diff_ids }, Config: structuredClone(config.config) };
+  const review = () => reviewGatewayTrustNativeToolImage(manifestRaw, configRaw, encode(inspect), indexRaw);
+  return { config, configRaw, manifest, manifestRaw, index, indexRaw, inspect, review };
+}
+
+function stopped() {
+  const f = fixture();
+  const image = f.review();
+  const expected = { databaseId: dbId, toolId, creationId };
+  const roster = { projectContainerIds: [toolId, dbId], creationContainerIds: [dbId, toolId], databaseNameIds: [dbId], toolNameIds: [toolId], networkMemberIds: [dbId], volumeReferenceIds: [dbId] };
+  const tool = {
+    Id: toolId, Name: "/adui-scada-gateway-trust-native-tool", Image: image.imageId, RestartCount: 0,
+    Config: { ...structuredClone(f.config.config), OpenStdin: true, Tty: false, Labels: {
+      ...f.config.config.Labels, "com.docker.compose.project": "adui-scada-gateway-trust-lab", "com.docker.compose.service": "native-tool", "com.adui-studio.gateway-trust.creation": creationId,
+    } },
+    State: { Status: "created", Running: false, Paused: false, Restarting: false, Dead: false, StartedAt: "0001-01-01T00:00:00Z" },
+    HostConfig: { NetworkMode: "container:" + dbId, PublishAllPorts: false, ReadonlyRootfs: true, Privileged: false,
+      PidMode: "", IpcMode: "private", UTSMode: "", UsernsMode: "", CapDrop: ["ALL"], SecurityOpt: ["no-new-privileges=true"],
+      RestartPolicy: { Name: "no", MaximumRetryCount: 0 }, AutoRemove: false, LogConfig: { Type: "none", Config: {} },
+      Tmpfs: { "/tmp": "rw,noexec,nosuid,nodev,size=67108864,mode=0700,uid=10000,gid=10000" } },
+    NetworkSettings: { Networks: {}, Ports: {} }, Mounts: [],
+  };
+  const review = () => reviewGatewayTrustNativeToolStopped(image, expected, roster, encode(tool));
+  return { image, expected, roster, tool, review };
+}
+
+void test("按实际原始字节摘要区分传统存储、平台清单和目标索引", () => {
+  for (const mode of ["legacy", "manifest", "index"]) {
+    const f = fixture(mode);
+    const report = f.review();
+    assert.equal(report.imageId, f.inspect.Id);
+    assert.equal(report.imageIdKind, mode === "legacy" ? "CONFIG_DIGEST" : "TARGET_DESCRIPTOR");
+    assert.equal(report.manifestDigest, digest(f.manifestRaw));
+    assert.equal(report.configDigest, digest(f.configRaw));
+    assert.equal(report.targetDigest, digest(f.indexRaw ?? f.manifestRaw));
+    assert.equal(report.layerCount, 1);
+    assert.equal(report.imageContentVerified, false);
+    assert.equal(report.imageSecurityVerified, false);
+    assert.equal(report.toolImageApproved, false);
+    assert.equal(report.startupAdmitted, false);
+    assert.equal(report.productionAdmitted, false);
+    assert.equal(Object.isFrozen(report), true);
+  }
+});
+
+void test("拒绝错误摘要、大小、存储形态和额外平台", () => {
+  const f = fixture();
+  deny(() => reviewGatewayTrustNativeToolImage(f.manifestRaw, Buffer.concat([f.configRaw, Buffer.from(" ")]), encode(f.inspect)), "清单和配置绑定");
+  f.inspect.Descriptor.size++;
+  deny(f.review, "本地镜像身份");
+  const g = fixture("index");
+  g.index.manifests.push({ ...g.index.manifests[0], platform: { os: "linux", architecture: "arm64" } });
+  deny(() => reviewGatewayTrustNativeToolImage(g.manifestRaw, g.configRaw, encode(g.inspect), encode(g.index)), "目标索引平台绑定");
+  const h = fixture("legacy");
+  deny(() => reviewGatewayTrustNativeToolImage(h.manifestRaw, h.configRaw, encode(h.inspect), encode(h.index)), "本地镜像身份");
+  const i = fixture("index");
+  const attestation = i.index.manifests[1];
+  assert.ok("annotations" in attestation);
+  attestation.annotations["vnd.docker.reference.digest"] = "sha256:" + "0".repeat(64);
+  deny(() => reviewGatewayTrustNativeToolImage(i.manifestRaw, i.configRaw, encode(i.inspect), encode(i.index)), "目标索引平台绑定");
+});
+
+void test("拒绝非法元数据编码和结构以及未绑定的文件系统层", () => {
+  const f = fixture();
+  for (const raw of [Buffer.alloc(0), Buffer.alloc(2 * 1024 * 1024 + 1)]) {
+    deny(() => reviewGatewayTrustNativeToolImage(raw, f.configRaw, encode(f.inspect)), "元数据字节范围");
+  }
+  deny(() => reviewGatewayTrustNativeToolImage(Buffer.from([0xff]), f.configRaw, encode(f.inspect)), "元数据编码");
+  deny(() => reviewGatewayTrustNativeToolImage(Buffer.from("{"), f.configRaw, encode(f.inspect)), "元数据格式");
+  deny(() => reviewGatewayTrustNativeToolImage(Buffer.from("null"), f.configRaw, encode(f.inspect)), "元数据对象");
+  f.inspect.RootFS.Layers = ["sha256:" + "0".repeat(64)];
+  deny(f.review, "文件系统层标识");
+  const g = fixture("manifest", (config) => { config.architecture = "arm64"; });
+  deny(g.review, "平台不匹配");
+});
+
+void test("镜像保持默认不可执行、非 root 且不含任意环境覆盖", () => {
+  for (const change of [
+    (c) => { c.config.User = "0:0"; },
+    (c) => { c.config.Entrypoint = ["node"]; },
+    (c) => { c.config.Cmd = ["启动"]; },
+    (c) => { c.config.Volumes = { "/data": {} }; },
+    (c) => { c.config.ExposedPorts = { "5432/tcp": {} }; },
+    (c) => { c.config.Healthcheck = { Test: ["CMD", "node"] }; },
+    (c) => { c.config.OnBuild = ["RUN node"]; },
+  ]) deny(fixture("manifest", change).review, "非执行镜像配置");
+  for (const change of [
+    (c) => { c.config.Env.push("PGPASSWORD=合成秘密"); },
+    (c) => { c.config.Env.push("HOME=/tmp"); },
+    (c) => { c.config.Env = []; },
+  ]) deny(fixture("manifest", change).review, "环境白名单");
+  const f = fixture();
+  f.inspect.Config.Env.push("YARN_VERSION=1.22.22");
+  deny(f.review, "镜像检查配置漂移");
+});
+
+void test("候选双容器名册仅允许数据库独占网络端点及数据卷", () => {
+  const f = stopped();
+  const report = f.review();
+  assert.equal(report.candidateRosterMatched, true);
+  assert.equal(report.candidateIsolationMatched, true);
+  assert.equal(report.databaseHostVerified, false);
+  assert.equal(report.actualToolIsolationVerified, false);
+  assert.equal(report.toolImageApproved, false);
+  assert.equal(report.startupAdmitted, false);
+  assert.equal(report.planAdmitted, false);
+  deny(() => reviewGatewayTrustNativeToolStopped({ ...f.image }, f.expected, f.roster, encode(f.tool)), "镜像元数据记录来源");
+  for (const [key, ids] of [
+    ["projectContainerIds", [dbId, dbId]], ["creationContainerIds", [dbId]],
+    ["databaseNameIds", [toolId]], ["toolNameIds", [dbId]],
+    ["networkMemberIds", [dbId, toolId]], ["volumeReferenceIds", [dbId, toolId]],
+  ]) {
+    const g = stopped();
+    g.roster[key] = ids;
+    deny(g.review, "候选双容器名册");
+  }
+});
+
+void test("停止态工具拒绝身份、命令及生命周期漂移", () => {
+  const f = stopped();
+  f.tool.Config.Labels["com.adui-studio.gateway-trust.creation"] = "d".repeat(32);
+  deny(f.review, "停止态工具身份");
+  const g = stopped();
+  g.tool.Config.Entrypoint = ["node"];
+  deny(g.review, "非执行镜像配置");
+  for (const change of [
+    (tool) => { tool.State.Status = "running"; },
+    (tool) => { tool.State.StartedAt = "2026-12-10T00:00:00Z"; },
+    (tool) => { tool.RestartCount = 1; },
+    (tool) => { tool.Config.Tty = true; },
+  ]) {
+    const h = stopped();
+    change(h.tool);
+    deny(h.review, "停止态工具生命周期");
+  }
+});
+
+void test("候选共享网络必须精确绑定数据库且保持权限和非持久挂载", () => {
+  for (const change of [
+    (tool) => { tool.HostConfig.NetworkMode = "host"; },
+    (tool) => { tool.HostConfig.NetworkMode = "container:" + toolId; },
+    (tool) => { tool.NetworkSettings.Networks = { bridge: {} }; },
+    (tool) => { tool.HostConfig.PortBindings = { "5432/tcp": [] }; },
+    (tool) => { tool.HostConfig.Privileged = true; },
+    (tool) => { tool.HostConfig.ReadonlyRootfs = false; },
+    (tool) => { tool.HostConfig.PidMode = "host"; },
+    (tool) => { tool.HostConfig.IpcMode = "host"; },
+    (tool) => { tool.HostConfig.CapDrop = []; },
+    (tool) => { tool.HostConfig.AutoRemove = true; },
+    (tool) => { tool.HostConfig.LogConfig.Type = "json-file"; },
+  ]) {
+    const f = stopped();
+    change(f.tool);
+    deny(f.review, "候选网络与权限隔离");
+  }
+  for (const change of [
+    (tool) => { tool.HostConfig.Binds = ["/var/run/docker.sock:/var/run/docker.sock"]; },
+    (tool) => { tool.HostConfig.Tmpfs["/other"] = "rw"; },
+    (tool) => { tool.Mounts = [{ Type: "volume", Destination: "/data" }]; },
+  ]) {
+    const f = stopped();
+    change(f.tool);
+    deny(f.review, "候选非持久挂载");
+  }
+  const g = stopped();
+  g.tool.Mounts = [{ Type: "tmpfs", Destination: "/tmp", RW: true }];
+  assert.equal(g.review().candidateIsolationMatched, true);
+});

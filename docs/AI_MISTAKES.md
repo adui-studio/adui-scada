@@ -2313,3 +2313,9 @@
 - **实际发现**：远端 d9587e7e 的 package.json 已将 `test:gateway:trust:boundary` 接入 psql 专项，但 `scripts/check-shared-config.mjs` 仍只允许原事务测试文件；本轮扩展 `test:gateway:trust:host` 时复核发现这一遗漏。此为源码逐字比较发现的配置不一致，未执行正式 `config:check`，不虚构失败日志。
 - **最小修正**：仅同步两个入口对应的精确命令字符串，保留既有 ready 包含关系及真实宿主预检禁止接入 ready 的断言；不放宽检查器。实际 JSON 解析和两处精确字符串核对通过，正式 Windows config:check/Vite+ 待集中验收。
 - **防复发**：凡调整 package.json 的固定测试命令，必须同步搜索共享配置检查中的精确约束及相关入口，并在正式环境执行 config:check；替身测试通过不代表配置链路通过。
+
+### E-259 · 原生工具审核夹具回调形参与联合类型收窄（PR #308，局部修正）
+
+- 实际 TypeScript 5.8.3 局部 checkJs 首轮报告 TS2554（默认夹具修改回调无形参却以 config 调用）及 TS2339（索引描述符联合类型并非每个分支都有 annotations）。
+- 修正：默认回调保留显式形参，访问证明条目时用 assert.ok 与 in 检查实际收窄；不添加类型强制断言。重新执行两个完整 MJS 的局部 checkJs、node --check 和 node --test，均通过，新测试 7/7。
+- 防复发：夹具回调的形参与实际调用一致；异构外部描述符先证明目标属性存在再访问。正式 Vite+ 和全仓检查仍待验收。
