@@ -7540,3 +7540,7 @@ reviewGatewayTrustNativePreviewOutput 仅接收非空且至多 16 MiB 的 Buffer
 ## 2026-12-10 · A9-07c3b2 原生工具构建与认证源码取证
 
 固定工具构建材料与同连接认证审查：已核对当前完整 pnpm 锁（两个 YAML 文档）、固定 Linux 包管理器 integrity、CLI 为 Server devDependency、实际 Provider/pg 依赖及传递依赖。不能使用 --prod 构建替代 CLI 验证，不能假定 psql 的 PGREQUIREAUTH 被原生 pg Driver 支持；固定 rc.25 上游控制 Driver、pg@8.23.1 客户端与会话配置提供了明确的源码证据，仍须以实际 RC 公开 API 验证同一控制连接认证及后端回收。详见 [ADR-0080 第 11.8.18 节](adr/0080-gateway-trust-postgresql-transaction.md)。本轮仅源码/锁证据审查及文档，未重新完整通读错误复盘，未修改代码或执行测试、构建、Docker、数据库；集中预计 108 项不变，所有准入保持 false。
+
+## 2026-12-10 · A9-07c3b2 固定原生工具构建候选提交
+
+承接已上传的三个候选 Git Blob，新增独立固定材料审核及 Dockerfile：20 个固定源文件、两份 SHA-512 锁定归档、专用上下文、禁网离线冻结装配、固定平台及版本探针候选，默认禁止启动。协作 Linux Node 22.16.0 实际重新通过新增专项 8/8（114.370454ms，零失败、取消、跳过），两份 MJS 语法检查及三个本地/远端 Git Blob 身份一致；远端固定树 20 项材料元数据逐一通过。已同步既有只读边界测试入口及共享配置精确断言，集中预计 116 项，不重复原 108 项。详见 [ADR-0080 第 11.8.19 节](adr/0080-gateway-trust-postgresql-transaction.md)。没有实际归档、Docker 构建、Prisma 版本运行、完整载荷、安全或真实双容器隔离证明；固定工具链、完整回归、Vite+、中文及文档检查仍待集中验收。无真实数据库操作、资源创建、凭据传递或授权，六项准入保持 false。继续原 PR #308，下一步固定构建执行入口及完整镜像身份/载荷取证，不提前初始化或合并。
