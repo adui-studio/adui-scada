@@ -4934,3 +4934,12 @@ Linux Node 22.16.0 实际执行 `node --test scripts/gateway-trust-db-native-ins
 - 未变更依赖、锁、Dockerfile、旧真实操作门禁或 main；PR #308 保持 Draft。下一步优先补齐原生 OCI 集成复验、包归档原件和补丁后文件真实性，后续 SBOM/许可、供应链、双容器隔离和同连接 SCRAM。
 
 详见 [ADR-0080 第 11.8.34 节](adr/0080-gateway-trust-postgresql-transaction.md)。
+
+## 2026-12-10 · A9-07c3b2 同次 OCI 回归状态复核与独立包原件取证
+
+- 复核父提交 39f21f7f 的原生文件系统专项实际存在 34 个测试声明（原 27、新增 7），根边界专项及 ready 接线保留；新七项完整 OCI 集成尚未执行，不将源码断言当作通过。
+- 固定锁远端原文及当前纯锁解析函数在 V8 中复验：三工具 240、五导入器 533 个不同名称/版本和不同 SHA-512；两者各含同一个带补丁快照 @mapbox/node-pre-gyp@2.0.3。实际 Node/Git 复算固定补丁 3666 字节、Blob a6ab3f8af21e1dcdaec38da6bf509cc130d9119d、SHA-256 fc6dc26d54c0ffdfb451761e6c999eb6b15138a2e67c3d417e277a6bd34b57c8 与锁一致；git apply --numstat 仅读取两个受影响文件，未应用补丁。
+- GitHub 直接 Git、npm registry DNS 不可用，未恢复完整仓库、固定 pnpm/Vite+ 或取得真实 npm tgz。错误复盘全文已取得但未逐段通读，按 AGENTS 仅更新取证文档。未执行新增七项正式集成、Vite+、全仓中文/文档/类型、真实 Docker 或数据库；集中预计 246 项不变。
+- 下一步仍先完成新增七项同次 OCI 集成复验，再做独立原始包 SHA-512、有界包归档解析、同次封存包文件名册比较及补丁后真实性。不得把固定锁候选数量、补丁标识或模型库存摘要作为实际内容准入。全部未通过门禁及 Draft、真实操作独立授权不变。
+
+详见 [ADR-0080 第 11.8.35 节](adr/0080-gateway-trust-postgresql-transaction.md)。
