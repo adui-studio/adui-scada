@@ -4804,3 +4804,7 @@ reviewGatewayTrustNativePreviewOutput 仅接收非空且至多 16 MiB 的 Buffer
 ## 2026-12-10 · A9-07c3b2 原始 OCI 归档与链接载荷取证设计审查
 
 当前父提交 `81766172` 的固定构建回执入口已在远端，协作 Linux Node 22.16.0 核对六份 MJS、Dockerfile 的 Git Blob 与父提交一致，重新实际执行现有三组专项 28/28（155.51259ms，零失败、取消、跳过）。固定 Moby 源码确认：containerd save 可能省略缺失的后代 blob，单平台导出可能改变目标层级；传统存储导出重新生成 manifest，不能冒充 Buildx 原始目标。现有 Sparkplug TAR 访问者未暴露链接目标，其固定普通文件语义不能直接用于 pnpm。当前 Server 固定锁明确存在 Core 与 TSConfig 两个 workspace link，而最终镜像不复制 packages，实际链接状态及依赖闭包仍须实机核验，不将可能悬空描述为已发生故障。详见 [ADR-0080 第 11.8.22 节](adr/0080-gateway-trust-postgresql-transaction.md)：独立原始目标/层摘要、基础平台前缀、有限 TAR 链接语义及载荷审核边界。未逐段重读错误复盘全文，按 AGENTS.md 本轮只提交源码审查与设计文档，不修改代码、测试或依赖，不增加专项（集中预计 129 项）。没有真实 Docker/Prisma、镜像归档/实际 SBOM、完整安全或正式 Vite+ 证据，不操作真实数据库及资源，所有准入保持 false，不合并 PR #308。
+
+## 2026-12-10 · A9-07c3b2 原生工具 OCI 归档身份与逐层摘要审核
+
+在原 Draft PR #308 新增 gateway-trust-db-native-archive.mjs 和十项独立测试。仅内存审核有界 USTAR 外层归档，实际 Blob 字节、唯一原始目标、Buildx/inspect 绑定、按序压缩摘要及解压 DiffID、证明 Blob 存在性与摘要均需核验；不解包、不执行归档、不访问 Docker 或数据库。保守限制 512 MiB 外层/单层解压、1 GiB 累计解压；不支持外层特殊 TAR 扩展及多帧/字典 Zstd，真实格式和容量待实机。协作 Node 22.16.0 原三组与新增十项实际 38/38（207.319446ms，零失败、取消、跳过），两份语法检查、TypeScript 5.8.3 局部 checkJs 通过，最终 Blob c0dd435bf2c889a7a62e73fb74aafafc98efcff1、07b7c071f0e0fd5431192e37e07276e260b789d0 与实测一致；修复 info 返回类型收窄及实际 Zstd 截断探针发现的完整帧边界问题，见 E-261。新增十项接入既有只读边界专项及共享配置精确断言，预计集中 139 项（129+10），未执行全仓质量链。详见 [ADR-0080 第 11.8.23 节](adr/0080-gateway-trust-postgresql-transaction.md)。真实归档导出及回执前后绑定、基础层、内层文件系统/链接与完整依赖、供应链和 SBOM、双容器及同连接认证仍待完成；内容、安全、启动及六项准入均保持 false，不合并、不初始化、不改变路线。
