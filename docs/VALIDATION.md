@@ -7838,3 +7838,9 @@ clientScramRequired、nativeConnectionVerified、planningConnectionVerified、da
 正向夹具使用合成 nonce、盐、证明及签名字节，仅校验协议形状和顺序，不运行 pg SDK、密码计算、签名密码学验证、真实 TCP、Docker、Prisma、数据库或现场操作。clientScramRequired、serverSignatureVerified、nativeConnectionVerified、planningConnectionVerified、databaseAuthenticated、databaseBackendsReclaimed、baselineCatalogVerified、baselineAclVerified、databaseAdmissionPassed、planAdmitted、databaseWriteAdmitted、startupAdmitted、productionAdmitted 均为 false。不接入容器入口、不修改依赖、锁、镜像材料、HBA、监听地址或 main。固定 npm 原件及实际公开装配未取得；Git 直连 DNS 失败。错误复盘全文已重新获取并筛查相关条目，未逐段通读；正式仓库编码前全文阅读要求仍有缺口，不视为已满足。
 
 下一步须在无真实凭据的固定 SDK 与合成协议端中验证受控双向传输实际拦截及关闭：审查启动消息、连接独占、硬期限和分批传递顺序，尤其避免同次签名错误后仍向 SDK 投递 AuthenticationOk/ReadyForQuery，只有固定 SDK 自身签名核验及成功连接后才能形成后续有限证据；错误、EOF、异步发送和重入须永久关闭。之后才进入同一 Client 的原生规划及目录/ACL，不以合成帧通过开启真实凭据。PR #308 保持 Draft、Assignee adui-dev，不合并。 详见 [ADR-0080 第 11.8.53 节](adr/0080-gateway-trust-postgresql-transaction.md)。
+
+## 2026-12-11 · A9-07c3b2 固定 SDK 受控传输装配前置审查
+
+前次实际 V8 固定上游方法片段控制流探针 3/3，Client Blob 2b13c1de74ce2742e521eb2ef71803b1da579439、SCRAM Blob ea63b24130b6c04aac83bc8787a3dde46cf85683。错误签名直接投递后续就绪帧时连接 Promise 拒绝、Client error 事件 0、connect 事件 1、就绪队列调用 1；帧间观察连接 Promise 拒绝并停止交付后续帧时 connect 事件与队列调用均 0；匹配签名文本对照正常完成。仅为合成状态及固定上游方法原文探针，不证明真实 SDK、密码学验证、Socket 或 PostgreSQL 行为。详细装配验收条件见 [ADR-0080 第 11.8.54 节](adr/0080-gateway-trust-postgresql-transaction.md)。
+
+本轮核对原 PR HEAD，确认前次文档未更新分支；补交文档，未重复运行前次探针。协作 Node 22.16.0，git ls-remote 与 npm 固定 tarball HEAD 实际 DNS 失败，npm cache ls pg 无输出，缺固定发布包及其装配证据；未安装替代版本。编码前错误复盘全文阅读仍未完成，按 AGENTS.md 不修改执行代码。boundary 预计 359 项不变，未新增正式测试、未重跑原 14 项、未运行正式全仓 Vite+、Node、中文、共享配置及文档检查。实际 SDK 受控传输及合成协议端待开发；认证、签名、连接、回收、基准、ACL、规划、启动、数据库写入和生产准入均保持 false。未使用真实口令、执行 Docker、Prisma、真实数据库、DDL/DML 或授权；不改依赖、锁、镜像入口或 main，不合并。

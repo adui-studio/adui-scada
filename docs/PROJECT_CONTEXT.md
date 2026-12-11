@@ -5143,3 +5143,9 @@ clientScramRequired、nativeConnectionVerified、planningConnectionVerified、da
 正向夹具使用合成 nonce、盐、证明及签名字节，仅校验协议形状和顺序，不运行 pg SDK、密码计算、签名密码学验证、真实 TCP、Docker、Prisma、数据库或现场操作。clientScramRequired、serverSignatureVerified、nativeConnectionVerified、planningConnectionVerified、databaseAuthenticated、databaseBackendsReclaimed、baselineCatalogVerified、baselineAclVerified、databaseAdmissionPassed、planAdmitted、databaseWriteAdmitted、startupAdmitted、productionAdmitted 均为 false。不接入容器入口、不修改依赖、锁、镜像材料、HBA、监听地址或 main。固定 npm 原件及实际公开装配未取得；Git 直连 DNS 失败。错误复盘全文已重新获取并筛查相关条目，未逐段通读；正式仓库编码前全文阅读要求仍有缺口，不视为已满足。
 
 下一步须在无真实凭据的固定 SDK 与合成协议端中验证受控双向传输实际拦截及关闭：审查启动消息、连接独占、硬期限和分批传递顺序，尤其避免同次签名错误后仍向 SDK 投递 AuthenticationOk/ReadyForQuery，只有固定 SDK 自身签名核验及成功连接后才能形成后续有限证据；错误、EOF、异步发送和重入须永久关闭。之后才进入同一 Client 的原生规划及目录/ACL，不以合成帧通过开启真实凭据。PR #308 保持 Draft、Assignee adui-dev，不合并。 详见 [ADR-0080 第 11.8.53 节](adr/0080-gateway-trust-postgresql-transaction.md)。
+
+## 2026-12-11 · A9-07c3b2 固定 SDK 受控传输装配前置审查
+
+前次固定 pg@8.23.1 源码及锁审查发现认证期签名错误可能只拒绝连接 Promise 而不触发 Client error；继续交付同包后续 ReadyForQuery 仍可能触发 connect 事件及就绪队列。前次三组固定方法原文 V8 合成控制流探针实际 3/3：错误签名无屏障复现假就绪、观察拒绝后阻断后续投递、匹配签名文本对照完成，非完整 SDK 或真实密码学/Socket 验收。本轮确认前次写入未更新分支，重新补交审查文档；实际 Git 和 npm 固定归档请求仍因 DNS 失败，未取得固定 SDK 原件，未复跑探针。装配须固定依赖解析与启动消息、独占连接、逐帧串行交付、SASL final 与后续帧拒绝观察屏障、主动终止及实际关闭；不能等待整体连接成功后才交付 ReadyForQuery。负向须核对无口令或证明发送，保持认证后 SQL 拒绝。详见 [ADR-0080 第 11.8.54 节](adr/0080-gateway-trust-postgresql-transaction.md)。
+
+编码前错误复盘全文阅读仍未完成，依据 AGENTS.md 本批仅文档，不修改代码、配置、依赖或锁。boundary 预计 359 项不变，正式质量链未运行，实际 SDK 受控传输和合成协议端仍待开发。真实认证、连接、后端回收、规划、基准、ACL、数据库写入及生产等准入保持 false，未执行 Docker、Prisma、数据库、DDL/DML 或授权。不修改 main，不合并 PR #308。

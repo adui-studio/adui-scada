@@ -856,3 +856,21 @@ clientScramRequired、nativeConnectionVerified、planningConnectionVerified、da
 正向夹具使用合成 nonce、盐、证明及签名字节，仅校验协议形状和顺序，不运行 pg SDK、密码计算、签名密码学验证、真实 TCP、Docker、Prisma、数据库或现场操作。clientScramRequired、serverSignatureVerified、nativeConnectionVerified、planningConnectionVerified、databaseAuthenticated、databaseBackendsReclaimed、baselineCatalogVerified、baselineAclVerified、databaseAdmissionPassed、planAdmitted、databaseWriteAdmitted、startupAdmitted、productionAdmitted 均为 false。不接入容器入口、不修改依赖、锁、镜像材料、HBA、监听地址或 main。固定 npm 原件及实际公开装配未取得；Git 直连 DNS 失败。错误复盘全文已重新获取并筛查相关条目，未逐段通读；正式仓库编码前全文阅读要求仍有缺口，不视为已满足。
 
 下一步须在无真实凭据的固定 SDK 与合成协议端中验证受控双向传输实际拦截及关闭：审查启动消息、连接独占、硬期限和分批传递顺序，尤其避免同次签名错误后仍向 SDK 投递 AuthenticationOk/ReadyForQuery，只有固定 SDK 自身签名核验及成功连接后才能形成后续有限证据；错误、EOF、异步发送和重入须永久关闭。之后才进入同一 Client 的原生规划及目录/ACL，不以合成帧通过开启真实凭据。PR #308 保持 Draft、Assignee adui-dev，不合并。
+
+### 11.8.54 固定 SDK 受控传输装配前置审查与签名错误投递屏障
+
+**固定材料与范围。** 上一轮重新核对 pnpm-lock.yaml Blob c84d33e449f228fee0e2818966603a8713d78efb：Provider 8.0.0-rc.25 快照关联 pg@8.23.1，后者依赖 pg-protocol@1.16.1，Toolchain 8.0.0-rc.25 独立快照存在，四种包均有固定 SHA-512 SRI。2026-12-11 续作重新核对原 Draft PR HEAD c07ca896157d3efd8119c376a029a366bf449edc，确认前次文档写入未更新分支；协作 Node 22.16.0 实际 git ls-remote 与 npm 固定 tarball HEAD 请求均因 DNS 失败，npm cache ls pg 无输出，未取得固定发布包或安装其他版本。仍须通过既有锁图、独立 SRI 原件、实际包文件及镜像来源核验同一解析槽位，不能只比较 package.json 版本。
+
+**认证期拒绝与就绪时序。** 上一轮已取得固定上游 [pg Client](https://github.com/brianc/node-postgres/blob/pg%408.23.1/packages/pg/lib/client.js)（Blob 2b13c1de74ce2742e521eb2ef71803b1da579439）、[Connection](https://github.com/brianc/node-postgres/blob/pg%408.23.1/packages/pg/lib/connection.js)（85f3113a19a2f2e017630e58211c07ff04ad01ef）、[SCRAM](https://github.com/brianc/node-postgres/blob/pg%408.23.1/packages/pg/lib/crypto/sasl.js)（ea63b24130b6c04aac83bc8787a3dde46cf85683）及 pg-protocol parser（df48ca4a12cbae471ebf03da4f26b921e4f27f3f）。Connection 在调用 stream.connect 之后登记连接监听，非 TLS 路径以 data 事件交给解析器，解析器一次可连续处理多帧。Client 的 SASL final 捕获签名错误并向 Connection 发出 error；认证期错误处理可设置失败状态并调用连接回调而不发出 Client 自身 error、不立即销毁 stream，随后 ReadyForQuery 仍可能触发 connect 事件及就绪队列。字节门禁的通过不证明 SDK 已接受服务端签名。
+
+前次实际从上述固定 Client 与 SCRAM 源码提取 connect、SASL final、ReadyForQuery、错误处理及 final 解析/比较函数，以 V8 合成状态、预置签名文本及事件/回调计数替身执行三组探针：错误签名无屏障时连接 Promise 拒绝、Client error 事件 0、connect 事件 1、就绪队列调用 1；在帧间观察连接 Promise 拒绝后，后续就绪帧不投递、connect 及队列调用均 0；匹配签名文本对照完成连接。3/3 是前次已执行的源码片段行为探针，不是完整 SDK、Node Socket、密码学或真实认证验收。本次未重新运行探针。源级风险尚未发生在已接线仓库运行入口，不作为已发生的仓库错误新增 E 编号。
+
+**装配候选验收条件。**
+
+- 从已核验的固定依赖槽位解析 pg、Provider 与 Toolchain 公开入口，核实纯 JS Client 的实际 stream 注入契约及类型。仅消费一次固定合成端点，提前登记连接 Promise 的拒绝观察及关闭处理，不在 SDK 注册监听前同步发出 connect，不允许任意 URL、真实凭据、环境继承、私有属性或猴子补丁。
+- 固定 StartupMessage 使用协议 3.0 无类型字节长度前缀，核对 user、database、client_encoding=UTF8 和显式允许的会话参数，拒绝缺失、重复、额外和漂移字段、SSLRequest、CancelRequest、replication、任意 options。固定源码 ConnectionParameters 对多种假值回退到环境或默认值，不能仅传空字符串或 false 推断隔离；应使用白名单环境并核对实际传出字节。
+- 保持 §11.8.53 整批有界审核，已审核 server 帧逐个串行投递；单独交付 SASL final，允许已登记的连接拒绝处理运行后检查永久失效、截止及关闭状态。失败清理待投递帧、终止本次传输，不再投递 AuthenticationOk/ReadyForQuery。不得提前等待整个 connect 成功形成死锁；单个微任务屏障只在上述片段探针中成立，实际固定 SDK 的调度、背压、重入和解析行为仍须实测。
+- 主动硬截止覆盖连接前、异步密码回调及计算、分帧投递和清理，并使用单调时钟检查迟到定时器；失败、EOF、写入拒绝、重复连接、未知方向、迟到异步完成和关闭前重入永久消费，不转发原始错误。调用 destroy 或 close Promise 返回不等于实际本地关闭及远端后端回收。
+- 使用合成协议端执行固定 SDK 正负向：正确密码证明、错误密码、错误服务端签名且后续帧粘包、拆分及迟到帧；独立核对 connect Promise、事件、发送字节及实际关闭。明文、MD5、直接成功和其他机制负向须证明未发送口令或证明帧。禁止排队或发送任意 SQL，认证后业务流量继续拒绝，后续同连接规划独立评审。
+
+**交付边界。** 本次仅补齐前次审查文档，未修改执行代码、依赖、锁、镜像入口、HBA、监听地址或 main。上一轮已获取错误复盘全文但未逐段读完，本轮亦未完成编码前全文阅读，按 AGENTS.md 不进入代码修改。boundary 预计仍为 359 项，未重跑原 14 项或正式全仓 Node/Vite+、中文、共享配置及文档检查。clientScramRequired、serverSignatureVerified、nativeConnectionVerified、planningConnectionVerified、databaseAuthenticated、databaseBackendsReclaimed、baselineCatalogVerified、baselineAclVerified、databaseAdmissionPassed、planAdmitted、databaseWriteAdmitted、startupAdmitted、productionAdmitted 均为 false。未使用真实口令、执行 Docker、数据库、Prisma、DDL/DML 或授权。继续原 Draft PR #308，Assignee adui-dev，不合并；实际固定包装配与合成协议端仍是既定下一项，缺证据不推进真实连接。

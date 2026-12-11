@@ -320,3 +320,5 @@ A9-17 及开放 PR 中的 A9-18～A9-20 等扩展标记亦不得被重新分配�
 - PR #308 续作固定 RC25 公开控制接口与认证前防降级取证：发布壳公开 driver/control 与 toolchain/cli/control-api、同驱动规划路线已定位，尚缺固定发布包与无真实凭据的协议实测；本批仅文档，boundary 预计 345 项不变。见 [ADR-0080 第 11.8.52 节](adr/0080-gateway-trust-postgresql-transaction.md)。继续实际公开接口和认证前候选，实际操作授权不变。
 
 - PR #308 续作固定原生 SCRAM 双向字节门禁候选：唯一机制、双向顺序、拆包粘包、启动空闲帧和有界拒绝；原生 Node 14/14，boundary 预计 359 项。见 [ADR-0080 第 11.8.53 节](adr/0080-gateway-trust-postgresql-transaction.md)。下一步固定 SDK 合成协议端及传输装配；真实操作仍拒绝。
+
+- PR #308 续作固定 SDK 受控传输装配前置审查：上轮固定上游片段 V8 签名错误投递屏障探针 3/3，本轮补交文档，固定发布原件请求仍因 DNS 失败，未复跑或新增正式测试。编码前全文阅读未完成，仅文档；boundary 预计 359 项不变。详见 [ADR-0080 第 11.8.54 节](adr/0080-gateway-trust-postgresql-transaction.md)。继续实际固定 SDK 合成协议端与受控传输装配，所有实际准入及独立操作授权不变。
