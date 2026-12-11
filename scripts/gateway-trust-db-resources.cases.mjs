@@ -778,3 +778,24 @@ void test("主动撤销双容器停止态记录仅结束本地登记并保留资
   assert.equal(d.state.tool, tool);
   assert.equal(d.calls.length, calls);
 });
+
+void test("外部附加审批参数不能替换固定宿主审批或进入创建步骤", () => {
+  const d = dualFixture();
+  const plan = d.prepare();
+  const before = d.mutationCount();
+  let invoked = false;
+  const externalApproval = {
+    toolImageApproved: true,
+    startupAdmitted: true,
+    assertApproved: () => { invoked = true; },
+    createStopped: () => { invoked = true; return nativeId; },
+  };
+  assert.throws(
+    () => Reflect.apply(requestGatewayTrustDbDualStoppedCreation, undefined, [d.run, plan, externalApproval]),
+    /风险与操作授权尚未获批准/u,
+  );
+  assert.equal(invoked, false);
+  assert.equal(d.state.tool, null);
+  assert.equal(d.mutationCount(), before);
+  assert.throws(() => registerGatewayTrustDbDualStopped(d.run, plan, nativeId), /缺少本次双容器候选/u);
+});

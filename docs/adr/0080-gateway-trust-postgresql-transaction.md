@@ -752,3 +752,17 @@ CycloneDX 有限投影支持顶层/嵌套组件（最多 20000、深度 8），�
 新增宿主资源六项回归（预计该文件 31 项，原 25 项），覆盖重入、缺审批、创建前漂移、原对象和端口绑定、主动撤销、禁止回退及无额外资源操作。原 boundary 预计 325 项不变，host/boundary/ready 脚本不变。协作环境使用候选原文的宿主、原生工具、引导模块和同步资源夹具执行 V8 适配 21/21（28188 个断言，包含六项新增），使用有限 Node API 替身，不是原生 Node 完整宿主验收。Linux Node 22.16.0 对候选两块生命周期源码逐字恢复，原文 SHA-256 b593fbbed0bc763aa0de01014d03ea9dd0526d5657cd6b1cf038e7ffb954927e（1920 字节）和 da4c4883ef96700b387dfe640c54e08f53bf3826775836a040fc0ad614f74cb7（1274 字节）与远端提取一致；两块及独立探针 node --check 通过，真实 node:test 8/8（114.442861ms，零失败、取消、跳过、todo），仅生命周期函数配合模拟快照端口，非仓库六项完整 Node 复验。源码 Blob ea88bf99f4222621002f280a57fc92b41a9aa950、回归 Blob 4b8d2fe75bb662ea97ec657dd454a01c96af1fea。完整 Node 宿主、固定 Vite+、中文、文档、真实 Docker 与供应链审批均待集中验收。Git 直连 DNS 失败，错误复盘全文重新获取并核对相关条目，未逐段人工重新通读。
 
 保持原 PR #308 Draft，不合并，不运行 Docker、Scanner、Prisma、数据库初始化、DDL/DML、授权或生产操作。实际受控创建、启动/回收及同连接 SCRAM 认证仍待后续实现与独立审批，本节不改变既定路线。
+
+### 11.8.46 受控工具停止态创建执行编排候选
+
+复用原单库停止态、双容器候选 WeakMap、固定原生工具 createArgs 及双次宿主快照。新增无 Docker 导入、无 CLI、无授权签发的同步内部执行编排 executeGatewayTrustNativeStoppedCreation：校验完整数据库 ID，复验原候选，独立审批，审批后再次复验，执行一次固定创建，核对新完整工具 ID（不能等于数据库 ID），取得冻结且绑定本次工具、startupAdmitted=false 的后置记录。布尔或异步审批/复验结果、短 ID、非法 ID、额外输出、异步或身份漂移记录均拒绝；阶段诊断固定脱敏，不输出外部命令原文，不自动重试、停止、删除或接管资源。
+
+原宿主 requestGatewayTrustDbDualStoppedCreation 仍仅接受同一端口与原对象，先永久消费候选，再将闭包固定复验、审批、命令与后置审核接入内部编排。两次创建前复验均重新从原镜像/数据库/创建标签生成参数并与冻结候选完整比较；创建步骤仅使用 checked 与该固定 argv、既有 30 秒预算。外部附加布尔值、审批器、容器 ID 或命令无法替换宿主内部端口。当前私有 requireDualCreationApproval 仍无任何成功分支，必须在取得独立镜像安全、许可及实际操作授权后另行实现绑定审批记录；因此当前宿主实际创建分支不可到达，不是已经获准执行。无新 CLI。复用双次停止态核验，原外部 ID 只读登记状态与 toolCreationVerified=false 保持不变；未来仅同次固定命令返回的完整 ID 经双次审核后生成 GATEWAY_TRUST_DUAL_STOPPED_CREATION_VERIFIED、toolCreationVerified=true，仍不证明实际运行隔离、镜像已获批准、数据库访问、写入、启动或生产准入。现阶段不签发该正向真实记录。
+
+同时为本模块六处资源 ID 排序补显式 UTF-16 比较器，保持原字典序、精确成员及独占卷门禁；该问题为源码复核发现（参照 E-221），未取得本机正式 Lint 失败日志。原数据库启动及数据卷契约不变。未实际创建、启动、连接或初始化容器；共享网络命名空间在实际 Docker 停止态创建时的兼容性仍待验收。
+
+新增独立原生创建编排十项和原宿主资源一项，共十一项；资源文件测试声明从 31 增至 32，原 boundary 预计 325 项不变。新增编排专项追加到既有 test:gateway:trust:host，package.json 与 scripts/check-shared-config.mjs 精确命令同步，原 ready、boundary 命令及依赖不变。协作 Linux Node.js 22.16.0 实际对两份新增完整 MJS 运行 node --check、node --test（10/10，75.492613ms，零失败、取消、跳过、todo），TypeScript 5.8.3 strict checkJs/noEmit/NodeNext 及本地 Node 声明检查退出 0；新增生产模块与测试的 Git Blob 分别为 5dd7c63545b4b03b9c916eb9eb65075b88b400a7、73e180265108972fbc7038e606c68b67a4488ddf，与实测文件完全一致。十项以同步端口替身覆盖固定正向顺序、审批缺失、非同步返回、二次复验、未知创建结果、非法工具 ID、后置失败及记录身份与准入拒绝；不提供真实 Docker 或实际审批。
+
+最终宿主 Blob 8ff91296a1deeb8adb24d145f5a9cf3bdc463afe、资源测试 Blob 0289f0f7a9533dfa3827f8db720f9bebc9d33ca0；以远端候选原文装配宿主、原工具、原引导及新编排模块，使用有限 Node API、断言、克隆和哈希替身（SHA-256 两已知向量先验通过），实际 V8 同步子集 22/22（29184 个断言，含原十项、后续十二项双容器与新增附加审批参数拒绝），未运行原异步宿主测试或完整 Node ESM。实际正向创建命令及后置来源记录在真实宿主上仍不可达，不能以独立核心替身通过认定已执行真实创建。共享配置与 package JSON 静态对照及原 ready 未变已核对；未运行正式 config:check、Vite+、中文/文档及全仓质量链。GitHub 直连 DNS 未解析，协作环境无固定 pnpm/Vite+，编码前重新获取错误复盘全文并核对 E-221/E-222/E-239/E-263/E-265/E-270 等相关条目，未逐段人工重新通读。
+
+保持 PR #308 Draft，未执行真实 Docker、Scanner、Prisma、数据库、授权、设备或生产操作，不修改依赖、锁、Dockerfile 或 main。继续双容器运行态隔离、同连接 SCRAM、数据库基准及后置回收；实际创建与启动仍依赖独立镜像风险/许可审批及操作授权。

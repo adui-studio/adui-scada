@@ -7770,3 +7770,13 @@ Linux Node 22.16.0 实际从固定远端原文恢复完整原名册及内层文�
 Git 直连 DNS 失败，缺固定 pnpm/Vite+，未执行完整 Node 31 项（包括原异步宿主）、全仓类型、Lint、中文文案、共享配置或 Markdown 检查；未执行真实 Docker、Scanner、Prisma、数据库、设备或授权。编码前重新获取错误复盘全文并核对有关重入、生命周期和替身边界条目，未逐段人工重新通读。保持原 PR Draft，镜像风险与许可未经批准，新增创建请求始终拒绝，撤销仅终止本地记录，不意味着宿主资源回收。实际受控创建/启动、同连接 SCRAM 与真实后置回收仍待集中开发及独立授权。
 
 详见 [ADR-0080 第 11.8.45 节](adr/0080-gateway-trust-postgresql-transaction.md)。
+
+## 2026-12-11 · A9-07c3b2 受控工具停止态创建执行编排候选
+
+新增独立原生创建编排十项和原宿主资源一项，共十一项；资源文件测试声明从 31 增至 32，原 boundary 预计 325 项不变。新增编排专项追加到既有 test:gateway:trust:host，package.json 与 scripts/check-shared-config.mjs 精确命令同步，原 ready、boundary 命令及依赖不变。协作 Linux Node.js 22.16.0 实际对两份新增完整 MJS 运行 node --check、node --test（10/10，75.492613ms，零失败、取消、跳过、todo），TypeScript 5.8.3 strict checkJs/noEmit/NodeNext 及本地 Node 声明检查退出 0；新增生产模块与测试的 Git Blob 分别为 5dd7c63545b4b03b9c916eb9eb65075b88b400a7、73e180265108972fbc7038e606c68b67a4488ddf，与实测文件完全一致。十项以同步端口替身覆盖固定正向顺序、审批缺失、非同步返回、二次复验、未知创建结果、非法工具 ID、后置失败及记录身份与准入拒绝；不提供真实 Docker 或实际审批。
+
+最终宿主 Blob 8ff91296a1deeb8adb24d145f5a9cf3bdc463afe、资源测试 Blob 0289f0f7a9533dfa3827f8db720f9bebc9d33ca0；以远端候选原文装配宿主、原工具、原引导及新编排模块，使用有限 Node API、断言、克隆和哈希替身（SHA-256 两已知向量先验通过），实际 V8 同步子集 22/22（29184 个断言，含原十项、后续十二项双容器与新增附加审批参数拒绝），未运行原异步宿主测试或完整 Node ESM。实际正向创建命令及后置来源记录在真实宿主上仍不可达，不能以独立核心替身通过认定已执行真实创建。共享配置与 package JSON 静态对照及原 ready 未变已核对；未运行正式 config:check、Vite+、中文/文档及全仓质量链。GitHub 直连 DNS 未解析，协作环境无固定 pnpm/Vite+，编码前重新获取错误复盘全文并核对 E-221/E-222/E-239/E-263/E-265/E-270 等相关条目，未逐段人工重新通读。
+
+保持 PR #308 Draft，未执行真实 Docker、Scanner、Prisma、数据库、授权、设备或生产操作，不修改依赖、锁、Dockerfile 或 main。继续双容器运行态隔离、同连接 SCRAM、数据库基准及后置回收；实际创建与启动仍依赖独立镜像风险/许可审批及操作授权。
+
+详见 [ADR-0080 第 11.8.46 节](adr/0080-gateway-trust-postgresql-transaction.md)。

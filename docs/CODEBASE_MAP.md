@@ -2924,3 +2924,9 @@ Windows 增量验收：`pnpm run build:core && pnpm run test:gateway:fins && nod
 
 - [宿主登记](../scripts/gateway-trust-db-host.mjs)：两个复验入口在查询期间暂停登记，新增固定创建请求（当前无批准始终拒绝）和候选/停止态本地撤销；不创建、启动、停止或删除资源。
 - [宿主资源专项](../scripts/gateway-trust-db-resources.cases.mjs)：新增六项回归，预计 31 项；V8 同步子集 21/21、原生 Node 函数片段独立探针 8/8，完整原生宿主及正式质量链待验收。
+
+## 2026-12-11 · A9-07c3b2 受控工具停止态创建执行编排候选
+
+- [停止态创建内部编排](../scripts/gateway-trust-db-native-create.mjs)：同步复验、独立审批、二次复验、单次创建、完整 ID 和冻结后置记录，阶段脱敏且不自行访问 Docker 或签发审批。
+- [宿主登记](../scripts/gateway-trust-db-host.mjs)：原候选一次性消费，绑定固定参数及私有审批；现阶段审批始终拒绝，原外部 ID 只读记录与未来命令创建记录分开，原数据库契约不变。
+- [原生创建专项](../scripts/gateway-trust-db-native-create.cases.mjs)：十项实际 Node 替身回归 10/10，接入 host 专项；[宿主资源专项](../scripts/gateway-trust-db-resources.cases.mjs) 新增一项，预计 32 项，同步 V8 适配 22/22，正式宿主和真实 Docker 待验收。

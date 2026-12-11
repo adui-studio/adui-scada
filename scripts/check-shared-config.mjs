@@ -1160,7 +1160,7 @@ assert.ok(
 
 assert.equal(
   scripts["test:gateway:trust:host"],
-  "node --test scripts/gateway-trust-db-host.cases.mjs scripts/gateway-trust-db-resources.cases.mjs scripts/gateway-trust-db-secrets.cases.mjs scripts/gateway-trust-db-ntfs.cases.mjs scripts/gateway-trust-db-bootstrap.cases.mjs scripts/gateway-trust-db-start.cases.mjs",
+  "node --test scripts/gateway-trust-db-host.cases.mjs scripts/gateway-trust-db-resources.cases.mjs scripts/gateway-trust-db-secrets.cases.mjs scripts/gateway-trust-db-ntfs.cases.mjs scripts/gateway-trust-db-bootstrap.cases.mjs scripts/gateway-trust-db-start.cases.mjs scripts/gateway-trust-db-native-create.cases.mjs",
 );
 assert.equal(
   scripts["db:prisma8:gateway:host:preflight"],

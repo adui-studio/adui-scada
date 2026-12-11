@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual } from "node:util";
 import { buildGatewayTrustContainerArgs, gatewayTrustBootstrap, gatewayTrustBootstrapCommand } from "./gateway-trust-db-bootstrap.mjs";
 import { startGatewayTrustBootstrap } from "./gateway-trust-db-start.mjs";
+import { executeGatewayTrustNativeStoppedCreation } from "./gateway-trust-db-native-create.mjs";
 import { buildGatewayTrustNativeToolStoppedArgs, reviewGatewayTrustNativeToolStopped, verifyGatewayTrustNativeToolLocalImage } from "./gateway-trust-db-native-tool.mjs";
 
 const indexDigest = "sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e";
@@ -132,7 +133,7 @@ function requireResources(run, expected, volumeExpected = Boolean(expected)) {
   if (expected?.toolId !== undefined) {
     requireMatch(isId(expected.containerId) && isId(expected.toolId) && expected.containerId !== expected.toolId,
       "可信采集双容器身份不一致");
-    requireMatch(isDeepStrictEqual(list(run, "container", projectLabel).sort(), [expected.containerId, expected.toolId].sort()) &&
+    requireMatch(isDeepStrictEqual(list(run, "container", projectLabel).sort(compareCodeUnits), [expected.containerId, expected.toolId].sort(compareCodeUnits)) &&
       isDeepStrictEqual(list(run, "container", "name=" + target.container), [expected.containerId]) &&
       isDeepStrictEqual(list(run, "container", "name=" + nativeToolName), [expected.toolId]),
     "可信采集双容器资源名册不一致，禁止接管");
@@ -155,6 +156,11 @@ function requireResources(run, expected, volumeExpected = Boolean(expected)) {
 function requireArchitecture(run) {
   const platform = checked(run, ["info", "--format", "{{.OSType}}/{{.Architecture}}"], "引擎平台");
   requireMatch(["linux/amd64", "linux/x86_64"].includes(platform), "可信采集仅允许 Linux AMD64 引擎");
+}
+
+/** @param {string} left 左侧标识。 @param {string} right 右侧标识。 */
+function compareCodeUnits(left, right) {
+  return left < right ? -1 : left > right ? 1 : 0;
 }
 
 function canonical(value) {
@@ -223,7 +229,7 @@ function reserveSnapshot(run, record, volumeExpected, containerId, toolId) {
   const filter = "label=" + creationLabel + "=" + record.creationId;
   const containerIds = containerId === undefined ? [] : [containerId];
   requireMatch(
-    isDeepStrictEqual(list(run, "container", filter).sort(), (toolId === undefined ? containerIds : [...containerIds, toolId]).sort()) &&
+    isDeepStrictEqual(list(run, "container", filter).sort(compareCodeUnits), (toolId === undefined ? containerIds : [...containerIds, toolId]).sort(compareCodeUnits)) &&
       isDeepStrictEqual(list(run, "network", filter), [record.networkId]) &&
       isDeepStrictEqual(list(run, "volume", filter), volumeExpected ? [target.volume] : []) &&
       isDeepStrictEqual(list(run, "container", "volume=" + target.volume), containerIds),
@@ -453,7 +459,7 @@ function requireStoppedSnapshot(run, record, toolId) {
 /** @typedef {Parameters<typeof buildGatewayTrustNativeToolStoppedArgs>[0]} NativeImageProof 同模块原始构建元数据审核记录。 */
 /** @typedef {{databaseId: string, imageId: string, creationId: string, createArgs: readonly string[], startupAdmitted: false}} DualStoppedPlan 未获授权的内部停止态创建候选。 */
 /** @typedef {{run: DockerRun, database: Readonly<StoppedRecord>, image: NativeImageProof}} DualStoppedContext 原端口及独立证据引用。 */
-/** @typedef {{status: string, databaseId: string, toolId: string, imageId: string, hostFingerprint: string, stoppedHostSnapshotMatched: true, toolCreationVerified: false, startupAdmitted: false}} DualStoppedRecord 有限只读宿主登记。 */
+/** @typedef {{status: string, databaseId: string, toolId: string, imageId: string, hostFingerprint: string, stoppedHostSnapshotMatched: true, toolCreationVerified: boolean, startupAdmitted: false}} DualStoppedRecord 有限停止态宿主登记。 */
 /** @type {WeakMap<Readonly<DualStoppedPlan>, DualStoppedContext>} 一次性候选登记，不构成创建授权。 */
 const dualStoppedPlans = new WeakMap();
 /** @type {WeakMap<Readonly<DualStoppedRecord>, DualStoppedContext>} 只读登记与原端口及证据绑定。 */
@@ -513,22 +519,41 @@ export function verifyGatewayTrustDbDualStoppedPlan(run, plan) {
 }
 
 /**
- * 固定双容器创建准入边界：当前供应链仅有取证候选，尚无独立风险审批。
- * 消费原候选后只读复验；不得把调用方标志、外部 ID 或扫描退出码作为授权。
+ * 固定宿主审批门禁；当前只有供应链取证候选，没有可签发实际操作的审批记录。
+ * 不接受外部确认值或可注入审批器；未来审批必须独立绑定原镜像和本次资源。
+ * @returns {void} 当前阶段始终拒绝。
+ */
+function requireDualCreationApproval() {
+  throw new GatewayTrustHostError("可信采集原生工具镜像风险与操作授权尚未获批准；未创建或启动容器");
+}
+
+/**
+ * 同进程一次性固定停止态创建编排；当前审批门禁始终拒绝实际创建。
+ * 不接受任意命令、容器标识或调用方审批器；只有独立批准后才可能进入固定创建步骤。
  * @param {DockerRun} run 同一本机端口。
  * @param {Readonly<DualStoppedPlan>} plan 原候选对象。
- * @returns {never} 当前阶段始终拒绝实际创建。
+ * @returns {Readonly<DualStoppedRecord>} 未来获批准且完整后置核验后的停止态记录。
  */
 export function requestGatewayTrustDbDualStoppedCreation(run, plan) {
   const context = dualStoppedPlans.get(plan);
   requireMatch(context && context.run === run, "可信采集缺少本次双容器候选记录");
   dualStoppedPlans.delete(plan);
-  try {
-    requireDualPlanSnapshot(context);
-  } catch {
-    throw new GatewayTrustHostError("可信采集双容器创建前证据已漂移；禁止重试或接管");
-  }
-  throw new GatewayTrustHostError("可信采集原生工具镜像风险与操作授权尚未获批准；未创建或启动容器");
+  return executeGatewayTrustNativeStoppedCreation({
+    databaseId: context.database.containerId,
+    verifyBefore: () => {
+      requireDualPlanSnapshot(context);
+      requireMatch(
+        isDeepStrictEqual(
+          buildGatewayTrustNativeToolStoppedArgs(context.image, context.database.containerId, context.database.creationId),
+          plan.createArgs,
+        ),
+        "可信采集固定工具创建参数已漂移",
+      );
+    },
+    assertApproved: requireDualCreationApproval,
+    createStopped: () => checked(run, [...plan.createArgs], "固定原生工具停止态创建"),
+    verifyCreated: (toolId) => captureDualStoppedRecord(context, toolId, true),
+  });
 }
 
 /**
@@ -548,8 +573,8 @@ function dualStoppedSnapshot(context, toolId) {
   verifyNativeImageOnHost(context);
   const db = requireStoppedSnapshot(run, database, toolId);
   const roster = {
-    projectContainerIds: list(run, "container", projectLabel).sort(),
-    creationContainerIds: list(run, "container", "label=" + creationLabel + "=" + database.creationId).sort(),
+    projectContainerIds: list(run, "container", projectLabel).sort(compareCodeUnits),
+    creationContainerIds: list(run, "container", "label=" + creationLabel + "=" + database.creationId).sort(compareCodeUnits),
     databaseNameIds: list(run, "container", "name=" + target.container),
     toolNameIds: list(run, "container", "name=" + nativeToolName),
     networkMemberIds: Object.keys(db.network.members ?? {}),
@@ -573,22 +598,34 @@ export function registerGatewayTrustDbDualStopped(run, plan, toolId) {
   requireMatch(context && context.run === run, "可信采集缺少本次双容器候选记录");
   dualStoppedPlans.delete(plan);
   try {
-    requireMatch(isId(toolId) && toolId !== context.database.containerId, "可信采集工具容器 ID 无效");
-    const before = dualStoppedSnapshot(context, toolId);
-    requireMatch(isDeepStrictEqual(dualStoppedSnapshot(context, toolId), before), "可信采集双容器停止态证据漂移");
-    /** @type {Readonly<DualStoppedRecord>} 有限宿主登记。 */
-    const record = Object.freeze({
-      ...before.proof, status: "GATEWAY_TRUST_DUAL_STOPPED_SNAPSHOT_MATCHED",
-      databaseId: context.database.containerId, toolId, imageId: context.image.imageId,
-      hostFingerprint: reservationFingerprint(before), stoppedHostSnapshotMatched: true,
-      toolCreationVerified: false, runtimeIsolationVerified: false, databaseAccessed: false,
-      databaseWritten: false, startupAdmitted: false,
-    });
-    dualStoppedRecords.set(record, context);
-    return record;
+    return captureDualStoppedRecord(context, toolId, false);
   } catch {
     throw new GatewayTrustHostError("可信采集双容器停止态登记失败；未执行启动或删除，禁止重试或接管");
   }
+}
+
+/**
+ * 仅内部生成同次停止态记录，外部传入标识的只读登记不证明创建来源。
+ * @param {DualStoppedContext} context 已消费候选的原上下文。
+ * @param {string} toolId 完整工具标识。
+ * @param {boolean} toolCreationVerified 是否由本次固定创建命令返回且经后置审核。
+ * @returns {Readonly<DualStoppedRecord>} 有限停止态宿主记录。
+ */
+function captureDualStoppedRecord(context, toolId, toolCreationVerified) {
+  requireMatch(isId(toolId) && toolId !== context.database.containerId, "可信采集工具容器 ID 无效");
+  const before = dualStoppedSnapshot(context, toolId);
+  requireMatch(isDeepStrictEqual(dualStoppedSnapshot(context, toolId), before), "可信采集双容器停止态证据漂移");
+  /** @type {Readonly<DualStoppedRecord>} 有限宿主登记。 */
+  const record = Object.freeze({
+    ...before.proof,
+    status: toolCreationVerified ? "GATEWAY_TRUST_DUAL_STOPPED_CREATION_VERIFIED" : "GATEWAY_TRUST_DUAL_STOPPED_SNAPSHOT_MATCHED",
+    databaseId: context.database.containerId, toolId, imageId: context.image.imageId,
+    hostFingerprint: reservationFingerprint(before), stoppedHostSnapshotMatched: true,
+    toolCreationVerified, runtimeIsolationVerified: false, databaseAccessed: false,
+    databaseWritten: false, startupAdmitted: false,
+  });
+  dualStoppedRecords.set(record, context);
+  return record;
 }
 
 /** @param {DockerRun} run 同一本机端口。 @param {Readonly<DualStoppedRecord>} record 原双容器登记对象。 */
