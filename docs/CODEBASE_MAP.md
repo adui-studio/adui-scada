@@ -2968,3 +2968,8 @@ Windows 增量验收：`pnpm run build:core && pnpm run test:gateway:fins && nod
 
 - [原生 SCRAM 双向字节门禁](../scripts/gateway-trust-db-native-scram.mjs)：固定非 TLS 认证、启动帧顺序、分段与预算；仅离线帧形状候选，不连接 Socket 或验证签名密码学。
 - [协议门禁专项](../scripts/gateway-trust-db-native-scram.cases.mjs)：实际 Node 14/14；接入 boundary，固定 SDK 和传输装配待开发。
+
+## 2026-12-11 · A9-07c3b2 原生认证前受控传输编排候选
+
+- [认证前受控传输](../scripts/gateway-trust-db-native-auth-transport.mjs)：固定合成 StartupMessage、端口及连接 Promise 单次消费、原门禁整批审核后逐帧交付、连接拒绝观察屏障、主动取消及独立关闭；不提供真实 Socket、SDK、凭据或 SQL。
+- [传输编排专项](../scripts/gateway-trust-db-native-auth-transport.cases.mjs)：15 项真实 Node 合成端口回归，接入 boundary；实际 SDK 与密码学、Socket/后端关闭及所有真实准入待验收。

@@ -5149,3 +5149,9 @@ clientScramRequired、nativeConnectionVerified、planningConnectionVerified、da
 前次固定 pg@8.23.1 源码及锁审查发现认证期签名错误可能只拒绝连接 Promise 而不触发 Client error；继续交付同包后续 ReadyForQuery 仍可能触发 connect 事件及就绪队列。前次三组固定方法原文 V8 合成控制流探针实际 3/3：错误签名无屏障复现假就绪、观察拒绝后阻断后续投递、匹配签名文本对照完成，非完整 SDK 或真实密码学/Socket 验收。本轮确认前次写入未更新分支，重新补交审查文档；实际 Git 和 npm 固定归档请求仍因 DNS 失败，未取得固定 SDK 原件，未复跑探针。装配须固定依赖解析与启动消息、独占连接、逐帧串行交付、SASL final 与后续帧拒绝观察屏障、主动终止及实际关闭；不能等待整体连接成功后才交付 ReadyForQuery。负向须核对无口令或证明发送，保持认证后 SQL 拒绝。详见 [ADR-0080 第 11.8.54 节](adr/0080-gateway-trust-postgresql-transaction.md)。
 
 编码前错误复盘全文阅读仍未完成，依据 AGENTS.md 本批仅文档，不修改代码、配置、依赖或锁。boundary 预计 359 项不变，正式质量链未运行，实际 SDK 受控传输和合成协议端仍待开发。真实认证、连接、后端回收、规划、基准、ACL、数据库写入及生产等准入保持 false，未执行 Docker、Prisma、数据库、DDL/DML 或授权。不修改 main，不合并 PR #308。
+
+## 2026-12-11 · A9-07c3b2 原生认证前受控传输编排候选
+
+新增 gateway-trust-db-native-auth-transport.mjs 及独立专项，复用原双向 SCRAM 字节门禁。固定合成 StartupMessage、端口及连接 Promise 单次消费、整批审核与逐帧异步投递、签名帧后观察连接拒绝及阻断后续成功/就绪帧、15 秒运行与 3 秒独立关闭预算、先取消再清理、迟到完成不得恢复交付。关闭响应不证明实际 Socket 或后端消失；不读取就绪之后的业务消息。合成端口不提供实际 SDK、网络、真实口令、密码学或 SQL。
+
+协作 Linux Node 22.16.0 新增专项实际 15/15，语法及 TypeScript 5.8.3 strict checkJs 局部检查通过，boundary 预计 374 项。同步 package.json 与共享配置精确命令，ready 不变。全量 boundary、正式 Vite+、共享配置、中文、文档和 Windows 验收未执行。错误复盘全文重新取得，前 663 行逐段查看，其余全文程序化规则审查及相关条目全文复读，未逐段展开其余历史日志，正式全文通读门禁仍有缺口。Git 与 npm registry 直连 DNS 不通，固定发布包未取得，未安装替代版本。实际 SDK/合成密码学协议端、同连接规划、目录/ACL 与实际关闭仍待开发和验收。全部真实准入 false，不改依赖、锁、镜像入口、HBA、监听地址或 main，不执行 Docker、数据库、Prisma、DDL/DML 或授权。详见 [ADR-0080 第 11.8.55 节](adr/0080-gateway-trust-postgresql-transaction.md)。PR #308 保持 Draft、Assignee adui-dev，不合并。

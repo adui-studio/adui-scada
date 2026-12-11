@@ -874,3 +874,15 @@ clientScramRequired、nativeConnectionVerified、planningConnectionVerified、da
 - 使用合成协议端执行固定 SDK 正负向：正确密码证明、错误密码、错误服务端签名且后续帧粘包、拆分及迟到帧；独立核对 connect Promise、事件、发送字节及实际关闭。明文、MD5、直接成功和其他机制负向须证明未发送口令或证明帧。禁止排队或发送任意 SQL，认证后业务流量继续拒绝，后续同连接规划独立评审。
 
 **交付边界。** 本次仅补齐前次审查文档，未修改执行代码、依赖、锁、镜像入口、HBA、监听地址或 main。上一轮已获取错误复盘全文但未逐段读完，本轮亦未完成编码前全文阅读，按 AGENTS.md 不进入代码修改。boundary 预计仍为 359 项，未重跑原 14 项或正式全仓 Node/Vite+、中文、共享配置及文档检查。clientScramRequired、serverSignatureVerified、nativeConnectionVerified、planningConnectionVerified、databaseAuthenticated、databaseBackendsReclaimed、baselineCatalogVerified、baselineAclVerified、databaseAdmissionPassed、planAdmitted、databaseWriteAdmitted、startupAdmitted、productionAdmitted 均为 false。未使用真实口令、执行 Docker、数据库、Prisma、DDL/DML 或授权。继续原 Draft PR #308，Assignee adui-dev，不合并；实际固定包装配与合成协议端仍是既定下一项，缺证据不推进真实连接。
+
+### 11.8.55 原生认证前受控传输编排候选
+
+新增独立 gateway-trust-db-native-auth-transport.mjs，复用未修改的 §11.8.53 字节门禁；仅由同进程受信合成 read/deliver/close 端口及连接 Promise 驱动，不提供 Socket、地址、SDK 构造、真实口令、环境解析或 SQL 入口。固定协议 3.0 StartupMessage 只允许合成 user/database/application_name=adui_scram_probe、client_encoding=UTF8 的精确字节序列；完整前不投递，拒绝缺失、重复、附加、漂移、SSLRequest、CancelRequest、截断和尾随。固定参数顺序、名称及非 TLS 协议是本批离线候选选择，不假定实际 SDK 必然生成一致字节。
+
+一次性消费端口及连接 Promise，保存原端口方法并检测漂移。首先登记连接拒绝观察，正常路径不等待整个连接成功才投递 ReadyForQuery。原门禁先审核输入整批，随后逐帧串行异步交付；每帧后给已登记的 Promise 拒绝处理执行机会，再复核永久取消、端口身份及单调截止。合成 SASL final 触发异步拒绝时同批 AuthenticationOk、参数、BackendKeyData、ReadyForQuery 均不再投递；非法尾部整批不交付，提前成功同样拒绝。完成只在合法空闲 ReadyForQuery 已开始交付、传输响应正常、原门禁完成、连接 Promise 成功且截止未到时进入本地清理，不读取后续 SQL。合成端点必须满足契约；此微任务屏障及异步交付不证明实际 pg parser/Socket 调度、背压或密码学核验，不能把同包形状正确当作真实认证成功。
+
+默认运行预算 15 秒、独立关闭预算 3 秒，只允许收紧。主动 AbortController 取消挂起等待，单调时钟复核迟到定时器，失败先永久失效再调用原关闭一次；迟到读取或交付结果不再进入循环，关闭拒绝或超时不交付成功证据，不输出原始错误。仅受信合成端口支持该取消约定，不能强制抢占同步阻塞、撤回已交付字节或强行终止不合作的端口；关闭 Promise 只代表合成关闭响应，socketClosed=false。保留原门禁全部真实签名、认证、连接、回收、规划、基准、ACL、启动、数据库写入和生产准入 false。
+
+协作 Linux Node 22.16.0 实际新增专项 15/15，零失败、取消、跳过、todo；两份 node --check 与 TypeScript 5.8.3 strict checkJs/noEmit/NodeNext 局部检查通过。本地恢复并核验原门禁 Git Blob cb8750b4c8bfa19f60e978f8d14943f2f8820567；核心、测试新 Blob 73aa4d3d23b8fe691a3bcf1d5a0e6cacaa571d30、d0be05cdfd4e782f4c42b0a3640b94ccf16bd0ec 与实测文件一致。新增测试纳入 boundary 精确命令及共享配置断言，JSON 静态对照通过，ready 不变，集中预计 374 项（359+15）。未运行全量 boundary、Vite+、正式 config:check、messages:check、docs:check 或 Windows 质量链。编码前重新取得错误复盘完整 2409 行，逐段查看前 663 行、全文程序化核对其余条目并回读本次相关规则全文，未逐段展开其余历史日志，不能声明正式全文通读门禁已全部满足。
+
+固定 npm 原件仍未取得，直连 GitHub 与 registry DNS 不通；未安装替代 SDK。不改依赖、锁、镜像入口、HBA、监听地址或 main，不执行真实 Socket、Docker、数据库、Prisma、DDL/DML 或授权。下一步仍需固定发布包 SRI、实际公开入口与受控 stream 接线、合成端密码证明/错误密码/错误签名及粘包实测和实际关闭证据，再进入同连接原生规划及目录/ACL；全部真实操作保持拒绝。PR #308 保持 Draft、Assignee adui-dev，不合并。

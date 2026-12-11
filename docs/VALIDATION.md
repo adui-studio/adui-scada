@@ -7844,3 +7844,11 @@ clientScramRequired、nativeConnectionVerified、planningConnectionVerified、da
 前次实际 V8 固定上游方法片段控制流探针 3/3，Client Blob 2b13c1de74ce2742e521eb2ef71803b1da579439、SCRAM Blob ea63b24130b6c04aac83bc8787a3dde46cf85683。错误签名直接投递后续就绪帧时连接 Promise 拒绝、Client error 事件 0、connect 事件 1、就绪队列调用 1；帧间观察连接 Promise 拒绝并停止交付后续帧时 connect 事件与队列调用均 0；匹配签名文本对照正常完成。仅为合成状态及固定上游方法原文探针，不证明真实 SDK、密码学验证、Socket 或 PostgreSQL 行为。详细装配验收条件见 [ADR-0080 第 11.8.54 节](adr/0080-gateway-trust-postgresql-transaction.md)。
 
 本轮核对原 PR HEAD，确认前次文档未更新分支；补交文档，未重复运行前次探针。协作 Node 22.16.0，git ls-remote 与 npm 固定 tarball HEAD 实际 DNS 失败，npm cache ls pg 无输出，缺固定发布包及其装配证据；未安装替代版本。编码前错误复盘全文阅读仍未完成，按 AGENTS.md 不修改执行代码。boundary 预计 359 项不变，未新增正式测试、未重跑原 14 项、未运行正式全仓 Vite+、Node、中文、共享配置及文档检查。实际 SDK 受控传输及合成协议端待开发；认证、签名、连接、回收、基准、ACL、规划、启动、数据库写入和生产准入均保持 false。未使用真实口令、执行 Docker、Prisma、真实数据库、DDL/DML 或授权；不改依赖、锁、镜像入口或 main，不合并。
+
+## 2026-12-11 · A9-07c3b2 原生认证前受控传输编排候选
+
+协作 Linux Node 22.16.0 实际 node --test scripts/gateway-trust-db-native-auth-transport.cases.mjs 新增 15/15，两次通过，末次 497.644291ms，零失败、取消、跳过、todo；两份 node --check 及 TypeScript 5.8.3 strict checkJs/noEmit/NodeNext 局部检查通过。实测原 SCRAM 门禁 Blob cb8750b4c8bfa19f60e978f8d14943f2f8820567，新核心 73aa4d3d23b8fe691a3bcf1d5a0e6cacaa571d30、新测试 d0be05cdfd4e782f4c42b0a3640b94ccf16bd0ec，均按原始文件 git hash-object 核对。boundary 精确脚本追加新专项，共享配置对应断言同步，JSON 静态核对一致，ready 命令原值不变；集中预计 374 项（359+15），未复跑历史 359 项、正式全量 boundary、Vite+、config:check、messages:check、docs:check 或 Windows 质量链。
+
+覆盖固定启动与认证粘包、逐字节拆分、启动身份/参数/SSL/取消/尾随/截断、方向与额外字段、明文/MD5/直接成功/其他机制、口令形状/SQL、签名触发合成连接 Promise 异步拒绝及同批后续帧不投递、非法尾部整批拒绝、提前连接成功、EOF/读取拒绝、挂起读取/交付和迟到结果、关闭拒绝/超时、同端口及连接重复或并行消费、端口漂移及非法预算。所有输入与证明/签名为合成夹具，未执行实际 pg SDK 或密码学认证。15 秒运行和 3 秒独立清理仅为主动取消及单调观察预算；不证明强制终止非合作端口、真实 Socket 或数据库后端回收。报告 socketClosed=false，其他全部真实签名、认证、连接、规划、目录/ACL、启动、数据库写入及生产准入同样保持 false。
+
+固定 npm 发布原件仍未取得，直连 Git 与 registry DNS 不通，未替换依赖或安装不同 SDK。编码前重新取得 AI_MISTAKES 完整 2409 行，前 663 行逐段查看，其余全文程序化规则核对并回读本次相关条目全文，未逐段展开其余历史日志，不声明正式全文通读门禁已全部满足。实际固定 SDK 的公开入口、受控 stream 接线、合成端密码证明/错误密码/错误签名与粘包实测、实际关闭证据仍待验收，不接入实际认证入口。未使用真实口令、不运行 Docker、数据库、Prisma、DDL/DML 或授权，不改依赖、锁、镜像入口、HBA、监听地址或 main；PR #308 保持 Draft、Assignee adui-dev，不合并。详见 [ADR-0080 第 11.8.55 节](adr/0080-gateway-trust-postgresql-transaction.md)。
