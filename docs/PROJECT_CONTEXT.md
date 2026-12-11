@@ -5087,3 +5087,11 @@ CycloneDX 有限投影支持顶层/嵌套组件（最多 20000、深度 8），�
 同次 OCI 载荷审核只新增一个明确白名单路径，要求普通文件、精确 root:root 与 0444、最终原字节、Git 对象及 SHA-256，并将独立计算摘要与镜像内探针报告交叉核对；新增 fixedEntryFileMatched、nativeEntrySha256 仅为固定文件证据。同次原始归档、原镜像、基础层、构建回执及回收门禁保持不变；载荷编排额外要求该固定入口证据。旧镜像或旧回执没有新文件/证据或摘要不匹配时不得按新候选准入；需要按既定流程重新构建与审核，未实际执行。当前仍无真实执行容器入口覆盖、固定工具启动附着、双运行态或后置退出证明。下一步须将明确批准的同次创建记录绑定固定 Node/入口参数、实际附着、完整运行态隔离和退出回收，再实施同连接 SCRAM，禁止通过任意 exec、Shell 或外部参数绕过。
 
 新增八项，真实 Node 入口 6/6，构建/OCI 新增两项及完整正式质量链待验收。详见 [ADR-0080 第 11.8.48 节](adr/0080-gateway-trust-postgresql-transaction.md) 及 [验收](VALIDATION.md)。保持原 PR #308 Draft、Assignee adui-dev，不合并。不运行实际 Docker、Scanner、Prisma、数据库初始化、DDL/DML、授权、设备或生产操作，不改依赖、锁文件或 main。固定文件审核及握手通过均不授予镜像风险/许可、启动、认证、数据库或生产准入；宿主固定拒绝不变。
+
+## 2026-12-11 · A9-07c3b2 固定工具附着监督器候选
+
+新增独立固定工具附着监督器：同次 READY、运行态核验、唯一 FINISH 与 EOF、DONE、正常本地 close 和独立远端退出核验；15 秒单调预算及 3 秒本地回收预算，失败不重试或自动删除。
+
+协作 Linux Node 22.16.0 重新对前轮两份候选文件实际复验：9/9（1274.605164ms，0 失败、取消、跳过、todo），两份 node --check 及 TypeScript 5.8.3 strict checkJs/noEmit/NodeNext 局部检查退出 0。实测 Git Blob 32f5edab0e1c9e81c53ac9ccd7c23a2080cadb09（监督器）、adef5c9cc37bff512f92b56ee75d023b0fc03290（测试）、eebff68197fcc4fff69d75fb91ecbc62368f3877（原固定入口）一致。测试使用真实本机 Node 子进程及合成核验回调，不代表真实 Docker 或远端退出；九项追加原 host 专项并同步共享配置精确命令，boundary 预计 327 项及 ready 原命令不变。正式 Vite+、全仓、OCI 与真实 Docker/数据库未运行；Git 直连 DNS 失败。已重新获取错误复盘全文并复核相关条目，未逐段人工通读。
+
+本批仅提交独立附着候选，不接入真实 Docker 启动端口，不改变镜像默认入口、停止态创建参数或宿主审批。实际工具创建参数、双运行态宿主快照及生命周期接线、同连接 SCRAM 仍待完成；所有实际启动、风险/许可、数据库写入及生产准入保持拒绝。 保持 PR #308 Draft、Assignee adui-dev，不合并。详见 [ADR-0080 第 11.8.49 节](adr/0080-gateway-trust-postgresql-transaction.md)。

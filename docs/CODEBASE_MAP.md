@@ -2943,3 +2943,8 @@ Windows 增量验收：`pnpm run build:core && pnpm run test:gateway:fins && nod
 - [构建固定入口](../scripts/gateway-trust-db-native-build.mjs)、[Dockerfile](../deploy/docker/Dockerfile.gateway-trust-native-tool)、[回执](../scripts/gateway-trust-db-native-receipt.mjs)：原独立 Git Blob、SHA-256、root:root 0444、默认 /bin/false。
 - [OCI 载荷](../scripts/gateway-trust-db-native-payload.mjs)及[编排](../scripts/gateway-trust-db-native-payload-run.mjs)：固定新路径、原字节与属性审核、探针摘要交叉核验、同次证据；旧镜像不满足新审核要求。
 - [入口专项](../scripts/gateway-trust-db-native-entry.cases.mjs)：真实 Node 6/6，接入 host；[构建专项](../scripts/gateway-trust-db-native-build.cases.mjs)和[OCI 专项](../scripts/gateway-trust-db-native-filesystem.cases.mjs)各增一项，待集中验收。固定宿主启动、双运行态与 SCRAM 待实现。
+
+## 2026-12-11 · A9-07c3b2 固定工具附着监督器候选
+
+- [固定附着监督器](../scripts/gateway-trust-db-native-probe.mjs)：固定 READY/FINISH/EOF/DONE、单调时钟预算、独立同步核验端口及本地回收；不授予实际启动或运行隔离。
+- [附着专项](../scripts/gateway-trust-db-native-probe.cases.mjs)：真实 Node 9/9，接入 host 专项；实际宿主创建/运行/退出接线仍待开发。
