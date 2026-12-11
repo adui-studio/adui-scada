@@ -59,8 +59,8 @@ function tar(entries) {
   }), Buffer.alloc(1024)]);
 }
 
-/** @param {string} name 包名 */
-function manifest(name) { return Buffer.from(JSON.stringify({ name, version: "1.0.0" })); }
+/** @param {string} name 包名 @param {string} [license] 合成许可证声明 */
+function manifest(name, license) { return Buffer.from(JSON.stringify({ name, version: "1.0.0", ...(license === undefined ? {} : { license }) })); }
 
 /** @param {string} snapshot 完整快照 @param {string} name 包名 @param {Buffer} raw 独立原件 @param {boolean} required 必需性 @param {string|null} patch 补丁标识 @returns {InstallationProof["installationGraph"]["nodes"][number]} 锁节点 */
 function lockNode(snapshot, name, raw, required, patch = null) {
@@ -71,8 +71,10 @@ function lockNode(snapshot, name, raw, required, patch = null) {
 /** @param {Buffer} raw 原件字节 */
 function filename(raw) { return "sha512-" + createHash("sha512").update(raw).digest("hex") + ".tgz"; }
 
-function fixture() {
-  const contents = [entry("package/package.json", manifest("tool")), entry("package/lib/index.js", Buffer.from("真实内容")), entry("package/bin/tool", Buffer.from("命令入口"), 0o755), entry("package/empty"), directory("package/empty-dir")];
+/** @param {boolean} [withLicense] 同次许可材料夹具 */
+function fixture(withLicense = false) {
+  const contents = [entry("package/package.json", manifest("tool", withLicense ? "SEE LICENSE IN COPYING.txt" : undefined)), entry("package/lib/index.js", Buffer.from("真实内容")), entry("package/bin/tool", Buffer.from("命令入口"), 0o755), entry("package/empty"), directory("package/empty-dir")];
+  if (withLicense) contents.push(entry("package/COPYING.txt", Buffer.from("许可文本夹具")));
   const original = gzipSync(tar(contents));
   const missingRaw = gzipSync(tar([entry("package/package.json", manifest("missing"))]));
   const unusedRaw = gzipSync(tar([entry("package/package.json", manifest("unused"))]));
@@ -295,4 +297,40 @@ void test("独立原件清单自身摘要变化不能由重算外层摘要掩盖
     const originals = report.originals.map((request) => ({ ...request, original: request.original && { ...request.original, inventorySha256: "f".repeat(64) } }));
     return { ...report, originals, originalSelectionSha256: sha({ selectionSha256: report.selectionSha256, originals }) };
   }).finish(), /独立原件清单证据不一致/u);
+});
+
+void test("真实同次 USTAR 名册的内部组件证据仅为已匹配槽位绑定许可声明与文件", () => {
+  const f = fixture(true);
+  const old = f.prepare().finish();
+  const { report, evidence } = f.run();
+  const components = evidence.npmComponentEvidence;
+  assert.equal(report.installationRosterSha256, old.installationRosterSha256);
+  assert.equal(components.componentCount, 4);
+  assert.equal(components.matchedComponentCount, 1);
+  assert.equal(components.licenseEvidenceCount, 1);
+  assert.equal(components.licenseEvidenceUnavailableCount, 3);
+  assert.equal(components.packageFileComparisonSha256, evidence.packageFileComparisonSha256);
+  const matched = components.components.find((row) => row.location === plain);
+  assert.ok(matched?.licenseEvidence);
+  assert.equal(matched.licenseEvidence.declaration.value, "SEE LICENSE IN COPYING.txt");
+  assert.equal(matched.licenseEvidence.referencedFilePresent, true);
+  const raw = Buffer.from("许可文本夹具");
+  assert.deepEqual(matched.licenseEvidence.files, [{ path: "COPYING.txt", size: raw.length, sha256: createHash("sha256").update(raw).digest("hex") }]);
+  assert.deepEqual(components.components.filter((row) => row.location !== plain).map((row) => [row.comparison, row.licenseEvidence]),
+    [["PATCH_PENDING", null], ["ORIGINAL_MISSING", null], ["UNBOUND", null]]);
+  assert.equal(components.sbomComplete, false);
+  assert.equal(components.licenseReviewComplete, false);
+  assert.equal(components.supplyChainVerified, false);
+  f.entries.reverse();
+  assert.deepEqual(f.run().evidence.npmComponentEvidence, components);
+});
+
+void test("实际许可文件或声明与独立原件不一致不得产生组件报告", () => {
+  for (const suffix of ["/COPYING.txt", "/package.json"]) {
+    const f = fixture(true);
+    const file = f.entries.find((row) => row.path === plain + suffix);
+    assert.ok(file);
+    file.payload = suffix === "/package.json" ? manifest("tool", "MIT") : Buffer.from("替换许可文本");
+    assert.throws(() => f.run(), /实际包文件字节不一致|实际包清单原文不一致/u);
+  }
 });

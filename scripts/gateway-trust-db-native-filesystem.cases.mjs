@@ -779,6 +779,11 @@ void test("同次 OCI 包文件编排读取独立原件、保留原双图摘要�
     const evidence = report.installationRosterEvidence?.packageFileEvidence;
     assert.ok(evidence);
     assert.equal(evidence.matchedUnpatchedSlotCount, 3);
+    assert.equal(evidence.npmComponentEvidence.componentCount, 4);
+    assert.equal(evidence.npmComponentEvidence.matchedComponentCount, 3);
+    assert.equal(evidence.npmComponentEvidence.licenseEvidenceCount, 3);
+    assert.equal(evidence.npmComponentEvidence.packageFileComparisonSha256, evidence.packageFileComparisonSha256);
+    assert.equal(evidence.npmComponentEvidence.sbomComplete, false);
     assert.equal(evidence.matchedFileCount, 4);
     assert.equal(evidence.unboundSlotCount, 1);
     assert.equal(evidence.missingOriginalSlotCount, 0);
@@ -806,6 +811,10 @@ void test("同次包文件编排独立保留缺失原件、补丁及未绑定槽
     assert.ok(evidence);
     assert.equal(evidence.selectedSnapshotCount, 3);
     assert.equal(evidence.matchedUnpatchedSlotCount, 1);
+    assert.equal(evidence.npmComponentEvidence.componentCount, 4);
+    assert.equal(evidence.npmComponentEvidence.matchedComponentCount, 1);
+    assert.equal(evidence.npmComponentEvidence.licenseEvidenceCount, 1);
+    assert.equal(evidence.npmComponentEvidence.licenseEvidenceUnavailableCount, 3);
     assert.equal(evidence.missingOriginalSlotCount, 1);
     assert.equal(evidence.patchedSlotCount, 1);
     assert.equal(evidence.unboundSlotCount, 1);

@@ -5,6 +5,7 @@ import { bindNativeToolDependencyLock } from "./gateway-trust-db-native-dependen
 import { bindNativeToolInstallationLock } from "./gateway-trust-db-native-installation-roster.mjs";
 import { readPinnedNativeToolLock, readPinnedNativeToolInstallationLock } from "./gateway-trust-db-native-lock.mjs";
 import { runGatewayTrustNativeToolPackageOriginals } from "./gateway-trust-db-native-package-originals.mjs";
+import { sealNativeToolComponentInventory } from "./gateway-trust-db-native-sbom.mjs";
 import { runGatewayTrustNativeToolPayload } from "./gateway-trust-db-native-payload-run.mjs";
 import { readNativeToolBaseMaterials, reviewNativeToolBaseMaterials } from "./gateway-trust-db-native-base.mjs";
 
@@ -81,6 +82,11 @@ export async function runGatewayTrustNativeToolInstallationRoster(root, original
         evidence.matchedPatchedSlotCount + evidence.pendingPatchedSlotCount !== evidence.patchedSlotCount ||
         evidence.missingPatchedOriginalSlotCount > evidence.pendingPatchedSlotCount ||
         evidence.packageFilesVerified !== false || evidence.patchAppliedVerified !== false) fail("缺少同次包文件分类或独立原件证据");
+      const components = evidence.npmComponentEvidence;
+      if (!components || components.componentCount !== roster.actualSlotCount ||
+        components.matchedComponentCount !== evidence.matchedUnpatchedSlotCount + evidence.matchedPatchedSlotCount ||
+        components.licenseEvidenceCount !== components.matchedComponentCount ||
+        !isDeepStrictEqual(components, sealNativeToolComponentInventory(components.components, evidence.packageFileComparisonSha256))) fail("缺少同次组件或许可证据");
     }
     stage = "独立固定锁与构建输入后置复验";
     const after = ports.readLock(root);
@@ -90,7 +96,8 @@ export async function runGatewayTrustNativeToolInstallationRoster(root, original
       !isDeepStrictEqual(input, inputAfter)) fail("独立固定锁或构建输入证据变化");
     return Object.freeze({
       ...report, status: originalPorts === undefined ? "GATEWAY_TRUST_NATIVE_TOOL_INSTALLATION_ROSTER_REVIEWED" : "GATEWAY_TRUST_NATIVE_TOOL_PACKAGE_FILES_REVIEWED",
-      ...(originalPorts === undefined ? {} : { packageOriginalEvidenceRechecked: originalSelectionSha256 !== null, patchAppliedVerified: false }),
+      ...(originalPorts === undefined ? {} : { packageOriginalEvidenceRechecked: originalSelectionSha256 !== null, patchAppliedVerified: false,
+        sbomComplete: false, licenseReviewComplete: false, vulnerabilityReviewComplete: false, supplyChainVerified: false }),
       expectedLockGraphSha256: before.graphSha256,
       expectedInstallationGraphSha256: installationBefore.installationGraphSha256,
       expectedLockEvidenceRechecked: true, expectedInstallationLockEvidenceRechecked: true,

@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { projectNativeToolComponent, sealNativeToolComponentInventory } from "./gateway-trust-db-native-sbom.mjs";
 import { deriveNativeToolFixedPatchInventory, nativeToolFixedPatchHash, verifyNativeToolFixedPatchMaterial } from "./gateway-trust-db-native-package-patch.mjs";
 
 const store = "workspace/node_modules/.pnpm/";
@@ -10,7 +11,7 @@ const shaPattern = /^[0-9a-f]{64}$/u;
 /** @typedef {ReturnType<typeof import("./gateway-trust-db-native-package-originals.mjs").reviewNativeToolPackageOriginals>} OriginalSelection 已审核的独立原件集合 */
 /** @typedef {NonNullable<OriginalSelection["originals"][number]["original"]>} OriginalArchive 独立包归档证据 */
 /** @typedef {(snapshots: readonly string[]) => OriginalSelection} OriginalLoader 内部独立原件读取与审核端口 */
-/** @typedef {{location: string, name: string, version: string, snapshot: string | null, digest: string}} RosterRow 同次名册中的槽位与快照 */
+/** @typedef {{location: string, name: string, version: string, snapshot: string | null, digest: string, licenseDeclaration?: Parameters<typeof projectNativeToolComponent>[0]["licenseDeclaration"]}} RosterRow 同次名册中的槽位与快照 */
 /** @typedef {{kind: string, size: number, digest: string | null, mode?: number | null}} NodeIdentity 最终节点元数据，旧名册不要求模式 */
 /** @typedef {{inspect: (path: string) => NodeIdentity | undefined, listDependencyChildren: (path: string) => readonly string[]}} FilesystemView 已封存的同次文件系统 */
 
@@ -198,10 +199,22 @@ export function reviewNativeToolPackageFiles(graph, rows, rosterSha256, model, l
     }
   }
   const originalSelectionSha256 = selection?.originalSelectionSha256 ?? null;
+  const packageFileComparisonSha256 = sha({ rosterSha256, graphSha256, originalSelectionSha256, evidence });
+  const components = ordered.map((row, index) => {
+    const [location, snapshot, comparison, inventorySha256] = evidence[index];
+    if (location !== row.location || snapshot !== row.snapshot) fail("同次组件身份");
+    const node = snapshot === null ? undefined : selected.get(snapshot);
+    const original = snapshot === null ? undefined : originals.get(snapshot);
+    const matched = comparison === "MATCHED_UNPATCHED" ? original ?? undefined :
+      comparison === "MATCHED_FIXED_PATCH" && snapshot !== null ? fixedPatched.get(snapshot) : undefined;
+    if (matched && matched.inventorySha256 !== inventorySha256) fail("同次组件清单身份");
+    return projectNativeToolComponent(row, comparison, node, original, matched);
+  });
+  const npmComponentEvidence = sealNativeToolComponentInventory(components, packageFileComparisonSha256);
   return Object.freeze({
     status: "GATEWAY_TRUST_NATIVE_TOOL_PACKAGE_FILES_COMPARED",
     installationRosterSha256: rosterSha256, expectedInstallationGraphSha256: graphSha256, originalSelectionSha256,
-    packageFileComparisonSha256: sha({ rosterSha256, graphSha256, originalSelectionSha256, evidence }),
+    packageFileComparisonSha256, npmComponentEvidence,
     selectedSnapshotCount: selected.size, matchedUnpatchedSlotCount, matchedFileCount, comparedEntryCount, comparedPathBytes,
     unboundSlotCount, missingOriginalSlotCount, patchedSlotCount, missingPatchedOriginalSlotCount,
     matchedPatchedSlotCount, matchedPatchedFileCount, pendingPatchedSlotCount: patchedSlotCount - matchedPatchedSlotCount,

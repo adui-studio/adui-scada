@@ -2899,3 +2899,10 @@ Windows 增量验收：`pnpm run build:core && pnpm run test:gateway:fins && nod
 - [包原件选择](../scripts/gateway-trust-db-native-package-originals.mjs)、[包文件比较](../scripts/gateway-trust-db-native-package-files.mjs)：在选定完整快照上绑定材料并重算预期清单，同次封存比较补丁槽位，未知或缺失原件保持待审核。
 - [安装名册编排](../scripts/gateway-trust-db-native-installation-roster-run.mjs)：补丁分类计数后置核验，不修改旧名册无端口语义。
 - [补丁专项](../scripts/gateway-trust-db-native-package-patch.cases.mjs)：八项合成元数据专项加入既有边界质量链，V8 适配 8/8，正式 Node 与真实包待验收。
+
+## 2026-12-11 · A9-07c3b2 同次 npm 组件、许可证及供应链取证候选
+
+- [内部 npm 组件证据](../scripts/gateway-trust-db-native-sbom.mjs)：有限许可声明、根目录许可文件长度与摘要、实际槽位和匹配分类、组件范围与确定性摘要，不宣称标准 SBOM 或许可合规。
+- [安装名册](../scripts/gateway-trust-db-native-installation-roster.mjs)、[包文件比较](../scripts/gateway-trust-db-native-package-files.mjs)：同次实际清单投影，仅整包匹配后绑定许可证据，保持旧名册摘要和原件报告语义。
+- [宿主编排](../scripts/gateway-trust-db-native-installation-roster-run.mjs)：重算组件报告及计数，保留原双锁、固定输入和归档回收门禁。
+- [组件专项](../scripts/gateway-trust-db-native-sbom.cases.mjs)：新增八项实际原生 Node 8/8；[包文件名册](../scripts/gateway-trust-db-native-package-files.cases.mjs) 新增两项真实 USTAR 回归未执行，[完整 OCI 编排](../scripts/gateway-trust-db-native-filesystem.cases.mjs) 两项增加断言待复验，ready 不变。

@@ -5015,3 +5015,15 @@ Linux Node 22.16.0 实际从固定远端原文恢复完整原名册及内层文�
 不新增依赖，不修改现有锁文件、补丁、Dockerfile、main 或真实操作授权，不执行实际 Docker、Prisma、数据库、DDL/DML、授权或生产操作。固定摘要表为仅针对一个既有固定补丁的保守候选；真实 npm 原件若与上游前置字节不同必须拒绝，不能为通过而放宽。下一批按原路线推进 SBOM、许可证与供应链，仍保留补丁正向实际原件、固定 pnpm 语义、完整 OCI、双容器隔离、同连接 SCRAM 和集中验收门禁。PR #308 保持 Draft。
 
 详见 [ADR-0080 第 11.8.41 节](adr/0080-gateway-trust-postgresql-transaction.md)。
+
+## 2026-12-11 · A9-07c3b2 同次 npm 组件、许可证及供应链取证候选
+
+新增 gateway-trust-db-native-sbom.mjs，复用同次实际安装名册、独立固定候选锁图、原件选择及原有未打补丁/固定补丁完整文件比较。在实际包清单原文与最终封存文件身份核对后，从该已解析对象提取有限 license 声明；仅整包文件匹配且 package.json 原文 SHA-256 与独立原件或固定补丁派生清单吻合的槽位，才将声明及许可文件长度/SHA-256 作为已绑定证据。不再解压原件，不修改归档审核报告结构；无原件端口的旧名册不执行声明投影且旧 installationRosterSha256 不变，packageFileComparisonSha256 的原摘要语义保持不变。只输出安全长度不超过 256 的有限原文，区分 MISSING、UNSUPPORTED（含旧 licenses 字段、对象、冲突、超长、非法字符或不支持的文件路径）、DECLARED（不验证 SPDX 语法或选择许可证）、UNLICENSED、FILE_REFERENCE。SEE LICENSE IN 仅接受固定安全语法的根目录文件名，不访问声明路径、URL、宿主文件或执行包；已匹配清单中仅选择安全 ASCII 根目录普通文件（LICENSE/LICENCE/COPYING/NOTICE/COPYRIGHT 常见后缀及精确引用），每槽位最多 32 项，文件名最多 128 字符，记录文件长度和 SHA-256，不推断许可正文内容、覆盖全部许可文件或义务满足。缺少引用文件单独统计，空声明、未知格式、未授权、缺失证据各自分类，不以文件存在证明声明有效。
+
+同次包文件报告增加 npmComponentEvidence，schemaVersion=1、scope=NPM_INSTALLED_SLOTS_ONLY，以实际槽位为单位保留同名同版本不同快照，记录名称、版本、位置、完整快照或 null、实际清单 SHA-256、独立锁 SRI 与补丁标识、原件归档和原始清单摘要、匹配分类与已匹配预期清单摘要；未绑定、缺失原件及未知补丁不输出已绑定许可材料，不猜测身份。仅内部原件端口可用的流程生成该清单，组件位置严格排序去重、最多 3000 槽位、组件序列化累计 16 MiB；以同次 packageFileComparisonSha256 和有序组件重新计算确定性 componentInventorySha256。宿主原编排在回执、基础层和归档回收后复核组件总数、匹配数、许可投影数以及完整组件报告重算一致，继续执行双锁/输入最终复验。生产路径所有已匹配组件须有声明投影，即使缺失或不支持也须明确记录，测试端口未提供投影时保持不可用。所有 sbomComplete、licenseReviewComplete、vulnerabilityReviewComplete、supplyChainVerified、sourceAuthenticated、imageSecurityVerified、startupAdmitted、数据库及生产准入仍 false。该清单仅是内部 SBOM 输入，不宣称 CycloneDX/SPDX 标准兼容、完整依赖关系、操作系统/Node 基础层组件覆盖、完整制品或供应链来源认证。
+
+本批新增核心八项、现有真实 USTAR 包文件名册两项，共十项；两项既有完整 OCI 编排增加组件数量、匹配/许可计数、同次摘要及不完整门禁断言，不增加该组用例数。协作 Linux Node 22.16.0 已按 Base64 分段恢复两份新增完整源码并重算真实 Git Blob，sbom ae5461b9386c24dfe1e96a44b069e64466c5fed6（8442 字节）、sbom.cases dcf2abafa2d148a43887a49f0d3abdc5a55f351b（8964 字节）与远端候选完全一致；实际 node --check 两份通过，node --test 新增八项 8/8（179.015722ms，零失败、取消、跳过、todo）。覆盖声明原文、歧义/非法/长文本、根目录许可文件、未绑定/缺失/补丁分类、补丁派生清单、缺少引用或声明、未投影、身份漂移、文件数量与序列化累计上限、确定性摘要及准入拒绝；使用合成清单/组件元数据，真实 Node crypto、Buffer、assert/test，不使用 V8 适配器替代 Node。TypeScript 5.8.3 strict checkJs/noEmit/NodeNext 对两份完整源码及实际 Node 类型通过；首次 typeRoots 指定了不存在的全局目录，实际报 TS2688，改用 npm root -g 下 ts-node 已安装的 Node 声明后退出 0，未改源码。七份变更代码另外做去除模块导入导出和 import.meta 的 V8 适配语法解析及 LF 核对；名册、包文件、宿主编排及两份既有测试接线为远端静态核对，未恢复到本地执行。新增两项真实 USTAR 名册回归及增强的完整 OCI 回归仍待实际 Node 验收，未宣称全仓或真实 OCI 通过。原边界专项追加 sbom.cases 并同步共享配置精确命令，原 ready 字符串不变；集中预计 312 项（302+10），本轮实际只执行八项。GitHub 直连 DNS 仍实际失败；编码前重新取得当前 AI_MISTAKES 全文（2386 行、340999 字符）并程序化筛查全部段落及相关条目，未逐段人工通读。完整类型/Lint、Vite+、中文/文档/共享配置门禁、真实固定原件、实际 npm 安装、完整 OCI 和 Scanner 未执行。
+
+下一步继续独立完整镜像 SBOM、许可证原文义务与扫描器漏洞证据绑定及差异审核，区分 npm 槽位、基础系统和辅助载荷；不得凭本报告认定供应链可信、许可证合规或风险已处置，再按既定路线推进双容器隔离、同连接 SCRAM 认证及集中验收。不修改依赖、锁文件、原补丁、Dockerfile、main 或真实操作授权，不运行真实 Docker、数据库、Prisma、DDL/DML、授权、设备或生产操作。PR #308 保持 Draft。
+
+详见 [ADR-0080 第 11.8.42 节](adr/0080-gateway-trust-postgresql-transaction.md)。

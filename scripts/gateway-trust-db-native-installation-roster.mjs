@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { reviewNativeToolPackageFiles } from "./gateway-trust-db-native-package-files.mjs";
+import { projectNativeToolLicenseDeclaration } from "./gateway-trust-db-native-sbom.mjs";
 
 const root = "workspace/node_modules";
 const server = "workspace/apps/server/node_modules";
@@ -12,7 +13,7 @@ const namePattern = /^(?:@[a-z0-9_.-]+\/)?[a-z0-9_.-]+$/u;
 /** @typedef {{status: string, sourceCommit: string, lock: {path: string, blob: string, size: number, sha256: string}, installationGraph: InstallationGraph, installationGraphSha256: string, expectedInstallationCandidateVerified: boolean, expectedLockGraphVerified: boolean, actualInstallationRosterVerified: boolean}} InstallationProof 独立固定锁证据 */
 /** @typedef {{kind: string, size: number, digest: string | null, mode?: number | null}} NodeIdentity 最终文件身份 */
 /** @typedef {{inspect: (path: string) => NodeIdentity | undefined, listDependencyChildren: (path: string) => readonly string[], resolveDependencyPath: (path: string) => string}} FilesystemView 已封存模型 */
-/** @typedef {{location: string, name: string, version: string, digest: string, candidates: string[], links: Map<string, string>}} Slot 实际槽位记录 */
+/** @typedef {{location: string, name: string, version: string, digest: string, candidates: string[], links: Map<string, string>, licenseDeclaration?: ReturnType<typeof projectNativeToolLicenseDeclaration>}} Slot 实际槽位记录 */
 
 /** @param {string} reason 固定脱敏原因 @returns {never} 不返回 */
 function fail(reason) {
@@ -155,7 +156,9 @@ export function createNativeToolInstallationRoster(graph, loadOriginals) {
       entries.delete(name);
       for (const entry of entries.values()) requireKind(entry, "symlink");
       if (slots.size >= 3000) fail("槽位预算");
-      slots.set(location, { location, name, version: parsed.version, digest: manifest.digest, candidates, links: entries });
+      slots.set(location, { location, name, version: parsed.version, digest: manifest.digest, candidates, links: entries,
+        ...(loadOriginals ? { licenseDeclaration: projectNativeToolLicenseDeclaration(parsed) } : {}),
+      });
       originals.delete(location + "/package.json");
     }
     if (originals.size || slots.size === 0) fail("未归属包清单或空名册");
@@ -243,7 +246,11 @@ export function createNativeToolInstallationRoster(graph, loadOriginals) {
     }));
     topology.sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0);
     const installationRosterSha256 = sha(JSON.stringify({ rows, topology }));
-    const packageFileEvidence = loadOriginals ? reviewNativeToolPackageFiles(graph, rows, installationRosterSha256, model, loadOriginals) : undefined;
+    const packageFileEvidence = loadOriginals ? reviewNativeToolPackageFiles(graph, rows.map((row) => {
+      const licenseDeclaration = slots.get(row.location)?.licenseDeclaration;
+      if (!licenseDeclaration) fail("同次许可声明投影缺失");
+      return { ...row, licenseDeclaration };
+    }), installationRosterSha256, model, loadOriginals) : undefined;
     return Object.freeze({ actualInstallationRosterEnumerated: true, installationRosterSha256,
       ...(packageFileEvidence ? { packageFileEvidence } : {}),
       actualSlotCount: slots.size, boundSnapshotCount: bound.size, unboundCandidateSlotCount: slots.size - bound.size,
