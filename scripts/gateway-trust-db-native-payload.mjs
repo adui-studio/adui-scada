@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
+import { nativeToolEntryFile, nativeToolEntryPath, reviewNativeToolEntryFile } from "./gateway-trust-db-native-build.mjs";
 import { createNativeToolFilesystemModel } from "./gateway-trust-db-native-filesystem.mjs";
 import { createNativeToolDependencyAudit } from "./gateway-trust-db-native-dependencies.mjs";
 import { createNativeToolInstallationRoster } from "./gateway-trust-db-native-installation-roster.mjs";
@@ -21,7 +22,8 @@ const packages = Object.freeze([
   Object.freeze({ name: "pg", version: "8.23.1" }),
 ]);
 const fixedDirectories = ["workspace", "workspace/apps", "workspace/apps/server", probeDirectory, root, server];
-const fixedFiles = [manifestPath, inputPath, probePath];
+const entryPath = nativeToolEntryPath.slice(1);
+const fixedFiles = [manifestPath, inputPath, probePath, entryPath];
 
 /** @param {string} reason 固定脱敏拒绝原因 @returns {never} 不返回 */
 function fail(reason) {
@@ -153,6 +155,11 @@ export function createNativeToolPayloadModel(baseLayerCount, expectedInput, expe
     }
     const manifest = original(manifestPath);
     if (manifest.length !== serverSize || createHash("sha1").update("blob " + manifest.length + "\0").update(manifest).digest("hex") !== serverBlob || sha(manifest) !== pinnedSha256 || model.inspect(manifestPath)?.mode !== 0o444) fail("固定 Server 清单原文或权限");
+    const entry = original(entryPath);
+    const entryNode = model.inspect(entryPath);
+    if (entryNode?.mode !== 0o444 || entryNode.uid !== 0 || entryNode.gid !== 0 ||
+      entry.length !== nativeToolEntryFile.size || sha(entry) !== nativeToolEntryFile.sha256) fail("固定工具入口原文或权限");
+    const entryProof = reviewNativeToolEntryFile(entry);
     const input = original(inputPath);
     if (!isDeepStrictEqual(json(input), expectedInput)) fail("镜像输入证据与独立原件不一致");
     const probe = json(original(probePath));
@@ -181,7 +188,7 @@ export function createNativeToolPayloadModel(baseLayerCount, expectedInput, expe
     const nodeSha256 = node.digest.slice(7);
     const { versionStdoutSha256, versionStderrSha256 } = probe;
     if (typeof versionStdoutSha256 !== "string" || !shaPattern.test(versionStdoutSha256) || typeof versionStderrSha256 !== "string" || !shaPattern.test(versionStderrSha256) || !isDeepStrictEqual(probe, {
-      nodeVersion: "24.18.0", nodeSha256, packages: reviewedPackages, cliSha256, versionStdoutSha256, versionStderrSha256,
+      nodeVersion: "24.18.0", nodeSha256, nativeEntrySha256: entryProof.sha256, packages: reviewedPackages, cliSha256, versionStdoutSha256, versionStderrSha256,
       imageContentVerified: false, baselineCatalogVerified: false, baselineAclVerified: false, planAdmitted: false,
       databaseAdmissionPassed: false, databaseWriteAdmitted: false, productionAdmitted: false,
     })) fail("版本探针与实际镜像文件摘要不一致");
@@ -192,7 +199,7 @@ export function createNativeToolPayloadModel(baseLayerCount, expectedInput, expe
     sealed = true;
     return Object.freeze({ ...filesystem, addedPayloadLayerCount: layerCount - baseLayerCount, addedPayloadEntryCount: addedEntries,
       addedPayloadExecutableFileCount: addedExecutables, serverManifestSha256: sha(manifest), inputEvidenceSha256: sha(input),
-      nodeSha256, cliSha256, packages: Object.freeze(reviewedPackages), addedPayloadPolicyVerified: true, fixedInputEvidenceMatched: true,
+      nodeSha256, cliSha256, nativeEntrySha256: entryProof.sha256, fixedEntryFileMatched: true, packages: Object.freeze(reviewedPackages), addedPayloadPolicyVerified: true, fixedInputEvidenceMatched: true,
       fixedToolFilesMatched: true, versionProbeOutputVerified: false, dependencyClosureVerified: false, imageContentVerified: false, imageSecurityVerified: false, ...dependencyProof,
       ...(rosterProof === undefined ? {} : {
         actualInstallationRosterEnumerated: rosterProof.actualInstallationRosterEnumerated,

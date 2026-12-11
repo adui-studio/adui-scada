@@ -5077,3 +5077,13 @@ CycloneDX 有限投影支持顶层/嵌套组件（最多 20000、深度 8），�
 新增独立 startGatewayTrustDbDualDatabase、verifyGatewayTrustDbDualDatabaseRunning。启动入口仅接受同一 run 和本次真实命令创建来源记录，先永久消费；外部 ID 只读登记、复制或替换端口拒绝，不能回退单库入口。双次停止态与指纹复核后，私有镜像风险及数据库初始化操作审批目前固定拒绝，无法以外部参数覆盖。未来批准后只允许复用既有引导及独立凭据租约，经原停止态双次复验执行固定数据库 ID 的 start --attach --interactive，工具不启动；数据库交接后完整双容器快照、过渡比较、再次快照及附着/租约复验通过才签发独立冻结记录。bootstrapHandoff 与 toolStopped 只表示有限交接及停止态证据；runtimeIsolationVerified、databaseAuthenticated、databaseAdmissionPassed、databaseWriteAdmitted、startupAdmitted、productionAdmitted 保持 false，不声称数据库未写入（既有引导包含 initdb/createdb）。运行记录绑定原 Runner 与租约，复验期间暂停登记、失败永久失效，关闭本地附着先废止记录且不可重入恢复；失败仅尝试本地附着回收，远端状态需独立确认，不自动重试、停止、删除或接管。旧单库公开入口仍严格独占，不接受新记录。当前正向宿主启动分支不可到达，不新增 CLI，也不执行真实数据库操作。
 
 新增十项，原生过渡比较 8/8，宿主 V8 适配 24/24；完整宿主和真实操作未验收。详见 [ADR-0080 第 11.8.47 节](adr/0080-gateway-trust-postgresql-transaction.md) 及 [验收](VALIDATION.md)。保持 PR #308 Draft、Assignee adui-dev，不合并，不运行实际 Docker、Scanner、Prisma、数据库初始化、DDL/DML、授权、设备或生产操作，不改依赖、锁文件、Dockerfile 或 main。独立供应链风险/许可及真实操作授权保持拒绝；下一步继续固定工具一次性执行入口、双运行态隔离及同连接 SCRAM，不变更既定路线，不提前标记双容器实机验收或准入。
+
+## 2026-12-11 · A9-07c3b2 原生工具固定一次性隔离探针及镜像载荷绑定候选
+
+在 11.8.47 的数据库交接态与工具从未启动边界之上，新增独立 gateway-trust-db-native-entry.mjs。仅在无额外参数时输出固定 READY 标记，接受唯一 ASCII FINISH 帧并等待标准输入 EOF，完整一致后输出固定 DONE 标记且退出 0；空、截断、错误、重复、尾随、二进制、超长输入及额外参数均拒绝。15 秒整次预算覆盖输入、输出和 EOF 等待，超时退出 1；不回显输入、不读取秘密、不执行任意代码或子命令、不导入数据库驱动、不连接网络。15 秒是候选探针预算，实际 Docker Desktop 宿主核验时延尚未实测。探针仅用于未来运行态观察窗口，不是 SCRAM 认证或 Prisma 执行器。
+
+固定入口原文独立绑定 Git Blob eebff68197fcc4fff69d75fb91ecbc62368f3877、1452 字节及 SHA-256 3d66999a15f64029571cb3ebde37b588ab48a2af9521324f31431ec8551b600b；不把当前新增文件混入历史固定二十项依赖材料。构建准备从固定 Git 对象读取并审核后以独占文件写入专用上下文 entry.mjs，Dockerfile 仅新增复制到 /workspace/native-entry.mjs，root:root、0444；默认 ENTRYPOINT /bin/false、空 CMD、用户及其他运行配置均不变。最终镜像内版本探针审核入口文件属性、原始字节与摘要，但不执行入口。原构建回执复核另行读取该固定 Git 对象；当前构建定义和检查器摘要仍绑定原回执。原始依赖、锁、基础镜像、归档和安装材料不变。固定入口任何字节变化（包括自动格式化）必须重新核对真实源码并更新固定证据、复验，不允许仅为消除告警取消完整性约束。
+
+同次 OCI 载荷审核只新增一个明确白名单路径，要求普通文件、精确 root:root 与 0444、最终原字节、Git 对象及 SHA-256，并将独立计算摘要与镜像内探针报告交叉核对；新增 fixedEntryFileMatched、nativeEntrySha256 仅为固定文件证据。同次原始归档、原镜像、基础层、构建回执及回收门禁保持不变；载荷编排额外要求该固定入口证据。旧镜像或旧回执没有新文件/证据或摘要不匹配时不得按新候选准入；需要按既定流程重新构建与审核，未实际执行。当前仍无真实执行容器入口覆盖、固定工具启动附着、双运行态或后置退出证明。下一步须将明确批准的同次创建记录绑定固定 Node/入口参数、实际附着、完整运行态隔离和退出回收，再实施同连接 SCRAM，禁止通过任意 exec、Shell 或外部参数绕过。
+
+新增八项，真实 Node 入口 6/6，构建/OCI 新增两项及完整正式质量链待验收。详见 [ADR-0080 第 11.8.48 节](adr/0080-gateway-trust-postgresql-transaction.md) 及 [验收](VALIDATION.md)。保持原 PR #308 Draft、Assignee adui-dev，不合并。不运行实际 Docker、Scanner、Prisma、数据库初始化、DDL/DML、授权、设备或生产操作，不改依赖、锁文件或 main。固定文件审核及握手通过均不授予镜像风险/许可、启动、认证、数据库或生产准入；宿主固定拒绝不变。

@@ -7790,3 +7790,13 @@ Git 直连 DNS 失败，缺固定 pnpm/Vite+，未执行完整 Node 31 项（包
 保持 PR #308 Draft、Assignee adui-dev，不合并，不运行实际 Docker、Scanner、Prisma、数据库初始化、DDL/DML、授权、设备或生产操作，不改依赖、锁文件、Dockerfile 或 main。独立供应链风险/许可及真实操作授权保持拒绝；下一步继续固定工具一次性执行入口、双运行态隔离及同连接 SCRAM，不变更既定路线，不提前标记双容器实机验收或准入。
 
 详见 [ADR-0080 第 11.8.47 节](adr/0080-gateway-trust-postgresql-transaction.md)。
+
+## 2026-12-11 · A9-07c3b2 原生工具固定一次性隔离探针及镜像载荷绑定候选
+
+新增八项测试：一次性入口真实子进程六项，构建固定入口绑定一项，OCI 固定入口负向一项。Linux Node 22.16.0 实际执行新增入口专项 6/6（15548.870479ms，零失败、取消、跳过、todo），其中完整帧但不发送 EOF 的真实子进程在约 15046ms 退出 1。其余覆盖完整帧和 EOF、空/截断/错误/重复/尾随/二进制/超长输入、额外参数及分段输入。两份新增 MJS 的 node --check 与 TypeScript 5.8.3 strict checkJs/noEmit/NodeNext（本机 Node 声明）退出 0；本地实测原始 Git Blob 与远端候选完全一致（入口 eebff68197fcc4fff69d75fb91ecbc62368f3877，测试 4673549952fa68ff4a7a3096970b1b68233d40a1）。入口只运行本机 Node 子进程，不启动 Docker 或连接数据库。
+
+构建候选 bb4778d7cfec5e944d0a5a7eeede09924acfc070、Dockerfile 1f7555204417fe5106e6dbeac287926241125057、回执 e53c4867af287cd508a9ca13f5a152a88775e81a、载荷 709919682f957d314996869064cf736a519e42a3、载荷编排 ba600d78fab74d1f353902a3a08cf3f06cea92de、构建用例 4b01bc3e841033748d87ad455d6c8610531c2ecb、OCI 用例 68f5cb62d31d94cc32612524c1740895032a37ab。通过远端 Blob 回读静态核对固定摘要、独立材料装配、默认入口、OCI 白名单与探针证据接线、LF、package.json 与共享配置；新增入口六项加入原 test:gateway:trust:host，构建用例声明 10 项、文件系统用例声明 42 项，boundary 集中预计 327 项（原 325+2），原 boundary 和 ready 命令保持不变。新增构建/OCI 两项及其余旧专项未实际执行，不将静态检查或入口子进程通过视为 OCI、真实镜像或宿主验证。Git 直连 DNS 受限，缺固定 pnpm/Vite+；已重新获取错误复盘全文并核对相关条目，未逐段人工通读。正式全量类型/Lint、Vite+、中文文案、文档、真实构建、OCI/SBOM/Scanner、容器实际运行及内核隔离均待集中验收。
+
+保持原 PR #308 Draft、Assignee adui-dev，不合并。不运行实际 Docker、Scanner、Prisma、数据库初始化、DDL/DML、授权、设备或生产操作，不改依赖、锁文件或 main。固定文件审核及握手通过均不授予镜像风险/许可、启动、认证、数据库或生产准入；宿主固定拒绝不变。
+
+详见 [ADR-0080 第 11.8.48 节](adr/0080-gateway-trust-postgresql-transaction.md)。

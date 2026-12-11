@@ -51,7 +51,7 @@ export async function runGatewayTrustNativeToolPayload(root, originalReport, por
         },
       },
     });
-    if (!proof || proof.addedPayloadPolicyVerified !== true || proof.fixedInputEvidenceMatched !== true || proof.fixedToolFilesMatched !== true || proof.addedPayloadLayerCount !== report.candidateAddedLayerCount || report.runtimeBaseLayerPrefixVerified !== true) fail("缺少同次固定载荷证据");
+    if (!proof || proof.addedPayloadPolicyVerified !== true || proof.fixedInputEvidenceMatched !== true || proof.fixedToolFilesMatched !== true || proof.fixedEntryFileMatched !== true || proof.addedPayloadLayerCount !== report.candidateAddedLayerCount || report.runtimeBaseLayerPrefixVerified !== true) fail("缺少同次固定载荷证据");
     if (expectedGraph !== undefined && proof.actualToolGraphMatched !== true) fail("缺少同次实际工具依赖图证据");
     if (expectedInstallationGraph !== undefined && proof.actualInstallationRosterEnumerated !== true) fail("缺少同次安装名册证据");
     if (loadOriginals !== undefined && !proof.installationRosterEvidence?.packageFileEvidence) fail("缺少同次包文件比较证据");

@@ -2936,3 +2936,10 @@ Windows 增量验收：`pnpm run build:core && pnpm run test:gateway:fins && nod
 - [过渡比较](../scripts/gateway-trust-db-dual-runtime.mjs)：已经分别审核的双停止态与数据库交接态，只允许固定数据库生命周期、独占端点及凭据 tmpfs 展示差异；工具从未启动，其他证据不变。
 - [宿主登记](../scripts/gateway-trust-db-host.mjs)：真实创建来源与同进程停止态消费、独立审批固定拒绝、未来数据库附着及工具停止态双快照、独立交接记录、复验及本地关闭废止；原单库独占不变。
 - [过渡专项](../scripts/gateway-trust-db-dual-runtime.cases.mjs)：八项原生 Node 8/8，接入 host 专项；[资源专项](../scripts/gateway-trust-db-resources.cases.mjs) 增两项，预计 34 项，V8 适配 24/24。真实工具执行、完整宿主及实机待验收。
+
+## 2026-12-11 · A9-07c3b2 原生工具固定一次性隔离探针及镜像载荷绑定候选
+
+- [固定一次性隔离探针](../scripts/gateway-trust-db-native-entry.mjs)：无参数、固定 READY/FINISH/EOF/DONE、15 秒整体预算、无秘密和数据库操作。
+- [构建固定入口](../scripts/gateway-trust-db-native-build.mjs)、[Dockerfile](../deploy/docker/Dockerfile.gateway-trust-native-tool)、[回执](../scripts/gateway-trust-db-native-receipt.mjs)：原独立 Git Blob、SHA-256、root:root 0444、默认 /bin/false。
+- [OCI 载荷](../scripts/gateway-trust-db-native-payload.mjs)及[编排](../scripts/gateway-trust-db-native-payload-run.mjs)：固定新路径、原字节与属性审核、探针摘要交叉核验、同次证据；旧镜像不满足新审核要求。
+- [入口专项](../scripts/gateway-trust-db-native-entry.cases.mjs)：真实 Node 6/6，接入 host；[构建专项](../scripts/gateway-trust-db-native-build.cases.mjs)和[OCI 专项](../scripts/gateway-trust-db-native-filesystem.cases.mjs)各增一项，待集中验收。固定宿主启动、双运行态与 SCRAM 待实现。

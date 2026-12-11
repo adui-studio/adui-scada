@@ -431,6 +431,9 @@ const prismaRoot = packageRoot("prisma", "8.0.0-rc.35");
 const payloadManifestPath = "workspace/apps/server/package.json";
 const payloadInputPath = "workspace/input-evidence.json";
 const payloadProbePath = "workspace/evidence/tool-payload.json";
+const payloadEntryPath = "workspace/native-entry.mjs";
+const fixedEntryBytes = readFileSync(new URL("./gateway-trust-db-native-entry.mjs", import.meta.url));
+const fixedEntrySha256 = createHash("sha256").update(fixedEntryBytes).digest("hex");
 /** @param {string} path 合成规范长路径 @param {Buffer} raw 原始字节 @param {EntryOptions} options 头字段 */
 function longEntry(path, raw, options = {}) {
   if (Buffer.byteLength(path) <= 100) return entry(path, raw, options);
@@ -448,6 +451,7 @@ function payloadFixture(edit, extraLayers = [], base = payloadBase) {
   for (const path of ["workspace", "workspace/apps", "workspace/apps/server", root, server]) add(path, Buffer.alloc(0), { type: "5", mode: 0o755 });
   add("workspace/evidence", Buffer.alloc(0), { type: "5", mode: 0o755, uid: 10000, gid: 10000 });
   add(payloadManifestPath, fixedServerManifest, { mode: 0o444 });
+  add(payloadEntryPath, fixedEntryBytes, { mode: 0o444 });
   add(payloadInputPath, json(fixedInput));
   const manifests = payloadPackages.map(({ name, version }) => {
     const location = packageRoot(name, version);
@@ -458,7 +462,7 @@ function payloadFixture(edit, extraLayers = [], base = payloadBase) {
     return { name, version, manifestSha256: createHash("sha256").update(raw).digest("hex") };
   });
   add(prismaRoot + "/build/index.js", Buffer.from(nativeCli));
-  add(payloadProbePath, json({ nodeVersion: "24.18.0", nodeSha256: digest(nativeNode).slice(7), packages: manifests, cliSha256: digest(nativeCli).slice(7),
+  add(payloadProbePath, json({ nodeVersion: "24.18.0", nodeSha256: digest(nativeNode).slice(7), nativeEntrySha256: fixedEntrySha256, packages: manifests, cliSha256: digest(nativeCli).slice(7),
     versionStdoutSha256: "a".repeat(64), versionStderrSha256: "b".repeat(64), imageContentVerified: false, baselineCatalogVerified: false,
     baselineAclVerified: false, planAdmitted: false, databaseAdmissionPassed: false, databaseWriteAdmitted: false, productionAdmitted: false }), { uid: 10000, gid: 10000 });
   edit?.(entries);
@@ -478,6 +482,8 @@ void test("固定新增载荷从实际 OCI 核对 Server 原文、三包、Node 
   assert.equal(report.addedPayloadPolicyVerified, true);
   assert.equal(report.fixedInputEvidenceMatched, true);
   assert.equal(report.fixedToolFilesMatched, true);
+  assert.equal(report.fixedEntryFileMatched, true);
+  assert.equal(report.nativeEntrySha256, fixedEntrySha256);
   assert.equal(report.nodeSha256, digest(nativeNode).slice(7));
   assert.equal(report.cliSha256, digest(nativeCli).slice(7));
   assert.deepEqual(report.packages.map(({ name, version }) => ({ name, version })), payloadPackages);
@@ -522,7 +528,7 @@ void test("三包名称版本、虚拟存储位置及实际 Prisma 入口越界�
 
 void test("独立输入证据与镜像探针的实际文件摘要或准入标志不一致均拒绝", () => {
   assert.throws(() => reviewPayload(payloadFixture((entries) => entries.set(payloadInputPath, { raw: json({ ...fixedInput, extra: true }), options: {} }))), /镜像输入证据与独立原件不一致/u);
-  for (const change of [{ nodeSha256: "0".repeat(64) }, { cliSha256: "0".repeat(64) }, { packages: [] }, { imageContentVerified: true }, { versionStdoutSha256: "伪造" }]) {
+  for (const change of [{ nativeEntrySha256: "0".repeat(64) }, { nodeSha256: "0".repeat(64) }, { cliSha256: "0".repeat(64) }, { packages: [] }, { imageContentVerified: true }, { versionStdoutSha256: "伪造" }]) {
     assert.throws(() => reviewPayload(payloadFixture((entries) => {
       const old = entries.get(payloadProbePath);
       assert.ok(old);
@@ -929,4 +935,15 @@ void test("包文件审核真实 CLI 仅接受唯一确认，空回执仍拒绝"
     assert.equal(result.stdout, "");
     assert.equal(result.stderr, "可信采集原生工具包文件复验失败：" + (args.length === 1 && args[0] === flag ? "原构建报告标准输入" : "需要唯一固定确认参数") + "\n");
   }
+});
+
+void test("固定工具入口缺失、字节篡改、权限变化、链接或重复覆盖均拒绝", () => {
+  assert.throws(() => reviewPayload(payloadFixture((entries) => entries.delete(payloadEntryPath))), /固定载荷/u);
+  const changed = Buffer.from(fixedEntryBytes);
+  changed[0] ^= 1;
+  assert.throws(() => reviewPayload(payloadFixture((entries) => entries.set(payloadEntryPath, { raw: changed, options: { mode: 0o444 } }))), /固定工具入口原文或权限/u);
+  assert.throws(() => reviewPayload(payloadFixture((entries) => entries.set(payloadEntryPath, { raw: fixedEntryBytes, options: { mode: 0o644 } }))), /固定工具入口原文或权限/u);
+  assert.throws(() => reviewPayload(payloadFixture((entries) => entries.set(payloadEntryPath, { raw: fixedEntryBytes, options: { mode: 0o444, uid: 10000 } }))), /新增层所有者/u);
+  assert.throws(() => reviewPayload(payloadFixture((entries) => entries.set(payloadEntryPath, { raw: Buffer.alloc(0), options: { type: "2", target: "input-evidence.json", mode: 0o777 } }))), /新增层固定条目类型/u);
+  assert.throws(() => reviewPayload(payloadFixture(undefined, [layer(entry(payloadEntryPath, fixedEntryBytes, { mode: 0o444 }))])), /原始字节范围或重复路径/u);
 });

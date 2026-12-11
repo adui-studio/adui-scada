@@ -5,12 +5,15 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import {
   nativeToolBootstrapArchives,
+  nativeToolEntryFile,
+  nativeToolEntryPath,
   nativeToolMaterialCommit,
   nativeToolSourceFiles,
   prepareGatewayTrustNativeToolBuildContext,
   reviewGatewayTrustNativeToolBuildContext,
   reviewGatewayTrustNativeToolInstalledSources,
   reviewNativeToolArchive,
+  reviewNativeToolEntryFile,
   reviewNativeToolSourceFile,
 } from "./gateway-trust-db-native-build.mjs";
 
@@ -142,4 +145,20 @@ void test("镜像内检查器只读且非 root 探针可读取，宿主材料仍
   const user = recipe.indexOf("USER 10000:10000\n");
   const probe = recipe.indexOf("RUN --network=none --mount=type=bind,from=dependency-install,source=/materials/build.mjs,target=/tmp/build.mjs,ro");
   assert.ok(user >= 0 && probe > user);
+});
+
+void test("独立固定工具入口绑定 Git 对象及 SHA-256，默认镜像入口仍拒绝", () => {
+  const bytes = readFileSync(new URL("./gateway-trust-db-native-entry.mjs", import.meta.url));
+  const proof = reviewNativeToolEntryFile(bytes);
+  assert.equal(proof.blob, nativeToolEntryFile.blob);
+  assert.equal(proof.size, nativeToolEntryFile.size);
+  assert.equal(proof.sha256, nativeToolEntryFile.sha256);
+  assert.equal(nativeToolEntryPath, "/workspace/native-entry.mjs");
+  const changed = Buffer.from(bytes);
+  changed[0] ^= 1;
+  assert.throws(() => reviewNativeToolEntryFile(changed), /Git 对象不匹配/u);
+  assert.throws(() => reviewNativeToolEntryFile(bytes.subarray(1)), /字节长度不匹配/u);
+  const dockerfile = readFileSync(new URL("../deploy/docker/Dockerfile.gateway-trust-native-tool", import.meta.url), "utf8");
+  assert.ok(dockerfile.includes("COPY --chown=0:0 --chmod=0444 entry.mjs /workspace/native-entry.mjs"));
+  assert.ok(dockerfile.endsWith('ENTRYPOINT ["/bin/false"]\nCMD []\n'));
 });

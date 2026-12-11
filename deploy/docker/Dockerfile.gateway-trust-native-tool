@@ -29,6 +29,8 @@ COPY --from=dependency-install /workspace/node_modules/ /workspace/node_modules/
 COPY --from=dependency-install /workspace/apps/server/node_modules/ /workspace/apps/server/node_modules/
 COPY --from=dependency-install --chmod=0444 /workspace/apps/server/package.json /workspace/apps/server/package.json
 COPY --from=dependency-install /materials/input-evidence.json /workspace/input-evidence.json
+# 单独复制经固定 Git 对象审核的一次性入口；默认仍不可执行。
+COPY --chown=0:0 --chmod=0444 entry.mjs /workspace/native-entry.mjs
 # 在最终平台文件系统中按候选 UID/GID 执行离线版本探针。
 RUN --network=none mkdir /workspace/evidence && chown 10000:10000 /workspace/evidence
 USER 10000:10000

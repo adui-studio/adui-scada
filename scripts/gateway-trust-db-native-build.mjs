@@ -43,6 +43,15 @@ export const nativeToolBootstrapArchives = Object.freeze([
     integrity: "sha512-vu/N1nUJxLA0IIumbxL/rR6leGA+++SQY0XL+5KPJ1O2kyvzJoLQYL1ibLGO7TRqsZ90wclboEdhIIWvr3Qsig==",
   }),
 ]);
+// 独立固定入口不属于历史依赖输入名册；构建检查器与 OCI 审核共同绑定原始字节。
+export const nativeToolEntryFile = Object.freeze({
+  path: "scripts/gateway-trust-db-native-entry.mjs",
+  blob: "eebff68197fcc4fff69d75fb91ecbc62368f3877",
+  size: 1452,
+  sha256: "3d66999a15f64029571cb3ebde37b588ab48a2af9521324f31431ec8551b600b",
+});
+export const nativeToolEntryPath = "/workspace/native-entry.mjs";
+
 const maxArchiveBytes = 128 * 1024 * 1024;
 
 /**
@@ -65,6 +74,13 @@ export function reviewNativeToolSourceFile(bytes, expected) {
   const blob = createHash("sha1").update(`blob ${bytes.length}\0`).update(bytes).digest("hex");
   if (blob !== expected.blob) throw new Error("原生工具构建源文件 Git 对象不匹配");
   return Object.freeze({ path: expected.path, blob, size: bytes.length, sha256: digest(bytes) });
+}
+
+/** @param {unknown} bytes 独立固定工具入口原始字节。 */
+export function reviewNativeToolEntryFile(bytes) {
+  const result = reviewNativeToolSourceFile(bytes, nativeToolEntryFile);
+  if (result.sha256 !== nativeToolEntryFile.sha256) throw new Error("原生工具固定入口摘要不匹配");
+  return result;
 }
 
 /**
@@ -188,7 +204,9 @@ export function prepareGatewayTrustNativeToolBuildContext(repoRoot, archives) {
     path: expected.path,
     bytes: readPinnedBlob(repoRoot, expected),
   }));
-  // 仅复制当前候选构建定义及检查器；记录字节摘要，不签发镜像身份。
+  const entry = readPinnedBlob(repoRoot, nativeToolEntryFile);
+  reviewNativeToolEntryFile(entry);
+  // 仅复制当前候选构建定义、检查器及固定一次性入口；不签发镜像身份。
   const recipe = readFileSync(new URL("../deploy/docker/Dockerfile.gateway-trust-native-tool", import.meta.url));
   const checker = readFileSync(new URL(import.meta.url));
   const context = mkdtempSync(join(tmpdir(), "adui-gateway-trust-native-"));
@@ -205,6 +223,7 @@ export function prepareGatewayTrustNativeToolBuildContext(repoRoot, archives) {
     }
     writeFileSync(join(context, "Dockerfile"), recipe, { flag: "wx", mode: 0o600 });
     writeFileSync(join(context, "build.mjs"), checker, { flag: "wx", mode: 0o600 });
+    writeFileSync(join(context, "entry.mjs"), entry, { flag: "wx", mode: 0o600 });
     const report = reviewGatewayTrustNativeToolBuildContext(join(context, "workspace"), join(context, "bootstrap"));
     return Object.freeze({ context: resolve(context), report, recipeSha256: digest(recipe), checkerSha256: digest(checker) });
   } catch {
@@ -241,6 +260,13 @@ export function reviewGatewayTrustNativeToolPayload(workspace) {
   if (process.getuid?.() !== 10000 || process.getgid?.() !== 10000) {
     throw new Error("原生工具版本探针身份不匹配");
   }
+  const entry = join(workspace, "native-entry.mjs");
+  const entryStat = lstatSync(entry);
+  if (!entryStat.isFile() || entryStat.uid !== 0 || entryStat.gid !== 0 ||
+    (entryStat.mode & 0o7777) !== 0o444 || entryStat.size !== nativeToolEntryFile.size) {
+    throw new Error("原生工具固定入口文件属性不匹配");
+  }
+  const entryProof = reviewNativeToolEntryFile(readFileSync(entry));
   const store = realpathSync(join(workspace, "node_modules", ".pnpm"));
   const packages = [
     { name: "prisma", version: "8.0.0-rc.35" },
@@ -281,6 +307,7 @@ export function reviewGatewayTrustNativeToolPayload(workspace) {
   return Object.freeze({
     nodeVersion: process.versions.node,
     nodeSha256: digest(readFileSync(process.execPath)),
+    nativeEntrySha256: entryProof.sha256,
     packages: Object.freeze(packages.map(({ name, version, manifestSha256 }) => Object.freeze({ name, version, manifestSha256 }))),
     cliSha256: digest(readFileSync(cli)),
     versionStdoutSha256: digest(result.stdout),

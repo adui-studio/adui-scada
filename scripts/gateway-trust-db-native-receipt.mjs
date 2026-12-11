@@ -6,8 +6,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { isDeepStrictEqual } from "node:util";
 import { fixedDirectory, readBounded, readNativeToolBuildArchives } from "./gateway-trust-db-native-build-run.mjs";
 import {
-  nativeToolBootstrapArchives, nativeToolMaterialCommit, nativeToolSourceFiles,
-  reviewNativeToolArchive, reviewNativeToolSourceFile,
+  nativeToolBootstrapArchives, nativeToolEntryFile, nativeToolMaterialCommit, nativeToolSourceFiles,
+  reviewNativeToolArchive, reviewNativeToolEntryFile, reviewNativeToolSourceFile,
 } from "./gateway-trust-db-native-build.mjs";
 import { reviewGatewayTrustNativeToolBuildReceipt } from "./gateway-trust-db-native-tool.mjs";
 
@@ -47,15 +47,19 @@ function readJson(bytes) {
  */
 export function readNativeToolBuildInputEvidence(root) {
   const { archives } = readNativeToolBuildArchives(root);
-  const files = nativeToolSourceFiles.map((expected) => {
+  /** @param {{path: string, blob: string, size: number}} expected 固定构建材料。 */
+  const readSource = (expected) => {
     const result = spawnSync("git", ["--no-replace-objects", "cat-file", "blob", expected.blob], {
       cwd: root, shell: false, timeout: 10_000, maxBuffer: expected.size + 1024,
       env: { ...process.env, GIT_NO_LAZY_FETCH: "1", GIT_OPTIONAL_LOCKS: "0", GIT_TERMINAL_PROMPT: "0" },
       stdio: ["ignore", "pipe", "pipe"],
     });
     if (result.error || result.status !== 0 || result.signal !== null) fail("固定 Git 材料读取");
-    return reviewNativeToolSourceFile(result.stdout, expected);
-  });
+    return result.stdout;
+  };
+  const files = nativeToolSourceFiles.map((expected) => reviewNativeToolSourceFile(readSource(expected), expected));
+  // 固定入口独立复验，历史二十项依赖材料及其报告形状保持不变。
+  reviewNativeToolEntryFile(readSource(nativeToolEntryFile));
   /** @type {ReturnType<typeof import("./gateway-trust-db-native-build.mjs").prepareGatewayTrustNativeToolBuildContext>["report"]} 固定构建材料报告。 */
   const report = {
     sourceCommit: nativeToolMaterialCommit, files,
