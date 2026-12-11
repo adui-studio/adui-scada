@@ -502,12 +502,44 @@ export function prepareGatewayTrustDbDualStoppedPlan(run, database, image) {
 export function verifyGatewayTrustDbDualStoppedPlan(run, plan) {
   const context = dualStoppedPlans.get(plan);
   requireMatch(context && context.run === run, "可信采集缺少本次双容器候选记录");
+  // 复验期间暂停登记，防止宿主端口重入消费或复验同一对象。
+  dualStoppedPlans.delete(plan);
   try {
     requireDualPlanSnapshot(context);
   } catch {
-    dualStoppedPlans.delete(plan);
     throw new GatewayTrustHostError("可信采集双容器创建候选证据已漂移");
   }
+  dualStoppedPlans.set(plan, context);
+}
+
+/**
+ * 固定双容器创建准入边界：当前供应链仅有取证候选，尚无独立风险审批。
+ * 消费原候选后只读复验；不得把调用方标志、外部 ID 或扫描退出码作为授权。
+ * @param {DockerRun} run 同一本机端口。
+ * @param {Readonly<DualStoppedPlan>} plan 原候选对象。
+ * @returns {never} 当前阶段始终拒绝实际创建。
+ */
+export function requestGatewayTrustDbDualStoppedCreation(run, plan) {
+  const context = dualStoppedPlans.get(plan);
+  requireMatch(context && context.run === run, "可信采集缺少本次双容器候选记录");
+  dualStoppedPlans.delete(plan);
+  try {
+    requireDualPlanSnapshot(context);
+  } catch {
+    throw new GatewayTrustHostError("可信采集双容器创建前证据已漂移；禁止重试或接管");
+  }
+  throw new GatewayTrustHostError("可信采集原生工具镜像风险与操作授权尚未获批准；未创建或启动容器");
+}
+
+/**
+ * 仅撤销本进程未消费的候选登记，不调用 Docker，不代表资源已回收。
+ * @param {DockerRun} run 同一本机端口。
+ * @param {Readonly<DualStoppedPlan>} plan 原候选对象。
+ */
+export function discardGatewayTrustDbDualStoppedPlan(run, plan) {
+  const context = dualStoppedPlans.get(plan);
+  requireMatch(context && context.run === run, "可信采集缺少本次双容器候选记录");
+  dualStoppedPlans.delete(plan);
 }
 
 /** @param {DualStoppedContext} context 原上下文。 @param {string} toolId 完整候选工具容器 ID。 */
@@ -563,15 +595,28 @@ export function registerGatewayTrustDbDualStopped(run, plan, toolId) {
 export function verifyGatewayTrustDbDualStopped(run, record) {
   const context = dualStoppedRecords.get(record);
   requireMatch(context && context.run === run, "可信采集缺少本次双容器停止态记录");
+  // 复验期间记录不可使用；只有两次快照均通过才恢复原登记。
+  dualStoppedRecords.delete(record);
   try {
     const before = dualStoppedSnapshot(context, record.toolId);
     requireMatch(reservationFingerprint(before) === record.hostFingerprint &&
       isDeepStrictEqual(dualStoppedSnapshot(context, record.toolId), before), "可信采集双容器停止态证据漂移");
-    return record;
   } catch {
-    dualStoppedRecords.delete(record);
     throw new GatewayTrustHostError("可信采集双容器停止态记录已失效；禁止启动或自动删除");
   }
+  dualStoppedRecords.set(record, context);
+  return record;
+}
+
+/**
+ * 仅撤销本进程停止态记录，不启动、停止或删除任何宿主资源。
+ * @param {DockerRun} run 同一本机端口。
+ * @param {Readonly<DualStoppedRecord>} record 原停止态记录。
+ */
+export function discardGatewayTrustDbDualStopped(run, record) {
+  const context = dualStoppedRecords.get(record);
+  requireMatch(context && context.run === run, "可信采集缺少本次双容器停止态记录");
+  dualStoppedRecords.delete(record);
 }
 
 /** @typedef {ReturnType<typeof import("./docker-opcua-lab.mjs").createLocalDockerRunner>} Runner 同一本机 Docker 端口。 */

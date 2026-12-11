@@ -6,7 +6,7 @@ import { listGatewayTrustInitialStatements } from "./gateway-trust-db-initial.mj
 import { registerGatewayTrustDbInitial, verifyRegisteredGatewayTrustDbInitial, refreshGatewayTrustDbInitial } from "./gateway-trust-db-initial-session.mjs";
 import { buildGatewayTrustPsqlArgs } from "./gateway-trust-db-psql.mjs";
 import { emptyKeys } from "./prisma8-fresh-empty-preflight.mjs";
-import { gatewayTrustDbTarget as target, reserveGatewayTrustDbResources, verifyGatewayTrustDbReservation, createStoppedGatewayTrustDbContainer, verifyStoppedGatewayTrustDbContainer, startGatewayTrustDbContainer, verifyRunningGatewayTrustDbContainer, prepareGatewayTrustDbDualStoppedPlan, verifyGatewayTrustDbDualStoppedPlan, registerGatewayTrustDbDualStopped, verifyGatewayTrustDbDualStopped } from "./gateway-trust-db-host.mjs";
+import { gatewayTrustDbTarget as target, reserveGatewayTrustDbResources, verifyGatewayTrustDbReservation, createStoppedGatewayTrustDbContainer, verifyStoppedGatewayTrustDbContainer, startGatewayTrustDbContainer, verifyRunningGatewayTrustDbContainer, prepareGatewayTrustDbDualStoppedPlan, verifyGatewayTrustDbDualStoppedPlan, registerGatewayTrustDbDualStopped, verifyGatewayTrustDbDualStopped, requestGatewayTrustDbDualStoppedCreation, discardGatewayTrustDbDualStoppedPlan, discardGatewayTrustDbDualStopped } from "./gateway-trust-db-host.mjs";
 import { gatewayTrustBootstrap, gatewayTrustBootstrapCommand } from "./gateway-trust-db-bootstrap.mjs";
 import { reviewGatewayTrustNativeToolBuildOutput } from "./gateway-trust-db-native-tool.mjs";
 
@@ -546,10 +546,15 @@ function dualFixture() {
   const state = {
     /** @type {ReturnType<typeof makeTool>|null} 未来创建器的合成工具快照。 */
     tool: null, foreignName: false, foreignProject: false, toolVolume: false, changedImage: false,
+    /** @type {(() => void) | null} 单次宿主复验重入探针。 */
+    onRead: null,
   };
   const calls = [];
   const run = (args, show, timeout) => {
     calls.push(args);
+    const hook = state.onRead;
+    state.onRead = null;
+    hook?.();
     assert.equal(show, false);
     assert.equal(timeout, 30000);
     const [kind, action] = args;
@@ -680,4 +685,96 @@ void test("已登记双容器后置数据库或工具变化永久废止记录且
     assert.throws(() => verifyGatewayTrustDbDualStopped(d.run, record), /缺少本次双容器停止态记录/u);
     assert.equal(d.mutationCount(), before);
   }
+});
+
+void test("双容器候选复验期间拒绝重入消费，成功后仍可只读复验", () => {
+  const d = dualFixture();
+  const plan = d.prepare();
+  const before = d.mutationCount();
+  d.state.onRead = () => {
+    assert.throws(() => verifyGatewayTrustDbDualStoppedPlan(d.run, plan), /缺少本次双容器候选/u);
+    assert.throws(() => registerGatewayTrustDbDualStopped(d.run, plan, nativeId), /缺少本次双容器候选/u);
+    assert.throws(() => requestGatewayTrustDbDualStoppedCreation(d.run, plan), /缺少本次双容器候选/u);
+    assert.throws(() => discardGatewayTrustDbDualStoppedPlan(d.run, plan), /缺少本次双容器候选/u);
+  };
+  verifyGatewayTrustDbDualStoppedPlan(d.run, plan);
+  verifyGatewayTrustDbDualStoppedPlan(d.run, plan);
+  assert.equal(d.state.onRead, null);
+  assert.equal(d.mutationCount(), before);
+});
+
+void test("双容器创建请求缺少风险审批时只读拒绝并永久消费候选", () => {
+  const d = dualFixture();
+  const plan = d.prepare();
+  const before = d.mutationCount();
+  const calls = d.calls.length;
+  assert.throws(() => requestGatewayTrustDbDualStoppedCreation(d.run, { ...plan }), /缺少本次双容器候选/u);
+  assert.throws(() => requestGatewayTrustDbDualStoppedCreation((...args) => d.run(...args), plan), /缺少本次双容器候选/u);
+  assert.equal(d.calls.length, calls);
+  assert.throws(() => requestGatewayTrustDbDualStoppedCreation(d.run, plan), /风险与操作授权尚未获批准/u);
+  assert.ok(d.calls.length > calls);
+  assert.throws(() => requestGatewayTrustDbDualStoppedCreation(d.run, plan), /缺少本次双容器候选/u);
+  assert.throws(() => verifyGatewayTrustDbDualStoppedPlan(d.run, plan), /缺少本次双容器候选/u);
+  assert.throws(() => registerGatewayTrustDbDualStopped(d.run, plan, nativeId), /缺少本次双容器候选/u);
+  assert.throws(() => verifyStoppedGatewayTrustDbContainer(d.run, d.db), /缺少本次停止态容器记录/u);
+  assert.equal(d.mutationCount(), before);
+  assert.equal(d.state.tool, null);
+});
+
+void test("双容器创建前漂移永久失效，拒绝后不自动接管或删除", () => {
+  const d = dualFixture();
+  const plan = d.prepare();
+  const before = d.mutationCount();
+  d.state.changedImage = true;
+  assert.throws(() => requestGatewayTrustDbDualStoppedCreation(d.run, plan), /创建前证据已漂移/u);
+  d.state.changedImage = false;
+  assert.throws(() => requestGatewayTrustDbDualStoppedCreation(d.run, plan), /缺少本次双容器候选/u);
+  assert.throws(() => registerGatewayTrustDbDualStopped(d.run, plan, nativeId), /缺少本次双容器候选/u);
+  assert.equal(d.mutationCount(), before);
+});
+
+void test("主动撤销双容器候选不访问宿主且不可回退或再次消费", () => {
+  const d = dualFixture();
+  const plan = d.prepare();
+  const calls = d.calls.length;
+  assert.throws(() => discardGatewayTrustDbDualStoppedPlan(d.run, { ...plan }), /缺少本次双容器候选/u);
+  assert.throws(() => discardGatewayTrustDbDualStoppedPlan((...args) => d.run(...args), plan), /缺少本次双容器候选/u);
+  discardGatewayTrustDbDualStoppedPlan(d.run, plan);
+  assert.throws(() => discardGatewayTrustDbDualStoppedPlan(d.run, plan), /缺少本次双容器候选/u);
+  assert.throws(() => requestGatewayTrustDbDualStoppedCreation(d.run, plan), /缺少本次双容器候选/u);
+  assert.throws(() => registerGatewayTrustDbDualStopped(d.run, plan, nativeId), /缺少本次双容器候选/u);
+  assert.throws(() => verifyGatewayTrustDbDualStoppedPlan(d.run, plan), /缺少本次双容器候选/u);
+  assert.throws(() => verifyStoppedGatewayTrustDbContainer(d.run, d.db), /缺少本次停止态容器记录/u);
+  assert.equal(d.calls.length, calls);
+});
+
+void test("双容器停止态记录复验期间拒绝重入与撤销，成功后仍保持原对象", () => {
+  const d = dualFixture();
+  const plan = d.prepare();
+  d.materialize();
+  const record = registerGatewayTrustDbDualStopped(d.run, plan, nativeId);
+  const before = d.mutationCount();
+  d.state.onRead = () => {
+    assert.throws(() => verifyGatewayTrustDbDualStopped(d.run, record), /缺少本次双容器停止态记录/u);
+    assert.throws(() => discardGatewayTrustDbDualStopped(d.run, record), /缺少本次双容器停止态记录/u);
+  };
+  assert.equal(verifyGatewayTrustDbDualStopped(d.run, record), record);
+  assert.equal(verifyGatewayTrustDbDualStopped(d.run, record), record);
+  assert.equal(d.state.onRead, null);
+  assert.equal(d.mutationCount(), before);
+});
+
+void test("主动撤销双容器停止态记录仅结束本地登记并保留资源现场", () => {
+  const d = dualFixture();
+  const plan = d.prepare();
+  const tool = d.materialize();
+  const record = registerGatewayTrustDbDualStopped(d.run, plan, nativeId);
+  const calls = d.calls.length;
+  assert.throws(() => discardGatewayTrustDbDualStopped(d.run, { ...record }), /缺少本次双容器停止态记录/u);
+  assert.throws(() => discardGatewayTrustDbDualStopped((...args) => d.run(...args), record), /缺少本次双容器停止态记录/u);
+  discardGatewayTrustDbDualStopped(d.run, record);
+  assert.throws(() => discardGatewayTrustDbDualStopped(d.run, record), /缺少本次双容器停止态记录/u);
+  assert.throws(() => verifyGatewayTrustDbDualStopped(d.run, record), /缺少本次双容器停止态记录/u);
+  assert.equal(d.state.tool, tool);
+  assert.equal(d.calls.length, calls);
 });
