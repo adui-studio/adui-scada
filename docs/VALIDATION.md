@@ -7812,3 +7812,13 @@ Git 直连 DNS 失败，缺固定 pnpm/Vite+，未执行完整 Node 31 项（包
 Linux Node 22.16.0 新三态核心与测试实际 6/6（67.188336ms，0 失败、取消、跳过、todo），两份 node --check 与 TypeScript 5.8.3 strict checkJs/noEmit/NodeNext 退出 0；实际 Git Blob 726b3479c8657e5ed527c6322529cb1e6d1efd70、281fe082ba4cd71ba3074530023061568439fd28 与远端一致。固定工具元数据/宿主原测试夹具同步改动并各新增一项，四份接线候选仅经锚点及 V8 去 ESM 适配语法核对，未运行完整 Node 元数据、宿主资源或 Vite+，不把六项独立核心测试视为宿主验收。新增六项加入 host 专项并同步共享配置，资源专项预计 35 项、boundary 预计 328 项，原 ready 与 boundary 命令不变。
 
 实际 Docker Desktop 字段、启动时延、STDIN EOF、共享网络命名空间的内核身份、真实退出及数据库认证仍未验收；15 秒观察与每次剩余查询预算是候选约束，同步外部命令超时不证明硬终止。严格快照比较可能拒绝 Docker 实际展示变化，须取得真实证据再评估，不提前放宽。未执行 Docker、Scanner、Prisma、数据库、授权或现场操作。所有启动、风险/许可、基准、ACL、写入及生产准入仍拒绝，下一步继续同连接 SCRAM 与原生事务安全门禁；一次性隔离探针退出后不可复用为任意 exec 或数据库连接。 详见 [ADR-0080 第 11.8.50 节](adr/0080-gateway-trust-postgresql-transaction.md)。
+
+## 2026-12-11 · A9-07c3b2 原生同连接 SCRAM 身份核验核心候选
+
+Linux Node 22.16.0 实际两份 node --check 和 TypeScript 5.8.3 strict checkJs/noEmit/NodeNext 局部检查退出 0；新增原生 Node 专项最终 17/17（293.825128ms，零失败、取消、跳过、todo）。使用实际候选模块、Node 断言/计时器及合成控制驱动，未执行真实 SQL 或 SCRAM 协议。两份最终实测 Git Blob 与远端一致：83d60a8a538d7e71e043bfb19ffa4b40c7b1e187、45fc9c765aa11ec11e4e1d4b4a1b7f60af25e843。新增 17 项接入既有 test:gateway:trust:boundary，package JSON 和共享配置命令静态一致，预计 345 项（328+17），host 及 ready 原字符串不变。Git 直连 DNS 失败；缺固定 pnpm/Vite+、Docker、真实已安装 Prisma RC 和 PostgreSQL，未执行正式共享配置、中文、文档或全仓验收。错误复盘全文已获取并筛查相关条目，未逐段人工通读。
+
+预算候选为 15 秒观察、单次查询最多 5 秒、回滚与关闭各最多 3 秒；只能收紧，异步执行前固定，单调时钟防止同步阻塞使定时器迟到。正常响应但身份不匹配时尝试固定回滚；驱动 Promise 拒绝或等待超时时不假定服务器已经停止查询，不并发发送回滚，只尝试原驱动关闭，明确保留回滚及远端状态未知。原始异常、行内容及连接信息不回显，不重试。rows 为空只证明驱动返回预期形状，不证明实际 ROLLBACK 命令标签；close 返回也不证明后端已消失。
+
+本次仅为认证后同一候选控制会话身份核心，不接入容器固定入口、不签发任何真实授权。clientScramRequired、nativeConnectionVerified、planningConnectionVerified、databaseAuthenticated、databaseBackendsReclaimed、baselineCatalogVerified、baselineAclVerified、databaseAdmissionPassed、planAdmitted、databaseWriteAdmitted、startupAdmitted、productionAdmitted 均为 false。不能证明在发送口令前拒绝认证降级、实际同一规划连接、SQL 真实可运行或实际事务/后端回收；不得因候选通过开放凭据。下一步核实已安装公开控制接口、认证前强制约束及同连接原生规划接线，缺证据继续固定拒绝，再推进基准、目录及 ACL。PR #308 保持 Draft、Assignee adui-dev，不合并，不运行真实 Docker、Prisma、数据库、DDL/DML 或授权，不改依赖、锁文件、HBA、监听地址、固定镜像入口或 main。
+
+详见 [ADR-0080 第 11.8.51 节](adr/0080-gateway-trust-postgresql-transaction.md)。

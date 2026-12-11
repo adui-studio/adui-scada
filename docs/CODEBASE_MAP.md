@@ -2954,3 +2954,8 @@ Windows 增量验收：`pnpm run build:core && pnpm run test:gateway:fins && nod
 - [固定生命周期核心](../scripts/gateway-trust-db-native-lifecycle.mjs)及[专项](../scripts/gateway-trust-db-native-lifecycle.cases.mjs)：固定命令、单次附着、created/running/exited、同次起止及双快照比较，实际 Node 6/6。
 - [固定工具元数据](../scripts/gateway-trust-db-native-tool.mjs)：镜像默认拒绝与容器唯一固定命令分离，三态均核对独占资源及权限限额。
 - [宿主编排](../scripts/gateway-trust-db-host.mjs)：原同进程交接记录消费、固定审批拒绝、附着监督、双运行与退出独立快照；实际宿主正向路径尚未开放。元数据及资源新增两项待正式验收。
+
+## 2026-12-11 · A9-07c3b2 原生同连接 SCRAM 身份核验核心候选
+
+- [原生控制会话核验核心](../scripts/gateway-trust-db-native-session.mjs)：固定只读双身份查询、PID 与后端/事务微秒代次、原驱动单次消费、预算与失败回收，不创建连接、不执行原生规划、不证明认证前强制 SCRAM。
+- [原生控制会话专项](../scripts/gateway-trust-db-native-session.cases.mjs)：17 项实际 Node 通过，已接入 boundary 集中入口；驱动及身份行均为合成替身，正式 RC、SQL 与实机仍待验收。
