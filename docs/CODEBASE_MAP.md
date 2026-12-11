@@ -2959,3 +2959,7 @@ Windows 增量验收：`pnpm run build:core && pnpm run test:gateway:fins && nod
 
 - [原生控制会话核验核心](../scripts/gateway-trust-db-native-session.mjs)：固定只读双身份查询、PID 与后端/事务微秒代次、原驱动单次消费、预算与失败回收，不创建连接、不执行原生规划、不证明认证前强制 SCRAM。
 - [原生控制会话专项](../scripts/gateway-trust-db-native-session.cases.mjs)：17 项实际 Node 通过，已接入 boundary 集中入口；驱动及身份行均为合成替身，正式 RC、SQL 与实机仍待验收。
+
+## 2026-12-11 · A9-07c3b2 原生公开控制接口与认证前防降级取证
+
+- 固定公开接口取证见 [ADR-0080 第 11.8.52 节](adr/0080-gateway-trust-postgresql-transaction.md)：本批仅记录源级发布映射及拟议控制组合，原 [原生会话专项](../scripts/gateway-trust-db-native-session.mjs) 仍为一次性查询后关闭候选，不接入规划或真实凭据。实际包导入、传输边界与规划生命周期代码尚未实现。

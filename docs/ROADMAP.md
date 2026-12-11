@@ -316,3 +316,5 @@ A9-17 及开放 PR 中的 A9-18～A9-20 等扩展标记亦不得被重新分配�
 - PR #308 续作固定工具创建与三态宿主接线：原生生命周期 6/6，固定启动附着、双运行态及独立退出双快照候选；两项宿主/元数据回归待执行，boundary 预计 328 项。见 [ADR-0080 第 11.8.50 节](adr/0080-gateway-trust-postgresql-transaction.md)。继续同连接 SCRAM；风险许可与实际操作授权不变。
 
 - PR #308 续作原生同连接 SCRAM 身份核验核心：固定只读双查询、PID/后端/事务代次、独占消费和关闭候选，实际 Node 17/17，boundary 预计 345 项。见 [ADR-0080 第 11.8.51 节](adr/0080-gateway-trust-postgresql-transaction.md)。实际认证前强制 SCRAM、公开控制接口及同一规划连接未完成，继续固定拒绝；真实操作授权不变。
+
+- PR #308 续作固定 RC25 公开控制接口与认证前防降级取证：发布壳公开 driver/control 与 toolchain/cli/control-api、同驱动规划路线已定位，尚缺固定发布包与无真实凭据的协议实测；本批仅文档，boundary 预计 345 项不变。见 [ADR-0080 第 11.8.52 节](adr/0080-gateway-trust-postgresql-transaction.md)。继续实际公开接口和认证前候选，实际操作授权不变。
