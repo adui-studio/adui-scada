@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { Buffer } from "node:buffer";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
+import { resolve } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { dockerCommandOutputLimit } from "./docker-opcua-lab.mjs";
@@ -278,6 +279,10 @@ void test("Sparkplug 仅固定本地 CycloneDX 查询使用八 MiB 捕获上限"
   const limit = dockerCommandOutputLimit(args);
   assert.equal(limit, 8 * 1024 * 1024);
   assert.equal(dockerCommandOutputLimit([...args.slice(0, 6), LOCAL_ALIAS]), limit);
+  const archiveReference = "archive://" + resolve("adui-native-export-Ab12Cd", "image.tar");
+  assert.equal(dockerCommandOutputLimit([...args.slice(0, 6), archiveReference]), limit);
+  assert.equal(dockerCommandOutputLimit([...args.slice(0, 6), "archive://" + resolve("other", "image.tar")]), 1024 * 1024);
+  assert.equal(dockerCommandOutputLimit([...args.slice(0, 6), "archive://adui-native-export-Ab12Cd/image.tar"]), 1024 * 1024);
   for (const other of [
     [],
     ["scout", "cves"],

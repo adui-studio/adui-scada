@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { collectNativeToolOutput, requireNativeToolExportConfirmation, runGatewayTrustNativeToolExport } from "./gateway-trust-db-native-export.mjs";
@@ -185,4 +185,45 @@ void test("真实 CLI 正确确认参数必须到达原回执拒绝阶段", () =
   assert.equal(result.signal, null);
   assert.equal(result.stdout, "");
   assert.equal(result.stderr, "可信采集原生工具镜像导出失败：原构建回执复验\n");
+});
+
+void test("同次独立归档审核期间保留文件且完成字节、镜像和回执后置复验", async () => {
+  const f = fixture();
+  let reviewed = 0;
+  const result = await runGatewayTrustNativeToolExport("固定仓库", original, {
+    ...f.ports,
+    reviewRetainedArchive: (path, proof, recheck) => {
+      reviewed++;
+      assert.equal(f.counts().reviews, 1);
+      assert.equal(f.counts().reads, 1);
+      assert.deepEqual(readFileSync(path), archive);
+      assert.equal(proof.archiveDigest, "sha256:" + digest(archive));
+      recheck();
+    },
+  });
+  assert.equal(reviewed, 1);
+  assert.deepEqual(f.counts(), { reads: 2, reviews: 1, connected: 1 });
+  assert.equal(f.calls.length, 4);
+  assert.equal(f.calls[3][1], "inspect");
+  assert.equal(Object.getOwnPropertyDescriptor(result, "retainedArchiveReviewRechecked")?.value, true);
+  assert.equal(Object.getOwnPropertyDescriptor(result, "archiveReviewAfterInspectSha256")?.value, digest(inspectRaw));
+  assert.equal(result.archiveReclaimed, true);
+  assert.equal(existsSync(f.paths[0]), false);
+});
+
+void test("独立审核异常或修改归档字节必须拒绝并回收", async () => {
+  for (const tamper of [false, true]) {
+    const f = fixture();
+    await assert.rejects(runGatewayTrustNativeToolExport("固定仓库", original, {
+      ...f.ports,
+      reviewRetainedArchive: (path, _proof, recheck) => {
+        recheck();
+        if (tamper) writeFileSync(path, Buffer.from("变化的归档"));
+        else throw new Error("外部扫描异常");
+      },
+    }), /同次临时归档独立审核/u);
+    assert.equal(f.counts().reads, 1);
+    assert.equal(f.calls.length, 3);
+    assert.equal(existsSync(f.paths[0]), false);
+  }
 });

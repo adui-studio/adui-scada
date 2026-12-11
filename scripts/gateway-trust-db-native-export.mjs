@@ -111,7 +111,7 @@ export function collectNativeToolOutput(child, limit, timeoutMs, consume) {
 /** @typedef {{size: number, sha256: string}} OutputEvidence 输出长度与原始字节摘要 */
 /** @typedef {{report: object, metadata: Buffer, inspect: Buffer, iid: string}} RetainedEvidence 独立回执复验证据 */
 /** @typedef {{imageId: string, archiveDigest: string, archiveBytes: number, layerDigestsVerified: boolean, buildMetadataBound: boolean}} ArchiveEvidence 归档审核身份 */
-/** @typedef {{reviewReceipt: (root: string, reportRaw: Buffer) => RetainedEvidence, createRunner: () => {startPiped: (args: string[]) => import("node:child_process").ChildProcessWithoutNullStreams}, readBounded: (path: string, limit: number) => Buffer, reviewArchive: (archive: Buffer, metadata: Buffer, inspect: Buffer) => ArchiveEvidence}} ExportPorts 固定生产依赖及测试替身边界 */
+/** @typedef {{reviewReceipt: (root: string, reportRaw: Buffer) => RetainedEvidence, createRunner: () => {startPiped: (args: string[]) => import("node:child_process").ChildProcessWithoutNullStreams}, readBounded: (path: string, limit: number) => Buffer, reviewArchive: (archive: Buffer, metadata: Buffer, inspect: Buffer) => ArchiveEvidence, reviewRetainedArchive?: (path: string, archive: ArchiveEvidence, recheck: () => void) => void}} ExportPorts 固定生产依赖及测试替身边界 */
 
 /** @param {Buffer} bytes 原始镜像检查输出 */
 function inspectValue(bytes) {
@@ -202,6 +202,21 @@ export async function runGatewayTrustNativeToolExport(root, originalReport, port
       archive.layerDigestsVerified !== true || archive.buildMetadataBound !== true) {
       fail("归档审核身份与导出证据不一致");
     }
+    /** @type {string | undefined} 可选同次归档独立审核后的镜像检查摘要 */
+    let archiveReviewAfterInspectSha256;
+    if (ports.reviewRetainedArchive !== undefined) {
+      stage = "同次临时归档独立审核";
+      const expectedSize = streamed.size;
+      const expectedSha256 = streamed.sha256;
+      const recheck = () => {
+        const current = ports.readBounded(path, archiveLimit);
+        if (current.length !== expectedSize || sha256(current) !== expectedSha256) fail("独立审核期间归档字节变化");
+      };
+      ports.reviewRetainedArchive(path, archive, recheck);
+      recheck();
+      stage = "独立审核后镜像身份复验";
+      archiveReviewAfterInspectSha256 = (await readInspect()).sha256;
+    }
     stage = "原构建回执后置复验";
     const rechecked = ports.reviewReceipt(root, originalReport);
     if (retained.iid !== rechecked.iid || !isDeepStrictEqual(retained.report, rechecked.report) ||
@@ -215,6 +230,7 @@ export async function runGatewayTrustNativeToolExport(root, originalReport, port
       buildInspectSha256: sha256(retained.inspect),
       beforeInspectSha256: before.sha256,
       afterInspectSha256: after.sha256,
+      ...(archiveReviewAfterInspectSha256 === undefined ? {} : { retainedArchiveReviewRechecked: true, archiveReviewAfterInspectSha256 }),
       localImageIdentityBound: true,
       retainedEvidenceRechecked: true,
       dockerAccessed: true,

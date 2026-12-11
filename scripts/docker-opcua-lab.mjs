@@ -1,6 +1,6 @@
 import { spawn, spawnSync } from "node:child_process";
 import process from "node:process";
-import { resolve } from "node:path";
+import { basename, dirname, isAbsolute, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
@@ -296,6 +296,8 @@ export function dockerCommandFailureMessage(stage, result) {
 
 /** 仅固定形式的本地 CycloneDX 查询使用较大捕获容量，其他 Docker 调用保持原上限。 */
 export function dockerCommandOutputLimit(args) {
+  const archivePath = args[6]?.startsWith("archive://") ? args[6].slice(10) : "";
+  const nativeArchive = isAbsolute(archivePath) && !/[\x00-\x1f\x7f]/u.test(archivePath) && basename(archivePath) === "image.tar" && /^adui-native-export-[a-zA-Z0-9]{6}$/u.test(basename(dirname(archivePath)));
   return args.length === 7 &&
     args[0] === "scout" &&
     args[1] === "sbom" &&
@@ -304,7 +306,7 @@ export function dockerCommandOutputLimit(args) {
     args[4] === "--platform" &&
     args[5] === "linux/amd64" &&
     (/^local:\/\/sha256:[0-9a-f]{64}$/u.test(args[6]) ||
-      /^local:\/\/adui-scada-lab\/sparkplug-risk:sha256-[0-9a-f]{64}$/u.test(args[6]))
+      /^local:\/\/adui-scada-lab\/sparkplug-risk:sha256-[0-9a-f]{64}$/u.test(args[6]) || nativeArchive)
     ? 8 * 1024 * 1024
     : 1024 * 1024;
 }

@@ -2906,3 +2906,10 @@ Windows 增量验收：`pnpm run build:core && pnpm run test:gateway:fins && nod
 - [安装名册](../scripts/gateway-trust-db-native-installation-roster.mjs)、[包文件比较](../scripts/gateway-trust-db-native-package-files.mjs)：同次实际清单投影，仅整包匹配后绑定许可证据，保持旧名册摘要和原件报告语义。
 - [宿主编排](../scripts/gateway-trust-db-native-installation-roster-run.mjs)：重算组件报告及计数，保留原双锁、固定输入和归档回收门禁。
 - [组件专项](../scripts/gateway-trust-db-native-sbom.cases.mjs)：新增八项实际原生 Node 8/8；[包文件名册](../scripts/gateway-trust-db-native-package-files.cases.mjs) 新增两项真实 USTAR 回归未执行，[完整 OCI 编排](../scripts/gateway-trust-db-native-filesystem.cases.mjs) 两项增加断言待复验，ready 不变。
+
+## 2026-12-11 · A9-07c3b2 同次独立镜像 SBOM 与漏洞证据审核候选
+
+- [独立镜像风险核心](../scripts/gateway-trust-db-native-image-risk.mjs)：绑定同次归档与内部组件摘要、CycloneDX 有限投影、npm 坐标/许可声明差异、Scanner 文本摘要及 0/2 区分。
+- [显式扫描入口](../scripts/gateway-trust-db-native-image-risk-run.mjs)：复用原安装名册和同一本机 Runner，只读审核固定临时归档，完整后置门禁通过后输出报告，不进入默认 ready 真实操作。
+- [导出器](../scripts/gateway-trust-db-native-export.mjs)：增加可选同步归档审核端口、字节复验及追加 inspect，保持旧入口和资源回收语义；[共享 Docker Runner](../scripts/docker-opcua-lab.mjs) 只扩大固定归档 CycloneDX 输出容量。
+- [风险专项](../scripts/gateway-trust-db-native-image-risk.cases.mjs)：八项；[导出专项](../scripts/gateway-trust-db-native-export.cases.mjs) 增两项，隔离实际 10/10，Scanner/OCI 使用替身，正式验收保留。
