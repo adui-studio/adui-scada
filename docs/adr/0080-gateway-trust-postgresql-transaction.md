@@ -886,3 +886,14 @@ clientScramRequired、nativeConnectionVerified、planningConnectionVerified、da
 协作 Linux Node 22.16.0 实际新增专项 15/15，零失败、取消、跳过、todo；两份 node --check 与 TypeScript 5.8.3 strict checkJs/noEmit/NodeNext 局部检查通过。本地恢复并核验原门禁 Git Blob cb8750b4c8bfa19f60e978f8d14943f2f8820567；核心、测试新 Blob 73aa4d3d23b8fe691a3bcf1d5a0e6cacaa571d30、d0be05cdfd4e782f4c42b0a3640b94ccf16bd0ec 与实测文件一致。新增测试纳入 boundary 精确命令及共享配置断言，JSON 静态对照通过，ready 不变，集中预计 374 项（359+15）。未运行全量 boundary、Vite+、正式 config:check、messages:check、docs:check 或 Windows 质量链。编码前重新取得错误复盘完整 2409 行，逐段查看前 663 行、全文程序化核对其余条目并回读本次相关规则全文，未逐段展开其余历史日志，不能声明正式全文通读门禁已全部满足。
 
 固定 npm 原件仍未取得，直连 GitHub 与 registry DNS 不通；未安装替代 SDK。不改依赖、锁、镜像入口、HBA、监听地址或 main，不执行真实 Socket、Docker、数据库、Prisma、DDL/DML 或授权。下一步仍需固定发布包 SRI、实际公开入口与受控 stream 接线、合成端密码证明/错误密码/错误签名及粘包实测和实际关闭证据，再进入同连接原生规划及目录/ACL；全部真实操作保持拒绝。PR #308 保持 Draft、Assignee adui-dev，不合并。
+
+
+### 11.8.56 固定上游密码学源码与独立合成验证
+
+复核原 Draft PR HEAD f9ff90319c6079cfbfe1431586f8bd1b7b292c56 及锁 Blob c84d33e449f228fee0e2818966603a8713d78efb。固定上游 pg@8.23.1 的 Client Blob 2b13c1de74ce2742e521eb2ef71803b1da579439、Connection Blob 85f3113a19a2f2e017630e58211c07ff04ad01ef、ConnectionParameters Blob 37987fd688a49d10327aef1ab21fa7dea43b8389 和同标签 serializer.ts Blob bbd59623e24f76bc794a224792a280f94d999aed 静态复核：getStartupConf 先 user/database，再可选 application_name、replication、statement_timeout、lock_timeout、idle_in_transaction_session_timeout、options；序列化器按键顺序写入后追加 client_encoding=UTF8。此与 §11.8.55 固定合成字节的预期顺序相容，但须隔离环境及实际公开构造器验证；不可只靠空值覆盖环境回退，不在实际 SDK 注册监听前同步发出 connect 事件。该源码审查不证明发布包编译产物或 stream 已接线。
+
+协作 Linux Node 22.16.0 从固定上游恢复三份完整密码学源码，经 git hash-object 核对 sasl.js ea63b24130b6c04aac83bc8787a3dde46cf85683、utils.js 65aa4a182d322b1f8b00a313d10970306694d4dd、cert-signatures.js 5f8650624c077edd3ec6b7bd2b3ddc40bbd07c06 全部一致，三份 node --check 通过。第一次恢复 sasl.js 的 RFC 注释数字误抄导致 Blob 不一致，在执行前拒绝并按原文恢复、重新验证，未修改上游语义。以清空环境的独立 Node 进程实际执行原模块 WebCrypto 随机数、PBKDF2、HMAC、SHA-256，与独立 Node 同步密码学 API 构造合成对端；从发送的证明恢复 ClientKey 并比较 StoredKey，以独立 ServerKey 生成服务端签名，不使用客户端缓存签名作为期望值。实际临时探针 7/7、137.053542ms、零失败/跳过/取消/todo：正确合成口令和签名、错误口令的 StoredKey 与签名不匹配、同长度篡改签名、服务端错误、错误及未扩展 nonce、超迭代上限和非支持机制。仅固定源码模块与合成密码学对端，不是完整 Client、parser、实际包加载、受控 stream、密码学报文粘包或 Socket 回收。临时探针未接入仓库。
+
+实际 npm registry DNS 仍失败、npm cache ls pg 无输出，固定 tarball 亦未通过其他可用下载途径取得；PR 分支未发现 .github/workflows 目录，未启动远端 CI。下一步先取得锁定 pg@8.23.1 的完整 14 个普通及可选依赖归档闭包（含 pg-protocol@1.16.1 与 pg-cloudflare@1.4.1，不启用可选 peer pg-native），逐原件按现有锁 SHA-512 SRI 复核后才装配独立合成 Client。不得用浮动版本、重打包源码或缓存名称替代原件；Provider/Toolchain 固定 RC25 及其实际控制接口后续仍需独立证据。材料获取只下载公开归档，不执行安装脚本、连接数据库或改工作区依赖。
+
+本轮未逐段重读错误复盘全文，故不修改仓库代码、测试、配置或锁，仅补录独立取证。boundary 预计 374 项不变，未重跑正式 boundary/Vite+/中文/文档/Windows 质量链。真实认证、签名、连接、后端回收、规划、目录/ACL、启动、数据库写入和生产等所有正式准入仍保持 false，不启动 Docker、Prisma、数据库或执行 DDL/DML/授权。不改 main，不合并 PR #308。

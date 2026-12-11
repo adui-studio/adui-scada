@@ -7852,3 +7852,10 @@ clientScramRequired、nativeConnectionVerified、planningConnectionVerified、da
 覆盖固定启动与认证粘包、逐字节拆分、启动身份/参数/SSL/取消/尾随/截断、方向与额外字段、明文/MD5/直接成功/其他机制、口令形状/SQL、签名触发合成连接 Promise 异步拒绝及同批后续帧不投递、非法尾部整批拒绝、提前连接成功、EOF/读取拒绝、挂起读取/交付和迟到结果、关闭拒绝/超时、同端口及连接重复或并行消费、端口漂移及非法预算。所有输入与证明/签名为合成夹具，未执行实际 pg SDK 或密码学认证。15 秒运行和 3 秒独立清理仅为主动取消及单调观察预算；不证明强制终止非合作端口、真实 Socket 或数据库后端回收。报告 socketClosed=false，其他全部真实签名、认证、连接、规划、目录/ACL、启动、数据库写入及生产准入同样保持 false。
 
 固定 npm 发布原件仍未取得，直连 Git 与 registry DNS 不通，未替换依赖或安装不同 SDK。编码前重新取得 AI_MISTAKES 完整 2409 行，前 663 行逐段查看，其余全文程序化规则核对并回读本次相关条目全文，未逐段展开其余历史日志，不声明正式全文通读门禁已全部满足。实际固定 SDK 的公开入口、受控 stream 接线、合成端密码证明/错误密码/错误签名与粘包实测、实际关闭证据仍待验收，不接入实际认证入口。未使用真实口令、不运行 Docker、数据库、Prisma、DDL/DML 或授权，不改依赖、锁、镜像入口、HBA、监听地址或 main；PR #308 保持 Draft、Assignee adui-dev，不合并。详见 [ADR-0080 第 11.8.55 节](adr/0080-gateway-trust-postgresql-transaction.md)。
+
+
+## 2026-12-11 · A9-07c3b2 固定上游密码学源码独立验证
+
+协作 Linux Node 22.16.0 恢复固定 pg@8.23.1 三份完整上游文件：sasl.js ea63b24130b6c04aac83bc8787a3dde46cf85683、utils.js 65aa4a182d322b1f8b00a313d10970306694d4dd、cert-signatures.js 5f8650624c077edd3ec6b7bd2b3ddc40bbd07c06，经实际 git hash-object 全部一致、node --check 三份通过。初次恢复 sasl.js 的 RFC 注释数字误抄被 Blob 门禁拒绝，未运行该版本，按源文纠正并重新检查。以清空环境的独立 Node 进程执行临时探针 7/7，137.053542ms，零失败、取消、跳过、todo。固定上游 WebCrypto 密码学路径与独立 Node 同步 PBKDF2/HMAC/SHA-256 对端交叉验证：正确口令及独立生成签名、错误口令、篡改同长度签名、服务端认证错误、错误/未扩展 nonce、迭代超限及其他机制。未使用真实凭据、网络、数据库或实际 SDK Client/stream/parser；结果仅适用于固定上游源码密码学模块，不证明完整发布包或受控传输已验收。
+
+固定锁 Blob c84d33e449f228fee0e2818966603a8713d78efb；实际 pg 固定原件请求再次 DNS 失败、npm cache ls pg 无输出，其他下载未取得，未安装替代版本。静态核对 getStartupConf、ConnectionParameters、serializer 的顺序和环境回退，实际 StartupMessage 字节及注册监听时序仍待固定包验证。下一步获取 pg 固定 14 包原始归档闭包并逐一验证 SHA-512 SRI，再装配受控传输；不要求真实数据库或零散 Windows 全量质量验收。未逐段重读 AI_MISTAKES 全文，因此不修改仓库代码/测试/配置/依赖/锁。boundary 预计 374 不变；本轮未执行正式 boundary、Vite+、共享配置、中文、docs:check、Windows 或 Docker。全部真实准入标志保持 false，PR #308 继续 Draft，不合并、不修改 main。详见 [ADR-0080 第 11.8.56 节](adr/0080-gateway-trust-postgresql-transaction.md)。

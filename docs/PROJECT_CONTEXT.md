@@ -5155,3 +5155,8 @@ clientScramRequired、nativeConnectionVerified、planningConnectionVerified、da
 新增 gateway-trust-db-native-auth-transport.mjs 及独立专项，复用原双向 SCRAM 字节门禁。固定合成 StartupMessage、端口及连接 Promise 单次消费、整批审核与逐帧异步投递、签名帧后观察连接拒绝及阻断后续成功/就绪帧、15 秒运行与 3 秒独立关闭预算、先取消再清理、迟到完成不得恢复交付。关闭响应不证明实际 Socket 或后端消失；不读取就绪之后的业务消息。合成端口不提供实际 SDK、网络、真实口令、密码学或 SQL。
 
 协作 Linux Node 22.16.0 新增专项实际 15/15，语法及 TypeScript 5.8.3 strict checkJs 局部检查通过，boundary 预计 374 项。同步 package.json 与共享配置精确命令，ready 不变。全量 boundary、正式 Vite+、共享配置、中文、文档和 Windows 验收未执行。错误复盘全文重新取得，前 663 行逐段查看，其余全文程序化规则审查及相关条目全文复读，未逐段展开其余历史日志，正式全文通读门禁仍有缺口。Git 与 npm registry 直连 DNS 不通，固定发布包未取得，未安装替代版本。实际 SDK/合成密码学协议端、同连接规划、目录/ACL 与实际关闭仍待开发和验收。全部真实准入 false，不改依赖、锁、镜像入口、HBA、监听地址或 main，不执行 Docker、数据库、Prisma、DDL/DML 或授权。详见 [ADR-0080 第 11.8.55 节](adr/0080-gateway-trust-postgresql-transaction.md)。PR #308 保持 Draft、Assignee adui-dev，不合并。
+
+
+## 2026-12-11 · A9-07c3b2 固定上游密码学源码独立验证
+
+固定 pg@8.23.1 上游三个完整密码学模块经实际 Git Blob 核对一致、Node 语法检查通过；协作 Linux Node 22.16.0 在清空环境的独立进程实际通过七项合成对端密码学回归（137.053542ms），包括从真实客户端证明恢复 ClientKey、独立 StoredKey 验证与 ServerKey 签名、错误口令及篡改签名拒绝。未运行实际完整 SDK、parser、Socket、真实数据库或凭据。固定 npm 原件仍不可得，现有锁定 14 包 pg 依赖闭包的公开原始归档及 SHA-512 SRI 核验是下一步实际装配的材料前置；不以重打包或替代版本绕过。本轮未逐段重读错误复盘全文，不修改仓库代码、测试、配置、依赖或锁，仅补录取证；boundary 预计 374 项不变，正式质量链及真实操作均未执行。全部真实准入 false；PR #308 保持 Draft、Assignee adui-dev，不合并，不改 main。详见 [ADR-0080 第 11.8.56 节](adr/0080-gateway-trust-postgresql-transaction.md)。
