@@ -7752,3 +7752,11 @@ Linux Node 22.16.0 实际从固定远端原文恢复完整原名册及内层文�
 保持原 PR #308 Draft，未执行任何真实 Docker、Scanner、Prisma、数据库、授权、设备或生产操作，不修改依赖、锁文件、补丁、Dockerfile 或 main。继续按原路线实现双容器停止态隔离及同连接 SCRAM 认证；取得实际固定镜像扫描报告后再完成逐项 CVE、许可原文义务、组件覆盖与风险处置，不能将候选取证实现作为运行授权。
 
 详见 [ADR-0080 第 11.8.43 节](adr/0080-gateway-trust-postgresql-transaction.md)。
+
+## 2026-12-11 · A9-07c3b2 双容器停止态隔离与宿主只读登记候选
+
+新增原生工具三项及宿主资源五项，共八项，分别留在已登记的 boundary 与 host 专项中。Linux Node 22.16.0 恢复原生工具及其测试完整源码，Git Blob 与候选一致（fc559b1c974a84b659b4f9503708c9032a6f4f00、be3f1417ff8c705f609cc4debe24a9b0e30a5a5e），两份 node --check 通过，完整原生工具专项实际 14/14（87.452375ms，零失败/取消/跳过/todo）。最终宿主候选 5fc84c74b4b556473ba744bd12f86aaa438ac13a、资源测试 2205f878ce1c6bb53bd859cb2b3acdc35a6b4340，使用远端原模块体、原 bootstrap 和原前十项同步资源夹具及新增五项执行 V8 适配回归 15/15（21292 个断言，含夹具调用）；Node 内建 API 使用有限替身，真实启动禁用。首次临时同步 Function 适配加载含顶层 await 的宿主模块失败，断言尚未执行，改用 AsyncFunction 后完成，不属于生产模块实机故障。四份候选另通过移除 ESM 导入导出后的 V8 适配语法及 LF 核对，按原中文检查器行规则复核无缺失中文；不是正式全仓门禁。原 boundary 预计 325 项（322+3），资源文件预计 25 项（20+5），原 host/boundary/ready 配置均不改。未恢复完整宿主至原生 Node、未运行原异步宿主组、完整类型/Lint/Vite+/中文/文档检查或真实 Docker。Git 直连 DNS 失败；已获取 AI_MISTAKES 全文（2386 行、340999 字符、690 段）并程序化筛查相关复盘，未逐段人工通读。
+
+原 PR #308 保持 Draft，未执行真实 Docker、Scanner、Prisma、数据库、授权、设备或生产操作，不改依赖、锁、Dockerfile 或 main。下一步继续受控双容器创建与生命周期契约、同连接 SCRAM 身份认证及后置回收候选；真实创建仍依赖镜像风险/许可与独立授权，实际启动前后网络、挂载、权限、限额及数据库身份尚待集中验收。
+
+详见 [ADR-0080 第 11.8.44 节](adr/0080-gateway-trust-postgresql-transaction.md)。

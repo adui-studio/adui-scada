@@ -5039,3 +5039,15 @@ CycloneDX 有限投影支持顶层/嵌套组件（最多 20000、深度 8），�
 保持原 PR #308 Draft，未执行任何真实 Docker、Scanner、Prisma、数据库、授权、设备或生产操作，不修改依赖、锁文件、补丁、Dockerfile 或 main。继续按原路线实现双容器停止态隔离及同连接 SCRAM 认证；取得实际固定镜像扫描报告后再完成逐项 CVE、许可原文义务、组件覆盖与风险处置，不能将候选取证实现作为运行授权。
 
 详见 [ADR-0080 第 11.8.43 节](adr/0080-gateway-trust-postgresql-transaction.md)。
+
+## 2026-12-11 · A9-07c3b2 双容器停止态隔离与宿主只读登记候选
+
+复用既有数据库停止态同进程登记与原生工具元数据审核，不改变数据库引导命令、原单库启动路径或原镜像审核范围。工具构建审核原对象登记完整 inspect，新增本机镜像深度复验及仅生成参数的固定停止态候选：精确镜像 ID、--pull never、container:<数据库完整 ID> 网络模式、同创建标签、非 root 10000:10000、/workspace、/bin/false、只读根、cap-drop ALL、no-new-privileges、私有 IPC/cgroup、runc、1 CPU、256 MiB 内存及等额 memory-swap、64 PID、16 MiB shm、64 MiB /tmp tmpfs（noexec/nosuid/nodev），无宿主挂载/端口/健康检查/重启/日志。上述限额为保守候选，尚无真实原生工具资源消耗或 Docker 兼容性证据，数据库原限额契约不变。停止态网络成员可为仅数据库或空集合，不能因此认定运行时网络已建立。
+
+新增 prepareGatewayTrustDbDualStoppedPlan、verifyGatewayTrustDbDualStoppedPlan、registerGatewayTrustDbDualStopped、verifyGatewayTrustDbDualStopped。候选准备消费同进程数据库停止态记录，失败也不能回退旧启动记录；准备前后复验原构建镜像与数据库，拒绝同名工具。登记只读接收未来独立授权创建器返回的完整工具 ID，消费候选，双次复验创建标签、项目/角色名册、独占数据卷与网络、数据库原指纹、工具完整 inspect 及镜像；工具不能复用数据库卷或成为独立网络端点。登记和复验保持同一运行端口及原对象身份，漂移后永久失效，拒绝额外资源。只读登记不证明工具创建来源；stoppedHostSnapshotMatched 为有限宿主快照匹配，toolCreationVerified、actualToolIsolationVerified、runtimeIsolationVerified、startupAdmitted 及原数据库/生产准入均为 false。未接入真实创建、删除、启动命令或 CLI，未将原生镜像风险证据提升为准入。原单库门禁仍严格独占；双容器运行态尚未开放。
+
+新增原生工具三项及宿主资源五项，共八项，分别留在已登记的 boundary 与 host 专项中。Linux Node 22.16.0 恢复原生工具及其测试完整源码，Git Blob 与候选一致（fc559b1c974a84b659b4f9503708c9032a6f4f00、be3f1417ff8c705f609cc4debe24a9b0e30a5a5e），两份 node --check 通过，完整原生工具专项实际 14/14（87.452375ms，零失败/取消/跳过/todo）。最终宿主候选 5fc84c74b4b556473ba744bd12f86aaa438ac13a、资源测试 2205f878ce1c6bb53bd859cb2b3acdc35a6b4340，使用远端原模块体、原 bootstrap 和原前十项同步资源夹具及新增五项执行 V8 适配回归 15/15（21292 个断言，含夹具调用）；Node 内建 API 使用有限替身，真实启动禁用。首次临时同步 Function 适配加载含顶层 await 的宿主模块失败，断言尚未执行，改用 AsyncFunction 后完成，不属于生产模块实机故障。四份候选另通过移除 ESM 导入导出后的 V8 适配语法及 LF 核对，按原中文检查器行规则复核无缺失中文；不是正式全仓门禁。原 boundary 预计 325 项（322+3），资源文件预计 25 项（20+5），原 host/boundary/ready 配置均不改。未恢复完整宿主至原生 Node、未运行原异步宿主组、完整类型/Lint/Vite+/中文/文档检查或真实 Docker。Git 直连 DNS 失败；已获取 AI_MISTAKES 全文（2386 行、340999 字符、690 段）并程序化筛查相关复盘，未逐段人工通读。
+
+原 PR #308 保持 Draft，未执行真实 Docker、Scanner、Prisma、数据库、授权、设备或生产操作，不改依赖、锁、Dockerfile 或 main。下一步继续受控双容器创建与生命周期契约、同连接 SCRAM 身份认证及后置回收候选；真实创建仍依赖镜像风险/许可与独立授权，实际启动前后网络、挂载、权限、限额及数据库身份尚待集中验收。
+
+详见 [ADR-0080 第 11.8.44 节](adr/0080-gateway-trust-postgresql-transaction.md)。

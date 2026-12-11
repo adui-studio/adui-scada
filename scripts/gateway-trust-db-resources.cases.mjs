@@ -6,8 +6,9 @@ import { listGatewayTrustInitialStatements } from "./gateway-trust-db-initial.mj
 import { registerGatewayTrustDbInitial, verifyRegisteredGatewayTrustDbInitial, refreshGatewayTrustDbInitial } from "./gateway-trust-db-initial-session.mjs";
 import { buildGatewayTrustPsqlArgs } from "./gateway-trust-db-psql.mjs";
 import { emptyKeys } from "./prisma8-fresh-empty-preflight.mjs";
-import { gatewayTrustDbTarget as target, reserveGatewayTrustDbResources, verifyGatewayTrustDbReservation, createStoppedGatewayTrustDbContainer, verifyStoppedGatewayTrustDbContainer, startGatewayTrustDbContainer, verifyRunningGatewayTrustDbContainer } from "./gateway-trust-db-host.mjs";
+import { gatewayTrustDbTarget as target, reserveGatewayTrustDbResources, verifyGatewayTrustDbReservation, createStoppedGatewayTrustDbContainer, verifyStoppedGatewayTrustDbContainer, startGatewayTrustDbContainer, verifyRunningGatewayTrustDbContainer, prepareGatewayTrustDbDualStoppedPlan, verifyGatewayTrustDbDualStoppedPlan, registerGatewayTrustDbDualStopped, verifyGatewayTrustDbDualStopped } from "./gateway-trust-db-host.mjs";
 import { gatewayTrustBootstrap, gatewayTrustBootstrapCommand } from "./gateway-trust-db-bootstrap.mjs";
+import { reviewGatewayTrustNativeToolBuildOutput } from "./gateway-trust-db-native-tool.mjs";
 
 const project = "com.docker.compose.project=" + target.project;
 const prefix = "com.adui-studio.gateway-trust.creation=";
@@ -515,5 +516,168 @@ void test("当前空库、初始 Schema 或实际集群变化永久废止原登�
       await assert.rejects(refreshGatewayTrustDbInitial(s.runner, record), /缺少实际集群记录/u);
       assert.equal(probe.calls.length, 2);
     } finally { await running.closeLocalAttachment(); }
+  }
+});
+
+const nativeId = "d".repeat(64);
+const nativeName = "adui-scada-gateway-trust-native-tool";
+
+function dualFixture() {
+  const f = fixture();
+  const encode = (value) => Buffer.from(JSON.stringify(value));
+  const digest = (bytes) => "sha256:" + createHash("sha256").update(bytes).digest("hex");
+  const descriptor = (mediaType, bytes) => ({ mediaType, digest: digest(bytes), size: bytes.length });
+  const config = {
+    os: "linux", architecture: "amd64", rootfs: { type: "layers", diff_ids: ["sha256:" + "1".repeat(64)] },
+    config: { User: "10000:10000", WorkingDir: "/workspace", Entrypoint: ["/bin/false"], Cmd: null,
+      Labels: { "org.adui.scada.scope": "gateway-trust-native-tool" },
+      Env: ["PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin", "NODE_VERSION=24.18.0", "HOME=/tmp"] },
+  };
+  const configRaw = encode(config);
+  const manifest = { schemaVersion: 2, mediaType: "application/vnd.oci.image.manifest.v1+json",
+    config: descriptor("application/vnd.oci.image.config.v1+json", configRaw),
+    layers: [descriptor("application/vnd.oci.image.layer.v1.tar+gzip", Buffer.from("合成层"))] };
+  const manifestRaw = encode(manifest);
+  const targetDescriptor = descriptor(manifest.mediaType, manifestRaw);
+  const imageInspect = { Id: targetDescriptor.digest, Descriptor: targetDescriptor, Os: "linux", Architecture: "amd64",
+    RootFS: { Type: "layers", Layers: config.rootfs.diff_ids }, Config: config.config };
+  const metadata = encode({ "containerimage.digest": targetDescriptor.digest, "containerimage.descriptor": targetDescriptor, "containerimage.config.digest": digest(configRaw) });
+  const image = reviewGatewayTrustNativeToolBuildOutput(metadata, manifestRaw, configRaw, encode(imageInspect));
+  const state = {
+    /** @type {ReturnType<typeof makeTool>|null} 未来创建器的合成工具快照。 */
+    tool: null, foreignName: false, foreignProject: false, toolVolume: false, changedImage: false,
+  };
+  const calls = [];
+  const run = (args, show, timeout) => {
+    calls.push(args);
+    assert.equal(show, false);
+    assert.equal(timeout, 30000);
+    const [kind, action] = args;
+    const end = args.at(-1);
+    if (kind === "image" && action === "inspect" && end === image.imageId) {
+      return { status: 0, stdout: JSON.stringify(state.changedImage ? { ...imageInspect, RepoTags: ["changed:latest"] } : imageInspect) };
+    }
+    if (kind === "container" && action === "inspect" && end === nativeId) return { status: 0, stdout: JSON.stringify(state.tool) };
+    if (kind === "container" && action === "ls") {
+      if (end === "name=" + nativeName) return { status: 0, stdout: state.foreignName ? "f".repeat(64) : state.tool ? nativeId : "" };
+      if (state.tool && [ "label=" + project, "label=" + prefix + f.state.creation ].includes(end)) {
+        return { status: 0, stdout: nativeId + "\n" + containerId + (state.foreignProject ? "\n" + "f".repeat(64) : "") };
+      }
+      if (state.tool && state.toolVolume && end === "volume=" + target.volume) return { status: 0, stdout: containerId + "\n" + nativeId };
+    }
+    return f.run(args, show, timeout);
+  };
+  const db = createStoppedGatewayTrustDbContainer(run, reserveGatewayTrustDbResources(run));
+  const prepare = () => prepareGatewayTrustDbDualStoppedPlan(run, db, image);
+  // 仅模拟未来独立授权创建器的结果，不执行任何真实 Docker 创建。
+  function makeTool() {
+    return {
+      Id: nativeId, Name: "/" + nativeName, Image: image.imageId, RestartCount: 0,
+      Config: { ...structuredClone(config.config), Healthcheck: { Test: ["NONE"] }, OpenStdin: true, Tty: false, Labels: {
+        ...config.config.Labels, "com.docker.compose.project": target.project, "com.docker.compose.service": "native-tool",
+        "com.adui-studio.gateway-trust.creation": db.creationId,
+      } },
+      State: { Status: "created", Running: false, Paused: false, Restarting: false, Dead: false, StartedAt: "0001-01-01T00:00:00Z" },
+      HostConfig: { NetworkMode: "container:" + db.containerId, PublishAllPorts: false, ReadonlyRootfs: true, Privileged: false,
+        PidMode: "", IpcMode: "private", UTSMode: "", UsernsMode: "", CapDrop: ["ALL"], SecurityOpt: ["no-new-privileges=true"],
+        RestartPolicy: { Name: "no", MaximumRetryCount: 0 }, AutoRemove: false, LogConfig: { Type: "none", Config: {} },
+        CgroupnsMode: "private", Runtime: "runc", Memory: 268435456, MemorySwap: 268435456,
+        NanoCpus: 1000000000, PidsLimit: 64, ShmSize: 16777216,
+        Tmpfs: { "/tmp": "rw,noexec,nosuid,nodev,size=67108864,mode=0700,uid=10000,gid=10000" } },
+      NetworkSettings: { Networks: {}, Ports: {} }, Mounts: [],
+    };
+  }
+  const materialize = () => {
+    const tool = makeTool();
+    state.tool = tool;
+    return tool;
+  };
+  const mutationCount = () => calls.filter((args) => !["ls", "inspect"].includes(args[1]) && args[0] !== "info").length;
+  return { f, state, calls, run, db, image, prepare, materialize, mutationCount };
+}
+
+void test("同进程双容器候选只读准备并消费单库停止态记录", () => {
+  const d = dualFixture();
+  const before = d.mutationCount();
+  const plan = d.prepare();
+  assert.ok(Object.isFrozen(plan) && Object.isFrozen(plan.createArgs));
+  assert.equal(plan.databaseId, containerId);
+  assert.equal(plan.imageId, d.image.imageId);
+  assert.equal(plan.startupAdmitted, false);
+  verifyGatewayTrustDbDualStoppedPlan(d.run, plan);
+  assert.throws(() => verifyGatewayTrustDbDualStoppedPlan(d.run, { ...plan }), /缺少本次双容器候选/u);
+  assert.throws(() => verifyGatewayTrustDbDualStoppedPlan((...args) => d.run(...args), plan), /缺少本次双容器候选/u);
+  assert.throws(() => verifyStoppedGatewayTrustDbContainer(d.run, d.db), /缺少本次停止态容器记录/u);
+  assert.throws(d.prepare, /缺少本次停止态容器记录/u);
+  assert.equal(d.mutationCount(), before);
+});
+
+void test("同名工具或原本机镜像漂移拒绝候选且不得回退单库入口", () => {
+  for (const field of /** @type {const} 候选准备拒绝场景。 */ (["foreignName", "changedImage"])) {
+    const d = dualFixture();
+    d.state[field] = true;
+    const before = d.mutationCount();
+    assert.throws(d.prepare, /双容器候选准备失败/u);
+    assert.throws(() => verifyStoppedGatewayTrustDbContainer(d.run, d.db), /缺少本次停止态容器记录/u);
+    assert.equal(d.mutationCount(), before);
+  }
+  const d = dualFixture();
+  const plan = d.prepare();
+  const before = d.mutationCount();
+  d.state.changedImage = true;
+  assert.throws(() => verifyGatewayTrustDbDualStoppedPlan(d.run, plan), /候选证据已漂移/u);
+  d.state.changedImage = false;
+  assert.throws(() => verifyGatewayTrustDbDualStoppedPlan(d.run, plan), /缺少本次双容器候选/u);
+  assert.equal(d.mutationCount(), before);
+});
+
+void test("双容器登记绑定实际两角色及独占卷，保持所有操作准入拒绝", () => {
+  const d = dualFixture();
+  const plan = d.prepare();
+  const before = d.mutationCount();
+  d.materialize();
+  const record = registerGatewayTrustDbDualStopped(d.run, plan, nativeId);
+  assert.equal(record.status, "GATEWAY_TRUST_DUAL_STOPPED_SNAPSHOT_MATCHED");
+  assert.equal(record.stoppedHostSnapshotMatched, true);
+  assert.equal(record.toolCreationVerified, false);
+  assert.equal(record.startupAdmitted, false);
+  assert.equal(Object.getOwnPropertyDescriptor(record, "databaseAdmissionPassed")?.value, false);
+  assert.equal(Object.getOwnPropertyDescriptor(record, "actualToolIsolationVerified")?.value, false);
+  assert.equal(Object.getOwnPropertyDescriptor(record, "runtimeIsolationVerified")?.value, false);
+  assert.equal(verifyGatewayTrustDbDualStopped(d.run, record), record);
+  assert.throws(() => verifyGatewayTrustDbDualStopped(d.run, { ...record }), /缺少本次双容器停止态记录/u);
+  assert.throws(() => registerGatewayTrustDbDualStopped(d.run, plan, nativeId), /缺少本次双容器候选/u);
+  assert.equal(d.mutationCount(), before);
+});
+
+void test("双容器额外资源、数据卷复用或工具隔离漂移拒绝且候选永久消费", () => {
+  for (const mode of ["foreignProject", "toolVolume", "network", "memory", "started", "image"]) {
+    const d = dualFixture();
+    const plan = d.prepare();
+    const tool = d.materialize();
+    if (mode === "foreignProject" || mode === "toolVolume") d.state[mode] = true;
+    else if (mode === "network") tool.HostConfig.NetworkMode = "host";
+    else if (mode === "memory") tool.HostConfig.MemorySwap = -1;
+    else if (mode === "started") tool.State.StartedAt = "2026-12-11T00:00:00Z";
+    else d.state.changedImage = true;
+    const before = d.mutationCount();
+    assert.throws(() => registerGatewayTrustDbDualStopped(d.run, plan, nativeId), /双容器停止态登记失败/u);
+    assert.throws(() => registerGatewayTrustDbDualStopped(d.run, plan, nativeId), /缺少本次双容器候选/u);
+    assert.equal(d.mutationCount(), before);
+  }
+});
+
+void test("已登记双容器后置数据库或工具变化永久废止记录且不执行删除", () => {
+  for (const mode of ["数据库卷", "工具权限"]) {
+    const d = dualFixture();
+    const plan = d.prepare();
+    const tool = d.materialize();
+    const record = registerGatewayTrustDbDualStopped(d.run, plan, nativeId);
+    if (mode === "数据库卷") d.f.state.volume.createdAt = "2026-12-11T01:00:00Z";
+    else tool.HostConfig.Privileged = true;
+    const before = d.mutationCount();
+    assert.throws(() => verifyGatewayTrustDbDualStopped(d.run, record), /停止态记录已失效/u);
+    assert.throws(() => verifyGatewayTrustDbDualStopped(d.run, record), /缺少本次双容器停止态记录/u);
+    assert.equal(d.mutationCount(), before);
   }
 });

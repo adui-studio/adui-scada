@@ -2913,3 +2913,9 @@ Windows 增量验收：`pnpm run build:core && pnpm run test:gateway:fins && nod
 - [显式扫描入口](../scripts/gateway-trust-db-native-image-risk-run.mjs)：复用原安装名册和同一本机 Runner，只读审核固定临时归档，完整后置门禁通过后输出报告，不进入默认 ready 真实操作。
 - [导出器](../scripts/gateway-trust-db-native-export.mjs)：增加可选同步归档审核端口、字节复验及追加 inspect，保持旧入口和资源回收语义；[共享 Docker Runner](../scripts/docker-opcua-lab.mjs) 只扩大固定归档 CycloneDX 输出容量。
 - [风险专项](../scripts/gateway-trust-db-native-image-risk.cases.mjs)：八项；[导出专项](../scripts/gateway-trust-db-native-export.cases.mjs) 增两项，隔离实际 10/10，Scanner/OCI 使用替身，正式验收保留。
+
+## 2026-12-11 · A9-07c3b2 双容器停止态隔离与宿主只读登记候选
+
+- [原生工具元数据与停止态候选](../scripts/gateway-trust-db-native-tool.mjs)：原构建记录、本机完整 inspect、固定停止态创建参数与权限/资源约束，不执行创建。
+- [宿主登记](../scripts/gateway-trust-db-host.mjs)：同进程单库记录一次性转入双容器候选，精确名册与指纹复验、失效不可恢复，保留原单库严格独占。
+- [工具专项](../scripts/gateway-trust-db-native-tool.cases.mjs) 增三项，原生 Node 14/14；[宿主资源专项](../scripts/gateway-trust-db-resources.cases.mjs) 增五项，同步子集 V8 适配 15/15，完整原生宿主待验收。

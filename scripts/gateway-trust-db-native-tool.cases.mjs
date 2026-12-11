@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import test from "node:test";
-import { reviewGatewayTrustNativeToolBuildOutput, reviewGatewayTrustNativeToolImage, reviewGatewayTrustNativeToolStopped } from "./gateway-trust-db-native-tool.mjs";
+import { buildGatewayTrustNativeToolStoppedArgs, gatewayTrustNativeToolStoppedLimits, reviewGatewayTrustNativeToolBuildOutput, reviewGatewayTrustNativeToolImage, reviewGatewayTrustNativeToolStopped, verifyGatewayTrustNativeToolLocalImage } from "./gateway-trust-db-native-tool.mjs";
 
 const manifestType = "application/vnd.oci.image.manifest.v1+json";
 const indexType = "application/vnd.oci.image.index.v1+json";
@@ -53,6 +53,8 @@ function stopped() {
     HostConfig: { NetworkMode: "container:" + dbId, PublishAllPorts: false, ReadonlyRootfs: true, Privileged: false,
       PidMode: "", IpcMode: "private", UTSMode: "", UsernsMode: "", CapDrop: ["ALL"], SecurityOpt: ["no-new-privileges=true"],
       RestartPolicy: { Name: "no", MaximumRetryCount: 0 }, AutoRemove: false, LogConfig: { Type: "none", Config: {} },
+      CgroupnsMode: "private", Runtime: "runc", Memory: 268435456, MemorySwap: 268435456,
+      NanoCpus: 1000000000, PidsLimit: 64, ShmSize: 16777216, OomKillDisable: false, Init: false,
       Tmpfs: { "/tmp": "rw,noexec,nosuid,nodev,size=67108864,mode=0700,uid=10000,gid=10000" } },
     NetworkSettings: { Networks: {}, Ports: {} }, Mounts: [],
   };
@@ -287,4 +289,44 @@ void test("构建报告拒绝非法原始输入与本地身份或媒体类型漂
   deny(() => reviewBuild(f, raw), "构建与本地描述符绑定");
   f.inspect.Id = "sha256:" + "0".repeat(64);
   deny(() => reviewBuild(f, raw), "本地镜像身份");
+});
+
+void test("停止态创建参数只绑定同模块构建审核及固定数据库完整身份", () => {
+  const f = fixture();
+  const image = reviewBuild(f, encode(buildMetadata(f)));
+  verifyGatewayTrustNativeToolLocalImage(image, encode(f.inspect));
+  const args = buildGatewayTrustNativeToolStoppedArgs(image, dbId, creationId);
+  assert.ok(Object.isFrozen(args));
+  assert.deepEqual(args.slice(0, 10), ["container", "create", "--name", "adui-scada-gateway-trust-native-tool", "--platform", "linux/amd64", "--pull", "never", "--network", "container:" + dbId]);
+  for (const [flag, value] of [["--user", "10000:10000"], ["--entrypoint", "/bin/false"], ["--runtime", "runc"], ["--cgroupns", "private"], ["--cap-drop", "ALL"], ["--memory", String(gatewayTrustNativeToolStoppedLimits.memory)], ["--memory-swap", String(gatewayTrustNativeToolStoppedLimits.memory)], ["--pids-limit", "64"]]) {
+    assert.equal(args[args.indexOf(flag) + 1], value);
+  }
+  assert.equal(args.at(-1), image.imageId);
+  for (const flag of ["--privileged", "--mount", "--volume", "--publish", "--env", "--hostname", "--dns", "--rm"]) assert.equal(args.includes(flag), false);
+  deny(() => buildGatewayTrustNativeToolStoppedArgs({ ...image }, dbId, creationId), "停止态工具创建候选身份");
+  deny(() => buildGatewayTrustNativeToolStoppedArgs(image, "short", creationId), "停止态工具创建候选身份");
+  deny(() => verifyGatewayTrustNativeToolLocalImage({ ...image }, encode(f.inspect)), "本机工具镜像原始构建身份");
+  deny(() => verifyGatewayTrustNativeToolLocalImage(image, encode({ ...f.inspect, RepoTags: ["other:latest"] })), "本机工具镜像原始构建身份");
+});
+
+void test("停止态工具资源限额、运行时及可选 cgroup 覆盖漂移拒绝", () => {
+  for (const patch of [
+    { CgroupnsMode: "host" }, { Runtime: "other" }, { Memory: 0 }, { MemorySwap: -1 },
+    { NanoCpus: 0 }, { PidsLimit: -1 }, { ShmSize: 0 }, { OomKillDisable: true },
+    { Init: true }, { CgroupParent: "/foreign" }, { CpuQuota: 1 }, { CpuPeriod: 1 },
+    { MemoryReservation: 1 }, { CpusetCpus: "0" }, { CpusetMems: "0" },
+  ]) {
+    const f = stopped();
+    Object.assign(f.tool.HostConfig, patch);
+    deny(f.review, "候选资源与运行时隔离");
+  }
+});
+
+void test("停止态未分配网络端点可以审核，但不能认定实际共享网络已生效", () => {
+  const f = stopped();
+  f.roster.networkMemberIds = [];
+  const report = f.review();
+  assert.equal(report.candidateRosterMatched, true);
+  assert.equal(report.actualToolIsolationVerified, false);
+  assert.equal(report.startupAdmitted, false);
 });

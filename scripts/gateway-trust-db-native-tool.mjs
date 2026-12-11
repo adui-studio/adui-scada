@@ -27,6 +27,9 @@ const project = "adui-scada-gateway-trust-lab";
 const creationLabel = "com.adui-studio.gateway-trust.creation";
 const tmpfs = "rw,noexec,nosuid,nodev,size=67108864,mode=0700,uid=10000,gid=10000";
 const reviews = new WeakMap();
+export const gatewayTrustNativeToolStoppedLimits = Object.freeze({
+  memory: 256 * 1024 * 1024, nanoCpus: 1000000000, pids: 64, shmSize: 16 * 1024 * 1024,
+});
 
 function requireMatch(condition, reason) {
   if (!condition) throw new Error("可信采集原生工具审核失败：" + reason);
@@ -143,7 +146,7 @@ export function reviewGatewayTrustNativeToolImage(manifestRaw, configRaw, inspec
     databaseWriteAdmitted: false,
     productionAdmitted: false,
   });
-  reviews.set(report, env);
+  reviews.set(report, { env, inspect });
   return report;
 }
 
@@ -179,13 +182,15 @@ export function reviewGatewayTrustNativeToolBuildOutput(metadataRaw, manifestRaw
   const inspect = readJson(inspectRaw).value;
   requireMatch(image.imageIdKind === "CONFIG_DIGEST" || inspect.Descriptor?.mediaType === descriptor.mediaType,
     "构建与本地描述符绑定");
-  return Object.freeze({
+  const report = Object.freeze({
     ...image,
     status: "GATEWAY_TRUST_NATIVE_TOOL_BUILD_METADATA_REVIEWED",
     buildMetadataBound: true,
     buildMetadataDigest: metadata.digest,
     reportedConfigDigest,
   });
+  reviews.set(report, reviews.get(image));
+  return report;
 }
 
 /** 仅核对构建回执与本机检查快照；仍须独立取得原始 OCI 字节。 */
@@ -230,14 +235,49 @@ export function reviewGatewayTrustNativeToolBuildReceipt(metadataRaw, inspectRaw
   });
 }
 
+/** 只接受同模块原始构建元数据审核记录，核对完整本机检查对象，不签发创建或启动许可。
+ * @param {ReturnType<typeof reviewGatewayTrustNativeToolBuildOutput>} image 原始构建元数据记录
+ * @param {Buffer} inspectRaw 本次本机镜像检查原文
+ */
+export function verifyGatewayTrustNativeToolLocalImage(image, inspectRaw) {
+  const proof = reviews.get(image);
+  requireMatch(proof !== undefined && image.buildMetadataBound === true &&
+    isDeepStrictEqual(readJson(inspectRaw).value, proof.inspect), "本机工具镜像原始构建身份");
+}
+
+/** 只生成未来显式授权的停止态创建参数；本函数不调用 Docker。
+ * @param {ReturnType<typeof reviewGatewayTrustNativeToolBuildOutput>} image 同模块原始构建元数据记录
+ * @param {string} databaseId 完整数据库容器 ID
+ * @param {string} creationId 同进程资源创建标签
+ */
+export function buildGatewayTrustNativeToolStoppedArgs(image, databaseId, creationId) {
+  requireMatch(reviews.has(image) && image.buildMetadataBound === true && digestPattern.test(image.imageId) &&
+    containerIdPattern.test(databaseId) && /^[0-9a-f]{32}$/u.test(creationId), "停止态工具创建候选身份");
+  const limits = gatewayTrustNativeToolStoppedLimits;
+  return Object.freeze([
+    "container", "create", "--name", "adui-scada-gateway-trust-native-tool",
+    "--platform", "linux/amd64", "--pull", "never", "--network", "container:" + databaseId,
+    "--label", "com.docker.compose.project=" + project, "--label", "com.docker.compose.service=native-tool",
+    "--label", creationLabel + "=" + creationId,
+    "--interactive", "--user", "10000:10000", "--workdir", "/workspace",
+    "--read-only", "--cap-drop", "ALL", "--security-opt", "no-new-privileges=true",
+    "--ipc", "private", "--cgroupns", "private", "--runtime", "runc",
+    "--memory", String(limits.memory), "--memory-swap", String(limits.memory),
+    "--cpus", "1", "--pids-limit", String(limits.pids), "--shm-size", String(limits.shmSize),
+    "--tmpfs", "/tmp:" + tmpfs, "--restart", "no", "--log-driver", "none",
+    "--no-healthcheck", "--entrypoint", "/bin/false", image.imageId,
+  ]);
+}
+
 function exactIds(actual, expected) {
   return Array.isArray(actual) && actual.length === expected.length && new Set(actual).size === expected.length && expected.every((id) => actual.includes(id));
 }
 
 /** 仅审核候选双容器名册及停止态工具快照，不变更原单库宿主门禁。 */
 export function reviewGatewayTrustNativeToolStopped(image, expected, roster, toolRaw) {
-  const env = reviews.get(image);
-  requireMatch(env !== undefined, "镜像元数据记录来源");
+  const proof = reviews.get(image);
+  requireMatch(proof !== undefined, "镜像元数据记录来源");
+  const env = proof.env;
   const db = expected?.databaseId;
   const tool = expected?.toolId;
   const creation = expected?.creationId;
@@ -245,7 +285,7 @@ export function reviewGatewayTrustNativeToolStopped(image, expected, roster, too
     typeof creation === "string" && /^[0-9a-f]{32}$/u.test(creation), "候选资源身份");
   requireMatch(exactIds(roster?.projectContainerIds, [db, tool]) && exactIds(roster?.creationContainerIds, [db, tool]) &&
     exactIds(roster?.databaseNameIds, [db]) && exactIds(roster?.toolNameIds, [tool]) &&
-    exactIds(roster?.networkMemberIds, [db]) && exactIds(roster?.volumeReferenceIds, [db]), "候选双容器名册");
+    (exactIds(roster?.networkMemberIds, [db]) || exactIds(roster?.networkMemberIds, [])) && exactIds(roster?.volumeReferenceIds, [db]), "候选双容器名册");
   const item = readJson(toolRaw).value;
   const h = item.HostConfig;
   const state = item.State;
@@ -262,6 +302,15 @@ export function reviewGatewayTrustNativeToolStopped(image, expected, roster, too
     emptyList(h.ExtraHosts) && emptyMap(h.Sysctls) && isDeepStrictEqual(h.SecurityOpt, ["no-new-privileges=true"]) &&
     isDeepStrictEqual(h.RestartPolicy, { Name: "no", MaximumRetryCount: 0 }) &&
     h.AutoRemove === false && h.LogConfig?.Type === "none" && emptyMap(h.LogConfig.Config), "候选网络与权限隔离");
+  const limits = gatewayTrustNativeToolStoppedLimits;
+  requireMatch(h.CgroupnsMode === "private" && h.Runtime === "runc" && h.Memory === limits.memory &&
+    h.MemorySwap === limits.memory && h.NanoCpus === limits.nanoCpus && h.PidsLimit === limits.pids &&
+    h.ShmSize === limits.shmSize && (h.OomKillDisable == null || h.OomKillDisable === false) &&
+    (h.Init == null || h.Init === false) && (h.CgroupParent == null || h.CgroupParent === "") &&
+    (h.CpuQuota == null || h.CpuQuota === 0) && (h.CpuPeriod == null || h.CpuPeriod === 0) &&
+    (h.MemoryReservation == null || h.MemoryReservation === 0) &&
+    (h.CpusetCpus == null || h.CpusetCpus === "") && (h.CpusetMems == null || h.CpusetMems === ""),
+    "候选资源与运行时隔离");
   requireMatch(emptyList(h.Binds) && emptyList(h.Mounts) && emptyList(h.VolumesFrom) &&
     isDeepStrictEqual(h.Tmpfs, { "/tmp": tmpfs }) && Array.isArray(item.Mounts) && item.Mounts.length <= 1 &&
     item.Mounts.every((mount) => mount.Type === "tmpfs" && mount.Destination === "/tmp" && mount.RW === true && !mount.Source), "候选非持久挂载");
