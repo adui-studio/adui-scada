@@ -4967,3 +4967,17 @@ Linux Node 22.16.0 实际执行 `node --test scripts/gateway-trust-db-native-ins
 实际隔离验证：Node 22.16.0 原生测试 12/12 通过（143.048282ms，零失败、取消、跳过及 todo），两份 MJS 的 node --check 通过，TypeScript 5.8.3 strict checkJs/noEmit/NodeNext 局部检查通过（真实 Node 类型声明，无类型替身）。原中文检查器在隔离目录检查两份新增源码及六份空配置占位文件，8 文件通过。最终实测源码 Git Blob 与上传一致：核心 20cce0d46f01f7547024d06aa9c1447fe8c3a194，测试 299d58776216adfc9729847fd27255e432dbcb8c。根 package.json 与共享配置精确入口同步追加测试，静态核对一致，ready 原值不变；集中预计 258 项（246+12），并非已运行 258 项。编码前已全文重读当前 AI_MISTAKES.md（2375 行）。完整固定 Node/pnpm/Vite+、真实 npm 原件及安装布局、全仓共享配置/中文/文档检查、真实 Docker 和数据库均未执行；GitHub/npm Registry 直连 DNS 仍受限。
 
 PR #308 保持 Draft；下一步为固定锁图原件独立绑定和同次封存文件模型比对，禁止依据候选原件清单提升实际文件或运行准入。
+
+## 2026-12-11 · A9-07c3b2 固定锁图与独立包原件绑定候选
+
+新增 `reviewNativeToolPackageOriginals`，复用 `bindNativeToolInstallationLock` 绑定独立固定构建输入与五导入器候选锁报告，完整核对选定快照后才开始读取。选择只接受兼容候选图中的完整 snapshot，不根据名称/版本或槽位拼写猜测；空选择、重复、平台排除、陌生快照、非规范 SRI、补丁标识及同一 SHA-512 跨包身份冲突拒绝。原始 SRI 规范解码为 64 字节并重新编码比较，文件名只由这 64 字节生成 `sha512-<128位小写十六进制>.tgz`，不拼接包名、版本、URL 或外部路径。按原始 SHA-512 合并相同名称/版本的不同上下文，每个完整快照独立保留 required 和 patchHash；只对原始未应用补丁的字节调用上一批归档审核，不将原件完整性推导为补丁已应用。未选中候选、选中原件缺失、必需候选与可选候选缺失分别计数，selectedOriginalsComplete 只表示选定集合原件齐全。缺失原件为明确 undefined，空文件、读失败、非 Buffer、共享缓冲、摘要或格式拒绝不得计为缺失或部分成功。请求及原件清单确定性排序、冻结并分别生成 SHA-256 摘要。
+
+候选预算：最多 3000 个快照、选择文本 1 MiB、单压缩原件 128 MiB、累计压缩 512 MiB、累计展开 1 GiB、累计清单 300000 项和路径文本 64 MiB，复用上一批单包 gzip/USTAR 预算；累计展开和清单在逐包审核后核验，不声称所有极限负载已实际测试。
+
+新增 `runGatewayTrustNativeToolPackageOriginals`：固定目录 `.artifacts/gateway-trust-native-tool/package-originals`，与 bootstrap、构建上下文、镜像和 pnpm 缓存分离；目录不存在整体拒绝，不扫描或读取未选中原件。复用原 fixedDirectory/readBounded 普通文件、有界读取、单硬链接、身份前后核对及关闭边界；逐次核对三层目录的设备、inode、修改和状态变更时间，成功后重新读取两份独立固定证据及目录。此为保守目录漂移检查，并非对恶意并发的原子目录锁。真实默认装配 `readGatewayTrustNativeToolPackageOriginals` 延迟引用原固定 Git 锁和构建输入读取器，不增加独立 CLI、下载、写入或镜像操作；后续同次封存名册必须提供已绑定实际槽位的快照集合，本批未接入名册或实际包文件比较。
+
+协作 Linux Node 22.16.0 实际先复跑上批完整归档 12/12（235.494748ms），新增绑定首轮 13/13；补充缺少目录负例后两组 25/26，测试 rmSync 删除空目录未指定递归导致 ERR_FS_EISDIR（E-268）。修正限定临时测试目录的删除参数，最终两组实际 26/26（原 12 + 新 14，252.511643ms，0 失败、取消、跳过或 todo），两份新 MJS node --check 通过，TypeScript 5.8.3 strict checkJs/noEmit/NodeNext 局部通过（四份依赖声明替身，真实 Node 类型）。使用原归档模块和测试完整 Git Blob，与远端一致；原名册绑定及原构建读取器的实际函数原文片段分别 1539/1526 个 UTF-16 码元、FNV-1a 2370ae76/ef35c691，与固定远端原文一致，未恢复两份完整模块。新增测试使用合成独立锁与构建报告、真实 Node gzip/TAR、文件系统、硬链接、目录链接、文件身份和目录时间变化；不是实际固定 Git 材料正向装配或 npm Registry 归档验证。真实默认材料装配未调用；原中文检查器在两份新增代码及六份空配置占位文件的隔离目录检查 8 文件通过。最终实测 Git Blob：核心 a816b6aaac78f082b58a397bbbd44d4a5db1fd65，测试 c7be8720f2421967013366f4565aaab7899f558c；两份上传一致。测试入口与共享配置精确命令同步追加，ready 原字符串未变，集中预计 272 项（258+14），不将历史证据累计为本轮通过。重新读取错误复盘完整原文（同一 Git Blob，2375 行），对全部 686 段落进行程序化关联审查并复读相关条目，未声称逐段人工通读。完整 Windows 固定工具链、全仓 Vite+/中文/配置/文档、实际固定 Git 正向装配、真实包原件和 Docker/数据库未执行；GitHub/npm Registry 直连 DNS 仍受限。
+
+原件选择完整不等于实际名册、包文件、补丁后内容或供应链可信；sourceAuthenticated、actualInstallationRosterVerified、actualDependencyGraphVerified、dependencyClosureVerified、packageFilesVerified、patchAppliedVerified、auxiliaryContentsVerified、imageContentVerified、imageSecurityVerified、toolImageApproved、startupAdmitted 及数据库、生产准入继续 false。下一步接入同次已封存实际名册的快照/槽位，逐项比对未打补丁的包文件，独立保留未绑定、缺失及带补丁对象；继续补丁后文件、SBOM/许可证、供应链、双容器隔离与同连接 SCRAM。PR #308 保持 Draft，不修改依赖、锁、Dockerfile、main、已有 OCI 审核语义或真实操作授权。
+
+详见 [ADR-0080 第 11.8.38 节](adr/0080-gateway-trust-postgresql-transaction.md)。
