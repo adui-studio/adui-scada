@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
+import { gatewayTrustNativeProbeCommand, reviewGatewayTrustNativeProbeLifecycle } from "./gateway-trust-db-native-lifecycle.mjs";
 
 const digestPattern = /^sha256:[0-9a-f]{64}$/u;
 const containerIdPattern = /^[0-9a-f]{64}$/u;
@@ -259,13 +260,14 @@ export function buildGatewayTrustNativeToolStoppedArgs(image, databaseId, creati
     "--platform", "linux/amd64", "--pull", "never", "--network", "container:" + databaseId,
     "--label", "com.docker.compose.project=" + project, "--label", "com.docker.compose.service=native-tool",
     "--label", creationLabel + "=" + creationId,
-    "--interactive", "--user", "10000:10000", "--workdir", "/workspace",
+    "--interactive", "--attach", "stdin", "--attach", "stdout", "--attach", "stderr",
+    "--user", "10000:10000", "--workdir", "/workspace",
     "--read-only", "--cap-drop", "ALL", "--security-opt", "no-new-privileges=true",
     "--ipc", "private", "--cgroupns", "private", "--runtime", "runc",
     "--memory", String(limits.memory), "--memory-swap", String(limits.memory),
     "--cpus", "1", "--pids-limit", String(limits.pids), "--shm-size", String(limits.shmSize),
     "--tmpfs", "/tmp:" + tmpfs, "--restart", "no", "--log-driver", "none",
-    "--no-healthcheck", "--entrypoint", "/bin/false", image.imageId,
+    "--no-healthcheck", "--entrypoint", gatewayTrustNativeProbeCommand.executable, image.imageId, gatewayTrustNativeProbeCommand.script,
   ]);
 }
 
@@ -273,8 +275,10 @@ function exactIds(actual, expected) {
   return Array.isArray(actual) && actual.length === expected.length && new Set(actual).size === expected.length && expected.every((id) => actual.includes(id));
 }
 
-/** 仅审核候选双容器名册及停止态工具快照，不变更原单库宿主门禁。 */
-export function reviewGatewayTrustNativeToolStopped(image, expected, roster, toolRaw) {
+/** 仅审核候选双容器名册及工具快照，不变更原单库宿主门禁。
+ * @param {"created" | "running" | "exited"} phase 固定工具预期状态。
+ */
+export function reviewGatewayTrustNativeToolSnapshot(image, expected, roster, toolRaw, phase) {
   const proof = reviews.get(image);
   requireMatch(proof !== undefined, "镜像元数据记录来源");
   const env = proof.env;
@@ -285,15 +289,15 @@ export function reviewGatewayTrustNativeToolStopped(image, expected, roster, too
     typeof creation === "string" && /^[0-9a-f]{32}$/u.test(creation), "候选资源身份");
   requireMatch(exactIds(roster?.projectContainerIds, [db, tool]) && exactIds(roster?.creationContainerIds, [db, tool]) &&
     exactIds(roster?.databaseNameIds, [db]) && exactIds(roster?.toolNameIds, [tool]) &&
-    (exactIds(roster?.networkMemberIds, [db]) || exactIds(roster?.networkMemberIds, [])) && exactIds(roster?.volumeReferenceIds, [db]), "候选双容器名册");
+    (exactIds(roster?.networkMemberIds, [db]) || (phase === "created" && exactIds(roster?.networkMemberIds, []))) && exactIds(roster?.volumeReferenceIds, [db]), "候选双容器名册");
   const item = readJson(toolRaw).value;
   const h = item.HostConfig;
-  const state = item.State;
   requireMatch(item.Id === tool && item.Name === "/adui-scada-gateway-trust-native-tool" && item.Image === image.imageId &&
     item.Config?.Labels?.["com.docker.compose.project"] === project && item.Config.Labels["com.docker.compose.service"] === "native-tool" &&
-    item.Config.Labels[creationLabel] === creation && isDeepStrictEqual(configuration(item.Config), env), "停止态工具身份");
-  requireMatch(state?.Status === "created" && state.Running === false && state.Paused === false && state.Restarting === false && state.Dead === false &&
-    state.StartedAt === "0001-01-01T00:00:00Z" && item.RestartCount === 0 && item.Config.OpenStdin === true && item.Config.Tty === false, "停止态工具生命周期");
+    item.Config.Labels[creationLabel] === creation, "工具容器身份");
+  reviewGatewayTrustNativeProbeLifecycle(item, phase);
+  // 容器命令已独立精确核验；其余配置沿用原非执行镜像白名单。
+  requireMatch(isDeepStrictEqual(configuration({ ...item.Config, Entrypoint: ["/bin/false"], Cmd: null }), env), "工具容器身份");
   requireMatch(h?.NetworkMode === "container:" + db && emptyMap(item.NetworkSettings?.Networks) &&
     emptyMap(item.NetworkSettings?.Ports) && emptyMap(h.PortBindings) && h.PublishAllPorts === false &&
     h.ReadonlyRootfs === true && h.Privileged === false && h.PidMode === "" && h.IpcMode === "private" &&
@@ -315,7 +319,8 @@ export function reviewGatewayTrustNativeToolStopped(image, expected, roster, too
     isDeepStrictEqual(h.Tmpfs, { "/tmp": tmpfs }) && Array.isArray(item.Mounts) && item.Mounts.length <= 1 &&
     item.Mounts.every((mount) => mount.Type === "tmpfs" && mount.Destination === "/tmp" && mount.RW === true && !mount.Source), "候选非持久挂载");
   return Object.freeze({
-    status: "GATEWAY_TRUST_NATIVE_TOOL_STOPPED_CANDIDATE_REVIEWED",
+    status: phase === "created" ? "GATEWAY_TRUST_NATIVE_TOOL_STOPPED_CANDIDATE_REVIEWED" :
+      phase === "running" ? "GATEWAY_TRUST_NATIVE_TOOL_RUNNING_CANDIDATE_REVIEWED" : "GATEWAY_TRUST_NATIVE_TOOL_EXITED_CANDIDATE_REVIEWED",
     candidateRosterMatched: true,
     candidateIsolationMatched: true,
     databaseHostVerified: false,
@@ -329,4 +334,9 @@ export function reviewGatewayTrustNativeToolStopped(image, expected, roster, too
     databaseWriteAdmitted: false,
     productionAdmitted: false,
   });
+}
+
+/** 保留从未启动的独立停止态入口，不允许调用方替换预期状态。 */
+export function reviewGatewayTrustNativeToolStopped(image, expected, roster, toolRaw) {
+  return reviewGatewayTrustNativeToolSnapshot(image, expected, roster, toolRaw, "created");
 }

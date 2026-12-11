@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import test from "node:test";
-import { buildGatewayTrustNativeToolStoppedArgs, gatewayTrustNativeToolStoppedLimits, reviewGatewayTrustNativeToolBuildOutput, reviewGatewayTrustNativeToolImage, reviewGatewayTrustNativeToolStopped, verifyGatewayTrustNativeToolLocalImage } from "./gateway-trust-db-native-tool.mjs";
+import { buildGatewayTrustNativeToolStoppedArgs, gatewayTrustNativeToolStoppedLimits, reviewGatewayTrustNativeToolBuildOutput, reviewGatewayTrustNativeToolImage, reviewGatewayTrustNativeToolSnapshot, reviewGatewayTrustNativeToolStopped, verifyGatewayTrustNativeToolLocalImage } from "./gateway-trust-db-native-tool.mjs";
 
 const manifestType = "application/vnd.oci.image.manifest.v1+json";
 const indexType = "application/vnd.oci.image.index.v1+json";
@@ -45,11 +45,11 @@ function stopped() {
   const expected = { databaseId: dbId, toolId, creationId };
   const roster = { projectContainerIds: [toolId, dbId], creationContainerIds: [dbId, toolId], databaseNameIds: [dbId], toolNameIds: [toolId], networkMemberIds: [dbId], volumeReferenceIds: [dbId] };
   const tool = {
-    Id: toolId, Name: "/adui-scada-gateway-trust-native-tool", Image: image.imageId, RestartCount: 0,
-    Config: { ...structuredClone(f.config.config), OpenStdin: true, Tty: false, Labels: {
+    Id: toolId, Name: "/adui-scada-gateway-trust-native-tool", Image: image.imageId, RestartCount: 0, Path: "/usr/local/bin/node", Args: ["/workspace/native-entry.mjs"],
+    Config: { ...structuredClone(f.config.config), Entrypoint: ["/usr/local/bin/node"], Cmd: ["/workspace/native-entry.mjs"], OpenStdin: true, StdinOnce: true, Tty: false, AttachStdin: true, AttachStdout: true, AttachStderr: true, Labels: {
       ...f.config.config.Labels, "com.docker.compose.project": "adui-scada-gateway-trust-lab", "com.docker.compose.service": "native-tool", "com.adui-studio.gateway-trust.creation": creationId,
     } },
-    State: { Status: "created", Running: false, Paused: false, Restarting: false, Dead: false, StartedAt: "0001-01-01T00:00:00Z" },
+    State: { Status: "created", Running: false, Paused: false, Restarting: false, Dead: false, OOMKilled: false, Error: "", ExitCode: 0, Pid: 0, StartedAt: "0001-01-01T00:00:00Z", FinishedAt: "0001-01-01T00:00:00Z" },
     HostConfig: { NetworkMode: "container:" + dbId, PublishAllPorts: false, ReadonlyRootfs: true, Privileged: false,
       PidMode: "", IpcMode: "private", UTSMode: "", UsernsMode: "", CapDrop: ["ALL"], SecurityOpt: ["no-new-privileges=true"],
       RestartPolicy: { Name: "no", MaximumRetryCount: 0 }, AutoRemove: false, LogConfig: { Type: "none", Config: {} },
@@ -157,10 +157,10 @@ void test("候选双容器名册仅允许数据库独占网络端点及数据卷
 void test("停止态工具拒绝身份、命令及生命周期漂移", () => {
   const f = stopped();
   f.tool.Config.Labels["com.adui-studio.gateway-trust.creation"] = "d".repeat(32);
-  deny(f.review, "停止态工具身份");
+  deny(f.review, "工具容器身份");
   const g = stopped();
   g.tool.Config.Entrypoint = ["node"];
-  deny(g.review, "非执行镜像配置");
+  assert.throws(g.review, /固定工具生命周期证据不一致/u);
   for (const change of [
     (tool) => { tool.State.Status = "running"; },
     (tool) => { tool.State.StartedAt = "2026-12-10T00:00:00Z"; },
@@ -169,7 +169,7 @@ void test("停止态工具拒绝身份、命令及生命周期漂移", () => {
   ]) {
     const h = stopped();
     change(h.tool);
-    deny(h.review, "停止态工具生命周期");
+    assert.throws(h.review, /固定工具生命周期证据不一致/u);
   }
 });
 
@@ -298,10 +298,11 @@ void test("停止态创建参数只绑定同模块构建审核及固定数据库
   const args = buildGatewayTrustNativeToolStoppedArgs(image, dbId, creationId);
   assert.ok(Object.isFrozen(args));
   assert.deepEqual(args.slice(0, 10), ["container", "create", "--name", "adui-scada-gateway-trust-native-tool", "--platform", "linux/amd64", "--pull", "never", "--network", "container:" + dbId]);
-  for (const [flag, value] of [["--user", "10000:10000"], ["--entrypoint", "/bin/false"], ["--runtime", "runc"], ["--cgroupns", "private"], ["--cap-drop", "ALL"], ["--memory", String(gatewayTrustNativeToolStoppedLimits.memory)], ["--memory-swap", String(gatewayTrustNativeToolStoppedLimits.memory)], ["--pids-limit", "64"]]) {
+  for (const [flag, value] of [["--user", "10000:10000"], ["--entrypoint", "/usr/local/bin/node"], ["--runtime", "runc"], ["--cgroupns", "private"], ["--cap-drop", "ALL"], ["--memory", String(gatewayTrustNativeToolStoppedLimits.memory)], ["--memory-swap", String(gatewayTrustNativeToolStoppedLimits.memory)], ["--pids-limit", "64"]]) {
     assert.equal(args[args.indexOf(flag) + 1], value);
   }
-  assert.equal(args.at(-1), image.imageId);
+  assert.deepEqual(args.slice(-3), ["/usr/local/bin/node", image.imageId, "/workspace/native-entry.mjs"]);
+  assert.deepEqual(args.slice(args.indexOf("--interactive") + 1, args.indexOf("--user")), ["--attach", "stdin", "--attach", "stdout", "--attach", "stderr"]);
   for (const flag of ["--privileged", "--mount", "--volume", "--publish", "--env", "--hostname", "--dns", "--rm"]) assert.equal(args.includes(flag), false);
   deny(() => buildGatewayTrustNativeToolStoppedArgs({ ...image }, dbId, creationId), "停止态工具创建候选身份");
   deny(() => buildGatewayTrustNativeToolStoppedArgs(image, "short", creationId), "停止态工具创建候选身份");
@@ -329,4 +330,25 @@ void test("停止态未分配网络端点可以审核，但不能认定实际共
   assert.equal(report.candidateRosterMatched, true);
   assert.equal(report.actualToolIsolationVerified, false);
   assert.equal(report.startupAdmitted, false);
+});
+
+void test("运行及退出态仍核验同一工具镜像、名册、资源及全部拒绝标记", () => {
+  const f = stopped();
+  Object.assign(f.tool.State, { Status: "running", Running: true, Pid: 42, StartedAt: "2026-12-11T00:00:01Z" });
+  const running = () => reviewGatewayTrustNativeToolSnapshot(f.image, f.expected, f.roster, encode(f.tool), "running");
+  assert.equal(running().status, "GATEWAY_TRUST_NATIVE_TOOL_RUNNING_CANDIDATE_REVIEWED");
+  assert.throws(f.review, /固定工具生命周期证据不一致/u);
+  f.roster.networkMemberIds = [];
+  deny(running, "候选双容器名册");
+  f.roster.networkMemberIds = [dbId];
+  f.tool.HostConfig.ReadonlyRootfs = false;
+  deny(running, "候选网络与权限隔离");
+  f.tool.HostConfig.ReadonlyRootfs = true;
+  Object.assign(f.tool.State, { Status: "exited", Running: false, Pid: 0, FinishedAt: "2026-12-11T00:00:02Z" });
+  const exited = reviewGatewayTrustNativeToolSnapshot(f.image, f.expected, f.roster, encode(f.tool), "exited");
+  assert.equal(exited.status, "GATEWAY_TRUST_NATIVE_TOOL_EXITED_CANDIDATE_REVIEWED");
+  assert.equal(exited.actualToolIsolationVerified, false);
+  assert.equal(exited.startupAdmitted, false);
+  assert.equal(exited.databaseWriteAdmitted, false);
+  assert.equal(exited.productionAdmitted, false);
 });

@@ -2,11 +2,14 @@ import { createHash, randomBytes } from "node:crypto";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual } from "node:util";
+import { performance } from "node:perf_hooks";
 import { buildGatewayTrustContainerArgs, gatewayTrustBootstrap, gatewayTrustBootstrapCommand } from "./gateway-trust-db-bootstrap.mjs";
 import { startGatewayTrustBootstrap } from "./gateway-trust-db-start.mjs";
 import { executeGatewayTrustNativeStoppedCreation } from "./gateway-trust-db-native-create.mjs";
 import { reviewGatewayTrustDualDatabaseTransition } from "./gateway-trust-db-dual-runtime.mjs";
-import { buildGatewayTrustNativeToolStoppedArgs, reviewGatewayTrustNativeToolStopped, verifyGatewayTrustNativeToolLocalImage } from "./gateway-trust-db-native-tool.mjs";
+import { buildGatewayTrustNativeToolStoppedArgs, reviewGatewayTrustNativeToolSnapshot, verifyGatewayTrustNativeToolLocalImage } from "./gateway-trust-db-native-tool.mjs";
+import { reviewGatewayTrustNativeProbeTransition } from "./gateway-trust-db-native-lifecycle.mjs";
+import { executeGatewayTrustNativeProbe } from "./gateway-trust-db-native-probe.mjs";
 
 const indexDigest = "sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e";
 const manifestDigest = "sha256:3fb624f672a1cb628d0bdc0f533cffad31345421eedf16ab1f85ed1ea0d07d2e";
@@ -572,8 +575,9 @@ function dualStoppedSnapshot(context, toolId) {
   return dualHostSnapshot(context, toolId, false);
 }
 
-/** @param {DualStoppedContext} context 原上下文。 @param {string} toolId 完整工具标识。 @param {boolean} databaseRunning 数据库是否已完成引导交接，工具仍必须从未启动。 */
-function dualHostSnapshot(context, toolId, databaseRunning) {
+/** @param {DualStoppedContext} context 原上下文。 @param {string} toolId 完整工具标识。 @param {boolean} databaseRunning 数据库是否已完成引导交接。 @param {"created" | "running" | "exited"} [toolPhase] 固定工具预期状态。 */
+function dualHostSnapshot(context, toolId, databaseRunning, toolPhase = "created") {
+  requireMatch(databaseRunning || toolPhase === "created", "可信采集数据库未交接时工具必须从未启动");
   const { run, database, image } = context;
   verifyNativeImageOnHost(context);
   const db = databaseRunning ? registeredSnapshot(run, database, true, toolId) : requireStoppedSnapshot(run, database, toolId);
@@ -585,8 +589,8 @@ function dualHostSnapshot(context, toolId, databaseRunning) {
     networkMemberIds: Object.keys(db.network.members ?? {}),
     volumeReferenceIds: list(run, "container", "volume=" + target.volume),
   };
-  const raw = checked(run, ["container", "inspect", "--format", "{{json .}}", toolId], "本次停止态工具容器");
-  const proof = reviewGatewayTrustNativeToolStopped(image, { databaseId: database.containerId, toolId, creationId: database.creationId }, roster, Buffer.from(raw, "utf8"));
+  const raw = checked(run, ["container", "inspect", "--format", "{{json .}}", toolId], "本次固定工具容器");
+  const proof = reviewGatewayTrustNativeToolSnapshot(image, { databaseId: database.containerId, toolId, creationId: database.creationId }, roster, Buffer.from(raw, "utf8"), toolPhase);
   verifyNativeImageOnHost(context);
   return { db, roster, tool: JSON.parse(raw), proof };
 }
@@ -677,7 +681,7 @@ function requireDualDatabaseStartupApproval() {
 }
 
 /**
- * 未来只启动本次已验证创建来源的数据库容器，工具仍为固定非执行停止态。
+ * 未来只启动本次已验证创建来源的数据库容器，固定探针工具仍处于从未启动的停止态。
  * 使用原引导和凭据租约，不签发工具启动、认证或数据库准入；当前审批不可通过。
  * @param {Runner} runner 同一本机端口。
  * @param {Readonly<DualStoppedRecord>} record 本次真实创建来源及停止态核验记录。
@@ -765,6 +769,97 @@ export function verifyGatewayTrustDbDualDatabaseRunning(runner, record) {
   }
   dualDatabaseRunningRecords.set(record, registration);
   return record;
+}
+
+/**
+ * 固定工具启动必须独立取得操作批准；目前始终拒绝，不能由调用方传入确认值。
+ * @returns {void} 当前没有成功分支。
+ */
+function requireDualNativeProbeApproval() {
+  throw new GatewayTrustHostError("可信采集固定工具启动操作尚未获批准");
+}
+
+/**
+ * 消费原同进程数据库交接记录，未来仅启动本次固定工具 ID 并等待唯一退出。
+ * 不接受命令或审批器；当前审批固定拒绝。失败后不恢复旧记录，数据库附着仍归原调用方。
+ * @param {Runner} runner 同一本机端口。
+ * @param {Readonly<DualDatabaseRunningRecord>} record 原真实创建来源及交接记录。
+ */
+export async function startGatewayTrustDbDualNativeProbe(runner, record) {
+  const registration = dualDatabaseRunningRecords.get(record);
+  requireMatch(registration && registration.runner === runner && registration.context.run === runner.run,
+    "可信采集缺少本次双容器数据库交接记录");
+  dualDatabaseRunningRecords.delete(record);
+  const { context, lease, attachment } = registration;
+  let stage = "工具启动前双容器复验";
+  function assertCurrent() {
+    requireMatch(!registration.closing && registration.runner === runner && context.run === runner.run,
+      "可信采集数据库交接登记已失效");
+    attachment.assertCurrent();
+    lease.assertCurrent();
+  }
+  try {
+    assertCurrent();
+    const before = dualHostSnapshot(context, record.toolId, true);
+    requireMatch(reservationFingerprint(before) === record.runtimeHostFingerprint &&
+      isDeepStrictEqual(dualHostSnapshot(context, record.toolId, true), before), "可信采集工具启动前证据漂移");
+    stage = "工具镜像风险及启动审批";
+    requireDualNativeProbeApproval();
+    stage = "审批后固定启动前复验";
+    assertCurrent();
+    requireMatch(isDeepStrictEqual(dualHostSnapshot(context, record.toolId, true), before) &&
+      isDeepStrictEqual(dualHostSnapshot(context, record.toolId, true), before), "可信采集工具启动前证据漂移");
+    assertCurrent();
+    stage = "固定工具附着及双运行态观察";
+    const deadline = performance.now() + 15000;
+    /** @type {DualStoppedContext} 只在固定观察期间限制每个宿主查询的剩余预算。 */
+    const bounded = { ...context, run: (args, show, timeout) => {
+      const remaining = Math.floor(deadline - performance.now());
+      requireMatch(remaining > 0 && context.run === runner.run, "可信采集工具运行态核验预算耗尽");
+      return context.run(args, show, Math.min(timeout, remaining));
+    } };
+    /** @type {ReturnType<typeof dualHostSnapshot> | undefined} 本次独立双运行态证据。 */
+    let observed;
+    /** @type {ReturnType<typeof dualHostSnapshot> | undefined} 本次独立退出态证据。 */
+    let exited;
+    const proof = await executeGatewayTrustNativeProbe(
+      () => {
+        assertCurrent();
+        return runner.startPiped(["container", "start", "--attach", "--interactive", record.toolId]);
+      },
+      () => {
+        assertCurrent();
+        const current = dualHostSnapshot(bounded, record.toolId, true, "running");
+        reviewGatewayTrustNativeProbeTransition(before, current, "running");
+        requireMatch(isDeepStrictEqual(dualHostSnapshot(bounded, record.toolId, true, "running"), current),
+          "可信采集双运行态证据漂移");
+        assertCurrent();
+        observed = current;
+      },
+      () => {
+        assertCurrent();
+        if (!observed) throw new GatewayTrustHostError("可信采集缺少本次双运行态证据");
+        const current = dualHostSnapshot(context, record.toolId, true, "exited");
+        reviewGatewayTrustNativeProbeTransition(observed, current, "exited");
+        requireMatch(isDeepStrictEqual(dualHostSnapshot(context, record.toolId, true, "exited"), current),
+          "可信采集工具退出态证据漂移");
+        assertCurrent();
+        exited = current;
+      },
+    );
+    stage = "最终工具退出证据";
+    if (!observed || !exited) throw new GatewayTrustHostError("可信采集工具退出证据未完成");
+    assertCurrent();
+    return Object.freeze({
+      ...proof, databaseId: record.databaseId, toolId: record.toolId, imageId: record.imageId,
+      runtimeHostFingerprint: reservationFingerprint(observed), exitHostFingerprint: reservationFingerprint(exited),
+      dualRuntimeSnapshotMatched: true, toolExited: true, databaseAuthenticated: false,
+      baselineCatalogVerified: false, baselineAclVerified: false, planAdmitted: false,
+      closeLocalAttachment: () => record.closeLocalAttachment(),
+    });
+  } catch {
+    throw new GatewayTrustHostError("可信采集固定工具启动失败：" + stage + "；禁止重试或自动删除，远端状态需独立确认");
+  }
 }
 
 /** @typedef {StoppedRecord & {runningFingerprint: string, closeLocalAttachment: () => Promise<void>}} RunningRecord 仅交接与宿主证据，不含数据库认证证明。 */

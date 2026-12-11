@@ -6,7 +6,7 @@ import { listGatewayTrustInitialStatements } from "./gateway-trust-db-initial.mj
 import { registerGatewayTrustDbInitial, verifyRegisteredGatewayTrustDbInitial, refreshGatewayTrustDbInitial } from "./gateway-trust-db-initial-session.mjs";
 import { buildGatewayTrustPsqlArgs } from "./gateway-trust-db-psql.mjs";
 import { emptyKeys } from "./prisma8-fresh-empty-preflight.mjs";
-import { gatewayTrustDbTarget as target, reserveGatewayTrustDbResources, verifyGatewayTrustDbReservation, createStoppedGatewayTrustDbContainer, verifyStoppedGatewayTrustDbContainer, startGatewayTrustDbContainer, verifyRunningGatewayTrustDbContainer, prepareGatewayTrustDbDualStoppedPlan, verifyGatewayTrustDbDualStoppedPlan, registerGatewayTrustDbDualStopped, verifyGatewayTrustDbDualStopped, requestGatewayTrustDbDualStoppedCreation, discardGatewayTrustDbDualStoppedPlan, discardGatewayTrustDbDualStopped, startGatewayTrustDbDualDatabase, verifyGatewayTrustDbDualDatabaseRunning } from "./gateway-trust-db-host.mjs";
+import { gatewayTrustDbTarget as target, reserveGatewayTrustDbResources, verifyGatewayTrustDbReservation, createStoppedGatewayTrustDbContainer, verifyStoppedGatewayTrustDbContainer, startGatewayTrustDbContainer, verifyRunningGatewayTrustDbContainer, prepareGatewayTrustDbDualStoppedPlan, verifyGatewayTrustDbDualStoppedPlan, registerGatewayTrustDbDualStopped, verifyGatewayTrustDbDualStopped, requestGatewayTrustDbDualStoppedCreation, discardGatewayTrustDbDualStoppedPlan, discardGatewayTrustDbDualStopped, startGatewayTrustDbDualDatabase, verifyGatewayTrustDbDualDatabaseRunning, startGatewayTrustDbDualNativeProbe } from "./gateway-trust-db-host.mjs";
 import { gatewayTrustBootstrap, gatewayTrustBootstrapCommand } from "./gateway-trust-db-bootstrap.mjs";
 import { reviewGatewayTrustNativeToolBuildOutput } from "./gateway-trust-db-native-tool.mjs";
 
@@ -577,12 +577,12 @@ function dualFixture() {
   // 仅模拟未来独立授权创建器的结果，不执行任何真实 Docker 创建。
   function makeTool() {
     return {
-      Id: nativeId, Name: "/" + nativeName, Image: image.imageId, RestartCount: 0,
-      Config: { ...structuredClone(config.config), Healthcheck: { Test: ["NONE"] }, OpenStdin: true, Tty: false, Labels: {
+      Id: nativeId, Name: "/" + nativeName, Image: image.imageId, RestartCount: 0, Path: "/usr/local/bin/node", Args: ["/workspace/native-entry.mjs"],
+      Config: { ...structuredClone(config.config), Healthcheck: { Test: ["NONE"] }, Entrypoint: ["/usr/local/bin/node"], Cmd: ["/workspace/native-entry.mjs"], OpenStdin: true, StdinOnce: true, Tty: false, AttachStdin: true, AttachStdout: true, AttachStderr: true, Labels: {
         ...config.config.Labels, "com.docker.compose.project": target.project, "com.docker.compose.service": "native-tool",
         "com.adui-studio.gateway-trust.creation": db.creationId,
       } },
-      State: { Status: "created", Running: false, Paused: false, Restarting: false, Dead: false, StartedAt: "0001-01-01T00:00:00Z" },
+      State: { Status: "created", Running: false, Paused: false, Restarting: false, Dead: false, OOMKilled: false, Error: "", ExitCode: 0, Pid: 0, StartedAt: "0001-01-01T00:00:00Z", FinishedAt: "0001-01-01T00:00:00Z" },
       HostConfig: { NetworkMode: "container:" + db.containerId, PublishAllPorts: false, ReadonlyRootfs: true, Privileged: false,
         PidMode: "", IpcMode: "private", UTSMode: "", UsernsMode: "", CapDrop: ["ALL"], SecurityOpt: ["no-new-privileges=true"],
         RestartPolicy: { Name: "no", MaximumRetryCount: 0 }, AutoRemove: false, LogConfig: { Type: "none", Config: {} },
@@ -826,6 +826,22 @@ void test("数据库交接态核验不接受外部构造或停止态记录", () 
   const runner = { run: d.run, startPiped: () => { throw new Error("不应启动容器"); } };
   assert.throws(() => Reflect.apply(verifyGatewayTrustDbDualDatabaseRunning, undefined, [runner, record]), /缺少本次双容器数据库交接记录/u);
   assert.throws(() => Reflect.apply(verifyGatewayTrustDbDualDatabaseRunning, undefined, [runner, { ...record, bootstrapHandoff: true }]), /缺少本次双容器数据库交接记录/u);
+  assert.equal(d.calls.length, calls);
+  assert.equal(verifyGatewayTrustDbDualStopped(d.run, record), record);
+});
+
+void test("固定工具探针拒绝外部记录和附加审批参数，不进入任何宿主端口", async () => {
+  const d = dualFixture();
+  const plan = d.prepare();
+  d.materialize();
+  const record = registerGatewayTrustDbDualStopped(d.run, plan, nativeId);
+  const calls = d.calls.length;
+  let invoked = false;
+  const runner = { run: d.run, startPiped: () => { invoked = true; throw new Error("不应启动容器"); } };
+  const approval = { assertApproved: () => { invoked = true; }, startupAdmitted: true };
+  await assert.rejects(() => Reflect.apply(startGatewayTrustDbDualNativeProbe, undefined, [runner, record, approval]), /缺少本次双容器数据库交接记录/u);
+  await assert.rejects(() => Reflect.apply(startGatewayTrustDbDualNativeProbe, undefined, [runner, { ...record, bootstrapHandoff: true, toolCreationVerified: true }, approval]), /缺少本次双容器数据库交接记录/u);
+  assert.equal(invoked, false);
   assert.equal(d.calls.length, calls);
   assert.equal(verifyGatewayTrustDbDualStopped(d.run, record), record);
 });

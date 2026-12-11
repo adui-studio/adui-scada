@@ -5095,3 +5095,13 @@ CycloneDX 有限投影支持顶层/嵌套组件（最多 20000、深度 8），�
 协作 Linux Node 22.16.0 重新对前轮两份候选文件实际复验：9/9（1274.605164ms，0 失败、取消、跳过、todo），两份 node --check 及 TypeScript 5.8.3 strict checkJs/noEmit/NodeNext 局部检查退出 0。实测 Git Blob 32f5edab0e1c9e81c53ac9ccd7c23a2080cadb09（监督器）、adef5c9cc37bff512f92b56ee75d023b0fc03290（测试）、eebff68197fcc4fff69d75fb91ecbc62368f3877（原固定入口）一致。测试使用真实本机 Node 子进程及合成核验回调，不代表真实 Docker 或远端退出；九项追加原 host 专项并同步共享配置精确命令，boundary 预计 327 项及 ready 原命令不变。正式 Vite+、全仓、OCI 与真实 Docker/数据库未运行；Git 直连 DNS 失败。已重新获取错误复盘全文并复核相关条目，未逐段人工通读。
 
 本批仅提交独立附着候选，不接入真实 Docker 启动端口，不改变镜像默认入口、停止态创建参数或宿主审批。实际工具创建参数、双运行态宿主快照及生命周期接线、同连接 SCRAM 仍待完成；所有实际启动、风险/许可、数据库写入及生产准入保持拒绝。 保持 PR #308 Draft、Assignee adui-dev，不合并。详见 [ADR-0080 第 11.8.49 节](adr/0080-gateway-trust-postgresql-transaction.md)。
+
+## 2026-12-11 · A9-07c3b2 固定工具创建与三态宿主接线候选
+
+固定容器创建参数改为绝对路径 /usr/local/bin/node 与唯一 /workspace/native-entry.mjs；镜像默认 /bin/false、空 CMD 不变。明确 STDIN/STDOUT/STDERR 单次附着、非 TTY；Config.Entrypoint/Cmd 与 Path/Args 双重核验，created/running/exited 三态分别检查 PID、起止时间（九位小数顺序）、OOM、退出码、错误、暂停、重启及原镜像、权限、网络、卷与限额。
+
+宿主新增 startGatewayTrustDbDualNativeProbe，只消费同一 Runner 已登记的数据库交接记录，核验前后租约与数据库附着，审批前后原双快照，固定工具 ID 的 start --attach --interactive；READY 后两次运行态宿主快照并比较原状态，观察查询按剩余单调预算收紧，DONE 与本地 close 后两次独立退出快照并比较启动时刻。失败永久消费记录，无任意命令、外部审批器或自动停止/删除；数据库本地附着仍归原调用方，成功结果仅有限证据，非新认证授权。当前私有审批始终拒绝；正向宿主调用不可达。
+
+Linux Node 22.16.0 新三态核心与测试实际 6/6（67.188336ms，0 失败、取消、跳过、todo），两份 node --check 与 TypeScript 5.8.3 strict checkJs/noEmit/NodeNext 退出 0；实际 Git Blob 726b3479c8657e5ed527c6322529cb1e6d1efd70、281fe082ba4cd71ba3074530023061568439fd28 与远端一致。固定工具元数据/宿主原测试夹具同步改动并各新增一项，四份接线候选仅经锚点及 V8 去 ESM 适配语法核对，未运行完整 Node 元数据、宿主资源或 Vite+，不把六项独立核心测试视为宿主验收。新增六项加入 host 专项并同步共享配置，资源专项预计 35 项、boundary 预计 328 项，原 ready 与 boundary 命令不变。
+
+实际 Docker Desktop 字段、启动时延、STDIN EOF、共享网络命名空间的内核身份、真实退出及数据库认证仍未验收；15 秒观察与每次剩余查询预算是候选约束，同步外部命令超时不证明硬终止。严格快照比较可能拒绝 Docker 实际展示变化，须取得真实证据再评估，不提前放宽。未执行 Docker、Scanner、Prisma、数据库、授权或现场操作。所有启动、风险/许可、基准、ACL、写入及生产准入仍拒绝，下一步继续同连接 SCRAM 与原生事务安全门禁；一次性隔离探针退出后不可复用为任意 exec 或数据库连接。 PR #308 保持 Draft、Assignee adui-dev，不合并。详见 [ADR-0080 第 11.8.50 节](adr/0080-gateway-trust-postgresql-transaction.md)。

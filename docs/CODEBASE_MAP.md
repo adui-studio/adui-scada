@@ -2948,3 +2948,9 @@ Windows 增量验收：`pnpm run build:core && pnpm run test:gateway:fins && nod
 
 - [固定附着监督器](../scripts/gateway-trust-db-native-probe.mjs)：固定 READY/FINISH/EOF/DONE、单调时钟预算、独立同步核验端口及本地回收；不授予实际启动或运行隔离。
 - [附着专项](../scripts/gateway-trust-db-native-probe.cases.mjs)：真实 Node 9/9，接入 host 专项；实际宿主创建/运行/退出接线仍待开发。
+
+## 2026-12-11 · A9-07c3b2 固定工具创建与三态宿主接线候选
+
+- [固定生命周期核心](../scripts/gateway-trust-db-native-lifecycle.mjs)及[专项](../scripts/gateway-trust-db-native-lifecycle.cases.mjs)：固定命令、单次附着、created/running/exited、同次起止及双快照比较，实际 Node 6/6。
+- [固定工具元数据](../scripts/gateway-trust-db-native-tool.mjs)：镜像默认拒绝与容器唯一固定命令分离，三态均核对独占资源及权限限额。
+- [宿主编排](../scripts/gateway-trust-db-host.mjs)：原同进程交接记录消费、固定审批拒绝、附着监督、双运行与退出独立快照；实际宿主正向路径尚未开放。元数据及资源新增两项待正式验收。
