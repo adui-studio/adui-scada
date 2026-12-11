@@ -5170,3 +5170,7 @@ clientScramRequired、nativeConnectionVerified、planningConnectionVerified、da
 ## 2026-12-11 · A9-07c3b2 固定 pg SDK 回归固化
 
 原临时真实 SDK 探针整理为 gateway-trust-db-native-sdk-material.mjs 与 gateway-trust-db-native-sdk.cases.mjs，原两份认证门禁不变。十四份固定原件完整清单、十四依赖解析关系、环境白名单及真实 pg/parser 加载证据纳入独立专项；材料篡改/额外文件/数据库环境拒绝、十四项真实合成认证、实际连接关闭及重绑均验证。Linux Node 22.16.0 最终 16/16，全新目录重验原件后复跑 16/16，语法和 TypeScript 5.8.3 局部 strict checkJs 通过。完整复盘 2409 行已读，新增 E-274 修复 Socket data 联合类型。依赖材料独立审核，不加入 ready 或 boundary（预计 374 项不变），不改 Manifest、共享配置或锁。固定 RC25 两个完整快照及依赖尚缺实际原件，继续 Provider/Toolchain 公开接口装配，随后同连接规划；不把合成回环证据升级为生产安装/数据库证据。正式质量链与 Windows 待验收，全部真实准入 false，无真实数据库、Docker、SQL、凭据或 main 变更。PR #308 Draft、Assignee adui-dev，不合并。见 ADR-0080 第 11.8.58 节。
+
+## 2026-12-11 · A9-07c3b2 固定 RC25 独立控制接口材料闭包
+
+实际读取最新 a40a13b5，已有独立 pg SDK 专项 16/16 与复跑证据，未重复执行。用现有固定锁图解析器及实际锁计算 Provider RC25 子图：Linux x64 glibc 133 快照/归档、205 兼容边、90 必需路径/43 仅可选路径、54 排除平台快照，原 14 个 pg 包可复用，缺 119 原件；9 组同名多版本要求按锁快照装配。固定 Node 24.18.0，当前协作 Node 22.16.0 不满足完整子图含 Vite 的引擎范围；registry 与 nodejs.org DNS 实际失败，材料仍阻塞。已另行交付固定锁材料下载脚本，清单与锁摘要规则静态核验 119/119，未实际执行 Windows 下载及发行签名验证。仅文档，未重跑正式质量链、未修改执行代码或依赖；boundary 预计 374、独立 pg 历史 16 不变。继续固定 RC25 发布原件、精确解析槽位与公开控制入口，再推进同连接规划；所有真实准入 false，PR #308 Draft、Assignee adui-dev，不合并。详见 ADR-0080 第 11.8.59 节。
