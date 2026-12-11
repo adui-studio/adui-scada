@@ -5067,3 +5067,13 @@ CycloneDX 有限投影支持顶层/嵌套组件（最多 20000、深度 8），�
 同时为本模块六处资源 ID 排序补显式 UTF-16 比较器，保持原字典序、精确成员及独占卷门禁；该问题为源码复核发现（参照 E-221），未取得本机正式 Lint 失败日志。原数据库启动及数据卷契约不变。未实际创建、启动、连接或初始化容器；共享网络命名空间在实际 Docker 停止态创建时的兼容性仍待验收。
 
 新增十一项，原生编排专项实测 10/10，宿主 V8 同步适配 22/22，完整 Node 宿主、正式质量链及真实操作未验收。详见 [ADR-0080 第 11.8.46 节](adr/0080-gateway-trust-postgresql-transaction.md) 和 [验收](VALIDATION.md)。不改变原路线，PR #308 保持 Draft，继续双容器运行态隔离及同连接 SCRAM；风险、许可和真实操作授权独立保留。
+
+## 2026-12-11 · A9-07c3b2 双容器数据库启动及独立交接态候选
+
+现有工具镜像及停止态容器均固定 /bin/false、空 CMD，不能把 docker start 当作替换启动命令的接口，也不能对从未启动或已退出的工具直接 docker exec；核对 [Docker start](https://docs.docker.com/reference/cli/docker/container/start/) 与 [Docker exec](https://docs.docker.com/reference/cli/docker/container/exec/) 的公开契约。保留原镜像、固定创建参数、独占网络/数据卷、回环 HBA、非 root 工具及全部资源限制，不引入常驻 Shell、任意 keeper、通用 exec 或开放端口。本批只推进数据库引导交接而工具仍从未启动的独立过渡态，不声称两个进程均已运行。工具实际一次性入口、运行态命名空间与同连接认证仍需继续实现并验收。
+
+新增 reviewGatewayTrustDualDatabaseTransition 比较分别通过完整宿主核验的双停止态与数据库交接态快照；仅允许数据库 created→running、合法首次 StartedAt、唯一数据库网络成员/端点及固定凭据 tmpfs 的 inspect 展示差异；其余数据库、网络、卷、工具完整快照、项目和创建名册、审核报告均必须不变。数据库实际运行态仍须唯一固定网络端点，工具仍严格满足原从未启动、完整镜像/标签、无独立网络端点/端口、私有资源及无持久挂载审核。该比较不是可独立签发宿主或运行准入的公开证据；只在两侧实际宿主核验后使用，不把配置匹配当成内核网络命名空间、认证或数据库就绪证明。
+
+新增独立 startGatewayTrustDbDualDatabase、verifyGatewayTrustDbDualDatabaseRunning。启动入口仅接受同一 run 和本次真实命令创建来源记录，先永久消费；外部 ID 只读登记、复制或替换端口拒绝，不能回退单库入口。双次停止态与指纹复核后，私有镜像风险及数据库初始化操作审批目前固定拒绝，无法以外部参数覆盖。未来批准后只允许复用既有引导及独立凭据租约，经原停止态双次复验执行固定数据库 ID 的 start --attach --interactive，工具不启动；数据库交接后完整双容器快照、过渡比较、再次快照及附着/租约复验通过才签发独立冻结记录。bootstrapHandoff 与 toolStopped 只表示有限交接及停止态证据；runtimeIsolationVerified、databaseAuthenticated、databaseAdmissionPassed、databaseWriteAdmitted、startupAdmitted、productionAdmitted 保持 false，不声称数据库未写入（既有引导包含 initdb/createdb）。运行记录绑定原 Runner 与租约，复验期间暂停登记、失败永久失效，关闭本地附着先废止记录且不可重入恢复；失败仅尝试本地附着回收，远端状态需独立确认，不自动重试、停止、删除或接管。旧单库公开入口仍严格独占，不接受新记录。当前正向宿主启动分支不可到达，不新增 CLI，也不执行真实数据库操作。
+
+新增十项，原生过渡比较 8/8，宿主 V8 适配 24/24；完整宿主和真实操作未验收。详见 [ADR-0080 第 11.8.47 节](adr/0080-gateway-trust-postgresql-transaction.md) 及 [验收](VALIDATION.md)。保持 PR #308 Draft、Assignee adui-dev，不合并，不运行实际 Docker、Scanner、Prisma、数据库初始化、DDL/DML、授权、设备或生产操作，不改依赖、锁文件、Dockerfile 或 main。独立供应链风险/许可及真实操作授权保持拒绝；下一步继续固定工具一次性执行入口、双运行态隔离及同连接 SCRAM，不变更既定路线，不提前标记双容器实机验收或准入。

@@ -766,3 +766,17 @@ CycloneDX 有限投影支持顶层/嵌套组件（最多 20000、深度 8），�
 最终宿主 Blob 8ff91296a1deeb8adb24d145f5a9cf3bdc463afe、资源测试 Blob 0289f0f7a9533dfa3827f8db720f9bebc9d33ca0；以远端候选原文装配宿主、原工具、原引导及新编排模块，使用有限 Node API、断言、克隆和哈希替身（SHA-256 两已知向量先验通过），实际 V8 同步子集 22/22（29184 个断言，含原十项、后续十二项双容器与新增附加审批参数拒绝），未运行原异步宿主测试或完整 Node ESM。实际正向创建命令及后置来源记录在真实宿主上仍不可达，不能以独立核心替身通过认定已执行真实创建。共享配置与 package JSON 静态对照及原 ready 未变已核对；未运行正式 config:check、Vite+、中文/文档及全仓质量链。GitHub 直连 DNS 未解析，协作环境无固定 pnpm/Vite+，编码前重新获取错误复盘全文并核对 E-221/E-222/E-239/E-263/E-265/E-270 等相关条目，未逐段人工重新通读。
 
 保持 PR #308 Draft，未执行真实 Docker、Scanner、Prisma、数据库、授权、设备或生产操作，不修改依赖、锁、Dockerfile 或 main。继续双容器运行态隔离、同连接 SCRAM、数据库基准及后置回收；实际创建与启动仍依赖独立镜像风险/许可审批及操作授权。
+
+### 11.8.47 双容器数据库启动及独立交接态候选
+
+现有工具镜像及停止态容器均固定 /bin/false、空 CMD，不能把 docker start 当作替换启动命令的接口，也不能对从未启动或已退出的工具直接 docker exec；核对 [Docker start](https://docs.docker.com/reference/cli/docker/container/start/) 与 [Docker exec](https://docs.docker.com/reference/cli/docker/container/exec/) 的公开契约。保留原镜像、固定创建参数、独占网络/数据卷、回环 HBA、非 root 工具及全部资源限制，不引入常驻 Shell、任意 keeper、通用 exec 或开放端口。本批只推进数据库引导交接而工具仍从未启动的独立过渡态，不声称两个进程均已运行。工具实际一次性入口、运行态命名空间与同连接认证仍需继续实现并验收。
+
+新增 reviewGatewayTrustDualDatabaseTransition 比较分别通过完整宿主核验的双停止态与数据库交接态快照；仅允许数据库 created→running、合法首次 StartedAt、唯一数据库网络成员/端点及固定凭据 tmpfs 的 inspect 展示差异；其余数据库、网络、卷、工具完整快照、项目和创建名册、审核报告均必须不变。数据库实际运行态仍须唯一固定网络端点，工具仍严格满足原从未启动、完整镜像/标签、无独立网络端点/端口、私有资源及无持久挂载审核。该比较不是可独立签发宿主或运行准入的公开证据；只在两侧实际宿主核验后使用，不把配置匹配当成内核网络命名空间、认证或数据库就绪证明。
+
+新增独立 startGatewayTrustDbDualDatabase、verifyGatewayTrustDbDualDatabaseRunning。启动入口仅接受同一 run 和本次真实命令创建来源记录，先永久消费；外部 ID 只读登记、复制或替换端口拒绝，不能回退单库入口。双次停止态与指纹复核后，私有镜像风险及数据库初始化操作审批目前固定拒绝，无法以外部参数覆盖。未来批准后只允许复用既有引导及独立凭据租约，经原停止态双次复验执行固定数据库 ID 的 start --attach --interactive，工具不启动；数据库交接后完整双容器快照、过渡比较、再次快照及附着/租约复验通过才签发独立冻结记录。bootstrapHandoff 与 toolStopped 只表示有限交接及停止态证据；runtimeIsolationVerified、databaseAuthenticated、databaseAdmissionPassed、databaseWriteAdmitted、startupAdmitted、productionAdmitted 保持 false，不声称数据库未写入（既有引导包含 initdb/createdb）。运行记录绑定原 Runner 与租约，复验期间暂停登记、失败永久失效，关闭本地附着先废止记录且不可重入恢复；失败仅尝试本地附着回收，远端状态需独立确认，不自动重试、停止、删除或接管。旧单库公开入口仍严格独占，不接受新记录。当前正向宿主启动分支不可到达，不新增 CLI，也不执行真实数据库操作。
+
+新增原生过渡比较八项、宿主资源两项，共十项；资源文件预计 34 项（原 32+2），原 boundary 预计 325 项不变。新增专项加入既有 test:gateway:trust:host，package.json 与共享配置精确断言同步，原 ready 和 boundary 字符串不变。Linux Node 22.16.0 实际两份新增完整 MJS node --check、TypeScript 5.8.3 strict checkJs/noEmit/NodeNext（本地 Node 类型）退出 0，最终原生 Node 专项 8/8（72.031589ms，零失败、取消、跳过、todo）。两份实测字节最终 Git Blob b2206d0f02408637eb8edecbaf867755f9909c9a、5a31776219179e14e55b2cda9f812ce9130b444e 与远端候选一致。使用独立合成前后快照，覆盖合法状态过渡、固定 tmpfs、额外网络、工具启动/配置、数据库生命周期、卷、引导、名册及挂载漂移拒绝。首轮局部 checkJs 发现测试空数组推断为 never[]，增加中文 JSDoc string[]；源码传输发现末尾 LF 差异，补 LF 后重新实际执行上述检查与测试并核对 Blob，详见 E-271/E-272。
+
+宿主 Blob f6de16bb89f55e503f12591a9c0a521d201009cb、资源测试 Blob 99b34f56fa08a576ce1248f39a256e257f596b40；实际用远端候选模块体装配宿主、原生工具、引导、创建及新增过渡比较，V8 适配原十项同步资源及十四项双容器用例 24/24（31825 个断言，含新增一个异步拒绝测试及一个核验伪造拒绝测试），有限 Node API、断言、克隆及 SHA-256 替身（两个已知向量先验通过），启动端口禁用。未运行原十项异步宿主用例、完整原生 Node ESM 或实际正向宿主交接；新正向比较仅合成独立快照。代码与共享配置静态接线已核对，未执行正式 config:check、messages:check、Vite+、Markdown 或完整质量链。Git 直连再次实际 DNS 失败，缺固定 pnpm/Vite+；重新获取错误复盘全文并核对相关生命周期/归档条目，未逐段人工重读全文。
+
+保持 PR #308 Draft、Assignee adui-dev，不合并，不运行实际 Docker、Scanner、Prisma、数据库初始化、DDL/DML、授权、设备或生产操作，不改依赖、锁文件、Dockerfile 或 main。独立供应链风险/许可及真实操作授权保持拒绝；下一步继续固定工具一次性执行入口、双运行态隔离及同连接 SCRAM，不变更既定路线，不提前标记双容器实机验收或准入。

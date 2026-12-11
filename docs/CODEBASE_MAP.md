@@ -2930,3 +2930,9 @@ Windows 增量验收：`pnpm run build:core && pnpm run test:gateway:fins && nod
 - [停止态创建内部编排](../scripts/gateway-trust-db-native-create.mjs)：同步复验、独立审批、二次复验、单次创建、完整 ID 和冻结后置记录，阶段脱敏且不自行访问 Docker 或签发审批。
 - [宿主登记](../scripts/gateway-trust-db-host.mjs)：原候选一次性消费，绑定固定参数及私有审批；现阶段审批始终拒绝，原外部 ID 只读记录与未来命令创建记录分开，原数据库契约不变。
 - [原生创建专项](../scripts/gateway-trust-db-native-create.cases.mjs)：十项实际 Node 替身回归 10/10，接入 host 专项；[宿主资源专项](../scripts/gateway-trust-db-resources.cases.mjs) 新增一项，预计 32 项，同步 V8 适配 22/22，正式宿主和真实 Docker 待验收。
+
+## 2026-12-11 · A9-07c3b2 双容器数据库启动及独立交接态候选
+
+- [过渡比较](../scripts/gateway-trust-db-dual-runtime.mjs)：已经分别审核的双停止态与数据库交接态，只允许固定数据库生命周期、独占端点及凭据 tmpfs 展示差异；工具从未启动，其他证据不变。
+- [宿主登记](../scripts/gateway-trust-db-host.mjs)：真实创建来源与同进程停止态消费、独立审批固定拒绝、未来数据库附着及工具停止态双快照、独立交接记录、复验及本地关闭废止；原单库独占不变。
+- [过渡专项](../scripts/gateway-trust-db-dual-runtime.cases.mjs)：八项原生 Node 8/8，接入 host 专项；[资源专项](../scripts/gateway-trust-db-resources.cases.mjs) 增两项，预计 34 项，V8 适配 24/24。真实工具执行、完整宿主及实机待验收。

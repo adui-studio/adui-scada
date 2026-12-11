@@ -5,6 +5,7 @@ import { isDeepStrictEqual } from "node:util";
 import { buildGatewayTrustContainerArgs, gatewayTrustBootstrap, gatewayTrustBootstrapCommand } from "./gateway-trust-db-bootstrap.mjs";
 import { startGatewayTrustBootstrap } from "./gateway-trust-db-start.mjs";
 import { executeGatewayTrustNativeStoppedCreation } from "./gateway-trust-db-native-create.mjs";
+import { reviewGatewayTrustDualDatabaseTransition } from "./gateway-trust-db-dual-runtime.mjs";
 import { buildGatewayTrustNativeToolStoppedArgs, reviewGatewayTrustNativeToolStopped, verifyGatewayTrustNativeToolLocalImage } from "./gateway-trust-db-native-tool.mjs";
 
 const indexDigest = "sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e";
@@ -339,9 +340,8 @@ const stoppedContainerFormat = containerFormat.slice(0, -1) + [
 /** @type {WeakMap<Readonly<StoppedRecord>, DockerRun>} 停止态记录只绑定创建端口。 */
 const stoppedRecords = new WeakMap();
 
-/** @param {DockerRun} run 同一运行端口。 @param {Reservation & {containerId: string}} record 本次新建资源身份。 @param {boolean} running 是否核验已交接的运行态。 @param {string} [toolId] 仅独立双容器停止态核验使用。 */
+/** @param {DockerRun} run 同一运行端口。 @param {Reservation & {containerId: string}} record 本次新建资源身份。 @param {boolean} running 是否核验已交接的运行态。 @param {string} [toolId] 仅独立双容器核验使用，工具必须另行证明仍为停止态。 */
 function registeredSnapshot(run, record, running = false, toolId) {
-  requireMatch(!running || toolId === undefined, "可信采集双容器运行态入口尚未开放");
   const resources = reserveSnapshot(run, record, true, record.containerId, toolId);
   const container = inspect(run, "container", record.containerId, stoppedContainerFormat, running ? "本次运行态容器" : "本次停止态容器");
   const secretDirectory = gatewayTrustBootstrap.secretDirectory;
@@ -569,9 +569,14 @@ export function discardGatewayTrustDbDualStoppedPlan(run, plan) {
 
 /** @param {DualStoppedContext} context 原上下文。 @param {string} toolId 完整候选工具容器 ID。 */
 function dualStoppedSnapshot(context, toolId) {
+  return dualHostSnapshot(context, toolId, false);
+}
+
+/** @param {DualStoppedContext} context 原上下文。 @param {string} toolId 完整工具标识。 @param {boolean} databaseRunning 数据库是否已完成引导交接，工具仍必须从未启动。 */
+function dualHostSnapshot(context, toolId, databaseRunning) {
   const { run, database, image } = context;
   verifyNativeImageOnHost(context);
-  const db = requireStoppedSnapshot(run, database, toolId);
+  const db = databaseRunning ? registeredSnapshot(run, database, true, toolId) : requireStoppedSnapshot(run, database, toolId);
   const roster = {
     projectContainerIds: list(run, "container", projectLabel).sort(compareCodeUnits),
     creationContainerIds: list(run, "container", "label=" + creationLabel + "=" + database.creationId).sort(compareCodeUnits),
@@ -659,6 +664,109 @@ export function discardGatewayTrustDbDualStopped(run, record) {
 /** @typedef {ReturnType<typeof import("./docker-opcua-lab.mjs").createLocalDockerRunner>} Runner 同一本机 Docker 端口。 */
 /** @typedef {import("./gateway-trust-db-start.mjs").SecretLease} SecretLease 独立凭据租约。 */
 /** @typedef {Awaited<ReturnType<typeof startGatewayTrustBootstrap>>} Attachment 本机附着生命周期。 */
+/** @typedef {{databaseId: string, toolId: string, imageId: string, runtimeHostFingerprint: string, bootstrapHandoff: true, toolStopped: true, toolStarted: false, toolCreationVerified: true, runtimeIsolationVerified: false, databaseAuthenticated: false, databaseAdmissionPassed: false, databaseWriteAdmitted: false, startupAdmitted: false, productionAdmitted: false, closeLocalAttachment: () => Promise<void>}} DualDatabaseRunningRecord 有限数据库交接记录，工具保持停止态。 */
+/** @type {WeakMap<Readonly<DualDatabaseRunningRecord>, {context: DualStoppedContext, runner: Runner, lease: SecretLease, attachment: Attachment, closing: boolean}>} 独立双容器交接登记。 */
+const dualDatabaseRunningRecords = new WeakMap();
+
+/**
+ * 当前未取得镜像风险及数据库初始化的独立批准，不接受调用方覆盖。
+ * @returns {void} 当前始终拒绝；工具启动仍须另行固定执行契约。
+ */
+function requireDualDatabaseStartupApproval() {
+  throw new GatewayTrustHostError("可信采集双容器数据库初始化操作尚未获批准");
+}
+
+/**
+ * 未来只启动本次已验证创建来源的数据库容器，工具仍为固定非执行停止态。
+ * 使用原引导和凭据租约，不签发工具启动、认证或数据库准入；当前审批不可通过。
+ * @param {Runner} runner 同一本机端口。
+ * @param {Readonly<DualStoppedRecord>} record 本次真实创建来源及停止态核验记录。
+ * @param {SecretLease} lease 独立凭据租约，所有权归调用方。
+ * @returns {Promise<Readonly<DualDatabaseRunningRecord>>} 有限数据库交接记录。
+ */
+export async function startGatewayTrustDbDualDatabase(runner, record, lease) {
+  const run = runner.run;
+  const context = dualStoppedRecords.get(record);
+  requireMatch(context && context.run === run, "可信采集缺少本次双容器停止态记录");
+  dualStoppedRecords.delete(record);
+  let stage = "工具创建来源核验";
+  /** @type {Attachment | undefined} 本次数据库附着。 */
+  let attachment;
+  try {
+    requireMatch(record.toolCreationVerified === true && record.status === "GATEWAY_TRUST_DUAL_STOPPED_CREATION_VERIFIED",
+      "可信采集只读登记不得启动数据库");
+    stage = "启动前停止态复核";
+    const before = dualStoppedSnapshot(context, record.toolId);
+    requireMatch(reservationFingerprint(before) === record.hostFingerprint &&
+      isDeepStrictEqual(dualStoppedSnapshot(context, record.toolId), before), "可信采集双容器停止态证据漂移");
+    stage = "镜像风险及数据库初始化操作审批";
+    requireDualDatabaseStartupApproval();
+    stage = "固定数据库引导交接";
+    attachment = await startGatewayTrustBootstrap(() => {
+      requireMatch(runner.run === run && isDeepStrictEqual(dualStoppedSnapshot(context, record.toolId), before) &&
+        isDeepStrictEqual(dualStoppedSnapshot(context, record.toolId), before), "可信采集启动前证据漂移");
+      return runner.startPiped(["container", "start", "--attach", "--interactive", record.databaseId]);
+    }, lease);
+    stage = "双容器数据库交接态核验";
+    const after = dualHostSnapshot(context, record.toolId, true);
+    reviewGatewayTrustDualDatabaseTransition(before, after);
+    requireMatch(isDeepStrictEqual(dualHostSnapshot(context, record.toolId, true), after) && runner.run === run,
+      "可信采集双容器数据库交接态漂移");
+    attachment.assertCurrent();
+    lease.assertCurrent();
+    const registration = { context, runner, lease, attachment, closing: false };
+    /** @type {Readonly<DualDatabaseRunningRecord>} 本次数据库交接记录。 */
+    const running = Object.freeze({
+      databaseId: record.databaseId, toolId: record.toolId, imageId: record.imageId,
+      runtimeHostFingerprint: reservationFingerprint(after), bootstrapHandoff: true,
+      toolStopped: true, toolStarted: false, toolCreationVerified: true,
+      runtimeIsolationVerified: false, databaseAuthenticated: false, databaseAdmissionPassed: false,
+      databaseWriteAdmitted: false, startupAdmitted: false, productionAdmitted: false,
+      closeLocalAttachment() {
+        registration.closing = true;
+        dualDatabaseRunningRecords.delete(running);
+        return registration.attachment.closeLocalAttachment();
+      },
+    });
+    dualDatabaseRunningRecords.set(running, registration);
+    return running;
+  } catch {
+    if (attachment) {
+      try { await attachment.closeLocalAttachment(); } catch {
+        throw new GatewayTrustHostError("可信采集双容器数据库启动失败且本地附着回收未确认；禁止重试或自动删除");
+      }
+    }
+    throw new GatewayTrustHostError("可信采集双容器数据库启动失败：" + stage + "；附着及远端状态需独立确认；禁止重试或自动删除");
+  }
+}
+
+/**
+ * 只复核原交接记录及当前附着，工具不得启动；任何漂移永久废止登记。
+ * @param {Runner} runner 同一本机端口。
+ * @param {Readonly<DualDatabaseRunningRecord>} record 本次数据库交接记录。
+ */
+export function verifyGatewayTrustDbDualDatabaseRunning(runner, record) {
+  const registration = dualDatabaseRunningRecords.get(record);
+  requireMatch(registration && registration.runner === runner && registration.context.run === runner.run,
+    "可信采集缺少本次双容器数据库交接记录");
+  dualDatabaseRunningRecords.delete(record);
+  try {
+    registration.attachment.assertCurrent();
+    registration.lease.assertCurrent();
+    const before = dualHostSnapshot(registration.context, record.toolId, true);
+    requireMatch(reservationFingerprint(before) === record.runtimeHostFingerprint &&
+      isDeepStrictEqual(dualHostSnapshot(registration.context, record.toolId, true), before),
+      "可信采集双容器数据库交接证据漂移");
+    registration.lease.assertCurrent();
+    registration.attachment.assertCurrent();
+    requireMatch(!registration.closing && registration.context.run === runner.run, "可信采集双容器数据库交接记录已关闭");
+  } catch {
+    throw new GatewayTrustHostError("可信采集双容器数据库交接记录已失效；禁止启动工具或自动删除");
+  }
+  dualDatabaseRunningRecords.set(record, registration);
+  return record;
+}
+
 /** @typedef {StoppedRecord & {runningFingerprint: string, closeLocalAttachment: () => Promise<void>}} RunningRecord 仅交接与宿主证据，不含数据库认证证明。 */
 /** @type {WeakMap<Readonly<RunningRecord>, {runner: Runner, lease: SecretLease, attachment: Attachment}>} 运行记录绑定原端口及租约。 */
 const runningRecords = new WeakMap();

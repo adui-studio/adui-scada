@@ -6,7 +6,7 @@ import { listGatewayTrustInitialStatements } from "./gateway-trust-db-initial.mj
 import { registerGatewayTrustDbInitial, verifyRegisteredGatewayTrustDbInitial, refreshGatewayTrustDbInitial } from "./gateway-trust-db-initial-session.mjs";
 import { buildGatewayTrustPsqlArgs } from "./gateway-trust-db-psql.mjs";
 import { emptyKeys } from "./prisma8-fresh-empty-preflight.mjs";
-import { gatewayTrustDbTarget as target, reserveGatewayTrustDbResources, verifyGatewayTrustDbReservation, createStoppedGatewayTrustDbContainer, verifyStoppedGatewayTrustDbContainer, startGatewayTrustDbContainer, verifyRunningGatewayTrustDbContainer, prepareGatewayTrustDbDualStoppedPlan, verifyGatewayTrustDbDualStoppedPlan, registerGatewayTrustDbDualStopped, verifyGatewayTrustDbDualStopped, requestGatewayTrustDbDualStoppedCreation, discardGatewayTrustDbDualStoppedPlan, discardGatewayTrustDbDualStopped } from "./gateway-trust-db-host.mjs";
+import { gatewayTrustDbTarget as target, reserveGatewayTrustDbResources, verifyGatewayTrustDbReservation, createStoppedGatewayTrustDbContainer, verifyStoppedGatewayTrustDbContainer, startGatewayTrustDbContainer, verifyRunningGatewayTrustDbContainer, prepareGatewayTrustDbDualStoppedPlan, verifyGatewayTrustDbDualStoppedPlan, registerGatewayTrustDbDualStopped, verifyGatewayTrustDbDualStopped, requestGatewayTrustDbDualStoppedCreation, discardGatewayTrustDbDualStoppedPlan, discardGatewayTrustDbDualStopped, startGatewayTrustDbDualDatabase, verifyGatewayTrustDbDualDatabaseRunning } from "./gateway-trust-db-host.mjs";
 import { gatewayTrustBootstrap, gatewayTrustBootstrapCommand } from "./gateway-trust-db-bootstrap.mjs";
 import { reviewGatewayTrustNativeToolBuildOutput } from "./gateway-trust-db-native-tool.mjs";
 
@@ -798,4 +798,34 @@ void test("外部附加审批参数不能替换固定宿主审批或进入创建
   assert.equal(d.state.tool, null);
   assert.equal(d.mutationCount(), before);
   assert.throws(() => registerGatewayTrustDbDualStopped(d.run, plan, nativeId), /缺少本次双容器候选/u);
+});
+
+void test("只读双容器登记不能启动数据库、读取凭据或恢复旧记录", async () => {
+  const d = dualFixture();
+  const plan = d.prepare();
+  d.materialize();
+  const record = registerGatewayTrustDbDualStopped(d.run, plan, nativeId);
+  const calls = d.calls.length;
+  const runner = { run: d.run, startPiped: () => { throw new Error("不应启动容器"); } };
+  const lease = { assertCurrent: () => { throw new Error("不应读取租约"); }, withPassword: async () => { throw new Error("不应读取口令"); } };
+  await assert.rejects(() => Reflect.apply(startGatewayTrustDbDualDatabase, undefined, [runner, { ...record, toolCreationVerified: true }, lease]), /缺少本次双容器停止态记录/u);
+  await assert.rejects(() => Reflect.apply(startGatewayTrustDbDualDatabase, undefined, [{ ...runner, run: d.run.bind(undefined) }, record, lease]), /缺少本次双容器停止态记录/u);
+  await assert.rejects(() => Reflect.apply(startGatewayTrustDbDualDatabase, undefined, [runner, record, lease]), /工具创建来源核验/u);
+  await assert.rejects(() => Reflect.apply(startGatewayTrustDbDualDatabase, undefined, [runner, record, lease]), /缺少本次双容器停止态记录/u);
+  assert.throws(() => verifyGatewayTrustDbDualStopped(d.run, record), /缺少本次双容器停止态记录/u);
+  assert.throws(() => verifyStoppedGatewayTrustDbContainer(d.run, d.db), /缺少本次停止态容器记录/u);
+  assert.equal(d.calls.length, calls);
+});
+
+void test("数据库交接态核验不接受外部构造或停止态记录", () => {
+  const d = dualFixture();
+  const plan = d.prepare();
+  d.materialize();
+  const record = registerGatewayTrustDbDualStopped(d.run, plan, nativeId);
+  const calls = d.calls.length;
+  const runner = { run: d.run, startPiped: () => { throw new Error("不应启动容器"); } };
+  assert.throws(() => Reflect.apply(verifyGatewayTrustDbDualDatabaseRunning, undefined, [runner, record]), /缺少本次双容器数据库交接记录/u);
+  assert.throws(() => Reflect.apply(verifyGatewayTrustDbDualDatabaseRunning, undefined, [runner, { ...record, bootstrapHandoff: true }]), /缺少本次双容器数据库交接记录/u);
+  assert.equal(d.calls.length, calls);
+  assert.equal(verifyGatewayTrustDbDualStopped(d.run, record), record);
 });
