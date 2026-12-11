@@ -85,8 +85,10 @@ function relativeEntry(value) {
  * @param {unknown} expectedInput 独立复验得到的构建输入报告对象
  * @param {ReturnType<typeof import("./gateway-trust-db-native-lock-graph.mjs").deriveNativeToolLockGraph>} [expectedGraph] 独立固定锁预期图
  * @param {Parameters<typeof createNativeToolInstallationRoster>[0]} [expectedInstallationGraph] 独立五导入器候选图
+ * @param {Parameters<typeof createNativeToolInstallationRoster>[1]} [loadOriginals] 内部独立包原件审核端口
  */
-export function createNativeToolPayloadModel(baseLayerCount, expectedInput, expectedGraph, expectedInstallationGraph) {
+export function createNativeToolPayloadModel(baseLayerCount, expectedInput, expectedGraph, expectedInstallationGraph, loadOriginals) {
+  if (loadOriginals !== undefined && (typeof loadOriginals !== "function" || expectedInstallationGraph === undefined)) fail("包文件比较缺少独立安装名册");
   if (expectedInstallationGraph !== undefined && expectedGraph === undefined) fail("安装名册审核缺少独立三工具图");
   if (!Number.isSafeInteger(baseLayerCount) || baseLayerCount < 1 || baseLayerCount >= 128 || !record(expectedInput) || expectedInput.sourceCommit !== sourceCommit || !Array.isArray(expectedInput.files)) fail("独立基础层或构建输入证据");
   const rows = expectedInput.files.filter((row) => record(row) && row.path === "apps/server/package.json");
@@ -95,7 +97,7 @@ export function createNativeToolPayloadModel(baseLayerCount, expectedInput, expe
   const pinnedSha256 = pinned.sha256;
   const model = createNativeToolFilesystemModel();
   const dependencies = expectedGraph === undefined ? undefined : createNativeToolDependencyAudit(expectedGraph);
-  const roster = expectedInstallationGraph === undefined ? undefined : createNativeToolInstallationRoster(expectedInstallationGraph);
+  const roster = expectedInstallationGraph === undefined ? undefined : createNativeToolInstallationRoster(expectedInstallationGraph, loadOriginals);
   /** @type {Map<string, Buffer>} 有界原始载荷清单和证据字节 */
   const retained = new Map();
   let retainedBytes = 0;

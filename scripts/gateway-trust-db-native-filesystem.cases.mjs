@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fixedDirectory, readBounded } from "./gateway-trust-db-native-build-run.mjs";
 import { fileURLToPath } from "node:url";
 import { gzipSync, zstdCompressSync } from "node:zlib";
 import test from "node:test";
@@ -722,5 +725,199 @@ void test("安装名册真实 CLI 拒绝缺失或替代确认及空原报告", (
     assert.equal(result.signal, null);
     assert.equal(result.stdout, "");
     assert.equal(result.stderr, "可信采集原生工具安装名册复验失败：" + (args.length === 1 && args[0] === flag ? "原构建报告标准输入" : "需要唯一固定确认参数") + "\n");
+  }
+});
+
+/** @param {string} [missingName] 合成缺失原件 @param {string} [patchedName] 合成补丁上下文 */
+function packageComparisonFixture(missingName, patchedName) {
+  const fixture = installationFixture();
+  const archives = fixture.installationProof.installationGraph.nodes.map((node) => {
+    const { name, version } = node;
+    const raw = gzipSync(layer(entry("package/package.json", json({ name, version, ...(name === "prisma" ? { bin: { prisma: "./build/index.js" } } : {}) })),
+      ...(name === "prisma" ? [file("package/build/index.js", nativeCli)] : [])));
+    node.integrity = "sha512-" + createHash("sha512").update(raw).digest("base64");
+    if (name === patchedName) {
+      const previous = node.snapshot;
+      node.patchHash = "a".repeat(64);
+      node.snapshot += "(patch_hash=" + node.patchHash + ")";
+      for (const reference of fixture.installationProof.installationGraph.rootReferences) if (reference.snapshot === previous) reference.snapshot = node.snapshot;
+      for (const reference of fixture.toolProof.graph.roots) if (reference.snapshot === previous) reference.snapshot = node.snapshot;
+    }
+    return { name, raw, filename: "sha512-" + createHash("sha512").update(raw).digest("hex") + ".tgz" };
+  });
+  fixture.toolProof.graphSha256 = createHash("sha256").update(JSON.stringify(fixture.toolProof.graph)).digest("hex");
+  fixture.installationProof.installationGraphSha256 = createHash("sha256").update(JSON.stringify(fixture.installationProof.installationGraph)).digest("hex");
+  const directory = mkdtempSync(join(realpathSync(tmpdir()), "adui-native-originals-"));
+  const originals = join(directory, ".artifacts", "gateway-trust-native-tool", "package-originals");
+  mkdirSync(originals, { recursive: true });
+  for (const archive of archives) if (archive.name !== missingName) writeFileSync(join(originals, archive.filename), archive.raw);
+  /** @type {string[]} 实际已读取的原件文件 */
+  const reads = [];
+  /** @type {NonNullable<Parameters<typeof runGatewayTrustNativeToolInstallationRoster>[3]>} 原件读取测试端口 */
+  const originalPorts = { fixedDirectory, readBounded: (path, limit) => { reads.push(path); return readBounded(path, limit); } };
+  const cleanup = () => rmSync(directory, { recursive: true, force: true });
+  /** @param {string} name 固定夹具包名 */
+  const archivePath = (name) => {
+    const archive = archives.find((row) => row.name === name);
+    assert.ok(archive);
+    return join(originals, archive.filename);
+  };
+  return { fixture, directory, originals, originalPorts, reads, cleanup, archivePath };
+}
+
+void test("同次 OCI 包文件编排读取独立原件、保留原双图摘要、回执后置复验及归档回收", async () => {
+  const f = packageComparisonFixture();
+  try {
+    const candidate = f.fixture.candidate();
+    const old = reviewGatewayTrustNativeToolPayloadArchive(candidate.archive(), candidate.metadata, candidate.inspect, payloadBaseIds, f.fixture.input, f.fixture.toolProof.graph, f.fixture.installationProof.installationGraph);
+    assert.equal(old.installationRosterEvidence?.packageFileEvidence, undefined);
+    const r = installationRunnerFixture(f.fixture, candidate);
+    const report = await runGatewayTrustNativeToolInstallationRoster(f.directory, r.original, r.ports, f.originalPorts);
+    assert.equal(report.status, "GATEWAY_TRUST_NATIVE_TOOL_PACKAGE_FILES_REVIEWED");
+    assert.equal(report.actualToolGraphSha256, old.actualToolGraphSha256);
+    assert.equal(report.installationRosterSha256, old.installationRosterSha256);
+    const evidence = report.installationRosterEvidence?.packageFileEvidence;
+    assert.ok(evidence);
+    assert.equal(evidence.matchedUnpatchedSlotCount, 3);
+    assert.equal(evidence.matchedFileCount, 4);
+    assert.equal(evidence.unboundSlotCount, 1);
+    assert.equal(evidence.missingOriginalSlotCount, 0);
+    assert.equal(report.packageOriginalEvidenceRechecked, true);
+    assert.deepEqual([...f.reads].sort((a, b) => a < b ? -1 : a > b ? 1 : 0), ["prisma", "@prisma/orm-postgres", "pg"].map(f.archivePath).sort((a, b) => a < b ? -1 : a > b ? 1 : 0));
+    assert.deepEqual(r.reads, { input: 4, tool: 2, installation: 4 });
+    assert.deepEqual(r.counts(), { reads: 2, receipts: 2 });
+    assert.equal(r.calls.filter((args) => args[1] === "save").length, 1);
+    assert.equal(r.paths.length, 1);
+    assert.equal(existsSync(r.paths[0]), false);
+    assert.equal(Object.getOwnPropertyDescriptor(report, "retainedEvidenceRechecked")?.value, true);
+    assert.equal(Object.getOwnPropertyDescriptor(report, "archiveReclaimed")?.value, true);
+    for (const key of ["packageFilesVerified", "patchAppliedVerified", "sourceAuthenticated", "actualInstallationRosterVerified", "dependencyClosureVerified", "imageContentVerified", "imageSecurityVerified", "startupAdmitted", "databaseAdmissionPassed", "databaseWriteAdmitted", "productionAdmitted"]) assert.equal(Object.getOwnPropertyDescriptor(report, key)?.value, false);
+  } finally {
+    f.cleanup();
+  }
+});
+
+void test("同次包文件编排独立保留缺失原件、补丁及未绑定槽位", async () => {
+  const f = packageComparisonFixture("pg", "@prisma/orm-postgres");
+  try {
+    const r = installationRunnerFixture(f.fixture, f.fixture.candidate());
+    const report = await runGatewayTrustNativeToolInstallationRoster(f.directory, r.original, r.ports, f.originalPorts);
+    const evidence = report.installationRosterEvidence?.packageFileEvidence;
+    assert.ok(evidence);
+    assert.equal(evidence.selectedSnapshotCount, 3);
+    assert.equal(evidence.matchedUnpatchedSlotCount, 1);
+    assert.equal(evidence.missingOriginalSlotCount, 1);
+    assert.equal(evidence.patchedSlotCount, 1);
+    assert.equal(evidence.unboundSlotCount, 1);
+    assert.equal(f.reads.length, 2);
+    assert.equal(report.packageFilesVerified, false);
+    assert.equal(report.patchAppliedVerified, false);
+  } finally {
+    f.cleanup();
+  }
+});
+
+void test("包文件比较端口不能脱离独立安装名册或三工具图", async () => {
+  const f = packageComparisonFixture();
+  try {
+    const candidate = f.fixture.candidate();
+    /** @type {NonNullable<Parameters<typeof reviewGatewayTrustNativeToolPayloadArchive>[7]>} 不应调用的端口 */
+    const load = () => { throw new Error("不应读取原件"); };
+    assert.throws(() => reviewGatewayTrustNativeToolPayloadArchive(candidate.archive(), candidate.metadata, candidate.inspect, payloadBaseIds, f.fixture.input, f.fixture.toolProof.graph, undefined, load), /包文件比较缺少独立安装名册/u);
+    const r = installationRunnerFixture(f.fixture, candidate);
+    await assert.rejects(runGatewayTrustNativeToolPayload(f.directory, r.original, r.ports, f.fixture.toolProof.graph, undefined, load), /包文件比较缺少独立安装名册/u);
+    assert.deepEqual(r.calls, []);
+    assert.deepEqual(f.reads, []);
+  } finally {
+    f.cleanup();
+  }
+});
+
+void test("实际包文件额外条目和原件摘要篡改拒绝，均回收同次导出归档", async () => {
+  for (const mode of ["extra", "damaged"]) {
+    const f = packageComparisonFixture();
+    try {
+      const candidate = mode === "extra" ? payloadFixture((entries) => entries.set(payloadInputPath, { raw: json(f.fixture.input), options: {} }),
+        [layer(longEntry(packageRoot("pg", "8.23.1") + "/extra.js", Buffer.from("额外文件")))]) : f.fixture.candidate();
+      if (mode === "damaged") writeFileSync(f.archivePath("pg"), Buffer.from("非原始归档"));
+      const r = installationRunnerFixture(f.fixture, candidate);
+      await assert.rejects(runGatewayTrustNativeToolInstallationRoster(f.directory, r.original, r.ports, f.originalPorts), /同次原始 OCI 三工具图、安装名册及包文件比较/u);
+      assert.equal(r.paths.length, 1);
+      assert.equal(existsSync(r.paths[0]), false);
+      assert.equal(r.counts().receipts, 1);
+    } finally {
+      f.cleanup();
+    }
+  }
+});
+
+void test("独立原件读前锁或构建输入漂移拒绝，已导出归档仍回收", async () => {
+  for (const changed of ["installation", "input"]) {
+    const f = packageComparisonFixture();
+    try {
+      const r = installationRunnerFixture(f.fixture, f.fixture.candidate());
+      const ports = { ...r.ports,
+        readInstallationLock: () => {
+          const proof = r.ports.readInstallationLock(f.directory);
+          return changed === "installation" && r.reads.installation === 2 ? { ...proof, installationGraphSha256: "0".repeat(64) } : proof;
+        },
+        readInput: () => {
+          const input = r.ports.readInput(f.directory);
+          return changed === "input" && r.reads.input === 2 ? null : input;
+        },
+      };
+      await assert.rejects(runGatewayTrustNativeToolInstallationRoster(f.directory, r.original, ports, f.originalPorts), /同次原始 OCI 三工具图、安装名册及包文件比较/u);
+      assert.deepEqual(f.reads, []);
+      assert.equal(r.paths.length, 1);
+      assert.equal(existsSync(r.paths[0]), false);
+    } finally {
+      f.cleanup();
+    }
+  }
+});
+
+void test("独立原件读取完成后双锁、输入或回执漂移仍拒绝且归档回收", async () => {
+  for (const changed of ["tool", "installation", "input", "receipt"]) {
+    const f = packageComparisonFixture();
+    try {
+      const r = installationRunnerFixture(f.fixture, f.fixture.candidate());
+      const ports = { ...r.ports,
+        readLock: () => {
+          const proof = r.ports.readLock(f.directory);
+          return changed === "tool" && r.reads.tool === 2 ? { ...proof, graphSha256: "0".repeat(64) } : proof;
+        },
+        readInstallationLock: () => {
+          const proof = r.ports.readInstallationLock(f.directory);
+          return changed === "installation" && r.reads.installation === 4 ? { ...proof, installationGraphSha256: "0".repeat(64) } : proof;
+        },
+        readInput: () => {
+          const input = r.ports.readInput(f.directory);
+          return changed === "input" && r.reads.input === 4 ? null : input;
+        },
+        exportPorts: { ...r.ports.exportPorts, reviewReceipt: (root, raw) => {
+          const receipt = r.ports.exportPorts.reviewReceipt(root, raw);
+          return changed === "receipt" && r.counts().receipts === 2 ? { ...receipt, metadata: Buffer.from("漂移回执") } : receipt;
+        } },
+      };
+      await assert.rejects(runGatewayTrustNativeToolInstallationRoster(f.directory, r.original, ports, f.originalPorts), changed === "receipt" ? /同次原始 OCI 三工具图、安装名册及包文件比较/u : /独立固定锁或构建输入证据变化/u);
+      assert.equal(f.reads.length, 3);
+      assert.equal(r.paths.length, 1);
+      assert.equal(existsSync(r.paths[0]), false);
+    } finally {
+      f.cleanup();
+    }
+  }
+});
+
+void test("包文件审核真实 CLI 仅接受唯一确认，空回执仍拒绝", () => {
+  const script = fileURLToPath(new URL("./gateway-trust-db-native-package-files-run.mjs", import.meta.url));
+  const flag = "--confirm-review-gateway-trust-native-tool-package-files";
+  for (const args of [[], [flag, flag], ["--confirm-review-gateway-trust-native-tool-installation-roster"], [flag]]) {
+    const result = spawnSync(process.execPath, [script, ...args], { input: "", encoding: "utf8", timeout: 10000, windowsHide: true, shell: false });
+    assert.equal(result.error, undefined);
+    assert.equal(result.status, 1);
+    assert.equal(result.signal, null);
+    assert.equal(result.stdout, "");
+    assert.equal(result.stderr, "可信采集原生工具包文件复验失败：" + (args.length === 1 && args[0] === flag ? "原构建报告标准输入" : "需要唯一固定确认参数") + "\n");
   }
 });

@@ -2885,3 +2885,10 @@ Windows 增量验收：`pnpm run build:core && pnpm run test:gateway:fins && nod
 - [包文件比较](../scripts/gateway-trust-db-native-package-files.mjs)：同次已绑定快照、独立原件选择与清单摘要、普通包目录双向遍历、文件长度/字节/执行位与缺失/补丁分类；仅内部审核，完整准入仍拒绝。
 - [安装名册](../scripts/gateway-trust-db-native-installation-roster.mjs)：可选内部同步原件审核端口，同一个已封存模型比较；原入口不传端口时原报告结构及摘要不变。尚未接入实际 payload/OCI/宿主导出编排。
 - [真实 USTAR 比较回归](../scripts/gateway-trust-db-native-package-files.cases.mjs)：新增 15 项，接入原边界专项与共享配置，ready 不变。
+
+## 2026-12-11 · A9-07c3b2 同次 OCI 包文件审核编排候选
+
+- [包文件审核入口](../scripts/gateway-trust-db-native-package-files-run.mjs)：固定确认参数与原回执标准输入，复用固定原件目录及只读导出，不启动容器。
+- [安装名册编排](../scripts/gateway-trust-db-native-installation-roster-run.mjs)：可选原件读取端口，独立锁/输入前后复验、同次证据分类及摘要约束；原入口行为保持不变。
+- [载荷运行器](../scripts/gateway-trust-db-native-payload-run.mjs)、[OCI 归档审核](../scripts/gateway-trust-db-native-archive.mjs)、[载荷模型](../scripts/gateway-trust-db-native-payload.mjs)：向同次已封存名册传递原件端口，保留既有审核与回收边界。
+- [OCI 集成回归](../scripts/gateway-trust-db-native-filesystem.cases.mjs)：增加七项，既有边界专项入口与 ready 不变；实际隔离探针 18/18，正式 OCI 七项待集中验收，所有完整准入保持拒绝。
