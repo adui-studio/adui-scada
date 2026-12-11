@@ -2973,3 +2973,8 @@ Windows 增量验收：`pnpm run build:core && pnpm run test:gateway:fins && nod
 
 - [认证前受控传输](../scripts/gateway-trust-db-native-auth-transport.mjs)：固定合成 StartupMessage、端口及连接 Promise 单次消费、原门禁整批审核后逐帧交付、连接拒绝观察屏障、主动取消及独立关闭；不提供真实 Socket、SDK、凭据或 SQL。
 - [传输编排专项](../scripts/gateway-trust-db-native-auth-transport.cases.mjs)：15 项真实 Node 合成端口回归，接入 boundary；实际 SDK 与密码学、Socket/后端关闭及所有真实准入待验收。
+
+## 2026-12-11 · A9-07c3b2 固定 pg 真实 SDK 独立回归
+
+- scripts/gateway-trust-db-native-sdk-material.mjs：仅审核独立实验中由十四份固定原始归档展开的完整路径/内容清单、环境白名单、包身份、依赖解析关系及实际 SDK 公共构造器；不是生产依赖加载器或镜像准入模块。
+- scripts/gateway-trust-db-native-sdk.cases.mjs：16 项独立真实 SDK 回归，含两项材料/环境负向及十四项 TCP 合成认证场景；复用原 SCRAM/认证传输门禁，验证独立证明、逐帧交付、认证拒绝、迟到回调、关闭及重绑，不执行 SQL。需要原始归档独立复核并在临时目录装配；不纳入默认 ready/boundary。

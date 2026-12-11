@@ -2406,3 +2406,9 @@
 - **实际现象**：新候选首轮 TypeScript 5.8.3 strict checkJs 报告 Node 声明路径不正确，且 accept 函数第一次排除 ready 后，类型控制流未识别 review 对闭包 phase 的修改，后续比较 ready 触发 TS2367。未发生真实数据库故障。
 - **修复与防复发**：选择协作环境既有 Node 声明目录，将阶段到允许方向的判断集中为 expectedDirection()，不强制类型转换、不关闭 Lint；追加实际运行非法方向的拒绝（含运行时 undefined），并覆盖长度及启动参数上限。跨函数状态变化应重新取得当前状态投影，不依赖此前收窄。
 - **验证**：最终两份 MJS 语法、局部 strict checkJs 及 14 项原生 Node 测试均通过。合成帧不证明 SDK 认证；完整 Vite+、固定 SDK 及实际数据库仍待集中验证，详见 VALIDATION。
+
+### E-274 · 固定 SDK 回环测试 Socket data 的字符串联合类型（PR #308，局部修正）
+
+- **实际现象**：协作 Linux Node 22.16.0 初版真实 SDK 合成专项 15/15；TypeScript 5.8.3 strict checkJs 报 TS2322、TS2345、TS2322，分别涉及 Buffer.concat 的输入、forwardServer 参数及最终批次拼接，Socket data 的类型声明包含 string 与 Buffer。不能把运行时二进制场景成功视为类型检查通过。
+- **最小修复与防复发**：在合成对端及受控桥接两个 data 回调进入字节处理前实际 assert.ok(Buffer.isBuffer(...)) 验证并收窄，保持原拒绝路径、预算与协议断言，不用类型强制转换或放宽规则。增加继承 PGHOST 的子进程拒绝回归，继续使用固定原件并登记独立失败回收。
+- **验证边界**：最终两份 MJS node --check 与局部 strict checkJs 通过，真实 SDK 16/16（827.032996ms），全新目录重验原件及同字节复跑 16/16（919.298771ms），零失败、取消、跳过、todo。最终 Blob material 723eb5b7f253555b8d5a9f84d428a76606df5d67、cases 94276bcf516106cf80fd538a5f3160a2ce55fd92。不是正式 Vite+ 或 Windows 验收；不修改生产门禁、依赖、锁或实际数据库。详见 VALIDATION 与 ADR-0080 第 11.8.58 节。

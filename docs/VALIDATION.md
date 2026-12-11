@@ -7869,3 +7869,11 @@ Linux Node 22.16.0，清空子进程环境（仅 PATH）；原门禁 Git Blob cb
 覆盖正确口令粘包/确定性桥接逐字节分片、错误签名同 TCP 块后续就绪帧阻断、错误口令证明拒绝、明文/MD5/直接成功/混合机制/PLUS-only 拒绝、截断 EOF、沉默超时、非法尾随整批拒绝、未受控错误签名对照和超时后实际异步口令回调。错误签名受控路径 Promise 拒绝、connect 0、Client error 0，只投递 SASL final，不投递后续认证成功/就绪；未受控对照 Promise 拒绝、connect 1。五类降级负向只发送 StartupMessage，无后续口令/证明；迟到口令回调完成后无新增认证帧。14/14 实际双方 TCP Socket/注入 stream close、Client end、监听关闭与原端口重新绑定；未发送 SQL，成功 SDK Terminate 本地消费。无真实 PostgreSQL 或数据库后端，原报告所有真实准入 false，包括 socketClosed=false；实验回环关闭独立记录，不修改正式报告。
 
 未完成编码前错误复盘逐段通读，未改正式代码、测试、配置、依赖、锁，未将临时探针计入正式测试入口。boundary 预计 374 项不变；完整 boundary、Vite+、共享配置、中文、docs:check、Windows、Docker、真实 Provider/Toolchain RC25 及规划待验收。真实操作授权不变，不使用真实凭据、不启动数据库、不改 main、不合并 PR #308。详见 [ADR-0080 第 11.8.57 节](adr/0080-gateway-trust-postgresql-transaction.md)。
+
+## 2026-12-11 · A9-07c3b2 固定 pg 真实 SDK 独立回归固化
+
+新增两份仓库专项源码 gateway-trust-db-native-sdk-material.mjs（Blob 723eb5b7f253555b8d5a9f84d428a76606df5d67）及 gateway-trust-db-native-sdk.cases.mjs（Blob 94276bcf516106cf80fd538a5f3160a2ce55fd92），与最终本地实测字节一致。原认证传输和 SCRAM 门禁 Blob 73aa4d3d23b8fe691a3bcf1d5a0e6cacaa571d30、cb8750b4c8bfa19f60e978f8d14943f2f8820567 未变。固定十四包原始归档 SRI 已独立复核，展开树完整清单 168 项、469685 文件字节，SHA-256 7f876333be574dfd50cd73303ce2bf55e7132bd6319ee32c8adc07c624a1b299。核验十四包身份/解析关系、实际 pg/parser 公共加载路径、无 pg-native 及额外 CommonJS 加载；测试同长度篡改、额外文件和数据库环境继承拒绝。仅独占实验目录的固定材料，不等同生产安装图、文件权限或并发篡改防护。
+
+协作 Linux Node 22.16.0 首轮 15/15，TypeScript 5.8.3 strict checkJs 报 Socket data 的 string 联合类型不匹配（E-274）；以实际 Buffer 检查收窄并补强环境/回收后，最终两份 node --check 及局部 strict checkJs 通过，真实 SDK 16/16（827.032996ms）。重新从维护者原始十四包归档验证 SRI、全新目录展开及复制四份精确源码后独立复跑 16/16（919.298771ms），零失败、取消、跳过、todo，复跑日志 SHA-256 6c8b3fd6976b9b326367b72549bac2909c0ff617d2ff67d5c53b831591939638。十四项真实合成认证场景、两项材料/环境负向；正常及分片、错误口令、签名后同批成功/就绪阻断、五类降级、截断、沉默、非法尾随、未受控假就绪、真实迟到口令回调均验证。最终认证批次确定性收齐后交付，不冒称物理 TCP 分段。全部认证场景确认两端 Socket、注入 stream、Client end、监听关闭及端口重新绑定；失败回收钩子在监听前登记。未发送 SQL，Terminate 本地消费。
+
+本轮完整逐段读取编码错误复盘 2409 行，新增 E-274。固定 pg 专项需外部审核材料，保持独立于 ready/boundary，package.json、共享配置、锁均未变；boundary 预计 374 项，新增独立专项 16 项不计入其中。未运行全仓 Vite+、正式中文/文档检查、Windows 或 Docker。RC25 发布原件及实际公开控制接口尚未装配，不使用 pg 合成测试代替 Prisma 原生规划、真实数据库、ACL、事务或生产准入。保留全部真实拒绝状态，PR #308 Draft、Assignee adui-dev，不合并。详见 ADR-0080 第 11.8.58 节。

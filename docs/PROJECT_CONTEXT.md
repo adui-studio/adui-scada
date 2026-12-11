@@ -5166,3 +5166,7 @@ clientScramRequired、nativeConnectionVerified、planningConnectionVerified、da
 维护者提供的 14 包原件逐一与固定锁 SHA-512 SRI 匹配，实际独立展开 138 项归档成员、14 个依赖关系解析到预期版本，ESM/CJS 公共 Client 一致、pg-native 不存在，解除 pg 合成实验材料阻塞。Linux Node 22.16.0 清空子进程环境，原两份门禁 Blob 精确恢复，实际固定 pg@8.23.1 及 pg-protocol@1.16.1 与独立 127.0.0.1 合成 TCP 对端完成密码证明、签名、真实连接与关闭验证。最终 14/14，另全新目录复跑 14/14。正确口令正常完成、错误口令和签名拒绝，错误签名同 TCP 块后续就绪帧受控阻断且 connect 事件 0，未受控对照 connect 事件 1；五种降级负向无口令/证明发送、截断/沉默/非法尾随/迟到异步口令拒绝，全部双方 Socket、注入 stream、Client end、监听关闭和端口可重新绑定。无真实数据库、真实凭据或 SQL。
 
 已另行交付实际探针、原门禁副本、归档验证及日志的复现材料包。独立合成装配不证明正式工具镜像、Provider/Toolchain RC25 原件及公开控制接口、生产背压和实际后端回收；仍需将实验接线固化至仓库，再进入同连接规划。未完成编码前错误复盘逐段通读，本轮仅文档，正式 boundary 预计 374 项不变，未运行全量质量链。所有正式真实准入 false，不修改依赖、锁、镜像入口或 main，不执行 Docker、数据库、Prisma、DDL/DML 或授权。PR #308 继续 Draft、Assignee adui-dev，不合并。详见 [ADR-0080 第 11.8.57 节](adr/0080-gateway-trust-postgresql-transaction.md)。
+
+## 2026-12-11 · A9-07c3b2 固定 pg SDK 回归固化
+
+原临时真实 SDK 探针整理为 gateway-trust-db-native-sdk-material.mjs 与 gateway-trust-db-native-sdk.cases.mjs，原两份认证门禁不变。十四份固定原件完整清单、十四依赖解析关系、环境白名单及真实 pg/parser 加载证据纳入独立专项；材料篡改/额外文件/数据库环境拒绝、十四项真实合成认证、实际连接关闭及重绑均验证。Linux Node 22.16.0 最终 16/16，全新目录重验原件后复跑 16/16，语法和 TypeScript 5.8.3 局部 strict checkJs 通过。完整复盘 2409 行已读，新增 E-274 修复 Socket data 联合类型。依赖材料独立审核，不加入 ready 或 boundary（预计 374 项不变），不改 Manifest、共享配置或锁。固定 RC25 两个完整快照及依赖尚缺实际原件，继续 Provider/Toolchain 公开接口装配，随后同连接规划；不把合成回环证据升级为生产安装/数据库证据。正式质量链与 Windows 待验收，全部真实准入 false，无真实数据库、Docker、SQL、凭据或 main 变更。PR #308 Draft、Assignee adui-dev，不合并。见 ADR-0080 第 11.8.58 节。

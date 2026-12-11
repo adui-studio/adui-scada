@@ -1,0 +1,465 @@
+import { strict as assert } from "node:assert";
+import { spawnSync } from "node:child_process";
+import { createHash, createHmac, pbkdf2Sync, timingSafeEqual } from "node:crypto";
+import { once } from "node:events";
+import { cpSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { createServer, Socket } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { Duplex } from "node:stream";
+import { test } from "node:test";
+import { runGatewayTrustNativeAuthTransport } from "./gateway-trust-db-native-auth-transport.mjs";
+import { loadFixedPgFixture, verifyFixedPgFixture } from "./gateway-trust-db-native-sdk-material.mjs";
+
+/** @typedef {{host: string, port: number, user: string, database: string, application_name: string, password: string | (() => Promise<string>), ssl: false, enableChannelBinding: false, keepAlive: false, connectionTimeoutMillis: number, scramMaxIterations: number, stream: Duplex}} ClientConfig 固定合成客户端配置 */
+/** @typedef {import("node:events").EventEmitter & {connect: () => Promise<unknown>, end: () => Promise<void>}} ClientPort 本专项实际使用的公共客户端接口 */
+/** @typedef {"client" | "server"} Direction 固定传输方向 */
+/** @typedef {{direction: Direction, bytes: Buffer}} Chunk 独立字节批次 */
+/** @typedef {{fragment?: boolean, runMs?: number, unguarded?: boolean}} Options 合成场景参数 */
+
+// 只有精确原件展开树通过审核后才加载实际固定 SDK；此处仅约束测试使用的接口。
+const Client = /** @type {new (config: ClientConfig) => ClientPort} */ (/** @type {unknown} */ (loadFixedPgFixture()));
+const identity = "adui_scram_probe";
+const password = "synthetic-only-probe-2026";
+const denied = /可信采集原生认证传输候选拒绝/u;
+/** @param {number} value 协议整数 */
+function i32(value) {
+  const bytes = Buffer.alloc(4);
+  bytes.writeInt32BE(value);
+  return bytes;
+}
+/** @param {string} type 固定消息类型 @param {Buffer | string} payload 合成载荷 */
+function frame(type, payload) {
+  const bytes = Buffer.from(payload);
+  return Buffer.concat([Buffer.from(type), i32(bytes.length + 4), bytes]);
+}
+/** @param {number} code 认证消息编号 @param {Buffer | string} [payload] 合成载荷 */
+function auth(code, payload = "") {
+  return frame("R", Buffer.concat([i32(code), Buffer.from(payload)]));
+}
+const offer = auth(10, "SCRAM-SHA-256\0\0");
+const salt = Buffer.from("fixed-synthetic-salt");
+const startupBody = Buffer.from(["user", identity, "database", identity, "application_name", identity, "client_encoding", "UTF8", "", ""].join("\0"));
+const startup = Buffer.concat([i32(8 + startupBody.length), i32(196608), startupBody]);
+const ok = auth(0);
+const parameter = frame("S", "client_encoding\0UTF8\0");
+const key = frame("K", Buffer.concat([i32(42), i32(1)]));
+const ready = frame("Z", "I");
+const term = frame("X", "");
+/** @param {Buffer} secret 独立合成密钥 @param {string} message 合成认证原文 */
+const hmac = (secret, message) => createHmac("sha256", secret).update(message).digest();
+/** @param {Buffer} bytes 合成证明字节 */
+const sha = (bytes) => createHash("sha256").update(bytes).digest();
+const salted = pbkdf2Sync(password, salt, 4096, 32, "sha256");
+const expectedStored = sha(hmac(salted, "Client Key"));
+const serverKey = hmac(salted, "Server Key");
+/** @param {Buffer} bytes 已完整审核的合成消息 */
+const label = (bytes) => bytes[0] === 82 && bytes.length >= 9 ? "R" + bytes.readInt32BE(5) : String.fromCharCode(bytes[0]);
+function deferred() {
+  /** @type {() => void} 独立事件完成回调 */
+  let resolve = () => {};
+  /** @type {Promise<void>} 独立事件完成证据 */
+  const promise = new Promise((done) => { resolve = done; });
+  return { promise, resolve };
+}
+const tick = () => new Promise((resolve) => setImmediate(resolve));
+/** @param {import("node:net").Server} server 本次独立监听 */
+function stopListening(server) {
+  return new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve(undefined)));
+}
+
+/** @param {string} mode 固定合成故障模式 */
+function createPeer(mode) {
+  const state = { received: /** @type {Buffer[]} 合成客户端消息 */ ([]), proofMatched: /** @type {boolean | null} 独立证明匹配结果 */ (null), closed: 0, accepted: 0, failed: false, finalBatchLength: 0 };
+  /** @type {Set<Socket>} 本次所有已登记对端连接 */
+  const sockets = new Set();
+  const peerClosed = deferred();
+  const server = createServer((socket) => {
+    sockets.add(socket);
+    socket.once("close", () => { sockets.delete(socket); state.closed++; peerClosed.resolve(); });
+    socket.on("error", () => {});
+    state.accepted++;
+    if (state.accepted !== 1) { state.failed = true; socket.destroy(); return; }
+    socket.setNoDelay(true);
+    let phase = 0;
+    let pending = Buffer.alloc(0);
+    let firstBare = "";
+    let challenge = "";
+    let extended = "";
+    /** @param {Buffer} bytes 固定合成对端输出 */
+    function send(bytes) { socket.write(bytes); }
+    /** @param {Buffer} bytes 独立完整客户端消息 */
+    function handle(bytes) {
+      state.received.push(Buffer.from(bytes));
+      if (phase === 0) {
+        assert.deepEqual(bytes, startup);
+        phase++;
+        if (mode === "cleartext") return send(auth(3));
+        if (mode === "md5") return send(auth(5, Buffer.alloc(4)));
+        if (mode === "noauth") return send(Buffer.concat([ok, key, ready]));
+        if (mode === "mixed") return send(auth(10, "SCRAM-SHA-256\0PLAIN\0\0"));
+        if (mode === "plus") return send(auth(10, "SCRAM-SHA-256-PLUS\0\0"));
+        if (mode === "truncated") { send(offer.subarray(0, -1)); socket.end(); return; }
+        if (mode === "silent") return;
+        return send(offer);
+      }
+      assert.equal(bytes[0], 112);
+      if (phase === 1) {
+        const body = bytes.subarray(5);
+        const end = body.indexOf(0);
+        assert.equal(body.subarray(0, end).toString(), "SCRAM-SHA-256");
+        assert.equal(body.readInt32BE(end + 1), body.length - end - 5);
+        const first = body.subarray(end + 5).toString();
+        assert.match(first, /^n,,n=\*,r=[A-Za-z0-9+/]{24}$/u);
+        firstBare = first.slice(3);
+        extended = first.slice(9) + "synthetic-server";
+        challenge = "r=" + extended + ",s=" + salt.toString("base64") + ",i=4096";
+        phase++;
+        return send(auth(11, challenge));
+      }
+      assert.equal(phase, 2);
+      phase++;
+      const body = bytes.subarray(5).toString();
+      const prefix = "c=biws,r=" + extended;
+      assert.ok(body.startsWith(prefix + ",p="));
+      const proof = Buffer.from(body.slice(prefix.length + 3), "base64");
+      assert.equal(proof.length, 32);
+      const message = firstBare + "," + challenge + "," + prefix;
+      const sig = hmac(expectedStored, message);
+      const recovered = Buffer.from(proof.map((value, index) => value ^ sig[index]));
+      state.proofMatched = timingSafeEqual(sha(recovered), expectedStored);
+      if (!state.proofMatched) return send(auth(12, "e=invalid-proof"));
+      const signature = hmac(serverKey, message);
+      if (mode === "wrong-signature") signature[0] ^= 1;
+      const batch = Buffer.concat([auth(12, "v=" + signature.toString("base64")), ok, parameter, key, ready, ...(mode === "invalid-tail" ? [auth(3)] : [])]);
+      state.finalBatchLength = batch.length;
+      send(batch);
+    }
+    socket.on("data", (data) => {
+      try {
+        assert.ok(Buffer.isBuffer(data), "合成对端仅接受原始字节");
+        assert.ok(pending.length + data.length <= 65536);
+        pending = Buffer.concat([pending, data]);
+        for (;;) {
+          const header = phase === 0 ? 4 : 5;
+          if (pending.length < header) break;
+          const length = pending.readInt32BE(phase === 0 ? 0 : 1) + (phase === 0 ? 0 : 1);
+          assert.ok(length >= header && length <= 8192);
+          if (pending.length < length) break;
+          const bytes = pending.subarray(0, length);
+          pending = pending.subarray(length);
+          handle(bytes);
+        }
+      } catch { state.failed = true; socket.destroy(); }
+    });
+  });
+  return { server, state, peerClosed, sockets, forceClose: () => { for (const socket of sockets) socket.destroy(); } };
+}
+
+/** @param {import("node:test").TestContext} context 本次测试生命周期 @param {string} mode 固定场景 @param {Options} [options] 合成传输选项 */
+async function run(context, mode, { fragment = false, runMs = 1500, unguarded = false } = {}) {
+  const { server, state, peerClosed, sockets, forceClose } = createPeer(mode);
+  const socket = new Socket();
+  const socketClosed = deferred();
+  const streamClosed = deferred();
+  const clientEnded = deferred();
+  let socketCloseCount = 0, streamCloseCount = 0, endCount = 0, connectCount = 0, errorCount = 0;
+  /** @type {{status: string, reason: string}} 实际 SDK 连接结果 */
+  const connection = { status: "pending", reason: "" };
+  let closeCount = 0, stopping = false, connectedSocket = false, bridgeFailed = false;
+  /** @type {((value: Chunk | null) => void) | null} 当前独立读取 */
+  let wait = null;
+  /** @type {Chunk[]} 有界合成队列 */
+  const queue = [];
+  /** @type {string[]} 实际交付消息类别 */
+  const delivered = [];
+  let queueBytes = 0, clientWrites = 0, localTerminations = 0, lateWrites = 0;
+  let rawFinalChunks = 0, finalPending = Buffer.alloc(0), finalBatchDelivered = false;
+  let passwordCalls = 0, latePasswordCompleted = false;
+  const passwordCompletion = deferred();
+  /** @param {Direction} direction 固定方向 @param {Buffer} data 合成输入 */
+  function enqueue(direction, data) {
+    if (stopping) return;
+    const bytes = Buffer.from(data);
+    assert.ok(queueBytes + bytes.length <= 65536);
+    if (wait) { const done = wait; wait = null; done({ direction, bytes }); }
+    else { queue.push({ direction, bytes }); queueBytes += bytes.length; }
+  }
+  function eof() { if (wait) { const done = wait; wait = null; done(null); } }
+  /** @param {Buffer} bytes 实际回环 TCP 读取的字节 */
+  function forwardServer(bytes) {
+    if (fragment) { for (const byte of bytes) enqueue("server", Buffer.from([byte])); }
+    else enqueue("server", bytes);
+  }
+  const stream = new class extends Duplex {
+    _read() {}
+    /** @param {Buffer} bytes SDK 输出 @param {BufferEncoding} _encoding 编码 @param {(error?: Error | null) => void} callback 写入完成 */
+    _write(bytes, _encoding, callback) {
+      clientWrites++;
+      if (stopping) {
+        if (bytes.equals(term)) { localTerminations++; callback(); }
+        else { lateWrites++; callback(new Error("固定实验已结束")); }
+        return;
+      }
+      try { enqueue("client", bytes); callback(); }
+      catch { bridgeFailed = true; callback(new Error("固定实验传输拒绝")); }
+    }
+    /** @param {number} port 本次动态回环端口 @param {string} host 固定地址 */
+    connect(port, host) {
+      const address = server.address();
+      assert.ok(address !== null && typeof address === "object");
+      assert.equal(port, address.port);
+      assert.equal(host, "127.0.0.1");
+      assert.equal(connectedSocket, false);
+      connectedSocket = true;
+      socket.once("connect", () => { if (!stopping) this.emit("connect"); });
+      socket.connect(port, host);
+      return this;
+    }
+    setNoDelay() { socket.setNoDelay(true); return this; }
+    setKeepAlive() { throw new Error("固定实验不允许额外保活"); }
+    ref() { socket.ref(); return this; }
+    unref() { socket.unref(); return this; }
+  }();
+  stream.once("close", () => { streamCloseCount++; streamClosed.resolve(); });
+  stream.on("error", () => {});
+  socket.once("close", () => { socketCloseCount++; socketClosed.resolve(); eof(); });
+  socket.on("error", () => eof());
+  socket.on("end", () => eof());
+  socket.on("data", (bytes) => {
+    try {
+      assert.ok(Buffer.isBuffer(bytes), "合成传输仅接受原始字节");
+      if (!state.finalBatchLength) { forwardServer(bytes); return; }
+      // 仅合成测试桥接按对端已发送批次长度收齐 TCP 数据，避免依赖操作系统分段。
+      assert.ok(!finalBatchDelivered && finalPending.length + bytes.length <= state.finalBatchLength);
+      rawFinalChunks++;
+      finalPending = Buffer.concat([finalPending, bytes]);
+      if (finalPending.length === state.finalBatchLength) {
+        finalBatchDelivered = true;
+        forwardServer(finalPending);
+      }
+    } catch { bridgeFailed = true; socket.destroy(); }
+  });
+  // 无论后续初始化或测试断言何处失败，仍销毁本次专有连接并独立关闭监听。
+  context.after(async () => {
+    stopping = true;
+    eof();
+    stream.destroy();
+    socket.destroy();
+    forceClose();
+    const pending = [streamClosed.promise, socketCloseCount ? Promise.resolve() : socketClosed.promise];
+    if (state.accepted > 0) pending.push(peerClosed.promise);
+    await Promise.all([Promise.all(pending), server.listening ? stopListening(server) : Promise.resolve()]);
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const address = server.address();
+  assert.ok(address !== null && typeof address === "object");
+  const port = address.port;
+  const client = new Client({ host: "127.0.0.1", port, user: identity, database: identity, application_name: identity,
+    password: mode === "late-password" ? async () => { passwordCalls++; await new Promise((resolve) => setTimeout(resolve, 300)); latePasswordCompleted = stopping; passwordCompletion.resolve(); return password; } : mode === "wrong-password" ? "different-synthetic-only" : password,
+    ssl: false, enableChannelBinding: false, keepAlive: false, connectionTimeoutMillis: 0, scramMaxIterations: 100000, stream });
+  client.on("connect", () => connectCount++);
+  client.on("error", () => errorCount++);
+  client.on("end", () => { endCount++; clientEnded.resolve(); });
+  const connected = client.connect();
+  void connected.then(() => { connection.status = "resolved"; }, (error) => { connection.status = "rejected"; connection.reason = error instanceof Error ? error.message : ""; });
+  const ports = {
+    connected,
+    read: async () => {
+      const next = queue.shift();
+      if (next) { queueBytes -= next.bytes.length; return next; }
+      if (socket.destroyed || socket.readableEnded) return null;
+      return new Promise((resolve) => { wait = resolve; });
+    },
+    /** @param {Direction} direction 固定方向 @param {Buffer} bytes 已审核字节 @param {AbortSignal} signal 本次取消信号 */
+    deliver: async (direction, bytes, signal) => {
+      assert.equal(stopping, false);
+      assert.equal(signal.aborted, false);
+      delivered.push(direction === "client" && bytes.equals(startup) ? "startup" : label(bytes));
+      if (direction === "client") await new Promise((resolve, reject) => socket.write(bytes, (error) => error ? reject(error) : resolve(undefined)));
+      else assert.equal(stream.push(bytes), true);
+    },
+    close: async () => {
+      closeCount++;
+      stopping = true;
+      eof();
+      queue.length = 0;
+      queueBytes = 0;
+      // 先登记结束 Promise，再销毁两端；终止帧只在本地消费。
+      let endFailed = false;
+      let end = Promise.resolve();
+      if (connection.status === "resolved") {
+        try { end = client.end(); } catch { endFailed = true; }
+      }
+      stream.destroy();
+      socket.destroy();
+      const stopped = await Promise.allSettled([streamClosed.promise, socketClosed.promise, peerClosed.promise, clientEnded.promise, end, stopListening(server)]);
+      assert.ok(!endFailed && stopped.every((result) => result.status === "fulfilled"), "固定实验关闭未确认");
+    },
+  };
+  /** @type {Awaited<ReturnType<typeof runGatewayTrustNativeAuthTransport>> | undefined} 有限门禁报告 */
+  let report;
+  /** @type {unknown} 门禁拒绝 */
+  let error;
+  if (unguarded) {
+    assert.equal(mode, "wrong-signature");
+    // 仅固定合成对照，故意绕过门禁；独立计时器保证异常时唤醒读取。
+    const controller = new AbortController();
+    const timer = setTimeout(() => { controller.abort(); socket.destroy(); eof(); }, runMs);
+    try {
+      for (;;) {
+        const next = await ports.read();
+        assert.ok(next && !controller.signal.aborted, "固定对照提前结束");
+        await ports.deliver(next.direction, next.bytes, controller.signal);
+        await tick();
+        if (connection.status !== "pending") break;
+      }
+      await ports.close();
+    } finally { clearTimeout(timer); }
+  } else {
+    try { report = await runGatewayTrustNativeAuthTransport(ports, runMs, 1000); }
+    catch (cause) { error = cause; }
+  }
+  if (mode === "late-password") {
+    assert.equal(passwordCalls, 1);
+    await passwordCompletion.promise;
+    await tick();
+    assert.equal(latePasswordCompleted, true);
+  }
+  await tick();
+  assert.equal(state.failed || bridgeFailed, false);
+  assert.equal(state.accepted, 1);
+  assert.equal(state.closed, 1);
+  assert.equal(sockets.size, 0);
+  assert.equal(socketCloseCount, 1);
+  assert.equal(streamCloseCount, 1);
+  assert.equal(endCount, 1);
+  assert.equal(closeCount, 1);
+  assert.equal(server.listening, false);
+  assert.ok(state.received.every((bytes, index) => index === 0 ? bytes.equals(startup) : bytes[0] === 112));
+  assert.equal(lateWrites, 0);
+  const rebind = createServer();
+  context.after(async () => { if (rebind.listening) await stopListening(rebind); });
+  rebind.listen(port, "127.0.0.1");
+  await once(rebind, "listening");
+  await stopListening(rebind);
+  return { report, error, connection, connectCount, errorCount, clientWrites, peerFrames: state.received.length, proofMatched: state.proofMatched, delivered, finalBatchDelivered, rawFinalChunks, localTerminations, passwordCalls, latePasswordCompleted };
+}
+
+void test("固定真实 SDK 完整材料拒绝同长度文件篡改及额外文件", () => {
+  const directory = realpathSync(mkdtempSync(join(tmpdir(), "adui-pg-fixture-")));
+  try {
+    const root = join(directory, "node_modules");
+    cpSync(join(import.meta.dirname, "node_modules"), root, { recursive: true });
+    verifyFixedPgFixture(root);
+    const filename = join(root, "pg", "package.json");
+    const original = readFileSync(filename);
+    const altered = Buffer.from(original);
+    altered[0] ^= 1;
+    writeFileSync(filename, altered);
+    assert.throws(() => verifyFixedPgFixture(root), /固定依赖文件摘要不一致/u);
+    writeFileSync(filename, original);
+    writeFileSync(join(root, "extra"), "");
+    assert.throws(() => verifyFixedPgFixture(root), /固定依赖条目超限/u);
+  } finally { rmSync(directory, { recursive: true, force: true }); }
+});
+void test("固定真实 SDK 拒绝继承数据库环境变量", () => {
+  const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => /^(PATH|SYSTEMROOT|WINDIR)$/iu.test(name)));
+  const result = spawnSync(process.execPath, ["--input-type=module", "--eval", "import { loadFixedPgFixture } from './gateway-trust-db-native-sdk-material.mjs'; loadFixedPgFixture();"], {
+    cwd: import.meta.dirname, env: { ...env, PGHOST: "127.0.0.2" }, encoding: "utf8", timeout: 5000, windowsHide: true,
+  });
+  assert.equal(result.status, 1);
+  assert.equal(result.signal, null);
+  assert.equal(result.stdout, "");
+  assert.match(result.stderr, /固定 SDK 专项须使用隔离环境/u);
+});
+for (const fragment of [false, true]) {
+  void test(fragment ? "正确合成口令确定性逐字节分片" : "正确合成口令完整认证批次", { timeout: 5000 }, async (context) => {
+    const result = await run(context, "normal", { fragment });
+    assert.equal(result.error, undefined);
+    assert.equal(result.report?.syntheticConnectionResolved, true);
+    assert.equal(result.report?.socketClosed, false);
+    assert.equal(result.report?.databaseAdmissionPassed, false);
+    assert.equal(result.report?.databaseWriteAdmitted, false);
+    assert.equal(result.report?.productionAdmitted, false);
+    assert.equal(result.connection.status, "resolved");
+    assert.equal(result.connectCount, 1);
+    assert.equal(result.errorCount, 0);
+    assert.equal(result.proofMatched, true);
+    assert.equal(result.finalBatchDelivered, true);
+    assert.ok(result.rawFinalChunks >= 1);
+    assert.equal(result.localTerminations, 1);
+    assert.deepEqual(result.delivered, ["startup", "R10", "p", "R11", "p", "R12", "R0", "S", "K", "Z"]);
+  });
+}
+void test("错误服务端签名后同批就绪帧被阻断", { timeout: 5000 }, async (context) => {
+  const result = await run(context, "wrong-signature");
+  assert.ok(result.error instanceof Error);
+  assert.match(result.error.message, denied);
+  assert.equal(result.connection.status, "rejected");
+  assert.match(result.connection.reason, /server signature does not match/u);
+  assert.equal(result.connectCount, 0);
+  assert.equal(result.errorCount, 0);
+  assert.equal(result.proofMatched, true);
+  assert.equal(result.finalBatchDelivered, true);
+  assert.deepEqual(result.delivered, ["startup", "R10", "p", "R11", "p", "R12"]);
+});
+void test("错误合成口令的证明被独立对端拒绝", { timeout: 5000 }, async (context) => {
+  const result = await run(context, "wrong-password");
+  assert.ok(result.error instanceof Error);
+  assert.match(result.error.message, denied);
+  assert.equal(result.proofMatched, false);
+  assert.equal(result.connectCount, 0);
+  assert.equal(result.connection.status, "rejected");
+  assert.deepEqual(result.delivered, ["startup", "R10", "p", "R11", "p"]);
+});
+for (const { mode, name } of [
+  { mode: "cleartext", name: "拒绝明文口令认证" },
+  { mode: "md5", name: "拒绝 MD5 认证降级" },
+  { mode: "noauth", name: "拒绝无认证直接成功" },
+  { mode: "mixed", name: "拒绝混合认证机制" },
+  { mode: "plus", name: "拒绝仅通道绑定认证机制" },
+  { mode: "truncated", name: "拒绝认证报文截断" },
+  { mode: "silent", name: "拒绝沉默连接并确认回收" },
+]) {
+  void test(name, { timeout: 5000 }, async (context) => {
+    const result = await run(context, mode, { runMs: mode === "silent" ? 150 : 1500 });
+    assert.ok(result.error instanceof Error);
+    assert.match(result.error.message, denied);
+    assert.equal(result.connection.status, "rejected");
+    assert.equal(result.connectCount, 0);
+    assert.equal(result.peerFrames, 1);
+    assert.deepEqual(result.delivered, ["startup"]);
+    assert.equal(result.clientWrites, 1);
+  });
+}
+void test("签名及就绪批次含非法尾随整批拒绝", { timeout: 5000 }, async (context) => {
+  const result = await run(context, "invalid-tail");
+  assert.ok(result.error instanceof Error);
+  assert.match(result.error.message, denied);
+  assert.equal(result.connection.status, "rejected");
+  assert.equal(result.connectCount, 0);
+  assert.equal(result.proofMatched, true);
+  assert.equal(result.finalBatchDelivered, true);
+  assert.deepEqual(result.delivered, ["startup", "R10", "p", "R11", "p"]);
+});
+void test("独立未受控对照复现错误签名后假就绪事件", { timeout: 5000 }, async (context) => {
+  const result = await run(context, "wrong-signature", { unguarded: true });
+  assert.equal(result.connection.status, "rejected");
+  assert.equal(result.connectCount, 1);
+  assert.equal(result.finalBatchDelivered, true);
+  assert.match(result.connection.reason, /server signature does not match/u);
+});
+void test("截止后真实 SDK 异步口令完成不发送迟到证明", { timeout: 5000 }, async (context) => {
+  const result = await run(context, "late-password", { runMs: 100 });
+  assert.ok(result.error instanceof Error);
+  assert.match(result.error.message, denied);
+  assert.equal(result.connection.status, "rejected");
+  assert.equal(result.connectCount, 0);
+  assert.equal(result.peerFrames, 1);
+  assert.deepEqual(result.delivered, ["startup", "R10"]);
+  assert.equal(result.clientWrites, 1);
+  assert.equal(result.passwordCalls, 1);
+  assert.equal(result.latePasswordCompleted, true);
+});
