@@ -2963,3 +2963,8 @@ Windows 增量验收：`pnpm run build:core && pnpm run test:gateway:fins && nod
 ## 2026-12-11 · A9-07c3b2 原生公开控制接口与认证前防降级取证
 
 - 固定公开接口取证见 [ADR-0080 第 11.8.52 节](adr/0080-gateway-trust-postgresql-transaction.md)：本批仅记录源级发布映射及拟议控制组合，原 [原生会话专项](../scripts/gateway-trust-db-native-session.mjs) 仍为一次性查询后关闭候选，不接入规划或真实凭据。实际包导入、传输边界与规划生命周期代码尚未实现。
+
+## 2026-12-11 · A9-07c3b2 固定原生 SCRAM 双向字节门禁候选
+
+- [原生 SCRAM 双向字节门禁](../scripts/gateway-trust-db-native-scram.mjs)：固定非 TLS 认证、启动帧顺序、分段与预算；仅离线帧形状候选，不连接 Socket 或验证签名密码学。
+- [协议门禁专项](../scripts/gateway-trust-db-native-scram.cases.mjs)：实际 Node 14/14；接入 boundary，固定 SDK 和传输装配待开发。

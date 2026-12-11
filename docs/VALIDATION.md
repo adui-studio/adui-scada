@@ -7830,3 +7830,11 @@ Linux Node 22.16.0 实际两份 node --check 和 TypeScript 5.8.3 strict checkJs
 固定 Provider RC25 的发布壳清单（非内部 workspace 包清单）明确映射 @prisma/orm-postgres/driver/control、/family/control、/target/control、/adapter/control，以及 @prisma/orm-toolchain/cli/control-api。后者公开 createControlClient，允许传入 driver descriptor；PostgresControlDriver 构造器接受已有 pg Client。Provider 源码的 toolchain 依赖为 workspace:8.0.0-rc.25，当前仓库锁定的实际依赖快照为 8.0.0-rc.25；不依赖 pnpm 偶然提升或假定 prisma/control-api 存在。已核对 dbUpdate(mode=plan) 将当前登记的 driver 传给 executeDbUpdate，显式连接后省略 connection 可避免再次连接。上述均为固定上游源码及仓库锁证据，不是已安装发布包、实际规划或认证证明。
 
 clientScramRequired、nativeConnectionVerified、planningConnectionVerified、databaseAuthenticated、databaseBackendsReclaimed 及所有启动、基准、ACL、计划、数据库与生产准入仍为 false。不修改依赖、锁文件、镜像入口、HBA、监听地址或 main，不使用真实口令、不执行 Docker、Prisma、数据库、DDL/DML 或授权。PR #308 保持 Draft、Assignee adui-dev，不合并。 详见 [ADR-0080 第 11.8.52 节](adr/0080-gateway-trust-postgresql-transaction.md)。
+
+## 2026-12-11 · A9-07c3b2 固定原生 SCRAM 双向字节门禁候选
+
+协作 Linux Node 22.16.0 实际最终 node --test 14/14（122.746346ms，零失败、取消、跳过、todo），两份 node --check 与 TypeScript 5.8.3 strict checkJs/noEmit/NodeNext 局部检查均通过。首次类型检查错误包括 Node 声明路径错误及 TS2367 阶段收窄（E-273）；调整至现有 Node 声明目录及统一方向函数，补充非法方向、初始响应内层长度、128 参数边界后重跑。最终实测与远端 Git Blob 一致：核心 cb8750b4c8bfa19f60e978f8d14943f2f8820567、测试 3b8a41b1d7d62709d85f065a320fa19a38af57c1。专项接入 test:gateway:trust:boundary 并同步共享配置精确命令，预计 359 项（345+14），host/ready 原命令不变；未运行全量 boundary、正式 config:check、Vite+、messages:check 或 docs:check。
+
+正向夹具使用合成 nonce、盐、证明及签名字节，仅校验协议形状和顺序，不运行 pg SDK、密码计算、签名密码学验证、真实 TCP、Docker、Prisma、数据库或现场操作。clientScramRequired、serverSignatureVerified、nativeConnectionVerified、planningConnectionVerified、databaseAuthenticated、databaseBackendsReclaimed、baselineCatalogVerified、baselineAclVerified、databaseAdmissionPassed、planAdmitted、databaseWriteAdmitted、startupAdmitted、productionAdmitted 均为 false。不接入容器入口、不修改依赖、锁、镜像材料、HBA、监听地址或 main。固定 npm 原件及实际公开装配未取得；Git 直连 DNS 失败。错误复盘全文已重新获取并筛查相关条目，未逐段通读；正式仓库编码前全文阅读要求仍有缺口，不视为已满足。
+
+下一步须在无真实凭据的固定 SDK 与合成协议端中验证受控双向传输实际拦截及关闭：审查启动消息、连接独占、硬期限和分批传递顺序，尤其避免同次签名错误后仍向 SDK 投递 AuthenticationOk/ReadyForQuery，只有固定 SDK 自身签名核验及成功连接后才能形成后续有限证据；错误、EOF、异步发送和重入须永久关闭。之后才进入同一 Client 的原生规划及目录/ACL，不以合成帧通过开启真实凭据。PR #308 保持 Draft、Assignee adui-dev，不合并。 详见 [ADR-0080 第 11.8.53 节](adr/0080-gateway-trust-postgresql-transaction.md)。

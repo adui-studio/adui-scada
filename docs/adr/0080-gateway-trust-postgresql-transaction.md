@@ -842,3 +842,17 @@ pg@8.23.1 的明文、MD5 与 SASL 处理均可调用同一密码获取流程；
 本批通过 GitHub 重新取得当前分支源码、固定锁、ROADMAP、相关上下文与验收、ADR 及固定上游 rc.25 发布壳与控制源码；对发布版本、六个 Provider 公开子路径、toolchain 公开控制入口、构造器、descriptor 注入、规划 mode 及连接复用路径进行源码静态对照，首次将 workspace: 前缀误当作实际发布版本的字符串比较已按源清单与本仓库 lock 快照区分，不视为发布包实测。协作 Node 22.16.0，git ls-remote 直连 GitHub DNS 失败，无固定 pnpm/Docker/已安装 RC；公开 npm/CDN 原件尝试未取得。已重新获取 AI_MISTAKES 全文并筛查相关条目，但未逐段通读。依据 AGENTS.md 本批只修改研发与验证文档，不编写或接线新执行代码，不新增测试、不重新运行历史 17 项；boundary 预计 345 项不变，正式 Vite+、文档检查与实机待验收。
 
 clientScramRequired、nativeConnectionVerified、planningConnectionVerified、databaseAuthenticated、databaseBackendsReclaimed 及所有启动、基准、ACL、计划、数据库与生产准入仍为 false。不修改依赖、锁文件、镜像入口、HBA、监听地址或 main，不使用真实口令、不执行 Docker、Prisma、数据库、DDL/DML 或授权。PR #308 保持 Draft、Assignee adui-dev，不合并。
+
+### 11.8.53 固定原生 SCRAM 双向字节门禁候选
+
+新增 gateway-trust-db-native-scram.mjs，从未来独立固定 StartupMessage 之后开始，限定 PostgreSQL 19 非 TLS、协议 3.0、pg@8.23.1 源码形状的双向认证与启动帧。仅接受 SCRAM-SHA-256 唯一机制、固定 n,,n=*,r= 初始响应、18 字节规范 Base64 客户端随机数及服务端扩展随机数、1–64 字节盐、4096–100000 次迭代、c=biws 的同一随机数及 32 字节证明形状、32 字节服务端签名形状、AuthenticationOk，随后参数、唯一 8 字节 BackendKeyData 和空闲 ReadyForQuery。拒绝明文、MD5、直接成功、其他 SASL、重复或越序、非法类型/长度/方向、截断及尾随帧。
+
+候选边界：单帧（含类型字节）8192 字节、累计双向 65536 字节、启动参数最多 128 项、单调观察预算至多 15 秒，只允许收紧。按方向累积拆包，每次仅返回审核完成的独立帧副本，整批发现非法帧不返回本批数据；失败永久失效，诊断不回显原始帧。截断须在未来 EOF/关闭时显式调用失败路径，单调预算只在调用中检查，不能自动断开真实 Socket。已返回帧无法撤回，清空当前缓冲引用不证明 JavaScript 内存安全擦除。固定迭代、nonce、启动顺序及消息大小是本次选择的收紧候选，不是通用 PostgreSQL 兼容层。
+
+协议参考：[PostgreSQL 19 消息格式](https://www.postgresql.org/docs/19/protocol-message-formats.html)、[消息流程](https://www.postgresql.org/docs/19/protocol-flow.html) 与 [pg 8.23.1 固定 SCRAM 源码](https://github.com/brianc/node-postgres/blob/pg%408.23.1/packages/pg/lib/crypto/sasl.js)。候选只支持当前固定协议 3.0 的四字节取消密钥，不支持 3.2、TLS/通道绑定、认证扩展、NoticeResponse 或通用代理。合法 PostgreSQL 实现亦可能因候选限制被拒绝，实测前不放宽。
+
+协作 Linux Node 22.16.0 实际最终 node --test 14/14（122.746346ms，零失败、取消、跳过、todo），两份 node --check 与 TypeScript 5.8.3 strict checkJs/noEmit/NodeNext 局部检查均通过。首次类型检查错误包括 Node 声明路径错误及 TS2367 阶段收窄（E-273）；调整至现有 Node 声明目录及统一方向函数，补充非法方向、初始响应内层长度、128 参数边界后重跑。最终实测与远端 Git Blob 一致：核心 cb8750b4c8bfa19f60e978f8d14943f2f8820567、测试 3b8a41b1d7d62709d85f065a320fa19a38af57c1。专项接入 test:gateway:trust:boundary 并同步共享配置精确命令，预计 359 项（345+14），host/ready 原命令不变；未运行全量 boundary、正式 config:check、Vite+、messages:check 或 docs:check。
+
+正向夹具使用合成 nonce、盐、证明及签名字节，仅校验协议形状和顺序，不运行 pg SDK、密码计算、签名密码学验证、真实 TCP、Docker、Prisma、数据库或现场操作。clientScramRequired、serverSignatureVerified、nativeConnectionVerified、planningConnectionVerified、databaseAuthenticated、databaseBackendsReclaimed、baselineCatalogVerified、baselineAclVerified、databaseAdmissionPassed、planAdmitted、databaseWriteAdmitted、startupAdmitted、productionAdmitted 均为 false。不接入容器入口、不修改依赖、锁、镜像材料、HBA、监听地址或 main。固定 npm 原件及实际公开装配未取得；Git 直连 DNS 失败。错误复盘全文已重新获取并筛查相关条目，未逐段通读；正式仓库编码前全文阅读要求仍有缺口，不视为已满足。
+
+下一步须在无真实凭据的固定 SDK 与合成协议端中验证受控双向传输实际拦截及关闭：审查启动消息、连接独占、硬期限和分批传递顺序，尤其避免同次签名错误后仍向 SDK 投递 AuthenticationOk/ReadyForQuery，只有固定 SDK 自身签名核验及成功连接后才能形成后续有限证据；错误、EOF、异步发送和重入须永久关闭。之后才进入同一 Client 的原生规划及目录/ACL，不以合成帧通过开启真实凭据。PR #308 保持 Draft、Assignee adui-dev，不合并。
