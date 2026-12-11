@@ -7712,3 +7712,11 @@ Linux Node 22.16.0 实际执行 `node --test scripts/gateway-trust-db-native-ins
 新增回归覆盖精确快照范围与前置拒绝、同一原件去重且保留补丁、候选缺失、确定性冻结、原件替换和非法输入、脱敏、真实临时目录只读取已选择原件、硬链接及目录伪装/链接替换、双固定证据后置漂移、目录变化与目录不存在拒绝。原件选择完整不等于实际名册、包文件、补丁后内容或供应链可信；sourceAuthenticated、actualInstallationRosterVerified、actualDependencyGraphVerified、dependencyClosureVerified、packageFilesVerified、patchAppliedVerified、auxiliaryContentsVerified、imageContentVerified、imageSecurityVerified、toolImageApproved、startupAdmitted 及数据库、生产准入继续 false。下一步接入同次已封存实际名册的快照/槽位，逐项比对未打补丁的包文件，独立保留未绑定、缺失及带补丁对象；继续补丁后文件、SBOM/许可证、供应链、双容器隔离与同连接 SCRAM。PR #308 保持 Draft，不修改依赖、锁、Dockerfile、main、已有 OCI 审核语义或真实操作授权。
 
 详见 [ADR-0080 第 11.8.38 节](adr/0080-gateway-trust-postgresql-transaction.md)。
+
+## 2026-12-11 · A9-07c3b2 同次封存未打补丁包文件比较核心
+
+Linux Node 22.16.0 实际从固定远端原文恢复完整原名册及内层文件系统模块，复算原始 Git Blob 7b1b930467ab759745e442a685fdaf308d03ab2f、af5c20a0ec4314d1404ec81380cb7efe849081a2 一致；复核原归档、原件绑定及其测试的原始 Blob 与前批一致，原名册九项测试 Blob 27443135b40a7368e0c1292b9883c3250e850945 一致。新增测试使用真实 Node SHA-256/SHA-512、gzip/USTAR、完整实际内层模型、原名册拓扑和原件选择绑定，独立锁与构建输入为合成夹具。先三组 39/39，补充两项负例后三组 41/41；最终四组实际 50/50（新增 15、旧名册 9、原件归档 12、原件绑定 14；513.789315ms，0 失败、取消、跳过或 todo）。旧原件绑定的实际本地文件读取复用上一批原构建读取器原文片段，非完整构建模块；真实默认固定材料装配未调用。三份变更 MJS node --check 通过，TypeScript 5.8.3 strict checkJs/noEmit/NodeNext 对新增、变更、旧名册测试及实际文件系统模块和导入依赖局部通过（四份前批依赖声明替身，真实 Node 类型）；首轮检查命令指定了无 Node 类型声明的目录，改为本机已安装 ts-node 的 Node 类型目录后退出 0，未通过修改业务代码掩盖。原中文检查器在隔离目录 16 个自有代码或配置文件通过（含六份空配置占位文件）。最终实测 Git Blob：比较核心 077c295a87448b7b2ed427d96a8cf9a1791de757、名册 0f668d2196611afaab40c95aed473541e7b71bda、测试 1d043badeaf0d5bbd50d53948695682fd8493997；与上传一致。根边界专项与共享配置精确命令同步追加，ready 原命令不变。集中预计 287 项（272+15），不是已经运行 287 项。编码前重新取得当前 AI_MISTAKES.md 全文（2381 行、340477 字符），对全文分段程序化审查并复读相关条目，未声称逐段人工通读。GitHub Git 直连 DNS 实际失败，完整固定工具链未恢复；全仓 Vite+/类型/共享配置/中文/文档、实际固定 Git 正向装配、真实 npm 原件及实际镜像布局未执行。
+
+新增十五项覆盖实际 USTAR 旧名册兼容、确定性摘要、同长/异长篡改、额外/缺失文件与空目录、清单字节变化、链接/目录替换、执行位、同层硬链接有限字节比较、缺失与补丁分类、零绑定零读取、图/上下文漂移、脱敏及封存一次性、读取中图变化、选择遗漏/额外、原件清单摘要变化。原始图、归档及模型实际参与回归；固定锁和原件均为合成，不能将局部结果视为实际 npm 或完整 OCI 导出验收。本批已在原名册 finish 中完成同次已封存模型接线及局部 USTAR 回归；现有 payload/OCI/宿主导出编排尚未传入原件审核端口，未新增 CLI。下一批须将内部原件读取端口沿现有单次 OCI 导出链传递，保持原三工具、独立双锁与构建输入、原回执及基础层后置复验和真实归档回收；验明同次文件证据及失败拒绝后继续补丁后完整清单、SBOM/许可证、供应链、双容器隔离和同连接 SCRAM。PR #308 保持 Draft，不修改依赖、锁、Dockerfile、main 或实际操作授权，不执行 Docker/数据库。
+
+详见 [ADR-0080 第 11.8.39 节](adr/0080-gateway-trust-postgresql-transaction.md)。

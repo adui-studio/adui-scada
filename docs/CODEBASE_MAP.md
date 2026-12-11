@@ -2879,3 +2879,9 @@ Windows 增量验收：`pnpm run build:core && pnpm run test:gateway:fins && nod
 
 - [gateway-trust-db-native-package-originals.mjs](../scripts/gateway-trust-db-native-package-originals.mjs)：完整快照选择、原始 SHA-512 请求去重、补丁上下文和候选缺失分类、确定性证据及固定独立目录只读/后置复验；真实默认材料装配为内部接口，尚未接入同次名册，不新增独立 CLI。
 - [gateway-trust-db-native-package-originals.cases.mjs](../scripts/gateway-trust-db-native-package-originals.cases.mjs)：新增 14 项 Node 回归，接入既有 `test:gateway:trust:boundary`，同步共享配置，ready 不变。实际固定原件、安装槽位、包文件与补丁后内容审核未验收。
+
+## 2026-12-11 · A9-07c3b2 同次封存未打补丁包文件比较核心
+
+- [包文件比较](../scripts/gateway-trust-db-native-package-files.mjs)：同次已绑定快照、独立原件选择与清单摘要、普通包目录双向遍历、文件长度/字节/执行位与缺失/补丁分类；仅内部审核，完整准入仍拒绝。
+- [安装名册](../scripts/gateway-trust-db-native-installation-roster.mjs)：可选内部同步原件审核端口，同一个已封存模型比较；原入口不传端口时原报告结构及摘要不变。尚未接入实际 payload/OCI/宿主导出编排。
+- [真实 USTAR 比较回归](../scripts/gateway-trust-db-native-package-files.cases.mjs)：新增 15 项，接入原边界专项与共享配置，ready 不变。

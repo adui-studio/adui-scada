@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
+import { reviewNativeToolPackageFiles } from "./gateway-trust-db-native-package-files.mjs";
 
 const root = "workspace/node_modules";
 const server = "workspace/apps/server/node_modules";
@@ -9,7 +10,7 @@ const namePattern = /^(?:@[a-z0-9_.-]+\/)?[a-z0-9_.-]+$/u;
 
 /** @typedef {ReturnType<typeof import("./gateway-trust-db-native-lock-graph.mjs").deriveNativeToolInstallationGraph>} InstallationGraph 五导入器候选图 */
 /** @typedef {{status: string, sourceCommit: string, lock: {path: string, blob: string, size: number, sha256: string}, installationGraph: InstallationGraph, installationGraphSha256: string, expectedInstallationCandidateVerified: boolean, expectedLockGraphVerified: boolean, actualInstallationRosterVerified: boolean}} InstallationProof 独立固定锁证据 */
-/** @typedef {{kind: string, size: number, digest: string | null}} NodeIdentity 最终文件身份 */
+/** @typedef {{kind: string, size: number, digest: string | null, mode?: number | null}} NodeIdentity 最终文件身份 */
 /** @typedef {{inspect: (path: string) => NodeIdentity | undefined, listDependencyChildren: (path: string) => readonly string[], resolveDependencyPath: (path: string) => string}} FilesystemView 已封存模型 */
 /** @typedef {{location: string, name: string, version: string, digest: string, candidates: string[], links: Map<string, string>}} Slot 实际槽位记录 */
 
@@ -46,10 +47,11 @@ export function bindNativeToolInstallationLock(input, proof) {
   return graph;
 }
 
-/** 同次归档有限名册核对；不根据槽位拼写推断快照，也不证明辅助文件或包内容真实性。
+/** 同次归档有限名册核对；仅可选比较已绑定未打补丁包，不证明完整安装或辅助文件。
  * @param {InstallationGraph} graph 独立绑定的候选图
+ * @param {Parameters<typeof reviewNativeToolPackageFiles>[4]} [loadOriginals] 内部独立原件审核端口，省略时保留原名册行为
  */
-export function createNativeToolInstallationRoster(graph) {
+export function createNativeToolInstallationRoster(graph, loadOriginals) {
   if (graph.scope !== "FIVE_IMPORTER_CANDIDATE" || graph.nodes.length === 0 || graph.nodes.length > 3000 || graph.rootReferences.length > 1000 || graph.workspaceLinks.length > 1000) fail("候选范围");
   const expected = new Map(graph.nodes.map((node) => [node.snapshot, node]));
   if (expected.size !== graph.nodes.length) fail("重复候选快照");
@@ -240,7 +242,10 @@ export function createNativeToolInstallationRoster(graph) {
       links: [...slot.links].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([name, path]) => [name, target(path).location]),
     }));
     topology.sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0);
-    return Object.freeze({ actualInstallationRosterEnumerated: true, installationRosterSha256: sha(JSON.stringify({ rows, topology })),
+    const installationRosterSha256 = sha(JSON.stringify({ rows, topology }));
+    const packageFileEvidence = loadOriginals ? reviewNativeToolPackageFiles(graph, rows, installationRosterSha256, model, loadOriginals) : undefined;
+    return Object.freeze({ actualInstallationRosterEnumerated: true, installationRosterSha256,
+      ...(packageFileEvidence ? { packageFileEvidence } : {}),
       actualSlotCount: slots.size, boundSnapshotCount: bound.size, unboundCandidateSlotCount: slots.size - bound.size,
       ambiguousUnboundSlotCount: [...slots.values()].filter((slot) => !reverse.has(slot.location) && slot.candidates.length > 1).length,
       unmatchedRequiredSnapshotCount: graph.nodes.filter((node) => node.required && !bound.has(node.snapshot)).length,
