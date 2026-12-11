@@ -5160,3 +5160,9 @@ clientScramRequired、nativeConnectionVerified、planningConnectionVerified、da
 ## 2026-12-11 · A9-07c3b2 固定上游密码学源码独立验证
 
 固定 pg@8.23.1 上游三个完整密码学模块经实际 Git Blob 核对一致、Node 语法检查通过；协作 Linux Node 22.16.0 在清空环境的独立进程实际通过七项合成对端密码学回归（137.053542ms），包括从真实客户端证明恢复 ClientKey、独立 StoredKey 验证与 ServerKey 签名、错误口令及篡改签名拒绝。未运行实际完整 SDK、parser、Socket、真实数据库或凭据。固定 npm 原件仍不可得，现有锁定 14 包 pg 依赖闭包的公开原始归档及 SHA-512 SRI 核验是下一步实际装配的材料前置；不以重打包或替代版本绕过。本轮未逐段重读错误复盘全文，不修改仓库代码、测试、配置、依赖或锁，仅补录取证；boundary 预计 374 项不变，正式质量链及真实操作均未执行。全部真实准入 false；PR #308 保持 Draft、Assignee adui-dev，不合并，不改 main。详见 [ADR-0080 第 11.8.56 节](adr/0080-gateway-trust-postgresql-transaction.md)。
+
+## 2026-12-11 · A9-07c3b2 固定 pg 发布原件与真实 SDK 回环合成验证
+
+维护者提供的 14 包原件逐一与固定锁 SHA-512 SRI 匹配，实际独立展开 138 项归档成员、14 个依赖关系解析到预期版本，ESM/CJS 公共 Client 一致、pg-native 不存在，解除 pg 合成实验材料阻塞。Linux Node 22.16.0 清空子进程环境，原两份门禁 Blob 精确恢复，实际固定 pg@8.23.1 及 pg-protocol@1.16.1 与独立 127.0.0.1 合成 TCP 对端完成密码证明、签名、真实连接与关闭验证。最终 14/14，另全新目录复跑 14/14。正确口令正常完成、错误口令和签名拒绝，错误签名同 TCP 块后续就绪帧受控阻断且 connect 事件 0，未受控对照 connect 事件 1；五种降级负向无口令/证明发送、截断/沉默/非法尾随/迟到异步口令拒绝，全部双方 Socket、注入 stream、Client end、监听关闭和端口可重新绑定。无真实数据库、真实凭据或 SQL。
+
+已另行交付实际探针、原门禁副本、归档验证及日志的复现材料包。独立合成装配不证明正式工具镜像、Provider/Toolchain RC25 原件及公开控制接口、生产背压和实际后端回收；仍需将实验接线固化至仓库，再进入同连接规划。未完成编码前错误复盘逐段通读，本轮仅文档，正式 boundary 预计 374 项不变，未运行全量质量链。所有正式真实准入 false，不修改依赖、锁、镜像入口或 main，不执行 Docker、数据库、Prisma、DDL/DML 或授权。PR #308 继续 Draft、Assignee adui-dev，不合并。详见 [ADR-0080 第 11.8.57 节](adr/0080-gateway-trust-postgresql-transaction.md)。

@@ -897,3 +897,17 @@ clientScramRequired、nativeConnectionVerified、planningConnectionVerified、da
 实际 npm registry DNS 仍失败、npm cache ls pg 无输出，固定 tarball 亦未通过其他可用下载途径取得；PR 分支未发现 .github/workflows 目录，未启动远端 CI。下一步先取得锁定 pg@8.23.1 的完整 14 个普通及可选依赖归档闭包（含 pg-protocol@1.16.1 与 pg-cloudflare@1.4.1，不启用可选 peer pg-native），逐原件按现有锁 SHA-512 SRI 复核后才装配独立合成 Client。不得用浮动版本、重打包源码或缓存名称替代原件；Provider/Toolchain 固定 RC25 及其实际控制接口后续仍需独立证据。材料获取只下载公开归档，不执行安装脚本、连接数据库或改工作区依赖。
 
 本轮未逐段重读错误复盘全文，故不修改仓库代码、测试、配置或锁，仅补录独立取证。boundary 预计 374 项不变，未重跑正式 boundary/Vite+/中文/文档/Windows 质量链。真实认证、签名、连接、后端回收、规划、目录/ACL、启动、数据库写入和生产等所有正式准入仍保持 false，不启动 Docker、Prisma、数据库或执行 DDL/DML/授权。不改 main，不合并 PR #308。
+
+### 11.8.57 固定 pg 发布原件与真实 SDK 回环合成协议端验证
+
+维护者提供独立 14 个 npm 原始 tgz ZIP，实际 ZIP SHA-256 fba5dd5132cc3386882f7c87b94280f08d146554ef8dfd4774a73b5ec60fe5d3。重新核对当前 PR 基线 337a86444db5b104a9c6bc01420ed06fd9383a4c 的锁文件 Blob c84d33e449f228fee0e2818966603a8713d78efb，逐个比较归档实际 SHA-512 与锁定 SRI，14/14 一致；严格名册、唯一普通文件/目录、路径边界及大小审核后，在全新临时目录展开 138 项归档成员，核对 manifest 名称和版本。不运行安装脚本、不改仓库依赖或锁。实际解析 14 个依赖关系（含普通、可选及 pg-pool peer），全部指向同一独立临时目录的预期固定版本；ESM 与 CJS 的 pg Client 构造器一致，pg-native 不存在，加载的外部非内建模块均在该目录内。此为独立合成实验的扁平依赖闭包，不代替生产 pnpm 槽位、固定工具镜像文件或完整 Provider/Toolchain 原件审核。§11.8.56 的 pg 原件获取阻塞在此范围解除。
+
+协作 Linux Node 22.16.0，清空实验子进程环境（仅 PATH），加载实际发布版 pg@8.23.1、pg-protocol@1.16.1 及其固定依赖，不使用源码替身或自制客户端密码算法。原仓库两份门禁按 Git Blob cb8750b4c8bfa19f60e978f8d14943f2f8820567、73aa4d3d23b8fe691a3bcf1d5a0e6cacaa571d30 精确恢复且 node --check 通过，未修改。临时独立探针通过 pg 公共 Client 构造 stream 注入和 connect Promise、connect/error/end 事件，使用合成身份和口令、非 TLS、禁用 channel binding、独立回环动态端口 TCP 对端；启动消息实际字节严格匹配固定 user/database/application_name/client_encoding 顺序。对端以独立 Node Crypto PBKDF2/HMAC/SHA-256 和恒时 StoredKey 比较验证客户端证明，再生成独立 ServerKey 签名。所有 SQL 均未发送，成功收尾时 SDK 的唯一 Terminate 在本地消费，不发送到合成对端。
+
+首轮 13/13，补充实际异步口令回调迟到用例后的最终 14/14（696.417574ms），另一全新目录重新审核并展开 14 个原件、执行解析检查及同一探针，14/14（767.800898ms），零失败、取消、跳过、todo。临时探针 Git Blob 7b750d5f74bee4870b31a6e5403a8254b7338e48，SHA-256 f800ea7b106cf3c6bbe1cc95b8b8a62b8bb98c8cbfc99466ba2af03c23b84e3a；首次最终日志 SHA-256 e605b0ae0e97b292fbe9becce3d593f6c609f03e9e3d473dfb46c8924b56409a。记录真实连接事件、双方 TCP Socket/注入 stream close、Client end、监听关闭和原端口重新绑定，14 个场景均核对全部关闭证据。
+
+正常合成口令粘包及确定性逐字节桥接分片均完成；实际错误口令的证明不匹配且连接拒绝；实际错误服务端签名与 AuthenticationOk、参数、BackendKeyData、ReadyForQuery 在同一 TCP 数据块到达，受控路径仅投递 SASL final，连接 Promise 拒绝，connect 事件为 0、Client error 事件为 0；独立不受控合成对照实际复现 Promise 拒绝但 connect 事件为 1 的 §11.8.54 风险。明文、MD5、直接成功、混合 SASL 与 PLUS-only 五类拒绝均只发送 StartupMessage，无任何后续口令或证明帧；截断 EOF、沉默超时、合法最终帧粘包带非法尾随均拒绝。实际异步口令回调在 100ms 认证预算之后完成（固定延迟 300ms），只见已审核 StartupMessage 和服务端机制帧，不产生迟到客户端认证帧。逐字节用例是在真实 TCP 数据抵达后桥接层确定性分割，不宣称操作系统实际逐字节 TCP 分段。
+
+独立探针只连接自行创建的 127.0.0.1 合成端点，不启动 PostgreSQL、Docker 或 Prisma；不接入正式工具入口，不提供通用连接地址、真实凭据、业务 SQL 或规划权限。原控制器仍报告 socketClosed=false 及全部真实认证、签名、连接、后端回收、规划、基准、ACL、启动、写入与生产准入 false，实际回环关闭由探针独立验证，不将局部证据写成生产准入。已另行交付包含原始门禁副本、临时探针、归档验证、解析检查与实测日志的可复现 ZIP，不含第三方归档、node_modules 或凭据。实验不是已接线的正式 SDK 适配器；真实背压/任意调度、受控生产生命周期、Provider/Toolchain RC25 发布原件及实际公开控制入口、同连接规划与真实数据库后端回收仍缺证据。
+
+本轮重新取得 AI_MISTAKES 全文并核对固定 Blob，未完成逐段通读，未修改正式代码、测试、配置、依赖或锁；仅提交本节及对应验收、上下文和路线记录。boundary 预计仍为 374 项，新增 14 项为独立实际探针，未计入正式入口；未执行全量 boundary、Vite+、中文、文档、Windows 质量链。下一步沿原路线把已实测的固定 SDK 受控接线固化为仓库独立合成专项，并补齐 RC25 公开控制接口及同连接规划前置条件，不改变任何真实操作授权，不合并 PR #308。
