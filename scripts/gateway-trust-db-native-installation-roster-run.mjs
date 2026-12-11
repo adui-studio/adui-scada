@@ -78,6 +78,8 @@ export async function runGatewayTrustNativeToolInstallationRoster(root, original
         (evidence.selectedSnapshotCount === 0) !== (originalSelectionSha256 === null) ||
         evidence.unboundSlotCount !== roster.unboundCandidateSlotCount ||
         evidence.matchedUnpatchedSlotCount + evidence.missingOriginalSlotCount + evidence.patchedSlotCount !== roster.boundSnapshotCount ||
+        evidence.matchedPatchedSlotCount + evidence.pendingPatchedSlotCount !== evidence.patchedSlotCount ||
+        evidence.missingPatchedOriginalSlotCount > evidence.pendingPatchedSlotCount ||
         evidence.packageFilesVerified !== false || evidence.patchAppliedVerified !== false) fail("缺少同次包文件分类或独立原件证据");
     }
     stage = "独立固定锁与构建输入后置复验";

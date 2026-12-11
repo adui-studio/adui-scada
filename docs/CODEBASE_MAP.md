@@ -2892,3 +2892,10 @@ Windows 增量验收：`pnpm run build:core && pnpm run test:gateway:fins && nod
 - [安装名册编排](../scripts/gateway-trust-db-native-installation-roster-run.mjs)：可选原件读取端口，独立锁/输入前后复验、同次证据分类及摘要约束；原入口行为保持不变。
 - [载荷运行器](../scripts/gateway-trust-db-native-payload-run.mjs)、[OCI 归档审核](../scripts/gateway-trust-db-native-archive.mjs)、[载荷模型](../scripts/gateway-trust-db-native-payload.mjs)：向同次已封存名册传递原件端口，保留既有审核与回收边界。
 - [OCI 集成回归](../scripts/gateway-trust-db-native-filesystem.cases.mjs)：增加七项，既有边界专项入口与 ready 不变；实际隔离探针 18/18，正式 OCI 七项待集中验收，所有完整准入保持拒绝。
+
+## 2026-12-11 · A9-07c3b2 固定补丁后完整包文件审核候选
+
+- [固定补丁材料及清单推导](../scripts/gateway-trust-db-native-package-patch.mjs)：绑定唯一固定补丁、独立原件两个前置摘要与全清单派生，不执行补丁或包。
+- [包原件选择](../scripts/gateway-trust-db-native-package-originals.mjs)、[包文件比较](../scripts/gateway-trust-db-native-package-files.mjs)：在选定完整快照上绑定材料并重算预期清单，同次封存比较补丁槽位，未知或缺失原件保持待审核。
+- [安装名册编排](../scripts/gateway-trust-db-native-installation-roster-run.mjs)：补丁分类计数后置核验，不修改旧名册无端口语义。
+- [补丁专项](../scripts/gateway-trust-db-native-package-patch.cases.mjs)：八项合成元数据专项加入既有边界质量链，V8 适配 8/8，正式 Node 与真实包待验收。

@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { deriveNativeToolFixedPatchInventory, nativeToolFixedPatchHash, verifyNativeToolFixedPatchMaterial } from "./gateway-trust-db-native-package-patch.mjs";
 
 const store = "workspace/node_modules/.pnpm/";
 const entryLimit = 300000;
@@ -48,7 +49,7 @@ function validLocation(row) {
   return slot !== "node_modules" && validPart(slot) && row.name.split("/").every(validPart);
 }
 
-/** @param {OriginalArchive} original 独立原件清单 @param {RosterRow} row 同次名册记录 @param {FilesystemView} model 已封存模型 @param {(path: string) => void} account 累计比较预算 */
+/** @param {Pick<OriginalArchive, "entries"|"fileCount">} original 独立原件或固定补丁派生清单 @param {RosterRow} row 同次名册记录 @param {FilesystemView} model 已封存模型 @param {(path: string) => void} account 累计比较预算 */
 function matchPackage(original, row, model, account) {
   const expected = new Map(original.entries.map((entry) => [entry.path, entry]));
   if (expected.size !== original.entries.length || model.inspect(row.location)?.kind !== "directory") fail("原件清单或实际包根");
@@ -122,6 +123,8 @@ export function reviewNativeToolPackageFiles(graph, rows, rosterSha256, model, l
   }
   /** @type {Map<string, OriginalArchive | null>} 精确快照到原始归档证据 */
   const originals = new Map();
+  /** @type {Map<string, ReturnType<typeof deriveNativeToolFixedPatchInventory>>} 已独立绑定的固定补丁预期清单 */
+  const fixedPatched = new Map();
   /** @type {Set<string>} 已登记原始归档完整性 */
   const archives = new Set();
   for (const request of selection?.originals ?? []) {
@@ -129,10 +132,20 @@ export function reviewNativeToolPackageFiles(graph, rows, rosterSha256, model, l
     archives.add(request.integrity);
     const original = request.original;
     if (original && (original.status !== "GATEWAY_TRUST_NATIVE_TOOL_PACKAGE_ORIGINAL_REVIEWED" || original.name !== request.name || original.version !== request.version || original.integrity !== request.integrity || original.patchHash !== null || original.packageArchiveIntegrityMatched !== true || original.packageArchiveInventoryReviewed !== true || original.packageFilesVerified !== false || original.patchAppliedVerified !== false || sha(original.entries) !== original.inventorySha256)) fail("独立原件清单证据不一致");
+    const fixedPatchSelected = request.snapshots.some((reference) => reference.patchHash === nativeToolFixedPatchHash);
+    const patchIdentity = { name: request.name, version: request.version, integrity: request.integrity, patchHash: nativeToolFixedPatchHash };
+    /** @type {ReturnType<typeof deriveNativeToolFixedPatchInventory> | undefined} 固定补丁派生清单 */
+    let patchedInventory;
+    if (fixedPatchSelected) {
+      const material = verifyNativeToolFixedPatchMaterial(request.fixedPatchMaterial, patchIdentity);
+      if (selection?.sourceCommit !== material.sourceCommit) fail("固定补丁与选定构建来源不一致");
+      if (original) patchedInventory = deriveNativeToolFixedPatchInventory(original, material, patchIdentity);
+    } else if (request.fixedPatchMaterial !== undefined) fail("未选定固定补丁却存在补丁材料");
     for (const reference of request.snapshots) {
       const node = selected.get(reference.snapshot);
       if (!node || originals.has(reference.snapshot) || node.name !== request.name || node.version !== request.version || node.integrity !== request.integrity || node.patchHash !== reference.patchHash || node.required !== reference.required) fail("独立原件与已绑定快照不一致");
       originals.set(reference.snapshot, original);
+      if (reference.patchHash === nativeToolFixedPatchHash && patchedInventory) fixedPatched.set(reference.snapshot, patchedInventory);
     }
   }
   if (originals.size !== selected.size) fail("独立原件选择缺少已绑定快照");
@@ -142,6 +155,8 @@ export function reviewNativeToolPackageFiles(graph, rows, rosterSha256, model, l
   let missingOriginalSlotCount = 0;
   let patchedSlotCount = 0;
   let missingPatchedOriginalSlotCount = 0;
+  let matchedPatchedSlotCount = 0;
+  let matchedPatchedFileCount = 0;
   let comparedEntryCount = 0;
   let comparedPathBytes = 0;
   /** @param {string} path 已比较的相对路径 */
@@ -162,7 +177,16 @@ export function reviewNativeToolPackageFiles(graph, rows, rosterSha256, model, l
     if (node.patchHash !== null) {
       patchedSlotCount++;
       if (!original) missingPatchedOriginalSlotCount++;
-      evidence.push([row.location, row.snapshot, "PATCH_PENDING", original?.inventorySha256 ?? null, 0]);
+      const expectedPatch = fixedPatched.get(row.snapshot);
+      if (expectedPatch) {
+        const count = matchPackage(expectedPatch, row, model, account);
+        matchedPatchedSlotCount++;
+        matchedPatchedFileCount += count;
+        evidence.push([row.location, row.snapshot, "MATCHED_FIXED_PATCH", expectedPatch.inventorySha256, count]);
+      } else {
+        if (original && node.patchHash === nativeToolFixedPatchHash) fail("固定补丁缺少派生清单");
+        evidence.push([row.location, row.snapshot, "PATCH_PENDING", original?.inventorySha256 ?? null, 0]);
+      }
     } else if (!original) {
       missingOriginalSlotCount++;
       evidence.push([row.location, row.snapshot, "ORIGINAL_MISSING", null, 0]);
@@ -180,6 +204,7 @@ export function reviewNativeToolPackageFiles(graph, rows, rosterSha256, model, l
     packageFileComparisonSha256: sha({ rosterSha256, graphSha256, originalSelectionSha256, evidence }),
     selectedSnapshotCount: selected.size, matchedUnpatchedSlotCount, matchedFileCount, comparedEntryCount, comparedPathBytes,
     unboundSlotCount, missingOriginalSlotCount, patchedSlotCount, missingPatchedOriginalSlotCount,
+    matchedPatchedSlotCount, matchedPatchedFileCount, pendingPatchedSlotCount: patchedSlotCount - matchedPatchedSlotCount,
     sourceAuthenticated: false, actualInstallationRosterVerified: false, actualDependencyGraphVerified: false, dependencyClosureVerified: false,
     packageFilesVerified: false, patchAppliedVerified: false, auxiliaryContentsVerified: false, imageContentVerified: false, imageSecurityVerified: false,
     toolImageApproved: false, startupAdmitted: false, baselineCatalogVerified: false, baselineAclVerified: false,

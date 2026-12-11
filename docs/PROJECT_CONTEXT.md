@@ -5003,3 +5003,15 @@ Linux Node 22.16.0 实际从固定远端原文恢复完整原名册及内层文�
 不新增依赖、不修改锁文件、Dockerfile、main 或正式操作授权；未执行实际 Docker、数据库、Prisma、DDL/DML、授权、设备或生产操作。原件缺失、未绑定及带补丁包不能视为已匹配。完整名册、包文件、补丁、供应链、镜像安全、启动、数据库和生产准入保持 false。PR #308 继续 Draft。下一步为补丁后文件完整性，再按原路线推进 SBOM/许可证与供应链、双容器隔离、同连接 SCRAM 及集中验收；保留正式 OCI 集成复验门禁。
 
 详见 [ADR-0080 第 11.8.40 节](adr/0080-gateway-trust-postgresql-transaction.md)。
+
+## 2026-12-11 · A9-07c3b2 固定补丁后完整包文件审核候选
+
+固定构建源提交 380b605e2f292128df17b0db56c5062bd3f4bf08 的锁仅有 @mapbox/node-pre-gyp@2.0.3 补丁；实际获取补丁原件（3666 字节，Git Blob a6ab3f8af21e1dcdaec38da6bf509cc130d9119d，SHA-256 fc6dc26d54c0ffdfb451761e6c999eb6b15138a2e67c3d417e277a6bd34b57c8 与锁一致）及上游 v2.0.3 两个原始文件。隔离 V8 实际用已知 abc 向量验证 SHA-1/SHA-256 实现，重算三个原始 Git Blob 一致，严格按旧新行号、上下文、增删行数及顺序重建六个修改块（install 五、package 一），不接受模糊匹配。lib/install.js 原件 Blob 51839cc88eb07eaf57b484f52032f65abe0a50f9、10875 字节、SHA-256 d8aa09d97ea682525b8921d9974cd668015234625a03c73b215379cc260a5ccb；重建后 Blob 009b72610e8dd01c1195ce6e3870aa1349fee1d3、10608 字节、SHA-256 cd71fedeadb84516a7615c136df895ebd5ecb9ad7f054f225e623fde5163cd2e。lib/package.js 原件 Blob 5a8a759affc327d8aa3db9bdbe2a19b004e14939、2309 字节、SHA-256 f252a3fac0dd1b36bbbb160b5fadaedefeff20b74eaeb82f496ac39c039e2d9d；重建后 Blob eac0819dc172e2a52fe53fbecd1fc7dd141226df、2268 字节、SHA-256 6f87e8dbe293eeef54fc0b556020fe51219d7983c6dbdca6730e36d854447f1c。不是 Git apply 或固定 pnpm 实际应用结果，亦未取得真实 npm 原件。
+
+新增固定补丁材料与预期清单推导模块；选择快照时在读取任何原件前，精确绑定固定构建来源、包名称/版本、固定 SHA-512、完整快照补丁标识及独立构建输入中唯一补丁路径/Blob/长度/SHA-256（既有真实材料入口从固定 Git Blob 读取并计算原始证据）。固定补丁材料随原件选择摘要绑定，封存名册重新校验材料与来源、原件清单摘要、两个目标原件的类型/长度/SHA-256 和普通文件权限；仅替换两个目标条目的预期长度和摘要，保留原有路径、所有其他文件/目录及执行位，不在宿主应用补丁、执行任意补丁命令或写入原件。沿原同次已封存文件模型完整双向比较，固定补丁匹配独立计数 matchedPatchedSlotCount/matchedPatchedFileCount，patchedSlotCount 仍为所有带补丁槽位总数，pendingPatchedSlotCount 为其未匹配部分，缺失补丁原件仍为待审核子集。原未打补丁计数及无原件端口的名册入口保持原语义；未识别补丁不提升状态，固定补丁材料遗漏、错来源、原件前置文件不一致或实际任意条目变化拒绝。上层继续复核分类总数、双锁、固定输入、原回执及归档回收，所有完整准入及 patchAppliedVerified/packageFilesVerified 仍为 false。
+
+新增八项仓库专项：实际候选源码经 V8 去除 ESM 导入导出后以 Node 内置模块适配器执行 8/8、53 个断言（SHA-256 实现已知向量复核；Buffer、assert、深比较、克隆为有限适配，原件报告和封存文件系统为合成元数据）。覆盖材料与包身份、固定前置文件、仅两个变更且其他文件/执行位保留、缺失/重复/篡改、补丁后完整清单匹配、漏应用或额外/缺失/其他文件/执行位变化拒绝、材料/来源漂移和缺失原件待审核；五份候选适配语法解析通过。实测测试 Blob 04f704b6499856baec4ae2d2bf75705fa32d6aaf，最终 dbc5660859786a5529590999c34ec4c4a0200cc6 仅对两个故意非法元数据用例增加 JSDoc 双重类型转换，经程序化核对还原后逐字一致，断言和运行语义未变。原件选择、同次导出外层接线静态核对，未执行真实固定材料/OCI 全链。Linux Node 22.16.0 可用，但两次本地压缩恢复 Blob 不匹配，均拒绝生成错误候选（E-269）；首轮临时 V8 适配器 SHA-256 局部变量遮蔽触发 TDZ，修正适配器后八项全通过，未修改生产算法。未执行原生 Node 专项、TypeScript、正式 Vite+、全仓中文/文档/共享配置、真实 npm 归档、固定 pnpm 应用及真实 OCI 回归。根边界专项与共享配置精确命令同步追加，ready 原值不变；集中预计 302 项（294+8），不是本轮已通过 302 项。GitHub 直连 DNS 失败；重新取得当前 AI_MISTAKES 全文（2381 行、340477 字符）并程序化筛查全部段落及复读相关条目，未逐段人工通读。
+
+不新增依赖，不修改现有锁文件、补丁、Dockerfile、main 或真实操作授权，不执行实际 Docker、Prisma、数据库、DDL/DML、授权或生产操作。固定摘要表为仅针对一个既有固定补丁的保守候选；真实 npm 原件若与上游前置字节不同必须拒绝，不能为通过而放宽。下一批按原路线推进 SBOM、许可证与供应链，仍保留补丁正向实际原件、固定 pnpm 语义、完整 OCI、双容器隔离、同连接 SCRAM 和集中验收门禁。PR #308 保持 Draft。
+
+详见 [ADR-0080 第 11.8.41 节](adr/0080-gateway-trust-postgresql-transaction.md)。

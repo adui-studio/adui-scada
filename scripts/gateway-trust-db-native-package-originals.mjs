@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { bindNativeToolInstallationLock } from "./gateway-trust-db-native-installation-roster.mjs";
 import { reviewNativeToolPackageArchive } from "./gateway-trust-db-native-package-archive.mjs";
+import { bindNativeToolFixedPatchMaterial, nativeToolFixedPatchHash } from "./gateway-trust-db-native-package-patch.mjs";
 
 const archiveLimit = 128 * 1024 * 1024;
 const totalArchiveLimit = 512 * 1024 * 1024;
@@ -78,9 +79,15 @@ export function reviewNativeToolPackageOriginals(input, proof, selectedSnapshots
     if (patchHash !== null) patchedSnapshotCount++;
   }
   // 先完整检查所有请求，再读取任何原件；输入顺序不影响绑定摘要。
-  const plan = [...requests.values()].sort((a, b) => compare(a.archiveName, b.archiveName)).map((request) => Object.freeze({
-    ...request, snapshots: Object.freeze(request.snapshots.sort((a, b) => compare(a.snapshot, b.snapshot)).map((row) => Object.freeze(row))),
-  }));
+  const plan = [...requests.values()].sort((a, b) => compare(a.archiveName, b.archiveName)).map((request) => {
+    const fixedPatchMaterial = request.snapshots.some((row) => row.patchHash === nativeToolFixedPatchHash)
+      ? bindNativeToolFixedPatchMaterial(input, { name: request.name, version: request.version, integrity: request.integrity, patchHash: nativeToolFixedPatchHash })
+      : undefined;
+    return Object.freeze({
+      ...request, snapshots: Object.freeze(request.snapshots.sort((a, b) => compare(a.snapshot, b.snapshot)).map((row) => Object.freeze(row))),
+      ...(fixedPatchMaterial === undefined ? {} : { fixedPatchMaterial }),
+    });
+  });
   const selectionSha256 = createHash("sha256").update(JSON.stringify({ sourceCommit: proof.sourceCommit, lock: proof.lock, graphSha256: proof.installationGraphSha256, plan })).digest("hex");
   const sourceCommit = proof.sourceCommit;
   const expectedInstallationGraphSha256 = proof.installationGraphSha256;
