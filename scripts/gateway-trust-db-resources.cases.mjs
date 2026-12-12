@@ -2161,7 +2161,10 @@ void test("保留现场停止只发送一次固定快速关闭信号及一次等
   for (const indexBacked of [false, true]) {
     const f = retainedStopFixture(indexBacked);
     const fingerprint = stopFingerprint(f);
-    const report = stopGatewayTrustDbRetainedLab(f.run, ["--confirm-stop-retained-lab", fingerprint]);
+    const report = stopGatewayTrustDbRetainedLab(f.run, [
+      "--confirm-stop-retained-lab",
+      fingerprint,
+    ]);
     assert.equal(report.status, "GATEWAY_TRUST_RETAINED_LAB_STOPPED");
     assert.equal(report.containerState, "EXITED");
     assert.equal(report.containerStopped, true);

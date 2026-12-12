@@ -1981,7 +1981,12 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       process.argv[2] === "--cleanup-stopped-lab" &&
       process.argv[3] === "--confirm-delete-disposable-stopped-lab";
     requireMatch(
-      process.argv.length === 2 || diagnose || diagnoseRetained || stopPlan || stopRetained || cleanup,
+      process.argv.length === 2 ||
+        diagnose ||
+        diagnoseRetained ||
+        stopPlan ||
+        stopRetained ||
+        cleanup,
       "可信采集宿主只读入口不接受额外参数",
     );
     requireMatch(process.platform === "win32", "可信采集宿主仅允许 Windows 本机 Docker Desktop");
