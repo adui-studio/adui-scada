@@ -338,8 +338,14 @@ void test("独立元数据审核返回原登记并拒绝报告副本，不宣称
         image.imageId,
       ),
     );
-    assert.throws(() => verifyGatewayTrustNativeToolLocalImage({ ...image }, inspect), /原始构建身份/u);
-    assert.throws(() => verifyGatewayTrustNativeToolLocalImage(f.review(raw), inspect), /原始构建身份/u);
+    assert.throws(
+      () => verifyGatewayTrustNativeToolLocalImage({ ...image }, inspect),
+      /原始构建身份/u,
+    );
+    assert.throws(
+      () => verifyGatewayTrustNativeToolLocalImage(f.review(raw), inspect),
+      /原始构建身份/u,
+    );
   }
 });
 
@@ -356,7 +362,12 @@ void test("元数据模式仍拒绝目标清单和配置原始字节篡改", () 
     raw[0] ^= 1;
     f.files.set(path, raw);
     deny(
-      () => reviewGatewayTrustNativeToolArchiveIdentity(tar(f.files), encode(f.metadata), encode(f.inspect)),
+      () =>
+        reviewGatewayTrustNativeToolArchiveIdentity(
+          tar(f.files),
+          encode(f.metadata),
+          encode(f.inspect),
+        ),
       "归档 Blob 摘要或长度",
     );
   }
@@ -450,7 +461,10 @@ void test("同次身份导出保留原审核对象且独立报告不宣称层、
   assert.equal(x.paths.length, 1);
   assert.ok(x.paths.every((path) => !existsSync(path)));
   verifyGatewayTrustNativeToolLocalImage(image, x.inspect);
-  assert.throws(() => verifyGatewayTrustNativeToolLocalImage({ ...image }, x.inspect), /原始构建身份/u);
+  assert.throws(
+    () => verifyGatewayTrustNativeToolLocalImage({ ...image }, x.inspect),
+    /原始构建身份/u,
+  );
   assert.equal(image.imageId, x.f.inspect.Id);
   assert.deepEqual(
     Object.fromEntries(
