@@ -1089,3 +1089,24 @@ ADui-PR308-Node-v24.18.0-linux-x64-material.zip（SHA-256 71fe06b6919206da56a47e
 新增 `gateway-trust-db-native-initial-evidence.mjs`，复用固定内置角色成员名册及系统 ACL 比较 SQL；安装后查询仍排除控制函数，初始阶段包含该函数，安装后两条 SQL 字节与父提交一致，固定成员名册深冻结。独立增加唯一 plpgsql 名称、pg_catalog Schema、owner OID 10 与有界版本观察；四库名册及所有者、选定越权布尔条件、原始 ACL NULL/显式空/文本观察；固定成员行、选定系统对象 ACL 和 UTC 等五项输出设置观察。初始扩展版本、四库原始 ACL、输出设置只作两次事务内一致性比较，不把数据库自报值作为独立金样，不回显原始值；成功仅返回有限候选标志，`initialIndependentBaselineVerified` 和所有实际认证、连接、目录/ACL、计划、回收、写入、启动及生产准入 false。显式空 ACL 两次一致仍不是实际独立基准匹配。真实 public 原始 ACL、独立扩展版本/成员、固定镜像初始名册、实际 GUC 恢复、认证和 RC25 规划接线、底层命令标签/ReadyForQuery、双容器宿主与独立回收仍待完成。
 
 新增10项并入原 native-session cases，原17及原 psql8 一同使用连接器读取候选原文在 V8 适配执行，首轮34/35（E-286），修正后35/35（214ms）；适配 Node 内置接口及同步阻塞，不是正式 Node/TypeScript/Vite+ 或 PostgreSQL 实测。原测试入口和 ready 不改，默认 boundary 预计393、独立 pg20 不变；原88项未复跑。缺固定材料且 Git 直连 DNS 不通；重新获取错误复盘并核对相关条目，未逐段重新通读，明确保留 Draft 流程及正式验收缺口。详见 VALIDATION、E-285/E-286，不据此批准实际连接、初始化、授权、启动、写入或合并。
+
+### 11.8.73 PostgreSQL 19.0 独立初始权限源证据及固定名册要求
+
+以父提交 `50b098a1675d1aca82403a4b2022430a4db7e23e` 的实际候选为起点，独立取回上游 PostgreSQL REL_19_0 提交 `5c839a2a08b9b87a349be97371fac6c5a2873b10`，相关源 Blob/行见 VALIDATION。固定来源仅是源码证据，不证明 PostgreSQL 19.0-trixie 镜像已恢复或其打包二进制与源完全一致。固定引导不接受外部角色/库名，执行指定 initdb 与 createdb，无额外 GRANT/REVOKE；结合上游初始化及 ACL 实现，得到以下待镜像取证的初始候选：
+
+| 数据库 | 原始 datacl | owner 直接普通权限 | PUBLIC 直接普通权限 |
+| --- | --- | --- | --- |
+| adui_scada_gateway_trust_lab | NULL | CREATE、CONNECT、TEMPORARY | CONNECT、TEMPORARY |
+| postgres | NULL | CREATE、CONNECT、TEMPORARY | CONNECT、TEMPORARY |
+| template0 | 显式非空 | CREATE、CONNECT、TEMPORARY | CONNECT |
+| template1 | 显式非空 | CREATE、CONNECT、TEMPORARY | CONNECT |
+
+上游 initdb 对 template0/template1 明确撤销 PUBLIC CREATE/TEMPORARY；新库 ACL 不继承模板。每项 grantor 为 owner OID10，无显式 grant option；owner 的隐式授权能力不等于 ACL 项含 grant option。后续固定查询应分别检查 NULL/非 NULL 状态、原始显式数组非空及规范化展开的完整有序或多重集合（双向 EXCEPT ALL/等价精确比较），拒绝任一遗漏、额外、重复、错误 grantor/grantee/grant option。不要依赖 ACL 输出文本顺序、按权限子集过滤或将显式空数组回退为默认 ACL；原两个模板的 allowconn/template 状态沿用已核对条件。四库共18条展开直接权限（两个普通库各5、两个模板库各4）。public Schema 原始目录归属 pg_database_owner OID6171，initdb 另授 PUBLIC USAGE，源推导要求 owner CREATE/USAGE 与 PUBLIC USAGE、grantor owner、无显式 grant option，并核验原始非空及精确条目。当前库 selected ACL 和当前安装后收紧 ACL 不混用。
+
+plpgsql 控制文件明确 1.0、pg_catalog、trusted、不可 relocate；初始化执行 CREATE EXTENSION，固定脚本定义三个函数 plpgsql_call_handler()、plpgsql_inline_handler(internal)、plpgsql_validator(oid) 与受信语言 plpgsql，语言 owner 指向扩展 owner。以此形成四个逻辑成员候选及固定签名、类型、所有者/依赖方向检查；实际 pg_depend deptype=e 的完整成员和命名空间/扩展依赖、语言与函数属性、控制文件和共享库字节须由独立指定镜像确认，不能只核对扩展名/版本或假定所有依赖数量。上游 pg_auth_members 初始化三项及默认授权属性与当前固定成员名册一致。pg_control_system 的 BKI OID3441、owner/security definer/ACL 默认属性已取得，未取得最终完整初始权限变更链，不凭 BKI 或 pg_init_privs 自证完成其最终 ACL/全库名册。
+
+GUC：固定源码编译默认 DateStyle ISO MDY、IntervalStyle postgres、bytea_output hex、lc_monetary C；initdb 以 locale 设置 lc_monetary 并依据 lc_time 生成 DateStyle。项目指定 en_US.utf8、事务内固定 UTC；实际镜像 libc/locale 规范化结果及 pg 客户端启动选项仍须独立观察。不要将原合成 `[UTC, ISO DMY, postgres, hex, en_US.utf8]` 自动作为实际会话恢复值，必须独立批准实际固定设置及 RC25 restore 请求字节。当前原生认证入口仍只允许 adui_scram_probe 合成身份且 startup 无实际只读选项；实际连接需独立固定启动参数与 SCRAM/ReadyForQuery，不能直接修改探针目标以跨越门禁。
+
+当前候选的实际六个 V8 合成读取中，稳定空 ACL、全 NULL、版本漂移和非基准输出设置可作为有限候选，额外越权标志拒绝；这与 §11.8.72 的未签发独立基准相符，不是真实权限已被绕过。下一次实现应把独立来源与镜像身份、引导输入和实际初始目录绑定，保留原始角色/ACL/扩展/GUC 负向案例，覆盖稳定但不匹配金样、来源缺失/篡改及错误阶段，禁止自行学习当前受检库作为独立金样；底层认证/查询标签/回收仍独立完成。
+
+本轮未恢复实际固定 SDK、镜像或完整 Node 源码工作区，未执行真实 Node/TS/Vite+ 或数据库；重新取得错误复盘全文但未逐段重读，因此仅提交独立源码取证和实现设计，不修改代码、测试、依赖或入口。默认 boundary 预计393、独立 pg20 和全部实际准入不变，原 Draft PR 不合并。

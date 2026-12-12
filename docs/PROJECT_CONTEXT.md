@@ -5244,3 +5244,9 @@ clientScramRequired、nativeConnectionVerified、planningConnectionVerified、da
 在原 Draft PR #308 父提交 `0254e930a8f8da23aac8fa6aaa0241c598fc2f88` 上实现 `verifyGatewayTrustNativeInitialControlSession`，与旧身份入口共享唯一消费、同一事务、固定预算、未知在途拒绝回滚及脱敏清理。原 psql 初始目录核验抽为内部固定读取函数；安装后成员关系及系统 ACL SQL 提取后保持原字节，初始查询单独纳入 pg_control_system，角色固定名册及成员深冻结。初始候选六项 SET LOCAL 后核验身份与已有三项目录，新增唯一 plpgsql（名称、Schema、所有者、观察版本）、四库原始 ACL 与选定越权、固定内置成员、选定系统 ACL 和五项输出设置两次一致，再核验同一后端/事务身份并回滚关闭。两次观察不证明实际完整初始名册、无并发或 RC25 恢复；原始 ACL、版本及 GUC 不进入报告，独立初始基准及所有真实准入均 false。
 
 协作环境 Git DNS 不通、无固定 Node 24.18.0/RC25 材料，使用连接器获取最终原文执行 V8 适配，35/35（原身份17、原 psql8、新10），未运行真正 Node test runner、固定 TS、Vite+、完整文档/中文检查及历史88项。默认 boundary 预计393（383+10），独立pg20不变；已重新获取错误复盘全文并核对相关条目，未逐段重读，作为 Draft 候选明确记录规范缺口。见 VALIDATION、ADR-0080 第11.8.72节；尚无真实初始化或其他操作授权。
+
+## 2026-12-12 · A9-07c3b2 PostgreSQL 19.0 独立初始权限源码取证
+
+在 PR #308 父提交 `50b098a1675d1aca82403a4b2022430a4db7e23e` 核对现有初始原生候选与固定引导脚本。独立取得 PostgreSQL REL_19_0 固定提交 `5c839a2a08b9b87a349be97371fac6c5a2873b10` 源码：initdb 在两个模板库撤销 PUBLIC CREATE/TEMPORARY，createdb 新记录 datacl 为 NULL、不复制模板数据库 ACL；默认数据库 ACL 为 owner CREATE/CONNECT/TEMPORARY 和 PUBLIC CONNECT/TEMPORARY，普通权限无显式 grant option。由此推导目标库和 postgres 原始 ACL NULL、template0/template1 显式非空 ACL，两个模板库 PUBLIC 仅 CONNECT；后续需按原始状态及双向精确展开名册检查，不比较 ACL 文本顺序，不因缺项而误通过。plpgsql 源码默认版本1.0、pg_catalog，安装脚本定义三个固定函数及一个受信语言；具体依赖成员、二进制及完整初始 ACL/系统名册仍要核实指定镜像。GUC 的编译默认与 initdb locale 生成值不同，原合成 ISO DMY 不能直接用于真实启动与恢复。
+
+实际执行六个当前共享读取器 V8 合成观察，五个接受、明确额外越权标志拒绝；稳定空 ACL、稳定错误扩展版本和稳定非默认输出设置仍能成为有限候选，独立基准始终未获准。这次为独立上游源码证据和实现约束，未修改代码或测试。Git 直连与原始源码下载失败，当前提交无 pull_request/push Actions 记录；固定 Node/RC25 原件仍未恢复，未运行正式 Node/TS/Vite+、真实 Docker/数据库，已重新取得错误复盘全文但未逐段重读，保持仅文档取证。下一步按 ADR-0080 §11.8.73 补齐独立名册及实际镜像证据，再接真实身份与固定原生规划；所有实际准入 false。

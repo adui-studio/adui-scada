@@ -8041,3 +8041,40 @@ Git 直连 DNS 失败；当前协作容器 Node 22.16.0，未取得原固定 Nod
 正向顺序为 BEGIN、6 SET、原身份、8 固定目录/补充 SELECT 两轮、原身份、ROLLBACK、关闭（26条查询、一次关闭）；原独立身份与 psql 行为不退化。初始扩展缺失/额外/错误 owner/ns/版本漂移、初始四库名册重复/缺项/越权、原始 ACL NULL/显式空跨轮漂移、额外成员及系统 ACL、五项输出设置逐项漂移、未知在途与关闭失败脱敏、跨入口竞争均纳入新增回归。固定成员数组及每项冻结，不能从外部修改既定预期。当前仅候选观察，允许两次一致且形状合规的显式空 ACL 并保留独立基准 false；不是实际完整四库授权合格，不证明真实初始 public 原始 ACL、plpgsql 版本/成员独立金样或真实 GUC 恢复。
 
 Git 直连 DNS 失败，当前 Linux Node 22.16.0，无 pnpm、固定 Node24.18.0 与 RC25 材料，未恢复完整 Node 工作区或实测 ESM 链、正式 checkJs、Vite+、中文、文档、Docker、真实 PG19。已重新取得 AI_MISTAKES 2472 行全文并核对相关条目，未逐段重新通读；记录 Draft 候选的流程缺口，不声称完整 AGENTS 编码前阅读已通过。既有 package.json 和共享配置精确测试入口原文不变（新增用例进入原 cases 文件），ready 不变；默认 boundary 预计 393（383+10），不是本轮已运行数量；独立 pg20 和历史 88/88 未复跑。所有真实认证、规划、安装、权限、写入、启动及生产准入 false，真实后端回收未核验。见 ADR-0080 第 11.8.72 节、E-285/E-286。
+
+## 2026-12-12 · PR #308 PostgreSQL 19.0 初始 ACL 独立源码证据
+
+父提交 `50b098a1675d1aca82403a4b2022430a4db7e23e`，PR #308 Draft、Assignee adui-dev、70 提交。连接器实际解析 PostgreSQL [REL_19_0 标签](https://github.com/postgres/postgres/tree/REL_19_0) 为提交 `5c839a2a08b9b87a349be97371fac6c5a2873b10`，按固定 ref 读取相关原文。关键源 Blob（上游，不是项目或镜像 Blob）：
+
+| 源路径 | Git Blob | 核对依据 |
+| --- | --- | --- |
+| `src/bin/initdb/initdb.c` | `d41707246e62ca72dc3a55c22d0c3ee29ee7ef07` | 1313–1336 locale/GUC、1820 初始 Schema 授权、1996 扩展、2033/2052–2053/2073 四库来源 |
+| `src/backend/commands/dbcommands.c` | `5ca1a299efdf72901ab7d692e45324c250143c9a` | 1498–1503 新库 ACL NULL、不继承模板 ACL |
+| `src/backend/utils/adt/acl.c` | `12a6e0153b1ba7dbaa9e2fb86f8bac6e42f72d06` | 850–854 默认库 ACL、912–935 授权者及无显式 grant option |
+| `src/backend/catalog/aclchk.c` | `8c70e65d03b8cd434253a31949dc79ef1c8858b0` | 2163/2197/2211–2218 展开默认 ACL、合并变更及持久化 |
+| `src/include/utils/acl.h` | `13fe6df098894bf75faab3df01c32ff810404aa4` | 46 PUBLIC=0、162/169 库与 Schema 权限集合 |
+| `src/include/catalog/pg_database.dat` | `4ce20dbe81ff8be3da791e5689454cb277d8c8ba` | template1 初始 NULL |
+| `src/include/catalog/pg_namespace.dat` | `3075e142c735663e49949d2b76b5947707003f19` | public owner=pg_database_owner |
+| `src/include/catalog/pg_authid.dat` | `2960707c7293ae3af337c10ff0a4b5aa85c24cb0` | OID 10/6171 与预定义角色 |
+| `src/include/catalog/pg_auth_members.dat` | `246373251d431b168c54ab47c9c94a7853304be5` | 三项 pg_monitor 成员关系 |
+| `src/include/catalog/pg_auth_members.h` | `b029cc575a5cc043383a79e5ba953621f4697371` | grantor=POSTGRES、admin=f、inherit/set=t |
+| `src/pl/plpgsql/src/plpgsql.control` | `42e764bf36b11a5909ad493a9c0214c53262f8bd` | 默认版本1.0、pg_catalog、trusted/non-relocatable |
+| `src/pl/plpgsql/src/plpgsql--1.0.sql` | `6e5b990fccc068e1782f72b58684a6efd29dbdcb` | 三函数、一语言及所有者 |
+| `src/backend/utils/misc/guc_parameters.dat` | `f08536af5c31baf1a06ce9a43da4ff2018bcd05d` | 397/623/1364/1570 编译默认，区别 initdb locale |
+| `src/include/catalog/pg_proc.dat` | `35d7d3c55a8f43e334f0de80a295f482ff5fd975` | 12319 附近 pg_control_system OID3441 |
+| `src/include/catalog/pg_proc.h` | `2f9e0b695e26b8df56f101ce0e2d6e3c2e30b5ed` | 43/64/129 函数原始 BKI 属性 |
+
+项目引导 Blob `b1e88a2c39a89ffb8dedb9ad5d8d80b00ac8aa44` 调用固定 initdb（UTF8/en_US.utf8/OID10 安装角色）及 createdb，不附加权限修改。当前候选 Blob `74f0cd825c2d9f3417981feb50e2385d61448995` 的数据库 ACL 仅禁止展开后的额外条目，没有证明必需条目均存在；扩展版本与输出设置仅观察。实际 V8 原文模块体（替换 ESM 和 isDeepStrictEqual；SQL 未执行）使用六组合成读取行：
+
+| 合成输入 | 实际候选读取结果 |
+| --- | --- |
+| 四库均 NULL | 接受 |
+| 四库均显式空 ACL | 接受 |
+| plpgsql 版本 2.0 | 接受 |
+| 普通库 NULL、模板库显式 ACL | 接受 |
+| IntervalStyle=iso_8601、bytea_output=escape | 接受 |
+| 四库一项 selectedAclMatched=false | 拒绝（初始四库直接授权） |
+
+前五项不是独立基准验收通过；本批只执行单轮共享读取函数，复用上一批双次一致性测试的机制，不声称重复执行了完整会话或35/35。上述合成 SQL 返回布尔不能验证真实 ACL。源推导仅产生待独立核实的名册，特别是模板库不能用全 NULL 金样。pg_control_system 的完整初始化 ACL、扩展实际成员及完整系统对象名册仍缺证；不以 pg_proc BKI 默认或数据库自报 pg_init_privs 单独证明最终 ACL。
+
+既有维护者清单查询证据为 PG19.0-trixie index `sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e`、AMD64 manifest `sha256:3fb624f672a1cb628d0bdc0f533cffad31345421eedf16ab1f85ed1ea0d07d2e`，官方目录 config `sha256:d4bc84774caeb69f85d1453368c340824392d6ca9bca20ba8594b7f47ffa39e2`；未在本轮恢复这些实际镜像字节或证明包构建与上游源码一致。当前 Linux Node22.16.0，无 pnpm；GitHub DNS 不通，原始下载未成功，当前 HEAD 的 pull_request/push Actions 查询均无记录。已重新获取 AI_MISTAKES 2484 行全文，未逐段重读，故本批仅取证文档，不改代码/测试/配置/锁，未执行 Node ESM、TS/Vite+、中文/文档正式检查、历史35或88项、真实 Docker/PG。默认 boundary 预计393、独立 pg20 不变；所有实际准入 false。详见 ADR-0080 §11.8.73。
