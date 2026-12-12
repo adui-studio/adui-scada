@@ -1643,7 +1643,10 @@ function observeGatewayTrustDbStoppedLab(run, matched, retained = false) {
     if (!observations.creationLabelsMatch || !observations.volumeReferencesMatch) {
       return finish("MISMATCH", "CREATION_OR_VOLUME_REFERENCES");
     }
-    if (!observations.neverStarted && (!retained || !["RUNNING", "EXITED"].includes(observedState))) {
+    if (
+      !observations.neverStarted &&
+      (!retained || !["RUNNING", "EXITED"].includes(observedState))
+    ) {
       return finish("MISMATCH", "CONTAINER_IDENTITY_OR_STATE");
     }
     stage = retained ? "RETAINED_SNAPSHOT" : "STOPPED_SNAPSHOT";

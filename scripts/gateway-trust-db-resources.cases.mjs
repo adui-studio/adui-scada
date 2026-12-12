@@ -1945,7 +1945,10 @@ void test("保留现场诊断拒绝暂停、重启、死亡、未知状态及启
 
 void test("保留现场诊断仍拒绝外部卷引用、网络成员及权限挂载漂移", () => {
   const references = fixture();
-  createStoppedGatewayTrustDbContainer(references.run, reserveGatewayTrustDbResources(references.run));
+  createStoppedGatewayTrustDbContainer(
+    references.run,
+    reserveGatewayTrustDbResources(references.run),
+  );
   setRetainedFixtureState(references, "running");
   references.state.alter = (args, result) =>
     args[1] === "ls" && args.at(-1) === "volume=" + target.volume
@@ -1963,7 +1966,10 @@ void test("保留现场诊断仍拒绝外部卷引用、网络成员及权限挂
   assert.equal(attached.outcome, "MISMATCH");
   assert.equal(attached.rejectedCheck, "NETWORK_OR_PRIVILEGES");
   const privilege = fixture();
-  createStoppedGatewayTrustDbContainer(privilege.run, reserveGatewayTrustDbResources(privilege.run));
+  createStoppedGatewayTrustDbContainer(
+    privilege.run,
+    reserveGatewayTrustDbResources(privilege.run),
+  );
   setRetainedFixtureState(privilege, "running");
   privilege.state.container.privileged = true;
   const unsafe = observeRetainedFixture(privilege);
@@ -2006,9 +2012,7 @@ void test("保留现场诊断拒绝状态变化、读取失败及空资源名册
   const absent = fixture();
   let lists = 0;
   absent.state.alter = (args, result) =>
-    args[0] === "container" &&
-    args.at(-1) === "name=" + target.container &&
-    ++lists === 3
+    args[0] === "container" && args.at(-1) === "name=" + target.container && ++lists === 3
       ? { status: 0, stdout: containerId }
       : result;
   const appeared = observeRetainedFixture(absent);
