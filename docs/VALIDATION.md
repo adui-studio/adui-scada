@@ -8129,3 +8129,11 @@ Node22.16.0 实际独立临时探针（真实 ESM、Node 内置 assert/test，�
 协作容器实际 Node 22.16.0，找不到 Docker、skopeo、crane 或 psql；curl 访问 registry-1.docker.io 与 apt.postgresql.org 均为 DNS 无法解析（退出 6、HTTP 000），网页端固定 registry manifest 及确切 .deb/.buildinfo 不能直接读取，二进制下载端口失败。未取得任何镜像或包原始字节；不宣称实际 PostgreSQL 19 安装内容通过。
 
 下一步优先采集固定官方 registry 原始 index、AMD64 manifest、config 与12个压缩层（15个原始对象；层大小合计169873667字节），按固定摘要及描述符大小验证全部对象，并用 config 的有序 DiffID 核验完整解压层。已存在的本机镜像可用 `docker image save --platform linux/amd64` 导出固定 manifest 引用作备用原件，只允许保存镜像、不自动 pull 或启动；导出可能重建清单或重压缩，必须区分导出证据与原始 registry 证据。 具体采集与后续文件核验见 ADR-0080 §11.8.78。保留原生工具归档的构建回执及依赖目录约束，不为官方 PostgreSQL 镜像伪造工具构建回执或修改该门禁。只在实际原件取得后评审独立 PostgreSQL 审核路径；不将受检镜像自报文件或数据库目录用作独立预期。默认 boundary 预计406、独立 pg20 不变，历史88项及正式质量链未复跑。已重新取得当前错误复盘2490行并筛查相关条目，未逐段通读；本批仅取证及文档，不编写或修改仓库代码、测试、配置或依赖。所有真实数据库、启动、写入与生产准入仍关闭，PR #308 保持 Draft。
+
+## 2026-12-12 · PR #308 镜像 index 匹配及集成验证范围调整
+
+父提交 `1e3ad3e406dc5e058ea52b56a54a4b1b47d3e7e6`。维护者于 2026-12-12 明确同意收敛验证范围、优先真实 PostgreSQL 集成验证。维护者 Windows 实际执行 `docker image inspect postgres:latest --format '{{json .RepoDigests}}'`，返回 `["postgres@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e"]`，与已锁定 index 完整摘要一致。这是本地 RepoDigest 观察，不是 AMD64 manifest/config 原始字节或实际运行版本的证明；仍使用 §11.8.76 固定 AMD64 manifest（`sha256:3fb624f672a1cb628d0bdc0f533cffad31345421eedf16ab1f85ed1ea0d07d2e`），禁止按 latest 启动。
+
+维护者批准范围见 [ADR-0080 第 11.8.79 节](adr/0080-gateway-trust-postgresql-transaction.md)。复用当前 `pnpm run db:prisma8:gateway:host:preflight`（固定 Windows 本机 Docker Runner，仅读取 info/inspect/ls，检查固定 manifest 引用、平台和同名/同项目资源为空并双次复核；不拉取、创建、删除、启动或访问库）。实际预检未取得，不能以 RepoDigest 替代。若固定 manifest 无法在本地解析或资源不为空，停止并诊断，不自动拉取、接管、清理或改锁。
+
+本次仅核对维护者提供的完整摘要、远端固定候选与现有只读入口；未取得原始 registry 对象、未运行 Docker 宿主预检、数据库、原生 Prisma、正式 Node/Vite+ 或文档质量链。协作环境只有 Node 22.16.0，未找到 Docker、pnpm、vp，Git 克隆因 DNS 失败；未修改代码、测试、配置、依赖或执行入口，不宣告任何新增测试通过。默认 boundary 预计 406，原独立 pg20 与历史 88 项证据不变，PR #308 保持 Draft，待独立操作授权。

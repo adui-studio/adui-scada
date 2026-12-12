@@ -1338,3 +1338,15 @@ GUC：固定源码编译默认 DateStyle ISO MDY、IntervalStyle postgres、byte
 4. 按完整层顺序复核目录、普通文件、链接、whiteout 和 opaque directory；只做内存或受控离线读取，不把不受信任 TAR 路径直接写到宿主。不以单个含 PostgreSQL 的122782383字节层替代所有层；后续层可能覆盖文件。分别取得 postgres、initdb、postgres.bki、system_functions.sql、system_constraints.sql、system_views.sql、information_schema.sql、snowball_create.sql、plpgsql 控制/安装文件、共享库与包版本证据的实际字节、文件类型、大小及 SHA-256。固定 PGDG 包原件、签名 Packages 记录与实际镜像文件的比较属于独立来源证据，不以 APT 目录大小代替摘要。
 
 保留原生工具归档的构建回执及依赖目录约束，不为官方 PostgreSQL 镜像伪造工具构建回执或修改该门禁。只在实际原件取得后评审独立 PostgreSQL 审核路径；不将受检镜像自报文件或数据库目录用作独立预期。默认 boundary 预计406、独立 pg20 不变，历史88项及正式质量链未复跑。已重新取得当前错误复盘2490行并筛查相关条目，未逐段通读；本批仅取证及文档，不编写或修改仓库代码、测试、配置或依赖。所有真实数据库、启动、写入与生产准入仍关闭，PR #308 保持 Draft。
+
+### 11.8.79 维护者批准的非生产集成验证范围收敛
+
+维护者于 2026-12-12 明确同意收敛验证范围、优先真实 PostgreSQL 集成验证。维护者 Windows 实际执行 `docker image inspect postgres:latest --format '{{json .RepoDigests}}'`，返回 `["postgres@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e"]`，与已锁定 index 完整摘要一致。这是本地 RepoDigest 观察，不是 AMD64 manifest/config 原始字节或实际运行版本的证明；仍使用 §11.8.76 固定 AMD64 manifest（`sha256:3fb624f672a1cb628d0bdc0f533cffad31345421eedf16ab1f85ed1ea0d07d2e`），禁止按 latest 启动。
+
+本次批准调整的是验证范围，不是执行许可或安全放行。保持 A9-07c3b2 及 c3c/c3d、c4/c5、d/e/f 原阶段顺序；保留既有实现、离线证据、测试及拒绝门禁。完整 OCI 层/文件/软件包原件自研审核和全量 PostgreSQL 内置系统对象独立 ACL 名册列为延期的专项审计，不再作为开发、准备及经独立授权的非生产真实集成验证的串行前置。不要求维护者导出上传镜像，不再追加原件解析器；不得把延期标为已通过，不从受检库学习独立金样，不伪造完整镜像/ACL 基准或将生产、数据库写入及计划准入置 true。
+
+复用当前 `pnpm run db:prisma8:gateway:host:preflight`（固定 Windows 本机 Docker Runner，仅读取 info/inspect/ls，检查固定 manifest 引用、平台和同名/同项目资源为空并双次复核；不拉取、创建、删除、启动或访问库）。实际预检未取得，不能以 RepoDigest 替代。若固定 manifest 无法在本地解析或资源不为空，停止并诊断，不自动拉取、接管、清理或改锁。
+
+后续真实 Lab 验证必须按顺序完成：固定隔离目标与一次性资源台账、独占 internal 网络/新卷/无宿主端口、独立随机秘密及最小权限；单独授权后受控启动并核验 PG19 实际版本/集群/目标库、同连接 SCRAM、事务与空库；单独授权后使用已批准的十二表基准及原生 Prisma 8 RC25 路径初始化并核验完整业务目录、119 条中文注释、marker、原生严格存储校验、有效角色权限（含 PUBLIC、默认 ACL、跨库权限和系统敏感函数）、允许读取/禁止越权、异常回滚及连接回收；最后才评审同一实际目标的只读十表增量规划。未验证的完整系统 ACL 不影响开展有限非生产实验，但完整性状态继续明确未验证，不得假称 c3b2 总验收或生产安全通过。不得改写正式业务库白名单、调用现有正式初始化入口、使用其他项目容器/卷或连接真实设备。
+
+本节取代 §11.8.78 将完整镜像原件作为后续研发前置的安排，保留原审计边界作为延期记录，不降低 §11.8.1～11.8.4 的实际身份、最小权限、完整业务目录、原生事务及独立授权要求。本次仅核对维护者提供的完整摘要、远端固定候选与现有只读入口；未取得原始 registry 对象、未运行 Docker 宿主预检、数据库、原生 Prisma、正式 Node/Vite+ 或文档质量链。协作环境只有 Node 22.16.0，未找到 Docker、pnpm、vp，Git 克隆因 DNS 失败；未修改代码、测试、配置、依赖或执行入口，不宣告任何新增测试通过。默认 boundary 预计 406，原独立 pg20 与历史 88 项证据不变，PR #308 保持 Draft，待独立操作授权。
