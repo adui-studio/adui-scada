@@ -1,4 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
+import { gatewayTrustInitialExtensionSql, matchGatewayTrustInitialExtension } from "./gateway-trust-db-native-extension-evidence.mjs";
 import { gatewayTrustBootstrap as target } from "./gateway-trust-db-bootstrap.mjs";
 
 // 初始与安装后共用固定成员关系；不从受检数据库生成预期名册。
@@ -58,10 +59,6 @@ const systemAclSql = (baseline) => `SELECT NOT EXISTS (
 export const gatewayTrustBaselineSystemAclSql = systemAclSql(true);
 export const gatewayTrustInitialSystemAclSql = systemAclSql(false);
 
-// PostgreSQL REL_19_0 独立源码推导的候选条件，尚未证明实际镜像与该源码一致。
-const extensionSql = `SELECT e.extname::text AS name, n.nspname::text AS schema,
-  e.extowner = 10 AS "ownerMatched", e.extversion::text AS version
-FROM pg_catalog.pg_extension e JOIN pg_catalog.pg_namespace n ON n.oid = e.extnamespace`;
 
 // 展开全部 ACL，不按允许角色或权限过滤；文本 JSON 避免依赖驱动的 JSON 类型解码。
 const databaseAclSql = `SELECT d.datname::text AS name, d.datdba = 10 AS "ownerMatched",
@@ -78,7 +75,7 @@ const outputSettingsSql = `SELECT current_setting('TimeZone') AS "timeZone",
   current_setting('bytea_output') AS "byteaOutput", current_setting('lc_monetary') AS "lcMonetary"`;
 
 const queries = Object.freeze([
-  { sql: extensionSql, stage: "固定初始扩展" },
+  { sql: gatewayTrustInitialExtensionSql, stage: "固定初始扩展" },
   { sql: databaseAclSql, stage: "初始四库直接授权" },
   { sql: gatewayTrustMembershipSql, stage: "初始角色成员关系" },
   { sql: gatewayTrustInitialSystemAclSql, stage: "初始选定系统对象授权" },
@@ -142,9 +139,8 @@ function databaseAclMatched(value, template) {
  */
 export async function readGatewayTrustNativeInitialEvidence(read) {
   const extension = object((await read(queries[0].sql, queries[0].stage, 1))[0], queries[0].stage);
-  requireMatch(isDeepStrictEqual(extension, {
-    name: "plpgsql", schema: "pg_catalog", ownerMatched: true, version: "1.0",
-  }), queries[0].stage);
+  const extensionMemberOids = matchGatewayTrustInitialExtension(extension);
+  requireMatch(extensionMemberOids !== null, queries[0].stage);
 
   const databases = await read(queries[1].sql, queries[1].stage, 4);
   const databaseAcls = [target.database, "postgres", "template0", "template1"].map((name) => {
@@ -170,5 +166,5 @@ export async function readGatewayTrustNativeInitialEvidence(read) {
   requireMatch(typeof dateStyle === "string" && /^ISO, (MDY|DMY|YMD)$/u.test(dateStyle) &&
     intervalStyle === "postgres" && byteaOutput === "hex" && text(lcMonetary, 128) &&
     isDeepStrictEqual(settings, { timeZone: "UTC", dateStyle, intervalStyle, byteaOutput, lcMonetary }), queries[4].stage);
-  return { version: "1.0", databaseAcls, settings: { timeZone: "UTC", dateStyle, intervalStyle, byteaOutput, lcMonetary } };
+  return { version: "1.0", extensionMemberOids, databaseAcls, settings: { timeZone: "UTC", dateStyle, intervalStyle, byteaOutput, lcMonetary } };
 }

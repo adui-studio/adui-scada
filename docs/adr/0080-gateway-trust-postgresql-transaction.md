@@ -1118,3 +1118,11 @@ GUC：固定源码编译默认 DateStyle ISO MDY、IntervalStyle postgres、byte
 依据独立源码固定唯一 plpgsql 1.0（已有 Schema/所有者核验保留）、UTC、IntervalStyle postgres、bytea_output hex；固定镜像 locale 和实际启动参数未确认前，DateStyle 仅接受 ISO 的已限定顺序格式，lc_monetary 仍为有界无控制字符文本，二者须同事务双次一致且不进入报告，不把候选输出值冒充实际 RC25 恢复值。成员关系及初始/安装后系统 ACL SQL 与原文一致；既有一次性驱动、六项 SET LOCAL、双次身份/目录、未知在途、回滚及关闭边界不变。真实扩展依赖成员、指定镜像及其完整系统 ACL 初始证据尚未取得，故 initialIndependentBaselineVerified 和实际认证、ACL/目录、规划、写入、启动、生产等准入始终 false。
 
 本批通读 AI_MISTAKES 全2484行；实际核心 Node22 独立合成探针6/6，核心语法及 TS5.8.3 strict checkJs 通过；最终仓库用例 V8 适配38/38（30+8），未恢复完整工作区执行正式 Node/Vite+。新增3项，默认 boundary 预计396、独立 pg20 不变；历史88项未复跑。保持 Draft PR #308，不新增执行入口、不启动真实容器或数据库，不改变锁文件与授权边界。详见 VALIDATION 同批记录。
+
+### 11.8.75 原生扩展 e 类成员精确候选
+
+按固定 PostgreSQL REL_19_0 提交 `5c839a2a08b9b87a349be97371fac6c5a2873b10` 的 plpgsql 安装脚本、控制文件、pg_proc、proclang、pg_depend、functioncmds 和固定类型/语言目录，精确读取并核验指向唯一 plpgsql 1.0 的全部 e 类成员依赖：三个 C 函数和一个受信过程语言，双端 subid 为0，固定 Schema/所有者/参数类型/返回类型/严格性/函数种类/安全属性/库路径及 C 符号，语言必须引用实际三函数 OID。未知对象类别保留后拒绝；稳定错误、缺项/重复/额外及错误关联拒绝。动态成员 OID 仅用于同事务两轮精确一致性，不固定实际数值、不进入报告。扩展不可迁移且无配置表及条件；原八项读取/轮、事务边界、四库 ACL 和安装后核验均不变。未涵盖其他类型依赖边、全部函数属性、实际共享库字节或完整系统 ACL；不得视为独立镜像基准。
+
+固定成员定义：plpgsql_call_handler() RETURNS language_handler（非 STRICT），plpgsql_inline_handler(internal) RETURNS void（STRICT），plpgsql_validator(oid) RETURNS void（STRICT），均 LANGUAGE c、非 SECURITY DEFINER、模块路径 $libdir/plpgsql、C 符号等于函数名。固定类型 OID 分别为2280、2281、2278、26，C 语言 OID13；语言对象 plpgsql 为受信过程语言，owner OID10，handler/inline/validator 必须逐一绑定三个成员。来源为上述固定提交的 src/pl/plpgsql/src/plpgsql--1.0.sql（Blob `6e5b990fccc068e1782f72b58684a6efd29dbdcb`）、plpgsql.control（Blob `42e764bf36b11a5909ad493a9c0214c53262f8bd`），及固定目录定义和创建代码，不能替代实际包取证。
+
+本批已逐段通读 AI_MISTAKES 全2484行。实际 Node22.16.0 隔离 ESM 探针6/6（合成目录行、真实 node:test/assert），新核心 Git Blob 与本地字节一致，语法和 TS5.8.3 strict checkJs 通过。仓库新增3项尚未运行完整 Node runner，默认 boundary 预计399、独立 pg20 不变；历史88项未复跑。固定 Node24/TS6/Vite+、中文/文档检查、实际镜像/数据库及 RC25 原件仍待验收；所有实际准入保持 false。保持原 Draft PR，不启动容器或数据库，不接通写入、认证或生产准入。

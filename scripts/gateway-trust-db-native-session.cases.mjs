@@ -240,13 +240,38 @@ function initialDatabaseRows() {
   });
 }
 
+// 独立合成扩展成员：OID 仅为夹具值，不能冒充真实镜像目录。
+function initialExtensionRow() {
+  const functions = [
+    { oid: "17001", name: "plpgsql_call_handler", args: "", returns: "2280", strict: false },
+    { oid: "17002", name: "plpgsql_inline_handler", args: "2281", returns: "2278", strict: true },
+    { oid: "17003", name: "plpgsql_validator", args: "26", returns: "2278", strict: true },
+  ].map(({ oid, name, args, returns, strict }) => ({
+    oid, subId: 0, refSubId: 0, dependency: "e", kind: "function", name,
+    definition: { schema: "pg_catalog", ownerMatched: true, arguments: args, returns, language: "13",
+      kind: "f", strict, securityDefiner: false, binary: "$libdir/plpgsql", source: name },
+  }));
+  const language = { oid: "17004", subId: 0, refSubId: 0, dependency: "e", kind: "language", name: "plpgsql",
+    definition: { ownerMatched: true, trusted: true, procedural: true,
+      handler: "17001", inlineHandler: "17002", validator: "17003" } };
+  return { name: "plpgsql", schema: "pg_catalog", ownerMatched: true, version: "1.0",
+    relocatable: false, configurationAbsent: true, members: JSON.stringify([...functions, language]) };
+}
+
+/** @typedef {{oid: string, subId: number, refSubId: number, dependency: string, kind: string, name: string, definition: Record<string, unknown>}} ExtensionMember 独立合成成员行。 */
+function initialExtensionMembers() {
+  /** @type {ExtensionMember[]} 固定合成目录。 */
+  const members = JSON.parse(initialExtensionRow().members);
+  return members;
+}
+
 function initialRows() {
   return [
     [{ initialRolesMatched: true, initialDatabasesMatched: true, initialLocaleMatched: true,
       initialSchemasMatched: true, initialPublicAclMatched: true, noRoleSettings: true,
       noOtherClientSessions: true, noPreparedTransactions: true, noReplicationSlots: true }],
     [{ hbaFileMatched: true }], [Object.fromEntries(emptyKeys.map((key) => [key, false]))],
-    [{ name: "plpgsql", schema: "pg_catalog", ownerMatched: true, version: "1.0" }],
+    [initialExtensionRow()],
     initialDatabaseRows(),
     ["pg_read_all_settings", "pg_read_all_stats", "pg_stat_scan_tables"].map((role) =>
       ({ role, member: "pg_monitor", grantor: owner, admin: false, inherit: true, setRole: true })),
@@ -295,6 +320,10 @@ void test("初始系统授权查询必须包含控制函数且固定成员关系
   assert.ok(gatewayTrustBaselineSystemAclSql.includes(exclusion));
   assert.equal(gatewayTrustInitialSystemAclSql, gatewayTrustBaselineSystemAclSql.replace(exclusion, ""));
   assert.ok(gatewayTrustInitialSystemAclSql.includes("pg_catalog.pg_init_privs"));
+  for (const fragment of ["FROM pg_catalog.pg_depend d", "LEFT JOIN pg_catalog.pg_proc", "LEFT JOIN pg_catalog.pg_language", "ELSE 'other' END", "d.refclassid = 'pg_catalog.pg_extension'::regclass AND d.refobjid = e.oid AND d.deptype = 'e'"]) {
+    assert.ok(supplementalSelects[0].includes(fragment));
+  }
+  assert.ok(!/WHERE e\.extname|\bLIMIT\b/u.test(supplementalSelects[0]));
   assert.ok(supplementalSelects[1].includes('d.datacl IS NULL AS "rawAclNull"'));
   assert.ok(supplementalSelects[1].includes("jsonb_agg(jsonb_build_object("));
   assert.ok(supplementalSelects[1].includes("'grantor', g.grantor::text, 'grantee', g.grantee::text"));
@@ -317,21 +346,82 @@ void test("初始三类原有目录在前后任一轮漂移均拒绝", async () 
 });
 
 void test("缺失、额外或错误所有者和命名空间的初始扩展均拒绝", async () => {
-  for (const rows of [[], [{ name: "plpgsql", schema: "public", ownerMatched: true, version: "1.0" }],
-    [{ name: "plpgsql", schema: "pg_catalog", ownerMatched: false, version: "1.0" }],
-    [{ name: "plpgsql", schema: "pg_catalog", ownerMatched: true, version: "" }],
+  const extension = initialExtensionRow();
+  for (const rows of [[], [{ ...extension, schema: "public" }],
+    [{ ...extension, ownerMatched: false }], [{ ...extension, version: "" }],
+    [{ ...extension, relocatable: true }], [{ ...extension, configurationAbsent: false }],
     [...initialRows()[3], ...initialRows()[3]]]) {
     const f = initialFixture((index, _round, value) => index === 3 ? rows : value);
     await assert.rejects(f.run(), /首次固定初始扩展/u);
     assert.deepEqual(f.calls.slice(-2), [rollback, "关闭"]);
   }
   const drift = initialFixture((index, round, rows) => index === 3 && round === 1
-    ? [{ name: "plpgsql", schema: "pg_catalog", ownerMatched: true, version: "2.0" }] : rows);
+    ? [{ ...extension, version: "2.0" }] : rows);
   await assert.rejects(drift.run(), /末次固定初始扩展/u);
   const stableWrong = initialFixture((index, _round, rows) => index === 3
-    ? [{ name: "plpgsql", schema: "pg_catalog", ownerMatched: true, version: "2.0" }] : rows);
+    ? [{ ...extension, version: "2.0" }] : rows);
   await assert.rejects(stableWrong.run(), /首次固定初始扩展/u);
   assert.deepEqual(stableWrong.calls.slice(-2), [rollback, "关闭"]);
+});
+
+void test("初始扩展四成员精确匹配且目录行顺序不影响前后复核", async () => {
+  const extension = initialExtensionRow();
+  const reversed = { ...extension, members: JSON.stringify(initialExtensionMembers().reverse()) };
+  const f = initialFixture((index, round, rows) => index === 3 && round === 1 ? [reversed] : rows);
+  const report = await f.run();
+  assert.equal(report.initialExtensionRowMatched, true);
+  assert.equal(report.initialIndependentBaselineVerified, false);
+  assert.equal(report.baselineAclVerified, false);
+  assert.ok(!/17001|17002|17003|17004|plpgsql_call_handler|members/u.test(JSON.stringify(report)));
+  assert.deepEqual(f.calls.slice(-2), [rollback, "关闭"]);
+});
+
+void test("初始扩展稳定但缺项、重复、额外成员或定义和依赖错误均拒绝", async () => {
+  const extension = initialExtensionRow();
+  const members = initialExtensionMembers();
+  /** @param {number} index 待改变成员。 @param {Record<string, unknown>} patch 非法成员属性。 */
+  const changed = (index, patch) => members.map((member, i) => i === index ? { ...member, ...patch } : member);
+  /** @param {number} index 待改变成员。 @param {Record<string, unknown>} patch 非法定义属性。 */
+  const definition = (index, patch) => changed(index, { definition: { ...members[index].definition, ...patch } });
+  const invalid = [
+    members.slice(1), [...members, members[0]], [members[0], members[0], ...members.slice(2)],
+    ...[{ kind: "other" }, { subId: 1 }, { refSubId: 1 }, { dependency: "n" }, { name: "其他成员" },
+      { oid: "0" }, { oid: "4294967296" }, { oid: "017001" }, { extra: true }].map((patch) => changed(0, patch)),
+    changed(1, { oid: "17001" }),
+    ...[{ schema: "public" }, { ownerMatched: false }, { arguments: "26" }, { returns: "2278" },
+      { language: "14" }, { kind: "p" }, { strict: true }, { securityDefiner: true }, { binary: "其他路径" },
+      { source: "其他符号" }, { extra: true }].map((patch) => definition(0, patch)),
+    ...[{ ownerMatched: false }, { trusted: false }, { procedural: false }, { handler: "17002" },
+      { inlineHandler: "17001" }, { validator: "17005" }, { extra: true }].map((patch) => definition(3, patch)),
+    definition(1, { strict: false }), definition(2, { arguments: "2281" }),
+  ];
+  for (const members of [...invalid.map((entries) => JSON.stringify(entries)), null, [], "", "{}", "[null,null,null,null]", "非法 JSON", "x".repeat(8193)]) {
+    const f = initialFixture((index, _round, rows) => index === 3 ? [{ ...extension, members }] : rows);
+    await assert.rejects(f.run(), /首次固定初始扩展/u);
+    assert.deepEqual(f.calls.slice(-2), [rollback, "关闭"]);
+    assert.equal(f.calls.filter((sql) => sql === supplementalSelects[0]).length, 1);
+  }
+});
+
+void test("初始扩展末次定义漂移或结构合法但动态成员身份变化均拒绝", async () => {
+  const extension = initialExtensionRow();
+  const members = initialExtensionMembers();
+  const invalid = members.map((member, i) => i === 3 ? { ...member, definition: { ...member.definition, trusted: false } } : member);
+  const drift = initialFixture((index, round, rows) => index === 3 && round === 1
+    ? [{ ...extension, members: JSON.stringify(invalid) }] : rows);
+  await assert.rejects(drift.run(), /末次固定初始扩展/u);
+  assert.deepEqual(drift.calls.slice(-2), [rollback, "关闭"]);
+
+  const different = members.map((member, i) => ({
+    ...member, oid: String(18001 + i), ...(i === 3 ? { definition: { ...member.definition,
+      handler: "18001", inlineHandler: "18002", validator: "18003" } } : {}),
+  }));
+  const changed = { ...extension, members: JSON.stringify(different) };
+  const stable = initialFixture((index, _round, rows) => index === 3 ? [changed] : rows);
+  assert.equal((await stable.run()).initialExtensionRowMatched, true);
+  const f = initialFixture((index, round, rows) => index === 3 && round === 1 ? [changed] : rows);
+  await assert.rejects(f.run(), /初始目录或输出设置观察漂移/u);
+  assert.deepEqual(f.calls.slice(-2), [rollback, "关闭"]);
 });
 
 void test("初始四库授权拒绝额外库、重复库、错误所有者和越权结果", async () => {

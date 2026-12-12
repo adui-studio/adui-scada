@@ -8086,3 +8086,11 @@ Git 直连 DNS 失败，当前 Linux Node 22.16.0，无 pnpm、固定 Node24.18.
 Node22.16.0 实际独立临时探针（真实 ESM、Node 内置 assert/test，合成查询行、未执行 SQL）：6/6、无失败/取消/跳过，97.309461ms。覆盖四库18条及顺序无关、原始 NULL 状态、空/缺/额外/重复授权、错误 grantor/grantee/privilege/grantable/额外字段、畸形/超界/非法控制字符输入、模板 PUBLIC 差异、固定扩展及 GUC、固定 SQL 结构；临时探针不提交，不计入正式 boundary 数量。
 
 另以最终候选和父提交依赖原文模块体、替换 ESM 加载及 isDeepStrictEqual/assert/test、Date.now 计时与 Atomics 阻塞替身执行 V8 适配：native-session30/30、旧初始8/8，合计38/38；原安装后系统 ACL、初始系统 ACL、成员关系 SQL 和成员名册均与父提交相等。该结果不是实际仓库 Node test runner 验收。新增3项并加强旧用例，默认 boundary 预计396（原393+3），独立 pg20 不变，历史88项未复跑。完整仓库仍未恢复，固定 Node24.18.0、TS6/Vite+、中文及文档检查、真实 PG19/镜像、RC25、认证/规划接线和实际后端回收均未验证。DateStyle、lc_monetary 及扩展完整成员、系统 ACL 独立名册仍待实际证据。原始 ACL 不输出，全部实际准入及 initialIndependentBaselineVerified 保持 false；无实际初始化、授权变更、写入、启动或生产操作。
+
+## 2026-12-12 · PR #308 原生扩展成员候选验证
+
+父提交 `7cd68f89fefe3e9465f9a69ce236f6be9f69f240`。新核心 Blob `e0b2d4c2a947a6c53a7deee507e4172807318dea` 与隔离本地 git hash-object 一致；候选初始证据 Blob `bb33a286420b90fed1e0b45cdd0f147ebf6e3041`，会话回归 Blob `e97d566aa62fcc72ed4536abac4adab812bb8600`。
+
+按固定 PostgreSQL REL_19_0 提交 `5c839a2a08b9b87a349be97371fac6c5a2873b10` 的 plpgsql 安装脚本、控制文件、pg_proc、proclang、pg_depend、functioncmds 和固定类型/语言目录，精确读取并核验指向唯一 plpgsql 1.0 的全部 e 类成员依赖：三个 C 函数和一个受信过程语言，双端 subid 为0，固定 Schema/所有者/参数类型/返回类型/严格性/函数种类/安全属性/库路径及 C 符号，语言必须引用实际三函数 OID。未知对象类别保留后拒绝；稳定错误、缺项/重复/额外及错误关联拒绝。动态成员 OID 仅用于同事务两轮精确一致性，不固定实际数值、不进入报告。扩展不可迁移且无配置表及条件；原八项读取/轮、事务边界、四库 ACL 和安装后核验均不变。未涵盖其他类型依赖边、全部函数属性、实际共享库字节或完整系统 ACL；不得视为独立镜像基准。
+
+本批已逐段通读 AI_MISTAKES 全2484行。实际 Node22.16.0 隔离 ESM 探针6/6（合成目录行、真实 node:test/assert），新核心 Git Blob 与本地字节一致，语法和 TS5.8.3 strict checkJs 通过。仓库新增3项尚未运行完整 Node runner，默认 boundary 预计399、独立 pg20 不变；历史88项未复跑。固定 Node24/TS6/Vite+、中文/文档检查、实际镜像/数据库及 RC25 原件仍待验收；所有实际准入保持 false。临时探针覆盖正常/无序、扩展属性、成员边、对象定义、JSON/动态身份及固定只读 SQL 结构；复跑202.74641ms，无失败、取消或跳过。临时探针不提交，不计入正式用例数；未实际执行 SQL。新增仓库用例覆盖顺序无关及报告脱敏、稳定错误成员、末次错误与动态成员身份漂移。未执行这些新增仓库用例，不能将独立探针计作集成测试。

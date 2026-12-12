@@ -5256,3 +5256,9 @@ clientScramRequired、nativeConnectionVerified、planningConnectionVerified、da
 在原 Draft PR #308 父提交 `7552f8571177d18d922fd16d92e28aa9ddcc6f2b` 实现 §11.8.73 的源码推导名册。初始四库不再接受数据库自报越权布尔值：分别核对原始 datacl NULL 状态和完整展开授权 JSON 文本，按 owner OID10、PUBLIC OID0、grantor OID10、普通权限及无显式 grant option 精确匹配 18 项，无顺序依赖；目标库/postgres 各5项、template0/template1 各4项。允许 NULL 展开默认授权，不允许显式空或模板 PUBLIC TEMPORARY。拒绝稳定但错误的 ACL/扩展版本/确定 GUC，固定 plpgsql 1.0、UTC、IntervalStyle postgres、bytea_output hex；DateStyle 与 lc_monetary 仍为受限双次观察，不能冒充真实镜像恢复值。原初始系统 ACL、安装后系统 ACL、成员关系 SQL 与固定名册保持不变，复用同事务生命周期，不扩大真实连接或执行权限。
 
 本批已分段通读 AI_MISTAKES 全2484行。协作 Node22.16.0 恢复核心模块和引导模块实际字节并核对 Git Blob，独立临时合成探针6/6、核心语法及 TS5.8.3 strict checkJs 通过；远端 native-session30 与旧初始8 项使用 V8 适配验证38/38（替换 ESM、深比较、断言、计时/同步阻塞替身）。没有完整本地仓库 Node runner、固定 Node24/TS6/Vite+、中文/文档正式校验、指定镜像或 RC25 原件，未连接真实 PG。默认 boundary 预计396、独立 pg20 不变；独立实际初始基准和所有真实准入仍 false。下一步继续固定扩展实际成员与独立镜像/系统 ACL/GUC 证据，不提前接入真实认证或规划。详见 VALIDATION 与 ADR-0080 §11.8.74。
+
+## 2026-12-12 · A9-07c3b2 原生扩展成员候选
+
+按固定 PostgreSQL REL_19_0 提交 `5c839a2a08b9b87a349be97371fac6c5a2873b10` 的 plpgsql 安装脚本、控制文件、pg_proc、proclang、pg_depend、functioncmds 和固定类型/语言目录，精确读取并核验指向唯一 plpgsql 1.0 的全部 e 类成员依赖：三个 C 函数和一个受信过程语言，双端 subid 为0，固定 Schema/所有者/参数类型/返回类型/严格性/函数种类/安全属性/库路径及 C 符号，语言必须引用实际三函数 OID。未知对象类别保留后拒绝；稳定错误、缺项/重复/额外及错误关联拒绝。动态成员 OID 仅用于同事务两轮精确一致性，不固定实际数值、不进入报告。扩展不可迁移且无配置表及条件；原八项读取/轮、事务边界、四库 ACL 和安装后核验均不变。未涵盖其他类型依赖边、全部函数属性、实际共享库字节或完整系统 ACL；不得视为独立镜像基准。
+
+本批已逐段通读 AI_MISTAKES 全2484行。实际 Node22.16.0 隔离 ESM 探针6/6（合成目录行、真实 node:test/assert），新核心 Git Blob 与本地字节一致，语法和 TS5.8.3 strict checkJs 通过。仓库新增3项尚未运行完整 Node runner，默认 boundary 预计399、独立 pg20 不变；历史88项未复跑。固定 Node24/TS6/Vite+、中文/文档检查、实际镜像/数据库及 RC25 原件仍待验收；所有实际准入保持 false。下一步独立取得固定镜像系统 ACL、扩展实际目录及 GUC 证据，再推进 SCRAM/RC25 同连接和双容器回收。
