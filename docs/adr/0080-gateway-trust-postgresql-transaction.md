@@ -1321,3 +1321,20 @@ GUC：固定源码编译默认 DateStyle ISO MDY、IntervalStyle postgres、byte
 共享固定 SELECT 保留单行返回，除原其余对象比较布尔值外，新增独立 ACL JSON 文本，读取实际所有授权及选定对象全部 subid 初始记录，避免按预期过滤，256 Ki 字符上限与原传输预算独立。名册内部固定、返回新副本，不接受外部预期或 SQL。对象及各授权集合双向精确匹配、无序、每项恰好一次；拒绝缺项、重复、额外、字段错误、显式空、稳定错误、同值伪造的当前和初始 ACL、错误阶段及有界结果形状不符。初始同事务双次读取及安装后已有门禁、异常回滚/关闭及原报告字段不变；原始授权不进入报告。
 
 边界：目前只对上述候选对象具备独立精确权限名册，其他系统对象继续自比较，尚不证明完整对象存在性及全部初始授权（包括普通默认函数、列、类型、语言、TOAST 或其他目录对象）；也不证明包内实际文件、真实查询执行、无并发或 GUC 恢复。本批已逐段通读父提交 AI_MISTAKES 全2484行（补读截断段）；新核心及独立回归的最终 Git Blob 与本地逐字节一致。固定源码重新逐项解析和对比 67/67 函数、69/69 关系、62个唯一 PUBLIC SELECT 及 Schema USAGE 一致。Node22.16.0 实际运行新增独立仓库专项6/6（合成目录证据和固定 SQL 字符串检查；524.658863ms，零失败/取消/跳过），两文件 node --check 与 TS5.8.3 strict checkJs 通过；初始/安装后合成 JSON 字节43007/42812，初始 SQL 字节5160，不改变已有查询数、超时、输出预算或驱动权限。新增会话集成用例1项、扩充安装后既有回归，两个入口和测试配置静态核对通过，未运行完整会话/边界套件或固定 Node24/TS6/Vite+、全仓中文/文档检查、真实 SQL、Docker、PG 或 RC25。默认 boundary 预计406（399+7）、独立 pg20 不变，历史88项未复跑。独立镜像基准与全部真实准入保持 false，原 Draft PR 不合并。
+
+### 11.8.78 固定 PostgreSQL 镜像原件采集与软件包来源边界
+
+父提交 `5c52cf1e7671c0198d30068dbfcc057d313c1b69`。已核实 [PGDG 官方软件包目录](https://ftp.postgresql.org/pub/repos/apt/pool/main/p/postgresql-19/) 列有 `postgresql-19_19.0-2.pgdg13+1_amd64.deb`，目录日期 2026-11-20 17:54（原目录未标时区），大小 7728968 字节，与既有固定 Dockerfile 声明的 PG_VERSION 一致；对应 client 包目录大小 2220368 字节。公开目录不是包的 SHA-256、APT 签名、真实安装文件或镜像身份。
+
+协作容器实际 Node 22.16.0，找不到 Docker、skopeo、crane 或 psql；curl 访问 registry-1.docker.io 与 apt.postgresql.org 均为 DNS 无法解析（退出 6、HTTP 000），网页端固定 registry manifest 及确切 .deb/.buildinfo 不能直接读取，二进制下载端口失败。未取得任何镜像或包原始字节；不宣称实际 PostgreSQL 19 安装内容通过。
+
+原 `gateway-trust-db-native-archive.mjs` 的 reviewArchive 绑定 Buildx metadata、实际 inspect 及工具身份；`gateway-trust-db-native-filesystem.mjs` 的 finish 要求两个 workspace node_modules 根存在，不能直接将 PostgreSQL 归档作为成功的工具镜像输入。已有 `reviewNativeToolBaseMetadata` 可供独立原始三件套结构设计参考，但不凭其名称直接签发数据库镜像证据。
+
+**原件采集优先顺序**（只读公共对象，不安装、执行或启动）：
+
+1. 按 [Registry API 2](https://docs.docker.com/reference/api/registry/latest/) 的匿名 pull scope，从固定 library/postgres 仓库获取 §11.8.76 原始索引、平台清单及配置。用原始响应字节计算 SHA-256，不能 JSON 重新序列化；明确唯一 linux/amd64 descriptor、媒体类型、长度和配置身份。
+2. 只取该固定平台 manifest 的12个层 Blob，保留原始压缩字节及顺序；逐项与 §11.8.76 固定摘要及长度比对。下载可能经过 HTTPS CDN 重定向，不转发登录凭据，不用 tag、其他平台或重建镜像兜底。原始证据包只包含三个 JSON 与十二个层对象，不包含 Docker 认证 token、宿主环境、任何数据库目录或秘密。独立核对解压 DiffID、完整输入与预算后，才可应用文件系统层。
+3. 若仅本机已有固定平台镜像，依据 [Docker image save](https://docs.docker.com/reference/cli/docker/image/save/) 的 --platform（API 1.48+），可独占地使用 `docker image save --platform linux/amd64 --output <新建临时目录内的归档> docker.io/library/postgres@sha256:3fb624f672a1cb628d0bdc0f533cffad31345421eedf16ab1f85ed1ea0d07d2e`，不自动 pull、load、create、run 或访问卷。导出原始 tar 不展开到宿主，不重新编码 JSON。导出后独立记录 SHA-256 与字节数。根据 §11.8.22，传统存储可重新生成 manifest、不同存储可能重压缩或省略原始索引；此备用归档不能自动证明全部15个 registry 原始对象。仍须与独立固定 config 的有序 DiffID 逐项匹配并审阅缺失证据。
+4. 按完整层顺序复核目录、普通文件、链接、whiteout 和 opaque directory；只做内存或受控离线读取，不把不受信任 TAR 路径直接写到宿主。不以单个含 PostgreSQL 的122782383字节层替代所有层；后续层可能覆盖文件。分别取得 postgres、initdb、postgres.bki、system_functions.sql、system_constraints.sql、system_views.sql、information_schema.sql、snowball_create.sql、plpgsql 控制/安装文件、共享库与包版本证据的实际字节、文件类型、大小及 SHA-256。固定 PGDG 包原件、签名 Packages 记录与实际镜像文件的比较属于独立来源证据，不以 APT 目录大小代替摘要。
+
+保留原生工具归档的构建回执及依赖目录约束，不为官方 PostgreSQL 镜像伪造工具构建回执或修改该门禁。只在实际原件取得后评审独立 PostgreSQL 审核路径；不将受检镜像自报文件或数据库目录用作独立预期。默认 boundary 预计406、独立 pg20 不变，历史88项及正式质量链未复跑。已重新取得当前错误复盘2490行并筛查相关条目，未逐段通读；本批仅取证及文档，不编写或修改仓库代码、测试、配置或依赖。所有真实数据库、启动、写入与生产准入仍关闭，PR #308 保持 Draft。

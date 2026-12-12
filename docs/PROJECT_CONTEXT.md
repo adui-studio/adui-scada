@@ -5274,3 +5274,11 @@ clientScramRequired、nativeConnectionVerified、planningConnectionVerified、da
 按 ADR-0080 §11.8.76 将固定 REL_19_0 67 个显式 proacl 函数（83 条直接 EXECUTE）、information_schema 一个 Schema 与全部69个关系（62个 PUBLIC SELECT、7个未授予），以及初始 pg_control_system() 精确候选名册接入初始和安装后共享 SQL。两个阶段分别核验138/137个对象；按固定名称、类别、函数 OID/输入类型 OID、owner、原始 ACL NULL 状态、完整 grantor/grantee/privilege/grantable 及初始记录 subid/类型/完整授权匹配。只排除进入独立名册核验的对象原通用自比较，列/类型/语言及其余系统对象保留原双向 EXCEPT ALL；安装后控制函数仍由原专用契约核验。额外显式或记录初始 ACL 的 pg_catalog 函数进入独立比较后拒绝，不按权限过滤授权条目；无序名册、稳定错误、伪造初始 ACL 和错误阶段独立验证。仍为上游源码候选，动态关系/Schema OID 不作为固定金样，其他对象完整独立名册与实际指定镜像待核实。
 
 本批已逐段通读父提交 AI_MISTAKES 全2484行（补读截断段）；新核心及独立回归的最终 Git Blob 与本地逐字节一致。固定源码重新逐项解析和对比 67/67 函数、69/69 关系、62个唯一 PUBLIC SELECT 及 Schema USAGE 一致。Node22.16.0 实际运行新增独立仓库专项6/6（合成目录证据和固定 SQL 字符串检查；524.658863ms，零失败/取消/跳过），两文件 node --check 与 TS5.8.3 strict checkJs 通过；初始/安装后合成 JSON 字节43007/42812，初始 SQL 字节5160，不改变已有查询数、超时、输出预算或驱动权限。新增会话集成用例1项、扩充安装后既有回归，两个入口和测试配置静态核对通过，未运行完整会话/边界套件或固定 Node24/TS6/Vite+、全仓中文/文档检查、真实 SQL、Docker、PG 或 RC25。默认 boundary 预计406（399+7）、独立 pg20 不变，历史88项未复跑。独立镜像基准与全部真实准入保持 false，原 Draft PR 不合并。 下一步取得固定镜像安装文件字节及其完整系统 ACL/目录和 GUC 证据，再推进同连接原生认证、事务、RC25 规划及回收；禁止从受检数据库学习金样。
+
+## 2026-12-12 · A9-07c3b2 PostgreSQL 原件采集预检与阻塞
+
+已核实 [PGDG 官方软件包目录](https://ftp.postgresql.org/pub/repos/apt/pool/main/p/postgresql-19/) 列有 `postgresql-19_19.0-2.pgdg13+1_amd64.deb`，目录日期 2026-11-20 17:54（原目录未标时区），大小 7728968 字节，与既有固定 Dockerfile 声明的 PG_VERSION 一致；对应 client 包目录大小 2220368 字节。公开目录不是包的 SHA-256、APT 签名、真实安装文件或镜像身份。
+
+协作容器实际 Node 22.16.0，找不到 Docker、skopeo、crane 或 psql；curl 访问 registry-1.docker.io 与 apt.postgresql.org 均为 DNS 无法解析（退出 6、HTTP 000），网页端固定 registry manifest 及确切 .deb/.buildinfo 不能直接读取，二进制下载端口失败。未取得任何镜像或包原始字节；不宣称实际 PostgreSQL 19 安装内容通过。
+
+下一步优先采集固定官方 registry 原始 index、AMD64 manifest、config 与12个压缩层（15个原始对象；层大小合计169873667字节），按固定摘要及描述符大小验证全部对象，并用 config 的有序 DiffID 核验完整解压层。已存在的本机镜像可用 `docker image save --platform linux/amd64` 导出固定 manifest 引用作备用原件，只允许保存镜像、不自动 pull 或启动；导出可能重建清单或重压缩，必须区分导出证据与原始 registry 证据。 详细采集与审核边界见 ADR-0080 §11.8.78。保留原生工具归档的构建回执及依赖目录约束，不为官方 PostgreSQL 镜像伪造工具构建回执或修改该门禁。只在实际原件取得后评审独立 PostgreSQL 审核路径；不将受检镜像自报文件或数据库目录用作独立预期。默认 boundary 预计406、独立 pg20 不变，历史88项及正式质量链未复跑。已重新取得当前错误复盘2490行并筛查相关条目，未逐段通读；本批仅取证及文档，不编写或修改仓库代码、测试、配置或依赖。所有真实数据库、启动、写入与生产准入仍关闭，PR #308 保持 Draft。
