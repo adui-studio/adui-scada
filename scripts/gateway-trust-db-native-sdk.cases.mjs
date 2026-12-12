@@ -8,14 +8,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Duplex } from "node:stream";
 import { test } from "node:test";
-import { runGatewayTrustNativeAuthHandoff, runGatewayTrustNativeAuthTransport } from "./gateway-trust-db-native-auth-transport.mjs";
+import { createFixedRc25PlanningWire } from "./gateway-trust-db-native-control-wire.mjs";
+import { runGatewayTrustNativeAuthHandoff, runGatewayTrustNativeAuthPlanningHandoff, runGatewayTrustNativeAuthTransport } from "./gateway-trust-db-native-auth-transport.mjs";
 import { loadFixedPgFixture, verifyFixedPgFixture } from "./gateway-trust-db-native-sdk-material.mjs";
 
 /** @typedef {{host: string, port: number, user: string, database: string, application_name: string, password: string | (() => Promise<string>), ssl: false, enableChannelBinding: false, keepAlive: false, connectionTimeoutMillis: number, scramMaxIterations: number, stream: Duplex}} ClientConfig 固定合成客户端配置 */
 /** @typedef {import("node:events").EventEmitter & {connect: () => Promise<unknown>, end: () => Promise<void>, query: (sql: string | import("./gateway-trust-db-native-control-handoff.mjs").PgQuery) => Promise<{command: string, rows: unknown[]}>}} ClientPort 本专项实际使用的公共客户端接口 */
 /** @typedef {"client" | "server"} Direction 固定传输方向 */
 /** @typedef {{direction: Direction, bytes: Buffer}} Chunk 独立字节批次 */
-/** @typedef {{fragment?: boolean, runMs?: number, unguarded?: boolean, handoff?: boolean, controlRead?: (client: ClientPort, signal: AbortSignal) => Promise<import("./gateway-trust-db-native-control-handoff.mjs").PgResult>}} Options 合成场景参数 */
+/** @typedef {{fragment?: boolean, runMs?: number, unguarded?: boolean, handoff?: boolean, planning?: boolean, controlRead?: (client: ClientPort, signal: AbortSignal) => Promise<import("./gateway-trust-db-native-control-handoff.mjs").PgResult>}} Options 合成场景参数 */
 
 // 只有精确原件展开树通过审核后才加载实际固定 SDK；此处仅约束测试使用的接口。
 const Client = /** @type {new (config: ClientConfig) => ClientPort} */ (/** @type {unknown} */ (loadFixedPgFixture()));
@@ -83,8 +84,8 @@ function stopListening(server) {
   return new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve(undefined)));
 }
 
-/** @param {string} mode 固定合成故障模式 @param {boolean} handoff 是否接受固定事务金样 */
-function createPeer(mode, handoff) {
+/** @param {string} mode 固定合成故障模式 @param {boolean} handoff 是否接受固定事务金样 @param {boolean} planning 是否使用固定规划金样 */
+function createPeer(mode, handoff, planning) {
   const state = { received: /** @type {Buffer[]} 合成客户端消息 */ ([]), proofMatched: /** @type {boolean | null} 独立证明匹配结果 */ (null), closed: 0, accepted: 0, failed: false, finalBatchLength: 0 };
   /** @type {Set<Socket>} 本次所有已登记对端连接 */
   const sockets = new Set();
@@ -97,6 +98,7 @@ function createPeer(mode, handoff) {
     if (state.accepted !== 1) { state.failed = true; socket.destroy(); return; }
     socket.setNoDelay(true);
     let phase = 0;
+    const wire = planning ? createFixedRc25PlanningWire() : null;
     let pending = Buffer.alloc(0);
     let firstBare = "";
     let challenge = "";
@@ -117,6 +119,14 @@ function createPeer(mode, handoff) {
         if (mode === "truncated") { send(offer.subarray(0, -1)); socket.end(); return; }
         if (mode === "silent") return;
         return send(offer);
+      }
+      if (phase === 4 && wire) {
+        const matched = wire.acceptClient(bytes);
+        if (!matched) return;
+        if (wire.complete()) { assert.equal(wire.finish(), 39); phase++; }
+        const response = Buffer.from(matched.response.bytes);
+        if (mode === "planning-response-drift") response[0] ^= 1;
+        return send(response);
       }
       if (phase >= 3 && handoff) {
         const current = probeVectors[phase - 3];
@@ -183,8 +193,9 @@ function createPeer(mode, handoff) {
 }
 
 /** @param {import("node:test").TestContext} context 本次测试生命周期 @param {string} mode 固定场景 @param {Options} [options] 合成传输选项 */
-async function run(context, mode, { fragment = false, runMs = 1500, unguarded = false, handoff = false, controlRead } = {}) {
-  const { server, state, peerClosed, sockets, forceClose } = createPeer(mode, handoff);
+async function run(context, mode, { fragment = false, runMs = 1500, unguarded = false, handoff = false, planning = false, controlRead } = {}) {
+  assert.ok(!planning || (handoff && controlRead));
+  const { server, state, peerClosed, sockets, forceClose } = createPeer(mode, handoff, planning);
   const socket = new Socket();
   const socketClosed = deferred();
   const streamClosed = deferred();
@@ -229,7 +240,22 @@ async function run(context, mode, { fragment = false, runMs = 1500, unguarded = 
         else { lateWrites++; callback(new Error("固定实验已结束")); }
         return;
       }
-      try { enqueue("client", bytes); callback(); }
+      try {
+        if (planning && mode === "planning-bind-drift" && bytes[0] === 66) {
+          const changed = Buffer.from(bytes);
+          const offset = changed.indexOf("prisma_contract");
+          assert.ok(offset >= 5);
+          changed[offset] ^= 1;
+          enqueue("client", changed);
+        } else if (planning && mode === "planning-extra-tail" && bytes[0] === 83) {
+          enqueue("client", Buffer.concat([bytes, bytes]));
+        } else if (planning && fragment) {
+          for (const byte of bytes) enqueue("client", Buffer.from([byte]));
+        } else {
+          enqueue("client", bytes);
+        }
+        callback();
+      }
       catch { bridgeFailed = true; callback(new Error("固定实验传输拒绝")); }
     }
     /** @param {number} port 本次动态回环端口 @param {string} host 固定地址 */
@@ -357,7 +383,7 @@ async function run(context, mode, { fragment = false, runMs = 1500, unguarded = 
       await ports.close();
     } finally { clearTimeout(timer); }
   } else {
-    try { report = await (handoff ? runGatewayTrustNativeAuthHandoff(ports, runMs, 1000) : runGatewayTrustNativeAuthTransport(ports, runMs, 1000)); }
+    try { report = await (planning ? runGatewayTrustNativeAuthPlanningHandoff(ports, runMs, 1000) : handoff ? runGatewayTrustNativeAuthHandoff(ports, runMs, 1000) : runGatewayTrustNativeAuthTransport(ports, runMs, 1000)); }
     catch (cause) { error = cause; }
   }
   if (mode === "late-password") {
@@ -378,8 +404,18 @@ async function run(context, mode, { fragment = false, runMs = 1500, unguarded = 
   assert.equal(server.listening, false);
   assert.ok(state.received.slice(0, 3).every((bytes, index) => index === 0 ? bytes.equals(startup) : bytes[0] === 112));
   const queryFrames = state.received.slice(3);
-  assert.ok(queryFrames.length <= probeCalls.length);
-  assert.deepEqual(queryFrames, probeVectors.slice(0, queryFrames.length).map((item) => frame("Q", item.sql + "\0")));
+  if (planning) {
+    assert.ok(queryFrames.length === 0 || queryFrames[0].equals(frame("Q", probeVectors[0].sql + "\0")));
+    if (report) {
+      const audit = createFixedRc25PlanningWire();
+      for (const bytes of queryFrames.slice(1, -1)) audit.acceptClient(bytes);
+      assert.equal(audit.finish(), 39);
+      assert.deepEqual(queryFrames.at(-1), frame("Q", "ROLLBACK\0"));
+    }
+  } else {
+    assert.ok(queryFrames.length <= probeCalls.length);
+    assert.deepEqual(queryFrames, probeVectors.slice(0, queryFrames.length).map((item) => frame("Q", item.sql + "\0")));
+  }
   assert.equal(lateWrites, 0);
   const rebind = createServer();
   context.after(async () => { if (rebind.listening) await stopListening(rebind); });

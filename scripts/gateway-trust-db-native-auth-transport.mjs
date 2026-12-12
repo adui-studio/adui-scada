@@ -1,5 +1,6 @@
 import { performance } from "node:perf_hooks";
 import { isDeepStrictEqual } from "node:util";
+import { createFixedRc25PlanningWire } from "./gateway-trust-db-native-control-wire.mjs";
 import { createGatewayTrustNativeScramGate } from "./gateway-trust-db-native-scram.mjs";
 
 const failure = "可信采集原生认证传输候选拒绝";
@@ -126,12 +127,24 @@ export async function runGatewayTrustNativeAuthHandoff(ports, runMs = 15000, cle
 }
 
 /**
+ * 固定空目录规划与缺表严格校验；仅合成实验，禁止实际 SQL 转发。
+ * @param {ProbePorts} ports 本地受信测试端口。
+ * @param {number} [runMs] 同一运行预算。
+ * @param {number} [cleanupMs] 独立清理预算。
+ */
+export async function runGatewayTrustNativeAuthPlanningHandoff(ports, runMs = 15000, cleanupMs = 3000) {
+  if (!ports || typeof ports.probe !== "function") throw new Error(failure);
+  return runTransport(ports, runMs, cleanupMs, ports.probe, true);
+}
+
+/**
  * @param {Ports & {probe?: ProbeOperation}} ports 同一合成传输。
  * @param {number} runMs 单次运行预算。
  * @param {number} cleanupMs 独立清理预算。
  * @param {ProbeOperation} [probe] 仅固定合成交接入口传入。
+ * @param {boolean} [planning] 固定合成规划分支。
  */
-async function runTransport(ports, runMs, cleanupMs, probe) {
+async function runTransport(ports, runMs, cleanupMs, probe, planning = false) {
   if (!ports || typeof ports !== "object" || usedPorts.has(ports) ||
     !(ports.connected instanceof Promise) || usedConnections.has(ports.connected) ||
     typeof ports.read !== "function" || typeof ports.deliver !== "function" || typeof ports.close !== "function" ||
@@ -176,8 +189,8 @@ async function runTransport(ports, runMs, cleanupMs, probe) {
     }
   }
 
-  /** @param {Direction} direction 固定输入方向。 @param {Buffer} bytes 单个已审核完整消息。 @param {boolean} ready 当前是否为最终空闲启动帧。 */
-  async function forward(direction, bytes, ready = false) {
+  /** @param {Direction} direction 固定输入方向。 @param {Buffer} bytes 单个已审核完整消息。 @param {boolean} ready 当前是否为最终空闲启动帧。 @param {boolean} authentication 是否计入认证消息。 */
+  async function forward(direction, bytes, ready = false, authentication = true) {
     assertPorts();
     const result = await bounded(() => {
       assertPorts();
@@ -189,7 +202,7 @@ async function runTransport(ports, runMs, cleanupMs, probe) {
     await Promise.resolve();
     assertPorts();
     assertActive(controller, deadline);
-    deliveredMessages++;
+    if (authentication) deliveredMessages++;
   }
 
   /** @param {ProbeOperation} operation 已登记固定合成交接操作。 */
@@ -203,7 +216,8 @@ async function runTransport(ports, runMs, cleanupMs, probe) {
       const observedResult = pending.then(
         (result) => {
           try {
-            if (finalReadyDelivered && isDeepStrictEqual(result, step.result)) return true;
+            const expected = planning && step.step === "read" ? { command: "SELECT", rows: [{ planned: 1, strictIssues: 3 }] } : step.result;
+            if (finalReadyDelivered && isDeepStrictEqual(result, expected)) return true;
           } catch {
             // 不传播外部结果的异常或访问器内容。
           }
@@ -215,6 +229,52 @@ async function runTransport(ports, runMs, cleanupMs, probe) {
           return false;
         },
       );
+      if (planning && step.step === "read") {
+        const wire = createFixedRc25PlanningWire();
+        while (!wire.complete()) {
+          const batch = await bounded(() => {
+            assertPorts();
+            return read.call(ports, controller.signal);
+          }, controller, deadline);
+          assertPorts();
+          const { direction, bytes } = reviewChunk(batch);
+          if (direction !== "client") throw new Error(failure);
+          const matched = wire.acceptClient(bytes);
+          if (!matched) continue;
+          // 整个扩展查询批次审核完成前不得交付任何客户端字节。
+          await forward("client", Buffer.from(matched.request), false, false);
+          handoffDeliveredMessages += matched.clientFrames;
+          let received = 0;
+          while (received < matched.response.bytes.length) {
+            const value = await bounded(() => {
+              assertPorts();
+              return read.call(ports, controller.signal);
+            }, controller, deadline);
+            assertPorts();
+            const response = reviewChunk(value);
+            const end = received + response.bytes.length;
+            if (response.direction !== "server" || end > matched.response.bytes.length ||
+              !response.bytes.equals(matched.response.bytes.subarray(received, end))) throw new Error(failure);
+            received = end;
+          }
+          if (wire.complete()) {
+            if (wire.finish() !== 39) throw new Error(failure);
+          }
+          const result = await bounded(() => {
+            assertPorts();
+            if (wire.complete()) finalReadyDelivered = true;
+            return deliver.call(ports, "server", Buffer.from(matched.response.bytes), controller.signal);
+          }, controller, deadline);
+          if (result !== undefined) throw new Error(failure);
+          await Promise.resolve();
+          assertPorts();
+          assertActive(controller, deadline);
+          handoffDeliveredMessages += matched.response.frames;
+        }
+        if (await bounded(() => observedResult, controller, deadline) !== true) throw new Error(failure);
+        assertPorts();
+        continue;
+      }
       let index = 0;
       let prefix = 0;
       while (index < step.frames.length) {
@@ -330,6 +390,7 @@ async function runTransport(ports, runMs, cleanupMs, probe) {
       status: "GATEWAY_TRUST_NATIVE_AUTH_HANDOFF_CANDIDATE_CHECKED",
       syntheticReadOnlyHandoffMatched: true,
       handoffDeliveredMessages,
+      ...(planning ? { syntheticRc25PlanningWireMatched: true, syntheticRc25CatalogRequests: 39 } : {}),
     } : {}),
   });
 }

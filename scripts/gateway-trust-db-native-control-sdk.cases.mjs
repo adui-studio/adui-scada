@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { runGatewayTrustNativeControlProbe } from "./gateway-trust-db-native-control-handoff.mjs";
 import { loadFixedRc25ControlSdk, verifyFixedRc25Fixture } from "./gateway-trust-db-native-control-sdk-material.mjs";
+import { runScenario } from "./gateway-trust-db-native-control-plan-fixture.mjs";
 import { runFixedPgProbe } from "./gateway-trust-db-native-sdk.cases.mjs";
 
 /** @typedef {import("./gateway-trust-db-native-control-handoff.mjs").Sdk} Sdk 固定合成装配。 */
@@ -168,3 +169,53 @@ void test("固定 RC25 材料拒绝锁图、链接目标及等长包文件漂移
   writeFileSync(manifest, originalManifest);
   verifyFixedRc25Fixture(root);
 });
+
+for (const fragment of [false, true]) {
+  void test(fragment ? "真实原生规划同一认证连接分片线协议" : "真实原生规划同一认证连接完整线协议", { timeout: 15000 }, async (context) => {
+    const result = await runFixedPgProbe(context, "normal", {
+      handoff: true, planning: true, fragment, runMs: 10000,
+      controlRead: (client, signal) => runScenario(context, false, client, signal),
+    });
+    assert.equal(result.error, undefined);
+    assert.equal(result.report?.syntheticRc25PlanningWireMatched, true);
+    assert.equal(result.report?.syntheticRc25CatalogRequests, 39);
+    assert.equal(result.report?.handoffDeliveredMessages, 328);
+    assert.equal(result.queryFrames, 141);
+    assert.equal(result.report?.planningConnectionVerified, false);
+    assert.equal(result.report?.databaseAdmissionPassed, false);
+    assert.equal(result.connectCount, 1);
+    assert.equal(result.proofMatched, true);
+    assert.deepEqual(result.probeCalls, ["begin", "read", "rollback"]);
+    assert.equal(result.localTerminations, 1);
+  });
+}
+void test("原生规划同连接拒绝扩展查询响应漂移", { timeout: 15000 }, async (context) => {
+  const result = await runFixedPgProbe(context, "planning-response-drift", {
+    handoff: true, planning: true, runMs: 10000,
+    controlRead: (client, signal) => runScenario(context, false, client, signal),
+  });
+  assert.ok(result.error instanceof Error);
+  assert.equal(result.report, undefined);
+  assert.equal(result.proofMatched, true);
+  assert.deepEqual(result.probeCalls, ["begin", "read"]);
+  assert.equal(result.queryFrames, 6);
+});
+
+for (const mode of ["planning-bind-drift", "planning-extra-tail", "wrong-signature"]) {
+  void test(`原生规划同连接拒绝固定线协议异常 ${mode}`, { timeout: 15000 }, async (context) => {
+    let nativeCalls = 0;
+    const result = await runFixedPgProbe(context, mode, {
+      handoff: true, planning: true, runMs: 10000,
+      controlRead: (client, signal) => {
+        nativeCalls++;
+        return runScenario(context, false, client, signal);
+      },
+    });
+    assert.ok(result.error instanceof Error);
+    assert.equal(result.report, undefined);
+    const authenticated = mode !== "wrong-signature";
+    assert.equal(nativeCalls, authenticated ? 1 : 0);
+    assert.equal(result.queryFrames, authenticated ? 1 : 0);
+    assert.deepEqual(result.probeCalls, authenticated ? ["begin", "read"] : []);
+  });
+}
