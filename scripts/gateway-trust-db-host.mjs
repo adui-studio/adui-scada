@@ -514,15 +514,17 @@ export function classifyGatewayTrustStoppedCreationFailure(error) {
     : undefined;
 }
 
-/** @param {DockerRun} run 同一运行端口。 @param {Pick<Reservation, "networkId" | "imageId" | "creationId"> & {volumeCreatedAt?: string, containerId: string}} record 只读快照比较身份。 @param {boolean} running 是否核验已交接的运行态。 @param {string} [toolId] 仅独立双容器核验使用，工具必须另行证明仍为停止态。 */
-function registeredSnapshot(run, record, running = false, toolId) {
+/** @param {DockerRun} run 同一运行端口。 @param {Pick<Reservation, "networkId" | "imageId" | "creationId"> & {volumeCreatedAt?: string, containerId: string}} record 只读快照比较身份。 @param {"created" | "running" | "exited"} state 预期容器状态，退出态仅供独立只读诊断。 @param {string} [toolId] 仅独立双容器核验使用，工具必须另行证明仍为停止态。 */
+function registeredSnapshot(run, record, state = "created", toolId) {
+  const running = state === "running";
+  const exited = state === "exited";
   const resources = reserveSnapshot(run, record, true, record.containerId, toolId);
   const container = inspect(
     run,
     "container",
     record.containerId,
     stoppedContainerFormat,
-    running ? "本次运行态容器" : "本次停止态容器",
+    running ? "本次运行态容器" : exited ? "本次退出态容器" : "本次停止态容器",
   );
   const secretDirectory = gatewayTrustBootstrap.secretDirectory;
   requireMatch(
@@ -536,16 +538,18 @@ function registeredSnapshot(run, record, running = false, toolId) {
       container.restarting === false &&
       container.dead === false &&
       container.restartCount === 0 &&
-      (running
-        ? container.status === "running" &&
-          container.running === true &&
+      (running || exited
+        ? container.status === state &&
+          container.running === running &&
           typeof container.startedAt === "string" &&
           Number.isFinite(Date.parse(container.startedAt)) &&
-          container.startedAt !== "0001-01-01T00:00:00Z"
+          Date.parse(container.startedAt) > Date.parse("0001-01-01T00:00:00Z")
         : container.status === "created" &&
           container.running === false &&
           container.startedAt === "0001-01-01T00:00:00Z"),
-    running ? "可信采集容器运行身份或状态不一致" : "可信采集容器不是本次新建且从未启动的停止态",
+    running || exited
+      ? "可信采集容器运行身份或状态不一致"
+      : "可信采集容器不是本次新建且从未启动的停止态",
   );
   requireMatch(
     isDeepStrictEqual(container.entrypoint, [gatewayTrustBootstrap.entrypoint]) &&
@@ -561,6 +565,7 @@ function registeredSnapshot(run, record, running = false, toolId) {
   );
   requireMatch(
     [target.network, record.networkId].includes(container.networkMode) &&
+      (!exited || emptyMap(resources.network.members)) &&
       (running
         ? isDeepStrictEqual(Object.keys(resources.network.members ?? {}), [record.containerId]) &&
           resources.network.members[record.containerId]?.Name === target.container &&
@@ -680,10 +685,10 @@ export function verifyStoppedGatewayTrustDbContainer(run, record) {
 
 /** @param {DockerRun} run 同一运行端口。 @param {Readonly<StoppedRecord>} record 原停止态创建记录。 @param {string} [toolId] 仅独立双容器登记路径的工具身份。 */
 function requireStoppedSnapshot(run, record, toolId) {
-  const before = registeredSnapshot(run, record, false, toolId);
+  const before = registeredSnapshot(run, record, "created", toolId);
   requireMatch(
     reservationFingerprint(before) === record.stoppedFingerprint &&
-      isDeepStrictEqual(registeredSnapshot(run, record, false, toolId), before),
+      isDeepStrictEqual(registeredSnapshot(run, record, "created", toolId), before),
     "可信采集停止态容器证据已漂移",
   );
   return before;
@@ -836,7 +841,7 @@ function dualHostSnapshot(context, toolId, databaseRunning, toolPhase = "created
   const { run, database, image } = context;
   verifyNativeImageOnHost(context);
   const db = databaseRunning
-    ? registeredSnapshot(run, database, true, toolId)
+    ? registeredSnapshot(run, database, "running", toolId)
     : requireStoppedSnapshot(run, database, toolId);
   const roster = {
     projectContainerIds: list(run, "container", projectLabel).sort(compareCodeUnits),
@@ -1254,7 +1259,7 @@ export async function startGatewayTrustDbContainer(runner, record, lease) {
         record.containerId,
       ]);
     }, lease);
-    const after = registeredSnapshot(run, record, true);
+    const after = registeredSnapshot(run, record, "running");
     const networkWithoutMembers = (network) =>
       Object.fromEntries(Object.entries(network).filter(([key]) => key !== "members"));
     requireMatch(
@@ -1269,7 +1274,7 @@ export async function startGatewayTrustDbContainer(runner, record, lease) {
           networkWithoutMembers(before.network),
           networkWithoutMembers(after.network),
         ) &&
-        isDeepStrictEqual(registeredSnapshot(run, record, true), after),
+        isDeepStrictEqual(registeredSnapshot(run, record, "running"), after),
       "可信采集启动前后资源证据漂移",
     );
     attachment.assertCurrent();
@@ -1312,10 +1317,10 @@ export function verifyRunningGatewayTrustDbContainer(runner, record) {
   try {
     registered.attachment.assertCurrent();
     registered.lease.assertCurrent();
-    const before = registeredSnapshot(runner.run, record, true);
+    const before = registeredSnapshot(runner.run, record, "running");
     requireMatch(
       reservationFingerprint(before) === record.runningFingerprint &&
-        isDeepStrictEqual(registeredSnapshot(runner.run, record, true), before),
+        isDeepStrictEqual(registeredSnapshot(runner.run, record, "running"), before),
       "可信采集运行态容器证据已漂移",
     );
     registered.lease.assertCurrent();
@@ -1444,9 +1449,12 @@ const stoppedDiagnosticChecks = new Map([
   ["可信采集新建网络身份或隔离属性不一致", "NETWORK_IDENTITY"],
   ["可信采集新建卷身份或属性不一致", "VOLUME_IDENTITY"],
   ["可信采集容器不是本次新建且从未启动的停止态", "CONTAINER_IDENTITY_OR_STATE"],
+  ["可信采集容器运行身份或状态不一致", "CONTAINER_IDENTITY_OR_STATE"],
   ["可信采集固定引导命令或启动策略不一致", "BOOTSTRAP_OR_START_POLICY"],
   ["可信采集停止态容器网络或权限隔离不一致", "NETWORK_OR_PRIVILEGES"],
+  ["可信采集运行态容器网络或权限隔离不一致", "NETWORK_OR_PRIVILEGES"],
   ["可信采集停止态数据卷或非持久凭据挂载不一致", "MOUNTS"],
+  ["可信采集运行态数据卷或非持久凭据挂载不一致", "MOUNTS"],
 ]);
 
 /** @param {unknown} value 仅比较已锁定摘要，不输出实际未知标识。 */
@@ -1462,9 +1470,11 @@ function diagnosticImageKind(value) {
  * 使用现场目录构造的临时比较条件仅传入私有只读快照函数，不进入登记 WeakMap。
  * @param {DockerRun} run 固定本机执行端口。
  * @param {{snapshot?: ReturnType<typeof registeredSnapshot>}} [matched] 仅供独立处置流程持有本次实际只读快照。
+ * @param {boolean} retained 是否仅观察保留现场，不向处置流程提供快照。
  */
-function observeGatewayTrustDbStoppedLab(run, matched) {
+function observeGatewayTrustDbStoppedLab(run, matched, retained = false) {
   let stage = "ENGINE";
+  let observedState = "UNKNOWN";
   /** @type {{namedContainers: number | null, projectContainers: number | null, namedNetworks: number | null, namedVolumes: number | null, volumeReferencesMatch: boolean | null, creationLabelsMatch: boolean | null, neverStarted: boolean | null, localImageKind: string | null, containerImageKind: string | null, containerImageMatches: boolean | null, containerImageIdentityVerified: boolean | null, containerManifestKind: string | null, bootstrapMatches: boolean | null, securityOptionsMatch: boolean | null, tmpfsMatches: boolean | null, dataMountMatches: boolean | null}} 仅允许固定脱敏观察字段。 */
   const observations = {
     namedContainers: null,
@@ -1486,16 +1496,28 @@ function observeGatewayTrustDbStoppedLab(run, matched) {
   };
   /** @param {string} outcome 固定观察结果。 @param {string} rejectedCheck 固定差异类别。 */
   const finish = (outcome, rejectedCheck) =>
-    report("GATEWAY_TRUST_STOPPED_LAB_DIAGNOSTIC", {
-      diagnosticOnly: true,
-      outcome,
-      rejectedCheck,
-      ...observations,
-      preparedHostVerified: false,
-      startupAdmitted: false,
-      recordRecreated: false,
-      reusableSession: false,
-    });
+    report(
+      retained ? "GATEWAY_TRUST_RETAINED_LAB_DIAGNOSTIC" : "GATEWAY_TRUST_STOPPED_LAB_DIAGNOSTIC",
+      {
+        diagnosticOnly: true,
+        ...(retained
+          ? {
+              containerState: observedState,
+              retirementAdmitted: false,
+              clusterIdentityVerified: false,
+              databaseAuthenticated: false,
+              databaseBackendsReclaimed: false,
+            }
+          : {}),
+        outcome,
+        rejectedCheck,
+        ...observations,
+        preparedHostVerified: false,
+        startupAdmitted: false,
+        recordRecreated: false,
+        reusableSession: false,
+      },
+    );
   try {
     requireArchitecture(run);
     stage = "RESOURCE_ROSTER";
@@ -1507,8 +1529,28 @@ function observeGatewayTrustDbStoppedLab(run, matched) {
     observations.projectContainers = projectContainers.length;
     observations.namedNetworks = networks.length;
     observations.namedVolumes = volumes.length;
+    if (retained && list(run, "container", "name=" + nativeToolName).length !== 0) {
+      return finish("MISMATCH", "RESOURCE_ROSTER");
+    }
     if (containers.length === 0 && projectContainers.length === 0) {
-      return finish("CONTAINER_ABSENT", "CREATE_RESULT_UNKNOWN");
+      if (!retained) return finish("CONTAINER_ABSENT", "CREATE_RESULT_UNKNOWN");
+      if (networks.length !== 0 || volumes.length !== 0) {
+        return finish("MISMATCH", "RESOURCE_ROSTER");
+      }
+      try {
+        requireResources(run);
+        if (list(run, "container", "name=" + nativeToolName).length !== 0) {
+          return finish("MISMATCH", "RESOURCE_ROSTER");
+        }
+        requireResources(run);
+      } catch (error) {
+        const category =
+          error instanceof GatewayTrustHostError
+            ? stoppedDiagnosticChecks.get(error.message)
+            : undefined;
+        return finish(category ? "MISMATCH" : "READ_FAILED", category ?? stage);
+      }
+      return finish("RESOURCES_ABSENT", "NONE");
     }
     if (
       containers.length !== 1 ||
@@ -1535,7 +1577,7 @@ function observeGatewayTrustDbStoppedLab(run, matched) {
       "container",
       containers[0],
       stoppedContainerFormat,
-      "诊断停止态容器",
+      retained ? "诊断保留容器" : "诊断停止态容器",
     );
     if (
       !container ||
@@ -1555,6 +1597,16 @@ function observeGatewayTrustDbStoppedLab(run, matched) {
       container.status === "created" &&
       container.running === false &&
       container.startedAt === "0001-01-01T00:00:00Z";
+    if (retained) {
+      observedState =
+        container.status === "created" && container.running === false
+          ? "CREATED"
+          : container.status === "running" && container.running === true
+            ? "RUNNING"
+            : container.status === "exited" && container.running === false
+              ? "EXITED"
+              : "OTHER";
+    }
     observations.containerImageKind = diagnosticImageKind(container.image);
     observations.containerImageMatches = container.image === image.imageId;
     observations.containerImageIdentityVerified = matchesContainerImage(container, image);
@@ -1591,8 +1643,12 @@ function observeGatewayTrustDbStoppedLab(run, matched) {
     if (!observations.creationLabelsMatch || !observations.volumeReferencesMatch) {
       return finish("MISMATCH", "CREATION_OR_VOLUME_REFERENCES");
     }
-    if (!observations.neverStarted) return finish("MISMATCH", "CONTAINER_IDENTITY_OR_STATE");
-    stage = "STOPPED_SNAPSHOT";
+    if (!observations.neverStarted && (!retained || !["RUNNING", "EXITED"].includes(observedState))) {
+      return finish("MISMATCH", "CONTAINER_IDENTITY_OR_STATE");
+    }
+    stage = retained ? "RETAINED_SNAPSHOT" : "STOPPED_SNAPSHOT";
+    const expectedState =
+      observedState === "RUNNING" ? "running" : observedState === "EXITED" ? "exited" : "created";
     const comparison = {
       containerId: containers[0],
       networkId: networks[0],
@@ -1601,14 +1657,15 @@ function observeGatewayTrustDbStoppedLab(run, matched) {
       volumeCreatedAt: volume.createdAt,
     };
     try {
-      const before = registeredSnapshot(run, comparison);
+      const before = registeredSnapshot(run, comparison, expectedState);
       if (
         !isDeepStrictEqual(before, { image, network, volume, container }) ||
-        !isDeepStrictEqual(registeredSnapshot(run, comparison), before)
+        !isDeepStrictEqual(registeredSnapshot(run, comparison, expectedState), before) ||
+        (retained && list(run, "container", "name=" + nativeToolName).length !== 0)
       ) {
         return finish("MISMATCH", "SNAPSHOT_DRIFT");
       }
-      if (matched) matched.snapshot = before;
+      if (!retained && matched) matched.snapshot = before;
     } catch (error) {
       const category =
         error instanceof GatewayTrustHostError
@@ -1625,6 +1682,12 @@ function observeGatewayTrustDbStoppedLab(run, matched) {
 /** @param {DockerRun} run 固定本机执行端口。 */
 export function diagnoseGatewayTrustDbStoppedLab(run) {
   return observeGatewayTrustDbStoppedLab(run);
+}
+
+/** 保留现场独立只读观察，不证明集群仍为空或可恢复，不签发退役许可。
+ * @param {DockerRun} run 固定本机执行端口。 */
+export function diagnoseGatewayTrustDbRetainedLab(run) {
+  return observeGatewayTrustDbStoppedLab(run, undefined, true);
 }
 
 /**
@@ -1715,12 +1778,14 @@ export function removeGatewayTrustDbStoppedLab(run, args) {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
     const diagnose = process.argv.length === 3 && process.argv[2] === "--diagnose-stopped-lab";
+    const diagnoseRetained =
+      process.argv.length === 3 && process.argv[2] === "--diagnose-retained-lab";
     const cleanup =
       process.argv.length === 4 &&
       process.argv[2] === "--cleanup-stopped-lab" &&
       process.argv[3] === "--confirm-delete-disposable-stopped-lab";
     requireMatch(
-      process.argv.length === 2 || diagnose || cleanup,
+      process.argv.length === 2 || diagnose || diagnoseRetained || cleanup,
       "可信采集宿主只读入口不接受额外参数",
     );
     requireMatch(process.platform === "win32", "可信采集宿主仅允许 Windows 本机 Docker Desktop");
@@ -1730,9 +1795,13 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       ? removeGatewayTrustDbStoppedLab(run, process.argv.slice(3))
       : diagnose
         ? diagnoseGatewayTrustDbStoppedLab(run)
-        : preflightGatewayTrustDbHost(run);
+        : diagnoseRetained
+          ? diagnoseGatewayTrustDbRetainedLab(run)
+          : preflightGatewayTrustDbHost(run);
     process.stdout.write(JSON.stringify(result) + "\n");
-    if (diagnose && "outcome" in result && result.outcome === "READ_FAILED") process.exitCode = 1;
+    if ((diagnose || diagnoseRetained) && "outcome" in result && result.outcome === "READ_FAILED") {
+      process.exitCode = 1;
+    }
   } catch (error) {
     const message =
       error instanceof GatewayTrustHostError

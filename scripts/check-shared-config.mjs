@@ -1188,6 +1188,14 @@ assert.ok(
   "可信采集失败现场诊断必须独立显式执行",
 );
 assert.equal(
+  scripts["db:prisma8:gateway:lab:diagnose-retained"],
+  "node scripts/gateway-trust-db-host.mjs --diagnose-retained-lab",
+);
+assert.ok(
+  !scripts.ready?.includes("db:prisma8:gateway:lab:diagnose-retained"),
+  "可信采集保留现场诊断必须独立显式执行",
+);
+assert.equal(
   scripts["db:prisma8:gateway:lab:cleanup"],
   "node scripts/gateway-trust-db-host.mjs --cleanup-stopped-lab",
 );

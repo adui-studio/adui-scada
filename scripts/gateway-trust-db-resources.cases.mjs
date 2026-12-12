@@ -17,6 +17,7 @@ import {
   createStoppedGatewayTrustDbContainer,
   classifyGatewayTrustStoppedCreationFailure,
   diagnoseGatewayTrustDbStoppedLab,
+  diagnoseGatewayTrustDbRetainedLab,
   removeGatewayTrustDbStoppedLab,
   verifyStoppedGatewayTrustDbContainer,
   startGatewayTrustDbContainer,
@@ -1809,6 +1810,210 @@ void test("现场读取失败、启动过的容器及初次观察后的目录漂
   const driftReport = diagnoseGatewayTrustDbStoppedLab(drift.run);
   assertStoppedDiagnosticOnly(driftReport);
   assert.equal(driftReport.rejectedCheck, "SNAPSHOT_DRIFT");
+});
+
+/** @param {ReturnType<typeof fixture>} f 已创建的实验夹具。 @param {"running" | "exited"} state 已使用的固定状态。 */
+function setRetainedFixtureState(f, state) {
+  const running = state === "running";
+  f.state.container.status = state;
+  f.state.container.running = running;
+  f.state.container.startedAt = createdAt;
+  f.state.network.members = running ? { [containerId]: { Name: target.container } } : {};
+  f.state.container.networks = {
+    [target.network]: { NetworkID: running ? networkId : "" },
+  };
+}
+
+/** @param {ReturnType<typeof fixture>} f 独立只读现场夹具。 */
+function observeRetainedFixture(f) {
+  const previous = f.calls.length;
+  const report = diagnoseGatewayTrustDbRetainedLab(f.run);
+  assert.equal(report.status, "GATEWAY_TRUST_RETAINED_LAB_DIAGNOSTIC");
+  assert.equal(report.diagnosticOnly, true);
+  assert.equal(report.retirementAdmitted, false);
+  assert.equal(report.clusterIdentityVerified, false);
+  assert.equal(report.databaseAuthenticated, false);
+  assert.equal(report.databaseBackendsReclaimed, false);
+  assert.equal(report.preparedHostVerified, false);
+  assert.equal(report.startupAdmitted, false);
+  assert.equal(report.recordRecreated, false);
+  assert.equal(report.reusableSession, false);
+  assert.equal(report.resourcesCreated, false);
+  assert.equal(report.resourcesRemoved, false);
+  assert.equal(report.databaseAccessed, false);
+  assert.equal(report.databaseWritten, false);
+  assert.equal(report.databaseAdmissionPassed, false);
+  assert.equal(report.planAdmitted, false);
+  assert.equal(report.databaseWriteAdmitted, false);
+  assert.equal(report.productionAdmitted, false);
+  assert.ok(
+    f.calls
+      .slice(previous)
+      .every((args) => args[0] === "info" || ["ls", "inspect"].includes(args[1])),
+  );
+  assert.doesNotMatch(JSON.stringify(report), /模拟秘密|\/var\/lib\/docker/u);
+  assert.ok(!JSON.stringify(report).includes(containerId));
+  assert.ok(!JSON.stringify(report).includes(networkId));
+  return report;
+}
+
+void test("保留现场诊断区分新建、运行及退出状态，两种镜像存储均只读观察", () => {
+  for (const indexBacked of [false, true]) {
+    const f = fixture(indexBacked);
+    const stopped = createStoppedGatewayTrustDbContainer(
+      f.run,
+      reserveGatewayTrustDbResources(f.run),
+    );
+    const created = observeRetainedFixture(f);
+    assert.equal(created.outcome, "METADATA_MATCH_ONLY");
+    assert.equal(created.containerState, "CREATED");
+    assert.equal(created.neverStarted, true);
+    verifyStoppedGatewayTrustDbContainer(f.run, stopped);
+    for (const state of /** @type {const} 固定状态名册。 */ (["running", "exited"])) {
+      setRetainedFixtureState(f, state);
+      const report = observeRetainedFixture(f);
+      assert.equal(report.outcome, "METADATA_MATCH_ONLY");
+      assert.equal(report.rejectedCheck, "NONE");
+      assert.equal(report.containerState, state.toUpperCase());
+      assert.equal(report.neverStarted, false);
+      assert.equal(report.containerImageIdentityVerified, true);
+      assert.equal(report.volumeReferencesMatch, true);
+      assert.equal(diagnoseGatewayTrustDbStoppedLab(f.run).outcome, "MISMATCH");
+      const previous = f.calls.length;
+      assert.throws(
+        () => removeGatewayTrustDbStoppedLab(f.run, ["--confirm-delete-disposable-stopped-lab"]),
+        /停止态现场复核/u,
+      );
+      assert.ok(
+        f.calls
+          .slice(previous)
+          .every((args) => args[0] === "info" || ["ls", "inspect"].includes(args[1])),
+      );
+    }
+  }
+});
+
+void test("保留现场诊断区分完整无残留、部分残留和同名工具冲突", () => {
+  const empty = observeRetainedFixture(fixture());
+  assert.equal(empty.outcome, "RESOURCES_ABSENT");
+  assert.equal(empty.containerState, "UNKNOWN");
+  const partial = fixture();
+  reserveGatewayTrustDbResources(partial.run);
+  const residual = observeRetainedFixture(partial);
+  assert.equal(residual.outcome, "MISMATCH");
+  assert.equal(residual.rejectedCheck, "RESOURCE_ROSTER");
+  assert.equal(residual.namedNetworks, 1);
+  assert.equal(residual.namedVolumes, 1);
+  const conflict = fixture();
+  conflict.state.alter = (args, result) =>
+    args.at(-1) === "name=adui-scada-gateway-trust-native-tool"
+      ? { status: 0, stdout: "b".repeat(64) }
+      : result;
+  const tool = observeRetainedFixture(conflict);
+  assert.equal(tool.outcome, "MISMATCH");
+  assert.equal(tool.rejectedCheck, "RESOURCE_ROSTER");
+  const projectOnly = fixture();
+  projectOnly.state.alter = (args, result) =>
+    args[0] === "volume" && args.at(-1) === "label=" + project
+      ? { status: 0, stdout: "模拟秘密" }
+      : result;
+  const hidden = observeRetainedFixture(projectOnly);
+  assert.equal(hidden.outcome, "MISMATCH");
+  assert.equal(hidden.rejectedCheck, "RESOURCE_ROSTER");
+});
+
+void test("保留现场诊断拒绝暂停、重启、死亡、未知状态及启动时间异常", () => {
+  for (const change of [
+    { status: "paused", paused: true },
+    { status: "restarting", restarting: true },
+    { status: "dead", dead: true },
+    { status: "模拟秘密" },
+    { startedAt: "0001-01-01T00:00:00Z" },
+    { startedAt: "模拟秘密" },
+    { restartCount: 1 },
+    { status: "exited", running: true },
+  ]) {
+    const f = fixture();
+    createStoppedGatewayTrustDbContainer(f.run, reserveGatewayTrustDbResources(f.run));
+    setRetainedFixtureState(f, "running");
+    Object.assign(f.state.container, change);
+    const report = observeRetainedFixture(f);
+    assert.equal(report.outcome, "MISMATCH");
+    assert.equal(report.rejectedCheck, "CONTAINER_IDENTITY_OR_STATE");
+  }
+});
+
+void test("保留现场诊断仍拒绝外部卷引用、网络成员及权限挂载漂移", () => {
+  const references = fixture();
+  createStoppedGatewayTrustDbContainer(references.run, reserveGatewayTrustDbResources(references.run));
+  setRetainedFixtureState(references, "running");
+  references.state.alter = (args, result) =>
+    args[1] === "ls" && args.at(-1) === "volume=" + target.volume
+      ? { status: 0, stdout: containerId + "\n" + "b".repeat(64) }
+      : result;
+  const shared = observeRetainedFixture(references);
+  assert.equal(shared.outcome, "MISMATCH");
+  assert.equal(shared.rejectedCheck, "CREATION_OR_VOLUME_REFERENCES");
+  assert.equal(shared.volumeReferencesMatch, false);
+  const network = fixture();
+  createStoppedGatewayTrustDbContainer(network.run, reserveGatewayTrustDbResources(network.run));
+  setRetainedFixtureState(network, "exited");
+  network.state.network.members = { [containerId]: { Name: target.container } };
+  const attached = observeRetainedFixture(network);
+  assert.equal(attached.outcome, "MISMATCH");
+  assert.equal(attached.rejectedCheck, "NETWORK_OR_PRIVILEGES");
+  const privilege = fixture();
+  createStoppedGatewayTrustDbContainer(privilege.run, reserveGatewayTrustDbResources(privilege.run));
+  setRetainedFixtureState(privilege, "running");
+  privilege.state.container.privileged = true;
+  const unsafe = observeRetainedFixture(privilege);
+  assert.equal(unsafe.outcome, "MISMATCH");
+  assert.equal(unsafe.rejectedCheck, "NETWORK_OR_PRIVILEGES");
+  const mount = fixture();
+  createStoppedGatewayTrustDbContainer(mount.run, reserveGatewayTrustDbResources(mount.run));
+  setRetainedFixtureState(mount, "exited");
+  mount.state.container.tmpfs = {};
+  const changed = observeRetainedFixture(mount);
+  assert.equal(changed.outcome, "MISMATCH");
+  assert.equal(changed.rejectedCheck, "MOUNTS");
+});
+
+void test("保留现场诊断拒绝状态变化、读取失败及空资源名册漂移", () => {
+  const drift = fixture();
+  createStoppedGatewayTrustDbContainer(drift.run, reserveGatewayTrustDbResources(drift.run));
+  setRetainedFixtureState(drift, "running");
+  let reads = 0;
+  drift.state.alter = (args, result) => {
+    if (args[0] === "container" && args[1] === "inspect" && ++reads === 2) {
+      setRetainedFixtureState(drift, "exited");
+      return { status: 0, stdout: JSON.stringify(drift.state.container) };
+    }
+    return result;
+  };
+  const changed = observeRetainedFixture(drift);
+  assert.equal(changed.outcome, "MISMATCH");
+  assert.equal(changed.containerState, "RUNNING");
+  const failed = fixture();
+  createStoppedGatewayTrustDbContainer(failed.run, reserveGatewayTrustDbResources(failed.run));
+  setRetainedFixtureState(failed, "exited");
+  failed.state.alter = (args, result) => {
+    if (args[0] === "volume" && args[1] === "inspect") throw new Error("模拟秘密");
+    return result;
+  };
+  const unreadable = observeRetainedFixture(failed);
+  assert.equal(unreadable.outcome, "READ_FAILED");
+  assert.equal(unreadable.rejectedCheck, "VOLUME");
+  const absent = fixture();
+  let lists = 0;
+  absent.state.alter = (args, result) =>
+    args[0] === "container" &&
+    args.at(-1) === "name=" + target.container &&
+    ++lists === 3
+      ? { status: 0, stdout: containerId }
+      : result;
+  const appeared = observeRetainedFixture(absent);
+  assert.equal(appeared.outcome, "MISMATCH");
+  assert.equal(appeared.rejectedCheck, "RESOURCE_ROSTER");
 });
 
 void test("仅本模块实际签发的停止态失败对象可分类，外部伪造消息无效", () => {

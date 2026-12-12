@@ -1428,3 +1428,13 @@ GUC：固定源码编译默认 DateStyle ISO MDY、IntervalStyle postgres、byte
 下一研发项限定在原 A9-07c3b2、§11.8.79 的非生产范围：先设计并实现针对已运行过的专用 Lab 的独立只读状态诊断及经维护者明确批准的精确退役流程，先区分运行、退出、部分残留、外部引用和未知状态，不恢复旧记录；确认退役范围和新一次性实验授权前不调用任何破坏性命令。后续以新的同进程资源登记、独立秘密租约和固定镜像身份装配双容器；原宿主 prepareGatewayTrustDbDualStoppedPlan 消费单库停止态登记，requestGatewayTrustDbDualStoppedCreation 与 startGatewayTrustDbDualNativeProbe 当前审批分支固定拒绝，native-entry 只是固定握手探针，不读取秘密或连接数据库。不得绕过审批、把握手探针当作认证或从已保留的单容器现场直接拼接工具。先在不访问真实数据库的候选中打通一次性编排、真实工具身份及固定输入/回收证据，保留独立启动与操作门禁，再按原路线评审原生只读控制会话及初始目录/ACL、RC25 十二表 45 项空库预览（不等同离线 46 项）、严格验证、安装角色和检查角色、119 条中文注释、业务目录、marker、最小 ACL、回滚及后端回收。实际十二表初始化、授权及后续写入须分别取得明确操作许可，生产/写入/计划准入持续拒绝。完整镜像原件与全量内置系统 ACL 专项仍按 §11.8.79 延期，不重做已通过的宿主和空库证据，也不标记延期审计为通过。
 
 本轮只记录维护者日志、核对实际远端实现并锁定下一研发边界；重新取得错误复盘全文并筛查相关条目，未逐段完整重读，按 AGENTS.md 未修改代码、测试、配置、依赖或锁文件。协作未执行新的正式质量链、Docker 或 SQL，不声称本次文档提交已通过本机检查。原 PR #308 保持 Draft、Assignee adui-dev，不合并。
+
+#### 11.8.88 保留现场独立只读诊断（2026-12-12）
+
+新增 `pnpm run db:prisma8:gateway:lab:diagnose-retained`，仅允许 Windows 本机 Docker Desktop 已有受限 Runner 的 info、list、inspect 读取，精确命令行参数，不纳入 ready 自动执行。复用原固定项目、创建标签、资源独占、实际 AMD64 镜像身份、引导命令、权限、网络及数据卷核验；内部快照明确区分 created、running、exited，运行/退出均要求可解析且非零的启动时间，退出态要求网络无活动成员。双次复核、拒绝同名工具及外部引用。原停止态处置仍要求从未启动，新诊断不向处置提供私有快照。
+
+报告 `GATEWAY_TRUST_RETAINED_LAB_DIAGNOSTIC` 区分 METADATA_MATCH_ONLY、RESOURCES_ABSENT、MISMATCH、READ_FAILED；容器状态为 CREATED、RUNNING、EXITED、OTHER 或 UNKNOWN，仅是元数据观察，漂移时不证明当前状态。读取失败退出 1，其余结构化诊断退出 0，不得将退出 0 或 METADATA_MATCH_ONLY 当作退役、集群身份或连接许可。完整无残留需要固定名称及项目标签重复核对；部分残留、未知状态、隔离漂移或读取失败保留现场。报告不输出口令、宿主路径、原始容器/网络 ID 或未知外部错误原文；不恢复旧登记、秘密租约或会话，retirementAdmitted、clusterIdentityVerified、databaseAuthenticated、databaseBackendsReclaimed、recordRecreated、reusableSession、数据库访问/写入、资源创建/删除及既有全部准入字段保持 false。
+
+协作环境以远端候选精确宿主核心、引导常量、资源夹具及新增测试原文进行 V8 适配执行，新增 5/5 通过；覆盖两类镜像存储及三态、空现场/部分残留/同名工具/项目额外资源、异常容器状态、外部卷引用、网络成员及权限挂载漂移、两次观察变化和读取失败，并验证旧处置拒绝已启动现场。使用深等、摘要、随机字节、断言、Docker 等替身，不是 Node 原生完整测试。静态核对注册快照调用、CLI 分支、JSON 脚本及共享配置断言；旧 CLI 非法参数测试扩充但未实际运行。新增后完整宿主专项预计 143 项，原平台跳过项保留。已逐段通读当前 AI_MISTAKES 全文 2524 行。协作无 pnpm、Vite+、Docker，完整 Node/Vite+/中文/共享配置/文档门禁及真实诊断待维护者本机执行。上轮本机未提交格式差异保持不动。
+
+通过本机质量链后，仅执行一次新只读入口并回传脱敏 JSON；仍不执行原 lab:cleanup、lab:empty，不停止、删除、接管或重启现有资源，不读数据库秘密或执行 SQL。取得实际状态证据后再设计并单独授权已使用专用现场精确退役及新同进程双容器编排；原阶段、依赖/锁文件、镜像固定身份、十二表基准及所有生产/计划/写入门禁不变，原 PR #308 保持 Draft。
