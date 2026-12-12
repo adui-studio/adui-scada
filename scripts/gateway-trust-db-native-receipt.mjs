@@ -4,10 +4,19 @@ import { readSync, readdirSync, realpathSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { isDeepStrictEqual } from "node:util";
-import { fixedDirectory, readBounded, readNativeToolBuildArchives } from "./gateway-trust-db-native-build-run.mjs";
 import {
-  nativeToolBootstrapArchives, nativeToolEntryFile, nativeToolMaterialCommit, nativeToolSourceFiles,
-  reviewNativeToolArchive, reviewNativeToolEntryFile, reviewNativeToolSourceFile,
+  fixedDirectory,
+  readBounded,
+  readNativeToolBuildArchives,
+} from "./gateway-trust-db-native-build-run.mjs";
+import {
+  nativeToolBootstrapArchives,
+  nativeToolEntryFile,
+  nativeToolMaterialCommit,
+  nativeToolSourceFiles,
+  reviewNativeToolArchive,
+  reviewNativeToolEntryFile,
+  reviewNativeToolSourceFile,
 } from "./gateway-trust-db-native-build.mjs";
 import { reviewGatewayTrustNativeToolBuildReceipt } from "./gateway-trust-db-native-tool.mjs";
 
@@ -15,7 +24,12 @@ const confirmation = "--confirm-review-gateway-trust-native-tool-receipt";
 const limit = 2 * 1024 * 1024;
 const directoryPrefix = ".artifacts/gateway-trust-native-tool/build-evidence-";
 const directoryPattern = /^\.artifacts\/gateway-trust-native-tool\/build-evidence-[A-Za-z0-9]{6}$/u;
-const evidenceNames = Object.freeze(["metadata.json", "inspect.json", "iid.txt", "input-evidence.json"]);
+const evidenceNames = Object.freeze([
+  "metadata.json",
+  "inspect.json",
+  "iid.txt",
+  "input-evidence.json",
+]);
 
 class NativeToolReceiptError extends Error {}
 
@@ -50,30 +64,61 @@ export function readNativeToolBuildInputEvidence(root) {
   /** @param {{path: string, blob: string, size: number}} expected 固定构建材料。 */
   const readSource = (expected) => {
     const result = spawnSync("git", ["--no-replace-objects", "cat-file", "blob", expected.blob], {
-      cwd: root, shell: false, timeout: 10_000, maxBuffer: expected.size + 1024,
-      env: { ...process.env, GIT_NO_LAZY_FETCH: "1", GIT_OPTIONAL_LOCKS: "0", GIT_TERMINAL_PROMPT: "0" },
+      cwd: root,
+      shell: false,
+      timeout: 10_000,
+      maxBuffer: expected.size + 1024,
+      env: {
+        ...process.env,
+        GIT_NO_LAZY_FETCH: "1",
+        GIT_OPTIONAL_LOCKS: "0",
+        GIT_TERMINAL_PROMPT: "0",
+      },
       stdio: ["ignore", "pipe", "pipe"],
     });
     if (result.error || result.status !== 0 || result.signal !== null) fail("固定 Git 材料读取");
     return result.stdout;
   };
-  const files = nativeToolSourceFiles.map((expected) => reviewNativeToolSourceFile(readSource(expected), expected));
+  const files = nativeToolSourceFiles.map((expected) =>
+    reviewNativeToolSourceFile(readSource(expected), expected),
+  );
   // 固定入口独立复验，历史二十项依赖材料及其报告形状保持不变。
   reviewNativeToolEntryFile(readSource(nativeToolEntryFile));
   /** @type {ReturnType<typeof import("./gateway-trust-db-native-build.mjs").prepareGatewayTrustNativeToolBuildContext>["report"]} 固定构建材料报告。 */
   const report = {
-    sourceCommit: nativeToolMaterialCommit, files,
-    archives: nativeToolBootstrapArchives.map((expected) => reviewNativeToolArchive(archives.get(expected.path), expected)),
-    imageContentVerified: false, baselineCatalogVerified: false, baselineAclVerified: false,
-    planAdmitted: false, databaseAdmissionPassed: false, databaseWriteAdmitted: false, productionAdmitted: false,
+    sourceCommit: nativeToolMaterialCommit,
+    files,
+    archives: nativeToolBootstrapArchives.map((expected) =>
+      reviewNativeToolArchive(archives.get(expected.path), expected),
+    ),
+    imageContentVerified: false,
+    baselineCatalogVerified: false,
+    baselineAclVerified: false,
+    planAdmitted: false,
+    databaseAdmissionPassed: false,
+    databaseWriteAdmitted: false,
+    productionAdmitted: false,
   };
-  const recipe = readBounded(fileURLToPath(new URL("../deploy/docker/Dockerfile.gateway-trust-native-tool", import.meta.url)), limit);
-  const checker = readBounded(fileURLToPath(new URL("./gateway-trust-db-native-build.mjs", import.meta.url)), limit);
+  const recipe = readBounded(
+    fileURLToPath(
+      new URL("../deploy/docker/Dockerfile.gateway-trust-native-tool", import.meta.url),
+    ),
+    limit,
+  );
+  const checker = readBounded(
+    fileURLToPath(new URL("./gateway-trust-db-native-build.mjs", import.meta.url)),
+    limit,
+  );
   return { report, recipeSha256: digest(recipe), checkerSha256: digest(checker) };
 }
 
 function readEvidence(root, relativeDirectory) {
-  if (typeof relativeDirectory !== "string" || relativeDirectory.length !== directoryPrefix.length + 6 || !directoryPattern.test(relativeDirectory)) fail("固定回执目录");
+  if (
+    typeof relativeDirectory !== "string" ||
+    relativeDirectory.length !== directoryPrefix.length + 6 ||
+    !directoryPattern.test(relativeDirectory)
+  )
+    fail("固定回执目录");
   const artifacts = fixedDirectory(join(realpathSync(root), ".artifacts"));
   const parent = fixedDirectory(join(artifacts, "gateway-trust-native-tool"));
   const name = relativeDirectory.split("/").at(-1);
@@ -82,30 +127,50 @@ function readEvidence(root, relativeDirectory) {
   const verifyNames = () => {
     fixedDirectory(directory);
     const names = readdirSync(directory);
-    if (names.length !== evidenceNames.length || !evidenceNames.every((entry) => names.includes(entry))) fail("固定回执名册");
+    if (
+      names.length !== evidenceNames.length ||
+      !evidenceNames.every((entry) => names.includes(entry))
+    )
+      fail("固定回执名册");
   };
   verifyNames();
-  const files = evidenceNames.map((entry) => readBounded(join(directory, entry), entry === "iid.txt" ? 128 : limit));
+  const files = evidenceNames.map((entry) =>
+    readBounded(join(directory, entry), entry === "iid.txt" ? 128 : limit),
+  );
   verifyNames();
   return files;
 }
 
 /** 以独立保留的构建报告复验四件原始证据；替身只用于离线测试。 */
-export function reviewRetainedNativeToolBuildEvidence(root, reportRaw, loadInputs = readNativeToolBuildInputEvidence) {
+export function reviewRetainedNativeToolBuildEvidence(
+  root,
+  reportRaw,
+  loadInputs = readNativeToolBuildInputEvidence,
+) {
   let stage = "原构建报告读取";
   try {
     const original = readJson(reportRaw);
     stage = "固定回执目录与文件读取";
     const files = readEvidence(root, original.evidenceDirectory);
     const [metadata, inspect, iidRaw, inputRaw] = files;
-    const evidenceFiles = evidenceNames.map((name, index) => ({ name, size: files[index].length, sha256: digest(files[index]) }));
+    const evidenceFiles = evidenceNames.map((name, index) => ({
+      name,
+      size: files[index].length,
+      sha256: digest(files[index]),
+    }));
     if (!isDeepStrictEqual(original.evidenceFiles, evidenceFiles)) fail("原构建报告文件摘要不匹配");
     stage = "构建回执重新审核";
     const iid = iidRaw.toString("utf8").trim();
     const receipt = reviewGatewayTrustNativeToolBuildReceipt(metadata, inspect, iid);
-    const reconstructed = { ...receipt, evidenceDirectory: original.evidenceDirectory, evidenceFiles,
-      status: "GATEWAY_TRUST_NATIVE_TOOL_BUILD_RECEIPT_RECORDED", contextReclaimed: true,
-      candidateImageRetained: true, containersCreated: false };
+    const reconstructed = {
+      ...receipt,
+      evidenceDirectory: original.evidenceDirectory,
+      evidenceFiles,
+      status: "GATEWAY_TRUST_NATIVE_TOOL_BUILD_RECEIPT_RECORDED",
+      contextReclaimed: true,
+      candidateImageRetained: true,
+      containersCreated: false,
+    };
     if (!isDeepStrictEqual(original, reconstructed)) fail("原构建报告与回执语义不匹配");
     stage = "固定构建材料复验";
     const input = readJson(inputRaw);
@@ -113,10 +178,17 @@ export function reviewRetainedNativeToolBuildEvidence(root, reportRaw, loadInput
     stage = "原始回执后置复核";
     const after = readEvidence(root, original.evidenceDirectory);
     if (!files.every((bytes, index) => bytes.equals(after[index]))) fail("原始回执复验期间变化");
-    const report = Object.freeze({ ...receipt, status: "GATEWAY_TRUST_NATIVE_TOOL_BUILD_EVIDENCE_REVIEWED",
-      evidenceDirectory: original.evidenceDirectory, evidenceFiles,
-      retainedEvidenceMatched: true, pinnedInputsMatched: true, sourceAuthenticated: false,
-      dockerAccessed: false, containersCreated: false });
+    const report = Object.freeze({
+      ...receipt,
+      status: "GATEWAY_TRUST_NATIVE_TOOL_BUILD_EVIDENCE_REVIEWED",
+      evidenceDirectory: original.evidenceDirectory,
+      evidenceFiles,
+      retainedEvidenceMatched: true,
+      pinnedInputsMatched: true,
+      sourceAuthenticated: false,
+      dockerAccessed: false,
+      containersCreated: false,
+    });
     return { report, metadata, inspect, iid };
   } catch (error) {
     if (error instanceof NativeToolReceiptError) throw error;
@@ -146,10 +218,17 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
   try {
     requireNativeToolReceiptConfirmation(process.argv.slice(2));
     const original = readOriginalReport();
-    const result = reviewRetainedNativeToolBuildEvidence(resolve(import.meta.dirname, ".."), original);
+    const result = reviewRetainedNativeToolBuildEvidence(
+      resolve(import.meta.dirname, ".."),
+      original,
+    );
     process.stdout.write(JSON.stringify(result.report) + "\n");
   } catch (error) {
-    process.stderr.write((error instanceof NativeToolReceiptError ? error.message : "可信采集原生工具回执复验未完成，外部异常已脱敏") + "\n");
+    process.stderr.write(
+      (error instanceof NativeToolReceiptError
+        ? error.message
+        : "可信采集原生工具回执复验未完成，外部异常已脱敏") + "\n",
+    );
     process.exitCode = 1;
   }
 }

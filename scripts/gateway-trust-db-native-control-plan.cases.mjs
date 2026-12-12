@@ -8,15 +8,22 @@ import { loadFixedRc25ControlSdk } from "./gateway-trust-db-native-control-sdk-m
 const token = "adui-fixed-synthetic-planning-only";
 const failure = /可信采集原生合成目录请求拒绝/u;
 
-void test("真实 RC25 固定计划仅返回预览，同驱动严格校验仍拒绝缺表", { timeout: 15000 }, async (context) => {
-  await runScenario(context, false);
-});
+void test(
+  "真实 RC25 固定计划仅返回预览，同驱动严格校验仍拒绝缺表",
+  { timeout: 15000 },
+  async (context) => {
+    await runScenario(context, false);
+  },
+);
 void test("真实 RC25 严格校验通过精确合成表、列与主键", { timeout: 15000 }, async (context) => {
   await runScenario(context, true);
 });
 
 const types = { getTypeParser: () => Number };
-const marker = { text: "SELECT set_config('prisma.introspection_in_transaction', 'on', true)", types };
+const marker = {
+  text: "SELECT set_config('prisma.introspection_in_transaction', 'on', true)",
+  types,
+};
 void test("合成目录请求门禁拒绝 DDL、跳步、参数或额外字段并永久失效", () => {
   for (const invalid of [
     { text: "CREATE TABLE bad (id int)", types },
@@ -45,17 +52,23 @@ void test("合成目录请求门禁拒绝重复、提前完成及未经批准的
 });
 
 void test("合成目录请求门禁拒绝实际输出参数漂移和事务外请求", () => {
-  const settings = { text: `SELECT set_config('TimeZone', $1, true),
+  const settings = {
+    text: `SELECT set_config('TimeZone', $1, true),
             set_config('DateStyle', $2, true),
             set_config('IntervalStyle', $3, true),
             set_config('bytea_output', $4, true),
-            set_config('lc_monetary', $5, true)`, types };
-  const inspect = { text: `SELECT current_setting('prisma.introspection_in_transaction', true) = 'on' AS "insideTransaction",
+            set_config('lc_monetary', $5, true)`,
+    types,
+  };
+  const inspect = {
+    text: `SELECT current_setting('prisma.introspection_in_transaction', true) = 'on' AS "insideTransaction",
             current_setting('TimeZone') AS "timeZone",
             current_setting('DateStyle') AS "dateStyle",
             current_setting('IntervalStyle') AS "intervalStyle",
             current_setting('bytea_output') AS "byteaOutput",
-            current_setting('lc_monetary') AS "lcMonetary"`, types };
+            current_setting('lc_monetary') AS "lcMonetary"`,
+    types,
+  };
   for (const invalid of [
     { ...settings, values: ["UTC", "ISO, DMY", "postgres", "hex", "C"] },
     { ...settings, values: ["ISO, MDY", "UTC", "postgres", "hex", "C"] },
@@ -64,9 +77,21 @@ void test("合成目录请求门禁拒绝实际输出参数漂移和事务外请
   ]) {
     const fixture = createFixedRc25CatalogTranscript("verify", false);
     fixture.query(marker);
-    assert.deepEqual(fixture.query(inspect).rows, [{ insideTransaction: true, timeZone: "Asia/Shanghai", dateStyle: "ISO, DMY", intervalStyle: "postgres", byteaOutput: "hex", lcMonetary: "C" }]);
+    assert.deepEqual(fixture.query(inspect).rows, [
+      {
+        insideTransaction: true,
+        timeZone: "Asia/Shanghai",
+        dateStyle: "ISO, DMY",
+        intervalStyle: "postgres",
+        byteaOutput: "hex",
+        lcMonetary: "C",
+      },
+    ]);
     assert.throws(() => fixture.query(invalid), failure);
-    assert.throws(() => fixture.query({ ...settings, values: ["UTC", "ISO, MDY", "postgres", "hex", "C"] }), failure);
+    assert.throws(
+      () => fixture.query({ ...settings, values: ["UTC", "ISO, MDY", "postgres", "hex", "C"] }),
+      failure,
+    );
   }
 });
 

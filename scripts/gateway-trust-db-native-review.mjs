@@ -2,7 +2,11 @@ import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { loadGatewayTrustBaselineOperationIds } from "./gateway-trust-db-baseline.mjs";
 import { readGatewayTrustReviewedBaseline } from "./gateway-trust-plan-review.mjs";
-import { freshStorageHash, reviewFreshContract, reviewFreshUpdate } from "./prisma8-fresh-install.mjs";
+import {
+  freshStorageHash,
+  reviewFreshContract,
+  reviewFreshUpdate,
+} from "./prisma8-fresh-install.mjs";
 import { requireDeclarationHashes } from "./prisma8-fresh-runtime-review.mjs";
 
 const maxPreviewBytes = 16 * 1024 * 1024;
@@ -85,7 +89,10 @@ export function reviewGatewayTrustNativePreviewOutput(raw) {
   let stage = "预览机器结果";
   try {
     const document = JSON.parse(utf8(bytes));
-    if (!Array.isArray(document?.envelope?.diagnostics) || document.envelope.diagnostics.length !== 0) {
+    if (
+      !Array.isArray(document?.envelope?.diagnostics) ||
+      document.envelope.diagnostics.length !== 0
+    ) {
       throw failure("未审核官方诊断");
     }
     const ids = loadGatewayTrustBaselineOperationIds();

@@ -23,7 +23,12 @@ const manifests = Object.freeze({
 const sha = (bytes) => createHash("sha256").update(bytes).digest("hex");
 /** @param {unknown} value 输入原始字节。 @param {number} max 有界大小。 */
 function copyBytes(value, max) {
-  if (!Buffer.isBuffer(value) || value.buffer instanceof SharedArrayBuffer || value.length === 0 || value.length > max) {
+  if (
+    !Buffer.isBuffer(value) ||
+    value.buffer instanceof SharedArrayBuffer ||
+    value.length === 0 ||
+    value.length > max
+  ) {
     throw new Error(failure);
   }
   return Buffer.from(value);
@@ -40,7 +45,8 @@ export function createFixedRc25CandidateWire(scenario, manifestBytes, responseBa
   if (typeof scenario !== "string" || !Object.hasOwn(manifests, scenario)) throw new Error(failure);
   const [count, digest] = manifests[scenario];
   const raw = copyBytes(manifestBytes, 16384);
-  if (sha(raw) !== digest || !Array.isArray(responseBatches) || responseBatches.length !== count) throw new Error(failure);
+  if (sha(raw) !== digest || !Array.isArray(responseBatches) || responseBatches.length !== count)
+    throw new Error(failure);
   /** @type {Vector[]} 已由独立固定摘要约束的有序向量。 */
   const vectors = JSON.parse(raw.toString("utf8"));
   if (vectors.length !== count) throw new Error(failure);
@@ -67,14 +73,25 @@ export function createFixedRc25CandidateWire(scenario, manifestBytes, responseBa
     if (failed || sealed || position >= vectors.length || awaitingServer !== server) return deny();
     const vector = vectors[position];
     const length = server ? vector[4] : vector[1];
-    if (!Buffer.isBuffer(chunk) || chunk.buffer instanceof SharedArrayBuffer || chunk.length === 0 || received + chunk.length > length) return deny();
+    if (
+      !Buffer.isBuffer(chunk) ||
+      chunk.buffer instanceof SharedArrayBuffer ||
+      chunk.length === 0 ||
+      received + chunk.length > length
+    )
+      return deny();
     // 只持有独立复制的完整有界缓冲，禁止在审核完成之前交付前缀。
     if (received === 0) pending = Buffer.alloc(length);
-    if (server && !chunk.equals(responses[position].subarray(received, received + chunk.length))) return deny();
+    if (server && !chunk.equals(responses[position].subarray(received, received + chunk.length)))
+      return deny();
     chunk.copy(pending, received);
     received += chunk.length;
     if (received !== length) return null;
-    if (sha(pending) !== (server ? vector[5] : vector[2]) || (server && !pending.equals(responses[position]))) return deny();
+    if (
+      sha(pending) !== (server ? vector[5] : vector[2]) ||
+      (server && !pending.equals(responses[position]))
+    )
+      return deny();
     const matched = { bytes: pending, frames: server ? vector[6] : vector[3] };
     pending = Buffer.alloc(0);
     received = 0;
@@ -94,7 +111,8 @@ export function createFixedRc25CandidateWire(scenario, manifestBytes, responseBa
     },
     complete: () => !failed && !awaitingServer && position === vectors.length,
     finish: () => {
-      if (failed || sealed || awaitingServer || pending.length !== 0 || position !== vectors.length) return deny();
+      if (failed || sealed || awaitingServer || pending.length !== 0 || position !== vectors.length)
+        return deny();
       sealed = true;
       return position;
     },

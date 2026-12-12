@@ -31,24 +31,40 @@ const introspection = Object.freeze([
 
 /** @param {unknown} input 真实公开驱动构造的查询对象。 */
 function digestQuery(input) {
-  if (!input || typeof input !== "object" || !Object.hasOwn(input, "text") ||
-    !("text" in input) || typeof input.text !== "string" || input.text.length > 8192 ||
-    !Object.hasOwn(input, "types") || !("types" in input) || !input.types ||
-    typeof input.types !== "object" || !("getTypeParser" in input.types) ||
-    typeof input.types.getTypeParser !== "function") throw new Error(failure);
+  if (
+    !input ||
+    typeof input !== "object" ||
+    !Object.hasOwn(input, "text") ||
+    !("text" in input) ||
+    typeof input.text !== "string" ||
+    input.text.length > 8192 ||
+    !Object.hasOwn(input, "types") ||
+    !("types" in input) ||
+    !input.types ||
+    typeof input.types !== "object" ||
+    !("getTypeParser" in input.types) ||
+    typeof input.types.getTypeParser !== "function"
+  )
+    throw new Error(failure);
   const hasValues = Object.hasOwn(input, "values");
   const keys = Reflect.ownKeys(input);
   if (keys.length !== (hasValues ? 3 : 2)) throw new Error(failure);
   /** @type {string[] | null} 固定有序文本参数；无参数与空数组区分。 */
   let values = null;
   if (hasValues) {
-    if (!("values" in input) || !Array.isArray(input.values) || input.values.length > 5 ||
-      Array.from(input.values).some((value) => typeof value !== "string" || value.length > 128)) {
+    if (
+      !("values" in input) ||
+      !Array.isArray(input.values) ||
+      input.values.length > 5 ||
+      Array.from(input.values).some((value) => typeof value !== "string" || value.length > 128)
+    ) {
       throw new Error(failure);
     }
     values = input.values;
   }
-  return createHash("sha256").update(JSON.stringify([input.text, values])).digest("hex");
+  return createHash("sha256")
+    .update(JSON.stringify([input.text, values]))
+    .digest("hex");
 }
 
 /**
@@ -59,11 +75,22 @@ function digestQuery(input) {
  * @param {"probe" | "initial"} [profile] 固定合成输出设置与初始目录模型。
  */
 export function createFixedRc25CatalogTranscript(operation, tablePresent, profile = "probe") {
-  if ((operation !== "plan" && operation !== "verify") || typeof tablePresent !== "boolean" ||
-    (operation === "plan" && tablePresent) || (profile !== "probe" && profile !== "initial") ||
-    (profile === "initial" && tablePresent)) throw new Error(failure);
+  if (
+    (operation !== "plan" && operation !== "verify") ||
+    typeof tablePresent !== "boolean" ||
+    (operation === "plan" && tablePresent) ||
+    (profile !== "probe" && profile !== "initial") ||
+    (profile === "initial" && tablePresent)
+  )
+    throw new Error(failure);
   const start = profile === "initial" ? initial : original;
-  const sequence = profile === "initial" ? [...introspection.slice(0, -1), "593f2f6dd6db14045ce667c5de3d118d5521e267929bac9eeaf1c0667906517e"] : introspection;
+  const sequence =
+    profile === "initial"
+      ? [
+          ...introspection.slice(0, -1),
+          "593f2f6dd6db14045ce667c5de3d118d5521e267929bac9eeaf1c0667906517e",
+        ]
+      : introspection;
   const expected = operation === "plan" ? [marker, ...sequence] : sequence;
   let position = 0;
   let failed = false;
@@ -82,7 +109,17 @@ export function createFixedRc25CatalogTranscript(operation, tablePresent, profil
       transactionMarker = true;
       return [{ set_config: "on" }];
     }
-    if (index === 1) return [{ insideTransaction: transactionMarker, timeZone: settings[0], dateStyle: settings[1], intervalStyle: settings[2], byteaOutput: settings[3], lcMonetary: settings[4] }];
+    if (index === 1)
+      return [
+        {
+          insideTransaction: transactionMarker,
+          timeZone: settings[0],
+          dateStyle: settings[1],
+          intervalStyle: settings[2],
+          byteaOutput: settings[3],
+          lcMonetary: settings[4],
+        },
+      ];
     if (index === 2) {
       settings = [...canonical];
       return [{ set_config: settings[4] }];
@@ -94,14 +131,42 @@ export function createFixedRc25CatalogTranscript(operation, tablePresent, profil
     }
     if (index === 13) return [{ version: "PostgreSQL 19.0 synthetic" }];
     if (profile === "initial" && index === 14) return [{ rolname: "adui_scada_gateway_lab_owner" }];
-    if (profile === "initial" && index === 15) return [{ extname: "plpgsql", nspname: "pg_catalog" }];
+    if (profile === "initial" && index === 15)
+      return [{ extname: "plpgsql", nspname: "pg_catalog" }];
     if (profile === "initial" && index === 16) return [{ schema_name: "pg_catalog" }];
     if (index === 16) return [{ schema_name: "pg_catalog" }, { schema_name: "public" }];
     if (index === 17) return [{ nspname: "public" }];
     if (!tablePresent) return [];
     if (index === 3) return [{ table_name: "adui_synthetic_probe" }];
-    if (index === 4) return [{ table_name: "adui_synthetic_probe", column_name: "id", data_type: "integer", udt_name: "int4", is_nullable: "NO", character_maximum_length: null, numeric_precision: 32, numeric_scale: 0, column_default: null, formatted_type: "integer", attidentity: "", reported_text: "integer", reported_typtype: "b", reported_type_schema: "pg_catalog", reported_type_name: "int4" }];
-    if (index === 5) return [{ table_name: "adui_synthetic_probe", constraint_name: "adui_synthetic_probe_pkey", column_name: "id", ordinal_position: 1 }];
+    if (index === 4)
+      return [
+        {
+          table_name: "adui_synthetic_probe",
+          column_name: "id",
+          data_type: "integer",
+          udt_name: "int4",
+          is_nullable: "NO",
+          character_maximum_length: null,
+          numeric_precision: 32,
+          numeric_scale: 0,
+          column_default: null,
+          formatted_type: "integer",
+          attidentity: "",
+          reported_text: "integer",
+          reported_typtype: "b",
+          reported_type_schema: "pg_catalog",
+          reported_type_name: "int4",
+        },
+      ];
+    if (index === 5)
+      return [
+        {
+          table_name: "adui_synthetic_probe",
+          constraint_name: "adui_synthetic_probe_pkey",
+          column_name: "id",
+          ordinal_position: 1,
+        },
+      ];
     if (index === 12) return [{ tablename: "adui_synthetic_probe", rls_enabled: false }];
     return [];
   }
@@ -110,15 +175,25 @@ export function createFixedRc25CatalogTranscript(operation, tablePresent, profil
     query: (input) => {
       if (failed || sealed || position >= expected.length) return deny();
       let digest;
-      try { digest = digestQuery(input); } catch { return deny(); }
+      try {
+        digest = digestQuery(input);
+      } catch {
+        return deny();
+      }
       if (digest !== expected[position]) return deny();
       const index = position - (operation === "plan" ? 1 : 0);
       position++;
       return { command: "SELECT", rows: rowsFor(index) };
     },
     finish: () => {
-      if (failed || sealed || position !== expected.length || !transactionMarker ||
-        !isDeepStrictEqual(settings, start)) return deny();
+      if (
+        failed ||
+        sealed ||
+        position !== expected.length ||
+        !transactionMarker ||
+        !isDeepStrictEqual(settings, start)
+      )
+        return deny();
       sealed = true;
       return { requests: position, syntheticOutputSettingsRestored: true, databaseAccessed: false };
     },

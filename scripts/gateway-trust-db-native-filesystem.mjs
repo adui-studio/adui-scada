@@ -38,7 +38,8 @@ function field(bytes) {
 
 /** @param {Buffer} bytes 八进制头字段 */
 function octal(bytes) {
-  if (!bytes.every((byte) => byte === 0 || byte === 32 || (byte >= 48 && byte <= 55))) fail("内层 TAR 数值字段");
+  if (!bytes.every((byte) => byte === 0 || byte === 32 || (byte >= 48 && byte <= 55)))
+    fail("内层 TAR 数值字段");
   const text = bytes.toString("ascii").replaceAll("\0", " ").trim();
   if (!/^[0-7]+$/u.test(text)) fail("内层 TAR 数值字段");
   const value = Number.parseInt(text, 8);
@@ -48,7 +49,8 @@ function octal(bytes) {
 
 /** @param {string} value 路径或链接原文 */
 function safeText(value) {
-  if (!value || Buffer.byteLength(value) > 4096 || value.includes("\\") || value.includes(":")) fail("内层 TAR 路径或链接范围");
+  if (!value || Buffer.byteLength(value) > 4096 || value.includes("\\") || value.includes(":"))
+    fail("内层 TAR 路径或链接范围");
   for (let i = 0; i < value.length; i++) {
     const code = value.charCodeAt(i);
     if (code < 32 || code === 127) fail("内层 TAR 路径控制字符");
@@ -70,7 +72,8 @@ function entryPath(value, directory) {
   if (parts.length > 128) fail("内层 TAR 路径深度");
   for (const [index, part] of parts.entries()) {
     component(part);
-    if (part === "." || part === ".." || (index < parts.length - 1 && part.startsWith(".wh."))) fail("内层 TAR 非规范路径");
+    if (part === "." || part === ".." || (index < parts.length - 1 && part.startsWith(".wh.")))
+      fail("内层 TAR 非规范路径");
   }
   return value;
 }
@@ -137,7 +140,14 @@ function readPax(bytes) {
  * @param {(entry: Readonly<LayerEntry>, payload: Buffer) => void} [visit] 内部载荷条目观察器
  */
 function readLayer(bytes, visit) {
-  if (!Buffer.isBuffer(bytes) || bytes.buffer instanceof SharedArrayBuffer || bytes.length < 2 * block || bytes.length > layerLimit || bytes.length % block !== 0) fail("内层 TAR 字节范围");
+  if (
+    !Buffer.isBuffer(bytes) ||
+    bytes.buffer instanceof SharedArrayBuffer ||
+    bytes.length < 2 * block ||
+    bytes.length > layerLimit ||
+    bytes.length % block !== 0
+  )
+    fail("内层 TAR 字节范围");
   /** @type {LayerEntry[]} 按原始顺序保留的条目 */
   const entries = [];
   const seen = new Set();
@@ -148,14 +158,20 @@ function readLayer(bytes, visit) {
   for (let offset = 0; offset + block <= bytes.length;) {
     const header = bytes.subarray(offset, offset + block);
     if (zero(header)) {
-      if (pax || bytes.length - offset < 2 * block || !zero(bytes.subarray(offset))) fail("内层 TAR 结束标记");
+      if (pax || bytes.length - offset < 2 * block || !zero(bytes.subarray(offset)))
+        fail("内层 TAR 结束标记");
       return { entries, headers, pathBytes };
     }
     if (++headers > entryLimit) fail("内层 TAR 条目预算");
     let checksum = 0;
     for (let i = 0; i < block; i++) checksum += i >= 148 && i < 156 ? 32 : header[i];
     if (checksum !== octal(header.subarray(148, 156))) fail("内层 TAR 校验和");
-    if (!header.subarray(257, 263).equals(Buffer.from("ustar\0")) || field(header.subarray(263, 265)) !== "00" || !zero(header.subarray(500))) fail("内层 TAR 类型或扩展");
+    if (
+      !header.subarray(257, 263).equals(Buffer.from("ustar\0")) ||
+      field(header.subarray(263, 265)) !== "00" ||
+      !zero(header.subarray(500))
+    )
+      fail("内层 TAR 类型或扩展");
     const mode = octal(header.subarray(100, 108));
     const uid = octal(header.subarray(108, 116));
     const gid = octal(header.subarray(116, 124));
@@ -164,7 +180,8 @@ function readLayer(bytes, visit) {
     for (const fieldBytes of [header.subarray(329, 337), header.subarray(337, 345)]) {
       if (!zero(fieldBytes) && octal(fieldBytes) !== 0) fail("内层 TAR 设备元数据");
     }
-    if (mode > 0o7777 || uid > 0x7fffffff || gid > 0x7fffffff || size > layerLimit) fail("内层 TAR 元数据范围");
+    if (mode > 0o7777 || uid > 0x7fffffff || gid > 0x7fffffff || size > layerLimit)
+      fail("内层 TAR 元数据范围");
     const start = offset + block;
     const end = start + size;
     offset = start + Math.ceil(size / block) * block;
@@ -199,7 +216,8 @@ function readLayer(bytes, visit) {
       if (namePart === ".wh..wh..opq") kind = "opaque";
       else {
         const removed = namePart.slice(4);
-        if (!removed || removed === "." || removed === ".." || removed.startsWith(".wh.")) fail("内层 TAR 非法 whiteout");
+        if (!removed || removed === "." || removed === ".." || removed.startsWith(".wh."))
+          fail("内层 TAR 非法 whiteout");
         kind = "whiteout";
         target = parentOf(path) ? parentOf(path) + "/" + removed : removed;
       }
@@ -208,14 +226,25 @@ function readLayer(bytes, visit) {
     else if (type === 49) {
       kind = "hardlink";
       target = entryPath(link, false);
-      if (target.split("/").some((part) => part.startsWith(".wh."))) fail("内层 TAR 硬链接特殊路径");
+      if (target.split("/").some((part) => part.startsWith(".wh.")))
+        fail("内层 TAR 硬链接特殊路径");
     } else if (type === 50) {
       kind = "symlink";
       checkLink(path, link);
       target = link;
     } else fail("内层 TAR 未支持的条目类型");
-    if ((kind !== "file" && size !== 0) || ((kind !== "symlink" && kind !== "hardlink") && link)) fail("内层 TAR 条目数据与类型不匹配");
-    const entry = Object.freeze({ path, kind, mode, uid, gid, size, digest: kind === "file" ? sha(payload) : null, target });
+    if ((kind !== "file" && size !== 0) || (kind !== "symlink" && kind !== "hardlink" && link))
+      fail("内层 TAR 条目数据与类型不匹配");
+    const entry = Object.freeze({
+      path,
+      kind,
+      mode,
+      uid,
+      gid,
+      size,
+      digest: kind === "file" ? sha(payload) : null,
+      target,
+    });
     visit?.(entry, payload);
     entries.push(entry);
   }
@@ -241,7 +270,16 @@ export function createNativeToolFilesystemModel() {
   /** @type {Map<string, Set<string>>} 目录直属子项，避免每次删除扫描全部路径 */
   const children = new Map();
   /** @type {Readonly<FileNode>} 隐式目录属性未知，不伪造模式或所有者 */
-  const implicit = Object.freeze({ kind: "directory", mode: null, uid: null, gid: null, size: 0, digest: null, target: null, inode: null });
+  const implicit = Object.freeze({
+    kind: "directory",
+    mode: null,
+    uid: null,
+    gid: null,
+    size: 0,
+    digest: null,
+    target: null,
+    inode: null,
+  });
   nodes.set("", implicit);
   children.set("", new Set());
   let layers = 0;
@@ -262,7 +300,8 @@ export function createNativeToolFilesystemModel() {
   /** @param {string} path 规范路径 @param {Readonly<FileNode>} node 不可变节点 */
   function put(path, node) {
     if (!nodes.has(path)) {
-      if (++allocated > entryLimit || (pathBytes += Buffer.byteLength(path)) > pathBudget) fail("内存文件系统路径预算");
+      if (++allocated > entryLimit || (pathBytes += Buffer.byteLength(path)) > pathBudget)
+        fail("内存文件系统路径预算");
       const siblings = children.get(parentOf(path));
       if (!siblings) fail("内存文件系统父目录");
       siblings.add(path);
@@ -302,9 +341,11 @@ export function createNativeToolFilesystemModel() {
   function apply(raw, visit) {
     usable();
     failed = true;
-    if (++layers > 128 || !Buffer.isBuffer(raw) || (bytes += raw.length) > expandedLimit) fail("内存文件系统层预算");
+    if (++layers > 128 || !Buffer.isBuffer(raw) || (bytes += raw.length) > expandedLimit)
+      fail("内存文件系统层预算");
     const parsed = readLayer(raw, visit);
-    if ((headers += parsed.headers) > entryLimit || (pathBytes += parsed.pathBytes) > pathBudget) fail("内存文件系统条目预算");
+    if ((headers += parsed.headers) > entryLimit || (pathBytes += parsed.pathBytes) > pathBudget)
+      fail("内存文件系统条目预算");
     // 本层声明的非目录不能同时作为任何普通条目或 whiteout 的父路径。
     const declared = new Map(parsed.entries.map((entry) => [entry.path, entry.kind]));
     for (const entry of parsed.entries) {
@@ -331,15 +372,36 @@ export function createNativeToolFilesystemModel() {
       parents(path, true);
       const old = nodes.get(path);
       if (old && (old.kind !== "directory" || kind !== "directory")) {
-        if (old.kind === "directory" && children.get(path)?.size) fail("内层 TAR 非空目录替换需显式 whiteout");
+        if (old.kind === "directory" && children.get(path)?.size)
+          fail("内层 TAR 非空目录替换需显式 whiteout");
         remove(path);
       }
       if (kind === "hardlink") {
         const source = target && local.has(target) ? nodes.get(target) : undefined;
-        if (!source || source.kind !== "file" || source.mode !== mode || source.uid !== uid || source.gid !== gid || inDependency(path) !== inDependency(target ?? "")) fail("内层 TAR 硬链接身份或区域");
+        if (
+          !source ||
+          source.kind !== "file" ||
+          source.mode !== mode ||
+          source.uid !== uid ||
+          source.gid !== gid ||
+          inDependency(path) !== inDependency(target ?? "")
+        )
+          fail("内层 TAR 硬链接身份或区域");
         put(path, source);
       } else {
-        put(path, Object.freeze({ kind, mode, uid, gid, size, digest, target, inode: kind === "file" ? String(layers) + ":" + path : null }));
+        put(
+          path,
+          Object.freeze({
+            kind,
+            mode,
+            uid,
+            gid,
+            size,
+            digest,
+            target,
+            inode: kind === "file" ? String(layers) + ":" + path : null,
+          }),
+        );
       }
       local.add(path);
     }
@@ -368,7 +430,8 @@ export function createNativeToolFilesystemModel() {
       const node = nodes.get(next);
       if (!node) fail("依赖链接目标缺失");
       if (node.kind === "symlink") {
-        if (!node.target || node.target.startsWith("/") || ++hops > 40) fail("依赖链接绝对目标或循环");
+        if (!node.target || node.target.startsWith("/") || ++hops > 40)
+          fail("依赖链接绝对目标或循环");
         pending = [...linkParts(node.target), ...pending];
         if (pending.length > 256) fail("依赖链接解析预算");
       } else {
@@ -377,7 +440,8 @@ export function createNativeToolFilesystemModel() {
       }
     }
     const resolved = current.join("/");
-    if (!inDependency(resolved) || path.startsWith(resolved + "/")) fail("依赖链接目标区域或祖先循环");
+    if (!inDependency(resolved) || path.startsWith(resolved + "/"))
+      fail("依赖链接目标区域或祖先循环");
     return resolved;
   }
 
@@ -389,20 +453,22 @@ export function createNativeToolFilesystemModel() {
 
   /** @param {string} path 依赖区内已存在的规范入口，父路径必须是实际目录 */
   function resolveDependencyPath(path) {
-    if (!sealed || failed || !inDependency(path) || !parents(path, false) || !nodes.has(path)) fail("依赖入口未封存或不存在");
+    if (!sealed || failed || !inDependency(path) || !parents(path, false) || !nodes.has(path))
+      fail("依赖入口未封存或不存在");
     return resolveDependency(path);
   }
 
   function finish() {
     usable();
     failed = true;
-    if (!layers || !roots.every((root) => nodes.get(root)?.kind === "directory")) fail("依赖根目录缺失或不是普通目录");
+    if (!layers || !roots.every((root) => nodes.get(root)?.kind === "directory"))
+      fail("依赖根目录缺失或不是普通目录");
     let dependencyLinks = 0;
     let files = 0;
     let symlinks = 0;
     let privilegedEntries = 0;
     const inventory = createHash("sha256");
-    for (const path of [...nodes.keys()].sort((a, b) => a < b ? -1 : a > b ? 1 : 0)) {
+    for (const path of [...nodes.keys()].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))) {
       const node = nodes.get(path);
       if (!node) fail("内存文件系统节点缺失");
       if (node.kind === "file") files++;
@@ -418,14 +484,29 @@ export function createNativeToolFilesystemModel() {
     }
     failed = false;
     sealed = true;
-    return Object.freeze({ modeledLayerCount: layers, filesystemEntryCount: nodes.size, regularFileCount: files, symlinkCount: symlinks,
-      dependencyLinkCount: dependencyLinks, whiteoutCount: whiteouts, opaqueWhiteoutCount: opaque, privilegedEntryCount: privilegedEntries,
-      filesystemInventoryDigest: "sha256:" + inventory.digest("hex"), innerTarModelVerified: true, dependencyLinkTargetsVerified: true });
+    return Object.freeze({
+      modeledLayerCount: layers,
+      filesystemEntryCount: nodes.size,
+      regularFileCount: files,
+      symlinkCount: symlinks,
+      dependencyLinkCount: dependencyLinks,
+      whiteoutCount: whiteouts,
+      opaqueWhiteoutCount: opaque,
+      privilegedEntryCount: privilegedEntries,
+      filesystemInventoryDigest: "sha256:" + inventory.digest("hex"),
+      innerTarModelVerified: true,
+      dependencyLinkTargetsVerified: true,
+    });
   }
   /** @param {string} path 已封存依赖区内的实际普通目录 */
   function listDependencyChildren(path) {
-    if (!sealed || failed || !inDependency(path) || nodes.get(path)?.kind !== "directory") fail("依赖目录未封存或不存在");
-    return Object.freeze([...(children.get(path) ?? [])].map((child) => child.slice(path.length + 1)).sort((a, b) => a < b ? -1 : a > b ? 1 : 0));
+    if (!sealed || failed || !inDependency(path) || nodes.get(path)?.kind !== "directory")
+      fail("依赖目录未封存或不存在");
+    return Object.freeze(
+      [...(children.get(path) ?? [])]
+        .map((child) => child.slice(path.length + 1))
+        .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)),
+    );
   }
 
   return Object.freeze({ apply, inspect, finish, resolveDependencyPath, listDependencyChildren });

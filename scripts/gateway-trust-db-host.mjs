@@ -3,11 +3,19 @@ import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual } from "node:util";
 import { performance } from "node:perf_hooks";
-import { buildGatewayTrustContainerArgs, gatewayTrustBootstrap, gatewayTrustBootstrapCommand } from "./gateway-trust-db-bootstrap.mjs";
+import {
+  buildGatewayTrustContainerArgs,
+  gatewayTrustBootstrap,
+  gatewayTrustBootstrapCommand,
+} from "./gateway-trust-db-bootstrap.mjs";
 import { startGatewayTrustBootstrap } from "./gateway-trust-db-start.mjs";
 import { executeGatewayTrustNativeStoppedCreation } from "./gateway-trust-db-native-create.mjs";
 import { reviewGatewayTrustDualDatabaseTransition } from "./gateway-trust-db-dual-runtime.mjs";
-import { buildGatewayTrustNativeToolStoppedArgs, reviewGatewayTrustNativeToolSnapshot, verifyGatewayTrustNativeToolLocalImage } from "./gateway-trust-db-native-tool.mjs";
+import {
+  buildGatewayTrustNativeToolStoppedArgs,
+  reviewGatewayTrustNativeToolSnapshot,
+  verifyGatewayTrustNativeToolLocalImage,
+} from "./gateway-trust-db-native-tool.mjs";
 import { reviewGatewayTrustNativeProbeTransition } from "./gateway-trust-db-native-lifecycle.mjs";
 import { executeGatewayTrustNativeProbe } from "./gateway-trust-db-native-probe.mjs";
 
@@ -37,7 +45,8 @@ const target = gatewayTrustDbTarget;
 const nativeToolName = "adui-scada-gateway-trust-native-tool";
 const projectLabel = "label=com.docker.compose.project=" + target.project;
 const hexId = /^[0-9a-f]{64}$/u;
-const imageFormat = '{"id":{{json .Id}},"descriptor":{{json .Descriptor}},"os":{{json .Os}},"arch":{{json .Architecture}}}';
+const imageFormat =
+  '{"id":{{json .Id}},"descriptor":{{json .Descriptor}},"os":{{json .Os}},"arch":{{json .Architecture}}}';
 const containerFormat = [
   '{"id":{{json .Id}},"name":{{json .Name}},"image":{{json .Image}},',
   '"imageManifestDescriptor":{{json .ImageManifestDescriptor}},',
@@ -100,7 +109,10 @@ function isId(value) {
 }
 
 function emptyMap(value) {
-  return value === null || (value && typeof value === "object" && !Array.isArray(value) && Object.keys(value).length === 0);
+  return (
+    value === null ||
+    (value && typeof value === "object" && !Array.isArray(value) && Object.keys(value).length === 0)
+  );
 }
 
 function emptyArray(value) {
@@ -108,7 +120,13 @@ function emptyArray(value) {
 }
 
 function noPublishedPorts(value) {
-  return value === null || (value && typeof value === "object" && !Array.isArray(value) && Object.values(value).every((entry) => entry === null));
+  return (
+    value === null ||
+    (value &&
+      typeof value === "object" &&
+      !Array.isArray(value) &&
+      Object.values(value).every((entry) => entry === null))
+  );
 }
 
 function readImage(run) {
@@ -116,15 +134,30 @@ function readImage(run) {
   requireMatch(image?.os === "linux" && image.arch === "amd64", "可信采集固定镜像平台不一致");
   const descriptor = image.descriptor;
   if (image.id === configDigest && (descriptor === null || descriptor === undefined)) {
-    return { imageId: image.id, imageIdKind: "CONFIG_DIGEST", descriptorSize: null, descriptorMediaType: null };
+    return {
+      imageId: image.id,
+      imageIdKind: "CONFIG_DIGEST",
+      descriptorSize: null,
+      descriptorMediaType: null,
+    };
   }
   requireMatch(
-    image.id === manifestDigest && descriptor?.digest === manifestDigest &&
-      Number.isSafeInteger(descriptor.size) && descriptor.size > 0 &&
-      ["application/vnd.oci.image.manifest.v1+json", "application/vnd.docker.distribution.manifest.v2+json"].includes(descriptor.mediaType),
+    image.id === manifestDigest &&
+      descriptor?.digest === manifestDigest &&
+      Number.isSafeInteger(descriptor.size) &&
+      descriptor.size > 0 &&
+      [
+        "application/vnd.oci.image.manifest.v1+json",
+        "application/vnd.docker.distribution.manifest.v2+json",
+      ].includes(descriptor.mediaType),
     "可信采集固定镜像身份不一致",
   );
-  return { imageId: image.id, imageIdKind: "TARGET_DESCRIPTOR", descriptorSize: descriptor.size, descriptorMediaType: descriptor.mediaType };
+  return {
+    imageId: image.id,
+    imageIdKind: "TARGET_DESCRIPTOR",
+    descriptorSize: descriptor.size,
+    descriptorMediaType: descriptor.mediaType,
+  };
 }
 
 // 容器镜像引用与选定平台内容身份不能混为一谈；固定索引本身不证明实际平台。
@@ -132,23 +165,43 @@ function readImage(run) {
 function matchesContainerImage(container, image) {
   const descriptor = container?.imageManifestDescriptor;
   if (image.imageIdKind === "CONFIG_DIGEST") {
-    return image.imageId === configDigest && container?.image === configDigest &&
-      (descriptor === null || descriptor === undefined);
+    return (
+      image.imageId === configDigest &&
+      container?.image === configDigest &&
+      (descriptor === null || descriptor === undefined)
+    );
   }
-  return image.imageIdKind === "TARGET_DESCRIPTOR" && image.imageId === manifestDigest &&
+  return (
+    image.imageIdKind === "TARGET_DESCRIPTOR" &&
+    image.imageId === manifestDigest &&
     (container?.image === indexDigest || container?.image === manifestDigest) &&
-    descriptor !== null && typeof descriptor === "object" && !Array.isArray(descriptor) &&
-    descriptor.digest === manifestDigest && descriptor.size === image.descriptorSize &&
-    typeof descriptor.size === "number" && Number.isSafeInteger(descriptor.size) && descriptor.size > 0 &&
-    typeof descriptor.mediaType === "string" && descriptor.mediaType === image.descriptorMediaType &&
-    ["application/vnd.oci.image.manifest.v1+json", "application/vnd.docker.distribution.manifest.v2+json"].includes(descriptor.mediaType) &&
-    (descriptor.platform === null || descriptor.platform === undefined ||
-      (descriptor.platform.os === "linux" && descriptor.platform.architecture === "amd64"));
+    descriptor !== null &&
+    typeof descriptor === "object" &&
+    !Array.isArray(descriptor) &&
+    descriptor.digest === manifestDigest &&
+    descriptor.size === image.descriptorSize &&
+    typeof descriptor.size === "number" &&
+    Number.isSafeInteger(descriptor.size) &&
+    descriptor.size > 0 &&
+    typeof descriptor.mediaType === "string" &&
+    descriptor.mediaType === image.descriptorMediaType &&
+    [
+      "application/vnd.oci.image.manifest.v1+json",
+      "application/vnd.docker.distribution.manifest.v2+json",
+    ].includes(descriptor.mediaType) &&
+    (descriptor.platform === null ||
+      descriptor.platform === undefined ||
+      (descriptor.platform.os === "linux" && descriptor.platform.architecture === "amd64"))
+  );
 }
 
 function list(run, kind, filter) {
-  const args = kind === "container" ? [kind, "ls", "--all", "--no-trunc", "--quiet"] :
-    kind === "network" ? [kind, "ls", "--no-trunc", "--quiet"] : [kind, "ls", "--quiet"];
+  const args =
+    kind === "container"
+      ? [kind, "ls", "--all", "--no-trunc", "--quiet"]
+      : kind === "network"
+        ? [kind, "ls", "--no-trunc", "--quiet"]
+        : [kind, "ls", "--quiet"];
   const output = checked(run, [...args, "--filter", filter], "隔离资源列表");
   return output ? output.split(/\r?\n/u) : [];
 }
@@ -156,12 +209,23 @@ function list(run, kind, filter) {
 /** @param {DockerRun} run 已核验本机端口。 @param {{containerId?: string, networkId?: string, toolId?: string}} [expected] 已登记资源。 */
 function requireResources(run, expected, volumeExpected = Boolean(expected)) {
   if (expected?.toolId !== undefined) {
-    requireMatch(isId(expected.containerId) && isId(expected.toolId) && expected.containerId !== expected.toolId,
-      "可信采集双容器身份不一致");
-    requireMatch(isDeepStrictEqual(list(run, "container", projectLabel).sort(compareCodeUnits), [expected.containerId, expected.toolId].sort(compareCodeUnits)) &&
-      isDeepStrictEqual(list(run, "container", "name=" + target.container), [expected.containerId]) &&
-      isDeepStrictEqual(list(run, "container", "name=" + nativeToolName), [expected.toolId]),
-    "可信采集双容器资源名册不一致，禁止接管");
+    requireMatch(
+      isId(expected.containerId) &&
+        isId(expected.toolId) &&
+        expected.containerId !== expected.toolId,
+      "可信采集双容器身份不一致",
+    );
+    requireMatch(
+      isDeepStrictEqual(
+        list(run, "container", projectLabel).sort(compareCodeUnits),
+        [expected.containerId, expected.toolId].sort(compareCodeUnits),
+      ) &&
+        isDeepStrictEqual(list(run, "container", "name=" + target.container), [
+          expected.containerId,
+        ]) &&
+        isDeepStrictEqual(list(run, "container", "name=" + nativeToolName), [expected.toolId]),
+      "可信采集双容器资源名册不一致，禁止接管",
+    );
   }
   for (const { kind, name, id } of [
     { kind: "container", name: target.container, id: expected?.containerId },
@@ -180,7 +244,10 @@ function requireResources(run, expected, volumeExpected = Boolean(expected)) {
 
 function requireArchitecture(run) {
   const platform = checked(run, ["info", "--format", "{{.OSType}}/{{.Architecture}}"], "引擎平台");
-  requireMatch(["linux/amd64", "linux/x86_64"].includes(platform), "可信采集仅允许 Linux AMD64 引擎");
+  requireMatch(
+    ["linux/amd64", "linux/x86_64"].includes(platform),
+    "可信采集仅允许 Linux AMD64 引擎",
+  );
 }
 
 /** @param {string} left 左侧标识。 @param {string} right 右侧标识。 */
@@ -191,7 +258,11 @@ function compareCodeUnits(left, right) {
 function canonical(value) {
   if (Array.isArray(value)) return value.map(canonical);
   if (value !== null && typeof value === "object") {
-    return Object.fromEntries(Object.keys(value).sort((left, right) => left < right ? -1 : left > right ? 1 : 0).map((key) => [key, canonical(value[key])]));
+    return Object.fromEntries(
+      Object.keys(value)
+        .sort((left, right) => (left < right ? -1 : left > right ? 1 : 0))
+        .map((key) => [key, canonical(value[key])]),
+    );
   }
   return value;
 }
@@ -231,16 +302,24 @@ function safeNetworkOptions(options) {
   if (emptyMap(options)) return true;
   if (!options || typeof options !== "object" || Array.isArray(options)) return false;
   return Object.entries(options).every(([key, value]) => {
-    if (key === "com.docker.network.bridge.host_binding_ipv4") return ["127.0.0.1", "0.0.0.0"].includes(value);
-    if (key === "com.docker.network.driver.mtu") return typeof value === "string" && /^\d{1,5}$/u.test(value) && (value === "0" || (Number(value) >= 576 && Number(value) <= 65535));
+    if (key === "com.docker.network.bridge.host_binding_ipv4")
+      return ["127.0.0.1", "0.0.0.0"].includes(value);
+    if (key === "com.docker.network.driver.mtu")
+      return (
+        typeof value === "string" &&
+        /^\d{1,5}$/u.test(value) &&
+        (value === "0" || (Number(value) >= 576 && Number(value) <= 65535))
+      );
     return false;
   });
 }
 
 // 一次性创建标签只由本进程产生，不能凭名称或操作者提供的 JSON 接管资源。
 const creationLabel = "com.adui-studio.gateway-trust.creation";
-const reservedNetworkFormat = networkFormat.slice(0, -1) + ',"creation":{{json (index .Labels "' + creationLabel + '")}}}';
-const reservedVolumeFormat = volumeFormat.slice(0, -1) + ',"creation":{{json (index .Labels "' + creationLabel + '")}}}';
+const reservedNetworkFormat =
+  networkFormat.slice(0, -1) + ',"creation":{{json (index .Labels "' + creationLabel + '")}}}';
+const reservedVolumeFormat =
+  volumeFormat.slice(0, -1) + ',"creation":{{json (index .Labels "' + creationLabel + '")}}}';
 
 /** @typedef {(args: string[], showOutput: boolean, timeout: number) => {status: number | null, stdout: string, error?: unknown}} DockerRun 已核验本机 Docker 运行端口。 */
 /** @typedef {{networkId: string, volumeCreatedAt: string, imageId: string, creationId: string, fingerprint: string}} Reservation 同进程实际创建记录，不是授权凭据。 */
@@ -254,7 +333,10 @@ function reserveSnapshot(run, record, volumeExpected, containerId, toolId) {
   const filter = "label=" + creationLabel + "=" + record.creationId;
   const containerIds = containerId === undefined ? [] : [containerId];
   requireMatch(
-    isDeepStrictEqual(list(run, "container", filter).sort(compareCodeUnits), (toolId === undefined ? containerIds : [...containerIds, toolId]).sort(compareCodeUnits)) &&
+    isDeepStrictEqual(
+      list(run, "container", filter).sort(compareCodeUnits),
+      (toolId === undefined ? containerIds : [...containerIds, toolId]).sort(compareCodeUnits),
+    ) &&
       isDeepStrictEqual(list(run, "network", filter), [record.networkId]) &&
       isDeepStrictEqual(list(run, "volume", filter), volumeExpected ? [target.volume] : []) &&
       isDeepStrictEqual(list(run, "container", "volume=" + target.volume), containerIds),
@@ -264,23 +346,38 @@ function reserveSnapshot(run, record, volumeExpected, containerId, toolId) {
   requireMatch(image.imageId === record.imageId, "可信采集准备期间镜像身份漂移");
   const network = inspect(run, "network", record.networkId, reservedNetworkFormat, "本次创建网络");
   requireMatch(
-    network?.id === record.networkId && network.name === target.network &&
-      network.project === target.project && network.creation === record.creationId &&
-      network.driver === "bridge" && network.scope === "local" && network.internal === true &&
-      network.ipv4 === true && network.ipv6 === false && network.ingress === false &&
-      network.attachable === false && (emptyMap(network.members) || (containerId !== undefined &&
-        isDeepStrictEqual(Object.keys(network.members ?? {}), [containerId]) &&
-        network.members[containerId]?.Name === target.container)) && safeNetworkOptions(network.options),
+    network?.id === record.networkId &&
+      network.name === target.network &&
+      network.project === target.project &&
+      network.creation === record.creationId &&
+      network.driver === "bridge" &&
+      network.scope === "local" &&
+      network.internal === true &&
+      network.ipv4 === true &&
+      network.ipv6 === false &&
+      network.ingress === false &&
+      network.attachable === false &&
+      (emptyMap(network.members) ||
+        (containerId !== undefined &&
+          isDeepStrictEqual(Object.keys(network.members ?? {}), [containerId]) &&
+          network.members[containerId]?.Name === target.container)) &&
+      safeNetworkOptions(network.options),
     "可信采集新建网络身份或隔离属性不一致",
   );
   let volume = null;
   if (volumeExpected) {
     volume = inspect(run, "volume", target.volume, reservedVolumeFormat, "本次创建卷");
     requireMatch(
-      volume?.name === target.volume && volume.project === target.project && volume.creation === record.creationId &&
-        volume.driver === "local" && volume.scope === "local" && emptyMap(volume.options) &&
-        typeof volume.mountpoint === "string" && volume.mountpoint.startsWith("/") &&
-        typeof volume.createdAt === "string" && Number.isFinite(Date.parse(volume.createdAt)) &&
+      volume?.name === target.volume &&
+        volume.project === target.project &&
+        volume.creation === record.creationId &&
+        volume.driver === "local" &&
+        volume.scope === "local" &&
+        emptyMap(volume.options) &&
+        typeof volume.mountpoint === "string" &&
+        volume.mountpoint.startsWith("/") &&
+        typeof volume.createdAt === "string" &&
+        Number.isFinite(Date.parse(volume.createdAt)) &&
         (record.volumeCreatedAt === undefined || volume.createdAt === record.volumeCreatedAt),
       "可信采集新建卷身份或属性不一致",
     );
@@ -289,7 +386,9 @@ function reserveSnapshot(run, record, volumeExpected, containerId, toolId) {
 }
 
 function reservationFingerprint(snapshot) {
-  return createHash("sha256").update(JSON.stringify(canonical(snapshot))).digest("hex");
+  return createHash("sha256")
+    .update(JSON.stringify(canonical(snapshot)))
+    .digest("hex");
 }
 
 /**
@@ -309,16 +408,52 @@ export function reserveGatewayTrustDbResources(run) {
     }
     requireResources(run);
     stage = "固定网络创建";
-    const networkId = checked(run, ["network", "create", "--driver", "bridge", "--internal",
-      "--ipv4=true", "--ipv6=false", "--label", projectLabel.slice(6), "--label", label, target.network], stage);
+    const networkId = checked(
+      run,
+      [
+        "network",
+        "create",
+        "--driver",
+        "bridge",
+        "--internal",
+        "--ipv4=true",
+        "--ipv6=false",
+        "--label",
+        projectLabel.slice(6),
+        "--label",
+        label,
+        target.network,
+      ],
+      stage,
+    );
     requireMatch(isId(networkId), "可信采集创建网络 ID 无效");
     const partial = { networkId, imageId: preflight.imageId, creationId };
     stage = "网络归属及隔离核验";
     const networkOnly = reserveSnapshot(run, partial, false);
-    requireMatch(isDeepStrictEqual(reserveSnapshot(run, partial, false), networkOnly), "可信采集创建网络证据漂移");
+    requireMatch(
+      isDeepStrictEqual(reserveSnapshot(run, partial, false), networkOnly),
+      "可信采集创建网络证据漂移",
+    );
     stage = "固定卷创建";
-    requireMatch(checked(run, ["volume", "create", "--driver", "local", "--label", projectLabel.slice(6),
-      "--label", label, "--name", target.volume], stage) === target.volume, "可信采集创建卷名称无效");
+    requireMatch(
+      checked(
+        run,
+        [
+          "volume",
+          "create",
+          "--driver",
+          "local",
+          "--label",
+          projectLabel.slice(6),
+          "--label",
+          label,
+          "--name",
+          target.volume,
+        ],
+        stage,
+      ) === target.volume,
+      "可信采集创建卷名称无效",
+    );
     stage = "新建资源双次核验";
     const complete = reserveSnapshot(run, partial, true);
     requireMatch(
@@ -327,8 +462,11 @@ export function reserveGatewayTrustDbResources(run) {
         isDeepStrictEqual(reserveSnapshot(run, partial, true), complete),
       "可信采集创建资源证据漂移",
     );
-    const record = Object.freeze({ ...partial, volumeCreatedAt: complete.volume.createdAt,
-      fingerprint: reservationFingerprint(complete) });
+    const record = Object.freeze({
+      ...partial,
+      volumeCreatedAt: complete.volume.createdAt,
+      fingerprint: reservationFingerprint(complete),
+    });
     reservations.set(record, run);
     return record;
   } catch {
@@ -349,16 +487,18 @@ export function verifyGatewayTrustDbReservation(run, record) {
 }
 
 // 停止态额外审核实际命令、非持久凭据挂载、数据卷禁止复制及启动隔离属性。
-const stoppedContainerFormat = containerFormat.slice(0, -1) + [
-  ',"creation":{{json (index .Config.Labels "' + creationLabel + '")}},',
-  '"entrypoint":{{json .Config.Entrypoint}},"command":{{json .Config.Cmd}},',
-  '"user":{{json .Config.User}},"openStdin":{{json .Config.OpenStdin}},"tty":{{json .Config.Tty}},',
-  '"startedAt":{{json .State.StartedAt}},"dead":{{json .State.Dead}},"restartCount":{{json .RestartCount}},',
-  '"restartPolicy":{{json .HostConfig.RestartPolicy}},"securityOptions":{{json .HostConfig.SecurityOpt}},',
-  '"logConfig":{{json .HostConfig.LogConfig}},"tmpfs":{{json .HostConfig.Tmpfs}},',
-  '"mountConfigs":{{json .HostConfig.Mounts}},"binds":{{json .HostConfig.Binds}},',
-  '"deviceRequests":{{json .HostConfig.DeviceRequests}}}',
-].join("");
+const stoppedContainerFormat =
+  containerFormat.slice(0, -1) +
+  [
+    ',"creation":{{json (index .Config.Labels "' + creationLabel + '")}},',
+    '"entrypoint":{{json .Config.Entrypoint}},"command":{{json .Config.Cmd}},',
+    '"user":{{json .Config.User}},"openStdin":{{json .Config.OpenStdin}},"tty":{{json .Config.Tty}},',
+    '"startedAt":{{json .State.StartedAt}},"dead":{{json .State.Dead}},"restartCount":{{json .RestartCount}},',
+    '"restartPolicy":{{json .HostConfig.RestartPolicy}},"securityOptions":{{json .HostConfig.SecurityOpt}},',
+    '"logConfig":{{json .HostConfig.LogConfig}},"tmpfs":{{json .HostConfig.Tmpfs}},',
+    '"mountConfigs":{{json .HostConfig.Mounts}},"binds":{{json .HostConfig.Binds}},',
+    '"deviceRequests":{{json .HostConfig.DeviceRequests}}}',
+  ].join("");
 
 /** @typedef {Reservation & {containerId: string, stoppedFingerprint: string}} StoppedRecord 停止态一次性创建证据。 */
 /** @type {WeakMap<Readonly<StoppedRecord>, DockerRun>} 停止态记录只绑定创建端口。 */
@@ -369,47 +509,75 @@ const stoppedCreationFailures = new WeakMap();
 
 /** @param {unknown} error 原始失败对象。 */
 export function classifyGatewayTrustStoppedCreationFailure(error) {
-  return error !== null && typeof error === "object" ? stoppedCreationFailures.get(error) : undefined;
+  return error !== null && typeof error === "object"
+    ? stoppedCreationFailures.get(error)
+    : undefined;
 }
 
 /** @param {DockerRun} run 同一运行端口。 @param {Pick<Reservation, "networkId" | "imageId" | "creationId"> & {volumeCreatedAt?: string, containerId: string}} record 只读快照比较身份。 @param {boolean} running 是否核验已交接的运行态。 @param {string} [toolId] 仅独立双容器核验使用，工具必须另行证明仍为停止态。 */
 function registeredSnapshot(run, record, running = false, toolId) {
   const resources = reserveSnapshot(run, record, true, record.containerId, toolId);
-  const container = inspect(run, "container", record.containerId, stoppedContainerFormat, running ? "本次运行态容器" : "本次停止态容器");
+  const container = inspect(
+    run,
+    "container",
+    record.containerId,
+    stoppedContainerFormat,
+    running ? "本次运行态容器" : "本次停止态容器",
+  );
   const secretDirectory = gatewayTrustBootstrap.secretDirectory;
   requireMatch(
-    container?.id === record.containerId && container.name === "/" + target.container &&
-      matchesContainerImage(container, resources.image) && container.project === target.project &&
-      container.service === "postgres" && container.creation === record.creationId &&
-      container.paused === false && container.restarting === false && container.dead === false &&
-      container.restartCount === 0 && (running ?
-        container.status === "running" && container.running === true &&
-          typeof container.startedAt === "string" && Number.isFinite(Date.parse(container.startedAt)) &&
-          container.startedAt !== "0001-01-01T00:00:00Z" :
-        container.status === "created" && container.running === false && container.startedAt === "0001-01-01T00:00:00Z"),
+    container?.id === record.containerId &&
+      container.name === "/" + target.container &&
+      matchesContainerImage(container, resources.image) &&
+      container.project === target.project &&
+      container.service === "postgres" &&
+      container.creation === record.creationId &&
+      container.paused === false &&
+      container.restarting === false &&
+      container.dead === false &&
+      container.restartCount === 0 &&
+      (running
+        ? container.status === "running" &&
+          container.running === true &&
+          typeof container.startedAt === "string" &&
+          Number.isFinite(Date.parse(container.startedAt)) &&
+          container.startedAt !== "0001-01-01T00:00:00Z"
+        : container.status === "created" &&
+          container.running === false &&
+          container.startedAt === "0001-01-01T00:00:00Z"),
     running ? "可信采集容器运行身份或状态不一致" : "可信采集容器不是本次新建且从未启动的停止态",
   );
   requireMatch(
     isDeepStrictEqual(container.entrypoint, [gatewayTrustBootstrap.entrypoint]) &&
       isDeepStrictEqual(container.command, [...gatewayTrustBootstrapCommand]) &&
-      container.user === "0:0" && container.openStdin === true && container.tty === false &&
+      container.user === "0:0" &&
+      container.openStdin === true &&
+      container.tty === false &&
       isDeepStrictEqual(container.restartPolicy, { Name: "no", MaximumRetryCount: 0 }) &&
       isDeepStrictEqual(container.securityOptions, ["no-new-privileges=true"]) &&
-      container.logConfig?.Type === "none" && emptyMap(container.logConfig.Config),
+      container.logConfig?.Type === "none" &&
+      emptyMap(container.logConfig.Config),
     "可信采集固定引导命令或启动策略不一致",
   );
   requireMatch(
     [target.network, record.networkId].includes(container.networkMode) &&
-      (running ?
-        isDeepStrictEqual(Object.keys(resources.network.members ?? {}), [record.containerId]) &&
+      (running
+        ? isDeepStrictEqual(Object.keys(resources.network.members ?? {}), [record.containerId]) &&
           resources.network.members[record.containerId]?.Name === target.container &&
           isDeepStrictEqual(Object.keys(container.networks ?? {}), [target.network]) &&
-          container.networks[target.network]?.NetworkID === record.networkId :
-        emptyMap(container.networks) || (isDeepStrictEqual(Object.keys(container.networks ?? {}), [target.network]) &&
-          ["", record.networkId].includes(container.networks[target.network]?.NetworkID))) &&
-      emptyMap(container.bindings) && noPublishedPorts(container.ports) && container.publishAll === false &&
-      container.privileged === false && container.pidMode === "" && ["", "private"].includes(container.ipcMode) &&
-      emptyArray(container.capAdd) && emptyArray(container.devices) && emptyArray(container.deviceRequests) &&
+          container.networks[target.network]?.NetworkID === record.networkId
+        : emptyMap(container.networks) ||
+          (isDeepStrictEqual(Object.keys(container.networks ?? {}), [target.network]) &&
+            ["", record.networkId].includes(container.networks[target.network]?.NetworkID))) &&
+      emptyMap(container.bindings) &&
+      noPublishedPorts(container.ports) &&
+      container.publishAll === false &&
+      container.privileged === false &&
+      container.pidMode === "" &&
+      ["", "private"].includes(container.ipcMode) &&
+      emptyArray(container.capAdd) &&
+      emptyArray(container.devices) &&
+      emptyArray(container.deviceRequests) &&
       emptyArray(container.binds),
     running ? "可信采集运行态容器网络或权限隔离不一致" : "可信采集停止态容器网络或权限隔离不一致",
   );
@@ -420,14 +588,29 @@ function registeredSnapshot(run, record, running = false, toolId) {
   const configs = Array.isArray(container.mountConfigs) ? container.mountConfigs : [];
   const config = configs[0];
   requireMatch(
-    volumes.length === 1 && memory.length <= 1 && mounts.length === volumes.length + memory.length &&
-      mount.Name === target.volume && mount.Destination === target.dataTarget && mount.Driver === "local" &&
-      mount.RW === true && mount.Source === resources.volume?.mountpoint &&
-      memory.every((item) => item.Destination === secretDirectory && item.RW === true && !item.Source) &&
-      isDeepStrictEqual(container.tmpfs, { [secretDirectory]: gatewayTrustBootstrap.tmpfsOptions }) &&
-      configs.length === 1 && config?.Type === "volume" && config.Source === target.volume &&
-      config.Target === target.dataTarget && config.ReadOnly !== true && config.VolumeOptions?.NoCopy === true,
-    running ? "可信采集运行态数据卷或非持久凭据挂载不一致" : "可信采集停止态数据卷或非持久凭据挂载不一致",
+    volumes.length === 1 &&
+      memory.length <= 1 &&
+      mounts.length === volumes.length + memory.length &&
+      mount.Name === target.volume &&
+      mount.Destination === target.dataTarget &&
+      mount.Driver === "local" &&
+      mount.RW === true &&
+      mount.Source === resources.volume?.mountpoint &&
+      memory.every(
+        (item) => item.Destination === secretDirectory && item.RW === true && !item.Source,
+      ) &&
+      isDeepStrictEqual(container.tmpfs, {
+        [secretDirectory]: gatewayTrustBootstrap.tmpfsOptions,
+      }) &&
+      configs.length === 1 &&
+      config?.Type === "volume" &&
+      config.Source === target.volume &&
+      config.Target === target.dataTarget &&
+      config.ReadOnly !== true &&
+      config.VolumeOptions?.NoCopy === true,
+    running
+      ? "可信采集运行态数据卷或非持久凭据挂载不一致"
+      : "可信采集停止态数据卷或非持久凭据挂载不一致",
   );
   return { ...resources, container };
 }
@@ -452,20 +635,34 @@ export function createStoppedGatewayTrustDbContainer(run, record) {
     stage = "停止态容器双次核验";
     const partial = { ...record, containerId };
     const after = registeredSnapshot(run, partial);
-    const networkWithoutMembers = (network) => Object.fromEntries(Object.entries(network).filter(([key]) => key !== "members"));
+    const networkWithoutMembers = (network) =>
+      Object.fromEntries(Object.entries(network).filter(([key]) => key !== "members"));
     requireMatch(
-      isDeepStrictEqual(before.image, after.image) && isDeepStrictEqual(before.volume, after.volume) &&
-        isDeepStrictEqual(networkWithoutMembers(before.network), networkWithoutMembers(after.network)) &&
+      isDeepStrictEqual(before.image, after.image) &&
+        isDeepStrictEqual(before.volume, after.volume) &&
+        isDeepStrictEqual(
+          networkWithoutMembers(before.network),
+          networkWithoutMembers(after.network),
+        ) &&
         isDeepStrictEqual(registeredSnapshot(run, partial), after),
       "可信采集容器创建证据漂移",
     );
-    const stopped = Object.freeze({ ...partial, stoppedFingerprint: reservationFingerprint(after) });
+    const stopped = Object.freeze({
+      ...partial,
+      stoppedFingerprint: reservationFingerprint(after),
+    });
     stoppedRecords.set(stopped, run);
     return stopped;
   } catch {
-    const failure = new GatewayTrustHostError("可信采集停止态容器准备失败：" + stage + "；禁止重试或自动删除");
-    const category = stage === "创建前资源复核" ? "CREATE_PRECHECK" :
-      stage === "固定停止态容器创建" ? "CREATE_COMMAND" : "CREATE_POSTCHECK";
+    const failure = new GatewayTrustHostError(
+      "可信采集停止态容器准备失败：" + stage + "；禁止重试或自动删除",
+    );
+    const category =
+      stage === "创建前资源复核"
+        ? "CREATE_PRECHECK"
+        : stage === "固定停止态容器创建"
+          ? "CREATE_COMMAND"
+          : "CREATE_POSTCHECK";
     stoppedCreationFailures.set(failure, category);
     throw failure;
   } finally {
@@ -503,7 +700,11 @@ const dualStoppedRecords = new WeakMap();
 
 /** @param {DualStoppedContext} context 原同进程上下文。 */
 function verifyNativeImageOnHost(context) {
-  const raw = checked(context.run, ["image", "inspect", "--format", "{{json .}}", context.image.imageId], "固定本机工具镜像");
+  const raw = checked(
+    context.run,
+    ["image", "inspect", "--format", "{{json .}}", context.image.imageId],
+    "固定本机工具镜像",
+  );
   verifyGatewayTrustNativeToolLocalImage(context.image, Buffer.from(raw, "utf8"));
 }
 
@@ -511,7 +712,10 @@ function verifyNativeImageOnHost(context) {
 function requireDualPlanSnapshot(context) {
   verifyNativeImageOnHost(context);
   requireStoppedSnapshot(context.run, context.database);
-  requireMatch(list(context.run, "container", "name=" + nativeToolName).length === 0, "可信采集已有同名工具容器，禁止接管");
+  requireMatch(
+    list(context.run, "container", "name=" + nativeToolName).length === 0,
+    "可信采集已有同名工具容器，禁止接管",
+  );
   verifyNativeImageOnHost(context);
 }
 
@@ -527,16 +731,27 @@ export function prepareGatewayTrustDbDualStoppedPlan(run, database, image) {
   // 即使准备失败也废止单库入口，不能在双容器流程中回退旧启动门禁。
   stoppedRecords.delete(database);
   try {
-    const createArgs = buildGatewayTrustNativeToolStoppedArgs(image, database.containerId, database.creationId);
+    const createArgs = buildGatewayTrustNativeToolStoppedArgs(
+      image,
+      database.containerId,
+      database.creationId,
+    );
     const context = { run, database, image };
     requireDualPlanSnapshot(context);
     /** @type {Readonly<DualStoppedPlan>} 固定创建候选。 */
-    const plan = Object.freeze({ databaseId: database.containerId, imageId: image.imageId,
-      creationId: database.creationId, createArgs, startupAdmitted: false });
+    const plan = Object.freeze({
+      databaseId: database.containerId,
+      imageId: image.imageId,
+      creationId: database.creationId,
+      createArgs,
+      startupAdmitted: false,
+    });
     dualStoppedPlans.set(plan, context);
     return plan;
   } catch {
-    throw new GatewayTrustHostError("可信采集双容器候选准备失败；未创建或启动工具，禁止回退旧启动记录");
+    throw new GatewayTrustHostError(
+      "可信采集双容器候选准备失败；未创建或启动工具，禁止回退旧启动记录",
+    );
   }
 }
 
@@ -580,7 +795,11 @@ export function requestGatewayTrustDbDualStoppedCreation(run, plan) {
       requireDualPlanSnapshot(context);
       requireMatch(
         isDeepStrictEqual(
-          buildGatewayTrustNativeToolStoppedArgs(context.image, context.database.containerId, context.database.creationId),
+          buildGatewayTrustNativeToolStoppedArgs(
+            context.image,
+            context.database.containerId,
+            context.database.creationId,
+          ),
           plan.createArgs,
         ),
         "可信采集固定工具创建参数已漂移",
@@ -610,20 +829,39 @@ function dualStoppedSnapshot(context, toolId) {
 
 /** @param {DualStoppedContext} context 原上下文。 @param {string} toolId 完整工具标识。 @param {boolean} databaseRunning 数据库是否已完成引导交接。 @param {"created" | "running" | "exited"} [toolPhase] 固定工具预期状态。 */
 function dualHostSnapshot(context, toolId, databaseRunning, toolPhase = "created") {
-  requireMatch(databaseRunning || toolPhase === "created", "可信采集数据库未交接时工具必须从未启动");
+  requireMatch(
+    databaseRunning || toolPhase === "created",
+    "可信采集数据库未交接时工具必须从未启动",
+  );
   const { run, database, image } = context;
   verifyNativeImageOnHost(context);
-  const db = databaseRunning ? registeredSnapshot(run, database, true, toolId) : requireStoppedSnapshot(run, database, toolId);
+  const db = databaseRunning
+    ? registeredSnapshot(run, database, true, toolId)
+    : requireStoppedSnapshot(run, database, toolId);
   const roster = {
     projectContainerIds: list(run, "container", projectLabel).sort(compareCodeUnits),
-    creationContainerIds: list(run, "container", "label=" + creationLabel + "=" + database.creationId).sort(compareCodeUnits),
+    creationContainerIds: list(
+      run,
+      "container",
+      "label=" + creationLabel + "=" + database.creationId,
+    ).sort(compareCodeUnits),
     databaseNameIds: list(run, "container", "name=" + target.container),
     toolNameIds: list(run, "container", "name=" + nativeToolName),
     networkMemberIds: Object.keys(db.network.members ?? {}),
     volumeReferenceIds: list(run, "container", "volume=" + target.volume),
   };
-  const raw = checked(run, ["container", "inspect", "--format", "{{json .}}", toolId], "本次固定工具容器");
-  const proof = reviewGatewayTrustNativeToolSnapshot(image, { databaseId: database.containerId, toolId, creationId: database.creationId }, roster, Buffer.from(raw, "utf8"), toolPhase);
+  const raw = checked(
+    run,
+    ["container", "inspect", "--format", "{{json .}}", toolId],
+    "本次固定工具容器",
+  );
+  const proof = reviewGatewayTrustNativeToolSnapshot(
+    image,
+    { databaseId: database.containerId, toolId, creationId: database.creationId },
+    roster,
+    Buffer.from(raw, "utf8"),
+    toolPhase,
+  );
   verifyNativeImageOnHost(context);
   return { db, roster, tool: JSON.parse(raw), proof };
 }
@@ -642,7 +880,9 @@ export function registerGatewayTrustDbDualStopped(run, plan, toolId) {
   try {
     return captureDualStoppedRecord(context, toolId, false);
   } catch {
-    throw new GatewayTrustHostError("可信采集双容器停止态登记失败；未执行启动或删除，禁止重试或接管");
+    throw new GatewayTrustHostError(
+      "可信采集双容器停止态登记失败；未执行启动或删除，禁止重试或接管",
+    );
   }
 }
 
@@ -656,15 +896,26 @@ export function registerGatewayTrustDbDualStopped(run, plan, toolId) {
 function captureDualStoppedRecord(context, toolId, toolCreationVerified) {
   requireMatch(isId(toolId) && toolId !== context.database.containerId, "可信采集工具容器 ID 无效");
   const before = dualStoppedSnapshot(context, toolId);
-  requireMatch(isDeepStrictEqual(dualStoppedSnapshot(context, toolId), before), "可信采集双容器停止态证据漂移");
+  requireMatch(
+    isDeepStrictEqual(dualStoppedSnapshot(context, toolId), before),
+    "可信采集双容器停止态证据漂移",
+  );
   /** @type {Readonly<DualStoppedRecord>} 有限宿主登记。 */
   const record = Object.freeze({
     ...before.proof,
-    status: toolCreationVerified ? "GATEWAY_TRUST_DUAL_STOPPED_CREATION_VERIFIED" : "GATEWAY_TRUST_DUAL_STOPPED_SNAPSHOT_MATCHED",
-    databaseId: context.database.containerId, toolId, imageId: context.image.imageId,
-    hostFingerprint: reservationFingerprint(before), stoppedHostSnapshotMatched: true,
-    toolCreationVerified, runtimeIsolationVerified: false, databaseAccessed: false,
-    databaseWritten: false, startupAdmitted: false,
+    status: toolCreationVerified
+      ? "GATEWAY_TRUST_DUAL_STOPPED_CREATION_VERIFIED"
+      : "GATEWAY_TRUST_DUAL_STOPPED_SNAPSHOT_MATCHED",
+    databaseId: context.database.containerId,
+    toolId,
+    imageId: context.image.imageId,
+    hostFingerprint: reservationFingerprint(before),
+    stoppedHostSnapshotMatched: true,
+    toolCreationVerified,
+    runtimeIsolationVerified: false,
+    databaseAccessed: false,
+    databaseWritten: false,
+    startupAdmitted: false,
   });
   dualStoppedRecords.set(record, context);
   return record;
@@ -678,8 +929,11 @@ export function verifyGatewayTrustDbDualStopped(run, record) {
   dualStoppedRecords.delete(record);
   try {
     const before = dualStoppedSnapshot(context, record.toolId);
-    requireMatch(reservationFingerprint(before) === record.hostFingerprint &&
-      isDeepStrictEqual(dualStoppedSnapshot(context, record.toolId), before), "可信采集双容器停止态证据漂移");
+    requireMatch(
+      reservationFingerprint(before) === record.hostFingerprint &&
+        isDeepStrictEqual(dualStoppedSnapshot(context, record.toolId), before),
+      "可信采集双容器停止态证据漂移",
+    );
   } catch {
     throw new GatewayTrustHostError("可信采集双容器停止态记录已失效；禁止启动或自动删除");
   }
@@ -730,35 +984,63 @@ export async function startGatewayTrustDbDualDatabase(runner, record, lease) {
   /** @type {Attachment | undefined} 本次数据库附着。 */
   let attachment;
   try {
-    requireMatch(record.toolCreationVerified === true && record.status === "GATEWAY_TRUST_DUAL_STOPPED_CREATION_VERIFIED",
-      "可信采集只读登记不得启动数据库");
+    requireMatch(
+      record.toolCreationVerified === true &&
+        record.status === "GATEWAY_TRUST_DUAL_STOPPED_CREATION_VERIFIED",
+      "可信采集只读登记不得启动数据库",
+    );
     stage = "启动前停止态复核";
     const before = dualStoppedSnapshot(context, record.toolId);
-    requireMatch(reservationFingerprint(before) === record.hostFingerprint &&
-      isDeepStrictEqual(dualStoppedSnapshot(context, record.toolId), before), "可信采集双容器停止态证据漂移");
+    requireMatch(
+      reservationFingerprint(before) === record.hostFingerprint &&
+        isDeepStrictEqual(dualStoppedSnapshot(context, record.toolId), before),
+      "可信采集双容器停止态证据漂移",
+    );
     stage = "镜像风险及数据库初始化操作审批";
     requireDualDatabaseStartupApproval();
     stage = "固定数据库引导交接";
     attachment = await startGatewayTrustBootstrap(() => {
-      requireMatch(runner.run === run && isDeepStrictEqual(dualStoppedSnapshot(context, record.toolId), before) &&
-        isDeepStrictEqual(dualStoppedSnapshot(context, record.toolId), before), "可信采集启动前证据漂移");
-      return runner.startPiped(["container", "start", "--attach", "--interactive", record.databaseId]);
+      requireMatch(
+        runner.run === run &&
+          isDeepStrictEqual(dualStoppedSnapshot(context, record.toolId), before) &&
+          isDeepStrictEqual(dualStoppedSnapshot(context, record.toolId), before),
+        "可信采集启动前证据漂移",
+      );
+      return runner.startPiped([
+        "container",
+        "start",
+        "--attach",
+        "--interactive",
+        record.databaseId,
+      ]);
     }, lease);
     stage = "双容器数据库交接态核验";
     const after = dualHostSnapshot(context, record.toolId, true);
     reviewGatewayTrustDualDatabaseTransition(before, after);
-    requireMatch(isDeepStrictEqual(dualHostSnapshot(context, record.toolId, true), after) && runner.run === run,
-      "可信采集双容器数据库交接态漂移");
+    requireMatch(
+      isDeepStrictEqual(dualHostSnapshot(context, record.toolId, true), after) &&
+        runner.run === run,
+      "可信采集双容器数据库交接态漂移",
+    );
     attachment.assertCurrent();
     lease.assertCurrent();
     const registration = { context, runner, lease, attachment, closing: false };
     /** @type {Readonly<DualDatabaseRunningRecord>} 本次数据库交接记录。 */
     const running = Object.freeze({
-      databaseId: record.databaseId, toolId: record.toolId, imageId: record.imageId,
-      runtimeHostFingerprint: reservationFingerprint(after), bootstrapHandoff: true,
-      toolStopped: true, toolStarted: false, toolCreationVerified: true,
-      runtimeIsolationVerified: false, databaseAuthenticated: false, databaseAdmissionPassed: false,
-      databaseWriteAdmitted: false, startupAdmitted: false, productionAdmitted: false,
+      databaseId: record.databaseId,
+      toolId: record.toolId,
+      imageId: record.imageId,
+      runtimeHostFingerprint: reservationFingerprint(after),
+      bootstrapHandoff: true,
+      toolStopped: true,
+      toolStarted: false,
+      toolCreationVerified: true,
+      runtimeIsolationVerified: false,
+      databaseAuthenticated: false,
+      databaseAdmissionPassed: false,
+      databaseWriteAdmitted: false,
+      startupAdmitted: false,
+      productionAdmitted: false,
       closeLocalAttachment() {
         registration.closing = true;
         dualDatabaseRunningRecords.delete(running);
@@ -769,11 +1051,17 @@ export async function startGatewayTrustDbDualDatabase(runner, record, lease) {
     return running;
   } catch {
     if (attachment) {
-      try { await attachment.closeLocalAttachment(); } catch {
-        throw new GatewayTrustHostError("可信采集双容器数据库启动失败且本地附着回收未确认；禁止重试或自动删除");
+      try {
+        await attachment.closeLocalAttachment();
+      } catch {
+        throw new GatewayTrustHostError(
+          "可信采集双容器数据库启动失败且本地附着回收未确认；禁止重试或自动删除",
+        );
       }
     }
-    throw new GatewayTrustHostError("可信采集双容器数据库启动失败：" + stage + "；附着及远端状态需独立确认；禁止重试或自动删除");
+    throw new GatewayTrustHostError(
+      "可信采集双容器数据库启动失败：" + stage + "；附着及远端状态需独立确认；禁止重试或自动删除",
+    );
   }
 }
 
@@ -784,19 +1072,26 @@ export async function startGatewayTrustDbDualDatabase(runner, record, lease) {
  */
 export function verifyGatewayTrustDbDualDatabaseRunning(runner, record) {
   const registration = dualDatabaseRunningRecords.get(record);
-  requireMatch(registration && registration.runner === runner && registration.context.run === runner.run,
-    "可信采集缺少本次双容器数据库交接记录");
+  requireMatch(
+    registration && registration.runner === runner && registration.context.run === runner.run,
+    "可信采集缺少本次双容器数据库交接记录",
+  );
   dualDatabaseRunningRecords.delete(record);
   try {
     registration.attachment.assertCurrent();
     registration.lease.assertCurrent();
     const before = dualHostSnapshot(registration.context, record.toolId, true);
-    requireMatch(reservationFingerprint(before) === record.runtimeHostFingerprint &&
-      isDeepStrictEqual(dualHostSnapshot(registration.context, record.toolId, true), before),
-      "可信采集双容器数据库交接证据漂移");
+    requireMatch(
+      reservationFingerprint(before) === record.runtimeHostFingerprint &&
+        isDeepStrictEqual(dualHostSnapshot(registration.context, record.toolId, true), before),
+      "可信采集双容器数据库交接证据漂移",
+    );
     registration.lease.assertCurrent();
     registration.attachment.assertCurrent();
-    requireMatch(!registration.closing && registration.context.run === runner.run, "可信采集双容器数据库交接记录已关闭");
+    requireMatch(
+      !registration.closing && registration.context.run === runner.run,
+      "可信采集双容器数据库交接记录已关闭",
+    );
   } catch {
     throw new GatewayTrustHostError("可信采集双容器数据库交接记录已失效；禁止启动工具或自动删除");
   }
@@ -820,37 +1115,50 @@ function requireDualNativeProbeApproval() {
  */
 export async function startGatewayTrustDbDualNativeProbe(runner, record) {
   const registration = dualDatabaseRunningRecords.get(record);
-  requireMatch(registration && registration.runner === runner && registration.context.run === runner.run,
-    "可信采集缺少本次双容器数据库交接记录");
+  requireMatch(
+    registration && registration.runner === runner && registration.context.run === runner.run,
+    "可信采集缺少本次双容器数据库交接记录",
+  );
   dualDatabaseRunningRecords.delete(record);
   const { context, lease, attachment } = registration;
   let stage = "工具启动前双容器复验";
   function assertCurrent() {
-    requireMatch(!registration.closing && registration.runner === runner && context.run === runner.run,
-      "可信采集数据库交接登记已失效");
+    requireMatch(
+      !registration.closing && registration.runner === runner && context.run === runner.run,
+      "可信采集数据库交接登记已失效",
+    );
     attachment.assertCurrent();
     lease.assertCurrent();
   }
   try {
     assertCurrent();
     const before = dualHostSnapshot(context, record.toolId, true);
-    requireMatch(reservationFingerprint(before) === record.runtimeHostFingerprint &&
-      isDeepStrictEqual(dualHostSnapshot(context, record.toolId, true), before), "可信采集工具启动前证据漂移");
+    requireMatch(
+      reservationFingerprint(before) === record.runtimeHostFingerprint &&
+        isDeepStrictEqual(dualHostSnapshot(context, record.toolId, true), before),
+      "可信采集工具启动前证据漂移",
+    );
     stage = "工具镜像风险及启动审批";
     requireDualNativeProbeApproval();
     stage = "审批后固定启动前复验";
     assertCurrent();
-    requireMatch(isDeepStrictEqual(dualHostSnapshot(context, record.toolId, true), before) &&
-      isDeepStrictEqual(dualHostSnapshot(context, record.toolId, true), before), "可信采集工具启动前证据漂移");
+    requireMatch(
+      isDeepStrictEqual(dualHostSnapshot(context, record.toolId, true), before) &&
+        isDeepStrictEqual(dualHostSnapshot(context, record.toolId, true), before),
+      "可信采集工具启动前证据漂移",
+    );
     assertCurrent();
     stage = "固定工具附着及双运行态观察";
     const deadline = performance.now() + 15000;
     /** @type {DualStoppedContext} 只在固定观察期间限制每个宿主查询的剩余预算。 */
-    const bounded = { ...context, run: (args, show, timeout) => {
-      const remaining = Math.floor(deadline - performance.now());
-      requireMatch(remaining > 0 && context.run === runner.run, "可信采集工具运行态核验预算耗尽");
-      return context.run(args, show, Math.min(timeout, remaining));
-    } };
+    const bounded = {
+      ...context,
+      run: (args, show, timeout) => {
+        const remaining = Math.floor(deadline - performance.now());
+        requireMatch(remaining > 0 && context.run === runner.run, "可信采集工具运行态核验预算耗尽");
+        return context.run(args, show, Math.min(timeout, remaining));
+      },
+    };
     /** @type {ReturnType<typeof dualHostSnapshot> | undefined} 本次独立双运行态证据。 */
     let observed;
     /** @type {ReturnType<typeof dualHostSnapshot> | undefined} 本次独立退出态证据。 */
@@ -858,14 +1166,22 @@ export async function startGatewayTrustDbDualNativeProbe(runner, record) {
     const proof = await executeGatewayTrustNativeProbe(
       () => {
         assertCurrent();
-        return runner.startPiped(["container", "start", "--attach", "--interactive", record.toolId]);
+        return runner.startPiped([
+          "container",
+          "start",
+          "--attach",
+          "--interactive",
+          record.toolId,
+        ]);
       },
       () => {
         assertCurrent();
         const current = dualHostSnapshot(bounded, record.toolId, true, "running");
         reviewGatewayTrustNativeProbeTransition(before, current, "running");
-        requireMatch(isDeepStrictEqual(dualHostSnapshot(bounded, record.toolId, true, "running"), current),
-          "可信采集双运行态证据漂移");
+        requireMatch(
+          isDeepStrictEqual(dualHostSnapshot(bounded, record.toolId, true, "running"), current),
+          "可信采集双运行态证据漂移",
+        );
         assertCurrent();
         observed = current;
       },
@@ -874,8 +1190,10 @@ export async function startGatewayTrustDbDualNativeProbe(runner, record) {
         if (!observed) throw new GatewayTrustHostError("可信采集缺少本次双运行态证据");
         const current = dualHostSnapshot(context, record.toolId, true, "exited");
         reviewGatewayTrustNativeProbeTransition(observed, current, "exited");
-        requireMatch(isDeepStrictEqual(dualHostSnapshot(context, record.toolId, true, "exited"), current),
-          "可信采集工具退出态证据漂移");
+        requireMatch(
+          isDeepStrictEqual(dualHostSnapshot(context, record.toolId, true, "exited"), current),
+          "可信采集工具退出态证据漂移",
+        );
         assertCurrent();
         exited = current;
       },
@@ -884,14 +1202,24 @@ export async function startGatewayTrustDbDualNativeProbe(runner, record) {
     if (!observed || !exited) throw new GatewayTrustHostError("可信采集工具退出证据未完成");
     assertCurrent();
     return Object.freeze({
-      ...proof, databaseId: record.databaseId, toolId: record.toolId, imageId: record.imageId,
-      runtimeHostFingerprint: reservationFingerprint(observed), exitHostFingerprint: reservationFingerprint(exited),
-      dualRuntimeSnapshotMatched: true, toolExited: true, databaseAuthenticated: false,
-      baselineCatalogVerified: false, baselineAclVerified: false, planAdmitted: false,
+      ...proof,
+      databaseId: record.databaseId,
+      toolId: record.toolId,
+      imageId: record.imageId,
+      runtimeHostFingerprint: reservationFingerprint(observed),
+      exitHostFingerprint: reservationFingerprint(exited),
+      dualRuntimeSnapshotMatched: true,
+      toolExited: true,
+      databaseAuthenticated: false,
+      baselineCatalogVerified: false,
+      baselineAclVerified: false,
+      planAdmitted: false,
       closeLocalAttachment: () => record.closeLocalAttachment(),
     });
   } catch {
-    throw new GatewayTrustHostError("可信采集固定工具启动失败：" + stage + "；禁止重试或自动删除，远端状态需独立确认");
+    throw new GatewayTrustHostError(
+      "可信采集固定工具启动失败：" + stage + "；禁止重试或自动删除，远端状态需独立确认",
+    );
   }
 }
 
@@ -918,15 +1246,29 @@ export async function startGatewayTrustDbContainer(runner, record, lease) {
     attachment = await startGatewayTrustBootstrap(() => {
       // 凭据读取可能耗时；实际启动前再次核对原停止态。
       requireStoppedSnapshot(run, record);
-      return runner.startPiped(["container", "start", "--attach", "--interactive", record.containerId]);
+      return runner.startPiped([
+        "container",
+        "start",
+        "--attach",
+        "--interactive",
+        record.containerId,
+      ]);
     }, lease);
     const after = registeredSnapshot(run, record, true);
-    const networkWithoutMembers = (network) => Object.fromEntries(Object.entries(network).filter(([key]) => key !== "members"));
+    const networkWithoutMembers = (network) =>
+      Object.fromEntries(Object.entries(network).filter(([key]) => key !== "members"));
     requireMatch(
-      isDeepStrictEqual(before.image, after.image) && isDeepStrictEqual(before.volume, after.volume) &&
+      isDeepStrictEqual(before.image, after.image) &&
+        isDeepStrictEqual(before.volume, after.volume) &&
         before.container.image === after.container.image &&
-        isDeepStrictEqual(before.container.imageManifestDescriptor, after.container.imageManifestDescriptor) &&
-        isDeepStrictEqual(networkWithoutMembers(before.network), networkWithoutMembers(after.network)) &&
+        isDeepStrictEqual(
+          before.container.imageManifestDescriptor,
+          after.container.imageManifestDescriptor,
+        ) &&
+        isDeepStrictEqual(
+          networkWithoutMembers(before.network),
+          networkWithoutMembers(after.network),
+        ) &&
         isDeepStrictEqual(registeredSnapshot(run, record, true), after),
       "可信采集启动前后资源证据漂移",
     );
@@ -946,11 +1288,15 @@ export async function startGatewayTrustDbContainer(runner, record, lease) {
     return running;
   } catch {
     if (attachment) {
-      try { await attachment.closeLocalAttachment(); } catch {
+      try {
+        await attachment.closeLocalAttachment();
+      } catch {
         throw new GatewayTrustHostError("可信采集启动失败且本地附着回收未确认；禁止重试或自动删除");
       }
     }
-    throw new GatewayTrustHostError("可信采集受控启动或运行态核验失败；附着及远端状态需独立确认；禁止重试或自动删除");
+    throw new GatewayTrustHostError(
+      "可信采集受控启动或运行态核验失败；附着及远端状态需独立确认；禁止重试或自动删除",
+    );
   }
 }
 
@@ -961,7 +1307,8 @@ export async function startGatewayTrustDbContainer(runner, record, lease) {
  */
 export function verifyRunningGatewayTrustDbContainer(runner, record) {
   const registered = runningRecords.get(record);
-  if (!registered || registered.runner !== runner) throw new GatewayTrustHostError("可信采集缺少本次运行态容器记录");
+  if (!registered || registered.runner !== runner)
+    throw new GatewayTrustHostError("可信采集缺少本次运行态容器记录");
   try {
     registered.attachment.assertCurrent();
     registered.lease.assertCurrent();
@@ -992,12 +1339,19 @@ export function verifyRunningGatewayTrustDbContainer(runner, record) {
 /** 仅供未来经批准的创建流程内部传递实际资源记录；不是用户输入或授权入口。 */
 export function verifyPreparedGatewayTrustDbHost(run, record) {
   requireMatch(
-    isId(record?.containerId) && isId(record?.networkId) &&
-      typeof record.volumeCreatedAt === "string" && Number.isFinite(Date.parse(record.volumeCreatedAt)) &&
+    isId(record?.containerId) &&
+      isId(record?.networkId) &&
+      typeof record.volumeCreatedAt === "string" &&
+      Number.isFinite(Date.parse(record.volumeCreatedAt)) &&
       [configDigest, manifestDigest].includes(record.imageId),
     "可信采集缺少实际创建资源身份",
   );
-  const expected = { containerId: record.containerId, networkId: record.networkId, volumeCreatedAt: record.volumeCreatedAt, imageId: record.imageId };
+  const expected = {
+    containerId: record.containerId,
+    networkId: record.networkId,
+    volumeCreatedAt: record.volumeCreatedAt,
+    imageId: record.imageId,
+  };
   requireArchitecture(run);
   function snapshot() {
     requireResources(run, expected);
@@ -1006,43 +1360,74 @@ export function verifyPreparedGatewayTrustDbHost(run, record) {
     const network = inspect(run, "network", expected.networkId, networkFormat, "目标网络");
     const volume = inspect(run, "volume", target.volume, volumeFormat, "目标数据卷");
     requireMatch(
-      image.imageId === expected.imageId && container?.id === expected.containerId &&
-        container.name === "/" + target.container && matchesContainerImage(container, image) &&
-        container.project === target.project && container.service === "postgres" &&
-        container.running === true && container.status === "running" &&
-        container.paused === false && container.restarting === false,
+      image.imageId === expected.imageId &&
+        container?.id === expected.containerId &&
+        container.name === "/" + target.container &&
+        matchesContainerImage(container, image) &&
+        container.project === target.project &&
+        container.service === "postgres" &&
+        container.running === true &&
+        container.status === "running" &&
+        container.paused === false &&
+        container.restarting === false,
       "可信采集目标容器身份或状态不一致",
     );
     requireMatch(
-      network?.id === expected.networkId && network.name === target.network &&
-        network.project === target.project && network.driver === "bridge" && network.scope === "local" &&
-        network.internal === true && network.ipv4 === true && network.ipv6 === false &&
-        network.ingress === false && network.attachable === false && safeNetworkOptions(network.options) &&
+      network?.id === expected.networkId &&
+        network.name === target.network &&
+        network.project === target.project &&
+        network.driver === "bridge" &&
+        network.scope === "local" &&
+        network.internal === true &&
+        network.ipv4 === true &&
+        network.ipv6 === false &&
+        network.ingress === false &&
+        network.attachable === false &&
+        safeNetworkOptions(network.options) &&
         isDeepStrictEqual(Object.keys(network.members ?? {}), [expected.containerId]) &&
         network.members[expected.containerId]?.Name === target.container &&
         [target.network, expected.networkId].includes(container.networkMode) &&
         isDeepStrictEqual(Object.keys(container.networks ?? {}), [target.network]) &&
         container.networks[target.network]?.NetworkID === expected.networkId &&
-        emptyMap(container.bindings) && noPublishedPorts(container.ports) && container.publishAll === false &&
-        container.privileged === false && container.pidMode === "" && ["", "private"].includes(container.ipcMode) &&
-        emptyArray(container.capAdd) && emptyArray(container.devices),
+        emptyMap(container.bindings) &&
+        noPublishedPorts(container.ports) &&
+        container.publishAll === false &&
+        container.privileged === false &&
+        container.pidMode === "" &&
+        ["", "private"].includes(container.ipcMode) &&
+        emptyArray(container.capAdd) &&
+        emptyArray(container.devices),
       "可信采集目标网络、端口或运行隔离不一致",
     );
-    const mount = Array.isArray(container.mounts) && container.mounts.length === 1 ? container.mounts[0] : null;
+    const mount =
+      Array.isArray(container.mounts) && container.mounts.length === 1 ? container.mounts[0] : null;
     requireMatch(
-      volume?.name === target.volume && volume.createdAt === expected.volumeCreatedAt &&
-        volume.project === target.project && volume.driver === "local" && volume.scope === "local" &&
-        emptyMap(volume.options) && typeof volume.mountpoint === "string" && volume.mountpoint.startsWith("/") &&
-        mount?.Type === "volume" && mount.Name === target.volume && mount.Destination === target.dataTarget &&
-        mount.Driver === "local" && mount.RW === true && mount.Source === volume.mountpoint &&
-        isDeepStrictEqual(list(run, "container", "volume=" + target.volume), [expected.containerId]),
+      volume?.name === target.volume &&
+        volume.createdAt === expected.volumeCreatedAt &&
+        volume.project === target.project &&
+        volume.driver === "local" &&
+        volume.scope === "local" &&
+        emptyMap(volume.options) &&
+        typeof volume.mountpoint === "string" &&
+        volume.mountpoint.startsWith("/") &&
+        mount?.Type === "volume" &&
+        mount.Name === target.volume &&
+        mount.Destination === target.dataTarget &&
+        mount.Driver === "local" &&
+        mount.RW === true &&
+        mount.Source === volume.mountpoint &&
+        isDeepStrictEqual(list(run, "container", "volume=" + target.volume), [
+          expected.containerId,
+        ]),
       "可信采集目标数据卷身份或独占挂载不一致",
     );
     return { image, container, network, volume };
   }
   const before = snapshot();
   requireMatch(isDeepStrictEqual(snapshot(), before), "可信采集宿主目录在两次核验之间变化");
-  const hostFingerprint = createHash("sha256").update(JSON.stringify(canonical(before))).digest("hex");
+  const hostFingerprint = createHash("sha256")
+    .update(JSON.stringify(canonical(before)))
+    .digest("hex");
   return report("GATEWAY_TRUST_PREPARED_HOST_VERIFIED", {
     ...before.image,
     hostFingerprint,
@@ -1100,16 +1485,17 @@ function observeGatewayTrustDbStoppedLab(run, matched) {
     dataMountMatches: null,
   };
   /** @param {string} outcome 固定观察结果。 @param {string} rejectedCheck 固定差异类别。 */
-  const finish = (outcome, rejectedCheck) => report("GATEWAY_TRUST_STOPPED_LAB_DIAGNOSTIC", {
-    diagnosticOnly: true,
-    outcome,
-    rejectedCheck,
-    ...observations,
-    preparedHostVerified: false,
-    startupAdmitted: false,
-    recordRecreated: false,
-    reusableSession: false,
-  });
+  const finish = (outcome, rejectedCheck) =>
+    report("GATEWAY_TRUST_STOPPED_LAB_DIAGNOSTIC", {
+      diagnosticOnly: true,
+      outcome,
+      rejectedCheck,
+      ...observations,
+      preparedHostVerified: false,
+      startupAdmitted: false,
+      recordRecreated: false,
+      reusableSession: false,
+    });
   try {
     requireArchitecture(run);
     stage = "RESOURCE_ROSTER";
@@ -1124,12 +1510,16 @@ function observeGatewayTrustDbStoppedLab(run, matched) {
     if (containers.length === 0 && projectContainers.length === 0) {
       return finish("CONTAINER_ABSENT", "CREATE_RESULT_UNKNOWN");
     }
-    if (containers.length !== 1 || !isId(containers[0]) ||
+    if (
+      containers.length !== 1 ||
+      !isId(containers[0]) ||
       !isDeepStrictEqual(projectContainers, containers) ||
-      networks.length !== 1 || !isId(networks[0]) ||
+      networks.length !== 1 ||
+      !isId(networks[0]) ||
       !isDeepStrictEqual(list(run, "network", projectLabel), networks) ||
       !isDeepStrictEqual(volumes, [target.volume]) ||
-      !isDeepStrictEqual(list(run, "volume", projectLabel), volumes)) {
+      !isDeepStrictEqual(list(run, "volume", projectLabel), volumes)
+    ) {
       return finish("MISMATCH", stage);
     }
     stage = "LOCAL_IMAGE";
@@ -1140,52 +1530,90 @@ function observeGatewayTrustDbStoppedLab(run, matched) {
     stage = "VOLUME";
     const volume = inspect(run, "volume", target.volume, reservedVolumeFormat, "诊断数据卷");
     stage = "CONTAINER";
-    const container = inspect(run, "container", containers[0], stoppedContainerFormat, "诊断停止态容器");
-    if (!container || container.id !== containers[0] || container.name !== "/" + target.container ||
-      container.project !== target.project || container.service !== "postgres") {
+    const container = inspect(
+      run,
+      "container",
+      containers[0],
+      stoppedContainerFormat,
+      "诊断停止态容器",
+    );
+    if (
+      !container ||
+      container.id !== containers[0] ||
+      container.name !== "/" + target.container ||
+      container.project !== target.project ||
+      container.service !== "postgres"
+    ) {
       return finish("MISMATCH", "CONTAINER_IDENTITY_OR_STATE");
     }
-    observations.creationLabelsMatch = typeof network?.creation === "string" &&
-      /^[a-f0-9]{32}$/u.test(network.creation) && network.creation === volume?.creation &&
+    observations.creationLabelsMatch =
+      typeof network?.creation === "string" &&
+      /^[a-f0-9]{32}$/u.test(network.creation) &&
+      network.creation === volume?.creation &&
       network.creation === container.creation;
-    observations.neverStarted = container.status === "created" && container.running === false &&
+    observations.neverStarted =
+      container.status === "created" &&
+      container.running === false &&
       container.startedAt === "0001-01-01T00:00:00Z";
     observations.containerImageKind = diagnosticImageKind(container.image);
     observations.containerImageMatches = container.image === image.imageId;
     observations.containerImageIdentityVerified = matchesContainerImage(container, image);
-    observations.containerManifestKind = container.imageManifestDescriptor?.digest === undefined
-      ? "UNAVAILABLE" : diagnosticImageKind(container.imageManifestDescriptor.digest);
-    observations.bootstrapMatches = isDeepStrictEqual(container.entrypoint, [gatewayTrustBootstrap.entrypoint]) &&
+    observations.containerManifestKind =
+      container.imageManifestDescriptor?.digest === undefined
+        ? "UNAVAILABLE"
+        : diagnosticImageKind(container.imageManifestDescriptor.digest);
+    observations.bootstrapMatches =
+      isDeepStrictEqual(container.entrypoint, [gatewayTrustBootstrap.entrypoint]) &&
       isDeepStrictEqual(container.command, [...gatewayTrustBootstrapCommand]);
-    observations.securityOptionsMatch = isDeepStrictEqual(container.securityOptions, ["no-new-privileges=true"]);
+    observations.securityOptionsMatch = isDeepStrictEqual(container.securityOptions, [
+      "no-new-privileges=true",
+    ]);
     observations.tmpfsMatches = isDeepStrictEqual(container.tmpfs, {
       [gatewayTrustBootstrap.secretDirectory]: gatewayTrustBootstrap.tmpfsOptions,
     });
-    observations.dataMountMatches = Array.isArray(container.mounts) &&
+    observations.dataMountMatches =
+      Array.isArray(container.mounts) &&
       container.mounts.filter((item) => item?.Type === "volume").length === 1 &&
-      container.mounts.some((item) => item?.Type === "volume" && item.Name === target.volume &&
-        item.Destination === target.dataTarget && item.Source === volume?.mountpoint &&
-        item.Driver === "local" && item.RW === true);
+      container.mounts.some(
+        (item) =>
+          item?.Type === "volume" &&
+          item.Name === target.volume &&
+          item.Destination === target.dataTarget &&
+          item.Source === volume?.mountpoint &&
+          item.Driver === "local" &&
+          item.RW === true,
+      );
     stage = "VOLUME_REFERENCES";
-    observations.volumeReferencesMatch = isDeepStrictEqual(list(run, "container", "volume=" + target.volume), containers);
+    observations.volumeReferencesMatch = isDeepStrictEqual(
+      list(run, "container", "volume=" + target.volume),
+      containers,
+    );
     if (!observations.creationLabelsMatch || !observations.volumeReferencesMatch) {
       return finish("MISMATCH", "CREATION_OR_VOLUME_REFERENCES");
     }
     if (!observations.neverStarted) return finish("MISMATCH", "CONTAINER_IDENTITY_OR_STATE");
     stage = "STOPPED_SNAPSHOT";
     const comparison = {
-      containerId: containers[0], networkId: networks[0], creationId: network.creation,
-      imageId: image.imageId, volumeCreatedAt: volume.createdAt,
+      containerId: containers[0],
+      networkId: networks[0],
+      creationId: network.creation,
+      imageId: image.imageId,
+      volumeCreatedAt: volume.createdAt,
     };
     try {
       const before = registeredSnapshot(run, comparison);
-      if (!isDeepStrictEqual(before, { image, network, volume, container }) ||
-        !isDeepStrictEqual(registeredSnapshot(run, comparison), before)) {
+      if (
+        !isDeepStrictEqual(before, { image, network, volume, container }) ||
+        !isDeepStrictEqual(registeredSnapshot(run, comparison), before)
+      ) {
         return finish("MISMATCH", "SNAPSHOT_DRIFT");
       }
       if (matched) matched.snapshot = before;
     } catch (error) {
-      const category = error instanceof GatewayTrustHostError ? stoppedDiagnosticChecks.get(error.message) : undefined;
+      const category =
+        error instanceof GatewayTrustHostError
+          ? stoppedDiagnosticChecks.get(error.message)
+          : undefined;
       return finish(category ? "MISMATCH" : "READ_FAILED", category ?? stage);
     }
     return finish("METADATA_MATCH_ONLY", "NONE");
@@ -1217,11 +1645,16 @@ export function removeGatewayTrustDbStoppedLab(run, args) {
     const matched = {};
     const observed = observeGatewayTrustDbStoppedLab(run, matched);
     const before = matched.snapshot;
-    requireMatch(observed.outcome === "METADATA_MATCH_ONLY" && before, "可信采集遗留现场不满足独立处置条件");
+    requireMatch(
+      observed.outcome === "METADATA_MATCH_ONLY" && before,
+      "可信采集遗留现场不满足独立处置条件",
+    );
     if (!before) throw new GatewayTrustHostError("可信采集遗留现场缺少实际快照");
     const comparison = {
-      containerId: before.container.id, networkId: before.network.id,
-      creationId: before.network.creation, imageId: before.image.imageId,
+      containerId: before.container.id,
+      networkId: before.network.id,
+      creationId: before.network.creation,
+      imageId: before.image.imageId,
       volumeCreatedAt: before.volume.createdAt,
     };
     requireMatch(
@@ -1230,15 +1663,16 @@ export function removeGatewayTrustDbStoppedLab(run, args) {
     );
     // 只允许原容器删除导致网络成员变化，其余网络、镜像和卷身份必须保持。
     /** @param {Record<string, unknown>} network 已核验的网络元数据。 */
-    const withoutMembers = (network) => Object.fromEntries(Object.entries(network).filter(([key]) => key !== "members"));
+    const withoutMembers = (network) =>
+      Object.fromEntries(Object.entries(network).filter(([key]) => key !== "members"));
     stage = "专用停止态容器删除";
     checked(run, ["container", "rm", comparison.containerId], stage);
     stage = "容器删除后及数据卷删除前复核";
     const afterContainer = reserveSnapshot(run, comparison, true);
     requireMatch(
       isDeepStrictEqual(afterContainer.image, before.image) &&
-      isDeepStrictEqual(afterContainer.volume, before.volume) &&
-      isDeepStrictEqual(withoutMembers(afterContainer.network), withoutMembers(before.network)),
+        isDeepStrictEqual(afterContainer.volume, before.volume) &&
+        isDeepStrictEqual(withoutMembers(afterContainer.network), withoutMembers(before.network)),
       "可信采集容器删除后剩余资源漂移",
     );
     stage = "专用数据卷删除";
@@ -1247,7 +1681,7 @@ export function removeGatewayTrustDbStoppedLab(run, args) {
     const afterVolume = reserveSnapshot(run, comparison, false);
     requireMatch(
       isDeepStrictEqual(afterVolume.image, before.image) &&
-      isDeepStrictEqual(withoutMembers(afterVolume.network), withoutMembers(before.network)),
+        isDeepStrictEqual(withoutMembers(afterVolume.network), withoutMembers(before.network)),
       "可信采集数据卷删除后剩余资源漂移",
     );
     stage = "专用网络删除";
@@ -1272,25 +1706,38 @@ export function removeGatewayTrustDbStoppedLab(run, args) {
       resourcesRemoved: true,
     });
   } catch {
-    throw new GatewayTrustHostError("可信采集遗留实验处置失败：" + stage + "；保留剩余现场，禁止重试或自动删除");
+    throw new GatewayTrustHostError(
+      "可信采集遗留实验处置失败：" + stage + "；保留剩余现场，禁止重试或自动删除",
+    );
   }
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
     const diagnose = process.argv.length === 3 && process.argv[2] === "--diagnose-stopped-lab";
-    const cleanup = process.argv.length === 4 && process.argv[2] === "--cleanup-stopped-lab" &&
+    const cleanup =
+      process.argv.length === 4 &&
+      process.argv[2] === "--cleanup-stopped-lab" &&
       process.argv[3] === "--confirm-delete-disposable-stopped-lab";
-    requireMatch(process.argv.length === 2 || diagnose || cleanup, "可信采集宿主只读入口不接受额外参数");
+    requireMatch(
+      process.argv.length === 2 || diagnose || cleanup,
+      "可信采集宿主只读入口不接受额外参数",
+    );
     requireMatch(process.platform === "win32", "可信采集宿主仅允许 Windows 本机 Docker Desktop");
     const { createLocalDockerRunner } = await import("./docker-opcua-lab.mjs");
     const { run } = createLocalDockerRunner();
-    const result = cleanup ? removeGatewayTrustDbStoppedLab(run, process.argv.slice(3)) :
-      diagnose ? diagnoseGatewayTrustDbStoppedLab(run) : preflightGatewayTrustDbHost(run);
+    const result = cleanup
+      ? removeGatewayTrustDbStoppedLab(run, process.argv.slice(3))
+      : diagnose
+        ? diagnoseGatewayTrustDbStoppedLab(run)
+        : preflightGatewayTrustDbHost(run);
     process.stdout.write(JSON.stringify(result) + "\n");
     if (diagnose && "outcome" in result && result.outcome === "READ_FAILED") process.exitCode = 1;
   } catch (error) {
-    const message = error instanceof GatewayTrustHostError ? error.message : "可信采集宿主预检未完成，内部诊断已脱敏";
+    const message =
+      error instanceof GatewayTrustHostError
+        ? error.message
+        : "可信采集宿主预检未完成，内部诊断已脱敏";
     process.stderr.write(message + "\n");
     process.exitCode = 1;
   }

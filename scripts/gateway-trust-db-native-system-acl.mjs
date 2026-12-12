@@ -138,11 +138,17 @@ foreign_tables|v|0
 _pg_user_mappings|v|
 user_mapping_options|v|0
 user_mappings|v|0`;
-const procedureOids = procedureRoster.split("\n").map((row) => row.split("|")[0]).concat("3441").join(", ");
+const procedureOids = procedureRoster
+  .split("\n")
+  .map((row) => row.split("|")[0])
+  .concat("3441")
+  .join(", ");
 
 // 未选中对象继续执行原双向比较；安装后控制函数保留原专用核验。
 /** @param {boolean} baseline 安装后阶段。 */
-const systemAclSql = (baseline) => `SELECT evidence."systemAclMatched", evidence."independentAcl" FROM (
+const systemAclSql = (
+  baseline,
+) => `SELECT evidence."systemAclMatched", evidence."independentAcl" FROM (
   WITH system_objects AS (
     SELECT 'pg_catalog.pg_namespace'::regclass AS classid, n.oid AS objid, 0 AS subid,
       'n'::"char" AS kind, n.nspowner AS owner, n.nspacl AS acl
@@ -236,21 +242,65 @@ export function listGatewayTrustExpectedSystemAcl(baseline) {
     const [oid, name, args, extra] = line.split("|");
     const grants = [grant("10", "EXECUTE")];
     if (extra) grants.push(grant(extra, "EXECUTE"));
-    return { schema: "pg_catalog", name, kind: "f", oid, args, owner: "10",
-      rawAclNull: false, grants, initial: [[0, "i", structuredClone(grants)]] };
+    return {
+      schema: "pg_catalog",
+      name,
+      kind: "f",
+      oid,
+      args,
+      owner: "10",
+      rawAclNull: false,
+      grants,
+      initial: [[0, "i", structuredClone(grants)]],
+    };
   });
-  if (!baseline) result.push({ schema: "pg_catalog", name: "pg_control_system", kind: "f", oid: "3441",
-    args: "", owner: "10", rawAclNull: true, grants: [grant("10", "EXECUTE"), grant("0", "EXECUTE")], initial: [] });
-  result.push({ schema: "information_schema", name: "information_schema", kind: "schema", oid: null,
-    args: null, owner: "10", rawAclNull: false,
-    grants: [grant("10", "CREATE"), grant("10", "USAGE"), grant("0", "USAGE")], initial: [] });
+  if (!baseline)
+    result.push({
+      schema: "pg_catalog",
+      name: "pg_control_system",
+      kind: "f",
+      oid: "3441",
+      args: "",
+      owner: "10",
+      rawAclNull: true,
+      grants: [grant("10", "EXECUTE"), grant("0", "EXECUTE")],
+      initial: [],
+    });
+  result.push({
+    schema: "information_schema",
+    name: "information_schema",
+    kind: "schema",
+    oid: null,
+    args: null,
+    owner: "10",
+    rawAclNull: false,
+    grants: [grant("10", "CREATE"), grant("10", "USAGE"), grant("0", "USAGE")],
+    initial: [],
+  });
   for (const line of relationRoster.split("\n")) {
     const [name, kind, publicSelect] = line.split("|");
-    const grants = ["INSERT", "SELECT", "UPDATE", "DELETE", "TRUNCATE", "REFERENCES", "TRIGGER", "MAINTAIN"]
-      .map((privilege) => grant("10", privilege));
+    const grants = [
+      "INSERT",
+      "SELECT",
+      "UPDATE",
+      "DELETE",
+      "TRUNCATE",
+      "REFERENCES",
+      "TRIGGER",
+      "MAINTAIN",
+    ].map((privilege) => grant("10", privilege));
     if (publicSelect === "0") grants.push(grant("0", "SELECT"));
-    result.push({ schema: "information_schema", name, kind, oid: null, args: null, owner: "10",
-      rawAclNull: publicSelect !== "0", grants, initial: [] });
+    result.push({
+      schema: "information_schema",
+      name,
+      kind,
+      oid: null,
+      args: null,
+      owner: "10",
+      rawAclNull: publicSelect !== "0",
+      grants,
+      initial: [],
+    });
   }
   return result;
 }
@@ -262,8 +312,11 @@ function record(value) {
 
 /** @param {unknown} actual 受检集合。 @param {unknown[]} expected 固定集合。 */
 function sameSet(actual, expected) {
-  return Array.isArray(actual) && actual.length === expected.length &&
-    expected.every((entry) => actual.filter((item) => isDeepStrictEqual(item, entry)).length === 1);
+  return (
+    Array.isArray(actual) &&
+    actual.length === expected.length &&
+    expected.every((entry) => actual.filter((item) => isDeepStrictEqual(item, entry)).length === 1)
+  );
 }
 
 /** @param {unknown} actual 受检对象。 @param {ExpectedAcl} expected 独立预期。 */
@@ -271,12 +324,22 @@ function sameObject(actual, expected) {
   if (!record(actual)) return false;
   const { grants, initial, ...identity } = actual;
   const { grants: expectedGrants, initial: expectedInitial, ...expectedIdentity } = expected;
-  if (!isDeepStrictEqual(identity, expectedIdentity) || !sameSet(grants, expectedGrants) ||
-    !Array.isArray(initial) || initial.length !== expectedInitial.length) return false;
+  if (
+    !isDeepStrictEqual(identity, expectedIdentity) ||
+    !sameSet(grants, expectedGrants) ||
+    !Array.isArray(initial) ||
+    initial.length !== expectedInitial.length
+  )
+    return false;
   if (expectedInitial.length === 0) return true;
   const entry = initial[0];
-  return Array.isArray(entry) && entry.length === 3 && entry[0] === 0 && entry[1] === "i" &&
-    sameSet(entry[2], expectedInitial[0][2]);
+  return (
+    Array.isArray(entry) &&
+    entry.length === 3 &&
+    entry[0] === 0 &&
+    entry[1] === "i" &&
+    sameSet(entry[2], expectedInitial[0][2])
+  );
 }
 
 /**
@@ -287,8 +350,12 @@ function sameObject(actual, expected) {
 export function matchGatewayTrustSystemAcl(rows, baseline) {
   if (!Array.isArray(rows) || rows.length !== 1 || !record(rows[0])) return false;
   const row = rows[0];
-  if (typeof row.independentAcl !== "string" || row.independentAcl.length > 256 * 1024 ||
-    !isDeepStrictEqual(row, { systemAclMatched: true, independentAcl: row.independentAcl })) return false;
+  if (
+    typeof row.independentAcl !== "string" ||
+    row.independentAcl.length > 256 * 1024 ||
+    !isDeepStrictEqual(row, { systemAclMatched: true, independentAcl: row.independentAcl })
+  )
+    return false;
   /** @type {unknown} 未信任目录。 */
   let actual;
   try {
@@ -297,6 +364,9 @@ export function matchGatewayTrustSystemAcl(rows, baseline) {
     return false;
   }
   const expected = listGatewayTrustExpectedSystemAcl(baseline);
-  return Array.isArray(actual) && actual.length === expected.length &&
-    expected.every((entry) => actual.filter((item) => sameObject(item, entry)).length === 1);
+  return (
+    Array.isArray(actual) &&
+    actual.length === expected.length &&
+    expected.every((entry) => actual.filter((item) => sameObject(item, entry)).length === 1)
+  );
 }

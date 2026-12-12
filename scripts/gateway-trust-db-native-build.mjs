@@ -1,6 +1,15 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import {
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
@@ -36,11 +45,13 @@ export const nativeToolSourceFiles = Object.freeze(
 export const nativeToolBootstrapArchives = Object.freeze([
   Object.freeze({
     path: "pnpm-12.23.0.tgz",
-    integrity: "sha512-AtqU/68TP0YHQyKv5VL5DUC19xriWa77zNrMUIWx1hfpjWXgEx9XSLm2dEWXjuUFXX1ZpHPx7vDVBIVP781ZdQ==",
+    integrity:
+      "sha512-AtqU/68TP0YHQyKv5VL5DUC19xriWa77zNrMUIWx1hfpjWXgEx9XSLm2dEWXjuUFXX1ZpHPx7vDVBIVP781ZdQ==",
   }),
   Object.freeze({
     path: "exe.linux-x64-12.23.0.tgz",
-    integrity: "sha512-vu/N1nUJxLA0IIumbxL/rR6leGA+++SQY0XL+5KPJ1O2kyvzJoLQYL1ibLGO7TRqsZ90wclboEdhIIWvr3Qsig==",
+    integrity:
+      "sha512-vu/N1nUJxLA0IIumbxL/rR6leGA+++SQY0XL+5KPJ1O2kyvzJoLQYL1ibLGO7TRqsZ90wclboEdhIIWvr3Qsig==",
   }),
 ]);
 // 独立固定入口不属于历史依赖输入名册；构建检查器与 OCI 审核共同绑定原始字节。
@@ -94,7 +105,12 @@ export function reviewNativeToolArchive(bytes, expected) {
   }
   const integrity = `sha512-${createHash("sha512").update(bytes).digest("base64")}`;
   if (integrity !== expected.integrity) throw new Error("原生工具包管理器归档完整性不匹配");
-  return Object.freeze({ path: expected.path, size: bytes.length, integrity, sha256: digest(bytes) });
+  return Object.freeze({
+    path: expected.path,
+    size: bytes.length,
+    integrity,
+    sha256: digest(bytes),
+  });
 }
 
 /**
@@ -134,18 +150,26 @@ function requireExactTree(root, expectedFiles) {
  * @param {string} bootstrap 包管理器归档目录。
  */
 export function reviewGatewayTrustNativeToolBuildContext(workspace, bootstrap) {
-  requireExactTree(workspace, nativeToolSourceFiles.map(({ path }) => path));
-  requireExactTree(bootstrap, nativeToolBootstrapArchives.map(({ path }) => path));
+  requireExactTree(
+    workspace,
+    nativeToolSourceFiles.map(({ path }) => path),
+  );
+  requireExactTree(
+    bootstrap,
+    nativeToolBootstrapArchives.map(({ path }) => path),
+  );
   const files = nativeToolSourceFiles.map((expected) => {
     const path = join(workspace, expected.path);
     const stat = lstatSync(path);
-    if (!stat.isFile() || stat.size !== expected.size) throw new Error("原生工具构建源文件字节长度不匹配");
+    if (!stat.isFile() || stat.size !== expected.size)
+      throw new Error("原生工具构建源文件字节长度不匹配");
     return reviewNativeToolSourceFile(readFileSync(path), expected);
   });
   const archives = nativeToolBootstrapArchives.map((expected) => {
     const path = join(bootstrap, expected.path);
     const stat = lstatSync(path);
-    if (!stat.isFile() || stat.size > maxArchiveBytes) throw new Error("原生工具包管理器归档字节无效");
+    if (!stat.isFile() || stat.size > maxArchiveBytes)
+      throw new Error("原生工具包管理器归档字节无效");
     return reviewNativeToolArchive(readFileSync(path), expected);
   });
   return Object.freeze({
@@ -207,7 +231,9 @@ export function prepareGatewayTrustNativeToolBuildContext(repoRoot, archives) {
   const entry = readPinnedBlob(repoRoot, nativeToolEntryFile);
   reviewNativeToolEntryFile(entry);
   // 仅复制当前候选构建定义、检查器及固定一次性入口；不签发镜像身份。
-  const recipe = readFileSync(new URL("../deploy/docker/Dockerfile.gateway-trust-native-tool", import.meta.url));
+  const recipe = readFileSync(
+    new URL("../deploy/docker/Dockerfile.gateway-trust-native-tool", import.meta.url),
+  );
   const checker = readFileSync(new URL(import.meta.url));
   const context = mkdtempSync(join(tmpdir(), "adui-gateway-trust-native-"));
   try {
@@ -224,8 +250,16 @@ export function prepareGatewayTrustNativeToolBuildContext(repoRoot, archives) {
     writeFileSync(join(context, "Dockerfile"), recipe, { flag: "wx", mode: 0o600 });
     writeFileSync(join(context, "build.mjs"), checker, { flag: "wx", mode: 0o600 });
     writeFileSync(join(context, "entry.mjs"), entry, { flag: "wx", mode: 0o600 });
-    const report = reviewGatewayTrustNativeToolBuildContext(join(context, "workspace"), join(context, "bootstrap"));
-    return Object.freeze({ context: resolve(context), report, recipeSha256: digest(recipe), checkerSha256: digest(checker) });
+    const report = reviewGatewayTrustNativeToolBuildContext(
+      join(context, "workspace"),
+      join(context, "bootstrap"),
+    );
+    return Object.freeze({
+      context: resolve(context),
+      report,
+      recipeSha256: digest(recipe),
+      checkerSha256: digest(checker),
+    });
   } catch {
     try {
       rmSync(context, { recursive: true, force: true });
@@ -241,12 +275,15 @@ export function prepareGatewayTrustNativeToolBuildContext(repoRoot, archives) {
  * @param {string} workspace 专用工作区目录。
  */
 export function reviewGatewayTrustNativeToolInstalledSources(workspace) {
-  return Object.freeze(nativeToolSourceFiles.map((expected) => {
-    const path = join(workspace, expected.path);
-    const stat = lstatSync(path);
-    if (!stat.isFile() || stat.size !== expected.size) throw new Error("原生工具安装后固定材料变化");
-    return reviewNativeToolSourceFile(readFileSync(path), expected);
-  }));
+  return Object.freeze(
+    nativeToolSourceFiles.map((expected) => {
+      const path = join(workspace, expected.path);
+      const stat = lstatSync(path);
+      if (!stat.isFile() || stat.size !== expected.size)
+        throw new Error("原生工具安装后固定材料变化");
+      return reviewNativeToolSourceFile(readFileSync(path), expected);
+    }),
+  );
 }
 
 /**
@@ -254,7 +291,11 @@ export function reviewGatewayTrustNativeToolInstalledSources(workspace) {
  * @param {string} workspace 最终候选镜像的工作区目录。
  */
 export function reviewGatewayTrustNativeToolPayload(workspace) {
-  if (process.platform !== "linux" || process.arch !== "x64" || process.versions.node !== "24.18.0") {
+  if (
+    process.platform !== "linux" ||
+    process.arch !== "x64" ||
+    process.versions.node !== "24.18.0"
+  ) {
     throw new Error("原生工具运行平台或 Node 版本不匹配");
   }
   if (process.getuid?.() !== 10000 || process.getgid?.() !== 10000) {
@@ -262,8 +303,13 @@ export function reviewGatewayTrustNativeToolPayload(workspace) {
   }
   const entry = join(workspace, "native-entry.mjs");
   const entryStat = lstatSync(entry);
-  if (!entryStat.isFile() || entryStat.uid !== 0 || entryStat.gid !== 0 ||
-    (entryStat.mode & 0o7777) !== 0o444 || entryStat.size !== nativeToolEntryFile.size) {
+  if (
+    !entryStat.isFile() ||
+    entryStat.uid !== 0 ||
+    entryStat.gid !== 0 ||
+    (entryStat.mode & 0o7777) !== 0o444 ||
+    entryStat.size !== nativeToolEntryFile.size
+  ) {
     throw new Error("原生工具固定入口文件属性不匹配");
   }
   const entryProof = reviewNativeToolEntryFile(readFileSync(entry));
@@ -280,14 +326,22 @@ export function reviewGatewayTrustNativeToolPayload(workspace) {
     }
     const bytes = readFileSync(join(root, "package.json"));
     const manifest = JSON.parse(bytes.toString("utf8"));
-    if (manifest.name !== name || manifest.version !== version) throw new Error("原生工具依赖版本不匹配");
+    if (manifest.name !== name || manifest.version !== version)
+      throw new Error("原生工具依赖版本不匹配");
     let cli = null;
     if (name === "prisma") {
       const bin = typeof manifest.bin === "string" ? manifest.bin : manifest.bin?.prisma;
-      if (typeof bin !== "string" || !bin || isAbsolute(bin)) throw new Error("原生工具官方入口无效");
+      if (typeof bin !== "string" || !bin || isAbsolute(bin))
+        throw new Error("原生工具官方入口无效");
       cli = realpathSync(resolve(root, bin));
       const entry = relative(root, cli);
-      if (!entry || entry === ".." || entry.startsWith(`..${sep}`) || isAbsolute(entry) || !lstatSync(cli).isFile()) {
+      if (
+        !entry ||
+        entry === ".." ||
+        entry.startsWith(`..${sep}`) ||
+        isAbsolute(entry) ||
+        !lstatSync(cli).isFile()
+      ) {
         throw new Error("原生工具官方入口越界");
       }
     }
@@ -303,12 +357,17 @@ export function reviewGatewayTrustNativeToolPayload(workspace) {
     maxBuffer: 1024 * 1024,
     stdio: ["ignore", "pipe", "pipe"],
   });
-  if (result.error || result.status !== 0 || result.signal !== null) throw new Error("原生工具版本探针未成功结束");
+  if (result.error || result.status !== 0 || result.signal !== null)
+    throw new Error("原生工具版本探针未成功结束");
   return Object.freeze({
     nodeVersion: process.versions.node,
     nodeSha256: digest(readFileSync(process.execPath)),
     nativeEntrySha256: entryProof.sha256,
-    packages: Object.freeze(packages.map(({ name, version, manifestSha256 }) => Object.freeze({ name, version, manifestSha256 }))),
+    packages: Object.freeze(
+      packages.map(({ name, version, manifestSha256 }) =>
+        Object.freeze({ name, version, manifestSha256 }),
+      ),
+    ),
     cliSha256: digest(readFileSync(cli)),
     versionStdoutSha256: digest(result.stdout),
     versionStderrSha256: digest(result.stderr),

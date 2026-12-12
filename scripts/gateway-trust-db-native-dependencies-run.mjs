@@ -4,7 +4,10 @@ import { isDeepStrictEqual } from "node:util";
 import { bindNativeToolDependencyLock } from "./gateway-trust-db-native-dependencies.mjs";
 import { readPinnedNativeToolLock } from "./gateway-trust-db-native-lock.mjs";
 import { runGatewayTrustNativeToolPayload } from "./gateway-trust-db-native-payload-run.mjs";
-import { readNativeToolBaseMaterials, reviewNativeToolBaseMaterials } from "./gateway-trust-db-native-base.mjs";
+import {
+  readNativeToolBaseMaterials,
+  reviewNativeToolBaseMaterials,
+} from "./gateway-trust-db-native-base.mjs";
 
 const confirmation = "--confirm-review-gateway-trust-native-tool-dependencies";
 class NativeToolDependenciesError extends Error {}
@@ -28,16 +31,39 @@ export async function runGatewayTrustNativeToolDependencies(root, originalReport
     const input = ports.readInput(root);
     const graph = bindNativeToolDependencyLock(input, before);
     stage = "同次原始镜像依赖图、载荷及回执复验";
-    const report = await runGatewayTrustNativeToolPayload(root, originalReport, { ...ports, readInput: () => input }, graph);
-    if (report.actualToolGraphMatched !== true || Object.getOwnPropertyDescriptor(report, "archiveReclaimed")?.value !== true || report.runtimeBaseLayerPrefixVerified !== true) fail("缺少同次实际工具图或归档回收证据");
+    const report = await runGatewayTrustNativeToolPayload(
+      root,
+      originalReport,
+      { ...ports, readInput: () => input },
+      graph,
+    );
+    if (
+      report.actualToolGraphMatched !== true ||
+      Object.getOwnPropertyDescriptor(report, "archiveReclaimed")?.value !== true ||
+      report.runtimeBaseLayerPrefixVerified !== true
+    )
+      fail("缺少同次实际工具图或归档回收证据");
     stage = "独立固定锁后置复验";
     if (!isDeepStrictEqual(before, ports.readLock(root))) fail("独立固定锁证据变化");
-    return Object.freeze({ ...report, status: "GATEWAY_TRUST_NATIVE_TOOL_ACTUAL_GRAPH_REVIEWED",
-      expectedLockGraphSha256: before.graphSha256, expectedLockEvidenceRechecked: true,
-      actualDependencyGraphVerified: false, dependencyClosureVerified: false, packageFilesVerified: false,
-      imageContentVerified: false, imageSecurityVerified: false, toolImageApproved: false, startupAdmitted: false,
-      baselineCatalogVerified: false, baselineAclVerified: false, planAdmitted: false,
-      databaseAdmissionPassed: false, databaseWriteAdmitted: false, productionAdmitted: false });
+    return Object.freeze({
+      ...report,
+      status: "GATEWAY_TRUST_NATIVE_TOOL_ACTUAL_GRAPH_REVIEWED",
+      expectedLockGraphSha256: before.graphSha256,
+      expectedLockEvidenceRechecked: true,
+      actualDependencyGraphVerified: false,
+      dependencyClosureVerified: false,
+      packageFilesVerified: false,
+      imageContentVerified: false,
+      imageSecurityVerified: false,
+      toolImageApproved: false,
+      startupAdmitted: false,
+      baselineCatalogVerified: false,
+      baselineAclVerified: false,
+      planAdmitted: false,
+      databaseAdmissionPassed: false,
+      databaseWriteAdmitted: false,
+      productionAdmitted: false,
+    });
   } catch (error) {
     if (error instanceof NativeToolDependenciesError) throw error;
     fail(stage);
@@ -52,7 +78,11 @@ export function requireNativeToolDependenciesConfirmation(args) {
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
   try {
     requireNativeToolDependenciesConfirmation(process.argv.slice(2));
-    const { readOriginalReport, reviewRetainedNativeToolBuildEvidence, readNativeToolBuildInputEvidence } = await import("./gateway-trust-db-native-receipt.mjs");
+    const {
+      readOriginalReport,
+      reviewRetainedNativeToolBuildEvidence,
+      readNativeToolBuildInputEvidence,
+    } = await import("./gateway-trust-db-native-receipt.mjs");
     let original;
     try {
       original = readOriginalReport();
@@ -61,16 +91,28 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
     }
     const { fixedDirectory, readBounded } = await import("./gateway-trust-db-native-build-run.mjs");
     const { createLocalDockerRunner } = await import("./docker-opcua-lab.mjs");
-    const report = await runGatewayTrustNativeToolDependencies(resolve(import.meta.dirname, ".."), original, {
-      readLock: readPinnedNativeToolLock,
-      readInput: (root) => readNativeToolBuildInputEvidence(root).report,
-      readBases: (root) => readNativeToolBaseMaterials(root, fixedDirectory, readBounded),
-      reviewBases: reviewNativeToolBaseMaterials,
-      exportPorts: { reviewReceipt: reviewRetainedNativeToolBuildEvidence, createRunner: createLocalDockerRunner, readBounded },
-    });
+    const report = await runGatewayTrustNativeToolDependencies(
+      resolve(import.meta.dirname, ".."),
+      original,
+      {
+        readLock: readPinnedNativeToolLock,
+        readInput: (root) => readNativeToolBuildInputEvidence(root).report,
+        readBases: (root) => readNativeToolBaseMaterials(root, fixedDirectory, readBounded),
+        reviewBases: reviewNativeToolBaseMaterials,
+        exportPorts: {
+          reviewReceipt: reviewRetainedNativeToolBuildEvidence,
+          createRunner: createLocalDockerRunner,
+          readBounded,
+        },
+      },
+    );
     process.stdout.write(JSON.stringify(report) + "\n");
   } catch (error) {
-    process.stderr.write((error instanceof NativeToolDependenciesError ? error.message : "可信采集原生工具实际依赖图复验未完成，外部异常已脱敏") + "\n");
+    process.stderr.write(
+      (error instanceof NativeToolDependenciesError
+        ? error.message
+        : "可信采集原生工具实际依赖图复验未完成，外部异常已脱敏") + "\n",
+    );
     process.exitCode = 1;
   }
 }

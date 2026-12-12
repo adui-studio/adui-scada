@@ -7,7 +7,9 @@ class EmptyLabError extends Error {}
 
 /** @param {unknown} error 待脱敏的异常。 */
 export function gatewayTrustEmptyLabErrorMessage(error) {
-  return error instanceof EmptyLabError ? error.message : "可信采集空库实验未完成，内部诊断已脱敏；禁止重试或自动删除";
+  return error instanceof EmptyLabError
+    ? error.message
+    : "可信采集空库实验未完成，内部诊断已脱敏；禁止重试或自动删除";
 }
 
 /** @param {readonly string[]} args 命令参数。 @param {string} platform 宿主平台。 */
@@ -37,13 +39,28 @@ async function waitForReady(runner, running, verifyRunning) {
   if (!/^[0-9a-f]{64}$/u.test(running.containerId)) throw new EmptyLabError("可信采集容器身份无效");
   for (let attempt = 0; attempt < 6; attempt += 1) {
     verifyRunning(runner, running);
-    const result = runner.run([
-      "exec", "--user", "postgres", running.containerId,
-      "/usr/bin/env", "-i", "LC_ALL=C", "PGSSLMODE=disable", "PGGSSENCMODE=disable",
-      "/usr/lib/postgresql/19/bin/pg_isready", "--quiet", "--host=127.0.0.1",
-      "--port=5432", "--dbname=adui_scada_gateway_trust_lab",
-      "--username=adui_scada_gateway_lab_owner", "--timeout=2",
-    ], false, 5000);
+    const result = runner.run(
+      [
+        "exec",
+        "--user",
+        "postgres",
+        running.containerId,
+        "/usr/bin/env",
+        "-i",
+        "LC_ALL=C",
+        "PGSSLMODE=disable",
+        "PGGSSENCMODE=disable",
+        "/usr/lib/postgresql/19/bin/pg_isready",
+        "--quiet",
+        "--host=127.0.0.1",
+        "--port=5432",
+        "--dbname=adui_scada_gateway_trust_lab",
+        "--username=adui_scada_gateway_lab_owner",
+        "--timeout=2",
+      ],
+      false,
+      5000,
+    );
     if (result.error || result.stdout !== "" || result.stderr !== "") {
       throw new EmptyLabError("可信采集固定就绪探针失败");
     }
@@ -93,15 +110,22 @@ export async function runGatewayTrustEmptyLab(args, platform, operations) {
     await waitForReady(runner, running, (r, u) => operations.verifyRunning(r, u));
     stage = "安装身份及空库只读核验";
     const initial = await operations.verifyInitial(runner, running);
-    if (initial.status !== "GATEWAY_TRUST_INITIAL_DATABASE_CHECKED" ||
+    if (
+      initial.status !== "GATEWAY_TRUST_INITIAL_DATABASE_CHECKED" ||
       !/^[1-9][0-9]{0,19}$/u.test(initial.systemIdentifier) ||
-      !/^[0-9a-f]{64}$/u.test(initial.hostFingerprint) || initial.hostFingerprint !== running.runningFingerprint ||
+      !/^[0-9a-f]{64}$/u.test(initial.hostFingerprint) ||
+      initial.hostFingerprint !== running.runningFingerprint ||
       !/^[0-9a-f]{64}$/u.test(running.networkId) ||
-      initial.ownerScramVerified !== true || initial.initialClusterCatalogChecked !== true ||
-      initial.hbaFileChecked !== true || initial.initialSchemasChecked !== true ||
-      initial.initialPublicAclChecked !== true || initial.initialLocaleChecked !== true ||
-      initial.checkedEmptyCategories !== 23 || initial.transactionRolledBack !== true ||
-      initial.transportClosed !== true) {
+      initial.ownerScramVerified !== true ||
+      initial.initialClusterCatalogChecked !== true ||
+      initial.hbaFileChecked !== true ||
+      initial.initialSchemasChecked !== true ||
+      initial.initialPublicAclChecked !== true ||
+      initial.initialLocaleChecked !== true ||
+      initial.checkedEmptyCategories !== 23 ||
+      initial.transactionRolledBack !== true ||
+      initial.transportClosed !== true
+    ) {
       throw new EmptyLabError("可信采集空库核验证据不完整");
     }
     stage = "最终运行态复核";
@@ -121,13 +145,25 @@ export async function runGatewayTrustEmptyLab(args, platform, operations) {
 
   // 两项本地回收独立进行；不得以关闭附着推断远端容器已经停止。
   if (running) {
-    try { await running.closeLocalAttachment(); } catch { failures.push("本地附着回收未确认"); }
+    try {
+      await running.closeLocalAttachment();
+    } catch {
+      failures.push("本地附着回收未确认");
+    }
   }
   if (lease) {
-    try { lease.release(); } catch { failures.push("本地凭据回收未确认"); }
+    try {
+      lease.release();
+    } catch {
+      failures.push("本地凭据回收未确认");
+    }
   }
   if (failures.length || !evidence || !running) {
-    throw new EmptyLabError("可信采集空库实验失败：" + (failures.join("；") || "证据缺失") + "；保留远端现场，禁止重试或自动删除");
+    throw new EmptyLabError(
+      "可信采集空库实验失败：" +
+        (failures.join("；") || "证据缺失") +
+        "；保留远端现场，禁止重试或自动删除",
+    );
   }
 
   return Object.freeze({

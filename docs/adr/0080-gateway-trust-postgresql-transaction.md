@@ -395,7 +395,7 @@ ADR 保持 Proposed；保留 baselineCatalogVerified、baselineAclVerified、dat
 
 reviewGatewayTrustNativePreviewOutput 仅接收非空且至多 16 MiB 的 Buffer，严格 UTF-8、JSON、官方结果封装、零诊断、plan 模式、固定存储指纹、45 项新增对象 ID，拒绝额外 schema.public、非新增操作、已应用语句、临时值、数据损失、权限变化、marker 与实际执行结果。原始输出字节 SHA-256 绑定顺序和内容；仍须独立审核真实操作语义、顺序和前后检查，合成或自报机器输出不证明实际连接、进程退出或数据库准入。未提供任何数据库执行 CLI。
 
-实际验证：从本轮候选 Git Blob 在协作 V8 适配执行初始核验 8/8、原生预览范围审核 6/6（共 14/14，Node fs/Buffer/assert 等替身，SHA-256 JS 实现通过 abc 标准向量并核对实际仓库 PSL 固定摘要）；资源及登记组合 20/20（使用 Docker 目录、子进程、随机数、摘要等替身，资源适配摘要并非实际 SHA-256）。合计 34/34 V8 适配回归，无失败，非原生 Node 或真实数据库测试。集中预计 101 项（宿主 13、资源 20、凭据 8、NTFS 3、引导 5、启动 6、事务 25、psql 7、初始 8、原生审核 6）。test:gateway:trust:boundary 同步新增原生审核专项，共享配置精确命令及 package.json JSON 解析静态一致；完整 Node、正式 Vite+、类型、中文、配置与文档检查未运行。协作容器有 Node 22.16.0，但 GitHub DNS 解析失败无法克隆完整仓库，缺少固定 pnpm、Docker、psql、Prisma RC 和原件。错误复盘全文 2316 行已重新取得并对全文程序化扫描，阅读首段及相关原文，未逐段完整通读；仓库强制全文阅读要求仍未完整满足，不宣称已完成。 
+实际验证：从本轮候选 Git Blob 在协作 V8 适配执行初始核验 8/8、原生预览范围审核 6/6（共 14/14，Node fs/Buffer/assert 等替身，SHA-256 JS 实现通过 abc 标准向量并核对实际仓库 PSL 固定摘要）；资源及登记组合 20/20（使用 Docker 目录、子进程、随机数、摘要等替身，资源适配摘要并非实际 SHA-256）。合计 34/34 V8 适配回归，无失败，非原生 Node 或真实数据库测试。集中预计 101 项（宿主 13、资源 20、凭据 8、NTFS 3、引导 5、启动 6、事务 25、psql 7、初始 8、原生审核 6）。test:gateway:trust:boundary 同步新增原生审核专项，共享配置精确命令及 package.json JSON 解析静态一致；完整 Node、正式 Vite+、类型、中文、配置与文档检查未运行。协作容器有 Node 22.16.0，但 GitHub DNS 解析失败无法克隆完整仓库，缺少固定 pnpm、Docker、psql、Prisma RC 和原件。错误复盘全文 2316 行已重新取得并对全文程序化扫描，阅读首段及相关原文，未逐段完整通读；仓库强制全文阅读要求仍未完整满足，不宣称已完成。
 
 未实际创建、启动、停止、删除资源或连接数据库；未执行 Prisma 命令、DDL/DML、授权。独立工具镜像固定摘要、供应链证据、双容器阶段宿主核验、STDIN 安全凭据装配、真实原生会话身份与 SCRAM、实际只读预览、后端回收、原生初始化、完整 ACL 和严格验证待完成。六项 baselineCatalogVerified、baselineAclVerified、databaseAdmissionPassed、planAdmitted、databaseWriteAdmitted、productionAdmitted 均保持 false；不改依赖、正式业务库白名单、HBA、监听地址或已审核离线迁移包。不另开 PR、不合并。
 
@@ -549,7 +549,6 @@ reviewGatewayTrustNativePreviewOutput 仅接收非空且至多 16 MiB 的 Buffer
 
 真实入口成功须同时满足同次三工具图结构、原载荷、独立基础层前缀、原回执及归档回收，最后再次读取并深比较独立固定锁报告；签发 GATEWAY_TRUST_NATIVE_TOOL_ACTUAL_GRAPH_REVIEWED、actualToolGraphMatched、实际图 SHA-256、各类边及未遍历清单数量、expectedLockEvidenceRechecked。所有 actualDependencyGraphVerified、dependencyClosureVerified、packageFilesVerified、imageContentVerified、imageSecurityVerified、toolImageApproved、startupAdmitted 及六项数据库/生产准入继续 false；固定 workspace 悬空链接按原内层模型拒绝，不复制源码、不删除链接、不改锁或构建定义。下一批优先完成真实归档编排离线回归和完整安装名册边界，再推进独立包归档完整性及补丁后文件审核、SBOM/许可、供应链、双容器隔离与同连接 SCRAM；真实操作独立授权不变。PR #308 保持 Draft，不合并。
 
-
 ##### 11.8.30 补充：原生 Node 同次归档离线集成复验
 
 对 PR #308 源码提交 `1755d620a12cb2f5de61ced5623cc66adfc7d9f2` 补齐协作环境取证。上次 V8 适配探针 8/8 未落入分支文档，不作为原生 Node 测试证据。本次 GitHub 连接器恢复原始生产 MJS 15 份并逐一重算 Git Blob 后写入独立临时目录：dependencies-run、lock、lock-graph、dependencies、payload-run、payload、filesystem-run、filesystem、archive、tool、base、export、build、receipt、build-run；Linux Node 22.16.0 的 node --check 15/15。未恢复 docker-opcua-lab.mjs，不执行会进入真实 Docker 装配的有效输入 CLI。真实 dependencies-run CLI 以缺失确认、重复确认、替代确认和正确确认但空标准输入四种方式执行，4/4 均退出 1、标准输出为空、固定脱敏错误符合预期。
@@ -562,13 +561,13 @@ GitHub DNS 直连失败、完整工作区及 pnpm/Vite+ 未恢复；未重新逐
 
 固定构建源提交 `380b605e2f292128df17b0db56c5062bd3f4bf08` 的双文档锁、Workspace 配置及补丁原件分别为 335065、2719、3666 字节，Git Blob 分别为 c84d33e449f228fee0e2818966603a8713d78efb、1a57797921592a12c6e86d990cd88bffa5fd26dd、a6ab3f8af21e1dcdaec38da6bf509cc130d9119d；协作 V8 独立复算 Git SHA-1 三份一致。以固定源码提交 `e613018cc97fbab897ac3ca9904a6b012d9b5b8f` 的实际 lock-graph 模块（Blob 078afd78f0e42b77d913eae0b734f0aaca1e3355）的分区、包身份、导入器、包元数据、快照及平台函数开展只读范围分析。第一文档仅引导包管理器，17 包/17 快照，不加入运行工具锁名册；第二文档 17 导入器、917 包/917 快照，逐条元数据及快照解析均成功，无引用歧义。固定平台为 Linux x64 glibc。按全部直接依赖（含开发依赖）以及平台兼容的锁边推导，非实际安装：
 
-| 预期范围 | 兼容可达快照 | 必需关系可达 | 仅可选关系可达 | 兼容边 | 平台排除快照 |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| 原三工具 | 240 | 200 | 40 | 364 | 68 |
-| Server 导入器 | 519 | 486 | 33 | 889 | 111 |
-| Server、Core、TSConfig 导入器 | 533 | 488 | 45 | 926 | 111 |
-| 再包含根及 Tooling 导入器 | 533 | 488 | 45 | 926 | 111 |
-| 全部 17 导入器 | 786 | 771 | 15 | 1762 | 131 |
+| 预期范围                      | 兼容可达快照 | 必需关系可达 | 仅可选关系可达 | 兼容边 | 平台排除快照 |
+| ----------------------------- | -----------: | -----------: | -------------: | -----: | -----------: |
+| 原三工具                      |          240 |          200 |             40 |    364 |           68 |
+| Server 导入器                 |          519 |          486 |             33 |    889 |          111 |
+| Server、Core、TSConfig 导入器 |          533 |          488 |             45 |    926 |          111 |
+| 再包含根及 Tooling 导入器     |          533 |          488 |             45 |    926 |          111 |
+| 全部 17 导入器                |          786 |          771 |             15 |   1762 |          131 |
 
 联合五导入器含 36 条外部直接引用（29 个不同快照）、5 条 workspace 引用、109 条兼容 peer 边、71 条兼容 optional 边、118 条平台排除边；较三工具图增加 293 个兼容快照。五导入器是用于验证布局的候选覆盖范围，而非 pnpm 12.23.0 实际选中根项目、提升规则或最终镜像安装数量的承诺。全工作区锁内 `@tailwindcss/oxide-wasm32-wasi@4.3.5` 包元数据含六项 bundledDependencies，未落入五导入器候选范围；禁止把整个工作区锁当作无条件安装白名单或因兼容平台推断内置包已审核。实际固定图仍含 @mapbox/node-pre-gyp@2.0.3 补丁标识；锁内旧 @prisma/client@7.10.1 是 @nestjs/terminus 快照的可选 peer 取证线索，不据此恢复旧数据库兼容或迁移开发。
 
@@ -617,9 +616,9 @@ Linux Node 22.16.0 实际执行 `node --test scripts/gateway-trust-db-native-ins
 使用固定材料提交 380b605e2f292128df17b0db56c5062bd3f4bf08 的 pnpm-lock.yaml 原文（GitHub 返回 Blob c84d33e449f228fee0e2818966603a8713d78efb，335065 字符，与锁定文件字节数一致），在协作 V8 装配当前纯锁解析函数（源码 Blob d03fa30cbf19cf77cca9617dac0e533583bcf532，去除模块 export 声明），实际分组结果如下。此次并非固定本机 Git Blob CLI 或真实安装取证。
 
 | 候选范围 | 兼容快照 | 不同名称/版本 | 不同 SHA-512 | 带补丁快照 |
-| --- | ---: | ---: | ---: | ---: |
-| 三工具 | 240 | 240 | 240 | 1 |
-| 五导入器 | 533 | 533 | 533 | 1 |
+| -------- | -------: | ------------: | -----------: | ---------: |
+| 三工具   |      240 |           240 |          240 |          1 |
+| 五导入器 |      533 |           533 |          533 |          1 |
 
 两个范围内均未发现同一名称/版本的多个上下文或不同包身份共享 integrity；只限当前固定图，不将这一性质作为通用包管理器约束。五导入器仍为候选范围，不能把 533 个包视为实际安装数量或允许安装全集；未绑定实际槽位仍不得仅按名称/版本提升快照或依赖闭包证据。
 
@@ -642,18 +641,18 @@ Linux Node 22.16.0 实际执行 `node --test scripts/gateway-trust-db-native-ins
 本轮在 PR #308 父提交 40178fbd7cbd0d63f5ca688ddb3daa43ae1a0a0e 上，从 GitHub 固定源码恢复 11 份生产模块的本地隔离副本，去除 JSDoc/整行注释及行首尾空白，不改生产控制流、接口或仓库文件。逐份比较远端规范化原文与本地字节数及 FNV-1a 64 位传输校验，全部一致；该比较不是原始 Git Blob 的重新计算或签名验证。11 份本地模块 node --check 全部通过。
 
 | 生产模块（native- 前缀省略） | 规范化字节数 | 传输校验 FNV-1a 64 |
-| --- | ---: | --- |
-| tool | 13991 | 5b8df77ba6f2e324 |
-| filesystem | 14881 | 1960722c5eac3aec |
-| dependencies | 10879 | 66c589726e925a79 |
-| installation-roster | 10706 | 2e557298f511bf19 |
-| payload | 10201 | ade213ebd3ca2ef2 |
-| archive | 13141 | 92dec96e58664edc |
-| export | 8365 | fc92f5dfc6ae1697 |
-| base | 11029 | 4a2b3fb9f1f10387 |
-| payload-run | 4155 | cc782b73bf0f90a9 |
-| installation-roster-run | 4961 | 3d08a4b37a2d5e0a |
-| receipt | 7094 | a75d9c15e8487333 |
+| ---------------------------- | -----------: | ------------------ |
+| tool                         |        13991 | 5b8df77ba6f2e324   |
+| filesystem                   |        14881 | 1960722c5eac3aec   |
+| dependencies                 |        10879 | 66c589726e925a79   |
+| installation-roster          |        10706 | 2e557298f511bf19   |
+| payload                      |        10201 | ade213ebd3ca2ef2   |
+| archive                      |        13141 | 92dec96e58664edc   |
+| export                       |         8365 | fc92f5dfc6ae1697   |
+| base                         |        11029 | 4a2b3fb9f1f10387   |
+| payload-run                  |         4155 | cc782b73bf0f90a9   |
+| installation-roster-run      |         4961 | 3d08a4b37a2d5e0a   |
+| receipt                      |         7094 | a75d9c15e8487333   |
 
 从原 filesystem.cases.mjs（Blob d9d5a2ec88e9df770fd80deea3528d9a3dc32743）抽取新增七项测试及关联夹具组成独立本地 selected-oci.cases.mjs；逐项核对完整测试函数原文的长度和 FNV-1a 64 位传输校验，七项全部一致，未修改断言。仅省略无关夹具和原类型注释；本地 runnerFixture 缺省基础层改为 payloadBase，选定用例均明确传入同一个 payloadBase，不改变实际测试路径。固定 Server Manifest 金样仍由生产逻辑复验 1848 字节及固定 Git Blob。四份尚未恢复的 lock、build、build-run、Docker Runner 默认真实材料入口仅在独立本地夹具中使用调用即退出 97 的替身，不上传至仓库。原测试端口继续提供合成固定锁、基础镜像元数据、构建输入和回执；使用真实 Node 子进程输出合成 OCI 二进制而非 Docker。正确确认参数下空标准输入由恢复的原 receipt 模块实际 readSync 拒绝，真实运行未进入默认材料或 Docker 入口。
 
@@ -887,7 +886,6 @@ clientScramRequired、nativeConnectionVerified、planningConnectionVerified、da
 
 固定 npm 原件仍未取得，直连 GitHub 与 registry DNS 不通；未安装替代 SDK。不改依赖、锁、镜像入口、HBA、监听地址或 main，不执行真实 Socket、Docker、数据库、Prisma、DDL/DML 或授权。下一步仍需固定发布包 SRI、实际公开入口与受控 stream 接线、合成端密码证明/错误密码/错误签名及粘包实测和实际关闭证据，再进入同连接原生规划及目录/ACL；全部真实操作保持拒绝。PR #308 保持 Draft、Assignee adui-dev，不合并。
 
-
 ### 11.8.56 固定上游密码学源码与独立合成验证
 
 复核原 Draft PR HEAD f9ff90319c6079cfbfe1431586f8bd1b7b292c56 及锁 Blob c84d33e449f228fee0e2818966603a8713d78efb。固定上游 pg@8.23.1 的 Client Blob 2b13c1de74ce2742e521eb2ef71803b1da579439、Connection Blob 85f3113a19a2f2e017630e58211c07ff04ad01ef、ConnectionParameters Blob 37987fd688a49d10327aef1ab21fa7dea43b8389 和同标签 serializer.ts Blob bbd59623e24f76bc794a224792a280f94d999aed 静态复核：getStartupConf 先 user/database，再可选 application_name、replication、statement_timeout、lock_timeout、idle_in_transaction_session_timeout、options；序列化器按键顺序写入后追加 client_encoding=UTF8。此与 §11.8.55 固定合成字节的预期顺序相容，但须隔离环境及实际公开构造器验证；不可只靠空值覆盖环境回退，不在实际 SDK 注册监听前同步发出 connect 事件。该源码审查不证明发布包编译产物或 stream 已接线。
@@ -1002,19 +1000,19 @@ ADui-PR308-Node-v24.18.0-linux-x64-material.zip（SHA-256 71fe06b6919206da56a47e
 
 本轮限定 §11.8.65 后续原生合成协议扩展，不重新发射或生成历史离线迁移图，不进入实际数据库。对父提交 a89d4fd55166f3b81a7bad497f7f6feb883fe0ac 固定 contract.prisma、initial-comments.sql、gateway-trust.prisma、gateway-trust-comments.sql 和 gateway-trust-inventory.json 独立复算五份 SHA-256，均匹配 gateway-trust-plan-review.mjs 已审阅值；独立 PSL 名称提取与库存比对如下（列为物理列，索引不含主键）。
 
-| 增量表（scada_gateway_ 前缀） | 列 | 主键 | 索引 | 外键 | CHECK |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| fence | 5 | 1 | 0 | 0 | 3 |
-| registrations | 9 | 1 | 3 | 0 | 8 |
-| mappings | 7 | 1 | 3 | 2 | 3 |
-| mapping_tags | 6 | 1 | 1 | 1 | 2 |
-| ownership | 5 | 1 | 1 | 1 | 0 |
-| challenges | 13 | 1 | 4 | 2 | 8 |
-| sessions | 15 | 1 | 4 | 1 | 10 |
-| audit | 9 | 1 | 2 | 0 | 5 |
-| receipts | 7 | 1 | 1 | 2 | 4 |
-| projection | 12 | 1 | 3 | 3 | 3 |
-| 合计 | 88 | 10 | 22 | 12 | 46 |
+| 增量表（scada_gateway_ 前缀） |  列 | 主键 | 索引 | 外键 | CHECK |
+| ----------------------------- | --: | ---: | ---: | ---: | ----: |
+| fence                         |   5 |    1 |    0 |    0 |     3 |
+| registrations                 |   9 |    1 |    3 |    0 |     8 |
+| mappings                      |   7 |    1 |    3 |    2 |     3 |
+| mapping_tags                  |   6 |    1 |    1 |    1 |     2 |
+| ownership                     |   5 |    1 |    1 |    1 |     0 |
+| challenges                    |  13 |    1 |    4 |    2 |     8 |
+| sessions                      |  15 |    1 |    4 |    1 |    10 |
+| audit                         |   9 |    1 |    2 |    0 |     5 |
+| receipts                      |   7 |    1 |    1 |    2 |     4 |
+| projection                    |  12 |    1 |    3 |    3 |     3 |
+| 合计                          |  88 |   10 |   22 |   12 |    46 |
 
 所有表、列、主键、索引、外键、CHECK 名称与库存逐表一致，十二张原业务表与十张增量表无重名；22 非主键索引含 12 个唯一索引。130 条中文注释目标恰好覆盖 88 列、10 表和 32 物理索引，零缺项、额外目标或重复。十二外键均为 Restrict/Restrict，唯一跨增量边界引用 scada_gateway_mappings_version_fk 指向 scada_project_versions 的 tenantId/projectId/revision/contentHash，不能将十表片段作为独立空库目标，亦不能以无基准的单表夹具替代完整候选。
 
@@ -1094,12 +1092,12 @@ ADui-PR308-Node-v24.18.0-linux-x64-material.zip（SHA-256 71fe06b6919206da56a47e
 
 以父提交 `50b098a1675d1aca82403a4b2022430a4db7e23e` 的实际候选为起点，独立取回上游 PostgreSQL REL_19_0 提交 `5c839a2a08b9b87a349be97371fac6c5a2873b10`，相关源 Blob/行见 VALIDATION。固定来源仅是源码证据，不证明 PostgreSQL 19.0-trixie 镜像已恢复或其打包二进制与源完全一致。固定引导不接受外部角色/库名，执行指定 initdb 与 createdb，无额外 GRANT/REVOKE；结合上游初始化及 ACL 实现，得到以下待镜像取证的初始候选：
 
-| 数据库 | 原始 datacl | owner 直接普通权限 | PUBLIC 直接普通权限 |
-| --- | --- | --- | --- |
-| adui_scada_gateway_trust_lab | NULL | CREATE、CONNECT、TEMPORARY | CONNECT、TEMPORARY |
-| postgres | NULL | CREATE、CONNECT、TEMPORARY | CONNECT、TEMPORARY |
-| template0 | 显式非空 | CREATE、CONNECT、TEMPORARY | CONNECT |
-| template1 | 显式非空 | CREATE、CONNECT、TEMPORARY | CONNECT |
+| 数据库                       | 原始 datacl | owner 直接普通权限         | PUBLIC 直接普通权限 |
+| ---------------------------- | ----------- | -------------------------- | ------------------- |
+| adui_scada_gateway_trust_lab | NULL        | CREATE、CONNECT、TEMPORARY | CONNECT、TEMPORARY  |
+| postgres                     | NULL        | CREATE、CONNECT、TEMPORARY | CONNECT、TEMPORARY  |
+| template0                    | 显式非空    | CREATE、CONNECT、TEMPORARY | CONNECT             |
+| template1                    | 显式非空    | CREATE、CONNECT、TEMPORARY | CONNECT             |
 
 上游 initdb 对 template0/template1 明确撤销 PUBLIC CREATE/TEMPORARY；新库 ACL 不继承模板。每项 grantor 为 owner OID10，无显式 grant option；owner 的隐式授权能力不等于 ACL 项含 grant option。后续固定查询应分别检查 NULL/非 NULL 状态、原始显式数组非空及规范化展开的完整有序或多重集合（双向 EXCEPT ALL/等价精确比较），拒绝任一遗漏、额外、重复、错误 grantor/grantee/grant option。不要依赖 ACL 输出文本顺序、按权限子集过滤或将显式空数组回退为默认 ACL；原两个模板的 allowconn/template 状态沿用已核对条件。四库共18条展开直接权限（两个普通库各5、两个模板库各4）。public Schema 原始目录归属 pg_database_owner OID6171，initdb 另授 PUBLIC USAGE，源推导要求 owner CREATE/USAGE 与 PUBLIC USAGE、grantor owner、无显式 grant option，并核验原始非空及精确条目。当前库 selected ACL 和当前安装后收紧 ACL 不混用。
 
@@ -1135,20 +1133,20 @@ GUC：固定源码编译默认 DateStyle ISO MDY、IntervalStyle postgres、byte
 
 重新取得 [官方镜像目录固定提交](https://github.com/docker-library/repo-info/blob/c0314bde8d86ef4bdf06678d1dd8634e9afdcb86/repos/postgres/remote/19.0-trixie.md)（Blob `6c4e28de4671640705e961330d751b57cb3349a2`），核对既有 index `sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e`、linux/amd64 manifest `sha256:3fb624f672a1cb628d0bdc0f533cffad31345421eedf16ab1f85ed1ea0d07d2e`、配置摘要 `sha256:d4bc84774caeb69f85d1453368c340824392d6ca9bca20ba8594b7f47ffa39e2` 全部一致。目录声明 AMD64 manifest MIME 为 `application/vnd.docker.distribution.manifest.v2+json`；12 个压缩层，逐层大小合计 169873667 字节，与目录总量精确一致。不是本机镜像 ID 或 OCI 原始 manifest 字节的重新取证。AMD64 层按目录原顺序如下：
 
-| 层 | 压缩摘要 | 字节 |
-| --- | --- | ---: |
-| 1 | `sha256:40748add9f4f6f944f334cbfc286590d6e93f60fb06f6ee7ffa1b894080ad861` | 29842182 |
-| 2 | `sha256:8e4857f35fce73aad47b496a1215535e53afd4569e5da9752fdb36d353e72cd1` | 1323 |
-| 3 | `sha256:0f12a37b90bb44ba2571f9c7da1866392a1f332eee16bc005a61f2ef3a12ad85` | 6443052 |
-| 4 | `sha256:c1436cf65049ed841d4391597d4bdcf41607103a66053ed0761099afef6d4fb4` | 1258018 |
-| 5 | `sha256:a1361b767ece3435b3e26a41b38d9a35f529778e561e75f3b6ef30c00de978ab` | 8203882 |
-| 6 | `sha256:84a852dae169d14c1f9a8f525fe3d6e83c12a2af5a5ad93c5a3633050402137c` | 1311678 |
-| 7 | `sha256:7fe3468bf416fb7a1659e90a66dc9e6d01de7a848a647e910dd066982b9044b1` | 116 |
-| 8 | `sha256:0afa8bd0fe3a1f756353f51a16a54519b0896cc43f56a75b7aa508949d4d6437` | 3142 |
-| 9 | `sha256:81b91bcf5b27b56c94859e0036fe12cc71af39b686badf7310e0554cd58f285f` | 122782383 |
-| 10 | `sha256:4b2aec9a26463e39f39a97e1e06af0c41c4ae65a78f700e886a8b9879ef74195` | 21604 |
-| 11 | `sha256:5545577f5e01590b8a82154edd5ea7a85912da9e352c5dfbaa9ca82902ae6b80` | 6104 |
-| 12 | `sha256:d1b64c50365452a183ca76a849593e89bcad9957e39abb72aadda1ecfeef53e9` | 183 |
+| 层  | 压缩摘要                                                                  |      字节 |
+| --- | ------------------------------------------------------------------------- | --------: |
+| 1   | `sha256:40748add9f4f6f944f334cbfc286590d6e93f60fb06f6ee7ffa1b894080ad861` |  29842182 |
+| 2   | `sha256:8e4857f35fce73aad47b496a1215535e53afd4569e5da9752fdb36d353e72cd1` |      1323 |
+| 3   | `sha256:0f12a37b90bb44ba2571f9c7da1866392a1f332eee16bc005a61f2ef3a12ad85` |   6443052 |
+| 4   | `sha256:c1436cf65049ed841d4391597d4bdcf41607103a66053ed0761099afef6d4fb4` |   1258018 |
+| 5   | `sha256:a1361b767ece3435b3e26a41b38d9a35f529778e561e75f3b6ef30c00de978ab` |   8203882 |
+| 6   | `sha256:84a852dae169d14c1f9a8f525fe3d6e83c12a2af5a5ad93c5a3633050402137c` |   1311678 |
+| 7   | `sha256:7fe3468bf416fb7a1659e90a66dc9e6d01de7a848a647e910dd066982b9044b1` |       116 |
+| 8   | `sha256:0afa8bd0fe3a1f756353f51a16a54519b0896cc43f56a75b7aa508949d4d6437` |      3142 |
+| 9   | `sha256:81b91bcf5b27b56c94859e0036fe12cc71af39b686badf7310e0554cd58f285f` | 122782383 |
+| 10  | `sha256:4b2aec9a26463e39f39a97e1e06af0c41c4ae65a78f700e886a8b9879ef74195` |     21604 |
+| 11  | `sha256:5545577f5e01590b8a82154edd5ea7a85912da9e352c5dfbaa9ca82902ae6b80` |      6104 |
+| 12  | `sha256:d1b64c50365452a183ca76a849593e89bcad9957e39abb72aadda1ecfeef53e9` |       183 |
 
 固定 [Dockerfile](https://github.com/docker-library/postgres/blob/431640c75318610961eabb6417cd3ea8140c643f/19/trixie/Dockerfile)（Blob `abaa075ecc62590ae68ec93e6ab13808b538e39a`）及上述镜像目录均明确 PG_VERSION 为 19.0-2.pgdg13+1，AMD64 安装 trixie-pgdg 二进制包，生成 en_US.utf8，PGDATA 为 /var/lib/postgresql/19/docker。不能仅凭上游 REL_19_0 标签假定该 Debian 包未打补丁或所有生成文件及库与上游一致。实际镜像归档、manifest/config/layer/DiffID 字节、软件包及 PostgreSQL 安装文件仍待独立取得；不得以公开目录替代本机核验。下一步在不启动镜像前提下独立读取实际归档中的 postgres、initdb、postgres.bki、system_functions.sql、system_constraints.sql、system_views.sql、information_schema.sql、snowball_create.sql、plpgsql 控制/安装文件及共享库，并绑定软件包、固定平台配置及文件摘要。实际数据库目录核验随后另行授权，不从受检库自学习金样。
 
@@ -1156,75 +1154,75 @@ GUC：固定源码编译默认 DateStyle ISO MDY、IntervalStyle postgres、byte
 
 固定 PostgreSQL REL_19_0 提交 `5c839a2a08b9b87a349be97371fac6c5a2873b10` 的 [pg_proc.dat](https://github.com/postgres/postgres/blob/5c839a2a08b9b87a349be97371fac6c5a2873b10/src/include/catalog/pg_proc.dat)（Blob `35d7d3c55a8f43e334f0de80a295f482ff5fd975`）中逐记录提取显式 proacl；同时独立按字段出现次数核对，均为 67，OID 互不重复，全部 pg_catalog、owner OID 10。51 个仅 owner、11 个 owner + pg_monitor（3373）、5 个 owner + pg_read_all_stats（3375），合计 83 条直接 EXECUTE 授权；无 PUBLIC 或显式 grant option。依据 [pg_authid.dat](https://github.com/postgres/postgres/blob/5c839a2a08b9b87a349be97371fac6c5a2873b10/src/include/catalog/pg_authid.dat)、[acl.c 第 380—427 行](https://github.com/postgres/postgres/blob/5c839a2a08b9b87a349be97371fac6c5a2873b10/src/backend/utils/adt/acl.c#L380-L427)，省略 grantor 的 BKI ACL 授权来源为 bootstrap superuser OID 10。以下为显式 ACL 源记录全集，不是所有内置函数名册：
 
-| OID | 函数 | 输入类型 | 直接 EXECUTE 授权对象 OID |
-| ---: | --- | --- | --- |
-| 764 | `lo_import` | `text` | 10 |
-| 767 | `lo_import` | `text oid` | 10 |
-| 765 | `lo_export` | `oid text` | 10 |
-| 6230 | `pg_stat_have_stats` | `text oid int8` | 10 |
-| 2274 | `pg_stat_reset` | 无 | 10 |
-| 3775 | `pg_stat_reset_shared` | `text` | 10 |
-| 3776 | `pg_stat_reset_single_table_counters` | `oid` | 10 |
-| 3777 | `pg_stat_reset_single_function_counters` | `oid` | 10 |
-| 6387 | `pg_stat_reset_backend_stats` | `int4` | 10 |
-| 2307 | `pg_stat_reset_slru` | `text` | 10 |
-| 6170 | `pg_stat_reset_replication_slot` | `text` | 10 |
-| 6232 | `pg_stat_reset_subscription_stats` | `oid` | 10 |
-| 3329 | `pg_show_all_file_settings` | 无 | 10 |
-| 3401 | `pg_hba_file_rules` | 无 | 10 |
-| 6250 | `pg_ident_file_mappings` | 无 | 10 |
-| 2172 | `pg_backup_start` | `text bool` | 10 |
-| 2739 | `pg_backup_stop` | `bool` | 10 |
-| 3436 | `pg_promote` | `bool int4` | 10 |
-| 2848 | `pg_switch_wal` | 无 | 10 |
-| 6305 | `pg_log_standby_snapshot` | 无 | 10 |
-| 3098 | `pg_create_restore_point` | `text` | 10 |
-| 3071 | `pg_wal_replay_pause` | 无 | 10 |
-| 3072 | `pg_wal_replay_resume` | 无 | 10 |
-| 2621 | `pg_reload_conf` | 无 | 10 |
-| 2622 | `pg_rotate_logfile` | 无 | 10 |
-| 3800 | `pg_current_logfile` | 无 | 10、3373 |
-| 3801 | `pg_current_logfile` | `text` | 10、3373 |
-| 2623 | `pg_stat_file` | `text` | 10 |
-| 3307 | `pg_stat_file` | `text bool` | 10 |
-| 2624 | `pg_read_file` | `text int8 int8` | 10 |
-| 3293 | `pg_read_file` | `text int8 int8 bool` | 10 |
-| 3826 | `pg_read_file` | `text` | 10 |
-| 6208 | `pg_read_file` | `text bool` | 10 |
-| 3827 | `pg_read_binary_file` | `text int8 int8` | 10 |
-| 3295 | `pg_read_binary_file` | `text int8 int8 bool` | 10 |
-| 3828 | `pg_read_binary_file` | `text` | 10 |
-| 6209 | `pg_read_binary_file` | `text bool` | 10 |
-| 2625 | `pg_ls_dir` | `text` | 10 |
-| 3297 | `pg_ls_dir` | `text bool bool` | 10 |
-| 5052 | `pg_get_shmem_allocations` | 无 | 10、3375 |
-| 4100 | `pg_get_shmem_allocations_numa` | 无 | 10、3375 |
-| 6508 | `pg_get_dsm_registry_allocations` | 无 | 10、3375 |
-| 2282 | `pg_get_backend_memory_contexts` | 无 | 10、3375 |
-| 4543 | `pg_log_backend_memory_contexts` | `int4` | 10 |
-| 6003 | `pg_replication_origin_create` | `text` | 10 |
-| 6004 | `pg_replication_origin_drop` | `text` | 10 |
-| 6005 | `pg_replication_origin_oid` | `text` | 10 |
-| 6006 | `pg_replication_origin_session_setup` | `text int4` | 10 |
-| 6007 | `pg_replication_origin_session_reset` | 无 | 10 |
-| 6008 | `pg_replication_origin_session_is_setup` | 无 | 10 |
-| 6009 | `pg_replication_origin_session_progress` | `bool` | 10 |
-| 6010 | `pg_replication_origin_xact_setup` | `pg_lsn timestamptz` | 10 |
-| 6011 | `pg_replication_origin_xact_reset` | 无 | 10 |
-| 6012 | `pg_replication_origin_advance` | `text pg_lsn` | 10 |
-| 6013 | `pg_replication_origin_progress` | `text bool` | 10 |
-| 6014 | `pg_show_replication_origin_status` | 无 | 10 |
-| 3400 | `pg_config` | 无 | 10 |
-| 3353 | `pg_ls_logdir` | 无 | 10、3373 |
-| 3354 | `pg_ls_waldir` | 无 | 10、3373 |
-| 6400 | `pg_ls_summariesdir` | 无 | 10、3373 |
-| 5031 | `pg_ls_archive_statusdir` | 无 | 10、3373 |
-| 5029 | `pg_ls_tmpdir` | 无 | 10、3373 |
-| 5030 | `pg_ls_tmpdir` | `oid` | 10、3373 |
-| 6270 | `pg_ls_logicalsnapdir` | 无 | 10、3373 |
-| 6271 | `pg_ls_logicalmapdir` | 无 | 10、3373 |
-| 6272 | `pg_ls_replslotdir` | `text` | 10、3373 |
-| 6399 | `pg_get_aios` | 无 | 10、3375 |
+|  OID | 函数                                     | 输入类型              | 直接 EXECUTE 授权对象 OID |
+| ---: | ---------------------------------------- | --------------------- | ------------------------- |
+|  764 | `lo_import`                              | `text`                | 10                        |
+|  767 | `lo_import`                              | `text oid`            | 10                        |
+|  765 | `lo_export`                              | `oid text`            | 10                        |
+| 6230 | `pg_stat_have_stats`                     | `text oid int8`       | 10                        |
+| 2274 | `pg_stat_reset`                          | 无                    | 10                        |
+| 3775 | `pg_stat_reset_shared`                   | `text`                | 10                        |
+| 3776 | `pg_stat_reset_single_table_counters`    | `oid`                 | 10                        |
+| 3777 | `pg_stat_reset_single_function_counters` | `oid`                 | 10                        |
+| 6387 | `pg_stat_reset_backend_stats`            | `int4`                | 10                        |
+| 2307 | `pg_stat_reset_slru`                     | `text`                | 10                        |
+| 6170 | `pg_stat_reset_replication_slot`         | `text`                | 10                        |
+| 6232 | `pg_stat_reset_subscription_stats`       | `oid`                 | 10                        |
+| 3329 | `pg_show_all_file_settings`              | 无                    | 10                        |
+| 3401 | `pg_hba_file_rules`                      | 无                    | 10                        |
+| 6250 | `pg_ident_file_mappings`                 | 无                    | 10                        |
+| 2172 | `pg_backup_start`                        | `text bool`           | 10                        |
+| 2739 | `pg_backup_stop`                         | `bool`                | 10                        |
+| 3436 | `pg_promote`                             | `bool int4`           | 10                        |
+| 2848 | `pg_switch_wal`                          | 无                    | 10                        |
+| 6305 | `pg_log_standby_snapshot`                | 无                    | 10                        |
+| 3098 | `pg_create_restore_point`                | `text`                | 10                        |
+| 3071 | `pg_wal_replay_pause`                    | 无                    | 10                        |
+| 3072 | `pg_wal_replay_resume`                   | 无                    | 10                        |
+| 2621 | `pg_reload_conf`                         | 无                    | 10                        |
+| 2622 | `pg_rotate_logfile`                      | 无                    | 10                        |
+| 3800 | `pg_current_logfile`                     | 无                    | 10、3373                  |
+| 3801 | `pg_current_logfile`                     | `text`                | 10、3373                  |
+| 2623 | `pg_stat_file`                           | `text`                | 10                        |
+| 3307 | `pg_stat_file`                           | `text bool`           | 10                        |
+| 2624 | `pg_read_file`                           | `text int8 int8`      | 10                        |
+| 3293 | `pg_read_file`                           | `text int8 int8 bool` | 10                        |
+| 3826 | `pg_read_file`                           | `text`                | 10                        |
+| 6208 | `pg_read_file`                           | `text bool`           | 10                        |
+| 3827 | `pg_read_binary_file`                    | `text int8 int8`      | 10                        |
+| 3295 | `pg_read_binary_file`                    | `text int8 int8 bool` | 10                        |
+| 3828 | `pg_read_binary_file`                    | `text`                | 10                        |
+| 6209 | `pg_read_binary_file`                    | `text bool`           | 10                        |
+| 2625 | `pg_ls_dir`                              | `text`                | 10                        |
+| 3297 | `pg_ls_dir`                              | `text bool bool`      | 10                        |
+| 5052 | `pg_get_shmem_allocations`               | 无                    | 10、3375                  |
+| 4100 | `pg_get_shmem_allocations_numa`          | 无                    | 10、3375                  |
+| 6508 | `pg_get_dsm_registry_allocations`        | 无                    | 10、3375                  |
+| 2282 | `pg_get_backend_memory_contexts`         | 无                    | 10、3375                  |
+| 4543 | `pg_log_backend_memory_contexts`         | `int4`                | 10                        |
+| 6003 | `pg_replication_origin_create`           | `text`                | 10                        |
+| 6004 | `pg_replication_origin_drop`             | `text`                | 10                        |
+| 6005 | `pg_replication_origin_oid`              | `text`                | 10                        |
+| 6006 | `pg_replication_origin_session_setup`    | `text int4`           | 10                        |
+| 6007 | `pg_replication_origin_session_reset`    | 无                    | 10                        |
+| 6008 | `pg_replication_origin_session_is_setup` | 无                    | 10                        |
+| 6009 | `pg_replication_origin_session_progress` | `bool`                | 10                        |
+| 6010 | `pg_replication_origin_xact_setup`       | `pg_lsn timestamptz`  | 10                        |
+| 6011 | `pg_replication_origin_xact_reset`       | 无                    | 10                        |
+| 6012 | `pg_replication_origin_advance`          | `text pg_lsn`         | 10                        |
+| 6013 | `pg_replication_origin_progress`         | `text bool`           | 10                        |
+| 6014 | `pg_show_replication_origin_status`      | 无                    | 10                        |
+| 3400 | `pg_config`                              | 无                    | 10                        |
+| 3353 | `pg_ls_logdir`                           | 无                    | 10、3373                  |
+| 3354 | `pg_ls_waldir`                           | 无                    | 10、3373                  |
+| 6400 | `pg_ls_summariesdir`                     | 无                    | 10、3373                  |
+| 5031 | `pg_ls_archive_statusdir`                | 无                    | 10、3373                  |
+| 5029 | `pg_ls_tmpdir`                           | 无                    | 10、3373                  |
+| 5030 | `pg_ls_tmpdir`                           | `oid`                 | 10、3373                  |
+| 6270 | `pg_ls_logicalsnapdir`                   | 无                    | 10、3373                  |
+| 6271 | `pg_ls_logicalmapdir`                    | 无                    | 10、3373                  |
+| 6272 | `pg_ls_replslotdir`                      | `text`                | 10、3373                  |
+| 6399 | `pg_get_aios`                            | 无                    | 10、3375                  |
 
 [pg_proc.h](https://github.com/postgres/postgres/blob/5c839a2a08b9b87a349be97371fac6c5a2873b10/src/include/catalog/pg_proc.h#L128-L129) 给出缺省 proacl 为 NULL；[pg_proc.dat](https://github.com/postgres/postgres/blob/5c839a2a08b9b87a349be97371fac6c5a2873b10/src/include/catalog/pg_proc.dat#L12316-L12347) 的 pg_control_system()（OID 3441）、checkpoint、recovery、init 四条控制函数未声明显式 ACL。对于 pg_control_system()，固定源码初始候选为 owner OID 10、原始 proacl NULL、owner/PUBLIC 各一条 EXECUTE（grantor 10、无显式 grant option），且无对应 i 类 pg_init_privs 记录。该推导另外核对 initdb 后续顺序、系统函数/视图/信息 Schema 的授权语句、约束生成器及 snowball 生成器，未发现修改该函数 ACL 的后续路径；仅限已取得固定源文件与项目固定引导（initdb + createdb，无额外授权），不能保证打包后字节一致。安装后控制函数授权另有严格专用契约，禁止把初始 PUBLIC EXECUTE 作为安装后放行依据。
 
@@ -1234,77 +1232,77 @@ GUC：固定源码编译默认 DateStyle ISO MDY、IntervalStyle postgres、byte
 
 固定 [information_schema.sql](https://github.com/postgres/postgres/blob/5c839a2a08b9b87a349be97371fac6c5a2873b10/src/backend/catalog/information_schema.sql)（Blob `49adf66ba9b291d0084b1d80c1475eff1cdda186`）实际提取 69 个关系声明（65 VIEW、4 TABLE），63 条 GRANT（Schema PUBLIC USAGE 1、关系 PUBLIC SELECT 62，其中 VIEW 59、TABLE 3）。关系声明和授权目标分别无重复、62 个授权目标均唯一对应关系；另外 7 个关系未授 PUBLIC SELECT。下面列出全量关系声明及 PUBLIC SELECT 候选状态：
 
-| 对象 | 种类 | PUBLIC SELECT |
-| --- | --- | --- |
-| `information_schema_catalog_name` | VIEW | 有 |
-| `applicable_roles` | VIEW | 有 |
-| `administrable_role_authorizations` | VIEW | 有 |
-| `attributes` | VIEW | 有 |
-| `character_sets` | VIEW | 有 |
-| `check_constraint_routine_usage` | VIEW | 有 |
-| `check_constraints` | VIEW | 有 |
-| `collations` | VIEW | 有 |
-| `collation_character_set_applicability` | VIEW | 有 |
-| `column_column_usage` | VIEW | 有 |
-| `column_domain_usage` | VIEW | 有 |
-| `column_privileges` | VIEW | 有 |
-| `column_udt_usage` | VIEW | 有 |
-| `columns` | VIEW | 有 |
-| `constraint_column_usage` | VIEW | 有 |
-| `constraint_table_usage` | VIEW | 有 |
-| `domain_constraints` | VIEW | 有 |
-| `domain_udt_usage` | VIEW | 有 |
-| `domains` | VIEW | 有 |
-| `enabled_roles` | VIEW | 有 |
-| `key_column_usage` | VIEW | 有 |
-| `parameters` | VIEW | 有 |
-| `referential_constraints` | VIEW | 有 |
-| `role_column_grants` | VIEW | 有 |
-| `routine_column_usage` | VIEW | 有 |
-| `routine_privileges` | VIEW | 有 |
-| `role_routine_grants` | VIEW | 有 |
-| `routine_routine_usage` | VIEW | 有 |
-| `routine_sequence_usage` | VIEW | 有 |
-| `routine_table_usage` | VIEW | 有 |
-| `routines` | VIEW | 有 |
-| `schemata` | VIEW | 有 |
-| `sequences` | VIEW | 有 |
-| `sql_features` | TABLE | 有 |
-| `sql_implementation_info` | TABLE | 有 |
-| `sql_parts` | TABLE | 无 |
-| `sql_sizing` | TABLE | 有 |
-| `table_constraints` | VIEW | 有 |
-| `table_privileges` | VIEW | 有 |
-| `role_table_grants` | VIEW | 有 |
-| `tables` | VIEW | 有 |
-| `transforms` | VIEW | 无 |
-| `triggered_update_columns` | VIEW | 有 |
-| `triggers` | VIEW | 有 |
-| `udt_privileges` | VIEW | 有 |
-| `role_udt_grants` | VIEW | 有 |
-| `usage_privileges` | VIEW | 有 |
-| `role_usage_grants` | VIEW | 有 |
-| `user_defined_types` | VIEW | 有 |
-| `view_column_usage` | VIEW | 有 |
-| `view_routine_usage` | VIEW | 有 |
-| `view_table_usage` | VIEW | 有 |
-| `views` | VIEW | 有 |
-| `data_type_privileges` | VIEW | 有 |
-| `element_types` | VIEW | 有 |
-| `_pg_foreign_table_columns` | VIEW | 无 |
-| `column_options` | VIEW | 有 |
-| `_pg_foreign_data_wrappers` | VIEW | 无 |
-| `foreign_data_wrapper_options` | VIEW | 有 |
-| `foreign_data_wrappers` | VIEW | 有 |
-| `_pg_foreign_servers` | VIEW | 无 |
-| `foreign_server_options` | VIEW | 有 |
-| `foreign_servers` | VIEW | 有 |
-| `_pg_foreign_tables` | VIEW | 无 |
-| `foreign_table_options` | VIEW | 有 |
-| `foreign_tables` | VIEW | 有 |
-| `_pg_user_mappings` | VIEW | 无 |
-| `user_mapping_options` | VIEW | 有 |
-| `user_mappings` | VIEW | 有 |
+| 对象                                    | 种类  | PUBLIC SELECT |
+| --------------------------------------- | ----- | ------------- |
+| `information_schema_catalog_name`       | VIEW  | 有            |
+| `applicable_roles`                      | VIEW  | 有            |
+| `administrable_role_authorizations`     | VIEW  | 有            |
+| `attributes`                            | VIEW  | 有            |
+| `character_sets`                        | VIEW  | 有            |
+| `check_constraint_routine_usage`        | VIEW  | 有            |
+| `check_constraints`                     | VIEW  | 有            |
+| `collations`                            | VIEW  | 有            |
+| `collation_character_set_applicability` | VIEW  | 有            |
+| `column_column_usage`                   | VIEW  | 有            |
+| `column_domain_usage`                   | VIEW  | 有            |
+| `column_privileges`                     | VIEW  | 有            |
+| `column_udt_usage`                      | VIEW  | 有            |
+| `columns`                               | VIEW  | 有            |
+| `constraint_column_usage`               | VIEW  | 有            |
+| `constraint_table_usage`                | VIEW  | 有            |
+| `domain_constraints`                    | VIEW  | 有            |
+| `domain_udt_usage`                      | VIEW  | 有            |
+| `domains`                               | VIEW  | 有            |
+| `enabled_roles`                         | VIEW  | 有            |
+| `key_column_usage`                      | VIEW  | 有            |
+| `parameters`                            | VIEW  | 有            |
+| `referential_constraints`               | VIEW  | 有            |
+| `role_column_grants`                    | VIEW  | 有            |
+| `routine_column_usage`                  | VIEW  | 有            |
+| `routine_privileges`                    | VIEW  | 有            |
+| `role_routine_grants`                   | VIEW  | 有            |
+| `routine_routine_usage`                 | VIEW  | 有            |
+| `routine_sequence_usage`                | VIEW  | 有            |
+| `routine_table_usage`                   | VIEW  | 有            |
+| `routines`                              | VIEW  | 有            |
+| `schemata`                              | VIEW  | 有            |
+| `sequences`                             | VIEW  | 有            |
+| `sql_features`                          | TABLE | 有            |
+| `sql_implementation_info`               | TABLE | 有            |
+| `sql_parts`                             | TABLE | 无            |
+| `sql_sizing`                            | TABLE | 有            |
+| `table_constraints`                     | VIEW  | 有            |
+| `table_privileges`                      | VIEW  | 有            |
+| `role_table_grants`                     | VIEW  | 有            |
+| `tables`                                | VIEW  | 有            |
+| `transforms`                            | VIEW  | 无            |
+| `triggered_update_columns`              | VIEW  | 有            |
+| `triggers`                              | VIEW  | 有            |
+| `udt_privileges`                        | VIEW  | 有            |
+| `role_udt_grants`                       | VIEW  | 有            |
+| `usage_privileges`                      | VIEW  | 有            |
+| `role_usage_grants`                     | VIEW  | 有            |
+| `user_defined_types`                    | VIEW  | 有            |
+| `view_column_usage`                     | VIEW  | 有            |
+| `view_routine_usage`                    | VIEW  | 有            |
+| `view_table_usage`                      | VIEW  | 有            |
+| `views`                                 | VIEW  | 有            |
+| `data_type_privileges`                  | VIEW  | 有            |
+| `element_types`                         | VIEW  | 有            |
+| `_pg_foreign_table_columns`             | VIEW  | 无            |
+| `column_options`                        | VIEW  | 有            |
+| `_pg_foreign_data_wrappers`             | VIEW  | 无            |
+| `foreign_data_wrapper_options`          | VIEW  | 有            |
+| `foreign_data_wrappers`                 | VIEW  | 有            |
+| `_pg_foreign_servers`                   | VIEW  | 无            |
+| `foreign_server_options`                | VIEW  | 有            |
+| `foreign_servers`                       | VIEW  | 有            |
+| `_pg_foreign_tables`                    | VIEW  | 无            |
+| `foreign_table_options`                 | VIEW  | 有            |
+| `foreign_tables`                        | VIEW  | 有            |
+| `_pg_user_mappings`                     | VIEW  | 无            |
+| `user_mapping_options`                  | VIEW  | 有            |
+| `user_mappings`                         | VIEW  | 有            |
 
 因此在固定源模型中，information_schema Schema 和上述 62 个显式授权关系的当前 ACL 至少各有一条合法 PUBLIC 权限，但 i 类记录缺失；原回退只产生 owner 默认权限。即使数据库完全没有权限篡改，这 63 个对象也构成原双向 EXCEPT ALL 的反例。这里只证明源码逻辑冲突，不宣称实际镜像已产生 63 个错误行或维护者遭遇失败。反过来，若非法修改当前 ACL 及自报初始 ACL 使二者相同，现有自比较也不能独立证明其完整性。
 
@@ -1370,6 +1368,7 @@ GUC：固定源码编译默认 DateStyle ISO MDY、IntervalStyle postgres、byte
 下一可交付范围：一次性本机隔离 Lab 准备及实际空库核验的受控编排。复用 createLocalDockerRunner、preflightGatewayTrustDbHost、createGatewayTrustSecretLease、reserveGatewayTrustDbResources、createStoppedGatewayTrustDbContainer、startGatewayTrustDbContainer、registerGatewayTrustDbInitial；在同一 Node 进程和同一 runner 中保留实际记录，不跨进程序列化恢复，不允许使用任意容器、库、SQL 或口令。目标仅 adui-scada-gateway-trust-postgres、adui-scada-gateway-trust-net、adui-scada-gateway-trust-data、adui_scada_gateway_trust_lab；无宿主端口，随机秘密，固定 SCRAM、实际集群身份、初始目录、回滚与本地关闭。当前 package.json 仅有实际只读 host:preflight CLI，创建和启动仍为内部候选。不得通过临时拼接命令绕过审批或将同进程创建记录持久化冒充有效授权。编排须先明确成功后远端资源生命周期及后续原生阶段衔接，避免单次运行留下无法按现有记录接管的 Lab；失败保留实际现场，禁止自动重试、接管或删除。集中完成编排和定向回归后再安排真实实验。普通继续开发不替代具体实际创建、启动、空库引导及后续业务基准写入授权。正式业务库、其他项目资源、生产准入和十二表原生初始化均不在本次授权范围内。
 
 本轮仅实际预检验收记录、原引导模块局部核验与既有内部入口衔接审查。重新获取当前 AI_MISTAKES 全文 2496 行，未逐段完整重读；因此不修改代码、测试、配置、依赖，不新增可执行入口。未创建、启动、停止、删除 Docker 资源或连接数据库。原 Draft PR #308 保持不合并，准入全部关闭。
+
 ### 11.8.82 首次隔离空库真实入口（2026-12-12）
 
 维护者已明确同意首次专用隔离 Lab 的网络、数据卷、容器创建、启动及空库只读核验，不授权业务基准写入、既有资源删除、生产部署或合并。新增 `pnpm run db:prisma8:gateway:lab:empty --confirm-create-start-empty-lab`，仅接受固定确认参数及 Windows，实际 Docker 入口独立于 ready。复用既有固定镜像、宿主预检、随机凭据、登记、创建、引导、SCRAM、初始目录、回滚及传输关闭模块；同一 runner 和进程保持对象身份。引导交接后只在固定容器回环执行 pg_isready，最多六次，只有退出码 1/2 且无输出及执行异常可有限等待；实际认证和初始化不重试。成功必须匹配本次集群/宿主指纹及 23 类空库证据。任何阶段失败停止后续步骤，独立尝试关闭本地附着及释放本地凭据，固定脱敏诊断。成功同样关闭本地附着及释放凭据，不自动停止、删除或接管远端资源，不宣称关闭附着后远端运行态已验证，不持久化可接管的会话记录；首次有限验证结束后保留专用现场，禁止自行重跑。后续十二表原生初始化须在独立授权下设计同进程完整流程及专用资源生命周期，不复用本次已关闭的凭据租约，不直接接管遗留 Lab。实际成功时 clusterInitialized/databaseWritten/databaseAccessed 为 true（只包含新集群引导及目标库创建等），businessSchemaWritten、数据库/计划/写入/生产准入均为 false，inspectorAuthenticated、databaseBackendsReclaimed、remoteRuntimeAfterDetachVerified、reusableSession 为 false。

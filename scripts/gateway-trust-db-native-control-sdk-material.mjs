@@ -20,7 +20,7 @@ const rootSlots = [14, 15, 16, 17, 18, 85, 87];
 /** @param {Buffer | string} value 独立原始字节。 */
 const sha = (value) => createHash("sha256").update(value).digest("hex");
 /** @param {string} a 左侧路径。 @param {string} b 右侧路径。 */
-const compare = (a, b) => a < b ? -1 : a > b ? 1 : 0;
+const compare = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 
 /** @param {string} root 已独立展开的固定候选目录。 */
 export function verifyFixedRc25Fixture(root) {
@@ -46,7 +46,11 @@ function verifyFixture(root, digest) {
   assert.equal(graph.links.length, 133, "固定 RC25 依赖数组数量不一致");
   const slots = join(root, "slots");
   assert.equal(realpathSync(slots), slots, "固定 RC25 槽位目录漂移");
-  assert.deepEqual(readdirSync(slots).sort(compare), names.map((_, index) => `${index}`).sort(compare), "固定 RC25 槽位名册漂移");
+  assert.deepEqual(
+    readdirSync(slots).sort(compare),
+    names.map((_, index) => `${index}`).sort(compare),
+    "固定 RC25 槽位名册漂移",
+  );
   /** @param {number} index 固定目标槽位。 */
   const packagePath = (index) => join(slots, `${index}`, "node_modules", names[index]);
   /** @type {[number, string, number, string][]} 全部普通文件独立摘要名册。 */
@@ -61,7 +65,10 @@ function verifyFixture(root, digest) {
       const stat = lstatSync(absolute);
       if (stat.isDirectory()) walk(index, path);
       else {
-        assert.ok(stat.isFile() && rows.length < 5690 && stat.size <= 150830573 - bytes, "固定 RC25 包文件类型或预算无效");
+        assert.ok(
+          stat.isFile() && rows.length < 5690 && stat.size <= 150830573 - bytes,
+          "固定 RC25 包文件类型或预算无效",
+        );
         const file = readFileSync(absolute);
         assert.equal(file.length, stat.size, "固定 RC25 文件读取不完整");
         bytes += file.length;
@@ -78,11 +85,18 @@ function verifyFixture(root, digest) {
       assert.ok(lstatSync(scope).isDirectory(), "固定 RC25 作用域不是普通目录");
       return readdirSync(scope).map((child) => `${name}/${child}`);
     });
-    assert.deepEqual(actual.sort(compare), [...expected.keys()].sort(compare), "固定 RC25 直接依赖名册漂移");
+    assert.deepEqual(
+      actual.sort(compare),
+      [...expected.keys()].sort(compare),
+      "固定 RC25 直接依赖名册漂移",
+    );
     for (const [name, index] of expected) {
       const path = join(directory, name);
       const stat = lstatSync(path);
-      assert.ok(index === own ? stat.isDirectory() : stat.isSymbolicLink(), "固定 RC25 包或链接类型漂移");
+      assert.ok(
+        index === own ? stat.isDirectory() : stat.isSymbolicLink(),
+        "固定 RC25 包或链接类型漂移",
+      );
       assert.equal(realpathSync(path), packagePath(index), "固定 RC25 依赖目标漂移");
     }
   }
@@ -103,7 +117,10 @@ function verifyFixture(root, digest) {
   assert.equal(bytes, 150830573, "固定 RC25 文件字节数量不一致");
   rows.sort((a, b) => a[0] - b[0] || compare(a[1], b[1]));
   assert.equal(sha(JSON.stringify(rows)), filesDigest, "固定 RC25 文件名册摘要漂移");
-  reviewLinks(join(root, "probe", "node_modules"), new Map(rootSlots.map((index) => [names[index], index])));
+  reviewLinks(
+    join(root, "probe", "node_modules"),
+    new Map(rootSlots.map((index) => [names[index], index])),
+  );
   return { graph, packagePath };
 }
 
@@ -119,11 +136,21 @@ export async function loadFixedRc25CompactControlSdk() {
 
 /** @param {boolean} compact 本次唯一固定图表示。 */
 async function loadControlSdk(compact) {
-  assert.ok(process.platform === "linux" && process.arch === "x64" && process.version === "v24.18.0", "固定 RC25 专项运行时不匹配");
-  assert.ok(Object.keys(process.env).every((key) => /^(PATH|NODE_TEST_CONTEXT|NODE_TEST_WORKER_ID)$/u.test(key)), "固定 RC25 专项须使用隔离环境");
+  assert.ok(
+    process.platform === "linux" && process.arch === "x64" && process.version === "v24.18.0",
+    "固定 RC25 专项运行时不匹配",
+  );
+  assert.ok(
+    Object.keys(process.env).every((key) =>
+      /^(PATH|NODE_TEST_CONTEXT|NODE_TEST_WORKER_ID)$/u.test(key),
+    ),
+    "固定 RC25 专项须使用隔离环境",
+  );
   assert.equal(sha(readFileSync(process.execPath)), nodeDigest, "固定 RC25 Node 二进制漂移");
   const root = join(realpathSync(import.meta.dirname), "rc25-fixture");
-  const { graph, packagePath } = compact ? verifyFixedRc25CompactFixture(root) : verifyFixedRc25Fixture(root);
+  const { graph, packagePath } = compact
+    ? verifyFixedRc25CompactFixture(root)
+    : verifyFixedRc25Fixture(root);
   const probeUrl = pathToFileURL(join(root, "probe", "probe.mjs")).href;
   const publicImports = new Map([
     ["@prisma/orm-postgres/family/control", 16],
@@ -142,13 +169,26 @@ async function loadControlSdk(compact) {
   const resolved = new Set();
   const hook = registerHooks({
     resolve(specifier, context, nextResolve) {
-      const entry = context.parentURL === import.meta.url ? publicImports.get(specifier) : undefined;
+      const entry =
+        context.parentURL === import.meta.url ? publicImports.get(specifier) : undefined;
       const parent = slot(context.parentURL);
       if (entry === undefined && parent < 0) return nextResolve(specifier, context);
       if (isBuiltin(specifier)) return nextResolve(specifier, context);
-      const result = nextResolve(specifier, entry === undefined ? context : { ...context, parentURL: probeUrl });
+      const result = nextResolve(
+        specifier,
+        entry === undefined ? context : { ...context, parentURL: probeUrl },
+      );
       const child = slot(result.url);
-      assert.ok(child >= 0 && (entry === undefined ? parent === child || graph.links[parent].some((edge) => (typeof edge === "number" ? edge : edge[1]) === child) : child === entry), "固定 RC25 模块解析越过锁槽位");
+      assert.ok(
+        child >= 0 &&
+          (entry === undefined
+            ? parent === child ||
+              graph.links[parent].some(
+                (edge) => (typeof edge === "number" ? edge : edge[1]) === child,
+              )
+            : child === entry),
+        "固定 RC25 模块解析越过锁槽位",
+      );
       resolved.add(result.url);
       return result;
     },
@@ -164,7 +204,10 @@ async function loadControlSdk(compact) {
   /** @param {string} specifier 固定组件公开入口。 */
   async function importDefault(specifier) {
     const value = await importFixed(specifier);
-    assert.ok("default" in value && value.default && typeof value.default === "object", "固定 RC25 公开组件缺失");
+    assert.ok(
+      "default" in value && value.default && typeof value.default === "object",
+      "固定 RC25 公开组件缺失",
+    );
     return value.default;
   }
   try {
@@ -173,17 +216,41 @@ async function loadControlSdk(compact) {
     const adapter = await importDefault("@prisma/orm-postgres/adapter/control");
     const driverModule = await importFixed("@prisma/orm-postgres/driver/control");
     const toolchain = await importFixed("@prisma/orm-toolchain/cli/control-api");
-    assert.ok("default" in driverModule && driverModule.default && typeof driverModule.default === "object", "固定 RC25 公开驱动缺失");
+    assert.ok(
+      "default" in driverModule && driverModule.default && typeof driverModule.default === "object",
+      "固定 RC25 公开驱动缺失",
+    );
     const descriptor = driverModule.default;
-    assert.ok("kind" in descriptor && descriptor.kind === "driver" && "familyId" in descriptor && descriptor.familyId === "sql" && "targetId" in descriptor && descriptor.targetId === "postgres", "固定 RC25 公开驱动身份漂移");
-    assert.ok("PostgresControlDriver" in driverModule && typeof driverModule.PostgresControlDriver === "function" && "createControlClient" in toolchain && typeof toolchain.createControlClient === "function", "固定 RC25 公开控制入口漂移");
+    assert.ok(
+      "kind" in descriptor &&
+        descriptor.kind === "driver" &&
+        "familyId" in descriptor &&
+        descriptor.familyId === "sql" &&
+        "targetId" in descriptor &&
+        descriptor.targetId === "postgres",
+      "固定 RC25 公开驱动身份漂移",
+    );
+    assert.ok(
+      "PostgresControlDriver" in driverModule &&
+        typeof driverModule.PostgresControlDriver === "function" &&
+        "createControlClient" in toolchain &&
+        typeof toolchain.createControlClient === "function",
+      "固定 RC25 公开控制入口漂移",
+    );
     // 动态模块边界只在固定原件与真实公开导出验证后建立最小结构化测试契约。
-    const PostgresControlDriver = /** @type {new (port: DriverPort) => Driver} 固定原生驱动构造器。 */ (/** @type {unknown} 公开动态导出。 */ (driverModule.PostgresControlDriver));
-    const createControlClient = /** @type {(config: {family: object, target: object, adapter: object, driver: object}) => Control} 固定原生装配工厂。 */ (/** @type {unknown} 公开动态导出。 */ (toolchain.createControlClient));
+    const PostgresControlDriver =
+      /** @type {new (port: DriverPort) => Driver} 固定原生驱动构造器。 */ (
+        /** @type {unknown} 公开动态导出。 */ (driverModule.PostgresControlDriver)
+      );
+    const createControlClient =
+      /** @type {(config: {family: object, target: object, adapter: object, driver: object}) => Control} 固定原生装配工厂。 */ (
+        /** @type {unknown} 公开动态导出。 */ (toolchain.createControlClient)
+      );
     /** @type {Sdk} 仅替换已审核公开 descriptor 的创建端口。 */
     const sdk = {
       createDriver: (port) => new PostgresControlDriver(port),
-      createControl: (create) => createControlClient({ family, target, adapter, driver: { ...descriptor, create } }),
+      createControl: (create) =>
+        createControlClient({ family, target, adapter, driver: { ...descriptor, create } }),
     };
     return { sdk, release: () => hook.deregister(), resolved };
   } catch {

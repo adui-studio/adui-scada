@@ -22,8 +22,14 @@ const sql = "SELECT 1 AS probe";
  * @param {AbortSignal} signal 外部认证与事务共用的取消信号。
  */
 export async function runGatewayTrustNativeControlProbe(client, sdk, signal) {
-  if (!client || typeof client.query !== "function" || usedClients.has(client) || signal.aborted ||
-    typeof sdk?.createDriver !== "function" || typeof sdk.createControl !== "function") {
+  if (
+    !client ||
+    typeof client.query !== "function" ||
+    usedClients.has(client) ||
+    signal.aborted ||
+    typeof sdk?.createDriver !== "function" ||
+    typeof sdk.createControl !== "function"
+  ) {
     throw new Error(failure);
   }
   usedClients.add(client);
@@ -48,13 +54,28 @@ export async function runGatewayTrustNativeControlProbe(client, sdk, signal) {
     /** @param {unknown} value 上游固定驱动生成的查询。 */
     query: async (value) => {
       assertActive();
-      if (state.phase !== "read" || state.queries !== 0 || !value || typeof value !== "object" ||
-        Object.keys(value).length !== 2 || !Object.hasOwn(value, "text") || !Object.hasOwn(value, "types") ||
-        !("text" in value) || value.text !== sql || !("types" in value) || !value.types ||
-        typeof value.types !== "object" || !("getTypeParser" in value.types) ||
-        typeof value.types.getTypeParser !== "function") deny();
+      if (
+        state.phase !== "read" ||
+        state.queries !== 0 ||
+        !value ||
+        typeof value !== "object" ||
+        Object.keys(value).length !== 2 ||
+        !Object.hasOwn(value, "text") ||
+        !Object.hasOwn(value, "types") ||
+        !("text" in value) ||
+        value.text !== sql ||
+        !("types" in value) ||
+        !value.types ||
+        typeof value.types !== "object" ||
+        !("getTypeParser" in value.types) ||
+        typeof value.types.getTypeParser !== "function"
+      )
+        deny();
       state.queries++;
-      const result = await query.call(client, { text: sql, types: { getTypeParser: value.types.getTypeParser.bind(value.types) } });
+      const result = await query.call(client, {
+        text: sql,
+        types: { getTypeParser: value.types.getTypeParser.bind(value.types) },
+      });
       assertActive();
       if (result.command !== "SELECT" || !isDeepStrictEqual(result.rows, [{ probe: 1 }])) deny();
       observed = { command: result.command, rows: [{ probe: 1 }] };
@@ -69,8 +90,13 @@ export async function runGatewayTrustNativeControlProbe(client, sdk, signal) {
   try {
     control = sdk.createControl(async (value, options) => {
       assertActive();
-      if (state.phase !== "connect" || state.creates !== 0 || value !== token ||
-        !isDeepStrictEqual(options, { sessionSettings: { DateStyle: "ISO" } })) deny();
+      if (
+        state.phase !== "connect" ||
+        state.creates !== 0 ||
+        value !== token ||
+        !isDeepStrictEqual(options, { sessionSettings: { DateStyle: "ISO" } })
+      )
+        deny();
       state.creates++;
       driver = sdk.createDriver(port);
       return driver;
@@ -82,7 +108,8 @@ export async function runGatewayTrustNativeControlProbe(client, sdk, signal) {
     state.phase = "read";
     const result = await driver.query(sql);
     assertActive();
-    if (state.queries !== 1 || !observed || !isDeepStrictEqual(result, { rows: observed.rows })) deny();
+    if (state.queries !== 1 || !observed || !isDeepStrictEqual(result, { rows: observed.rows }))
+      deny();
   } catch {
     state.failed = true;
   }

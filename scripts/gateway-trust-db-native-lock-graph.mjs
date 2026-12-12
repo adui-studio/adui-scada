@@ -2,16 +2,46 @@
 const namePattern = /^(?:@[a-z0-9_.-]+\/)?[a-z0-9_.-]+$/u;
 const versionPattern = /^[0-9]+\.[0-9]+\.[0-9]+(?:[-+][a-zA-Z0-9.+-]+)?$/u;
 /** @type {ReadonlyArray<readonly [string, string, string]>} 固定工具名称、版本与导入器分组 */
-const toolRoots = [["prisma","8.0.0-rc.35","devDependencies"],["@prisma/orm-postgres","8.0.0-rc.25","dependencies"],["pg","8.23.1","dependencies"]];
+const toolRoots = [
+  ["prisma", "8.0.0-rc.35", "devDependencies"],
+  ["@prisma/orm-postgres", "8.0.0-rc.25", "dependencies"],
+  ["pg", "8.23.1", "dependencies"],
+];
 
 // 固定构建筛选范围的候选并集；不声称 pnpm 实际装配了全部导入器。
-const installationImporters = [".", "apps/server", "packages/core", "packages/tooling", "packages/tsconfig"];
+const installationImporters = [
+  ".",
+  "apps/server",
+  "packages/core",
+  "packages/tooling",
+  "packages/tsconfig",
+];
 const installationWorkspaceLinks = [
   { importer: ".", name: "@adui/tooling", group: "devDependencies", ref: "link:packages/tooling" },
-  { importer: ".", name: "@adui/tsconfig", group: "devDependencies", ref: "link:packages/tsconfig" },
-  { importer: "apps/server", name: "@adui/scada-core", group: "dependencies", ref: "link:../../packages/core" },
-  { importer: "apps/server", name: "@adui/tsconfig", group: "devDependencies", ref: "link:../../packages/tsconfig" },
-  { importer: "packages/core", name: "@adui/tsconfig", group: "devDependencies", ref: "link:../tsconfig" },
+  {
+    importer: ".",
+    name: "@adui/tsconfig",
+    group: "devDependencies",
+    ref: "link:packages/tsconfig",
+  },
+  {
+    importer: "apps/server",
+    name: "@adui/scada-core",
+    group: "dependencies",
+    ref: "link:../../packages/core",
+  },
+  {
+    importer: "apps/server",
+    name: "@adui/tsconfig",
+    group: "devDependencies",
+    ref: "link:../../packages/tsconfig",
+  },
+  {
+    importer: "packages/core",
+    name: "@adui/tsconfig",
+    group: "devDependencies",
+    ref: "link:../tsconfig",
+  },
 ];
 
 /** @param {string} reason 固定脱敏拒绝原因 @returns {never} 不返回 */
@@ -22,7 +52,8 @@ function fail(reason) {
 /** @param {string} value 固定锁标量 */
 function unquote(value) {
   if (value.startsWith("'")) {
-    if (!value.endsWith("'") || value.length < 3 || value.slice(1, -1).includes("'")) fail("锁标量引号");
+    if (!value.endsWith("'") || value.length < 3 || value.slice(1, -1).includes("'"))
+      fail("锁标量引号");
     return value.slice(1, -1);
   }
   if (value.includes("'") || value.startsWith('"')) fail("锁标量引号");
@@ -32,7 +63,7 @@ function unquote(value) {
 /** @param {string} line 固定锁映射行 @returns {[string, string]} 字段和值 */
 function pair(line) {
   const match = /^(?:'([^']+)'|([^':]+)):(?: (.*))?$/u.exec(line);
-  if (!match || !match[1] && !match[2]) fail("锁映射字段");
+  if (!match || (!match[1] && !match[2])) fail("锁映射字段");
   return [match[1] ?? match[2], match[3] ?? ""];
 }
 
@@ -70,7 +101,14 @@ function identity(key) {
   const name = base.slice(0, index);
   const version = base.slice(index + 1);
   const suffix = key.slice(base.length);
-  if (index < 1 || !namePattern.test(name) || !versionPattern.test(version) || key.length > 8192 || /[^a-zA-Z0-9@/_.+=()-]/u.test(suffix)) fail("锁快照身份");
+  if (
+    index < 1 ||
+    !namePattern.test(name) ||
+    !versionPattern.test(version) ||
+    key.length > 8192 ||
+    /[^a-zA-Z0-9@/_.+=()-]/u.test(suffix)
+  )
+    fail("锁快照身份");
   let depth = 0;
   for (const char of suffix) {
     if (char === "(") depth++;
@@ -95,7 +133,12 @@ function importer(row) {
     if (/^    \S/u.test(line)) {
       if (name) fail("导入器依赖缺少版本");
       const [key, value] = pair(line.slice(4));
-      if (!["dependencies", "devDependencies", "optionalDependencies"].includes(key) || value || groups.has(key)) fail("Server 导入器分组");
+      if (
+        !["dependencies", "devDependencies", "optionalDependencies"].includes(key) ||
+        value ||
+        groups.has(key)
+      )
+        fail("Server 导入器分组");
       groups.add(key);
       group = key;
     } else if (/^      \S/u.test(line)) {
@@ -148,32 +191,37 @@ function packageMeta(row) {
         const values = value.slice(1, -1).split(", ");
         if (new Set(values).size !== values.length) fail("包平台重复条件");
         platforms[key] = values;
-      } else if (["peerDependencies", "peerDependenciesMeta", "bundledDependencies"].includes(key)) {
+      } else if (
+        ["peerDependencies", "peerDependenciesMeta", "bundledDependencies"].includes(key)
+      ) {
         if (value) fail("包元数据分组");
         if (key === "bundledDependencies") bundled = true;
-      } else if (!["engines", "hasBin", "deprecated"].includes(key) || !value) fail("包元数据未知字段");
+      } else if (!["engines", "hasBin", "deprecated"].includes(key) || !value)
+        fail("包元数据未知字段");
     } else if (group === "peerDependencies" && /^      \S/u.test(line)) {
       const [key, value] = pair(line.slice(6));
       if (!namePattern.test(key) || !value || peers.has(key)) fail("包 peer 声明");
       peers.set(key, value);
     } else if (group === "peerDependenciesMeta" && /^      \S/u.test(line)) {
       const [key, value] = pair(line.slice(6));
-      if (value || !peers.has(key) || optionalPeers.has(key) || peer && !optionalPeers.has(peer)) fail("包 peer 可选声明");
+      if (value || !peers.has(key) || optionalPeers.has(key) || (peer && !optionalPeers.has(peer)))
+        fail("包 peer 可选声明");
       peer = key;
     } else if (group === "peerDependenciesMeta" && line === "        optional: true") {
       if (!peer || optionalPeers.has(peer)) fail("包 peer 可选声明");
       optionalPeers.add(peer);
-    } else if (group === "bundledDependencies" && /^      - /u.test(line)) {
+    } else if (group === "bundledDependencies" && line.startsWith("      - ")) {
       if (!namePattern.test(unquote(line.slice(8)))) fail("包内置依赖声明");
     } else fail("包元数据未知嵌套字段");
   }
-  if (!integrity || peer && !optionalPeers.has(peer)) fail("包元数据未完成");
+  if (!integrity || (peer && !optionalPeers.has(peer))) fail("包元数据未完成");
   return { integrity, platforms, peers, optionalPeers, bundled };
 }
 
 /** @param {{value: string, body: string[]} | undefined} row 快照原始块 */
 function snapshot(row) {
-  if (!row || !["", "{}"].includes(row.value) || row.value === "{}" && row.body.length) fail("锁快照结构");
+  if (!row || !["", "{}"].includes(row.value) || (row.value === "{}" && row.body.length))
+    fail("锁快照结构");
   /** @type {Map<string, {ref: string, optional: boolean}>} 快照直接依赖边 */
   const refs = new Map();
   const hints = new Set();
@@ -187,8 +235,15 @@ function snapshot(row) {
       groups.add(key);
       group = key;
       if (key === "optional" && value === "true") markedOptional = true;
-      else if (!["dependencies", "optionalDependencies", "transitivePeerDependencies"].includes(key) || value) fail("锁快照未知字段");
-    } else if (["dependencies", "optionalDependencies"].includes(group) && /^      \S/u.test(line)) {
+      else if (
+        !["dependencies", "optionalDependencies", "transitivePeerDependencies"].includes(key) ||
+        value
+      )
+        fail("锁快照未知字段");
+    } else if (
+      ["dependencies", "optionalDependencies"].includes(group) &&
+      /^      \S/u.test(line)
+    ) {
       const [key, raw] = pair(line.slice(6));
       const ref = unquote(raw);
       if (!namePattern.test(key) || !ref || refs.has(key)) fail("锁快照重复或非法依赖");
@@ -209,7 +264,9 @@ function compare(a, b) {
 
 /** @param {Record<string, string[]>} platforms 锁中的平台条件 */
 function compatible(platforms) {
-  return Object.entries({ os: "linux", cpu: "x64", libc: "glibc" }).every(([key, value]) => !platforms[key] || platforms[key].includes(value));
+  return Object.entries({ os: "linux", cpu: "x64", libc: "glibc" }).every(
+    ([key, value]) => !platforms[key] || platforms[key].includes(value),
+  );
 }
 
 /** 共享固定锁解析和遍历，保留原三工具图序列化格式。
@@ -217,17 +274,36 @@ function compatible(platforms) {
  * @param {boolean} installation 是否推导五导入器候选范围
  */
 function deriveGraph(source, installation) {
-  if (typeof source !== "string" || !source.length || source.length > 512 * 1024 || source.includes("\r") || source.includes("\0")) fail("固定锁文本范围");
+  if (
+    typeof source !== "string" ||
+    !source.length ||
+    source.length > 512 * 1024 ||
+    source.includes("\r") ||
+    source.includes("\0")
+  )
+    fail("固定锁文本范围");
   const lines = source.split("\n");
   if (lines.length > 20_000 || lines.some((line) => line.length > 8192)) fail("固定锁行预算");
-  const docs = lines.flatMap((line, i) => line === "---" ? [i] : []);
-  if (docs.length !== 2 || docs[0] !== 0 || docs.some((i) => lines[i + 1] !== "lockfileVersion: '9.0'")) fail("固定双文档锁格式");
+  const docs = lines.flatMap((line, i) => (line === "---" ? [i] : []));
+  if (
+    docs.length !== 2 ||
+    docs[0] !== 0 ||
+    docs.some((i) => lines[i + 1] !== "lockfileVersion: '9.0'")
+  )
+    fail("固定双文档锁格式");
   const start = docs[1] + 2;
   const end = lines.length;
   const boot = section(lines, "importers", 2, docs[1]);
-  if (!boot.get(".")?.body.includes("    packageManagerDependencies:") || !boot.get(".")?.body.includes("        version: 12.23.0")) fail("独立引导锁文档");
-  const sections = ["importers:", "packages:", "snapshots:"].map((name) => lines.indexOf(name, start));
-  if (sections[0] < start || sections[1] <= sections[0] || sections[2] <= sections[1]) fail("工作区锁分区顺序");
+  if (
+    !boot.get(".")?.body.includes("    packageManagerDependencies:") ||
+    !boot.get(".")?.body.includes("        version: 12.23.0")
+  )
+    fail("独立引导锁文档");
+  const sections = ["importers:", "packages:", "snapshots:"].map((name) =>
+    lines.indexOf(name, start),
+  );
+  if (sections[0] < start || sections[1] <= sections[0] || sections[2] <= sections[1])
+    fail("工作区锁分区顺序");
   const imports = section(lines, "importers", start, end);
   const packages = section(lines, "packages", start, end);
   const snapshots = section(lines, "snapshots", start, end);
@@ -236,7 +312,8 @@ function deriveGraph(source, installation) {
   const patches = new Map();
   if (lines.indexOf("patchedDependencies:", start) !== -1) {
     for (const [key, row] of section(lines, "patchedDependencies", start, end)) {
-      if (row.body.length || !/^[a-f0-9]{64}$/u.test(row.value) || identity(key).suffix) fail("锁补丁标识");
+      if (row.body.length || !/^[a-f0-9]{64}$/u.test(row.value) || identity(key).suffix)
+        fail("锁补丁标识");
       patches.set(key, row.value);
     }
   }
@@ -253,7 +330,8 @@ function deriveGraph(source, installation) {
     const id = identity(key);
     const patch = patches.get(id.base);
     const marker = /^\(patch_hash=([a-f0-9]{64})\)/u.exec(id.suffix)?.[1];
-    if (patch !== marker || id.suffix.slice(marker ? 77 : 0).includes("patch_hash=")) fail("快照补丁上下文");
+    if (patch !== marker || id.suffix.slice(marker ? 77 : 0).includes("patch_hash="))
+      fail("快照补丁上下文");
     let info = metas.get(id.base);
     if (!info) {
       info = packageMeta(packages.get(id.base));
@@ -279,58 +357,98 @@ function deriveGraph(source, installation) {
     for (const importerName of installationImporters) {
       const refs = importer(imports.get(importerName));
       for (const [name, row] of [...refs].sort(([a], [b]) => compare(a, b))) {
-        const expected = installationWorkspaceLinks.find((link) => link.importer === importerName && link.name === name);
+        const expected = installationWorkspaceLinks.find(
+          (link) => link.importer === importerName && link.name === name,
+        );
         if (expected || row.ref.startsWith("link:")) {
-          if (!expected || expected.ref !== row.ref || expected.group !== row.group) fail("固定安装范围工作区链接不匹配");
+          if (!expected || expected.ref !== row.ref || expected.group !== row.group)
+            fail("固定安装范围工作区链接不匹配");
           workspaceLinks.push({ importer: importerName, name, ...row });
         } else {
           const key = lookup(name, row.ref);
           const optional = row.group === "optionalDependencies";
           const platformExcluded = !compatible(meta(key).platforms);
           if (platformExcluded && !optional) fail("必需直接依赖平台不匹配");
-          installationRoots.push({ importer: importerName, name, ...row, snapshot: key, optional, platformExcluded });
+          installationRoots.push({
+            importer: importerName,
+            name,
+            ...row,
+            snapshot: key,
+            optional,
+            platformExcluded,
+          });
         }
       }
     }
-    if (workspaceLinks.length !== installationWorkspaceLinks.length) fail("固定安装范围工作区链接缺失");
+    if (workspaceLinks.length !== installationWorkspaceLinks.length)
+      fail("固定安装范围工作区链接缺失");
   }
   const pending = installation
-    ? [...new Set(installationRoots.filter((root) => !root.platformExcluded).map((root) => root.snapshot))]
+    ? [
+        ...new Set(
+          installationRoots.filter((root) => !root.platformExcluded).map((root) => root.snapshot),
+        ),
+      ]
     : roots.map((root) => root.snapshot);
   if (pending.length > 3000) fail("依赖快照预算");
   const queued = new Set(pending);
-  const excluded = new Set(installationRoots.filter((root) => root.platformExcluded).map((root) => root.snapshot));
+  const excluded = new Set(
+    installationRoots.filter((root) => root.platformExcluded).map((root) => root.snapshot),
+  );
   let edgeCount = 0;
   for (let index = 0; index < pending.length; index++) {
     const key = pending[index];
     const m = meta(key);
     if (!compatible(m.platforms) || m.bundled) fail("可达包平台或内置依赖尚未支持");
     const s = snapshot(snapshots.get(key));
-    const edges = [...s.refs].sort(([a], [b]) => compare(a, b)).map(([name, row]) => {
-      if (++edgeCount > 20_000) fail("依赖边预算");
-      const target = lookup(name, row.ref);
-      const platformExcluded = !compatible(meta(target).platforms);
-      if (platformExcluded) {
-        if (!row.optional || m.peers.has(name) && !m.optionalPeers.has(name)) fail("必需依赖平台不匹配");
-        excluded.add(target);
-      } else if (!queued.has(target)) {
-        if (queued.size >= 3000) fail("依赖快照预算");
-        queued.add(target);
-        pending.push(target);
-      }
-      return { name, target, optional: row.optional, peer: m.peers.has(name), platformExcluded };
+    const edges = [...s.refs]
+      .sort(([a], [b]) => compare(a, b))
+      .map(([name, row]) => {
+        if (++edgeCount > 20_000) fail("依赖边预算");
+        const target = lookup(name, row.ref);
+        const platformExcluded = !compatible(meta(target).platforms);
+        if (platformExcluded) {
+          if (!row.optional || (m.peers.has(name) && !m.optionalPeers.has(name)))
+            fail("必需依赖平台不匹配");
+          excluded.add(target);
+        } else if (!queued.has(target)) {
+          if (queued.size >= 3000) fail("依赖快照预算");
+          queued.add(target);
+          pending.push(target);
+        }
+        return { name, target, optional: row.optional, peer: m.peers.has(name), platformExcluded };
+      });
+    const peers = [...m.peers]
+      .sort(([a], [b]) => compare(a, b))
+      .map(([name, range]) => {
+        const optional = m.optionalPeers.has(name);
+        if (
+          !optional &&
+          !edges.some((edge) => edge.name === name && !edge.platformExcluded && !edge.optional)
+        )
+          fail("必需 peer 未绑定");
+        return { name, range, optional };
+      });
+    nodes.set(key, {
+      snapshot: key,
+      name: m.name,
+      version: m.version,
+      integrity: m.integrity,
+      patchHash: m.patchHash,
+      markedOptional: s.markedOptional,
+      platforms: m.platforms,
+      peers,
+      transitivePeers: s.hints,
+      edges,
     });
-    const peers = [...m.peers].sort(([a], [b]) => compare(a, b)).map(([name, range]) => {
-      const optional = m.optionalPeers.has(name);
-      if (!optional && !edges.some((edge) => edge.name === name && !edge.platformExcluded && !edge.optional)) fail("必需 peer 未绑定");
-      return { name, range, optional };
-    });
-    nodes.set(key, { snapshot: key, name: m.name, version: m.version, integrity: m.integrity, patchHash: m.patchHash,
-      markedOptional: s.markedOptional, platforms: m.platforms, peers, transitivePeers: s.hints, edges });
   }
-  const required = new Set(installation
-    ? installationRoots.filter((root) => !root.optional && !root.platformExcluded).map((root) => root.snapshot)
-    : roots.map((root) => root.snapshot));
+  const required = new Set(
+    installation
+      ? installationRoots
+          .filter((root) => !root.optional && !root.platformExcluded)
+          .map((root) => root.snapshot)
+      : roots.map((root) => root.snapshot),
+  );
   const queue = [...required];
   for (let i = 0; i < queue.length; i++) {
     const node = nodes.get(queue[i]);
@@ -342,16 +460,32 @@ function deriveGraph(source, installation) {
       }
     }
   }
-  const reachable = [...nodes.values()].sort((a, b) => compare(a.snapshot, b.snapshot)).map((node) => ({ ...node, required: required.has(node.snapshot) }));
-  const directDependencies = [...direct].sort(([a], [b]) => compare(a, b)).map(([name, row]) => ({ name, ...row }));
+  const reachable = [...nodes.values()]
+    .sort((a, b) => compare(a.snapshot, b.snapshot))
+    .map((node) => ({ ...node, required: required.has(node.snapshot) }));
+  const directDependencies = [...direct]
+    .sort(([a], [b]) => compare(a, b))
+    .map(([name, row]) => ({ name, ...row }));
   const edges = reachable.flatMap((node) => node.edges);
-  const graph = { targetPlatform: { os: "linux", cpu: "x64", libc: "glibc" }, roots, directDependencies, nodes: reachable,
-    excludedSnapshots: [...excluded].sort(compare), counts: {
-      reachableSnapshots: reachable.length, requiredSnapshots: required.size, optionalOnlySnapshots: reachable.length - required.size,
-      compatibleEdges: edges.filter((edge) => !edge.platformExcluded).length, compatiblePeerEdges: edges.filter((edge) => !edge.platformExcluded && edge.peer).length,
-      compatibleOptionalEdges: edges.filter((edge) => !edge.platformExcluded && edge.optional).length, platformExcludedSnapshots: excluded.size,
-      platformExcludedEdges: edges.filter((edge) => edge.platformExcluded).length, workspaceLinks: directDependencies.filter((row) => row.ref.startsWith("link:")).length,
-    } };
+  const graph = {
+    targetPlatform: { os: "linux", cpu: "x64", libc: "glibc" },
+    roots,
+    directDependencies,
+    nodes: reachable,
+    excludedSnapshots: [...excluded].sort(compare),
+    counts: {
+      reachableSnapshots: reachable.length,
+      requiredSnapshots: required.size,
+      optionalOnlySnapshots: reachable.length - required.size,
+      compatibleEdges: edges.filter((edge) => !edge.platformExcluded).length,
+      compatiblePeerEdges: edges.filter((edge) => !edge.platformExcluded && edge.peer).length,
+      compatibleOptionalEdges: edges.filter((edge) => !edge.platformExcluded && edge.optional)
+        .length,
+      platformExcludedSnapshots: excluded.size,
+      platformExcludedEdges: edges.filter((edge) => edge.platformExcluded).length,
+      workspaceLinks: directDependencies.filter((row) => row.ref.startsWith("link:")).length,
+    },
+  };
   return { graph, installationRoots, workspaceLinks };
 }
 
@@ -376,7 +510,8 @@ export function deriveNativeToolInstallationGraph(source) {
       workspaceLinks: workspaceLinks.length,
       directExternalReferences: installationRoots.length,
       distinctDirectSnapshots: new Set(installationRoots.map((root) => root.snapshot)).size,
-      platformExcludedDirectReferences: installationRoots.filter((root) => root.platformExcluded).length,
+      platformExcludedDirectReferences: installationRoots.filter((root) => root.platformExcluded)
+        .length,
     },
   };
 }

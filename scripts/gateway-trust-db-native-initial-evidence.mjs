@@ -1,6 +1,12 @@
 import { isDeepStrictEqual } from "node:util";
-import { gatewayTrustInitialSystemAclSql, matchGatewayTrustSystemAcl } from "./gateway-trust-db-native-system-acl.mjs";
-import { gatewayTrustInitialExtensionSql, matchGatewayTrustInitialExtension } from "./gateway-trust-db-native-extension-evidence.mjs";
+import {
+  gatewayTrustInitialSystemAclSql,
+  matchGatewayTrustSystemAcl,
+} from "./gateway-trust-db-native-system-acl.mjs";
+import {
+  gatewayTrustInitialExtensionSql,
+  matchGatewayTrustInitialExtension,
+} from "./gateway-trust-db-native-extension-evidence.mjs";
 import { gatewayTrustBootstrap as target } from "./gateway-trust-db-bootstrap.mjs";
 
 // 初始与安装后共用固定成员关系；不从受检数据库生成预期名册。
@@ -10,10 +16,23 @@ FROM pg_catalog.pg_auth_members a
 LEFT JOIN pg_catalog.pg_roles r ON r.oid = a.roleid
 LEFT JOIN pg_catalog.pg_roles m ON m.oid = a.member
 LEFT JOIN pg_catalog.pg_roles g ON g.oid = a.grantor`;
-export const gatewayTrustMemberships = Object.freeze(["pg_read_all_settings", "pg_read_all_stats", "pg_stat_scan_tables"]
-  .map((role) => Object.freeze({ role, member: "pg_monitor", grantor: target.owner, admin: false, inherit: true, setRole: true })));
+export const gatewayTrustMemberships = Object.freeze(
+  ["pg_read_all_settings", "pg_read_all_stats", "pg_stat_scan_tables"].map((role) =>
+    Object.freeze({
+      role,
+      member: "pg_monitor",
+      grantor: target.owner,
+      admin: false,
+      inherit: true,
+      setRole: true,
+    }),
+  ),
+);
 
-export { gatewayTrustBaselineSystemAclSql, gatewayTrustInitialSystemAclSql } from "./gateway-trust-db-native-system-acl.mjs";
+export {
+  gatewayTrustBaselineSystemAclSql,
+  gatewayTrustInitialSystemAclSql,
+} from "./gateway-trust-db-native-system-acl.mjs";
 
 // 展开全部 ACL，不按允许角色或权限过滤；文本 JSON 避免依赖驱动的 JSON 类型解码。
 const databaseAclSql = `SELECT d.datname::text AS name, d.datdba = 10 AS "ownerMatched",
@@ -49,7 +68,8 @@ function requireMatch(condition, stage) {
 
 /** @param {unknown} value 待核验的行。 @param {string} stage 固定脱敏阶段。 @returns {Record<string, unknown>} 独立行投影。 */
 function object(value, stage) {
-  if (value === null || typeof value !== "object" || Array.isArray(value)) throw new Error("可信采集初始原生证据不一致：" + stage);
+  if (value === null || typeof value !== "object" || Array.isArray(value))
+    throw new Error("可信采集初始原生证据不一致：" + stage);
   return Object.fromEntries(Object.entries(value));
 }
 
@@ -65,10 +85,18 @@ function text(value, maximum) {
 
 /** @param {boolean} template 是否为模板数据库。 */
 function expectedDatabaseAcl(template) {
-  const owner = ["CREATE", "CONNECT", "TEMPORARY"].map((privilege) =>
-    ({ grantor: "10", grantee: "10", privilege, grantable: false }));
-  const publicPrivileges = (template ? ["CONNECT"] : ["CONNECT", "TEMPORARY"]).map((privilege) =>
-    ({ grantor: "10", grantee: "0", privilege, grantable: false }));
+  const owner = ["CREATE", "CONNECT", "TEMPORARY"].map((privilege) => ({
+    grantor: "10",
+    grantee: "10",
+    privilege,
+    grantable: false,
+  }));
+  const publicPrivileges = (template ? ["CONNECT"] : ["CONNECT", "TEMPORARY"]).map((privilege) => ({
+    grantor: "10",
+    grantee: "0",
+    privilege,
+    grantable: false,
+  }));
   return [...owner, ...publicPrivileges];
 }
 
@@ -83,8 +111,11 @@ function databaseAclMatched(value, template) {
     return false;
   }
   const expected = expectedDatabaseAcl(template);
-  return Array.isArray(actual) && actual.length === expected.length &&
-    expected.every((entry) => actual.filter((row) => isDeepStrictEqual(row, entry)).length === 1);
+  return (
+    Array.isArray(actual) &&
+    actual.length === expected.length &&
+    expected.every((entry) => actual.filter((row) => isDeepStrictEqual(row, entry)).length === 1)
+  );
 }
 
 /**
@@ -99,26 +130,58 @@ export async function readGatewayTrustNativeInitialEvidence(read) {
 
   const databases = await read(queries[1].sql, queries[1].stage, 4);
   const databaseAcls = [target.database, "postgres", "template0", "template1"].map((name) => {
-    const matches = databases.map((row) => object(row, queries[1].stage)).filter((row) => row.name === name);
+    const matches = databases
+      .map((row) => object(row, queries[1].stage))
+      .filter((row) => row.name === name);
     requireMatch(matches.length === 1, queries[1].stage);
     const item = matches[0];
     const template = name === "template0" || name === "template1";
     // 普通库要求原始 NULL；模板库要求显式 ACL。空数组不得回退到默认授权。
-    requireMatch(isDeepStrictEqual(item, {
-      name, ownerMatched: true, rawAclNull: !template, expandedAcl: item.expandedAcl,
-    }) && databaseAclMatched(item.expandedAcl, template), queries[1].stage);
+    requireMatch(
+      isDeepStrictEqual(item, {
+        name,
+        ownerMatched: true,
+        rawAclNull: !template,
+        expandedAcl: item.expandedAcl,
+      }) && databaseAclMatched(item.expandedAcl, template),
+      queries[1].stage,
+    );
     return { name, rawAclNull: !template, expandedAclCount: template ? 4 : 5 };
   });
 
   const members = await read(queries[2].sql, queries[2].stage, gatewayTrustMemberships.length);
-  requireMatch(gatewayTrustMemberships.every((expected) =>
-    members.filter((row) => isDeepStrictEqual(row, expected)).length === 1), queries[2].stage);
-  requireMatch(matchGatewayTrustSystemAcl(await read(queries[3].sql, queries[3].stage, 1), false), queries[3].stage);
+  requireMatch(
+    gatewayTrustMemberships.every(
+      (expected) => members.filter((row) => isDeepStrictEqual(row, expected)).length === 1,
+    ),
+    queries[2].stage,
+  );
+  requireMatch(
+    matchGatewayTrustSystemAcl(await read(queries[3].sql, queries[3].stage, 1), false),
+    queries[3].stage,
+  );
 
   const settings = object((await read(queries[4].sql, queries[4].stage, 1))[0], queries[4].stage);
   const { dateStyle, intervalStyle, byteaOutput, lcMonetary } = settings;
-  requireMatch(typeof dateStyle === "string" && /^ISO, (MDY|DMY|YMD)$/u.test(dateStyle) &&
-    intervalStyle === "postgres" && byteaOutput === "hex" && text(lcMonetary, 128) &&
-    isDeepStrictEqual(settings, { timeZone: "UTC", dateStyle, intervalStyle, byteaOutput, lcMonetary }), queries[4].stage);
-  return { version: "1.0", extensionMemberOids, databaseAcls, settings: { timeZone: "UTC", dateStyle, intervalStyle, byteaOutput, lcMonetary } };
+  requireMatch(
+    typeof dateStyle === "string" &&
+      /^ISO, (MDY|DMY|YMD)$/u.test(dateStyle) &&
+      intervalStyle === "postgres" &&
+      byteaOutput === "hex" &&
+      text(lcMonetary, 128) &&
+      isDeepStrictEqual(settings, {
+        timeZone: "UTC",
+        dateStyle,
+        intervalStyle,
+        byteaOutput,
+        lcMonetary,
+      }),
+    queries[4].stage,
+  );
+  return {
+    version: "1.0",
+    extensionMemberOids,
+    databaseAcls,
+    settings: { timeZone: "UTC", dateStyle, intervalStyle, byteaOutput, lcMonetary },
+  };
 }

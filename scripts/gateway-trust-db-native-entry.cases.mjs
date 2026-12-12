@@ -12,7 +12,11 @@ const done = "GATEWAY_TRUST_NATIVE_TOOL_DONE\n";
 /** @param {string | Buffer} input 合成输入。 @param {string[]} [args] 负向参数。 */
 function run(input, args = []) {
   const result = spawnSync(process.execPath, [script, ...args], {
-    input, encoding: "utf8", timeout: 20000, shell: false, windowsHide: true,
+    input,
+    encoding: "utf8",
+    timeout: 20000,
+    shell: false,
+    windowsHide: true,
   });
   assert.equal(result.error, undefined);
   assert.equal(result.signal, null);
@@ -35,7 +39,12 @@ void test("拒绝空输入、截断、缺少换行与错误帧", () => {
 });
 
 void test("拒绝重复、尾随及二进制输入且不回显", () => {
-  for (const input of [finish + finish, finish + "额外输入", Buffer.from([255, 0, 10]), Buffer.alloc(65536, 65)]) {
+  for (const input of [
+    finish + finish,
+    finish + "额外输入",
+    Buffer.from([255, 0, 10]),
+    Buffer.alloc(65536, 65),
+  ]) {
     const result = run(input);
     assert.equal(result.status, 1);
     assert.equal(result.stdout, ready);
@@ -49,13 +58,21 @@ void test("额外参数不能替换固定入口或执行命令", () => {
 });
 
 void test("收到固定就绪后接受分段帧并在 EOF 后退出", async (t) => {
-  const child = spawn(process.execPath, [script], { shell: false, windowsHide: true, stdio: "pipe" });
-  t.after(() => { if (child.exitCode === null && child.signalCode === null) child.kill(); });
+  const child = spawn(process.execPath, [script], {
+    shell: false,
+    windowsHide: true,
+    stdio: "pipe",
+  });
+  t.after(() => {
+    if (child.exitCode === null && child.signalCode === null) child.kill();
+  });
   const closed = once(child, "close");
   let stdout = "";
   let stderr = "";
   child.stderr.setEncoding("utf8");
-  child.stderr.on("data", (chunk) => { stderr += chunk; });
+  child.stderr.on("data", (chunk) => {
+    stderr += chunk;
+  });
   child.stdout.setEncoding("utf8");
   let sent = false;
   child.stdout.on("data", (chunk) => {
@@ -73,13 +90,21 @@ void test("收到固定就绪后接受分段帧并在 EOF 后退出", async (t) 
 });
 
 void test("完整帧未结束输入时仍在固定预算内拒绝并退出", { timeout: 22000 }, async (t) => {
-  const child = spawn(process.execPath, [script], { shell: false, windowsHide: true, stdio: "pipe" });
-  t.after(() => { if (child.exitCode === null && child.signalCode === null) child.kill(); });
+  const child = spawn(process.execPath, [script], {
+    shell: false,
+    windowsHide: true,
+    stdio: "pipe",
+  });
+  t.after(() => {
+    if (child.exitCode === null && child.signalCode === null) child.kill();
+  });
   const closed = once(child, "close");
   let stdout = "";
   let stderr = "";
   child.stderr.setEncoding("utf8");
-  child.stderr.on("data", (chunk) => { stderr += chunk; });
+  child.stderr.on("data", (chunk) => {
+    stderr += chunk;
+  });
   child.stdout.setEncoding("utf8");
   let sent = false;
   child.stdout.on("data", (chunk) => {

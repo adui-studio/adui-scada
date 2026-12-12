@@ -9,10 +9,24 @@ export const nativeToolBaseIndexes = Object.freeze({
   bookworm: "sha256:5711a0d445a1af54af9589066c646df387d1831a608226f4cd694fc59e745059",
   "bookworm-slim": "sha256:6f7b03f7c2c8e2e784dcf9295400527b9b1270fd37b7e9a7285cf83b6951452d",
 });
-const indexTypes = ["application/vnd.oci.image.index.v1+json", "application/vnd.docker.distribution.manifest.list.v2+json"];
-const manifestTypes = ["application/vnd.oci.image.manifest.v1+json", "application/vnd.docker.distribution.manifest.v2+json"];
-const configTypes = ["application/vnd.oci.image.config.v1+json", "application/vnd.docker.container.image.v1+json"];
-const layerTypes = ["application/vnd.oci.image.layer.v1.tar", "application/vnd.oci.image.layer.v1.tar+gzip", "application/vnd.oci.image.layer.v1.tar+zstd", "application/vnd.docker.image.rootfs.diff.tar.gzip"];
+const indexTypes = [
+  "application/vnd.oci.image.index.v1+json",
+  "application/vnd.docker.distribution.manifest.list.v2+json",
+];
+const manifestTypes = [
+  "application/vnd.oci.image.manifest.v1+json",
+  "application/vnd.docker.distribution.manifest.v2+json",
+];
+const configTypes = [
+  "application/vnd.oci.image.config.v1+json",
+  "application/vnd.docker.container.image.v1+json",
+];
+const layerTypes = [
+  "application/vnd.oci.image.layer.v1.tar",
+  "application/vnd.oci.image.layer.v1.tar+gzip",
+  "application/vnd.oci.image.layer.v1.tar+zstd",
+  "application/vnd.docker.image.rootfs.diff.tar.gzip",
+];
 const digestPattern = /^sha256:[0-9a-f]{64}$/u;
 const jsonLimit = 2 * 1024 * 1024;
 const confirmation = "--confirm-review-gateway-trust-native-tool-base";
@@ -45,7 +59,13 @@ function isRecord(value) {
  * @param {string} reason 固定阶段
  */
 function readJson(bytes, reason) {
-  if (!Buffer.isBuffer(bytes) || bytes.buffer instanceof SharedArrayBuffer || bytes.length === 0 || bytes.length > jsonLimit) fail(reason);
+  if (
+    !Buffer.isBuffer(bytes) ||
+    bytes.buffer instanceof SharedArrayBuffer ||
+    bytes.length === 0 ||
+    bytes.length > jsonLimit
+  )
+    fail(reason);
   /** @type {unknown} 外部 JSON 值 */
   let value;
   try {
@@ -65,9 +85,19 @@ function readJson(bytes, reason) {
  * @param {string} reason 固定阶段
  */
 function descriptor(value, types, reason) {
-  if (!isRecord(value) || typeof value.mediaType !== "string" || !types.includes(value.mediaType) ||
-    typeof value.digest !== "string" || !digestPattern.test(value.digest) || typeof value.size !== "number" ||
-    !Number.isSafeInteger(value.size) || value.size <= 0 || Object.hasOwn(value, "urls") || Object.hasOwn(value, "data")) fail(reason);
+  if (
+    !isRecord(value) ||
+    typeof value.mediaType !== "string" ||
+    !types.includes(value.mediaType) ||
+    typeof value.digest !== "string" ||
+    !digestPattern.test(value.digest) ||
+    typeof value.size !== "number" ||
+    !Number.isSafeInteger(value.size) ||
+    value.size <= 0 ||
+    Object.hasOwn(value, "urls") ||
+    Object.hasOwn(value, "data")
+  )
+    fail(reason);
   return Object.freeze({ mediaType: value.mediaType, digest: value.digest, size: value.size });
 }
 
@@ -81,9 +111,18 @@ function descriptor(value, types, reason) {
  */
 export function reviewNativeToolBaseMetadata(expectedIndexDigest, raw) {
   const index = readJson(raw.index, "固定基础镜像索引格式");
-  if (!digestPattern.test(expectedIndexDigest) || digest(raw.index) !== expectedIndexDigest) fail("固定基础镜像索引摘要");
-  if (index.schemaVersion !== 2 || typeof index.mediaType !== "string" || !indexTypes.includes(index.mediaType) ||
-    Object.hasOwn(index, "subject") || !Array.isArray(index.manifests) || index.manifests.length === 0 || index.manifests.length > 64) fail("固定基础镜像索引结构");
+  if (!digestPattern.test(expectedIndexDigest) || digest(raw.index) !== expectedIndexDigest)
+    fail("固定基础镜像索引摘要");
+  if (
+    index.schemaVersion !== 2 ||
+    typeof index.mediaType !== "string" ||
+    !indexTypes.includes(index.mediaType) ||
+    Object.hasOwn(index, "subject") ||
+    !Array.isArray(index.manifests) ||
+    index.manifests.length === 0 ||
+    index.manifests.length > 64
+  )
+    fail("固定基础镜像索引结构");
   /** @type {unknown[]} 仅从原始索引选择唯一平台 */
   const entries = index.manifests;
   const selected = [];
@@ -92,7 +131,12 @@ export function reviewNativeToolBaseMetadata(expectedIndexDigest, raw) {
     const item = descriptor(entry, manifestTypes, "基础镜像平台描述符");
     if (seen.has(item.digest)) fail("基础镜像索引重复描述符");
     seen.add(item.digest);
-    if (isRecord(entry) && isRecord(entry.platform) && entry.platform.os === "linux" && entry.platform.architecture === "amd64") {
+    if (
+      isRecord(entry) &&
+      isRecord(entry.platform) &&
+      entry.platform.os === "linux" &&
+      entry.platform.architecture === "amd64"
+    ) {
       if (entry.platform.variant !== undefined) fail("基础镜像平台变体");
       selected.push(item);
     }
@@ -100,14 +144,32 @@ export function reviewNativeToolBaseMetadata(expectedIndexDigest, raw) {
   if (selected.length !== 1) fail("基础镜像 AMD64 平台数量");
   const platform = selected[0];
   const manifest = readJson(raw.manifest, "基础镜像平台清单格式");
-  if (raw.manifest.length !== platform.size || digest(raw.manifest) !== platform.digest) fail("基础镜像平台清单摘要或长度");
-  if (manifest.schemaVersion !== 2 || manifest.mediaType !== platform.mediaType || Object.hasOwn(manifest, "subject") ||
-    Object.hasOwn(manifest, "artifactType") || !Array.isArray(manifest.layers) || manifest.layers.length === 0 || manifest.layers.length >= 128) fail("基础镜像平台清单结构");
+  if (raw.manifest.length !== platform.size || digest(raw.manifest) !== platform.digest)
+    fail("基础镜像平台清单摘要或长度");
+  if (
+    manifest.schemaVersion !== 2 ||
+    manifest.mediaType !== platform.mediaType ||
+    Object.hasOwn(manifest, "subject") ||
+    Object.hasOwn(manifest, "artifactType") ||
+    !Array.isArray(manifest.layers) ||
+    manifest.layers.length === 0 ||
+    manifest.layers.length >= 128
+  )
+    fail("基础镜像平台清单结构");
   const configDescriptor = descriptor(manifest.config, configTypes, "基础镜像配置描述符");
   const config = readJson(raw.config, "基础镜像配置格式");
-  if (raw.config.length !== configDescriptor.size || digest(raw.config) !== configDescriptor.digest) fail("基础镜像配置摘要或长度");
-  if (config.os !== "linux" || config.architecture !== "amd64" || config.variant !== undefined || !isRecord(config.rootfs) ||
-    config.rootfs.type !== "layers" || !Array.isArray(config.rootfs.diff_ids) || config.rootfs.diff_ids.length !== manifest.layers.length) fail("基础镜像配置平台或层数量");
+  if (raw.config.length !== configDescriptor.size || digest(raw.config) !== configDescriptor.digest)
+    fail("基础镜像配置摘要或长度");
+  if (
+    config.os !== "linux" ||
+    config.architecture !== "amd64" ||
+    config.variant !== undefined ||
+    !isRecord(config.rootfs) ||
+    config.rootfs.type !== "layers" ||
+    !Array.isArray(config.rootfs.diff_ids) ||
+    config.rootfs.diff_ids.length !== manifest.layers.length
+  )
+    fail("基础镜像配置平台或层数量");
   /** @type {unknown[]} 先核对每个 DiffID 的实际类型 */
   const rawDiffIds = config.rootfs.diff_ids;
   const diffIds = rawDiffIds.map((id) => {
@@ -117,15 +179,24 @@ export function reviewNativeToolBaseMetadata(expectedIndexDigest, raw) {
   /** @type {unknown[]} 逐项校验层描述符 */
   const rawLayers = manifest.layers;
   const layers = rawLayers.map((item) => descriptor(item, layerTypes, "基础镜像文件系统层描述符"));
-  return Object.freeze({ indexDigest: expectedIndexDigest, manifestDigest: platform.digest, configDigest: configDescriptor.digest,
-    diffIds: Object.freeze(diffIds), layers: Object.freeze(layers), layerCount: layers.length });
+  return Object.freeze({
+    indexDigest: expectedIndexDigest,
+    manifestDigest: platform.digest,
+    configDigest: configDescriptor.digest,
+    diffIds: Object.freeze(diffIds),
+    layers: Object.freeze(layers),
+    layerCount: layers.length,
+  });
 }
 
 /** @param {BaseMaterials} materials 两种独立基础镜像证据，固定角色不能互换 */
 export function reviewNativeToolBaseMaterials(materials) {
   return Object.freeze({
     build: reviewNativeToolBaseMetadata(nativeToolBaseIndexes.bookworm, materials.bookworm),
-    runtime: reviewNativeToolBaseMetadata(nativeToolBaseIndexes["bookworm-slim"], materials["bookworm-slim"]),
+    runtime: reviewNativeToolBaseMetadata(
+      nativeToolBaseIndexes["bookworm-slim"],
+      materials["bookworm-slim"],
+    ),
   });
 }
 
@@ -138,22 +209,46 @@ export function reviewNativeToolBaseMaterials(materials) {
  * @param {CandidateArchiveEvidence} candidate 同次候选归档审核结果
  */
 export function reviewNativeToolBasePrefix(runtime, candidate) {
-  if (candidate.layerDigestsVerified !== true || candidate.buildMetadataBound !== true || !Array.isArray(candidate.layers) ||
-    candidate.layerCount !== candidate.layers.length || candidate.layers.length > 128 || candidate.layers.length <= runtime.layerCount ||
-    runtime.layerCount <= 0 || runtime.diffIds.length !== runtime.layerCount || runtime.layers.length !== runtime.layerCount) fail("候选归档基础层数量或审核状态");
+  if (
+    candidate.layerDigestsVerified !== true ||
+    candidate.buildMetadataBound !== true ||
+    !Array.isArray(candidate.layers) ||
+    candidate.layerCount !== candidate.layers.length ||
+    candidate.layers.length > 128 ||
+    candidate.layers.length <= runtime.layerCount ||
+    runtime.layerCount <= 0 ||
+    runtime.diffIds.length !== runtime.layerCount ||
+    runtime.layers.length !== runtime.layerCount
+  )
+    fail("候选归档基础层数量或审核状态");
   for (const item of candidate.layers) {
-    if (!item || typeof item.digest !== "string" || !digestPattern.test(item.digest) ||
-      typeof item.diffId !== "string" || !digestPattern.test(item.diffId) ||
-      !Number.isSafeInteger(item.size) || item.size <= 0 ||
-      !Number.isSafeInteger(item.expandedBytes) || item.expandedBytes <= 0) fail("候选归档层摘要格式");
+    if (
+      !item ||
+      typeof item.digest !== "string" ||
+      !digestPattern.test(item.digest) ||
+      typeof item.diffId !== "string" ||
+      !digestPattern.test(item.diffId) ||
+      !Number.isSafeInteger(item.size) ||
+      item.size <= 0 ||
+      !Number.isSafeInteger(item.expandedBytes) ||
+      item.expandedBytes <= 0
+    )
+      fail("候选归档层摘要格式");
   }
   for (const [index, id] of runtime.diffIds.entries()) {
     if (candidate.layers[index]?.diffId !== id) fail("运行基础层 DiffID 前缀");
   }
-  const compressedBaseDescriptorsMatched = runtime.layers.every((layer, index) =>
-    candidate.layers[index].digest === layer.digest && candidate.layers[index].size === layer.size);
-  return Object.freeze({ runtimeBaseLayerPrefixVerified: true, runtimeBaseLayerCount: runtime.layerCount,
-    candidateAddedLayerCount: candidate.layers.length - runtime.layerCount, compressedBaseDescriptorsMatched });
+  const compressedBaseDescriptorsMatched = runtime.layers.every(
+    (layer, index) =>
+      candidate.layers[index].digest === layer.digest &&
+      candidate.layers[index].size === layer.size,
+  );
+  return Object.freeze({
+    runtimeBaseLayerPrefixVerified: true,
+    runtimeBaseLayerCount: runtime.layerCount,
+    candidateAddedLayerCount: candidate.layers.length - runtime.layerCount,
+    compressedBaseDescriptorsMatched,
+  });
 }
 
 /**
@@ -174,7 +269,8 @@ export function readNativeToolBaseMaterials(root, fixedDirectory, readBounded) {
   const roster = (path, expected) => {
     fixedDirectory(path);
     const names = readdirSync(path);
-    if (names.length !== expected.length || !expected.every((name) => names.includes(name))) fail("固定基础镜像证据名册");
+    if (names.length !== expected.length || !expected.every((name) => names.includes(name)))
+      fail("固定基础镜像证据名册");
   };
   const roles = ["bookworm", "bookworm-slim"];
   roster(directory, roles);
@@ -183,7 +279,11 @@ export function readNativeToolBaseMaterials(root, fixedDirectory, readBounded) {
     const path = fixedDirectory(join(directory, role));
     const names = ["index.json", "manifest.json", "config.json"];
     roster(path, names);
-    const result = { index: readBounded(join(path, names[0]), jsonLimit), manifest: readBounded(join(path, names[1]), jsonLimit), config: readBounded(join(path, names[2]), jsonLimit) };
+    const result = {
+      index: readBounded(join(path, names[0]), jsonLimit),
+      manifest: readBounded(join(path, names[1]), jsonLimit),
+      config: readBounded(join(path, names[2]), jsonLimit),
+    };
     roster(path, names);
     return result;
   };
@@ -228,9 +328,18 @@ export async function runGatewayTrustNativeToolBase(root, originalReport, ports)
     if (!proof.prefix) fail("缺少同次基础层前缀证据");
     stage = "固定基础镜像证据后置复验";
     if (!isDeepStrictEqual(materials, ports.readBases(root))) fail("基础镜像原始证据变化");
-    return Object.freeze({ ...report, ...proof.prefix, status: "GATEWAY_TRUST_NATIVE_TOOL_BASE_PREFIX_REVIEWED",
-      buildBaseMetadataVerified: true, runtimeBaseMetadataVerified: true, baseEvidenceRechecked: true,
-      buildBase: bases.build, runtimeBase: bases.runtime, baseImageVerified: false, buildStageExecutionVerified: false });
+    return Object.freeze({
+      ...report,
+      ...proof.prefix,
+      status: "GATEWAY_TRUST_NATIVE_TOOL_BASE_PREFIX_REVIEWED",
+      buildBaseMetadataVerified: true,
+      runtimeBaseMetadataVerified: true,
+      baseEvidenceRechecked: true,
+      buildBase: bases.build,
+      runtimeBase: bases.runtime,
+      baseImageVerified: false,
+      buildStageExecutionVerified: false,
+    });
   } catch (error) {
     if (error instanceof NativeToolBaseError) throw error;
     fail(stage);
@@ -245,7 +354,8 @@ export function requireNativeToolBaseConfirmation(args) {
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
   try {
     requireNativeToolBaseConfirmation(process.argv.slice(2));
-    const { readOriginalReport, reviewRetainedNativeToolBuildEvidence } = await import("./gateway-trust-db-native-receipt.mjs");
+    const { readOriginalReport, reviewRetainedNativeToolBuildEvidence } =
+      await import("./gateway-trust-db-native-receipt.mjs");
     let original;
     try {
       original = readOriginalReport();
@@ -253,17 +363,30 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
       fail("原构建报告标准输入");
     }
     const { fixedDirectory, readBounded } = await import("./gateway-trust-db-native-build-run.mjs");
-    const { reviewGatewayTrustNativeToolArchive } = await import("./gateway-trust-db-native-archive.mjs");
+    const { reviewGatewayTrustNativeToolArchive } =
+      await import("./gateway-trust-db-native-archive.mjs");
     const { createLocalDockerRunner } = await import("./docker-opcua-lab.mjs");
-    const report = await runGatewayTrustNativeToolBase(resolve(import.meta.dirname, ".."), original, {
-      readBases: (root) => readNativeToolBaseMaterials(root, fixedDirectory, readBounded),
-      reviewBases: reviewNativeToolBaseMaterials,
-      exportPorts: { reviewReceipt: reviewRetainedNativeToolBuildEvidence, createRunner: createLocalDockerRunner,
-        readBounded, reviewArchive: reviewGatewayTrustNativeToolArchive },
-    });
+    const report = await runGatewayTrustNativeToolBase(
+      resolve(import.meta.dirname, ".."),
+      original,
+      {
+        readBases: (root) => readNativeToolBaseMaterials(root, fixedDirectory, readBounded),
+        reviewBases: reviewNativeToolBaseMaterials,
+        exportPorts: {
+          reviewReceipt: reviewRetainedNativeToolBuildEvidence,
+          createRunner: createLocalDockerRunner,
+          readBounded,
+          reviewArchive: reviewGatewayTrustNativeToolArchive,
+        },
+      },
+    );
     process.stdout.write(JSON.stringify(report) + "\n");
   } catch (error) {
-    process.stderr.write((error instanceof NativeToolBaseError ? error.message : "可信采集原生工具基础层复验未完成，外部异常已脱敏") + "\n");
+    process.stderr.write(
+      (error instanceof NativeToolBaseError
+        ? error.message
+        : "可信采集原生工具基础层复验未完成，外部异常已脱敏") + "\n",
+    );
     process.exitCode = 1;
   }
 }

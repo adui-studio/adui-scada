@@ -4,7 +4,10 @@ import { test } from "node:test";
 import { posix } from "node:path";
 import { createNativeToolFilesystemModel } from "./gateway-trust-db-native-filesystem.mjs";
 import { deriveNativeToolLockGraph } from "./gateway-trust-db-native-lock-graph.mjs";
-import { bindNativeToolDependencyLock, createNativeToolDependencyAudit } from "./gateway-trust-db-native-dependencies.mjs";
+import {
+  bindNativeToolDependencyLock,
+  createNativeToolDependencyAudit,
+} from "./gateway-trust-db-native-dependencies.mjs";
 
 const integrity = "sha512-" + "A".repeat(86) + "==";
 const patch = "a".repeat(64);
@@ -115,7 +118,12 @@ function setup(options = {}) {
   const nodes = new Map();
   /** @type {Map<string, Buffer>} 同次清单观察原文 */
   const originals = new Map();
-  const locations = new Map(graph.nodes.map((node, i) => [node.snapshot, store + "slot-" + i + "/node_modules/" + node.name]));
+  const locations = new Map(
+    graph.nodes.map((node, i) => [
+      node.snapshot,
+      store + "slot-" + i + "/node_modules/" + node.name,
+    ]),
+  );
   /** @param {string} path 规范夹具目录 */
   function directory(path) {
     if (!path || nodes.has(path)) return;
@@ -127,7 +135,11 @@ function setup(options = {}) {
     directory(path.slice(0, Math.max(0, path.lastIndexOf("/"))));
     const bytes = Buffer.from(JSON.stringify(data));
     originals.set(path, bytes);
-    nodes.set(path, { kind: "file", size: bytes.length, digest: "sha256:" + createHash("sha256").update(bytes).digest("hex") });
+    nodes.set(path, {
+      kind: "file",
+      size: bytes.length,
+      digest: "sha256:" + createHash("sha256").update(bytes).digest("hex"),
+    });
   }
   /** @param {string} path 实际入口 @param {string} target 最终目标 */
   function link(path, target) {
@@ -154,13 +166,22 @@ function setup(options = {}) {
     /** @type {Record<string, string>} 可选声明 */
     const optionalDependencies = {};
     const peerDependencies = Object.fromEntries(node.peers.map((peer) => [peer.name, "*"]));
-    const peerDependenciesMeta = Object.fromEntries(node.peers.filter((peer) => peer.optional).map((peer) => [peer.name, { optional: true }]));
+    const peerDependenciesMeta = Object.fromEntries(
+      node.peers.filter((peer) => peer.optional).map((peer) => [peer.name, { optional: true }]),
+    );
     for (const edge of node.edges) {
       if (!edge.peer) (edge.optional ? optionalDependencies : dependencies)[edge.name] = "*";
-      if (edge.platformExcluded || options.omitOptional && edge.optional) continue;
+      if (edge.platformExcluded || (options.omitOptional && edge.optional)) continue;
       link(slot(node.snapshot) + "/" + edge.name, location(edge.target));
     }
-    file(path + "/package.json", { name: node.name, version: node.version, dependencies, optionalDependencies, peerDependencies, peerDependenciesMeta });
+    file(path + "/package.json", {
+      name: node.name,
+      version: node.version,
+      dependencies,
+      optionalDependencies,
+      peerDependencies,
+      peerDependenciesMeta,
+    });
   }
   for (const entry of graph.roots) link(server + "/" + entry.name, location(entry.snapshot));
   const model = {
@@ -170,12 +191,14 @@ function setup(options = {}) {
     resolveDependencyPath: (path) => {
       const node = nodes.get(path);
       assert.ok(node);
-      return node.kind === "symlink" ? node.target ?? "" : path;
+      return node.kind === "symlink" ? (node.target ?? "") : path;
     },
     /** @param {string} path 已封存普通目录 */
     listDependencyChildren: (path) => {
       assert.equal(nodes.get(path)?.kind, "directory");
-      return [...nodes.keys()].filter((key) => key.startsWith(path + "/") && !key.slice(path.length + 1).includes("/")).map((key) => key.slice(path.length + 1));
+      return [...nodes.keys()]
+        .filter((key) => key.startsWith(path + "/") && !key.slice(path.length + 1).includes("/"))
+        .map((key) => key.slice(path.length + 1));
     },
   };
   function audit() {
@@ -183,7 +206,19 @@ function setup(options = {}) {
     for (const [path, bytes] of originals) observer.observe({ path, kind: "file" }, bytes);
     return observer;
   }
-  return { graph, nodes, originals, file, directory, link, location, slot, model, audit, run: () => audit().finish(model) };
+  return {
+    graph,
+    nodes,
+    originals,
+    file,
+    directory,
+    link,
+    location,
+    slot,
+    model,
+    audit,
+    run: () => audit().finish(model),
+  };
 }
 
 const prisma = "prisma@8.0.0-rc.35";
@@ -226,7 +261,10 @@ void test("必需边缺失即使根目录存在同名包仍拒绝", () => {
 void test("可选缺失的根目录或提升目录回退必须拒绝", () => {
   for (const directory of [root, store + "node_modules"]) {
     const f = setup({ omitOptional: true });
-    f.file(store + "elsewhere/node_modules/optional/package.json", { name: "optional", version: "1.0.0" });
+    f.file(store + "elsewhere/node_modules/optional/package.json", {
+      name: "optional",
+      version: "1.0.0",
+    });
     f.link(directory + "/optional", store + "elsewhere/node_modules/optional");
     assert.throws(f.run, /祖先回退候选/u);
   }
@@ -234,7 +272,10 @@ void test("可选缺失的根目录或提升目录回退必须拒绝", () => {
 
 void test("平台排除的依赖不能装入访问槽位", () => {
   const f = setup();
-  f.file(store + "foreign-slot/node_modules/foreign/package.json", { name: "foreign", version: "1.0.0" });
+  f.file(store + "foreign-slot/node_modules/foreign/package.json", {
+    name: "foreign",
+    version: "1.0.0",
+  });
   f.link(f.slot(prisma) + "/foreign", store + "foreign-slot/node_modules/foreign");
   assert.throws(f.run, /平台排除依赖实际存在/u);
 });
@@ -263,19 +304,35 @@ void test("错误包名称、版本及别名目标拒绝", () => {
 
 void test("实际必需依赖、peer 声明及未锁定可选声明不能被替换", () => {
   const f = setup();
-  f.file(f.location(firstPeer) + "/package.json", { name: "peer", version: "1.0.0", peerDependencies: { pg: "*" } });
+  f.file(f.location(firstPeer) + "/package.json", {
+    name: "peer",
+    version: "1.0.0",
+    peerDependencies: { pg: "*" },
+  });
   assert.throws(f.run, /peer 声明/u);
   const other = setup({ omitOptional: true });
-  other.file(other.location(prisma) + "/package.json", { name: "prisma", version: "8.0.0-rc.35", dependencies: { alias: "*", peer: "*", optional: "*" }, optionalDependencies: { foreign: "*" } });
+  other.file(other.location(prisma) + "/package.json", {
+    name: "prisma",
+    version: "8.0.0-rc.35",
+    dependencies: { alias: "*", peer: "*", optional: "*" },
+    optionalDependencies: { foreign: "*" },
+  });
   assert.throws(other.run, /必需声明被降级/u);
   const extra = setup();
-  extra.file(extra.location(pg) + "/package.json", { name: "pg", version: "8.23.1", optionalDependencies: { surprise: "*" } });
+  extra.file(extra.location(pg) + "/package.json", {
+    name: "pg",
+    version: "8.23.1",
+    optionalDependencies: { surprise: "*" },
+  });
   assert.throws(extra.run, /未锁定依赖声明/u);
 });
 
 void test("访问槽位额外链接和包内嵌依赖拒绝，未遍历包单独计数", () => {
   const f = setup();
-  f.file(store + "unrelated/node_modules/unrelated/package.json", { name: "unrelated", version: "1.0.0" });
+  f.file(store + "unrelated/node_modules/unrelated/package.json", {
+    name: "unrelated",
+    version: "1.0.0",
+  });
   assert.equal(f.run().unrelatedManifestCount, 1);
   f.link(f.slot(prisma) + "/surprise", store + "unrelated/node_modules/unrelated");
   assert.throws(f.run, /槽位存在额外/u);
@@ -289,9 +346,19 @@ void test("实际清单观察拒绝硬链接、重复原文、超限及最终身
   const path = f.location(pg) + "/package.json";
   const bytes = f.originals.get(path);
   assert.ok(bytes);
-  assert.throws(() => createNativeToolDependencyAudit(f.graph).observe({ path, kind: "hardlink" }, bytes), /原文或预算/u);
+  assert.throws(
+    () => createNativeToolDependencyAudit(f.graph).observe({ path, kind: "hardlink" }, bytes),
+    /原文或预算/u,
+  );
   assert.throws(() => f.audit().observe({ path, kind: "file" }, bytes), /原文或预算/u);
-  assert.throws(() => createNativeToolDependencyAudit(f.graph).observe({ path, kind: "file" }, Buffer.alloc(256 * 1024 + 1)), /原文或预算/u);
+  assert.throws(
+    () =>
+      createNativeToolDependencyAudit(f.graph).observe(
+        { path, kind: "file" },
+        Buffer.alloc(256 * 1024 + 1),
+      ),
+    /原文或预算/u,
+  );
   const node = f.nodes.get(path);
   assert.ok(node);
   node.digest = "sha256:" + "0".repeat(64);
@@ -303,7 +370,11 @@ void test("已封存或失败的审核器不能复用签发报告", () => {
   const observer = f.audit();
   observer.finish(f.model);
   assert.throws(() => observer.finish(f.model), /封存或失效/u);
-  assert.throws(() => observer.observe({ path: f.location(pg) + "/package.json", kind: "file" }, Buffer.from("{}")), /封存或失效/u);
+  assert.throws(
+    () =>
+      observer.observe({ path: f.location(pg) + "/package.json", kind: "file" }, Buffer.from("{}")),
+    /封存或失效/u,
+  );
   const broken = f.audit();
   f.nodes.delete(f.slot(prisma) + "/peer");
   assert.throws(() => broken.finish(f.model), /必需依赖链接缺失/u);
@@ -343,7 +414,7 @@ function tar(fixture) {
     header.write("00", 263, "ascii");
     const checksum = header.reduce((total, byte) => total + byte, 0);
     header.write(checksum.toString(8).padStart(6, "0") + "\0 ", 148, "ascii");
-    chunks.push(header, bytes, Buffer.alloc((512 - bytes.length % 512) % 512));
+    chunks.push(header, bytes, Buffer.alloc((512 - (bytes.length % 512)) % 512));
   }
   return Buffer.concat([...chunks, Buffer.alloc(1024)]);
 }
@@ -382,16 +453,43 @@ void test("真实内层模型拒绝悬空 workspace 链接并拒绝访问槽位�
 
 void test("独立锁记录和图摘要绑定，不接受输入重复记录或图变化", () => {
   const graph = deriveNativeToolLockGraph(fixture);
-  const lock = { path: "pnpm-lock.yaml", blob: "a".repeat(40), size: 335065, sha256: "b".repeat(64) };
-  const proof = { sourceCommit: "固定提交", lock, graph, graphSha256: createHash("sha256").update(JSON.stringify(graph)).digest("hex"), expectedLockGraphVerified: true };
+  const lock = {
+    path: "pnpm-lock.yaml",
+    blob: "a".repeat(40),
+    size: 335065,
+    sha256: "b".repeat(64),
+  };
+  const proof = {
+    sourceCommit: "固定提交",
+    lock,
+    graph,
+    graphSha256: createHash("sha256").update(JSON.stringify(graph)).digest("hex"),
+    expectedLockGraphVerified: true,
+  };
   const input = { sourceCommit: proof.sourceCommit, files: [{ ...lock }] };
   const bound = bindNativeToolDependencyLock(input, proof);
   assert.deepEqual(bound, graph);
   assert.notEqual(bound, graph);
-  assert.throws(() => bindNativeToolDependencyLock({ ...input, files: [lock, lock] }, proof), /锁原件与构建输入不一致/u);
-  assert.throws(() => bindNativeToolDependencyLock({ ...input, files: [{ ...lock, sha256: "0".repeat(64) }] }, proof), /锁原件与构建输入不一致/u);
-  assert.throws(() => bindNativeToolDependencyLock(input, { ...proof, expectedLockGraphVerified: false }), /独立锁与构建输入证据/u);
-  assert.throws(() => bindNativeToolDependencyLock(input, { ...proof, graphSha256: "0".repeat(64) }), /独立锁图摘要不一致/u);
+  assert.throws(
+    () => bindNativeToolDependencyLock({ ...input, files: [lock, lock] }, proof),
+    /锁原件与构建输入不一致/u,
+  );
+  assert.throws(
+    () =>
+      bindNativeToolDependencyLock(
+        { ...input, files: [{ ...lock, sha256: "0".repeat(64) }] },
+        proof,
+      ),
+    /锁原件与构建输入不一致/u,
+  );
+  assert.throws(
+    () => bindNativeToolDependencyLock(input, { ...proof, expectedLockGraphVerified: false }),
+    /独立锁与构建输入证据/u,
+  );
+  assert.throws(
+    () => bindNativeToolDependencyLock(input, { ...proof, graphSha256: "0".repeat(64) }),
+    /独立锁图摘要不一致/u,
+  );
 });
 
 void test("锁定依赖不能用同槽位普通目录替代真实链接", () => {

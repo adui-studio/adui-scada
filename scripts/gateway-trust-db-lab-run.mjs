@@ -1,4 +1,8 @@
-import { assertGatewayTrustEmptyLabRequest, gatewayTrustEmptyLabErrorMessage, runGatewayTrustEmptyLab } from "./gateway-trust-db-lab.mjs";
+import {
+  assertGatewayTrustEmptyLabRequest,
+  gatewayTrustEmptyLabErrorMessage,
+  runGatewayTrustEmptyLab,
+} from "./gateway-trust-db-lab.mjs";
 
 async function main() {
   const args = process.argv.slice(2);

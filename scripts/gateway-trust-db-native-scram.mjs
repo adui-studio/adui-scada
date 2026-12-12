@@ -75,8 +75,12 @@ export function createGatewayTrustNativeScramGate(runMs = 15000) {
       if (type !== 112) reject();
       if (phase === "initial") {
         const offset = mechanism.length;
-        if (body.length <= offset + 4 || !body.subarray(0, offset).equals(mechanism) ||
-          body.readInt32BE(offset) !== body.length - offset - 4) reject();
+        if (
+          body.length <= offset + 4 ||
+          !body.subarray(0, offset).equals(mechanism) ||
+          body.readInt32BE(offset) !== body.length - offset - 4
+        )
+          reject();
         const data = body.subarray(offset + 4);
         if (!printable(data)) reject();
         const first = data.toString("latin1");
@@ -96,9 +100,11 @@ export function createGatewayTrustNativeScramGate(runMs = 15000) {
     if (phase === "startup") {
       if (type === 83 && !backendKeySeen) {
         const split = body.indexOf(0);
-        if (split < 1 || body.length < split + 2 || body.indexOf(0, split + 1) !== body.length - 1) reject();
+        if (split < 1 || body.length < split + 2 || body.indexOf(0, split + 1) !== body.length - 1)
+          reject();
         const name = body.subarray(0, split).toString("latin1");
-        if (!printable(body.subarray(0, split)) || parameters.has(name) || parameters.size >= 128) reject();
+        if (!printable(body.subarray(0, split)) || parameters.has(name) || parameters.size >= 128)
+          reject();
         parameters.add(name);
       } else if (type === 75 && !backendKeySeen && body.length === 8 && body.readInt32BE(0) > 0) {
         backendKeySeen = true;
@@ -114,12 +120,25 @@ export function createGatewayTrustNativeScramGate(runMs = 15000) {
       phase = "initial";
     } else if (phase === "challenge" && code === 11 && printable(data)) {
       const match = /^r=([^,]+),s=([^,]+),i=([1-9][0-9]*)$/u.exec(data.toString("latin1"));
-      if (!match || !match[1].startsWith(clientNonce) || match[1].length <= clientNonce.length ||
-        match[1].length > 256 || !base64(match[2], 1, 64) || Number(match[3]) < 4096 || Number(match[3]) > 100000) reject();
+      if (
+        !match ||
+        !match[1].startsWith(clientNonce) ||
+        match[1].length <= clientNonce.length ||
+        match[1].length > 256 ||
+        !base64(match[2], 1, 64) ||
+        Number(match[3]) < 4096 ||
+        Number(match[3]) > 100000
+      )
+        reject();
       serverNonce = match[1];
       phase = "proof";
-    } else if (phase === "signature" && code === 12 && printable(data) && data.subarray(0, 2).equals(Buffer.from("v=")) &&
-      base64(data.subarray(2).toString("latin1"), 32, 32)) {
+    } else if (
+      phase === "signature" &&
+      code === 12 &&
+      printable(data) &&
+      data.subarray(0, 2).equals(Buffer.from("v=")) &&
+      base64(data.subarray(2).toString("latin1"), 32, 32)
+    ) {
       phase = "ok";
     } else if (phase === "ok" && code === 0 && data.length === 0) {
       phase = "startup";
@@ -129,8 +148,15 @@ export function createGatewayTrustNativeScramGate(runMs = 15000) {
   /** @param {Direction} direction 固定方向。 @param {unknown} chunk 外部原始输入。 @returns {Buffer[]} 本批完整且审核后的帧。 */
   function accept(direction, chunk) {
     active();
-    if ((direction !== "client" && direction !== "server") || direction !== expectedDirection() || !Buffer.isBuffer(chunk) ||
-      chunk.buffer instanceof SharedArrayBuffer || chunk.length === 0 || chunk.length > totalLimit - total) reject();
+    if (
+      (direction !== "client" && direction !== "server") ||
+      direction !== expectedDirection() ||
+      !Buffer.isBuffer(chunk) ||
+      chunk.buffer instanceof SharedArrayBuffer ||
+      chunk.length === 0 ||
+      chunk.length > totalLimit - total
+    )
+      reject();
     total += chunk.length;
     const input = Buffer.concat([pending, chunk]);
     pending.fill(0);
@@ -163,11 +189,22 @@ export function createGatewayTrustNativeScramGate(runMs = 15000) {
     clear();
     return Object.freeze({
       status: "GATEWAY_TRUST_NATIVE_SCRAM_TRANSCRIPT_CANDIDATE_CHECKED",
-      fixedMechanismMatched: true, orderedFramesMatched: true, idleStartupFrameMatched: true,
-      clientScramRequired: false, serverSignatureVerified: false, nativeConnectionVerified: false,
-      planningConnectionVerified: false, databaseAuthenticated: false, databaseBackendsReclaimed: false,
-      baselineCatalogVerified: false, baselineAclVerified: false, databaseAdmissionPassed: false,
-      planAdmitted: false, databaseWriteAdmitted: false, startupAdmitted: false, productionAdmitted: false,
+      fixedMechanismMatched: true,
+      orderedFramesMatched: true,
+      idleStartupFrameMatched: true,
+      clientScramRequired: false,
+      serverSignatureVerified: false,
+      nativeConnectionVerified: false,
+      planningConnectionVerified: false,
+      databaseAuthenticated: false,
+      databaseBackendsReclaimed: false,
+      baselineCatalogVerified: false,
+      baselineAclVerified: false,
+      databaseAdmissionPassed: false,
+      planAdmitted: false,
+      databaseWriteAdmitted: false,
+      startupAdmitted: false,
+      productionAdmitted: false,
     });
   }
 

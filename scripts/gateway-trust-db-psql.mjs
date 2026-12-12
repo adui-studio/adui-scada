@@ -1,6 +1,11 @@
 import { randomBytes } from "node:crypto";
 
-const defaults = Object.freeze({ openMs: 8000, queryMs: 8000, closeMs: 3000, maxBytes: 1024 * 1024 });
+const defaults = Object.freeze({
+  openMs: 8000,
+  queryMs: 8000,
+  closeMs: 3000,
+  maxBytes: 1024 * 1024,
+});
 const maxRows = 1685;
 
 /** @typedef {{sql: string, command: "BEGIN" | "SET" | "SELECT" | "ROLLBACK"}} Statement 固定事务语句及预期命令类别。 */
@@ -17,7 +22,8 @@ function failure(stage) {
 function decodeResult(lines, command, count) {
   if (!/^(0|[1-9][0-9]{0,3})$/u.test(count)) throw failure("结果行数无效");
   if (command !== "SELECT") {
-    if (count !== "0" || lines.length !== 1 || lines[0] !== command) throw failure("命令标签不一致");
+    if (count !== "0" || lines.length !== 1 || lines[0] !== command)
+      throw failure("命令标签不一致");
     return { command, rows: [] };
   }
   if (lines.length !== Number(count) || lines.length > maxRows) throw failure("结果行数不一致");
@@ -36,21 +42,48 @@ function decodeResult(lines, command, count) {
  * @param {string} role 安装或检查身份。
  */
 export function buildGatewayTrustPsqlArgs(target, containerId, role) {
-  if (!/^[0-9a-f]{64}$/u.test(containerId) || ![target.owner, target.inspector].includes(role) ||
-    ![target.database, target.owner, target.inspector].every((name) => /^[a-z][a-z0-9_]{0,62}$/u.test(name))) {
+  if (
+    !/^[0-9a-f]{64}$/u.test(containerId) ||
+    ![target.owner, target.inspector].includes(role) ||
+    ![target.database, target.owner, target.inspector].every((name) =>
+      /^[a-z][a-z0-9_]{0,62}$/u.test(name),
+    )
+  ) {
     throw failure("固定连接目标无效");
   }
   // 直接执行固定程序，清除容器环境继承；只传凭据文件路径，不传口令或连接串。
   return [
-    "exec", "--interactive", "--user", "postgres", containerId,
-    "/usr/bin/env", "-i", "PATH=/usr/lib/postgresql/19/bin:/usr/bin:/bin", "LC_ALL=C",
-    "PGCLIENTENCODING=UTF8", "PGCONNECT_TIMEOUT=5", "PGSSLMODE=disable", "PGGSSENCMODE=disable",
+    "exec",
+    "--interactive",
+    "--user",
+    "postgres",
+    containerId,
+    "/usr/bin/env",
+    "-i",
+    "PATH=/usr/lib/postgresql/19/bin:/usr/bin:/bin",
+    "LC_ALL=C",
+    "PGCLIENTENCODING=UTF8",
+    "PGCONNECT_TIMEOUT=5",
+    "PGSSLMODE=disable",
+    "PGGSSENCMODE=disable",
     "PGREQUIREAUTH=scram-sha-256",
     "PGPASSFILE=/run/adui-scada-gateway-trust/" + role + ".pgpass",
     "PGOPTIONS=-c default_transaction_read_only=on -c statement_timeout=5000 -c lock_timeout=1000 -c idle_in_transaction_session_timeout=5000 -c search_path=pg_catalog",
-    "/usr/lib/postgresql/19/bin/psql", "--no-psqlrc", "--no-password", "--no-align", "--tuples-only",
-    "--pset=pager=off", "--set=ON_ERROR_STOP=1", "--set=ON_ERROR_ROLLBACK=off", "--set=AUTOCOMMIT=on", "--set=ECHO=none",
-    "--host=127.0.0.1", "--port=5432", "--username=" + role, "--dbname=" + target.database, "--file=-",
+    "/usr/lib/postgresql/19/bin/psql",
+    "--no-psqlrc",
+    "--no-password",
+    "--no-align",
+    "--tuples-only",
+    "--pset=pager=off",
+    "--set=ON_ERROR_STOP=1",
+    "--set=ON_ERROR_ROLLBACK=off",
+    "--set=AUTOCOMMIT=on",
+    "--set=ECHO=none",
+    "--host=127.0.0.1",
+    "--port=5432",
+    "--username=" + role,
+    "--dbname=" + target.database,
+    "--file=-",
   ];
 }
 
@@ -62,14 +95,25 @@ export function buildGatewayTrustPsqlArgs(target, containerId, role) {
  */
 export async function openGatewayTrustPsql(start, statements, limits = defaults) {
   for (const key of /** @type {(keyof Limits)[]} 预算字段。 */ (Object.keys(defaults))) {
-    if (!Number.isSafeInteger(limits[key]) || limits[key] < 1 || limits[key] > defaults[key]) throw failure("预算无效");
+    if (!Number.isSafeInteger(limits[key]) || limits[key] < 1 || limits[key] > defaults[key])
+      throw failure("预算无效");
   }
   const budget = { ...limits };
   const allowed = new Map();
   for (const { sql, command } of statements) {
-    if (typeof sql !== "string" || sql.length > 65536 || sql.includes(";") || sql.includes("\\") ||
-      !(command === "SELECT" && /^SELECT\s/u.test(sql) || command === "SET" && sql.startsWith("SET LOCAL ") ||
-        command === "BEGIN" && sql === "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY" || command === "ROLLBACK" && sql === "ROLLBACK") || allowed.has(sql)) {
+    if (
+      typeof sql !== "string" ||
+      sql.length > 65536 ||
+      sql.includes(";") ||
+      sql.includes("\\") ||
+      !(
+        (command === "SELECT" && /^SELECT\s/u.test(sql)) ||
+        (command === "SET" && sql.startsWith("SET LOCAL ")) ||
+        (command === "BEGIN" && sql === "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY") ||
+        (command === "ROLLBACK" && sql === "ROLLBACK")
+      ) ||
+      allowed.has(sql)
+    ) {
       throw failure("固定语句白名单无效");
     }
     allowed.set(sql, command);
@@ -77,7 +121,11 @@ export async function openGatewayTrustPsql(start, statements, limits = defaults)
   if (!allowed.size) throw failure("固定语句白名单为空");
   const nonce = "adui_" + randomBytes(16).toString("hex");
   let child;
-  try { child = start(); } catch { throw failure("打开子进程"); }
+  try {
+    child = start();
+  } catch {
+    throw failure("打开子进程");
+  }
   /** @type {Pending | undefined} 当前请求。 */
   let pending;
   let serial = 0;
@@ -89,16 +137,22 @@ export async function openGatewayTrustPsql(start, statements, limits = defaults)
   let closePromise;
   /** @type {{code: number | null, signal: NodeJS.Signals | null} | undefined} 实际进程关闭证据。 */
   let exit;
-  const completed = new Promise((resolve) => child.once("close", (code, signal) => {
-    closed = true;
-    exit = { code, signal };
-    if (!closing || pending) fail("子进程提前退出");
-    resolve(undefined);
-  }));
+  const completed = new Promise((resolve) =>
+    child.once("close", (code, signal) => {
+      closed = true;
+      exit = { code, signal };
+      if (!closing || pending) fail("子进程提前退出");
+      resolve(undefined);
+    }),
+  );
 
   function terminate() {
     if (!closed) {
-      try { child.kill("SIGKILL"); } catch { /* 关闭阶段仍必须取得实际 close 事件。 */ }
+      try {
+        child.kill("SIGKILL");
+      } catch {
+        /* 关闭阶段仍必须取得实际 close 事件。 */
+      }
     }
   }
   function fail(stage) {
@@ -120,16 +174,27 @@ export async function openGatewayTrustPsql(start, statements, limits = defaults)
   child.stdout.on("data", (chunk) => {
     if (failed) return;
     const request = pending;
-    if (!request) { fail("非预期输出"); return; }
+    if (!request) {
+      fail("非预期输出");
+      return;
+    }
     request.bytes += chunk.length;
-    if (request.bytes > budget.maxBytes) { fail("输出超限"); return; }
+    if (request.bytes > budget.maxBytes) {
+      fail("输出超限");
+      return;
+    }
     buffer = Buffer.concat([buffer, chunk]);
     let newline;
     while ((newline = buffer.indexOf(10)) >= 0) {
       const part = buffer.subarray(0, newline);
       buffer = buffer.subarray(newline + 1);
       let line;
-      try { line = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(part); } catch { fail("输出编码无效"); return; }
+      try {
+        line = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(part);
+      } catch {
+        fail("输出编码无效");
+        return;
+      }
       if (line.endsWith("\r")) line = line.slice(0, -1);
       if (line.startsWith(request.token + " ")) {
         try {
@@ -137,7 +202,8 @@ export async function openGatewayTrustPsql(start, statements, limits = defaults)
           const fields = line.split(" ");
           let result;
           if (request.command === "READY") {
-            if (fields.length !== 2 || fields[1] !== "ready" || request.lines.length) throw failure("打开握手不一致");
+            if (fields.length !== 2 || fields[1] !== "ready" || request.lines.length)
+              throw failure("打开握手不一致");
             result = { command: "READY", rows: [] };
           } else {
             if (fields.length !== 3 || fields[1] !== "00000") throw failure("SQLSTATE 不一致");
@@ -146,25 +212,43 @@ export async function openGatewayTrustPsql(start, statements, limits = defaults)
           clearTimeout(request.timer);
           pending = undefined;
           request.resolve(result);
-        } catch { fail("结果帧核验"); }
+        } catch {
+          fail("结果帧核验");
+        }
         return;
       }
       request.lines.push(line);
-      if (request.lines.length > maxRows) { fail("输出行数超限"); return; }
+      if (request.lines.length > maxRows) {
+        fail("输出行数超限");
+        return;
+      }
     }
   });
 
   /** @param {string} sql 已批准 SQL 或空握手。 @param {string} command 预期命令。 @param {number} ms 本次等待上限。 @returns {Promise<Result>} 结果帧。 */
   function send(sql, command, ms) {
-    if (failed || closing || closed || pending || buffer.length) return Promise.reject(failure("连接状态无效"));
+    if (failed || closing || closed || pending || buffer.length)
+      return Promise.reject(failure("连接状态无效"));
     const token = nonce + "_" + ++serial;
-    const frame = command === "READY" ? "\\echo " + token + " ready\n" :
-      (command === "SELECT" ? "SELECT pg_catalog.row_to_json(q)::text FROM (" + sql + ") AS q" : sql) +
-        ";\n\\echo " + token + " :SQLSTATE :ROW_COUNT\n";
+    const frame =
+      command === "READY"
+        ? "\\echo " + token + " ready\n"
+        : (command === "SELECT"
+            ? "SELECT pg_catalog.row_to_json(q)::text FROM (" + sql + ") AS q"
+            : sql) +
+          ";\n\\echo " +
+          token +
+          " :SQLSTATE :ROW_COUNT\n";
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => fail(command === "READY" ? "打开超时" : "查询超时"), ms);
       pending = { token, command, bytes: 0, lines: [], resolve, reject, timer };
-      try { child.stdin.write(frame, (error) => { if (error) fail("输入写入失败"); }); } catch { fail("输入写入失败"); }
+      try {
+        child.stdin.write(frame, (error) => {
+          if (error) fail("输入写入失败");
+        });
+      } catch {
+        fail("输入写入失败");
+      }
     });
   }
 
@@ -172,15 +256,26 @@ export async function openGatewayTrustPsql(start, statements, limits = defaults)
   async function waitClosed(ms) {
     let timer;
     try {
-      return await Promise.race([completed.then(() => true), new Promise((resolve) => { timer = setTimeout(() => resolve(false), ms); })]);
-    } finally { clearTimeout(timer); }
+      return await Promise.race([
+        completed.then(() => true),
+        new Promise((resolve) => {
+          timer = setTimeout(() => resolve(false), ms);
+        }),
+      ]);
+    } finally {
+      clearTimeout(timer);
+    }
   }
   function close() {
     closePromise ??= (async () => {
       closing = true;
       if (pending) fail("关闭时仍有请求");
       if (!failed && !closed) {
-        try { child.stdin.end("\\q\n"); } catch { fail("关闭输入失败"); }
+        try {
+          child.stdin.end("\\q\n");
+        } catch {
+          fail("关闭输入失败");
+        }
       } else terminate();
       if (!(await waitClosed(budget.closeMs))) {
         fail("关闭超时");
@@ -190,8 +285,12 @@ export async function openGatewayTrustPsql(start, statements, limits = defaults)
     })();
     return closePromise;
   }
-  try { await send("", "READY", budget.openMs); } catch (error) {
-    try { await close(); } catch {
+  try {
+    await send("", "READY", budget.openMs);
+  } catch (error) {
+    try {
+      await close();
+    } catch {
       if (!closed) throw failure("打开失败且子进程回收未确认");
     }
     throw error;

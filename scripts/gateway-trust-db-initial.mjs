@@ -81,9 +81,17 @@ const hbaSql = `SELECT count(*) = 4
     AND user_name = ARRAY['all']::text[] AND address = '::' AND netmask = '::' AND auth_method = 'reject') = 1
   AS "hbaFileMatched" FROM pg_catalog.pg_hba_file_rules`;
 
-const expectedCluster = Object.freeze({ initialRolesMatched: true, initialDatabasesMatched: true,
-  initialLocaleMatched: true, initialSchemasMatched: true, initialPublicAclMatched: true, noRoleSettings: true,
-  noOtherClientSessions: true, noPreparedTransactions: true, noReplicationSlots: true });
+const expectedCluster = Object.freeze({
+  initialRolesMatched: true,
+  initialDatabasesMatched: true,
+  initialLocaleMatched: true,
+  initialSchemasMatched: true,
+  initialPublicAclMatched: true,
+  noRoleSettings: true,
+  noOtherClientSessions: true,
+  noPreparedTransactions: true,
+  noReplicationSlots: true,
+});
 const expectedEmpty = Object.freeze(Object.fromEntries(emptyKeys.map((key) => [key, false])));
 
 class InitialError extends Error {}
@@ -96,7 +104,10 @@ export function listGatewayTrustInitialStatements() {
   return [
     { sql: begin, command: "BEGIN" },
     ...settings.map((sql) => ({ sql, command: /** @type {const} 固定设置。 */ ("SET") })),
-    ...[identitySql, clusterSql, hbaSql, emptySql].map((sql) => ({ sql, command: /** @type {const} 固定查询。 */ ("SELECT") })),
+    ...[identitySql, clusterSql, hbaSql, emptySql].map((sql) => ({
+      sql,
+      command: /** @type {const} 固定查询。 */ ("SELECT"),
+    })),
     { sql: "ROLLBACK", command: "ROLLBACK" },
   ];
 }
@@ -105,9 +116,17 @@ export function listGatewayTrustInitialStatements() {
 /** @param {ReadConnection} connection 固定安装身份连接。 @param {string} sql 内部固定语句。 @param {string} command 预期命令标签。 @param {string} stage 固定诊断阶段。 */
 async function query(connection, sql, command, stage) {
   let result;
-  try { result = await connection.query(sql); } catch { throw new InitialError("可信采集初始数据库查询失败：" + stage); }
-  requireMatch(result?.command === command && Array.isArray(result.rows) &&
-    (command === "SELECT" ? result.rows.length === 1 : result.rows.length === 0), stage);
+  try {
+    result = await connection.query(sql);
+  } catch {
+    throw new InitialError("可信采集初始数据库查询失败：" + stage);
+  }
+  requireMatch(
+    result?.command === command &&
+      Array.isArray(result.rows) &&
+      (command === "SELECT" ? result.rows.length === 1 : result.rows.length === 0),
+    stage,
+  );
   return result.rows[0];
 }
 
@@ -116,9 +135,19 @@ async function query(connection, sql, command, stage) {
  * @param {(sql: string, stage: string) => Promise<unknown>} read 当前事务内固定单行读取端口。
  */
 export async function readGatewayTrustInitialCatalog(read) {
-  requireMatch(isDeepStrictEqual(await read(clusterSql, "初始集群目录"), expectedCluster), "初始集群目录");
-  requireMatch(isDeepStrictEqual(await read(hbaSql, "固定 HBA 文件"), { hbaFileMatched: true }), "固定 HBA 文件");
-  requireMatch(emptyKeys.length === 23 && isDeepStrictEqual(await read(emptySql, "二十三类空库目录"), expectedEmpty), "二十三类空库目录");
+  requireMatch(
+    isDeepStrictEqual(await read(clusterSql, "初始集群目录"), expectedCluster),
+    "初始集群目录",
+  );
+  requireMatch(
+    isDeepStrictEqual(await read(hbaSql, "固定 HBA 文件"), { hbaFileMatched: true }),
+    "固定 HBA 文件",
+  );
+  requireMatch(
+    emptyKeys.length === 23 &&
+      isDeepStrictEqual(await read(emptySql, "二十三类空库目录"), expectedEmpty),
+    "二十三类空库目录",
+  );
 }
 
 /** @param {ReadConnection} connection 当前只读连接。 */
@@ -126,13 +155,30 @@ async function readInitial(connection) {
   const row = await query(connection, identitySql, "SELECT", "实际安装身份与集群");
   const systemIdentifier = row?.systemIdentifier;
   const backendPid = row?.backendPid;
-  if (typeof systemIdentifier !== "string" || !/^[1-9][0-9]{0,19}$/u.test(systemIdentifier) ||
-    BigInt(systemIdentifier) > 18446744073709551615n || typeof backendPid !== "number" ||
-    !Number.isSafeInteger(backendPid) || backendPid <= 0) throw new InitialError("可信采集初始数据库核验失败：实际安装身份与集群");
-  requireMatch(isDeepStrictEqual(row, {
-    database: target.database, role: target.owner, sessionRole: target.owner, version: "190000", systemIdentifier,
-    backendPid, scramAuthenticated: true, loopback: true, readBoundaryMatched: true, serverSettingsMatched: true,
-  }), "实际安装身份与集群");
+  if (
+    typeof systemIdentifier !== "string" ||
+    !/^[1-9][0-9]{0,19}$/u.test(systemIdentifier) ||
+    BigInt(systemIdentifier) > 18446744073709551615n ||
+    typeof backendPid !== "number" ||
+    !Number.isSafeInteger(backendPid) ||
+    backendPid <= 0
+  )
+    throw new InitialError("可信采集初始数据库核验失败：实际安装身份与集群");
+  requireMatch(
+    isDeepStrictEqual(row, {
+      database: target.database,
+      role: target.owner,
+      sessionRole: target.owner,
+      version: "190000",
+      systemIdentifier,
+      backendPid,
+      scramAuthenticated: true,
+      loopback: true,
+      readBoundaryMatched: true,
+      serverSettingsMatched: true,
+    }),
+    "实际安装身份与集群",
+  );
   await readGatewayTrustInitialCatalog((sql, stage) => query(connection, sql, "SELECT", stage));
   // 比较两次实际查询得到的集群及后端身份；不接受外部提供的预期集群 ID。
   return { systemIdentifier, backendPid };
@@ -153,18 +199,41 @@ export async function verifyGatewayTrustInitialConnection(connection) {
     requireMatch(isDeepStrictEqual(after, before), "同一事务身份漂移");
     evidence = after;
   } catch (error) {
-    failures.push(error instanceof InitialError ? error.message : "可信采集初始数据库核验失败，内部诊断已脱敏");
+    failures.push(
+      error instanceof InitialError ? error.message : "可信采集初始数据库核验失败，内部诊断已脱敏",
+    );
   }
-  try { await query(connection, "ROLLBACK", "ROLLBACK", "回滚确认"); } catch { failures.push("可信采集初始数据库回滚未确认"); }
-  try { await connection.close(); } catch { failures.push("可信采集初始数据库传输关闭未确认"); }
-  if (failures.length || !evidence) throw new InitialError(failures.join("；") || "可信采集初始数据库证据缺失");
+  try {
+    await query(connection, "ROLLBACK", "ROLLBACK", "回滚确认");
+  } catch {
+    failures.push("可信采集初始数据库回滚未确认");
+  }
+  try {
+    await connection.close();
+  } catch {
+    failures.push("可信采集初始数据库传输关闭未确认");
+  }
+  if (failures.length || !evidence)
+    throw new InitialError(failures.join("；") || "可信采集初始数据库证据缺失");
   return Object.freeze({
-    status: "GATEWAY_TRUST_INITIAL_DATABASE_CHECKED", systemIdentifier: evidence.systemIdentifier,
-    ownerScramVerified: true, initialClusterCatalogChecked: true, hbaFileChecked: true,
-    initialSchemasChecked: true, initialPublicAclChecked: true, initialLocaleChecked: true,
-    checkedEmptyCategories: 23, transactionRolledBack: true, transportClosed: true,
-    inspectorAuthenticated: false, baselineCatalogVerified: false, baselineAclVerified: false,
-    databaseBackendsReclaimed: false, databaseAdmissionPassed: false, planAdmitted: false,
-    databaseWriteAdmitted: false, productionAdmitted: false,
+    status: "GATEWAY_TRUST_INITIAL_DATABASE_CHECKED",
+    systemIdentifier: evidence.systemIdentifier,
+    ownerScramVerified: true,
+    initialClusterCatalogChecked: true,
+    hbaFileChecked: true,
+    initialSchemasChecked: true,
+    initialPublicAclChecked: true,
+    initialLocaleChecked: true,
+    checkedEmptyCategories: 23,
+    transactionRolledBack: true,
+    transportClosed: true,
+    inspectorAuthenticated: false,
+    baselineCatalogVerified: false,
+    baselineAclVerified: false,
+    databaseBackendsReclaimed: false,
+    databaseAdmissionPassed: false,
+    planAdmitted: false,
+    databaseWriteAdmitted: false,
+    productionAdmitted: false,
   });
 }

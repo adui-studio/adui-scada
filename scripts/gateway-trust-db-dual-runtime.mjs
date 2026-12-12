@@ -36,34 +36,72 @@ function stableSnapshot(raw, running) {
   const toolState = object(tool.State);
   const id = container.id;
   requireMatch(isId(id) && isId(tool.Id) && id !== tool.Id);
-  requireMatch(container.status === (running ? "running" : "created") && container.running === running &&
-    container.paused === false && container.restarting === false && container.dead === false && container.restartCount === 0);
-  requireMatch(running ? typeof container.startedAt === "string" && container.startedAt !== neverStarted && Number.isFinite(Date.parse(container.startedAt)) :
-    container.startedAt === neverStarted);
-  requireMatch(toolState.Status === "created" && toolState.Running === false && toolState.StartedAt === neverStarted &&
-    toolState.Paused === false && toolState.Restarting === false && toolState.Dead === false && tool.RestartCount === 0);
+  requireMatch(
+    container.status === (running ? "running" : "created") &&
+      container.running === running &&
+      container.paused === false &&
+      container.restarting === false &&
+      container.dead === false &&
+      container.restartCount === 0,
+  );
+  requireMatch(
+    running
+      ? typeof container.startedAt === "string" &&
+          container.startedAt !== neverStarted &&
+          Number.isFinite(Date.parse(container.startedAt))
+      : container.startedAt === neverStarted,
+  );
+  requireMatch(
+    toolState.Status === "created" &&
+      toolState.Running === false &&
+      toolState.StartedAt === neverStarted &&
+      toolState.Paused === false &&
+      toolState.Restarting === false &&
+      toolState.Dead === false &&
+      tool.RestartCount === 0,
+  );
   const members = network.members === null ? {} : object(network.members);
   const memberIds = Object.keys(members);
   requireMatch(isDeepStrictEqual(roster.networkMemberIds, memberIds));
-  requireMatch((!running && memberIds.length === 0) || (memberIds.length === 1 && memberIds[0] === id &&
-    typeof id === "string" && typeof container.name === "string" && container.name.startsWith("/") &&
-    object(members[id]).Name === container.name.slice(1)));
+  requireMatch(
+    (!running && memberIds.length === 0) ||
+      (memberIds.length === 1 &&
+        memberIds[0] === id &&
+        typeof id === "string" &&
+        typeof container.name === "string" &&
+        container.name.startsWith("/") &&
+        object(members[id]).Name === container.name.slice(1)),
+  );
   const networks = container.networks === null ? {} : object(container.networks);
   const endpoints = Object.keys(networks);
-  requireMatch((!running && endpoints.length === 0) || (endpoints.length === 1 && endpoints[0] === network.name &&
-    (object(networks[endpoints[0]]).NetworkID === network.id || (!running && object(networks[endpoints[0]]).NetworkID === ""))));
+  requireMatch(
+    (!running && endpoints.length === 0) ||
+      (endpoints.length === 1 &&
+        endpoints[0] === network.name &&
+        (object(networks[endpoints[0]]).NetworkID === network.id ||
+          (!running && object(networks[endpoints[0]]).NetworkID === ""))),
+  );
   if (!Array.isArray(container.mounts)) throw new Error(failure);
   const mounts = container.mounts.map(object);
   const volumes = mounts.filter((mount) => mount.Type === "volume");
   const memory = mounts.filter((mount) => mount.Type === "tmpfs");
-  requireMatch(volumes.length === 1 && memory.length <= 1 && mounts.length === volumes.length + memory.length &&
-    memory.every((mount) => mount.Destination === secretDirectory && mount.RW === true && !mount.Source));
+  requireMatch(
+    volumes.length === 1 &&
+      memory.length <= 1 &&
+      mounts.length === volumes.length + memory.length &&
+      memory.every(
+        (mount) => mount.Destination === secretDirectory && mount.RW === true && !mount.Source,
+      ),
+  );
   return {
     ...snapshot,
     db: {
       ...db,
       network: omit(network, ["members"]),
-      container: { ...omit(container, ["status", "running", "startedAt", "networks", "mounts"]), mounts: volumes },
+      container: {
+        ...omit(container, ["status", "running", "startedAt", "networks", "mounts"]),
+        mounts: volumes,
+      },
     },
     roster: omit(roster, ["networkMemberIds"]),
   };

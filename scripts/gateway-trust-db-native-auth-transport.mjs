@@ -25,7 +25,20 @@ const startup = Buffer.concat([startupHeader, startupBody]);
 /** @typedef {(step: ProbeStep, signal: AbortSignal) => Promise<unknown>} ProbeOperation 同端口固定操作，不接收任意 SQL 或实际连接目标。 */
 /** @typedef {Ports & {probe: ProbeOperation}} ProbePorts 固定合成交接端口。 */
 /** @typedef {Parameters<typeof createFixedRc25CandidateWire>} CandidateMaterial 固定候选场景及原始材料。 */
-const candidateIssues = Object.freeze({ "initial-preview": 189, "baseline-delta": 188, baseline: 0, delta: 188, complete: 0, "column-drift": 1, "pk-drift": 1, "fk-drift": 2, "unique-drift": 1, "check-drift": 1, "extra-table": 1, "rls-drift": 1 });
+const candidateIssues = Object.freeze({
+  "initial-preview": 189,
+  "baseline-delta": 188,
+  baseline: 0,
+  delta: 188,
+  complete: 0,
+  "column-drift": 1,
+  "pk-drift": 1,
+  "fk-drift": 2,
+  "unique-drift": 1,
+  "check-drift": 1,
+  "extra-table": 1,
+  "rls-drift": 1,
+});
 
 /** @param {string} type 固定协议类型。 @param {Buffer | string} body 固定合成载荷。 */
 function probeFrame(type, body) {
@@ -42,14 +55,22 @@ const row = Buffer.from("00010000000131", "hex");
 const probeSteps = /** @type {const} 固定事务顺序。 */ ([
   {
     step: "begin",
-    frames: [probeFrame("Q", "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY\0"),
-      probeFrame("C", "BEGIN\0"), probeFrame("Z", "T")],
+    frames: [
+      probeFrame("Q", "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY\0"),
+      probeFrame("C", "BEGIN\0"),
+      probeFrame("Z", "T"),
+    ],
     result: { command: "BEGIN", rows: [] },
   },
   {
     step: "read",
-    frames: [probeFrame("Q", "SELECT 1 AS probe\0"), probeFrame("T", column),
-      probeFrame("D", row), probeFrame("C", "SELECT 1\0"), probeFrame("Z", "T")],
+    frames: [
+      probeFrame("Q", "SELECT 1 AS probe\0"),
+      probeFrame("T", column),
+      probeFrame("D", row),
+      probeFrame("C", "SELECT 1\0"),
+      probeFrame("Z", "T"),
+    ],
     result: { command: "SELECT", rows: [{ probe: 1 }] },
   },
   {
@@ -96,11 +117,21 @@ async function bounded(operation, controller, deadline) {
 
 /** @param {unknown} value 合成端口读取值。 @returns {Chunk} 已确认方向与独立字节。 */
 function reviewChunk(value) {
-  if (value === null || typeof value !== "object" || !Object.hasOwn(value, "direction") ||
-    !Object.hasOwn(value, "bytes") || !("direction" in value) || !("bytes" in value) ||
-    Object.keys(value).length !== 2 || (value.direction !== "client" && value.direction !== "server") ||
-    !Buffer.isBuffer(value.bytes) || value.bytes.buffer instanceof SharedArrayBuffer ||
-    value.bytes.length === 0 || value.bytes.length > 65536) throw new Error(failure);
+  if (
+    value === null ||
+    typeof value !== "object" ||
+    !Object.hasOwn(value, "direction") ||
+    !Object.hasOwn(value, "bytes") ||
+    !("direction" in value) ||
+    !("bytes" in value) ||
+    Object.keys(value).length !== 2 ||
+    (value.direction !== "client" && value.direction !== "server") ||
+    !Buffer.isBuffer(value.bytes) ||
+    value.bytes.buffer instanceof SharedArrayBuffer ||
+    value.bytes.length === 0 ||
+    value.bytes.length > 65536
+  )
+    throw new Error(failure);
   return { direction: value.direction, bytes: Buffer.from(value.bytes) };
 }
 
@@ -135,7 +166,11 @@ export async function runGatewayTrustNativeAuthHandoff(ports, runMs = 15000, cle
  * @param {number} [runMs] 同一运行预算。
  * @param {number} [cleanupMs] 独立清理预算。
  */
-export async function runGatewayTrustNativeAuthPlanningHandoff(ports, runMs = 15000, cleanupMs = 3000) {
+export async function runGatewayTrustNativeAuthPlanningHandoff(
+  ports,
+  runMs = 15000,
+  cleanupMs = 3000,
+) {
   if (!ports || typeof ports.probe !== "function") throw new Error(failure);
   return runTransport(ports, runMs, cleanupMs, ports.probe, true);
 }
@@ -150,9 +185,20 @@ export async function runGatewayTrustNativeAuthPlanningHandoff(ports, runMs = 15
  * @param {number} [runMs] 同一运行预算。
  * @param {number} [cleanupMs] 独立清理预算。
  */
-export async function runGatewayTrustNativeAuthCandidateHandoff(ports, scenario, manifestBytes, responseBatches, runMs = 15000, cleanupMs = 3000) {
+export async function runGatewayTrustNativeAuthCandidateHandoff(
+  ports,
+  scenario,
+  manifestBytes,
+  responseBatches,
+  runMs = 15000,
+  cleanupMs = 3000,
+) {
   if (!ports || typeof ports.probe !== "function") throw new Error(failure);
-  return runTransport(ports, runMs, cleanupMs, ports.probe, false, [scenario, manifestBytes, responseBatches]);
+  return runTransport(ports, runMs, cleanupMs, ports.probe, false, [
+    scenario,
+    manifestBytes,
+    responseBatches,
+  ]);
 }
 
 /**
@@ -164,11 +210,23 @@ export async function runGatewayTrustNativeAuthCandidateHandoff(ports, scenario,
  * @param {CandidateMaterial} [candidate] 独立固定实际候选材料。
  */
 async function runTransport(ports, runMs, cleanupMs, probe, planning = false, candidate) {
-  if (!ports || typeof ports !== "object" || usedPorts.has(ports) ||
-    !(ports.connected instanceof Promise) || usedConnections.has(ports.connected) ||
-    typeof ports.read !== "function" || typeof ports.deliver !== "function" || typeof ports.close !== "function" ||
-    !Number.isSafeInteger(runMs) || runMs < 1 || runMs > 15000 ||
-    !Number.isSafeInteger(cleanupMs) || cleanupMs < 1 || cleanupMs > 3000) throw new Error(failure);
+  if (
+    !ports ||
+    typeof ports !== "object" ||
+    usedPorts.has(ports) ||
+    !(ports.connected instanceof Promise) ||
+    usedConnections.has(ports.connected) ||
+    typeof ports.read !== "function" ||
+    typeof ports.deliver !== "function" ||
+    typeof ports.close !== "function" ||
+    !Number.isSafeInteger(runMs) ||
+    runMs < 1 ||
+    runMs > 15000 ||
+    !Number.isSafeInteger(cleanupMs) ||
+    cleanupMs < 1 ||
+    cleanupMs > 3000
+  )
+    throw new Error(failure);
   usedPorts.add(ports);
   usedConnections.add(ports.connected);
   const connection = ports.connected;
@@ -204,8 +262,13 @@ async function runTransport(ports, runMs, cleanupMs, probe, planning = false, ca
   );
 
   function assertPorts() {
-    if (ports.connected !== connection || ports.read !== read || ports.deliver !== deliver || ports.close !== close ||
-      (probe !== undefined && ports.probe !== probe)) {
+    if (
+      ports.connected !== connection ||
+      ports.read !== read ||
+      ports.deliver !== deliver ||
+      ports.close !== close ||
+      (probe !== undefined && ports.probe !== probe)
+    ) {
       controller.abort();
       throw new Error(failure);
     }
@@ -214,11 +277,15 @@ async function runTransport(ports, runMs, cleanupMs, probe, planning = false, ca
   /** @param {Direction} direction 固定输入方向。 @param {Buffer} bytes 单个已审核完整消息。 @param {boolean} ready 当前是否为最终空闲启动帧。 @param {boolean} authentication 是否计入认证消息。 */
   async function forward(direction, bytes, ready = false, authentication = true) {
     assertPorts();
-    const result = await bounded(() => {
-      assertPorts();
-      if (ready) readyDelivered = true;
-      return deliver.call(ports, direction, bytes, controller.signal);
-    }, controller, deadline);
+    const result = await bounded(
+      () => {
+        assertPorts();
+        if (ready) readyDelivered = true;
+        return deliver.call(ports, direction, bytes, controller.signal);
+      },
+      controller,
+      deadline,
+    );
     if (result !== undefined) throw new Error(failure);
     // 让已登记的 Promise 拒绝处理先执行；实际 SDK 的调度仍需独立验证。
     await Promise.resolve();
@@ -238,9 +305,25 @@ async function runTransport(ports, runMs, cleanupMs, probe, planning = false, ca
       const observedResult = pending.then(
         (result) => {
           try {
-            const expected = step.step === "read" && candidate
-              ? { command: "SELECT", rows: [{ planned: candidate[0] === "initial-preview" ? 45 : candidate[0] === "delta" || candidate[0] === "baseline-delta" ? 44 : 0, strictIssues: candidateIssues[candidate[0]] }] }
-              : planning && step.step === "read" ? { command: "SELECT", rows: [{ planned: 1, strictIssues: 3 }] } : step.result;
+            const expected =
+              step.step === "read" && candidate
+                ? {
+                    command: "SELECT",
+                    rows: [
+                      {
+                        planned:
+                          candidate[0] === "initial-preview"
+                            ? 45
+                            : candidate[0] === "delta" || candidate[0] === "baseline-delta"
+                              ? 44
+                              : 0,
+                        strictIssues: candidateIssues[candidate[0]],
+                      },
+                    ],
+                  }
+                : planning && step.step === "read"
+                  ? { command: "SELECT", rows: [{ planned: 1, strictIssues: 3 }] }
+                  : step.result;
             if (finalReadyDelivered && isDeepStrictEqual(result, expected)) return true;
           } catch {
             // 不传播外部结果的异常或访问器内容。
@@ -258,10 +341,14 @@ async function runTransport(ports, runMs, cleanupMs, probe, planning = false, ca
         while (!wire.complete()) {
           let request = null;
           while (!request) {
-            const value = await bounded(() => {
-              assertPorts();
-              return read.call(ports, controller.signal);
-            }, controller, deadline);
+            const value = await bounded(
+              () => {
+                assertPorts();
+                return read.call(ports, controller.signal);
+              },
+              controller,
+              deadline,
+            );
             assertPorts();
             const { direction, bytes } = reviewChunk(value);
             if (direction !== "client") throw new Error(failure);
@@ -271,10 +358,14 @@ async function runTransport(ports, runMs, cleanupMs, probe, planning = false, ca
           handoffDeliveredMessages += request.frames;
           let response = null;
           while (!response) {
-            const value = await bounded(() => {
-              assertPorts();
-              return read.call(ports, controller.signal);
-            }, controller, deadline);
+            const value = await bounded(
+              () => {
+                assertPorts();
+                return read.call(ports, controller.signal);
+              },
+              controller,
+              deadline,
+            );
             assertPorts();
             const { direction, bytes } = reviewChunk(value);
             if (direction !== "server") throw new Error(failure);
@@ -282,31 +373,48 @@ async function runTransport(ports, runMs, cleanupMs, probe, planning = false, ca
           }
           if (wire.complete()) {
             candidateRequests = wire.finish();
-            if (candidateRequests !== (candidate?.[0] === "baseline-delta" ? 58 : candidate?.[0] === "delta" || candidate?.[0] === "initial-preview" ? 39 : 19)) throw new Error(failure);
+            if (
+              candidateRequests !==
+              (candidate?.[0] === "baseline-delta"
+                ? 58
+                : candidate?.[0] === "delta" || candidate?.[0] === "initial-preview"
+                  ? 39
+                  : 19)
+            )
+              throw new Error(failure);
           }
           const matchedResponse = response;
-          const result = await bounded(() => {
-            assertPorts();
-            if (wire.complete()) finalReadyDelivered = true;
-            return deliver.call(ports, "server", matchedResponse.bytes, controller.signal);
-          }, controller, deadline);
+          const result = await bounded(
+            () => {
+              assertPorts();
+              if (wire.complete()) finalReadyDelivered = true;
+              return deliver.call(ports, "server", matchedResponse.bytes, controller.signal);
+            },
+            controller,
+            deadline,
+          );
           if (result !== undefined) throw new Error(failure);
           await Promise.resolve();
           assertPorts();
           assertActive(controller, deadline);
           handoffDeliveredMessages += matchedResponse.frames;
         }
-        if (await bounded(() => observedResult, controller, deadline) !== true) throw new Error(failure);
+        if ((await bounded(() => observedResult, controller, deadline)) !== true)
+          throw new Error(failure);
         assertPorts();
         continue;
       }
       if (planning && step.step === "read") {
         const wire = createFixedRc25PlanningWire();
         while (!wire.complete()) {
-          const batch = await bounded(() => {
-            assertPorts();
-            return read.call(ports, controller.signal);
-          }, controller, deadline);
+          const batch = await bounded(
+            () => {
+              assertPorts();
+              return read.call(ports, controller.signal);
+            },
+            controller,
+            deadline,
+          );
           assertPorts();
           const { direction, bytes } = reviewChunk(batch);
           if (direction !== "client") throw new Error(failure);
@@ -317,42 +425,64 @@ async function runTransport(ports, runMs, cleanupMs, probe, planning = false, ca
           handoffDeliveredMessages += matched.clientFrames;
           let received = 0;
           while (received < matched.response.bytes.length) {
-            const value = await bounded(() => {
-              assertPorts();
-              return read.call(ports, controller.signal);
-            }, controller, deadline);
+            const value = await bounded(
+              () => {
+                assertPorts();
+                return read.call(ports, controller.signal);
+              },
+              controller,
+              deadline,
+            );
             assertPorts();
             const response = reviewChunk(value);
             const end = received + response.bytes.length;
-            if (response.direction !== "server" || end > matched.response.bytes.length ||
-              !response.bytes.equals(matched.response.bytes.subarray(received, end))) throw new Error(failure);
+            if (
+              response.direction !== "server" ||
+              end > matched.response.bytes.length ||
+              !response.bytes.equals(matched.response.bytes.subarray(received, end))
+            )
+              throw new Error(failure);
             received = end;
           }
           if (wire.complete()) {
             if (wire.finish() !== 39) throw new Error(failure);
           }
-          const result = await bounded(() => {
-            assertPorts();
-            if (wire.complete()) finalReadyDelivered = true;
-            return deliver.call(ports, "server", Buffer.from(matched.response.bytes), controller.signal);
-          }, controller, deadline);
+          const result = await bounded(
+            () => {
+              assertPorts();
+              if (wire.complete()) finalReadyDelivered = true;
+              return deliver.call(
+                ports,
+                "server",
+                Buffer.from(matched.response.bytes),
+                controller.signal,
+              );
+            },
+            controller,
+            deadline,
+          );
           if (result !== undefined) throw new Error(failure);
           await Promise.resolve();
           assertPorts();
           assertActive(controller, deadline);
           handoffDeliveredMessages += matched.response.frames;
         }
-        if (await bounded(() => observedResult, controller, deadline) !== true) throw new Error(failure);
+        if ((await bounded(() => observedResult, controller, deadline)) !== true)
+          throw new Error(failure);
         assertPorts();
         continue;
       }
       let index = 0;
       let prefix = 0;
       while (index < step.frames.length) {
-        const value = await bounded(() => {
-          assertPorts();
-          return read.call(ports, controller.signal);
-        }, controller, deadline);
+        const value = await bounded(
+          () => {
+            assertPorts();
+            return read.call(ports, controller.signal);
+          },
+          controller,
+          deadline,
+        );
         assertPorts();
         const { direction, bytes } = reviewChunk(value);
         // 先逐字审核整批，再交付已完整匹配的帧；禁止额外帧及方向漂移。
@@ -360,9 +490,14 @@ async function runTransport(ports, runMs, cleanupMs, probe, planning = false, ca
         let offset = 0;
         while (offset < bytes.length) {
           const expected = step.frames[index];
-          if (!expected || direction !== (index === 0 ? "client" : "server")) throw new Error(failure);
+          if (!expected || direction !== (index === 0 ? "client" : "server"))
+            throw new Error(failure);
           const length = Math.min(bytes.length - offset, expected.length - prefix);
-          if (!bytes.subarray(offset, offset + length).equals(expected.subarray(prefix, prefix + length))) {
+          if (
+            !bytes
+              .subarray(offset, offset + length)
+              .equals(expected.subarray(prefix, prefix + length))
+          ) {
             throw new Error(failure);
           }
           offset += length;
@@ -374,11 +509,15 @@ async function runTransport(ports, runMs, cleanupMs, probe, planning = false, ca
           }
         }
         for (const frame of completed) {
-          const result = await bounded(() => {
-            assertPorts();
-            if (frame.final) finalReadyDelivered = true;
-            return deliver.call(ports, direction, Buffer.from(frame.bytes), controller.signal);
-          }, controller, deadline);
+          const result = await bounded(
+            () => {
+              assertPorts();
+              if (frame.final) finalReadyDelivered = true;
+              return deliver.call(ports, direction, Buffer.from(frame.bytes), controller.signal);
+            },
+            controller,
+            deadline,
+          );
           if (result !== undefined) throw new Error(failure);
           await Promise.resolve();
           assertPorts();
@@ -386,7 +525,8 @@ async function runTransport(ports, runMs, cleanupMs, probe, planning = false, ca
           handoffDeliveredMessages++;
         }
       }
-      if (await bounded(() => observedResult, controller, deadline) !== true) throw new Error(failure);
+      if ((await bounded(() => observedResult, controller, deadline)) !== true)
+        throw new Error(failure);
       assertPorts();
     }
   }
@@ -396,16 +536,24 @@ async function runTransport(ports, runMs, cleanupMs, probe, planning = false, ca
     if (candidate) candidateWire = createFixedRc25CandidateWire(...candidate);
     while (!readyDelivered) {
       assertPorts();
-      const value = await bounded(() => {
-        assertPorts();
-        return read.call(ports, controller.signal);
-      }, controller, deadline);
+      const value = await bounded(
+        () => {
+          assertPorts();
+          return read.call(ports, controller.signal);
+        },
+        controller,
+        deadline,
+      );
       assertPorts();
       const { direction, bytes } = reviewChunk(value);
       if (startupBytes < startup.length) {
         const end = startupBytes + bytes.length;
-        if (direction !== "client" || end > startup.length ||
-          !bytes.equals(startup.subarray(startupBytes, end))) throw new Error(failure);
+        if (
+          direction !== "client" ||
+          end > startup.length ||
+          !bytes.equals(startup.subarray(startupBytes, end))
+        )
+          throw new Error(failure);
         startupBytes = end;
         if (startupBytes === startup.length) await forward("client", Buffer.from(startup));
       } else {
@@ -417,7 +565,7 @@ async function runTransport(ports, runMs, cleanupMs, probe, planning = false, ca
       }
     }
     const transcript = gate.finish();
-    if (await bounded(() => observed, controller, deadline) !== true) throw new Error(failure);
+    if ((await bounded(() => observed, controller, deadline)) !== true) throw new Error(failure);
     assertPorts();
     assertActive(controller, deadline);
     if (probe) await runProbe(probe);
@@ -448,7 +596,8 @@ async function runTransport(ports, runMs, cleanupMs, probe, planning = false, ca
   }
   clearTimeout(cleanupTimer);
   cleanup.abort();
-  if (runFailed || !evidence) throw new Error(closeResolved ? failure : failure + "；关闭响应未确认");
+  if (runFailed || !evidence)
+    throw new Error(closeResolved ? failure : failure + "；关闭响应未确认");
   if (!closeResolved) throw new Error(failure + "；关闭响应未确认");
   return Object.freeze({
     ...evidence,
@@ -458,12 +607,22 @@ async function runTransport(ports, runMs, cleanupMs, probe, planning = false, ca
     syntheticConnectionResolved: true,
     syntheticCloseResolved: true,
     socketClosed: false,
-    ...(probe ? {
-      status: "GATEWAY_TRUST_NATIVE_AUTH_HANDOFF_CANDIDATE_CHECKED",
-      syntheticReadOnlyHandoffMatched: true,
-      handoffDeliveredMessages,
-      ...(planning ? { syntheticRc25PlanningWireMatched: true, syntheticRc25CatalogRequests: 39 } : {}),
-      ...(candidate ? { syntheticRc25CandidateWireMatched: true, syntheticRc25CandidateScenario: candidate[0], syntheticRc25CandidateRequests: candidateRequests } : {}),
-    } : {}),
+    ...(probe
+      ? {
+          status: "GATEWAY_TRUST_NATIVE_AUTH_HANDOFF_CANDIDATE_CHECKED",
+          syntheticReadOnlyHandoffMatched: true,
+          handoffDeliveredMessages,
+          ...(planning
+            ? { syntheticRc25PlanningWireMatched: true, syntheticRc25CatalogRequests: 39 }
+            : {}),
+          ...(candidate
+            ? {
+                syntheticRc25CandidateWireMatched: true,
+                syntheticRc25CandidateScenario: candidate[0],
+                syntheticRc25CandidateRequests: candidateRequests,
+              }
+            : {}),
+        }
+      : {}),
   });
 }

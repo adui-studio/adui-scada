@@ -1,8 +1,14 @@
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { readPinnedNativeToolLock, readPinnedNativeToolInstallationLock } from "./gateway-trust-db-native-lock.mjs";
+import {
+  readPinnedNativeToolLock,
+  readPinnedNativeToolInstallationLock,
+} from "./gateway-trust-db-native-lock.mjs";
 import { runGatewayTrustNativeToolInstallationRoster } from "./gateway-trust-db-native-installation-roster-run.mjs";
-import { readNativeToolBaseMaterials, reviewNativeToolBaseMaterials } from "./gateway-trust-db-native-base.mjs";
+import {
+  readNativeToolBaseMaterials,
+  reviewNativeToolBaseMaterials,
+} from "./gateway-trust-db-native-base.mjs";
 
 const confirmation = "--confirm-review-gateway-trust-native-tool-package-files";
 class NativeToolPackageFilesRunError extends Error {}
@@ -20,7 +26,11 @@ export function requireNativeToolPackageFilesConfirmation(args) {
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
   try {
     requireNativeToolPackageFilesConfirmation(process.argv.slice(2));
-    const { readOriginalReport, reviewRetainedNativeToolBuildEvidence, readNativeToolBuildInputEvidence } = await import("./gateway-trust-db-native-receipt.mjs");
+    const {
+      readOriginalReport,
+      reviewRetainedNativeToolBuildEvidence,
+      readNativeToolBuildInputEvidence,
+    } = await import("./gateway-trust-db-native-receipt.mjs");
     let original;
     try {
       original = readOriginalReport();
@@ -29,17 +39,30 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
     }
     const { fixedDirectory, readBounded } = await import("./gateway-trust-db-native-build-run.mjs");
     const { createLocalDockerRunner } = await import("./docker-opcua-lab.mjs");
-    const report = await runGatewayTrustNativeToolInstallationRoster(resolve(import.meta.dirname, ".."), original, {
-      readLock: readPinnedNativeToolLock,
-      readInstallationLock: readPinnedNativeToolInstallationLock,
-      readInput: (root) => readNativeToolBuildInputEvidence(root).report,
-      readBases: (root) => readNativeToolBaseMaterials(root, fixedDirectory, readBounded),
-      reviewBases: reviewNativeToolBaseMaterials,
-      exportPorts: { reviewReceipt: reviewRetainedNativeToolBuildEvidence, createRunner: createLocalDockerRunner, readBounded },
-    }, { fixedDirectory, readBounded });
+    const report = await runGatewayTrustNativeToolInstallationRoster(
+      resolve(import.meta.dirname, ".."),
+      original,
+      {
+        readLock: readPinnedNativeToolLock,
+        readInstallationLock: readPinnedNativeToolInstallationLock,
+        readInput: (root) => readNativeToolBuildInputEvidence(root).report,
+        readBases: (root) => readNativeToolBaseMaterials(root, fixedDirectory, readBounded),
+        reviewBases: reviewNativeToolBaseMaterials,
+        exportPorts: {
+          reviewReceipt: reviewRetainedNativeToolBuildEvidence,
+          createRunner: createLocalDockerRunner,
+          readBounded,
+        },
+      },
+      { fixedDirectory, readBounded },
+    );
     process.stdout.write(JSON.stringify(report) + "\n");
   } catch (error) {
-    process.stderr.write((error instanceof NativeToolPackageFilesRunError ? error.message : "可信采集原生工具包文件复验未完成，外部异常已脱敏") + "\n");
+    process.stderr.write(
+      (error instanceof NativeToolPackageFilesRunError
+        ? error.message
+        : "可信采集原生工具包文件复验未完成，外部异常已脱敏") + "\n",
+    );
     process.exitCode = 1;
   }
 }

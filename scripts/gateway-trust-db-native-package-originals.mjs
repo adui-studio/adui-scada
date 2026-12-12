@@ -4,7 +4,10 @@ import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { bindNativeToolInstallationLock } from "./gateway-trust-db-native-installation-roster.mjs";
 import { reviewNativeToolPackageArchive } from "./gateway-trust-db-native-package-archive.mjs";
-import { bindNativeToolFixedPatchMaterial, nativeToolFixedPatchHash } from "./gateway-trust-db-native-package-patch.mjs";
+import {
+  bindNativeToolFixedPatchMaterial,
+  nativeToolFixedPatchHash,
+} from "./gateway-trust-db-native-package-patch.mjs";
 
 const archiveLimit = 128 * 1024 * 1024;
 const totalArchiveLimit = 512 * 1024 * 1024;
@@ -36,9 +39,11 @@ function compare(left, right) {
 
 /** @param {unknown} value 规范 SHA-512 SRI */
 function archiveName(value) {
-  if (typeof value !== "string" || value.length !== 95 || !value.startsWith("sha512-")) fail("锁原件完整性格式");
+  if (typeof value !== "string" || value.length !== 95 || !value.startsWith("sha512-"))
+    fail("锁原件完整性格式");
   const digest = Buffer.from(value.slice(7), "base64");
-  if (digest.length !== 64 || "sha512-" + digest.toString("base64") !== value) fail("锁原件完整性格式");
+  if (digest.length !== 64 || "sha512-" + digest.toString("base64") !== value)
+    fail("锁原件完整性格式");
   return "sha512-" + digest.toString("hex") + ".tgz";
 }
 
@@ -55,9 +60,21 @@ export function reviewNativeToolPackageOriginals(input, proof, selectedSnapshots
   } catch {
     fail("独立固定锁与构建输入");
   }
-  if (!Array.isArray(graph.nodes) || graph.nodes.length === 0 || graph.nodes.length > snapshotLimit || !Array.isArray(graph.excludedSnapshots)) fail("锁候选范围");
+  if (
+    !Array.isArray(graph.nodes) ||
+    graph.nodes.length === 0 ||
+    graph.nodes.length > snapshotLimit ||
+    !Array.isArray(graph.excludedSnapshots)
+  )
+    fail("锁候选范围");
   const nodes = new Map(graph.nodes.map((node) => [node.snapshot, node]));
-  if (nodes.size !== graph.nodes.length || !Array.isArray(selectedSnapshots) || selectedSnapshots.length === 0 || selectedSnapshots.length > snapshotLimit) fail("快照选择范围");
+  if (
+    nodes.size !== graph.nodes.length ||
+    !Array.isArray(selectedSnapshots) ||
+    selectedSnapshots.length === 0 ||
+    selectedSnapshots.length > snapshotLimit
+  )
+    fail("快照选择范围");
   /** @type {Set<string>} 选定完整快照 */
   const selected = new Set();
   /** @type {Map<string, ArchiveRequest>} 按原始 SHA-512 合并重复上下文 */
@@ -65,30 +82,83 @@ export function reviewNativeToolPackageOriginals(input, proof, selectedSnapshots
   let selectionBytes = 0;
   let patchedSnapshotCount = 0;
   for (const snapshot of selectedSnapshots) {
-    if (typeof snapshot !== "string" || snapshot.length === 0 || snapshot.length > 8192 || (selectionBytes += Buffer.byteLength(snapshot)) > selectionLimit || selected.has(snapshot)) fail("重复或非法快照选择");
+    if (
+      typeof snapshot !== "string" ||
+      snapshot.length === 0 ||
+      snapshot.length > 8192 ||
+      (selectionBytes += Buffer.byteLength(snapshot)) > selectionLimit ||
+      selected.has(snapshot)
+    )
+      fail("重复或非法快照选择");
     const node = nodes.get(snapshot);
     if (!node || graph.excludedSnapshots.includes(snapshot)) fail("快照不在兼容候选范围");
     const { name, version, integrity, patchHash, required } = node;
-    if (typeof name !== "string" || name.length > 214 || name.match(namePattern)?.[0] !== name || name.split("/").some((part) => part === "." || part === "..") || typeof version !== "string" || version.length > 128 || version.match(versionPattern)?.[0] !== version || typeof required !== "boolean" || !(patchHash === null || typeof patchHash === "string" && patchHash.length === 64 && /^[a-f0-9]{64}$/u.test(patchHash))) fail("锁包身份或补丁标识");
+    if (
+      typeof name !== "string" ||
+      name.length > 214 ||
+      name.match(namePattern)?.[0] !== name ||
+      name.split("/").some((part) => part === "." || part === "..") ||
+      typeof version !== "string" ||
+      version.length > 128 ||
+      version.match(versionPattern)?.[0] !== version ||
+      typeof required !== "boolean" ||
+      !(
+        patchHash === null ||
+        (typeof patchHash === "string" &&
+          patchHash.length === 64 &&
+          /^[a-f0-9]{64}$/u.test(patchHash))
+      )
+    )
+      fail("锁包身份或补丁标识");
     const filename = archiveName(integrity);
-    const request = requests.get(filename) ?? { archiveName: filename, name, version, integrity, snapshots: [] };
-    if (request.name !== name || request.version !== version || request.integrity !== integrity) fail("相同原件摘要的包身份冲突");
+    const request = requests.get(filename) ?? {
+      archiveName: filename,
+      name,
+      version,
+      integrity,
+      snapshots: [],
+    };
+    if (request.name !== name || request.version !== version || request.integrity !== integrity)
+      fail("相同原件摘要的包身份冲突");
     request.snapshots.push({ snapshot, patchHash, required });
     requests.set(filename, request);
     selected.add(snapshot);
     if (patchHash !== null) patchedSnapshotCount++;
   }
   // 先完整检查所有请求，再读取任何原件；输入顺序不影响绑定摘要。
-  const plan = [...requests.values()].sort((a, b) => compare(a.archiveName, b.archiveName)).map((request) => {
-    const fixedPatchMaterial = request.snapshots.some((row) => row.patchHash === nativeToolFixedPatchHash)
-      ? bindNativeToolFixedPatchMaterial(input, { name: request.name, version: request.version, integrity: request.integrity, patchHash: nativeToolFixedPatchHash })
-      : undefined;
-    return Object.freeze({
-      ...request, snapshots: Object.freeze(request.snapshots.sort((a, b) => compare(a.snapshot, b.snapshot)).map((row) => Object.freeze(row))),
-      ...(fixedPatchMaterial === undefined ? {} : { fixedPatchMaterial }),
+  const plan = [...requests.values()]
+    .sort((a, b) => compare(a.archiveName, b.archiveName))
+    .map((request) => {
+      const fixedPatchMaterial = request.snapshots.some(
+        (row) => row.patchHash === nativeToolFixedPatchHash,
+      )
+        ? bindNativeToolFixedPatchMaterial(input, {
+            name: request.name,
+            version: request.version,
+            integrity: request.integrity,
+            patchHash: nativeToolFixedPatchHash,
+          })
+        : undefined;
+      return Object.freeze({
+        ...request,
+        snapshots: Object.freeze(
+          request.snapshots
+            .sort((a, b) => compare(a.snapshot, b.snapshot))
+            .map((row) => Object.freeze(row)),
+        ),
+        ...(fixedPatchMaterial === undefined ? {} : { fixedPatchMaterial }),
+      });
     });
-  });
-  const selectionSha256 = createHash("sha256").update(JSON.stringify({ sourceCommit: proof.sourceCommit, lock: proof.lock, graphSha256: proof.installationGraphSha256, plan })).digest("hex");
+  const selectionSha256 = createHash("sha256")
+    .update(
+      JSON.stringify({
+        sourceCommit: proof.sourceCommit,
+        lock: proof.lock,
+        graphSha256: proof.installationGraphSha256,
+        plan,
+      }),
+    )
+    .digest("hex");
   const sourceCommit = proof.sourceCommit;
   const expectedInstallationGraphSha256 = proof.installationGraphSha256;
   let archiveBytes = 0;
@@ -113,11 +183,22 @@ export function reviewNativeToolPackageOriginals(input, proof, selectedSnapshots
       }
       return Object.freeze({ ...request, original: null });
     }
-    if (!Buffer.isBuffer(raw) || raw.buffer instanceof SharedArrayBuffer || raw.length === 0 || raw.length > limit) fail("原件字节预算或类型");
+    if (
+      !Buffer.isBuffer(raw) ||
+      raw.buffer instanceof SharedArrayBuffer ||
+      raw.length === 0 ||
+      raw.length > limit
+    )
+      fail("原件字节预算或类型");
     let original;
     try {
       // 原始归档只核验未应用补丁的字节；每个快照仍独立保留补丁标识。
-      original = reviewNativeToolPackageArchive(raw, { name: request.name, version: request.version, integrity: request.integrity, patchHash: null });
+      original = reviewNativeToolPackageArchive(raw, {
+        name: request.name,
+        version: request.version,
+        integrity: request.integrity,
+        patchHash: null,
+      });
     } catch {
       fail("独立原件摘要或内容审核");
     }
@@ -125,25 +206,58 @@ export function reviewNativeToolPackageOriginals(input, proof, selectedSnapshots
     expandedBytes += original.expandedBytes;
     entryCount += original.entries.length;
     for (const entry of original.entries) pathBytes += Buffer.byteLength(entry.path);
-    if (expandedBytes > totalExpandedLimit || entryCount > totalEntryLimit || pathBytes > totalPathLimit) fail("累计原件清单或解压预算");
+    if (
+      expandedBytes > totalExpandedLimit ||
+      entryCount > totalEntryLimit ||
+      pathBytes > totalPathLimit
+    )
+      fail("累计原件清单或解压预算");
     return Object.freeze({ ...request, original });
   });
   const reviewedArchiveCount = originals.filter((row) => row.original !== null).length;
   const missingArchiveCount = originals.length - reviewedArchiveCount;
-  const missingSelectedSnapshotCount = missingRequiredCandidateSnapshotCount + missingOptionalCandidateSnapshotCount;
+  const missingSelectedSnapshotCount =
+    missingRequiredCandidateSnapshotCount + missingOptionalCandidateSnapshotCount;
   return Object.freeze({
     status: "GATEWAY_TRUST_NATIVE_TOOL_PACKAGE_ORIGINAL_SELECTION_REVIEWED",
-    sourceCommit, expectedInstallationGraphSha256, selectionSha256,
-    originalSelectionSha256: createHash("sha256").update(JSON.stringify({ selectionSha256, originals })).digest("hex"),
-    selectedSnapshotCount: selected.size, unselectedCandidateSnapshotCount: nodes.size - selected.size,
-    selectedPatchedSnapshotCount: patchedSnapshotCount, selectedArchiveCount: plan.length, reviewedArchiveCount, missingArchiveCount,
-    missingSelectedSnapshotCount, missingRequiredCandidateSnapshotCount, missingOptionalCandidateSnapshotCount,
-    archiveBytes, expandedBytes, entryCount, pathBytes, originals: Object.freeze(originals),
-    selectedOriginalsComplete: missingArchiveCount === 0, sourceAuthenticated: false,
-    actualInstallationRosterVerified: false, actualDependencyGraphVerified: false, dependencyClosureVerified: false,
-    packageFilesVerified: false, patchAppliedVerified: false, auxiliaryContentsVerified: false, imageContentVerified: false,
-    imageSecurityVerified: false, toolImageApproved: false, startupAdmitted: false, baselineCatalogVerified: false,
-    baselineAclVerified: false, planAdmitted: false, databaseAdmissionPassed: false, databaseWriteAdmitted: false, productionAdmitted: false,
+    sourceCommit,
+    expectedInstallationGraphSha256,
+    selectionSha256,
+    originalSelectionSha256: createHash("sha256")
+      .update(JSON.stringify({ selectionSha256, originals }))
+      .digest("hex"),
+    selectedSnapshotCount: selected.size,
+    unselectedCandidateSnapshotCount: nodes.size - selected.size,
+    selectedPatchedSnapshotCount: patchedSnapshotCount,
+    selectedArchiveCount: plan.length,
+    reviewedArchiveCount,
+    missingArchiveCount,
+    missingSelectedSnapshotCount,
+    missingRequiredCandidateSnapshotCount,
+    missingOptionalCandidateSnapshotCount,
+    archiveBytes,
+    expandedBytes,
+    entryCount,
+    pathBytes,
+    originals: Object.freeze(originals),
+    selectedOriginalsComplete: missingArchiveCount === 0,
+    sourceAuthenticated: false,
+    actualInstallationRosterVerified: false,
+    actualDependencyGraphVerified: false,
+    dependencyClosureVerified: false,
+    packageFilesVerified: false,
+    patchAppliedVerified: false,
+    auxiliaryContentsVerified: false,
+    imageContentVerified: false,
+    imageSecurityVerified: false,
+    toolImageApproved: false,
+    startupAdmitted: false,
+    baselineCatalogVerified: false,
+    baselineAclVerified: false,
+    planAdmitted: false,
+    databaseAdmissionPassed: false,
+    databaseWriteAdmitted: false,
+    productionAdmitted: false,
   });
 }
 
@@ -174,19 +288,33 @@ export function runGatewayTrustNativeToolPackageOriginals(root, selectedSnapshot
       if (!isDeepStrictEqual(before, identities())) fail("独立原件目录变化");
     }
     stage = "选定原件绑定与读取";
-    const result = reviewNativeToolPackageOriginals(input, proof, selectedSnapshots, (filename, limit) => {
-      recheck();
-      const path = join(directory, filename);
-      const raw = lstatSync(path, { throwIfNoEntry: false }) === undefined ? undefined : ports.readBounded(path, limit);
-      recheck();
-      return raw;
-    });
+    const result = reviewNativeToolPackageOriginals(
+      input,
+      proof,
+      selectedSnapshots,
+      (filename, limit) => {
+        recheck();
+        const path = join(directory, filename);
+        const raw =
+          lstatSync(path, { throwIfNoEntry: false }) === undefined
+            ? undefined
+            : ports.readBounded(path, limit);
+        recheck();
+        return raw;
+      },
+    );
     stage = "独立固定锁、构建输入与目录后置复验";
     const inputAfter = ports.readInput(root);
     const proofAfter = ports.readInstallationLock(root);
-    if (!isDeepStrictEqual(input, inputAfter) || !isDeepStrictEqual(proof, proofAfter)) fail("独立固定锁或构建输入变化");
+    if (!isDeepStrictEqual(input, inputAfter) || !isDeepStrictEqual(proof, proofAfter))
+      fail("独立固定锁或构建输入变化");
     recheck();
-    return Object.freeze({ ...result, fixedInputEvidenceRechecked: true, expectedInstallationLockEvidenceRechecked: true, localOriginalDirectoryRechecked: true });
+    return Object.freeze({
+      ...result,
+      fixedInputEvidenceRechecked: true,
+      expectedInstallationLockEvidenceRechecked: true,
+      localOriginalDirectoryRechecked: true,
+    });
   } catch (error) {
     if (error instanceof NativeToolPackageOriginalsError) throw error;
     fail(stage);
@@ -199,13 +327,16 @@ export function runGatewayTrustNativeToolPackageOriginals(root, selectedSnapshot
  */
 export async function readGatewayTrustNativeToolPackageOriginals(root, selectedSnapshots) {
   try {
-    const { readPinnedNativeToolInstallationLock } = await import("./gateway-trust-db-native-lock.mjs");
-    const { readNativeToolBuildInputEvidence } = await import("./gateway-trust-db-native-receipt.mjs");
+    const { readPinnedNativeToolInstallationLock } =
+      await import("./gateway-trust-db-native-lock.mjs");
+    const { readNativeToolBuildInputEvidence } =
+      await import("./gateway-trust-db-native-receipt.mjs");
     const { fixedDirectory, readBounded } = await import("./gateway-trust-db-native-build-run.mjs");
     return runGatewayTrustNativeToolPackageOriginals(root, selectedSnapshots, {
       readInput: (path) => readNativeToolBuildInputEvidence(path).report,
       readInstallationLock: readPinnedNativeToolInstallationLock,
-      fixedDirectory, readBounded,
+      fixedDirectory,
+      readBounded,
     });
   } catch (error) {
     if (error instanceof NativeToolPackageOriginalsError) throw error;

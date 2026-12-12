@@ -1,5 +1,13 @@
 import { createHash } from "node:crypto";
-import { closeSync, existsSync, mkdtempSync, openSync, realpathSync, rmSync, writeSync } from "node:fs";
+import {
+  closeSync,
+  existsSync,
+  mkdtempSync,
+  openSync,
+  realpathSync,
+  rmSync,
+  writeSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -155,7 +163,8 @@ export async function runGatewayTrustNativeToolExport(root, originalReport, port
         (chunk) => chunks.push(chunk),
       );
       const bytes = Buffer.concat(chunks, output.size);
-      if (!isDeepStrictEqual(inspectValue(bytes), originalInspect)) fail("本机镜像检查与原回执漂移");
+      if (!isDeepStrictEqual(inspectValue(bytes), originalInspect))
+        fail("本机镜像检查与原回执漂移");
       return { bytes, sha256: output.sha256 };
     };
     stage = "导出前镜像身份";
@@ -195,11 +204,17 @@ export async function runGatewayTrustNativeToolExport(root, originalReport, port
     const after = await readInspect();
     stage = "临时归档原始字节复核";
     const bytes = ports.readBounded(path, archiveLimit);
-    if (bytes.length !== streamed.size || sha256(bytes) !== streamed.sha256) fail("归档管道与文件不一致");
+    if (bytes.length !== streamed.size || sha256(bytes) !== streamed.sha256)
+      fail("归档管道与文件不一致");
     stage = "原始 OCI 归档摘要审核";
     const archive = ports.reviewArchive(bytes, retained.metadata, before.bytes);
-    if (archive.imageId !== retained.iid || archive.archiveDigest !== "sha256:" + streamed.sha256 || archive.archiveBytes !== streamed.size ||
-      archive.layerDigestsVerified !== true || archive.buildMetadataBound !== true) {
+    if (
+      archive.imageId !== retained.iid ||
+      archive.archiveDigest !== "sha256:" + streamed.sha256 ||
+      archive.archiveBytes !== streamed.size ||
+      archive.layerDigestsVerified !== true ||
+      archive.buildMetadataBound !== true
+    ) {
       fail("归档审核身份与导出证据不一致");
     }
     /** @type {string | undefined} 可选同次归档独立审核后的镜像检查摘要 */
@@ -210,7 +225,8 @@ export async function runGatewayTrustNativeToolExport(root, originalReport, port
       const expectedSha256 = streamed.sha256;
       const recheck = () => {
         const current = ports.readBounded(path, archiveLimit);
-        if (current.length !== expectedSize || sha256(current) !== expectedSha256) fail("独立审核期间归档字节变化");
+        if (current.length !== expectedSize || sha256(current) !== expectedSha256)
+          fail("独立审核期间归档字节变化");
       };
       ports.reviewRetainedArchive(path, archive, recheck);
       recheck();
@@ -219,8 +235,12 @@ export async function runGatewayTrustNativeToolExport(root, originalReport, port
     }
     stage = "原构建回执后置复验";
     const rechecked = ports.reviewReceipt(root, originalReport);
-    if (retained.iid !== rechecked.iid || !isDeepStrictEqual(retained.report, rechecked.report) ||
-      !retained.metadata.equals(rechecked.metadata) || !retained.inspect.equals(rechecked.inspect)) {
+    if (
+      retained.iid !== rechecked.iid ||
+      !isDeepStrictEqual(retained.report, rechecked.report) ||
+      !retained.metadata.equals(rechecked.metadata) ||
+      !retained.inspect.equals(rechecked.inspect)
+    ) {
       fail("原构建回执复验期间变化");
     }
     report = {
@@ -230,7 +250,9 @@ export async function runGatewayTrustNativeToolExport(root, originalReport, port
       buildInspectSha256: sha256(retained.inspect),
       beforeInspectSha256: before.sha256,
       afterInspectSha256: after.sha256,
-      ...(archiveReviewAfterInspectSha256 === undefined ? {} : { retainedArchiveReviewRechecked: true, archiveReviewAfterInspectSha256 }),
+      ...(archiveReviewAfterInspectSha256 === undefined
+        ? {}
+        : { retainedArchiveReviewRechecked: true, archiveReviewAfterInspectSha256 }),
       localImageIdentityBound: true,
       retainedEvidenceRechecked: true,
       dockerAccessed: true,
@@ -269,19 +291,29 @@ export async function runGatewayTrustNativeToolExport(root, originalReport, port
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
   try {
     requireNativeToolExportConfirmation(process.argv.slice(2));
-    const { readOriginalReport, reviewRetainedNativeToolBuildEvidence } = await import("./gateway-trust-db-native-receipt.mjs");
+    const { readOriginalReport, reviewRetainedNativeToolBuildEvidence } =
+      await import("./gateway-trust-db-native-receipt.mjs");
     const { readBounded } = await import("./gateway-trust-db-native-build-run.mjs");
-    const { reviewGatewayTrustNativeToolArchive } = await import("./gateway-trust-db-native-archive.mjs");
+    const { reviewGatewayTrustNativeToolArchive } =
+      await import("./gateway-trust-db-native-archive.mjs");
     const { createLocalDockerRunner } = await import("./docker-opcua-lab.mjs");
-    const result = await runGatewayTrustNativeToolExport(resolve(import.meta.dirname, ".."), readOriginalReport(), {
-      reviewReceipt: reviewRetainedNativeToolBuildEvidence,
-      createRunner: createLocalDockerRunner,
-      readBounded,
-      reviewArchive: reviewGatewayTrustNativeToolArchive,
-    });
+    const result = await runGatewayTrustNativeToolExport(
+      resolve(import.meta.dirname, ".."),
+      readOriginalReport(),
+      {
+        reviewReceipt: reviewRetainedNativeToolBuildEvidence,
+        createRunner: createLocalDockerRunner,
+        readBounded,
+        reviewArchive: reviewGatewayTrustNativeToolArchive,
+      },
+    );
     process.stdout.write(JSON.stringify(result) + "\n");
   } catch (error) {
-    process.stderr.write((error instanceof NativeToolExportError ? "可信采集原生工具镜像导出失败：" + error.message : "可信采集原生工具镜像导出未完成，外部异常已脱敏") + "\n");
+    process.stderr.write(
+      (error instanceof NativeToolExportError
+        ? "可信采集原生工具镜像导出失败：" + error.message
+        : "可信采集原生工具镜像导出未完成，外部异常已脱敏") + "\n",
+    );
     process.exitCode = 1;
   }
 }

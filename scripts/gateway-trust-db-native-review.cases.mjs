@@ -5,20 +5,36 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { loadGatewayTrustBaselineOperationIds } from "./gateway-trust-db-baseline.mjs";
-import { reviewGatewayTrustNativeBaseline, reviewGatewayTrustNativePreviewOutput } from "./gateway-trust-db-native-review.mjs";
+import {
+  reviewGatewayTrustNativeBaseline,
+  reviewGatewayTrustNativePreviewOutput,
+} from "./gateway-trust-db-native-review.mjs";
 import { freshStorageHash } from "./prisma8-fresh-install.mjs";
 
 function plan() {
   return {
-    kind: "result", commandId: "db.update",
+    kind: "result",
+    commandId: "db.update",
     envelope: {
-      commandId: "db.update", ok: true, exitCode: 0,
+      commandId: "db.update",
+      ok: true,
+      exitCode: 0,
       diagnostics: [],
       result: {
-        ok: true, mode: "plan",
-        plan: { targetId: "postgres", destination: { storageHash: freshStorageHash },
-          operations: loadGatewayTrustBaselineOperationIds().map((id) => ({ id, operationClass: "additive" })) },
-        appliedStatements: [], temporaryValues: [], dataLoss: [], accessChanges: [],
+        ok: true,
+        mode: "plan",
+        plan: {
+          targetId: "postgres",
+          destination: { storageHash: freshStorageHash },
+          operations: loadGatewayTrustBaselineOperationIds().map((id) => ({
+            id,
+            operationClass: "additive",
+          })),
+        },
+        appliedStatements: [],
+        temporaryValues: [],
+        dataLoss: [],
+        accessChanges: [],
       },
     },
   };
@@ -47,7 +63,16 @@ void test("完整合成机器预览只形成范围证据且摘要绑定原始字
   assert.equal(report.scopeChecked, true);
   assert.equal(report.operationSemanticsReviewRequired, true);
   assert.ok(Object.isFrozen(report));
-  for (const field of ["nativeConnectionVerified", "nativeProcessExitVerified", "baselineCatalogVerified", "baselineAclVerified", "databaseAdmissionPassed", "planAdmitted", "databaseWriteAdmitted", "productionAdmitted"]) {
+  for (const field of [
+    "nativeConnectionVerified",
+    "nativeProcessExitVerified",
+    "baselineCatalogVerified",
+    "baselineAclVerified",
+    "databaseAdmissionPassed",
+    "planAdmitted",
+    "databaseWriteAdmitted",
+    "productionAdmitted",
+  ]) {
     assert.equal(report[field], false);
   }
   const reordered = plan();
@@ -68,22 +93,34 @@ void test("拒绝缺失、重复、其他对象、非新增操作及额外 publi
   ]) {
     const document = plan();
     document.envelope.result.plan.operations = changed;
-    assert.throws(() => reviewGatewayTrustNativePreviewOutput(encode(document)), /原生基准审核失败/u);
+    assert.throws(
+      () => reviewGatewayTrustNativePreviewOutput(encode(document)),
+      /原生基准审核失败/u,
+    );
   }
 });
 
 void test("拒绝实际执行、权限变化、数据损失和未审核诊断", () => {
   for (const change of [
-    { mode: "apply" }, { execution: {} }, { marker: {} },
-    { appliedStatements: ["模拟写入"] }, { temporaryValues: [{}] },
-    { dataLoss: [{}] }, { accessChanges: [{}] },
+    { mode: "apply" },
+    { execution: {} },
+    { marker: {} },
+    { appliedStatements: ["模拟写入"] },
+    { temporaryValues: [{}] },
+    { dataLoss: [{}] },
+    { accessChanges: [{}] },
     { plan: { ...plan().envelope.result.plan, destination: { storageHash: "0".repeat(64) } } },
   ]) {
     const document = plan();
     Object.assign(document.envelope.result, change);
     assert.throws(() => reviewGatewayTrustNativePreviewOutput(encode(document)), /预览机器结果/u);
   }
-  for (const change of [{ ok: false }, { exitCode: 1 }, { commandId: "db.migrate" }, { diagnostics: [{ severity: "info" }] }]) {
+  for (const change of [
+    { ok: false },
+    { exitCode: 1 },
+    { commandId: "db.migrate" },
+    { diagnostics: [{ severity: "info" }] },
+  ]) {
     const document = plan();
     Object.assign(document.envelope, change);
     assert.throws(() => reviewGatewayTrustNativePreviewOutput(encode(document)), /预览机器结果/u);
@@ -92,8 +129,13 @@ void test("拒绝实际执行、权限变化、数据损失和未审核诊断", 
 
 void test("拒绝非字节、空值、超限、非法 UTF-8 和原始输出附加正文", () => {
   for (const value of [
-    null, JSON.stringify(plan()), Buffer.alloc(0), Buffer.alloc(16 * 1024 * 1024 + 1),
-    Buffer.from([255]), Buffer.from("模拟敏感原文"), Buffer.concat([encode(plan()), Buffer.from("模拟附加正文")]),
+    null,
+    JSON.stringify(plan()),
+    Buffer.alloc(0),
+    Buffer.alloc(16 * 1024 * 1024 + 1),
+    Buffer.from([255]),
+    Buffer.from("模拟敏感原文"),
+    Buffer.concat([encode(plan()), Buffer.from("模拟附加正文")]),
   ]) {
     assert.throws(() => reviewGatewayTrustNativePreviewOutput(value), /原生基准审核失败/u);
   }
@@ -109,7 +151,9 @@ void test("仅接受固定基准原始材料，路径或自报契约不能形成
     mkdirSync(dir, { recursive: true });
     writeFileSync(join(dir, "contract.prisma"), JSON.stringify({ storageHash: freshStorageHash }));
     for (const args of [[], ["--run", "../other"], ["--run", "gateway-trust-contract-1KsPwn"]]) {
-      assert.throws(() => reviewGatewayTrustNativeBaseline(root, args), { message: "可信采集原生基准审核失败：固定基准材料读取" });
+      assert.throws(() => reviewGatewayTrustNativeBaseline(root, args), {
+        message: "可信采集原生基准审核失败：固定基准材料读取",
+      });
     }
   } finally {
     rmSync(root, { recursive: true, force: true });

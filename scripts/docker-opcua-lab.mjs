@@ -297,7 +297,11 @@ export function dockerCommandFailureMessage(stage, result) {
 /** 仅固定形式的本地 CycloneDX 查询使用较大捕获容量，其他 Docker 调用保持原上限。 */
 export function dockerCommandOutputLimit(args) {
   const archivePath = args[6]?.startsWith("archive://") ? args[6].slice(10) : "";
-  const nativeArchive = isAbsolute(archivePath) && !/[\x00-\x1f\x7f]/u.test(archivePath) && basename(archivePath) === "image.tar" && /^adui-native-export-[a-zA-Z0-9]{6}$/u.test(basename(dirname(archivePath)));
+  const nativeArchive =
+    isAbsolute(archivePath) &&
+    !/[\x00-\x1f\x7f]/u.test(archivePath) &&
+    basename(archivePath) === "image.tar" &&
+    /^adui-native-export-[a-zA-Z0-9]{6}$/u.test(basename(dirname(archivePath)));
   return args.length === 7 &&
     args[0] === "scout" &&
     args[1] === "sbom" &&
@@ -306,7 +310,8 @@ export function dockerCommandOutputLimit(args) {
     args[4] === "--platform" &&
     args[5] === "linux/amd64" &&
     (/^local:\/\/sha256:[0-9a-f]{64}$/u.test(args[6]) ||
-      /^local:\/\/adui-scada-lab\/sparkplug-risk:sha256-[0-9a-f]{64}$/u.test(args[6]) || nativeArchive)
+      /^local:\/\/adui-scada-lab\/sparkplug-risk:sha256-[0-9a-f]{64}$/u.test(args[6]) ||
+      nativeArchive)
     ? 8 * 1024 * 1024
     : 1024 * 1024;
 }
@@ -412,16 +417,23 @@ function requireLocalDocker() {
   );
   // 持续管道仅供受控内部装配，同步核验与异步进程绑定同一本机命名管道。
   /** @param {string[]} args 已由调用方固定白名单核验的内部 Docker 参数。 */
-  const startPiped = (args) => spawn("docker", ["--host", endpoint, ...args], {
-    cwd: ROOT,
-    shell: false,
-    windowsHide: true,
-    stdio: ["pipe", "pipe", "pipe"],
-    env: Object.fromEntries(Object.entries(process.env).filter(([key]) => {
-      const normalized = key.toUpperCase();
-      return !/^(SCADA_|COMPOSE_|PG)/u.test(normalized) && normalized !== "DATABASE_URL" && !DOCKER_CONNECTION_BLOCKED_ENV.has(normalized);
-    })),
-  });
+  const startPiped = (args) =>
+    spawn("docker", ["--host", endpoint, ...args], {
+      cwd: ROOT,
+      shell: false,
+      windowsHide: true,
+      stdio: ["pipe", "pipe", "pipe"],
+      env: Object.fromEntries(
+        Object.entries(process.env).filter(([key]) => {
+          const normalized = key.toUpperCase();
+          return (
+            !/^(SCADA_|COMPOSE_|PG)/u.test(normalized) &&
+            normalized !== "DATABASE_URL" &&
+            !DOCKER_CONNECTION_BLOCKED_ENV.has(normalized)
+          );
+        }),
+      ),
+    });
   return Object.freeze({ run, startPiped, composeVersion, engineVersion });
 }
 

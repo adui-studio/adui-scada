@@ -21,9 +21,12 @@ function requireMatch(condition) {
 
 /** @param {unknown} value Docker UTC 时间。 @returns {value is string} 有效的非零启动或结束时间。 */
 function timestamp(value) {
-  return typeof value === "string" && value !== never &&
+  return (
+    typeof value === "string" &&
+    value !== never &&
     /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?Z$/u.test(value) &&
-    Number.isFinite(Date.parse(value));
+    Number.isFinite(Date.parse(value))
+  );
 }
 
 /** @param {string} value 已核验的 UTC 时间。 @returns {string} 九位小数的可排序时间。 */
@@ -44,21 +47,46 @@ export function reviewGatewayTrustNativeProbeLifecycle(raw, phase) {
   const state = object(item.State);
   const { executable, script } = gatewayTrustNativeProbeCommand;
   requireMatch(["created", "running", "exited"].includes(phase));
-  requireMatch(item.Path === executable && isDeepStrictEqual(item.Args, [script]) &&
-    isDeepStrictEqual(config.Entrypoint, [executable]) && isDeepStrictEqual(config.Cmd, [script]) &&
-    config.OpenStdin === true && config.StdinOnce === true && config.Tty === false &&
-    config.AttachStdin === true && config.AttachStdout === true && config.AttachStderr === true);
-  requireMatch(state.Status === phase && state.Running === (phase === "running") &&
-    state.Paused === false && state.Restarting === false && state.Dead === false &&
-    state.OOMKilled === false && state.Error === "" && state.ExitCode === 0 && item.RestartCount === 0);
+  requireMatch(
+    item.Path === executable &&
+      isDeepStrictEqual(item.Args, [script]) &&
+      isDeepStrictEqual(config.Entrypoint, [executable]) &&
+      isDeepStrictEqual(config.Cmd, [script]) &&
+      config.OpenStdin === true &&
+      config.StdinOnce === true &&
+      config.Tty === false &&
+      config.AttachStdin === true &&
+      config.AttachStdout === true &&
+      config.AttachStderr === true,
+  );
+  requireMatch(
+    state.Status === phase &&
+      state.Running === (phase === "running") &&
+      state.Paused === false &&
+      state.Restarting === false &&
+      state.Dead === false &&
+      state.OOMKilled === false &&
+      state.Error === "" &&
+      state.ExitCode === 0 &&
+      item.RestartCount === 0,
+  );
   if (phase === "created") {
     requireMatch(state.Pid === 0 && state.StartedAt === never && state.FinishedAt === never);
   } else if (phase === "running") {
-    requireMatch(typeof state.Pid === "number" && Number.isSafeInteger(state.Pid) && state.Pid > 0 &&
-      timestamp(state.StartedAt) && state.FinishedAt === never);
+    requireMatch(
+      typeof state.Pid === "number" &&
+        Number.isSafeInteger(state.Pid) &&
+        state.Pid > 0 &&
+        timestamp(state.StartedAt) &&
+        state.FinishedAt === never,
+    );
   } else {
-    requireMatch(state.Pid === 0 && timestamp(state.StartedAt) && timestamp(state.FinishedAt) &&
-      orderedTimestamp(String(state.FinishedAt)) >= orderedTimestamp(String(state.StartedAt)));
+    requireMatch(
+      state.Pid === 0 &&
+        timestamp(state.StartedAt) &&
+        timestamp(state.FinishedAt) &&
+        orderedTimestamp(String(state.FinishedAt)) >= orderedTimestamp(String(state.StartedAt)),
+    );
   }
 }
 
@@ -75,19 +103,42 @@ function stable(raw, phase) {
   const proof = object(snapshot.proof);
   const db = object(snapshot.db);
   const container = object(db.container);
-  requireMatch(container.status === "running" && container.running === true && container.paused === false &&
-    container.restarting === false && container.dead === false && container.restartCount === 0 &&
-    timestamp(container.startedAt) && proof.startupAdmitted === false && proof.actualToolIsolationVerified === false);
+  requireMatch(
+    container.status === "running" &&
+      container.running === true &&
+      container.paused === false &&
+      container.restarting === false &&
+      container.dead === false &&
+      container.restartCount === 0 &&
+      timestamp(container.startedAt) &&
+      proof.startupAdmitted === false &&
+      proof.actualToolIsolationVerified === false,
+  );
   reviewGatewayTrustNativeProbeLifecycle(tool, phase);
-  if (phase !== "created") requireMatch(orderedTimestamp(String(state.StartedAt)) >= orderedTimestamp(String(container.startedAt)));
-  requireMatch(Array.isArray(tool.Mounts) && tool.Mounts.length <= 1 && tool.Mounts.every((rawMount) => {
-    const mount = object(rawMount);
-    return mount.Type === "tmpfs" && mount.Destination === "/tmp" && mount.RW === true && !mount.Source;
-  }));
+  if (phase !== "created")
+    requireMatch(
+      orderedTimestamp(String(state.StartedAt)) >= orderedTimestamp(String(container.startedAt)),
+    );
+  requireMatch(
+    Array.isArray(tool.Mounts) &&
+      tool.Mounts.length <= 1 &&
+      tool.Mounts.every((rawMount) => {
+        const mount = object(rawMount);
+        return (
+          mount.Type === "tmpfs" &&
+          mount.Destination === "/tmp" &&
+          mount.RW === true &&
+          !mount.Source
+        );
+      }),
+  );
   // 只有生命周期字段和固定内存挂载的展示可变化；其余宿主证据严格比较。
   return {
     ...snapshot,
-    tool: { ...omit(tool, ["State", "Mounts"]), State: omit(state, ["Status", "Running", "Pid", "StartedAt", "FinishedAt"]) },
+    tool: {
+      ...omit(tool, ["State", "Mounts"]),
+      State: omit(state, ["Status", "Running", "Pid", "StartedAt", "FinishedAt"]),
+    },
     proof: omit(proof, ["status"]),
   };
 }
@@ -101,7 +152,12 @@ function stable(raw, phase) {
  */
 export function reviewGatewayTrustNativeProbeTransition(before, after, next) {
   requireMatch(next === "running" || next === "exited");
-  requireMatch(isDeepStrictEqual(stable(before, next === "running" ? "created" : "running"), stable(after, next)));
+  requireMatch(
+    isDeepStrictEqual(
+      stable(before, next === "running" ? "created" : "running"),
+      stable(after, next),
+    ),
+  );
   if (next === "exited") {
     const previous = object(object(object(before).tool).State);
     const current = object(object(object(after).tool).State);

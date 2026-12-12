@@ -13,18 +13,48 @@ const reject = /双容器数据库交接证据不一致/u;
 function fixture() {
   const before = {
     db: {
-      image: { id: "固定数据库镜像" }, volume: { name: "固定卷", createdAt: "固定创建时刻" },
+      image: { id: "固定数据库镜像" },
+      volume: { name: "固定卷", createdAt: "固定创建时刻" },
       network: { id: networkId, name: network, internal: true, members: {} },
       container: {
-        id, name: "/" + name, status: "created", running: false, startedAt: neverStarted,
-        paused: false, restarting: false, dead: false, restartCount: 0,
+        id,
+        name: "/" + name,
+        status: "created",
+        running: false,
+        startedAt: neverStarted,
+        paused: false,
+        restarting: false,
+        dead: false,
+        restartCount: 0,
         networks: { [network]: { NetworkID: "" } },
         mounts: [{ Type: "volume", Destination: "/var/lib/postgresql", RW: true }],
-        privileged: false, user: "0:0", command: ["固定引导"],
+        privileged: false,
+        user: "0:0",
+        command: ["固定引导"],
       },
     },
-    roster: { projectContainerIds: [id, toolId], creationContainerIds: [id, toolId], databaseNameIds: [id], toolNameIds: [toolId], networkMemberIds: /** @type {string[]} 网络成员名册。 */ ([]), volumeReferenceIds: [id] },
-    tool: { Id: toolId, RestartCount: 0, State: { Status: "created", Running: false, Paused: false, Restarting: false, Dead: false, StartedAt: neverStarted }, Config: { Entrypoint: ["/bin/false"] }, HostConfig: { NetworkMode: "container:" + id, ReadonlyRootfs: true } },
+    roster: {
+      projectContainerIds: [id, toolId],
+      creationContainerIds: [id, toolId],
+      databaseNameIds: [id],
+      toolNameIds: [toolId],
+      networkMemberIds: /** @type {string[]} 网络成员名册。 */ ([]),
+      volumeReferenceIds: [id],
+    },
+    tool: {
+      Id: toolId,
+      RestartCount: 0,
+      State: {
+        Status: "created",
+        Running: false,
+        Paused: false,
+        Restarting: false,
+        Dead: false,
+        StartedAt: neverStarted,
+      },
+      Config: { Entrypoint: ["/bin/false"] },
+      HostConfig: { NetworkMode: "container:" + id, ReadonlyRootfs: true },
+    },
     proof: { startupAdmitted: false },
   };
   const after = structuredClone(before);
@@ -47,9 +77,17 @@ void test("数据库交接只允许固定生命周期及独占网络端点变化
 
 void test("仅固定凭据内存挂载的显示差异允许通过", () => {
   const { before, after } = fixture();
-  after.db.container.mounts.push({ Type: "tmpfs", Destination: "/run/adui-scada-gateway-trust", RW: true });
+  after.db.container.mounts.push({
+    Type: "tmpfs",
+    Destination: "/run/adui-scada-gateway-trust",
+    RW: true,
+  });
   reviewGatewayTrustDualDatabaseTransition(before, after);
-  before.db.container.mounts.push({ Type: "tmpfs", Destination: "/run/adui-scada-gateway-trust", RW: true });
+  before.db.container.mounts.push({
+    Type: "tmpfs",
+    Destination: "/run/adui-scada-gateway-trust",
+    RW: true,
+  });
   reviewGatewayTrustDualDatabaseTransition(before, after);
 });
 
@@ -64,8 +102,14 @@ void test("工具必须从未启动且完整停止态配置保持不变", () => 
 
 void test("拒绝数据库未交接、重启、暂停或无效启动时间", () => {
   const changes = [
-    { running: false }, { status: "exited" }, { restartCount: 1 }, { paused: true },
-    { restarting: true }, { dead: true }, { startedAt: neverStarted }, { startedAt: "非法时间" },
+    { running: false },
+    { status: "exited" },
+    { restartCount: 1 },
+    { paused: true },
+    { restarting: true },
+    { dead: true },
+    { startedAt: neverStarted },
+    { startedAt: "非法时间" },
   ];
   for (const change of changes) {
     const { before, after } = fixture();
@@ -89,10 +133,18 @@ void test("拒绝额外网络成员、端点漂移及名册不一致", () => {
 
 void test("拒绝数据库卷、固定引导、工具配置及额外资源漂移", () => {
   for (const change of [
-    (/** @type {ReturnType<typeof fixture>["after"]} 交接快照。 */ a) => { a.db.volume.createdAt = "其他创建时刻"; },
-    (/** @type {ReturnType<typeof fixture>["after"]} 交接快照。 */ a) => { a.db.container.command = ["其他入口"]; },
-    (/** @type {ReturnType<typeof fixture>["after"]} 交接快照。 */ a) => { a.tool.HostConfig.ReadonlyRootfs = false; },
-    (/** @type {ReturnType<typeof fixture>["after"]} 交接快照。 */ a) => { a.roster.volumeReferenceIds.push(toolId); },
+    (/** @type {ReturnType<typeof fixture>["after"]} 交接快照。 */ a) => {
+      a.db.volume.createdAt = "其他创建时刻";
+    },
+    (/** @type {ReturnType<typeof fixture>["after"]} 交接快照。 */ a) => {
+      a.db.container.command = ["其他入口"];
+    },
+    (/** @type {ReturnType<typeof fixture>["after"]} 交接快照。 */ a) => {
+      a.tool.HostConfig.ReadonlyRootfs = false;
+    },
+    (/** @type {ReturnType<typeof fixture>["after"]} 交接快照。 */ a) => {
+      a.roster.volumeReferenceIds.push(toolId);
+    },
   ]) {
     const { before, after } = fixture();
     change(after);
@@ -124,13 +176,21 @@ void test("双容器交接不得漂移数据库的实际镜像描述符或索引
   const { before, after } = fixture();
   const identity = {
     image: "sha256:" + "1".repeat(64),
-    imageManifestDescriptor: { digest: "sha256:" + "2".repeat(64), size: 3251, mediaType: "application/vnd.oci.image.manifest.v1+json" },
+    imageManifestDescriptor: {
+      digest: "sha256:" + "2".repeat(64),
+      size: 3251,
+      mediaType: "application/vnd.oci.image.manifest.v1+json",
+    },
   };
   Object.assign(before.db.container, structuredClone(identity));
   Object.assign(after.db.container, structuredClone(identity));
   reviewGatewayTrustDualDatabaseTransition(before, after);
-  Object.assign(after.db.container, { imageManifestDescriptor: { ...identity.imageManifestDescriptor, size: 3252 } });
+  Object.assign(after.db.container, {
+    imageManifestDescriptor: { ...identity.imageManifestDescriptor, size: 3252 },
+  });
   assert.throws(() => reviewGatewayTrustDualDatabaseTransition(before, after), reject);
-  Object.assign(after.db.container, structuredClone(identity), { image: identity.imageManifestDescriptor.digest });
+  Object.assign(after.db.container, structuredClone(identity), {
+    image: identity.imageManifestDescriptor.digest,
+  });
   assert.throws(() => reviewGatewayTrustDualDatabaseTransition(before, after), reject);
 });

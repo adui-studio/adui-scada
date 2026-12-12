@@ -13,7 +13,14 @@ function fixture() {
   /** @type {string[]} 固定阶段调用名册。 */
   const calls = [];
   const record = Object.freeze({ toolId, startupAdmitted: false });
-  const state = { beforeCount: 0, failBefore: 0, deny: false, failCreate: false, failAfter: false, returnedId: toolId };
+  const state = {
+    beforeCount: 0,
+    failBefore: 0,
+    deny: false,
+    failCreate: false,
+    failAfter: false,
+    returnedId: toolId,
+  };
   const ports = {
     databaseId,
     verifyBefore: () => {
@@ -49,17 +56,23 @@ void test("内部创建编排按复验、审批、再次复验、一次创建和
 
 void test("原数据库完整标识无效或首次复验失败时不进入审批", () => {
   const f = fixture();
-  assert.throws(() => executeGatewayTrustNativeStoppedCreation({ ...f.ports, databaseId: "a" }), { message: beforeFailure });
+  assert.throws(() => executeGatewayTrustNativeStoppedCreation({ ...f.ports, databaseId: "a" }), {
+    message: beforeFailure,
+  });
   assert.deepEqual(f.calls, []);
   f.state.failBefore = 1;
-  assert.throws(() => executeGatewayTrustNativeStoppedCreation(f.ports), { message: beforeFailure });
+  assert.throws(() => executeGatewayTrustNativeStoppedCreation(f.ports), {
+    message: beforeFailure,
+  });
   assert.deepEqual(f.calls, ["复验"]);
 });
 
 void test("独立审批拒绝时不执行第二次复验或创建", () => {
   const f = fixture();
   f.state.deny = true;
-  assert.throws(() => executeGatewayTrustNativeStoppedCreation(f.ports), { message: approvalFailure });
+  assert.throws(() => executeGatewayTrustNativeStoppedCreation(f.ports), {
+    message: approvalFailure,
+  });
   assert.deepEqual(f.calls, ["复验", "审批"]);
 });
 
@@ -67,7 +80,10 @@ void test("布尔或异步审批返回不能被误判为同步通过", () => {
   for (const result of [true, false, Promise.resolve()]) {
     const f = fixture();
     const ports = { ...f.ports, assertApproved: () => result };
-    assert.throws(() => Reflect.apply(executeGatewayTrustNativeStoppedCreation, undefined, [ports]), { message: approvalFailure });
+    assert.throws(
+      () => Reflect.apply(executeGatewayTrustNativeStoppedCreation, undefined, [ports]),
+      { message: approvalFailure },
+    );
     assert.deepEqual(f.calls, ["复验"]);
   }
 });
@@ -76,7 +92,10 @@ void test("非同步复验结果拒绝进入后续操作", () => {
   for (const result of [false, Promise.resolve()]) {
     const f = fixture();
     const ports = { ...f.ports, verifyBefore: () => result };
-    assert.throws(() => Reflect.apply(executeGatewayTrustNativeStoppedCreation, undefined, [ports]), { message: beforeFailure });
+    assert.throws(
+      () => Reflect.apply(executeGatewayTrustNativeStoppedCreation, undefined, [ports]),
+      { message: beforeFailure },
+    );
     assert.deepEqual(f.calls, []);
   }
 });
@@ -84,22 +103,35 @@ void test("非同步复验结果拒绝进入后续操作", () => {
 void test("审批后的第二次复验漂移拒绝创建", () => {
   const f = fixture();
   f.state.failBefore = 2;
-  assert.throws(() => executeGatewayTrustNativeStoppedCreation(f.ports), { message: beforeFailure });
+  assert.throws(() => executeGatewayTrustNativeStoppedCreation(f.ports), {
+    message: beforeFailure,
+  });
   assert.deepEqual(f.calls, ["复验", "审批", "复验"]);
 });
 
 void test("创建结果未知时只尝试一次并保持固定脱敏诊断", () => {
   const f = fixture();
   f.state.failCreate = true;
-  assert.throws(() => executeGatewayTrustNativeStoppedCreation(f.ports), { message: createFailure });
+  assert.throws(() => executeGatewayTrustNativeStoppedCreation(f.ports), {
+    message: createFailure,
+  });
   assert.deepEqual(f.calls, ["复验", "审批", "复验", "创建"]);
 });
 
 void test("创建返回短标识、非法标识或数据库自身标识均拒绝后置审核", () => {
-  for (const returnedId of ["", "b".repeat(12), "B".repeat(64), toolId + "\n", toolId + "\n" + databaseId, databaseId]) {
+  for (const returnedId of [
+    "",
+    "b".repeat(12),
+    "B".repeat(64),
+    toolId + "\n",
+    toolId + "\n" + databaseId,
+    databaseId,
+  ]) {
     const f = fixture();
     f.state.returnedId = returnedId;
-    assert.throws(() => executeGatewayTrustNativeStoppedCreation(f.ports), { message: createFailure });
+    assert.throws(() => executeGatewayTrustNativeStoppedCreation(f.ports), {
+      message: createFailure,
+    });
     assert.deepEqual(f.calls, ["复验", "审批", "复验", "创建"]);
   }
 });
@@ -122,7 +154,10 @@ void test("创建后记录必须冻结并绑定本次工具身份，不接受异
   ]) {
     const f = fixture();
     const ports = { ...f.ports, verifyCreated: () => result };
-    assert.throws(() => Reflect.apply(executeGatewayTrustNativeStoppedCreation, undefined, [ports]), { message: afterFailure });
+    assert.throws(
+      () => Reflect.apply(executeGatewayTrustNativeStoppedCreation, undefined, [ports]),
+      { message: afterFailure },
+    );
     assert.deepEqual(f.calls, ["复验", "审批", "复验", "创建"]);
   }
 });

@@ -17,14 +17,22 @@ const maintenanceHba = [
 ];
 const targetHba = [
   "local all all reject",
-  "host " + target.database + " " + target.owner + "," + target.inspector + " 127.0.0.1/32 scram-sha-256",
+  "host " +
+    target.database +
+    " " +
+    target.owner +
+    "," +
+    target.inspector +
+    " 127.0.0.1/32 scram-sha-256",
   "host all all 0.0.0.0/0 reject",
   "host all all ::/0 reject",
 ];
-const serverOptions = "-c listen_addresses=127.0.0.1 -c port=5432 -c unix_socket_directories= -c ssl=off -c password_encryption=scram-sha-256 -c log_statement=none -c log_min_error_statement=panic";
+const serverOptions =
+  "-c listen_addresses=127.0.0.1 -c port=5432 -c unix_socket_directories= -c ssl=off -c password_encryption=scram-sha-256 -c log_statement=none -c log_min_error_statement=panic";
 
 // 固定 Bash 程序不接受外部命令、路径、数据库名、角色名或环境覆盖。
-const bootstrapScript = String.raw`set +x
+const bootstrapScript =
+  String.raw`set +x
 set -Eeuo pipefail
 umask 077
 exec 3>&1 4>&2
@@ -62,40 +70,82 @@ install -d -m 0700 -o postgres -g postgres "$data"
 /usr/local/bin/gosu postgres "$bin/initdb" -D "$data" --username="$owner" --pwfile="$secret_dir/owner.init" --auth-local=scram-sha-256 --auth-host=scram-sha-256 --encoding=UTF8 --locale=en_US.utf8
 rm -- "$secret_dir/owner.init"
 # 暂时只允许安装身份从回环访问维护库；固定目标库创建后收紧认证入口。
-printf '%s\n' ` + maintenanceHba.map((line) => "'" + line + "'").join(" ") + String.raw` >| "$data/pg_hba.conf"
-/usr/local/bin/gosu postgres "$bin/pg_ctl" -D "$data" -l "$secret_dir/initialization.log" -o '` + serverOptions + String.raw`' -w -t 20 start
+printf '%s\n' ` +
+  maintenanceHba.map((line) => "'" + line + "'").join(" ") +
+  String.raw` >| "$data/pg_hba.conf"
+/usr/local/bin/gosu postgres "$bin/pg_ctl" -D "$data" -l "$secret_dir/initialization.log" -o '` +
+  serverOptions +
+  String.raw`' -w -t 20 start
 /usr/local/bin/gosu postgres /usr/bin/env PGPASSFILE="$secret_dir/owner.maintenance" PGCONNECT_TIMEOUT=5 "$bin/createdb" --host=127.0.0.1 --port=5432 --username="$owner" --maintenance-db=postgres --no-password "$database"
 /usr/local/bin/gosu postgres "$bin/pg_ctl" -D "$data" -m fast -w -t 20 stop
 rm -- "$secret_dir/owner.maintenance" "$secret_dir/initialization.log"
-printf '%s\n' ` + targetHba.map((line) => "'" + line + "'").join(" ") + String.raw` >| "$data/pg_hba.conf"
+printf '%s\n' ` +
+  targetHba.map((line) => "'" + line + "'").join(" ") +
+  String.raw` >| "$data/pg_hba.conf"
 chown postgres:postgres "$data/pg_hba.conf"
 chmod 0600 "$data/pg_hba.conf"
 # 这里只表示引导脚本到达最终进程交接点，不表示后端已启动或认证通过。
 printf '%s\n' GATEWAY_TRUST_BOOTSTRAP_HANDOFF >&3
 exec 3>&- 4>&-
-exec /usr/local/bin/gosu postgres "$bin/postgres" -D "$data" ` + serverOptions.replace("unix_socket_directories=", "unix_socket_directories=''") + "\n";
+exec /usr/local/bin/gosu postgres "$bin/postgres" -D "$data" ` +
+  serverOptions.replace("unix_socket_directories=", "unix_socket_directories=''") +
+  "\n";
 
 export const gatewayTrustBootstrapCommand = Object.freeze([
-  "-i", "PATH=/usr/lib/postgresql/19/bin:/usr/local/bin:/usr/bin:/bin", "LC_ALL=C.UTF-8",
-  "/bin/bash", "-c", bootstrapScript,
+  "-i",
+  "PATH=/usr/lib/postgresql/19/bin:/usr/local/bin:/usr/bin:/bin",
+  "LC_ALL=C.UTF-8",
+  "/bin/bash",
+  "-c",
+  bootstrapScript,
 ]);
 
 /** @param {unknown} record 已核验并消费的一次性资源记录。 */
 export function buildGatewayTrustContainerArgs(record) {
-  if (!record || typeof record !== "object" || !("networkId" in record) || !("creationId" in record) || typeof record.networkId !== "string" || !/^[a-f0-9]{64}$/u.test(record.networkId) ||
-    typeof record.creationId !== "string" || !/^[a-f0-9]{32}$/u.test(record.creationId)) {
+  if (
+    !record ||
+    typeof record !== "object" ||
+    !("networkId" in record) ||
+    !("creationId" in record) ||
+    typeof record.networkId !== "string" ||
+    !/^[a-f0-9]{64}$/u.test(record.networkId) ||
+    typeof record.creationId !== "string" ||
+    !/^[a-f0-9]{32}$/u.test(record.creationId)
+  ) {
     throw new Error("可信采集容器创建记录格式无效");
   }
   return [
-    "container", "create", "--name", "adui-scada-gateway-trust-postgres",
-    "--platform", "linux/amd64", "--pull", "never", "--network", record.networkId,
-    "--label", "com.docker.compose.project=adui-scada-gateway-trust-lab",
-    "--label", "com.docker.compose.service=postgres",
-    "--label", "com.adui-studio.gateway-trust.creation=" + record.creationId,
-    "--mount", "type=volume,source=adui-scada-gateway-trust-data,target=/var/lib/postgresql,volume-nocopy",
-    "--tmpfs", target.secretDirectory + ":" + target.tmpfsOptions,
-    "--interactive", "--user", "0:0", "--restart", "no", "--log-driver", "none",
-    "--security-opt", "no-new-privileges=true", "--entrypoint", target.entrypoint,
+    "container",
+    "create",
+    "--name",
+    "adui-scada-gateway-trust-postgres",
+    "--platform",
+    "linux/amd64",
+    "--pull",
+    "never",
+    "--network",
+    record.networkId,
+    "--label",
+    "com.docker.compose.project=adui-scada-gateway-trust-lab",
+    "--label",
+    "com.docker.compose.service=postgres",
+    "--label",
+    "com.adui-studio.gateway-trust.creation=" + record.creationId,
+    "--mount",
+    "type=volume,source=adui-scada-gateway-trust-data,target=/var/lib/postgresql,volume-nocopy",
+    "--tmpfs",
+    target.secretDirectory + ":" + target.tmpfsOptions,
+    "--interactive",
+    "--user",
+    "0:0",
+    "--restart",
+    "no",
+    "--log-driver",
+    "none",
+    "--security-opt",
+    "no-new-privileges=true",
+    "--entrypoint",
+    target.entrypoint,
     "docker.io/library/postgres@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e",
     ...gatewayTrustBootstrapCommand,
   ];

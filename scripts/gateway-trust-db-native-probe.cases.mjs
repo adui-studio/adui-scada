@@ -29,8 +29,12 @@ void test("真实固定入口仅在运行态核验后收取完成帧与 EOF，�
       calls.push("启动");
       return spawn(process.execPath, [entry], { stdio: "pipe" });
     },
-    () => { calls.push("运行态"); },
-    () => { calls.push("退出态"); },
+    () => {
+      calls.push("运行态");
+    },
+    () => {
+      calls.push("退出态");
+    },
   );
   assert.deepEqual(calls, ["启动", "运行态", "退出态"]);
   assert.equal(report.readyFrameMatched, true);
@@ -54,7 +58,11 @@ void test("固定输出允许分段但必须完整匹配", async () => {
     if (input !== ${JSON.stringify(finish)}) process.exit(2);
     process.stdout.write(${JSON.stringify(done.slice(0, 10))}); await delay(10);
     process.stdout.write(${JSON.stringify(done.slice(10))});`;
-  const result = await executeGatewayTrustNativeProbe(() => processFor(script), noOperation, noOperation);
+  const result = await executeGatewayTrustNativeProbe(
+    () => processFor(script),
+    noOperation,
+    noOperation,
+  );
   assert.equal(result.doneFrameMatched, true);
 });
 
@@ -67,26 +75,59 @@ void test("空输出、错误就绪帧、尾随输出和外部诊断均拒绝", 
   ]) {
     let verified = false;
     await assert.rejects(
-      executeGatewayTrustNativeProbe(() => processFor(script), noOperation, () => { verified = true; }),
-      (error) => error instanceof Error && fixedError.test(error.message) && !error.message.includes("敏感诊断"),
+      executeGatewayTrustNativeProbe(
+        () => processFor(script),
+        noOperation,
+        () => {
+          verified = true;
+        },
+      ),
+      (error) =>
+        error instanceof Error &&
+        fixedError.test(error.message) &&
+        !error.message.includes("敏感诊断"),
     );
     assert.equal(verified, false);
   }
 });
 
 void test("完成帧错误、重复、缺失或非零退出均不得进入后置核验", async () => {
-  for (const script of [respond(""), respond(done + done), respond(done + "尾随"), respond(done, 1)]) {
+  for (const script of [
+    respond(""),
+    respond(done + done),
+    respond(done + "尾随"),
+    respond(done, 1),
+  ]) {
     let verified = false;
-    await assert.rejects(executeGatewayTrustNativeProbe(() => processFor(script), noOperation, () => { verified = true; }), fixedError);
+    await assert.rejects(
+      executeGatewayTrustNativeProbe(
+        () => processFor(script),
+        noOperation,
+        () => {
+          verified = true;
+        },
+      ),
+      fixedError,
+    );
     assert.equal(verified, false);
   }
 });
 
 void test("运行态核验失败只终止本地附着并等待真实关闭", async () => {
-  const child = processFor(`process.stdout.write(${JSON.stringify(ready)}); setInterval(() => {}, 1000);`);
+  const child = processFor(
+    `process.stdout.write(${JSON.stringify(ready)}); setInterval(() => {}, 1000);`,
+  );
   let verified = false;
   await assert.rejects(
-    executeGatewayTrustNativeProbe(() => child, () => { throw new Error("敏感诊断"); }, () => { verified = true; }),
+    executeGatewayTrustNativeProbe(
+      () => child,
+      () => {
+        throw new Error("敏感诊断");
+      },
+      () => {
+        verified = true;
+      },
+    ),
     /双容器运行态复验/u,
   );
   assert.equal(child.signalCode, "SIGKILL");
@@ -94,10 +135,19 @@ void test("运行态核验失败只终止本地附着并等待真实关闭", asy
 });
 
 void test("固定完成超时后真实本地附着被终止，不声称远端回收", async () => {
-  const child = processFor(`process.stdout.write(${JSON.stringify(ready)}); setInterval(() => {}, 1000);`);
+  const child = processFor(
+    `process.stdout.write(${JSON.stringify(ready)}); setInterval(() => {}, 1000);`,
+  );
   let verified = false;
   await assert.rejects(
-    executeGatewayTrustNativeProbe(() => child, noOperation, () => { verified = true; }, { runMs: 350, closeMs: 1000 }),
+    executeGatewayTrustNativeProbe(
+      () => child,
+      noOperation,
+      () => {
+        verified = true;
+      },
+      { runMs: 350, closeMs: 1000 },
+    ),
     /固定观察预算耗尽/u,
   );
   assert.equal(child.signalCode, "SIGKILL");
@@ -105,13 +155,19 @@ void test("固定完成超时后真实本地附着被终止，不声称远端回
 });
 
 void test("同步宿主复验耗尽单调时钟预算后不能发送完成帧", async () => {
-  const child = processFor(`process.stdout.write(${JSON.stringify(ready)}); setInterval(() => {}, 1000);`);
+  const child = processFor(
+    `process.stdout.write(${JSON.stringify(ready)}); setInterval(() => {}, 1000);`,
+  );
   let verified = false;
   await assert.rejects(
     executeGatewayTrustNativeProbe(
       () => child,
-      () => { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 400); },
-      () => { verified = true; },
+      () => {
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 400);
+      },
+      () => {
+        verified = true;
+      },
       { runMs: 350, closeMs: 1000 },
     ),
     fixedError,
@@ -123,7 +179,13 @@ void test("同步宿主复验耗尽单调时钟预算后不能发送完成帧", 
 void test("本地正常关闭不能替代远端退出核验", async () => {
   const child = processFor(respond(done));
   await assert.rejects(
-    executeGatewayTrustNativeProbe(() => child, noOperation, () => { throw new Error("敏感诊断"); }),
+    executeGatewayTrustNativeProbe(
+      () => child,
+      noOperation,
+      () => {
+        throw new Error("敏感诊断");
+      },
+    ),
     /远端工具退出复验/u,
   );
   assert.equal(child.exitCode, 0);
@@ -132,7 +194,15 @@ void test("本地正常关闭不能替代远端退出核验", async () => {
 void test("超出固定预算在启动前拒绝", async () => {
   let started = false;
   await assert.rejects(
-    executeGatewayTrustNativeProbe(() => { started = true; return processFor(respond(done)); }, noOperation, noOperation, { runMs: 15001, closeMs: 3000 }),
+    executeGatewayTrustNativeProbe(
+      () => {
+        started = true;
+        return processFor(respond(done));
+      },
+      noOperation,
+      noOperation,
+      { runMs: 15001, closeMs: 3000 },
+    ),
     /预算无效/u,
   );
   assert.equal(started, false);

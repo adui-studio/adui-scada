@@ -1,6 +1,9 @@
 import { performance } from "node:perf_hooks";
 import { isDeepStrictEqual } from "node:util";
-import { listGatewayTrustInitialStatements, readGatewayTrustInitialCatalog } from "./gateway-trust-db-initial.mjs";
+import {
+  listGatewayTrustInitialStatements,
+  readGatewayTrustInitialCatalog,
+} from "./gateway-trust-db-initial.mjs";
 import { readGatewayTrustNativeInitialEvidence } from "./gateway-trust-db-native-initial-evidence.mjs";
 
 // 固定隔离安装身份，与 gateway-trust-db-bootstrap.mjs 的目标契约独立对照。
@@ -53,8 +56,14 @@ function integerText(value, maximum) {
 
 /** @param {unknown} result 固定控制 Driver 的返回对象。 @param {number} length 固定行数。 */
 function rowsOf(result, length) {
-  if (result === null || typeof result !== "object" || !isDeepStrictEqual(Object.keys(result), ["rows"]) ||
-    !("rows" in result) || !Array.isArray(result.rows) || result.rows.length !== length) {
+  if (
+    result === null ||
+    typeof result !== "object" ||
+    !isDeepStrictEqual(Object.keys(result), ["rows"]) ||
+    !("rows" in result) ||
+    !Array.isArray(result.rows) ||
+    result.rows.length !== length
+  ) {
     throw failure("控制驱动结果形状");
   }
   return /** @type {unknown[]} 固定查询结果行。 */ (result.rows);
@@ -66,15 +75,36 @@ function reviewIdentity(result, systemIdentifier) {
   if (row === null || typeof row !== "object" || Array.isArray(row)) throw failure("连接身份");
   const item = Object.fromEntries(Object.entries(row));
   const { backendPid, backendStartMicros, transactionStartMicros } = item;
-  if (typeof backendPid !== "number" || !Number.isSafeInteger(backendPid) || backendPid <= 0 || backendPid > 2147483647 ||
-    !integerText(backendStartMicros, 9223372036854775807n) || !integerText(transactionStartMicros, 9223372036854775807n) ||
+  if (
+    typeof backendPid !== "number" ||
+    !Number.isSafeInteger(backendPid) ||
+    backendPid <= 0 ||
+    backendPid > 2147483647 ||
+    !integerText(backendStartMicros, 9223372036854775807n) ||
+    !integerText(transactionStartMicros, 9223372036854775807n) ||
     BigInt(transactionStartMicros) < BigInt(backendStartMicros) ||
     !isDeepStrictEqual(row, {
-      database, role: owner, sessionRole: owner, version: "190000", systemIdentifier, backendPid,
-      backendStartMicros, transactionStartMicros, scramAuthenticated: true, loopback: true,
-      readBoundaryMatched: true, serverSettingsMatched: true,
-    })) throw failure("连接身份");
-  return Object.freeze({ systemIdentifier, backendPid, backendStartMicros, transactionStartMicros });
+      database,
+      role: owner,
+      sessionRole: owner,
+      version: "190000",
+      systemIdentifier,
+      backendPid,
+      backendStartMicros,
+      transactionStartMicros,
+      scramAuthenticated: true,
+      loopback: true,
+      readBoundaryMatched: true,
+      serverSettingsMatched: true,
+    })
+  )
+    throw failure("连接身份");
+  return Object.freeze({
+    systemIdentifier,
+    backendPid,
+    backendStartMicros,
+    transactionStartMicros,
+  });
 }
 
 /** @template T 返回值。 @param {() => Promise<T>} operation 单一内部操作。 @param {number} ms 剩余等待预算。 @param {() => void} onTimeout 等待失效回调。 */
@@ -94,7 +124,10 @@ async function bounded(operation, ms, onTimeout) {
         return pending;
       }),
       new Promise((_, reject) => {
-        timer = setTimeout(() => { onTimeout(); reject(failure("等待预算耗尽")); }, ms);
+        timer = setTimeout(() => {
+          onTimeout();
+          reject(failure("等待预算耗尽"));
+        }, ms);
       }),
     ]);
     // 同步阻塞可能使定时器迟到；不能据此放宽预算。
@@ -116,7 +149,11 @@ async function bounded(operation, ms, onTimeout) {
  * @param {string} systemIdentifier 独立初始化登记的预期集群；不能作为单独准入凭据。
  * @param {Limits} limits 仅内部测试可收紧的预算。
  */
-export async function verifyGatewayTrustNativeControlSession(driver, systemIdentifier, limits = defaults) {
+export async function verifyGatewayTrustNativeControlSession(
+  driver,
+  systemIdentifier,
+  limits = defaults,
+) {
   return verifySession(driver, systemIdentifier, limits, false);
 }
 
@@ -127,14 +164,25 @@ export async function verifyGatewayTrustNativeControlSession(driver, systemIdent
  * @param {string} systemIdentifier 独立登记的预期集群标识。
  * @param {Limits} limits 仅内部测试可收紧的预算。
  */
-export async function verifyGatewayTrustNativeInitialControlSession(driver, systemIdentifier, limits = defaults) {
+export async function verifyGatewayTrustNativeInitialControlSession(
+  driver,
+  systemIdentifier,
+  limits = defaults,
+) {
   return verifySession(driver, systemIdentifier, limits, true);
 }
 
 /** @param {ControlDriver} driver 独占驱动。 @param {string} systemIdentifier 固定集群。 @param {Limits} limits 操作预算。 @param {boolean} initial 是否核验初始空库候选。 */
 async function verifySession(driver, systemIdentifier, limits, initial) {
-  if (!driver || typeof driver !== "object" || consumed.has(driver) || driver.familyId !== "sql" ||
-    driver.targetId !== "postgres" || typeof driver.query !== "function" || typeof driver.close !== "function") {
+  if (
+    !driver ||
+    typeof driver !== "object" ||
+    consumed.has(driver) ||
+    driver.familyId !== "sql" ||
+    driver.targetId !== "postgres" ||
+    typeof driver.query !== "function" ||
+    typeof driver.close !== "function"
+  ) {
     throw failure("独占控制驱动不可用或已消费");
   }
   // 接受后永久消费；即使输入错误或关闭失败，也禁止从旧驱动重试。
@@ -142,8 +190,12 @@ async function verifySession(driver, systemIdentifier, limits, initial) {
   const query = driver.query;
   const close = driver.close;
   const budget = { ...limits };
-  const cleanupMs = Number.isSafeInteger(budget.cleanupMs) && budget.cleanupMs >= 1 && budget.cleanupMs <= defaults.cleanupMs
-    ? budget.cleanupMs : defaults.cleanupMs;
+  const cleanupMs =
+    Number.isSafeInteger(budget.cleanupMs) &&
+    budget.cleanupMs >= 1 &&
+    budget.cleanupMs <= defaults.cleanupMs
+      ? budget.cleanupMs
+      : defaults.cleanupMs;
   const errors = [];
   let started = false;
   let pendingUnknown = false;
@@ -152,23 +204,38 @@ async function verifySession(driver, systemIdentifier, limits, initial) {
   let evidence;
 
   function assertCurrent() {
-    if (driver.familyId !== "sql" || driver.targetId !== "postgres" || driver.query !== query || driver.close !== close) {
+    if (
+      driver.familyId !== "sql" ||
+      driver.targetId !== "postgres" ||
+      driver.query !== query ||
+      driver.close !== close
+    ) {
       throw failure("控制驱动身份漂移");
     }
   }
   try {
-    if (!integerText(systemIdentifier, 18446744073709551615n) ||
-      !limits || !Object.entries(defaults).every(([key, upper]) => {
+    if (
+      !integerText(systemIdentifier, 18446744073709551615n) ||
+      !limits ||
+      !Object.entries(defaults).every(([key, upper]) => {
         const value = budget[/** @type {keyof Limits} 固定预算字段。 */ (key)];
         return Number.isSafeInteger(value) && value >= 1 && value <= upper;
-      })) throw failure(stage);
+      })
+    )
+      throw failure(stage);
     const deadline = performance.now() + budget.runMs;
     /** @param {string} sql 固定内部语句。 */
     async function send(sql) {
       assertCurrent();
       let result;
       try {
-        result = await bounded(() => query.call(driver, sql), Math.min(budget.queryMs, Math.floor(deadline - performance.now())), () => { pendingUnknown = true; });
+        result = await bounded(
+          () => query.call(driver, sql),
+          Math.min(budget.queryMs, Math.floor(deadline - performance.now())),
+          () => {
+            pendingUnknown = true;
+          },
+        );
       } catch (error) {
         // 驱动拒绝也可能是客户端查询超时，不能证明服务器已停止执行。
         pendingUnknown = true;
@@ -218,7 +285,16 @@ async function verifySession(driver, systemIdentifier, limits, initial) {
   if (started && !pendingUnknown) {
     try {
       assertCurrent();
-      rowsOf(await bounded(() => query.call(driver, rollback), cleanupMs, () => { pendingUnknown = true; }), 0);
+      rowsOf(
+        await bounded(
+          () => query.call(driver, rollback),
+          cleanupMs,
+          () => {
+            pendingUnknown = true;
+          },
+        ),
+        0,
+      );
       assertCurrent();
     } catch {
       errors.push("回滚响应未确认");
@@ -228,7 +304,11 @@ async function verifySession(driver, systemIdentifier, limits, initial) {
     errors.push("在途查询状态未知，回滚未确认");
   }
   try {
-    const result = await bounded(() => close.call(driver), cleanupMs, () => {});
+    const result = await bounded(
+      () => close.call(driver),
+      cleanupMs,
+      () => {},
+    );
     if (result !== undefined) throw failure("控制驱动关闭响应");
     assertCurrent();
   } catch {
@@ -236,14 +316,18 @@ async function verifySession(driver, systemIdentifier, limits, initial) {
   }
   if (errors.length || !evidence) throw failure(errors.join("；") || "身份凭据缺失");
   return Object.freeze({
-    status: initial ? "GATEWAY_TRUST_NATIVE_INITIAL_CONTROL_CANDIDATE_CHECKED" : "GATEWAY_TRUST_NATIVE_CONTROL_IDENTITY_CANDIDATE_CHECKED",
-    ...(initial ? {
-      initialCatalogRowsMatched: true,
-      initialSelectedAclRowsMatched: true,
-      initialExtensionRowMatched: true,
-      initialOutputSettingsStable: true,
-      initialIndependentBaselineVerified: false,
-    } : {}),
+    status: initial
+      ? "GATEWAY_TRUST_NATIVE_INITIAL_CONTROL_CANDIDATE_CHECKED"
+      : "GATEWAY_TRUST_NATIVE_CONTROL_IDENTITY_CANDIDATE_CHECKED",
+    ...(initial
+      ? {
+          initialCatalogRowsMatched: true,
+          initialSelectedAclRowsMatched: true,
+          initialExtensionRowMatched: true,
+          initialOutputSettingsStable: true,
+          initialIndependentBaselineVerified: false,
+        }
+      : {}),
     ...evidence,
     scramIdentityRowMatched: true,
     sameBackendMatched: true,

@@ -41,7 +41,8 @@ function packageLocation(path) {
   if (!path.startsWith(store)) return undefined;
   const [slot, middle, ...parts] = path.slice(store.length).split("/");
   const name = parts.join("/");
-  if (!slot || slot === "node_modules" || middle !== "node_modules" || !validName(name)) return undefined;
+  if (!slot || slot === "node_modules" || middle !== "node_modules" || !validName(name))
+    return undefined;
   return { slotRoot: store + slot + "/node_modules", name };
 }
 
@@ -52,7 +53,14 @@ function declarations(value) {
   if (value === undefined) return result;
   if (!record(value)) fail("实际清单依赖声明");
   for (const [name, range] of Object.entries(value)) {
-    if (!validName(name) || typeof range !== "string" || !range || range.length > 8192 || result.size >= 1000) fail("实际清单依赖声明");
+    if (
+      !validName(name) ||
+      typeof range !== "string" ||
+      !range ||
+      range.length > 8192 ||
+      result.size >= 1000
+    )
+      fail("实际清单依赖声明");
     result.set(name, range);
   }
   return result;
@@ -85,23 +93,38 @@ function reviewDeclarations(actual, expected) {
   if (actual.peerDependenciesMeta !== undefined) {
     if (!record(actual.peerDependenciesMeta)) fail("实际 peer 可选声明");
     for (const [name, value] of Object.entries(actual.peerDependenciesMeta)) {
-      if (!peers.has(name) || !record(value) || (value.optional !== undefined && typeof value.optional !== "boolean")) fail("实际 peer 可选声明");
+      if (
+        !peers.has(name) ||
+        !record(value) ||
+        (value.optional !== undefined && typeof value.optional !== "boolean")
+      )
+        fail("实际 peer 可选声明");
       if (value.optional === true) optionalPeers.add(name);
     }
   }
-  if (peers.size !== expected.peers.length || expected.peers.some((peer) => !peers.has(peer.name) || optionalPeers.has(peer.name) !== peer.optional)) fail("实际 peer 声明与固定锁不一致");
+  if (
+    peers.size !== expected.peers.length ||
+    expected.peers.some(
+      (peer) => !peers.has(peer.name) || optionalPeers.has(peer.name) !== peer.optional,
+    )
+  )
+    fail("实际 peer 声明与固定锁不一致");
   const edges = new Map(expected.edges.map((edge) => [edge.name, edge]));
   const names = new Set([...dependencies.keys(), ...optional.keys(), ...peers.keys()]);
   for (const name of names) {
     const edge = edges.get(name);
-    const required = dependencies.has(name) && !optional.has(name) || peers.has(name) && !optionalPeers.has(name);
+    const required =
+      (dependencies.has(name) && !optional.has(name)) ||
+      (peers.has(name) && !optionalPeers.has(name));
     if (!edge) {
       // 固定锁允许未安装的可选 peer；其他未锁定声明不猜测 pnpm 行为。
-      if (required || dependencies.has(name) || optional.has(name) || !optionalPeers.has(name)) fail("实际清单存在未锁定依赖声明");
+      if (required || dependencies.has(name) || optional.has(name) || !optionalPeers.has(name))
+        fail("实际清单存在未锁定依赖声明");
     } else if (required && (edge.optional || edge.platformExcluded)) fail("实际必需声明被降级");
   }
   for (const edge of expected.edges) {
-    if (!names.has(edge.name) || peers.has(edge.name) !== edge.peer) fail("实际清单缺少锁定依赖声明");
+    if (!names.has(edge.name) || peers.has(edge.name) !== edge.peer)
+      fail("实际清单缺少锁定依赖声明");
   }
   return [...optionalPeers].filter((name) => !edges.has(name));
 }
@@ -139,7 +162,12 @@ function rejectFallback(model, name) {
     const scope = name.startsWith("@") ? name.split("/")[0] : undefined;
     const scopeNode = scope ? model.inspect(directory + "/" + scope) : undefined;
     const directoryNode = model.inspect(directory);
-    if (directoryNode && directoryNode.kind !== "directory" || scopeNode && scopeNode.kind !== "directory" || model.inspect(directory + "/" + name)) fail("缺失可选关系存在祖先回退候选");
+    if (
+      (directoryNode && directoryNode.kind !== "directory") ||
+      (scopeNode && scopeNode.kind !== "directory") ||
+      model.inspect(directory + "/" + name)
+    )
+      fail("缺失可选关系存在祖先回退候选");
   }
 }
 
@@ -148,11 +176,23 @@ function rejectFallback(model, name) {
  * @param {{sourceCommit: string, lock: {path: string, blob: string, size: number, sha256: string}, graphSha256: string, graph: LockGraph, expectedLockGraphVerified: boolean}} proof 独立固定锁报告
  */
 export function bindNativeToolDependencyLock(input, proof) {
-  if (!record(input) || !Array.isArray(input.files) || input.sourceCommit !== proof.sourceCommit || proof.expectedLockGraphVerified !== true) fail("独立锁与构建输入证据");
+  if (
+    !record(input) ||
+    !Array.isArray(input.files) ||
+    input.sourceCommit !== proof.sourceCommit ||
+    proof.expectedLockGraphVerified !== true
+  )
+    fail("独立锁与构建输入证据");
   const rows = input.files.filter((row) => record(row) && row.path === "pnpm-lock.yaml");
-  if (rows.length !== 1 || proof.lock.path !== "pnpm-lock.yaml" || !isDeepStrictEqual(rows[0], proof.lock)) fail("独立锁原件与构建输入不一致");
+  if (
+    rows.length !== 1 ||
+    proof.lock.path !== "pnpm-lock.yaml" ||
+    !isDeepStrictEqual(rows[0], proof.lock)
+  )
+    fail("独立锁原件与构建输入不一致");
   const graph = structuredClone(proof.graph);
-  if (createHash("sha256").update(JSON.stringify(graph)).digest("hex") !== proof.graphSha256) fail("独立锁图摘要不一致");
+  if (createHash("sha256").update(JSON.stringify(graph)).digest("hex") !== proof.graphSha256)
+    fail("独立锁图摘要不一致");
   return graph;
 }
 
@@ -160,7 +200,8 @@ export function bindNativeToolDependencyLock(input, proof) {
  * @param {LockGraph} graph 已独立复验的固定锁图（离线测试使用合成图）
  */
 export function createNativeToolDependencyAudit(graph) {
-  if (!graph.nodes.length || graph.nodes.length > 3000 || graph.roots.length !== 3) fail("固定图范围");
+  if (!graph.nodes.length || graph.nodes.length > 3000 || graph.roots.length !== 3)
+    fail("固定图范围");
   const expected = new Map(graph.nodes.map((node) => [node.snapshot, node]));
   if (expected.size !== graph.nodes.length) fail("固定图重复快照");
   /** @type {Map<string, Buffer>} 同次归档清单原文 */
@@ -174,7 +215,17 @@ export function createNativeToolDependencyAudit(graph) {
     if (sealed || failed) fail("实际依赖模型已封存或失效");
     if (!entry.path.endsWith("/package.json") || !packageLocation(entry.path.slice(0, -13))) return;
     failed = true;
-    if (entry.kind !== "file" || !Buffer.isBuffer(bytes) || bytes.buffer instanceof SharedArrayBuffer || !bytes.length || bytes.length > manifestLimit || retained.has(entry.path) || retained.size >= 3000 || (retainedBytes += bytes.length) > 32 * 1024 * 1024) fail("实际清单原文或预算");
+    if (
+      entry.kind !== "file" ||
+      !Buffer.isBuffer(bytes) ||
+      bytes.buffer instanceof SharedArrayBuffer ||
+      !bytes.length ||
+      bytes.length > manifestLimit ||
+      retained.has(entry.path) ||
+      retained.size >= 3000 ||
+      (retainedBytes += bytes.length) > 32 * 1024 * 1024
+    )
+      fail("实际清单原文或预算");
     retained.set(entry.path, Buffer.from(bytes));
     failed = false;
   }
@@ -205,12 +256,18 @@ export function createNativeToolDependencyAudit(graph) {
       if (!node || !model.inspect(entry)) fail("锁定依赖入口缺失");
       const location = model.resolveDependencyPath(entry);
       const parsed = packageLocation(location);
-      if (!parsed || parsed.name !== node.name || model.inspect(location)?.kind !== "directory") fail("锁定依赖实际包位置");
+      if (!parsed || parsed.name !== node.name || model.inspect(location)?.kind !== "directory")
+        fail("锁定依赖实际包位置");
       if (model.inspect(entry)?.kind !== "symlink") fail("锁定依赖入口不是符号链接");
       const prior = assignments.get(snapshot);
       const owner = owners.get(location);
       const slotOwner = slotOwners.get(parsed.slotRoot);
-      if (prior !== undefined && prior !== location || owner !== undefined && owner !== snapshot || slotOwner !== undefined && slotOwner !== snapshot) fail("快照与实际槽位身份冲突");
+      if (
+        (prior !== undefined && prior !== location) ||
+        (owner !== undefined && owner !== snapshot) ||
+        (slotOwner !== undefined && slotOwner !== snapshot)
+      )
+        fail("快照与实际槽位身份冲突");
       if (prior === undefined) {
         assignments.set(snapshot, location);
         owners.set(location, snapshot);
@@ -235,9 +292,16 @@ export function createNativeToolDependencyAudit(graph) {
       const path = location + "/package.json";
       const bytes = retained.get(path);
       const identity = model.inspect(path);
-      if (!bytes || identity?.kind !== "file" || identity.size !== bytes.length || identity.digest !== sha(bytes)) fail("实际清单原文与最终身份");
+      if (
+        !bytes ||
+        identity?.kind !== "file" ||
+        identity.size !== bytes.length ||
+        identity.digest !== sha(bytes)
+      )
+        fail("实际清单原文与最终身份");
       const actual = manifest(bytes);
-      if (actual.name !== node.name || actual.version !== node.version) fail("实际包名称或版本不匹配");
+      if (actual.name !== node.name || actual.version !== node.version)
+        fail("实际包名称或版本不匹配");
       const missingPeers = reviewDeclarations(actual, node);
       const allowed = new Set([node.name]);
       /** @type {{name: string, target: string, state: string}[]} 实际边及缺失状态 */
@@ -270,20 +334,39 @@ export function createNativeToolDependencyAudit(graph) {
         absentOptionalPeers++;
       }
       const actualNames = slotNames(model, slotRoot);
-      if (actualNames.size !== allowed.size || [...actualNames].some((name) => !allowed.has(name))) fail("实际槽位存在额外或缺失包入口");
-      evidence.push({ snapshot, location, manifestSha256: sha(bytes), edges: edges.sort((a, b) => compare(a.name, b.name)) });
+      if (actualNames.size !== allowed.size || [...actualNames].some((name) => !allowed.has(name)))
+        fail("实际槽位存在额外或缺失包入口");
+      evidence.push({
+        snapshot,
+        location,
+        manifestSha256: sha(bytes),
+        edges: edges.sort((a, b) => compare(a.name, b.name)),
+      });
     }
-    if (graph.nodes.some((node) => node.required && !assignments.has(node.snapshot))) fail("必需快照未完整匹配");
+    if (graph.nodes.some((node) => node.required && !assignments.has(node.snapshot)))
+      fail("必需快照未完整匹配");
     evidence.sort((a, b) => compare(a.snapshot, b.snapshot));
-    const actualToolGraphSha256 = createHash("sha256").update(JSON.stringify(evidence)).digest("hex");
+    const actualToolGraphSha256 = createHash("sha256")
+      .update(JSON.stringify(evidence))
+      .digest("hex");
     const unrelatedManifestCount = retained.size - assignments.size;
     retained.clear();
     sealed = true;
     failed = false;
-    return Object.freeze({ actualToolGraphMatched: true, actualToolGraphSha256, matchedSnapshotCount: assignments.size,
-      matchedRequiredSnapshotCount: graph.nodes.filter((node) => node.required).length, matchedDependencyEdgeCount: matchedEdges,
-      absentOptionalEdgeCount: absentOptionalEdges, platformExcludedEdgeCount: excludedEdges, absentOptionalPeerCount: absentOptionalPeers,
-      unrelatedManifestCount, actualDependencyGraphVerified: false, dependencyClosureVerified: false, packageFilesVerified: false });
+    return Object.freeze({
+      actualToolGraphMatched: true,
+      actualToolGraphSha256,
+      matchedSnapshotCount: assignments.size,
+      matchedRequiredSnapshotCount: graph.nodes.filter((node) => node.required).length,
+      matchedDependencyEdgeCount: matchedEdges,
+      absentOptionalEdgeCount: absentOptionalEdges,
+      platformExcludedEdgeCount: excludedEdges,
+      absentOptionalPeerCount: absentOptionalPeers,
+      unrelatedManifestCount,
+      actualDependencyGraphVerified: false,
+      dependencyClosureVerified: false,
+      packageFilesVerified: false,
+    });
   }
 
   return Object.freeze({ observe, finish });

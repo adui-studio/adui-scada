@@ -1,9 +1,23 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
-import { closeSync, fstatSync, lstatSync, mkdtempSync, openSync, readSync, readdirSync, rmdirSync, unlinkSync, writeFileSync } from "node:fs";
+import {
+  closeSync,
+  fstatSync,
+  lstatSync,
+  mkdtempSync,
+  openSync,
+  readSync,
+  readdirSync,
+  rmdirSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-export const GATEWAY_TRUST_SECRET_FILES = Object.freeze({ owner: "owner.password", inspector: "inspector.password" });
+export const GATEWAY_TRUST_SECRET_FILES = Object.freeze({
+  owner: "owner.password",
+  inspector: "inspector.password",
+});
 const size = 43;
 
 /** @typedef {keyof typeof GATEWAY_TRUST_SECRET_FILES} SecretRole 固定凭据角色。 */
@@ -55,13 +69,18 @@ export function createGuardedGatewayTrustSecretLease(guard) {
 
   function assertDirectory() {
     const current = lstatSync(directory, { bigint: true });
-    if (!identity || !current.isDirectory() || !sameIdentity(identity, current)) fail("目录身份漂移");
+    if (!identity || !current.isDirectory() || !sameIdentity(identity, current))
+      fail("目录身份漂移");
   }
 
   function assertNames() {
     assertDirectory();
     const names = readdirSync(directory);
-    if (names.length !== 2 || !Object.values(GATEWAY_TRUST_SECRET_FILES).every((name) => names.includes(name))) fail("文件集合漂移");
+    if (
+      names.length !== 2 ||
+      !Object.values(GATEWAY_TRUST_SECRET_FILES).every((name) => names.includes(name))
+    )
+      fail("文件集合漂移");
   }
 
   /** @param {string} path 固定文件路径。 @param {number} fd 本次已打开的句柄。 @param {number} length 预期长度。 */
@@ -70,7 +89,14 @@ export function createGuardedGatewayTrustSecretLease(guard) {
     const original = owned.get(path);
     const named = lstatSync(path, { bigint: true });
     const handle = fstatSync(fd, { bigint: true });
-    if (!original || !sameFile(original, named) || !sameFile(original, handle) || named.size !== BigInt(length) || handle.size !== BigInt(length)) fail("文件身份或长度漂移");
+    if (
+      !original ||
+      !sameFile(original, named) ||
+      !sameFile(original, handle) ||
+      named.size !== BigInt(length) ||
+      handle.size !== BigInt(length)
+    )
+      fail("文件身份或长度漂移");
   }
 
   /** @param {string} path 固定文件路径。 @param {number} fd 已登记文件句柄。 */
@@ -96,20 +122,29 @@ export function createGuardedGatewayTrustSecretLease(guard) {
   function release() {
     if (released) return;
     if (busy) fail("凭据正在使用，禁止回收");
-    try { assertDirectory(); } catch { fail("目录身份未确认，禁止删除"); }
+    try {
+      assertDirectory();
+    } catch {
+      fail("目录身份未确认，禁止删除");
+    }
     let failed = false;
     for (const [path, original] of owned) {
       try {
         assertDirectory();
-        if (!sameFile(original, lstatSync(path, { bigint: true }))) fail("文件身份未确认，禁止删除");
+        if (!sameFile(original, lstatSync(path, { bigint: true })))
+          fail("文件身份未确认，禁止删除");
         unlinkSync(path);
         owned.delete(path);
-      } catch { failed = true; }
+      } catch {
+        failed = true;
+      }
     }
     try {
       assertDirectory();
       rmdirSync(directory);
-    } catch { failed = true; }
+    } catch {
+      failed = true;
+    }
     if (failed) fail("回收未确认");
     files.clear();
     released = true;
@@ -147,7 +182,10 @@ export function createGuardedGatewayTrustSecretLease(guard) {
     const inspectorPassword = generatePassword();
     try {
       if (timingSafeEqual(ownerPassword, inspectorPassword)) fail("角色口令重复");
-      for (const { file, bytes } of [{ file: owner, bytes: ownerPassword }, { file: inspector, bytes: inspectorPassword }]) {
+      for (const { file, bytes } of [
+        { file: owner, bytes: ownerPassword },
+        { file: inspector, bytes: inspectorPassword },
+      ]) {
         assertNames();
         assertFile(file.path, file.fd, 0);
         writeFileSync(file.fd, bytes);
@@ -157,26 +195,46 @@ export function createGuardedGatewayTrustSecretLease(guard) {
           const original = owned.get(file.path);
           if (!original) fail("文件身份未登记");
           files.set(file.role, { path: file.path, identity: original, digest: digest(bytes) });
-        } finally { actual.fill(0); }
+        } finally {
+          actual.fill(0);
+        }
       }
     } finally {
       ownerPassword.fill(0);
       inspectorPassword.fill(0);
     }
-  } catch { failed = true; }
+  } catch {
+    failed = true;
+  }
   for (const fd of handles) {
-    try { closeSync(fd); } catch { failed = true; stage = "句柄关闭"; }
+    try {
+      closeSync(fd);
+    } catch {
+      failed = true;
+      stage = "句柄关闭";
+    }
   }
   if (!failed && files.size === 2) {
     try {
       stage = "写入后权限复核";
-      guard.assertCurrent(Object.freeze({ owner: join(directory, GATEWAY_TRUST_SECRET_FILES.owner), inspector: join(directory, GATEWAY_TRUST_SECRET_FILES.inspector) }));
+      guard.assertCurrent(
+        Object.freeze({
+          owner: join(directory, GATEWAY_TRUST_SECRET_FILES.owner),
+          inspector: join(directory, GATEWAY_TRUST_SECRET_FILES.inspector),
+        }),
+      );
       assertNames();
-    } catch { failed = true; }
+    } catch {
+      failed = true;
+    }
   }
   if (failed || files.size !== 2) {
     if (directory) {
-      try { release(); } catch { fail(stage + "；回收未确认"); }
+      try {
+        release();
+      } catch {
+        fail(stage + "；回收未确认");
+      }
     }
     fail(stage);
   }
@@ -194,7 +252,12 @@ export function createGuardedGatewayTrustSecretLease(guard) {
       bytes?.fill(0);
       throw error;
     } finally {
-      try { closeSync(fd); } catch { bytes?.fill(0); fail("读取句柄关闭未确认"); }
+      try {
+        closeSync(fd);
+      } catch {
+        bytes?.fill(0);
+        fail("读取句柄关闭未确认");
+      }
     }
     return bytes;
   }
@@ -202,15 +265,23 @@ export function createGuardedGatewayTrustSecretLease(guard) {
   function assertCurrent() {
     if (released || files.size !== 2) fail("租约已失效");
     try {
-      guard.assertCurrent(Object.freeze({ owner: join(directory, GATEWAY_TRUST_SECRET_FILES.owner), inspector: join(directory, GATEWAY_TRUST_SECRET_FILES.inspector) }));
+      guard.assertCurrent(
+        Object.freeze({
+          owner: join(directory, GATEWAY_TRUST_SECRET_FILES.owner),
+          inspector: join(directory, GATEWAY_TRUST_SECRET_FILES.inspector),
+        }),
+      );
       for (const file of files.values()) readVerified(file).fill(0);
       assertNames();
-    } catch { fail("身份、内容或文件集合复核失败"); }
+    } catch {
+      fail("身份、内容或文件集合复核失败");
+    }
   }
 
   /** @param {SecretRole} role 固定角色。 @param {(bytes: Buffer) => void | Promise<void>} consume 内部传输端口，完成后清零本次缓冲。 */
   async function withPassword(role, consume) {
-    if (busy || released || !files.has(role) || typeof consume !== "function") fail("凭据租约状态或角色无效");
+    if (busy || released || !files.has(role) || typeof consume !== "function")
+      fail("凭据租约状态或角色无效");
     busy = true;
     let bytes;
     try {
@@ -220,8 +291,12 @@ export function createGuardedGatewayTrustSecretLease(guard) {
       bytes = readVerified(file);
       await consume(bytes);
       assertCurrent();
-    } catch { fail("受控凭据使用未完成"); }
-    finally { bytes?.fill(0); busy = false; }
+    } catch {
+      fail("受控凭据使用未完成");
+    } finally {
+      bytes?.fill(0);
+      busy = false;
+    }
   }
 
   return Object.freeze({ assertCurrent, withPassword, release });

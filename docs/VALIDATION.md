@@ -7523,7 +7523,7 @@ ADR 保持 Proposed；保留 baselineCatalogVerified、baselineAclVerified、dat
 
 reviewGatewayTrustNativePreviewOutput 仅接收非空且至多 16 MiB 的 Buffer，严格 UTF-8、JSON、官方结果封装、零诊断、plan 模式、固定存储指纹、45 项新增对象 ID，拒绝额外 schema.public、非新增操作、已应用语句、临时值、数据损失、权限变化、marker 与实际执行结果。原始输出字节 SHA-256 绑定顺序和内容；仍须独立审核真实操作语义、顺序和前后检查，合成或自报机器输出不证明实际连接、进程退出或数据库准入。未提供任何数据库执行 CLI。
 
-实际验证：从本轮候选 Git Blob 在协作 V8 适配执行初始核验 8/8、原生预览范围审核 6/6（共 14/14，Node fs/Buffer/assert 等替身，SHA-256 JS 实现通过 abc 标准向量并核对实际仓库 PSL 固定摘要）；资源及登记组合 20/20（使用 Docker 目录、子进程、随机数、摘要等替身，资源适配摘要并非实际 SHA-256）。合计 34/34 V8 适配回归，无失败，非原生 Node 或真实数据库测试。集中预计 101 项（宿主 13、资源 20、凭据 8、NTFS 3、引导 5、启动 6、事务 25、psql 7、初始 8、原生审核 6）。test:gateway:trust:boundary 同步新增原生审核专项，共享配置精确命令及 package.json JSON 解析静态一致；完整 Node、正式 Vite+、类型、中文、配置与文档检查未运行。协作容器有 Node 22.16.0，但 GitHub DNS 解析失败无法克隆完整仓库，缺少固定 pnpm、Docker、psql、Prisma RC 和原件。错误复盘全文 2316 行已重新取得并对全文程序化扫描，阅读首段及相关原文，未逐段完整通读；仓库强制全文阅读要求仍未完整满足，不宣称已完成。 
+实际验证：从本轮候选 Git Blob 在协作 V8 适配执行初始核验 8/8、原生预览范围审核 6/6（共 14/14，Node fs/Buffer/assert 等替身，SHA-256 JS 实现通过 abc 标准向量并核对实际仓库 PSL 固定摘要）；资源及登记组合 20/20（使用 Docker 目录、子进程、随机数、摘要等替身，资源适配摘要并非实际 SHA-256）。合计 34/34 V8 适配回归，无失败，非原生 Node 或真实数据库测试。集中预计 101 项（宿主 13、资源 20、凭据 8、NTFS 3、引导 5、启动 6、事务 25、psql 7、初始 8、原生审核 6）。test:gateway:trust:boundary 同步新增原生审核专项，共享配置精确命令及 package.json JSON 解析静态一致；完整 Node、正式 Vite+、类型、中文、配置与文档检查未运行。协作容器有 Node 22.16.0，但 GitHub DNS 解析失败无法克隆完整仓库，缺少固定 pnpm、Docker、psql、Prisma RC 和原件。错误复盘全文 2316 行已重新取得并对全文程序化扫描，阅读首段及相关原文，未逐段完整通读；仓库强制全文阅读要求仍未完整满足，不宣称已完成。
 
 未实际创建、启动、停止、删除资源或连接数据库；未执行 Prisma 命令、DDL/DML、授权。独立工具镜像固定摘要、供应链证据、双容器阶段宿主核验、STDIN 安全凭据装配、真实原生会话身份与 SCRAM、实际只读预览、后端回收、原生初始化、完整 ACL 和严格验证待完成。六项 baselineCatalogVerified、baselineAclVerified、databaseAdmissionPassed、planAdmitted、databaseWriteAdmitted、productionAdmitted 均保持 false；不改依赖、正式业务库白名单、HBA、监听地址或已审核离线迁移包。不另开 PR、不合并。
 
@@ -7639,7 +7639,6 @@ reviewGatewayTrustNativePreviewOutput 仅接收非空且至多 16 MiB 的 Buffer
 真实入口成功须同时满足同次三工具图结构、原载荷、独立基础层前缀、原回执及归档回收，最后再次读取并深比较独立固定锁报告；签发 GATEWAY_TRUST_NATIVE_TOOL_ACTUAL_GRAPH_REVIEWED、actualToolGraphMatched、实际图 SHA-256、各类边及未遍历清单数量、expectedLockEvidenceRechecked。所有 actualDependencyGraphVerified、dependencyClosureVerified、packageFilesVerified、imageContentVerified、imageSecurityVerified、toolImageApproved、startupAdmitted 及六项数据库/生产准入继续 false；固定 workspace 悬空链接按原内层模型拒绝，不复制源码、不删除链接、不改锁或构建定义。下一批优先完成真实归档编排离线回归和完整安装名册边界，再推进独立包归档完整性及补丁后文件审核、SBOM/许可、供应链、双容器隔离与同连接 SCRAM；真实操作独立授权不变。PR #308 保持 Draft，不合并。
 
 详见 [ADR-0080 第 11.8.30 节](adr/0080-gateway-trust-postgresql-transaction.md)。
-
 
 ### PR #308 实际依赖图原生 Node 离线集成补充验证
 
@@ -7853,7 +7852,6 @@ clientScramRequired、nativeConnectionVerified、planningConnectionVerified、da
 
 固定 npm 发布原件仍未取得，直连 Git 与 registry DNS 不通，未替换依赖或安装不同 SDK。编码前重新取得 AI_MISTAKES 完整 2409 行，前 663 行逐段查看，其余全文程序化规则核对并回读本次相关条目全文，未逐段展开其余历史日志，不声明正式全文通读门禁已全部满足。实际固定 SDK 的公开入口、受控 stream 接线、合成端密码证明/错误密码/错误签名与粘包实测、实际关闭证据仍待验收，不接入实际认证入口。未使用真实口令、不运行 Docker、数据库、Prisma、DDL/DML 或授权，不改依赖、锁、镜像入口、HBA、监听地址或 main；PR #308 保持 Draft、Assignee adui-dev，不合并。详见 [ADR-0080 第 11.8.55 节](adr/0080-gateway-trust-postgresql-transaction.md)。
 
-
 ## 2026-12-11 · A9-07c3b2 固定上游密码学源码独立验证
 
 协作 Linux Node 22.16.0 恢复固定 pg@8.23.1 三份完整上游文件：sasl.js ea63b24130b6c04aac83bc8787a3dde46cf85683、utils.js 65aa4a182d322b1f8b00a313d10970306694d4dd、cert-signatures.js 5f8650624c077edd3ec6b7bd2b3ddc40bbd07c06，经实际 git hash-object 全部一致、node --check 三份通过。初次恢复 sasl.js 的 RFC 注释数字误抄被 Blob 门禁拒绝，未运行该版本，按源文纠正并重新检查。以清空环境的独立 Node 进程执行临时探针 7/7，137.053542ms，零失败、取消、跳过、todo。固定上游 WebCrypto 密码学路径与独立 Node 同步 PBKDF2/HMAC/SHA-256 对端交叉验证：正确口令及独立生成签名、错误口令、篡改同长度签名、服务端认证错误、错误/未扩展 nonce、迭代超限及其他机制。未使用真实凭据、网络、数据库或实际 SDK Client/stream/parser；结果仅适用于固定上游源码密码学模块，不证明完整发布包或受控传输已验收。
@@ -7938,12 +7936,12 @@ Linux 固定 Node v24.18.0、x64、glibc 2.41；非 root、清空环境、Node p
 
 基线 a89d4fd55166f3b81a7bad497f7f6feb883fe0ac；GitHub 插件读取该提交固定文件，独立 JavaScript UTF-8 SHA-256 实现以标准 abc 金样自检后复算以下五份源码，与 gateway-trust-plan-review.mjs 的固定值全部一致：
 
-| 文件（apps/server/prisma） | SHA-256 |
-| --- | --- |
-| contract.prisma | e35bc6e946220df310ce39bdc61e3072ac00630c76efdbb449770e6606e8d61b |
-| initial-comments.sql | 06a47418f3477c263cb19c7a3550a6be3810a4ffd9c22afada7ecd28f6322fb7 |
-| gateway-trust.prisma | ee499b716f81a3dd83a9bce223580875a69a81cd97f5d0945db13c8f10832452 |
-| gateway-trust-comments.sql | 49feff507c67e09fecc6316ee9c5fd6b998faacb24954497eda2ec84f9444156 |
+| 文件（apps/server/prisma）   | SHA-256                                                          |
+| ---------------------------- | ---------------------------------------------------------------- |
+| contract.prisma              | e35bc6e946220df310ce39bdc61e3072ac00630c76efdbb449770e6606e8d61b |
+| initial-comments.sql         | 06a47418f3477c263cb19c7a3550a6be3810a4ffd9c22afada7ecd28f6322fb7 |
+| gateway-trust.prisma         | ee499b716f81a3dd83a9bce223580875a69a81cd97f5d0945db13c8f10832452 |
+| gateway-trust-comments.sql   | 49feff507c67e09fecc6316ee9c5fd6b998faacb24954497eda2ec84f9444156 |
 | gateway-trust-inventory.json | d9bd8fecb23c45fda9130b992358c42e36ec942e2da57b9fb00bec18a4b98d76 |
 
 独立解析固定 PSL 模型、物理列名、主键、索引、CHECK、关系及表映射，十二表和十表无重名；十表的模型与上述对象名集合均与库存逐项相符。按库存目标精确比较全部 COMMENT ON COLUMN/TABLE/INDEX 语句，88+10+32=130 条均有中文内容、零重复、零缺失或额外目标。22 个非主键索引中 12 个唯一，12 个外键的 onDelete/onUpdate 均为 Restrict；其中唯一指向基准表的是 scada_gateway_mappings_version_fk，引用 scada_project_versions 的 tenantId/projectId/revision/contentHash。此检查只是源级对象名、注释目标与固定摘要核对，不是 PSL 编译、生成契约语义复算、SQL 执行或原生计划审核。
@@ -7956,12 +7954,12 @@ Linux 固定 Node v24.18.0、x64、glibc 2.41；非 root、清空环境、Node p
 
 基线 75125ebce6a55d57d3aa40dbb608d2acfa751638。维护者重新附加四份原始 ZIP，实际 SHA-256、CRC 及成员数量核对如下：
 
-| 原件 | SHA-256 | 成员数 |
-| --- | --- | ---: |
-| gateway-trust-contract-1KsPwn | cd5dec378164565f8d08ccde325b9e2d198a4db584c01a35beeabe711c41c2eb | 3 |
-| ADui-PR308-Node-v24.18.0-linux-x64-material | 71fe06b6919206da56a47e6f89e95b469ad89dca53665909884e29616cdb0392 | 3 |
-| ADui-PR308-RC25-npm-01-of-01 | cb4a6251772942a051a38a529f1a166bbcf99af9604cb606cc0bc7ca6fde3c5f | 119 |
-| adui-pg-material-5ca5690639394355be69f50308a2e97a | fba5dd5132cc3386882f7c87b94280f08d146554ef8dfd4774a73b5ec60fe5d3 | 14 |
+| 原件                                              | SHA-256                                                          | 成员数 |
+| ------------------------------------------------- | ---------------------------------------------------------------- | -----: |
+| gateway-trust-contract-1KsPwn                     | cd5dec378164565f8d08ccde325b9e2d198a4db584c01a35beeabe711c41c2eb |      3 |
+| ADui-PR308-Node-v24.18.0-linux-x64-material       | 71fe06b6919206da56a47e6f89e95b469ad89dca53665909884e29616cdb0392 |      3 |
+| ADui-PR308-RC25-npm-01-of-01                      | cb4a6251772942a051a38a529f1a166bbcf99af9604cb606cc0bc7ca6fde3c5f |    119 |
+| adui-pg-material-5ca5690639394355be69f50308a2e97a | fba5dd5132cc3386882f7c87b94280f08d146554ef8dfd4774a73b5ec60fe5d3 |     14 |
 
 实际 Node 发行归档 SHA-256 55aa7153f9d88f28d765fcdad5ae6945b5c0f98a36881703817e4c450fa76742 和取出的 bin/node SHA-256 41a74efb34cbde5c7632cdac0cf8bd1a14d0b8d73dc1e82755014d9a9ce70f5c 与 §11.8.60 已独立签名核验的值相符，实际版本 v24.18.0；本轮复用已核验签名绑定，不重复运行 GPG。固定锁 Blob c84d33e449f228fee0e2818966603a8713d78efb 独立推导 133 坐标/205 兼容边，紧凑投影 4175 字节 SHA-256 16bfffb4d7438bf25bf211e18183a21b3092e0cff38212bd994e9b2a7258697b 与历史一致；133 份归档 SRI 规范名册 15646 字节 SHA-256 489a523c53d91e368cfce28ca54d2aa851754a2331e07ebdd605652e9e88ea1a，展开文件名册 5690 文件/150830573 字节 SHA-256 b16df91c5d06f86ea00ca545990f66aae6693b67bbdcd1ea5e503be3b2d277a9，均与固定值相符。独立物理槽位及链接目标复核，不执行安装脚本。临时装配初稿误假定所有包根目录为 package，三个 @types 包实际不同；修正并重新核验成功，属于独立实验装配问题而非仓库代码变更。手工传递锁图时一处空边数组遗漏，经索引名册重建后精确匹配已审核摘要。独立实验加载器核验紧凑投影，不称原仓库材料加载器的 c90b3bb7 原始 graph.json 摘要复验成功。
 
@@ -8011,16 +8009,16 @@ Linux 固定 Node v24.18.0、x64、glibc 2.41；非 root、清空环境、Node p
 
 父提交 `321776cc80f96cdfdb5e2ce7e36ba0680b67c762`，实际远端 PR #308 Draft/Open，Assignee adui-dev。本次通过 GitHub 读取固定父提交源码，在协作 V8 对源码执行十项结构条件核查，10/10 与源码事实一致；这是源码审查条件，不是单元、协议、SQL 运行或实机通过数。
 
-| 固定源 | 父提交 Git Blob |
-| --- | --- |
-| `scripts/gateway-trust-db-initial.mjs` | `ed96fd0b7b33fef65b84d1bba7de7453ea5a3aee` |
-| `scripts/prisma8-fresh-empty-preflight.mjs` | `81ac154f4e587916745c9d449f36072625faae26` |
-| `scripts/gateway-trust-db-psql.mjs` | `595207c4da3eada93f6133545f9bdfdd033f95e3` |
-| `scripts/gateway-trust-db-initial-session.mjs` | `2228505e0d132dc3da8f59fedc6ed720be569d02` |
-| `scripts/gateway-trust-db-native-auth-transport.mjs` | `327cc46519933d39ed46d8bee9d714066c9552da` |
+| 固定源                                                        | 父提交 Git Blob                            |
+| ------------------------------------------------------------- | ------------------------------------------ |
+| `scripts/gateway-trust-db-initial.mjs`                        | `ed96fd0b7b33fef65b84d1bba7de7453ea5a3aee` |
+| `scripts/prisma8-fresh-empty-preflight.mjs`                   | `81ac154f4e587916745c9d449f36072625faae26` |
+| `scripts/gateway-trust-db-psql.mjs`                           | `595207c4da3eada93f6133545f9bdfdd033f95e3` |
+| `scripts/gateway-trust-db-initial-session.mjs`                | `2228505e0d132dc3da8f59fedc6ed720be569d02` |
+| `scripts/gateway-trust-db-native-auth-transport.mjs`          | `327cc46519933d39ed46d8bee9d714066c9552da` |
 | `scripts/gateway-trust-db-native-control-plan-transcript.mjs` | `5d9b4f6afacacbd84fb47d9c9fbdde383d0e3fb9` |
-| `scripts/gateway-trust-db-catalog.mjs` | `87fdce57109d8622d51911bc0b7927ef74e10bfc` |
-| `scripts/gateway-trust-db-bootstrap.mjs` | `b1e88a2c39a89ffb8dedb9ad5d8d80b00ac8aa44` |
+| `scripts/gateway-trust-db-catalog.mjs`                        | `87fdce57109d8622d51911bc0b7927ef74e10bfc` |
+| `scripts/gateway-trust-db-bootstrap.mjs`                      | `b1e88a2c39a89ffb8dedb9ad5d8d80b00ac8aa44` |
 
 静态条件依次为：六项 SET LOCAL；初始两次读取后回滚和关闭；身份行包含集群/后端/SCRAM/回环/只读；23 类空目录；仅排除非 plpgsql 扩展；初始集群 SQL 仅含 public 直接 ACL 而无 datacl/pg_auth_members/pg_init_privs；安装后 ACL 模块依赖检查角色和 marker 且系统 ACL 查询排除控制函数；psql 启动选项提供强制 SCRAM 及只读默认而固定服务端启动选项未提供后者；初始登记复核限定单容器；原生认证传输固定三步及合成初始 GUC。另人工审阅 `gateway-trust-db-native-session.mjs`（Blob `83d60a8a538d7e71e043bfb19ffa4b40c7b1e187`）和 `gateway-trust-db-dual-runtime.mjs`（Blob `b2206d0f02408637eb8edecbaf867755f9909c9a`），现有身份候选持有事务及关闭生命周期、只检查 rows 形状且未知在途不回滚；双容器过渡仅纯快照比较，不签发认证或实际网络证据。未重新计算这些源码的本地 Blob，不称本轮原生测试执行。
 
@@ -8030,13 +8028,13 @@ Git 直连 DNS 失败；当前协作容器 Node 22.16.0，未取得原固定 Nod
 
 父提交 `0254e930a8f8da23aac8fa6aaa0241c598fc2f88`。由连接器获取真实候选 Blob，实际在隔离 V8 中使用原文模块体、替换 ESM 导入/导出连接以及 Node util/assert/test/perf_hooks 和 Atomics 同步阻塞替身，顺序执行原 native-session 17 项、原 psql 初始 8 项与新增 10 项。首轮 34/35：新增固定 SQL 断言将 SELECT 换行误判为非法；改用 SELECT 后空白边界，不变更生产 SQL。最终 35/35（214ms，零失败）。适配装载首轮遗漏 target 导入别名，修复适配器后才执行上述测试；不是生产模块失败或真实 Node 测试。原安装后成员查询、系统 ACL 查询逐字比对一致，实际适配目录列表包含原系统 ACL、不混入初始系统 ACL，新增固定补充查询5条。
 
-| 最终候选文件 | Git Blob |
-| --- | --- |
-| `scripts/gateway-trust-db-initial.mjs` | `7c5c94ff6a589fed396f44e88699532eae239fce` |
-| `scripts/gateway-trust-db-catalog.mjs` | `19ddb77724859a20404bd306e1721867d86834a6` |
-| `scripts/gateway-trust-db-native-session.mjs` | `c9ec0c2d487753b89360f5a9e519a2102ab155f1` |
+| 最终候选文件                                           | Git Blob                                   |
+| ------------------------------------------------------ | ------------------------------------------ |
+| `scripts/gateway-trust-db-initial.mjs`                 | `7c5c94ff6a589fed396f44e88699532eae239fce` |
+| `scripts/gateway-trust-db-catalog.mjs`                 | `19ddb77724859a20404bd306e1721867d86834a6` |
+| `scripts/gateway-trust-db-native-session.mjs`          | `c9ec0c2d487753b89360f5a9e519a2102ab155f1` |
 | `scripts/gateway-trust-db-native-initial-evidence.mjs` | `74f0cd825c2d9f3417981feb50e2385d61448995` |
-| `scripts/gateway-trust-db-native-session.cases.mjs` | `3945a191883426ddd2b71062990c3a916dd1a35a` |
+| `scripts/gateway-trust-db-native-session.cases.mjs`    | `3945a191883426ddd2b71062990c3a916dd1a35a` |
 
 正向顺序为 BEGIN、6 SET、原身份、8 固定目录/补充 SELECT 两轮、原身份、ROLLBACK、关闭（26条查询、一次关闭）；原独立身份与 psql 行为不退化。初始扩展缺失/额外/错误 owner/ns/版本漂移、初始四库名册重复/缺项/越权、原始 ACL NULL/显式空跨轮漂移、额外成员及系统 ACL、五项输出设置逐项漂移、未知在途与关闭失败脱敏、跨入口竞争均纳入新增回归。固定成员数组及每项冻结，不能从外部修改既定预期。当前仅候选观察，允许两次一致且形状合规的显式空 ACL 并保留独立基准 false；不是实际完整四库授权合格，不证明真实初始 public 原始 ACL、plpgsql 版本/成员独立金样或真实 GUC 恢复。
 
@@ -8046,34 +8044,34 @@ Git 直连 DNS 失败，当前 Linux Node 22.16.0，无 pnpm、固定 Node24.18.
 
 父提交 `50b098a1675d1aca82403a4b2022430a4db7e23e`，PR #308 Draft、Assignee adui-dev、70 提交。连接器实际解析 PostgreSQL [REL_19_0 标签](https://github.com/postgres/postgres/tree/REL_19_0) 为提交 `5c839a2a08b9b87a349be97371fac6c5a2873b10`，按固定 ref 读取相关原文。关键源 Blob（上游，不是项目或镜像 Blob）：
 
-| 源路径 | Git Blob | 核对依据 |
-| --- | --- | --- |
-| `src/bin/initdb/initdb.c` | `d41707246e62ca72dc3a55c22d0c3ee29ee7ef07` | 1313–1336 locale/GUC、1820 初始 Schema 授权、1996 扩展、2033/2052–2053/2073 四库来源 |
-| `src/backend/commands/dbcommands.c` | `5ca1a299efdf72901ab7d692e45324c250143c9a` | 1498–1503 新库 ACL NULL、不继承模板 ACL |
-| `src/backend/utils/adt/acl.c` | `12a6e0153b1ba7dbaa9e2fb86f8bac6e42f72d06` | 850–854 默认库 ACL、912–935 授权者及无显式 grant option |
-| `src/backend/catalog/aclchk.c` | `8c70e65d03b8cd434253a31949dc79ef1c8858b0` | 2163/2197/2211–2218 展开默认 ACL、合并变更及持久化 |
-| `src/include/utils/acl.h` | `13fe6df098894bf75faab3df01c32ff810404aa4` | 46 PUBLIC=0、162/169 库与 Schema 权限集合 |
-| `src/include/catalog/pg_database.dat` | `4ce20dbe81ff8be3da791e5689454cb277d8c8ba` | template1 初始 NULL |
-| `src/include/catalog/pg_namespace.dat` | `3075e142c735663e49949d2b76b5947707003f19` | public owner=pg_database_owner |
-| `src/include/catalog/pg_authid.dat` | `2960707c7293ae3af337c10ff0a4b5aa85c24cb0` | OID 10/6171 与预定义角色 |
-| `src/include/catalog/pg_auth_members.dat` | `246373251d431b168c54ab47c9c94a7853304be5` | 三项 pg_monitor 成员关系 |
-| `src/include/catalog/pg_auth_members.h` | `b029cc575a5cc043383a79e5ba953621f4697371` | grantor=POSTGRES、admin=f、inherit/set=t |
-| `src/pl/plpgsql/src/plpgsql.control` | `42e764bf36b11a5909ad493a9c0214c53262f8bd` | 默认版本1.0、pg_catalog、trusted/non-relocatable |
-| `src/pl/plpgsql/src/plpgsql--1.0.sql` | `6e5b990fccc068e1782f72b58684a6efd29dbdcb` | 三函数、一语言及所有者 |
-| `src/backend/utils/misc/guc_parameters.dat` | `f08536af5c31baf1a06ce9a43da4ff2018bcd05d` | 397/623/1364/1570 编译默认，区别 initdb locale |
-| `src/include/catalog/pg_proc.dat` | `35d7d3c55a8f43e334f0de80a295f482ff5fd975` | 12319 附近 pg_control_system OID3441 |
-| `src/include/catalog/pg_proc.h` | `2f9e0b695e26b8df56f101ce0e2d6e3c2e30b5ed` | 43/64/129 函数原始 BKI 属性 |
+| 源路径                                      | Git Blob                                   | 核对依据                                                                             |
+| ------------------------------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------ |
+| `src/bin/initdb/initdb.c`                   | `d41707246e62ca72dc3a55c22d0c3ee29ee7ef07` | 1313–1336 locale/GUC、1820 初始 Schema 授权、1996 扩展、2033/2052–2053/2073 四库来源 |
+| `src/backend/commands/dbcommands.c`         | `5ca1a299efdf72901ab7d692e45324c250143c9a` | 1498–1503 新库 ACL NULL、不继承模板 ACL                                              |
+| `src/backend/utils/adt/acl.c`               | `12a6e0153b1ba7dbaa9e2fb86f8bac6e42f72d06` | 850–854 默认库 ACL、912–935 授权者及无显式 grant option                              |
+| `src/backend/catalog/aclchk.c`              | `8c70e65d03b8cd434253a31949dc79ef1c8858b0` | 2163/2197/2211–2218 展开默认 ACL、合并变更及持久化                                   |
+| `src/include/utils/acl.h`                   | `13fe6df098894bf75faab3df01c32ff810404aa4` | 46 PUBLIC=0、162/169 库与 Schema 权限集合                                            |
+| `src/include/catalog/pg_database.dat`       | `4ce20dbe81ff8be3da791e5689454cb277d8c8ba` | template1 初始 NULL                                                                  |
+| `src/include/catalog/pg_namespace.dat`      | `3075e142c735663e49949d2b76b5947707003f19` | public owner=pg_database_owner                                                       |
+| `src/include/catalog/pg_authid.dat`         | `2960707c7293ae3af337c10ff0a4b5aa85c24cb0` | OID 10/6171 与预定义角色                                                             |
+| `src/include/catalog/pg_auth_members.dat`   | `246373251d431b168c54ab47c9c94a7853304be5` | 三项 pg_monitor 成员关系                                                             |
+| `src/include/catalog/pg_auth_members.h`     | `b029cc575a5cc043383a79e5ba953621f4697371` | grantor=POSTGRES、admin=f、inherit/set=t                                             |
+| `src/pl/plpgsql/src/plpgsql.control`        | `42e764bf36b11a5909ad493a9c0214c53262f8bd` | 默认版本1.0、pg_catalog、trusted/non-relocatable                                     |
+| `src/pl/plpgsql/src/plpgsql--1.0.sql`       | `6e5b990fccc068e1782f72b58684a6efd29dbdcb` | 三函数、一语言及所有者                                                               |
+| `src/backend/utils/misc/guc_parameters.dat` | `f08536af5c31baf1a06ce9a43da4ff2018bcd05d` | 397/623/1364/1570 编译默认，区别 initdb locale                                       |
+| `src/include/catalog/pg_proc.dat`           | `35d7d3c55a8f43e334f0de80a295f482ff5fd975` | 12319 附近 pg_control_system OID3441                                                 |
+| `src/include/catalog/pg_proc.h`             | `2f9e0b695e26b8df56f101ce0e2d6e3c2e30b5ed` | 43/64/129 函数原始 BKI 属性                                                          |
 
 项目引导 Blob `b1e88a2c39a89ffb8dedb9ad5d8d80b00ac8aa44` 调用固定 initdb（UTF8/en_US.utf8/OID10 安装角色）及 createdb，不附加权限修改。当前候选 Blob `74f0cd825c2d9f3417981feb50e2385d61448995` 的数据库 ACL 仅禁止展开后的额外条目，没有证明必需条目均存在；扩展版本与输出设置仅观察。实际 V8 原文模块体（替换 ESM 和 isDeepStrictEqual；SQL 未执行）使用六组合成读取行：
 
-| 合成输入 | 实际候选读取结果 |
-| --- | --- |
-| 四库均 NULL | 接受 |
-| 四库均显式空 ACL | 接受 |
-| plpgsql 版本 2.0 | 接受 |
-| 普通库 NULL、模板库显式 ACL | 接受 |
-| IntervalStyle=iso_8601、bytea_output=escape | 接受 |
-| 四库一项 selectedAclMatched=false | 拒绝（初始四库直接授权） |
+| 合成输入                                    | 实际候选读取结果         |
+| ------------------------------------------- | ------------------------ |
+| 四库均 NULL                                 | 接受                     |
+| 四库均显式空 ACL                            | 接受                     |
+| plpgsql 版本 2.0                            | 接受                     |
+| 普通库 NULL、模板库显式 ACL                 | 接受                     |
+| IntervalStyle=iso_8601、bytea_output=escape | 接受                     |
+| 四库一项 selectedAclMatched=false           | 拒绝（初始四库直接授权） |
 
 前五项不是独立基准验收通过；本批只执行单轮共享读取函数，复用上一批双次一致性测试的机制，不声称重复执行了完整会话或35/35。上述合成 SQL 返回布尔不能验证真实 ACL。源推导仅产生待独立核实的名册，特别是模板库不能用全 NULL 金样。pg_control_system 的完整初始化 ACL、扩展实际成员及完整系统对象名册仍缺证；不以 pg_proc BKI 默认或数据库自报 pg_init_privs 单独证明最终 ACL。
 

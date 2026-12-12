@@ -39,7 +39,9 @@ function record(value) {
 
 /** @param {unknown} value 动态目录 OID 文本。 @returns {value is string} 是否为合法非零 OID。 */
 function oid(value) {
-  return typeof value === "string" && /^[1-9][0-9]{0,9}$/u.test(value) && Number(value) <= 4294967295;
+  return (
+    typeof value === "string" && /^[1-9][0-9]{0,9}$/u.test(value) && Number(value) <= 4294967295
+  );
 }
 
 /**
@@ -51,11 +53,21 @@ function oid(value) {
 export function matchGatewayTrustInitialExtension(value) {
   if (!record(value)) return null;
   const { members } = value;
-  if (typeof members !== "string" || members.length === 0 || members.length > 8192 ||
+  if (
+    typeof members !== "string" ||
+    members.length === 0 ||
+    members.length > 8192 ||
     !isDeepStrictEqual(value, {
-      name: "plpgsql", schema: "pg_catalog", ownerMatched: true, version: "1.0",
-      relocatable: false, configurationAbsent: true, members,
-    })) return null;
+      name: "plpgsql",
+      schema: "pg_catalog",
+      ownerMatched: true,
+      version: "1.0",
+      relocatable: false,
+      configurationAbsent: true,
+      members,
+    })
+  )
+    return null;
   /** @type {unknown} 未信任的成员 JSON。 */
   let parsed;
   try {
@@ -69,27 +81,62 @@ export function matchGatewayTrustInitialExtension(value) {
   /** @type {string[]} 固定顺序的三个函数身份。 */
   const functionOids = [];
   for (const signature of signatures) {
-    const matches = rows.filter((row) => record(row) && row.kind === "function" && row.name === signature.name);
+    const matches = rows.filter(
+      (row) => record(row) && row.kind === "function" && row.name === signature.name,
+    );
     const member = matches[0];
-    if (matches.length !== 1 || !record(member) || !oid(member.oid) || functionOids.includes(member.oid) ||
+    if (
+      matches.length !== 1 ||
+      !record(member) ||
+      !oid(member.oid) ||
+      functionOids.includes(member.oid) ||
       !isDeepStrictEqual(member, {
-        oid: member.oid, subId: 0, refSubId: 0, dependency: "e", kind: "function", name: signature.name,
+        oid: member.oid,
+        subId: 0,
+        refSubId: 0,
+        dependency: "e",
+        kind: "function",
+        name: signature.name,
         definition: {
-          schema: "pg_catalog", ownerMatched: true, arguments: signature.arguments, returns: signature.returns,
-          language: "13", kind: "f", strict: signature.strict, securityDefiner: false,
-          binary: "$libdir/plpgsql", source: signature.name,
+          schema: "pg_catalog",
+          ownerMatched: true,
+          arguments: signature.arguments,
+          returns: signature.returns,
+          language: "13",
+          kind: "f",
+          strict: signature.strict,
+          securityDefiner: false,
+          binary: "$libdir/plpgsql",
+          source: signature.name,
         },
-      })) return null;
+      })
+    )
+      return null;
     functionOids.push(member.oid);
   }
   const languages = rows.filter((row) => record(row) && row.kind === "language");
   const language = languages[0];
-  if (languages.length !== 1 || !record(language) || !oid(language.oid) || !isDeepStrictEqual(language, {
-    oid: language.oid, subId: 0, refSubId: 0, dependency: "e", kind: "language", name: "plpgsql",
-    definition: {
-      ownerMatched: true, trusted: true, procedural: true,
-      handler: functionOids[0], inlineHandler: functionOids[1], validator: functionOids[2],
-    },
-  })) return null;
+  if (
+    languages.length !== 1 ||
+    !record(language) ||
+    !oid(language.oid) ||
+    !isDeepStrictEqual(language, {
+      oid: language.oid,
+      subId: 0,
+      refSubId: 0,
+      dependency: "e",
+      kind: "language",
+      name: "plpgsql",
+      definition: {
+        ownerMatched: true,
+        trusted: true,
+        procedural: true,
+        handler: functionOids[0],
+        inlineHandler: functionOids[1],
+        validator: functionOids[2],
+      },
+    })
+  )
+    return null;
   return [...functionOids, language.oid];
 }

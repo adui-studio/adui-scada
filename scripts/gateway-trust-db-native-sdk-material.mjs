@@ -33,7 +33,10 @@ function sha(bytes) {
 
 /** @param {string} root 仅允许专用临时目录内的普通依赖树 */
 export function verifyFixedPgFixture(root) {
-  assert.ok(lstatSync(root).isDirectory() && realpathSync(root) === root, "固定依赖目录不允许链接或别名");
+  assert.ok(
+    lstatSync(root).isDirectory() && realpathSync(root) === root,
+    "固定依赖目录不允许链接或别名",
+  );
   /** @type {string[][]} 独立路径及文件摘要名册 */
   const rows = [];
   let total = 0;
@@ -58,7 +61,7 @@ export function verifyFixedPgFixture(root) {
     }
   }
   walk("");
-  rows.sort((left, right) => left[0] < right[0] ? -1 : left[0] > right[0] ? 1 : 0);
+  rows.sort((left, right) => (left[0] < right[0] ? -1 : left[0] > right[0] ? 1 : 0));
   assert.equal(rows.length, fixtureEntries, "固定依赖条目数量不一致");
   assert.equal(total, fixtureBytes, "固定依赖字节数量不一致");
   assert.equal(sha(JSON.stringify(rows)), fixtureDigest, "固定依赖文件摘要不一致");
@@ -66,35 +69,82 @@ export function verifyFixedPgFixture(root) {
 
 /** 仅在已清空环境且由原始归档展开的独立目录中加载真实 SDK。 */
 export function loadFixedPgFixture() {
-  assert.ok(Object.keys(process.env).every((key) => /^(PATH|SYSTEMROOT|WINDIR|NODE_TEST_CONTEXT|NODE_TEST_WORKER_ID)$/iu.test(key)), "固定 SDK 专项须使用隔离环境");
+  assert.ok(
+    Object.keys(process.env).every((key) =>
+      /^(PATH|SYSTEMROOT|WINDIR|NODE_TEST_CONTEXT|NODE_TEST_WORKER_ID)$/iu.test(key),
+    ),
+    "固定 SDK 专项须使用隔离环境",
+  );
   const root = join(realpathSync(import.meta.dirname), "node_modules");
   verifyFixedPgFixture(root);
   const requireFrom = createRequire(import.meta.url);
-  assert.equal(realpathSync(requireFrom.resolve("pg")), join(root, "pg", "lib", "index.js"), "固定 SDK 入口漂移");
+  assert.equal(
+    realpathSync(requireFrom.resolve("pg")),
+    join(root, "pg", "lib", "index.js"),
+    "固定 SDK 入口漂移",
+  );
   for (const [name, version] of Object.entries(fixedVersions)) {
     const manifest = join(root, name, "package.json");
     /** @type {unknown} 固定原件的包元数据 */
     const value = JSON.parse(readFileSync(manifest, "utf8"));
-    assert.ok(value !== null && typeof value === "object" && "name" in value && "version" in value && value.name === name && value.version === version, "固定依赖身份漂移");
+    assert.ok(
+      value !== null &&
+        typeof value === "object" &&
+        "name" in value &&
+        "version" in value &&
+        value.name === name &&
+        value.version === version,
+      "固定依赖身份漂移",
+    );
   }
   for (const { parent, names } of [
-    { parent: "pg", names: ["pg-connection-string", "pg-pool", "pg-protocol", "pg-types", "pgpass", "pg-cloudflare"] },
+    {
+      parent: "pg",
+      names: [
+        "pg-connection-string",
+        "pg-pool",
+        "pg-protocol",
+        "pg-types",
+        "pgpass",
+        "pg-cloudflare",
+      ],
+    },
     { parent: "pg-pool", names: ["pg"] },
-    { parent: "pg-types", names: ["pg-int8", "postgres-array", "postgres-bytea", "postgres-date", "postgres-interval"] },
+    {
+      parent: "pg-types",
+      names: ["pg-int8", "postgres-array", "postgres-bytea", "postgres-date", "postgres-interval"],
+    },
     { parent: "pgpass", names: ["split2"] },
     { parent: "postgres-interval", names: ["xtend"] },
   ]) {
     const resolveFrom = createRequire(join(root, parent, "package.json"));
     for (const name of names) {
-      assert.ok(realpathSync(resolveFrom.resolve(name)).startsWith(join(root, name) + sep), "固定 SDK 依赖解析漂移");
+      assert.ok(
+        realpathSync(resolveFrom.resolve(name)).startsWith(join(root, name) + sep),
+        "固定 SDK 依赖解析漂移",
+      );
     }
   }
   const requirePg = createRequire(join(root, "pg", "package.json"));
-  assert.equal(realpathSync(requirePg.resolve("pg-protocol")), join(root, "pg-protocol", "dist", "index.js"), "固定协议解析器入口漂移");
-  assert.throws(() => requirePg.resolve("pg-native"), { code: "MODULE_NOT_FOUND" }, "不允许额外原生客户端");
+  assert.equal(
+    realpathSync(requirePg.resolve("pg-protocol")),
+    join(root, "pg-protocol", "dist", "index.js"),
+    "固定协议解析器入口漂移",
+  );
+  assert.throws(
+    () => requirePg.resolve("pg-native"),
+    { code: "MODULE_NOT_FOUND" },
+    "不允许额外原生客户端",
+  );
   /** @type {unknown} 真实固定 SDK 公共模块 */
   const pg = requireFrom("pg");
-  assert.ok(pg !== null && typeof pg === "object" && "Client" in pg && typeof pg.Client === "function", "固定 SDK 公共构造器缺失");
-  assert.ok(Object.keys(requireFrom.cache).every((path) => path.startsWith(root + sep)), "固定 SDK 加载了额外模块");
+  assert.ok(
+    pg !== null && typeof pg === "object" && "Client" in pg && typeof pg.Client === "function",
+    "固定 SDK 公共构造器缺失",
+  );
+  assert.ok(
+    Object.keys(requireFrom.cache).every((path) => path.startsWith(root + sep)),
+    "固定 SDK 加载了额外模块",
+  );
   return pg.Client;
 }

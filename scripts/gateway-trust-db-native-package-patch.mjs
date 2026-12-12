@@ -2,12 +2,14 @@ import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 
 // 只支持已经独立重建的唯一固定补丁，不接受动态路径、补丁命令或外部清单。
-export const nativeToolFixedPatchHash = "fc6dc26d54c0ffdfb451761e6c999eb6b15138a2e67c3d417e277a6bd34b57c8";
+export const nativeToolFixedPatchHash =
+  "fc6dc26d54c0ffdfb451761e6c999eb6b15138a2e67c3d417e277a6bd34b57c8";
 const fixedMaterial = Object.freeze({
   sourceCommit: "380b605e2f292128df17b0db56c5062bd3f4bf08",
   name: "@mapbox/node-pre-gyp",
   version: "2.0.3",
-  integrity: "sha512-uwPAhccfFJlsfCxMYTwOdVfOz3xqyj8xYL3zJj8f0pb30tLohnnFPhLuqp4/qoEz8sNxe4SESZedcBojRefIzg==",
+  integrity:
+    "sha512-uwPAhccfFJlsfCxMYTwOdVfOz3xqyj8xYL3zJj8f0pb30tLohnnFPhLuqp4/qoEz8sNxe4SESZedcBojRefIzg==",
   patchHash: nativeToolFixedPatchHash,
   patch: Object.freeze({
     path: "patches/@mapbox__node-pre-gyp@2.0.3.patch",
@@ -53,8 +55,13 @@ function sha(value) {
 
 /** @param {PatchIdentity} identity 已绑定的完整快照身份 */
 function requireIdentity(identity) {
-  if (identity.name !== fixedMaterial.name || identity.version !== fixedMaterial.version ||
-    identity.integrity !== fixedMaterial.integrity || identity.patchHash !== nativeToolFixedPatchHash) fail("固定补丁包身份");
+  if (
+    identity.name !== fixedMaterial.name ||
+    identity.version !== fixedMaterial.version ||
+    identity.integrity !== fixedMaterial.integrity ||
+    identity.patchHash !== nativeToolFixedPatchHash
+  )
+    fail("固定补丁包身份");
 }
 
 /** 固定输入必须来自原独立 Git 材料读取器，不能由镜像或安装名册提供。
@@ -63,9 +70,15 @@ function requireIdentity(identity) {
  */
 export function bindNativeToolFixedPatchMaterial(input, identity) {
   requireIdentity(identity);
-  if (!record(input) || input.sourceCommit !== fixedMaterial.sourceCommit || !Array.isArray(input.files)) fail("固定补丁构建输入");
+  if (
+    !record(input) ||
+    input.sourceCommit !== fixedMaterial.sourceCommit ||
+    !Array.isArray(input.files)
+  )
+    fail("固定补丁构建输入");
   const rows = input.files.filter((row) => record(row) && row.path === fixedMaterial.patch.path);
-  if (rows.length !== 1 || !isDeepStrictEqual(rows[0], fixedMaterial.patch)) fail("固定补丁原件身份");
+  if (rows.length !== 1 || !isDeepStrictEqual(rows[0], fixedMaterial.patch))
+    fail("固定补丁原件身份");
   return fixedMaterial;
 }
 
@@ -83,12 +96,22 @@ export function verifyNativeToolFixedPatchMaterial(material, identity) {
  */
 export function deriveNativeToolFixedPatchInventory(original, material, identity) {
   const pinned = verifyNativeToolFixedPatchMaterial(material, identity);
-  if (original.status !== "GATEWAY_TRUST_NATIVE_TOOL_PACKAGE_ORIGINAL_REVIEWED" ||
-    original.name !== pinned.name || original.version !== pinned.version || original.integrity !== pinned.integrity ||
-    original.patchHash !== null || original.packageArchiveIntegrityMatched !== true ||
-    original.packageArchiveInventoryReviewed !== true || original.packageFilesVerified !== false ||
-    original.patchAppliedVerified !== false || !Array.isArray(original.entries) ||
-    original.entries.length === 0 || original.entries.length > 100000 || sha(original.entries) !== original.inventorySha256) fail("固定补丁原始包清单");
+  if (
+    original.status !== "GATEWAY_TRUST_NATIVE_TOOL_PACKAGE_ORIGINAL_REVIEWED" ||
+    original.name !== pinned.name ||
+    original.version !== pinned.version ||
+    original.integrity !== pinned.integrity ||
+    original.patchHash !== null ||
+    original.packageArchiveIntegrityMatched !== true ||
+    original.packageArchiveInventoryReviewed !== true ||
+    original.packageFilesVerified !== false ||
+    original.patchAppliedVerified !== false ||
+    !Array.isArray(original.entries) ||
+    original.entries.length === 0 ||
+    original.entries.length > 100000 ||
+    sha(original.entries) !== original.inventorySha256
+  )
+    fail("固定补丁原始包清单");
   const paths = new Set();
   let replaced = 0;
   let files = 0;
@@ -98,16 +121,29 @@ export function deriveNativeToolFixedPatchInventory(original, material, identity
     if (entry.kind === "file") files++;
     const target = targets.find((row) => row.path === entry.path);
     if (!target) return Object.freeze({ ...entry });
-    if (entry.kind !== "file" || entry.size !== target.beforeSize || entry.sha256 !== target.beforeSha256 ||
-      typeof entry.mode !== "number" || !Number.isInteger(entry.mode) || entry.mode < 0 || entry.mode > 0o777) fail("固定补丁前置文件身份");
+    if (
+      entry.kind !== "file" ||
+      entry.size !== target.beforeSize ||
+      entry.sha256 !== target.beforeSha256 ||
+      typeof entry.mode !== "number" ||
+      !Number.isInteger(entry.mode) ||
+      entry.mode < 0 ||
+      entry.mode > 0o777
+    )
+      fail("固定补丁前置文件身份");
     replaced++;
     return Object.freeze({ ...entry, size: target.afterSize, sha256: target.afterSha256 });
   });
-  if (replaced !== targets.length || files !== original.fileCount) fail("固定补丁目标缺失或清单计数");
+  if (replaced !== targets.length || files !== original.fileCount)
+    fail("固定补丁目标缺失或清单计数");
   return Object.freeze({
     status: "GATEWAY_TRUST_NATIVE_TOOL_FIXED_PATCH_INVENTORY_DERIVED",
-    patchHash: pinned.patchHash, originalInventorySha256: original.inventorySha256,
-    inventorySha256: sha(entries), entries: Object.freeze(entries), fileCount: files,
-    replacedFileCount: replaced, patchAppliedVerified: false,
+    patchHash: pinned.patchHash,
+    originalInventorySha256: original.inventorySha256,
+    inventorySha256: sha(entries),
+    entries: Object.freeze(entries),
+    fileCount: files,
+    replacedFileCount: replaced,
+    patchAppliedVerified: false,
   });
 }

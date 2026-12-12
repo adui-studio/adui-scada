@@ -1,7 +1,11 @@
 import { isDeepStrictEqual } from "node:util";
 import { gatewayTrustDbTarget as target } from "./gateway-trust-db-host.mjs";
 import { verifyRegisteredGatewayTrustDbInitial } from "./gateway-trust-db-initial-session.mjs";
-import { GatewayTrustCatalogError, listGatewayTrustCatalogSql, readGatewayTrustDbCatalog } from "./gateway-trust-db-catalog.mjs";
+import {
+  GatewayTrustCatalogError,
+  listGatewayTrustCatalogSql,
+  readGatewayTrustDbCatalog,
+} from "./gateway-trust-db-catalog.mjs";
 import { buildGatewayTrustPsqlArgs, openGatewayTrustPsql } from "./gateway-trust-db-psql.mjs";
 
 const storageHash = "9ab29293ba3d8ce61b05d057a1bfe85acd0b730793971d16dfaa199d4a514436";
@@ -68,7 +72,8 @@ async function query(connection, sql, command, stage) {
     throw new GatewayTrustBoundaryError("可信采集只读查询失败：" + stage);
   }
   requireMatch(
-    result?.command === command && Array.isArray(result.rows) &&
+    result?.command === command &&
+      Array.isArray(result.rows) &&
       (command === "SELECT" || result.rows.length === 0),
     "可信采集只读命令结果不一致：" + stage,
   );
@@ -77,7 +82,8 @@ async function query(connection, sql, command, stage) {
 
 function requireClusterId(value) {
   requireMatch(
-    typeof value === "string" && /^[1-9][0-9]{0,19}$/u.test(value) &&
+    typeof value === "string" &&
+      /^[1-9][0-9]{0,19}$/u.test(value) &&
       BigInt(value) <= 18446744073709551615n,
     "可信采集缺少有效的实际创建集群身份",
   );
@@ -86,22 +92,52 @@ function requireClusterId(value) {
 function verifyIdentity(rows, role, systemIdentifier) {
   const row = rows[0];
   const expected = {
-    database: target.database, role, sessionRole: role, schema: "pg_catalog",
-    version: String(target.serverVersion), systemIdentifier, backendPid: row?.backendPid,
-    recovery: false, scramAuthenticated: true, loopback: true, readOnly: "on", isolation: "repeatable read", searchPath: "pg_catalog",
-    timezone: "UTC", serverEncoding: "UTF8", clientEncoding: "UTF8", standardStrings: "on",
-    statementTimeout: "5s", lockTimeout: "1s", idleTimeout: "5s", login: true,
-    superuser: row?.superuser, createDatabase: row?.createDatabase, createRole: row?.createRole,
-    replication: row?.replication, bypassRls: row?.bypassRls, inherit: row?.inherit,
+    database: target.database,
+    role,
+    sessionRole: role,
+    schema: "pg_catalog",
+    version: String(target.serverVersion),
+    systemIdentifier,
+    backendPid: row?.backendPid,
+    recovery: false,
+    scramAuthenticated: true,
+    loopback: true,
+    readOnly: "on",
+    isolation: "repeatable read",
+    searchPath: "pg_catalog",
+    timezone: "UTC",
+    serverEncoding: "UTF8",
+    clientEncoding: "UTF8",
+    standardStrings: "on",
+    statementTimeout: "5s",
+    lockTimeout: "1s",
+    idleTimeout: "5s",
+    login: true,
+    superuser: row?.superuser,
+    createDatabase: row?.createDatabase,
+    createRole: row?.createRole,
+    replication: row?.replication,
+    bypassRls: row?.bypassRls,
+    inherit: row?.inherit,
     databaseOwner: role === target.owner,
-    noMemberships: role === target.owner ? row?.noMemberships : true, candidateRolesAbsent: true,
+    noMemberships: role === target.owner ? row?.noMemberships : true,
+    candidateRolesAbsent: true,
   };
-  const flags = [row?.superuser, row?.createDatabase, row?.createRole,
-    row?.replication, row?.bypassRls, row?.inherit];
+  const flags = [
+    row?.superuser,
+    row?.createDatabase,
+    row?.createRole,
+    row?.replication,
+    row?.bypassRls,
+    row?.inherit,
+  ];
   requireMatch(
-    rows.length === 1 && typeof row?.backendPid === "number" &&
-      Number.isSafeInteger(row.backendPid) && row.backendPid > 0 &&
-      typeof row.noMemberships === "boolean" && flags.every((flag) => typeof flag === "boolean") &&
+    rows.length === 1 &&
+      typeof row?.backendPid === "number" &&
+      Number.isSafeInteger(row.backendPid) &&
+      row.backendPid > 0 &&
+      typeof row.noMemberships === "boolean" &&
+      flags.every((flag) => typeof flag === "boolean") &&
       flags.every((flag) => flag === (role === target.owner)) &&
       isDeepStrictEqual(row, expected),
     "可信采集数据库身份、角色或只读事务边界不一致",
@@ -118,23 +154,31 @@ function verifyMarker(rows) {
 
 function verifyInspectorDatabases(rows) {
   const expected = [target.database, "postgres", "template0", "template1"].map((name) => ({
-    name, connect: name === target.database, extraPrivilege: false, owner: false,
+    name,
+    connect: name === target.database,
+    extraPrivilege: false,
+    owner: false,
   }));
   requireMatch(
-    rows.length === expected.length && expected.every((entry) =>
-      rows.filter((row) => isDeepStrictEqual(row, entry)).length === 1),
+    rows.length === expected.length &&
+      expected.every((entry) => rows.filter((row) => isDeepStrictEqual(row, entry)).length === 1),
     "可信采集检查身份数据库范围或有效权限不一致",
   );
 }
 
 /** @param {ReadConnection} connection 当前独立连接。 */
 async function readBoundary(connection, role, systemIdentifier) {
-  const identity = verifyIdentity(await query(connection, identitySql, "SELECT", "身份与事务边界"), role, systemIdentifier);
+  const identity = verifyIdentity(
+    await query(connection, identitySql, "SELECT", "身份与事务边界"),
+    role,
+    systemIdentifier,
+  );
   if (role === target.inspector) {
     verifyInspectorDatabases(await query(connection, databasesSql, "SELECT", "检查身份数据库权限"));
   }
   const catalogFingerprint = await readGatewayTrustDbCatalog(
-    (sql, stage) => query(connection, sql, "SELECT", stage), role,
+    (sql, stage) => query(connection, sql, "SELECT", stage),
+    role,
   );
   // 先确认 marker 是固定原生表且列为内置类型，再读取两列数据。
   verifyMarker(await query(connection, markerSql, "SELECT", "十二表基准标记"));
@@ -150,11 +194,21 @@ async function verifyConnection(connection, role, systemIdentifier) {
     for (const sql of settings) await query(connection, sql, "SET", "固定事务设置");
     const before = await readBoundary(connection, role, systemIdentifier);
     const after = await readBoundary(connection, role, systemIdentifier);
-    requireMatch(isDeepStrictEqual(after.identity, before.identity), "可信采集同一事务前后身份发生漂移");
-    requireMatch(after.catalogFingerprint === before.catalogFingerprint, "可信采集同一事务前后目录发生漂移");
+    requireMatch(
+      isDeepStrictEqual(after.identity, before.identity),
+      "可信采集同一事务前后身份发生漂移",
+    );
+    requireMatch(
+      after.catalogFingerprint === before.catalogFingerprint,
+      "可信采集同一事务前后目录发生漂移",
+    );
     fingerprint = after.catalogFingerprint;
   } catch (error) {
-    failures.push(error instanceof GatewayTrustBoundaryError || error instanceof GatewayTrustCatalogError ? error.message : "可信采集只读事务失败，内部诊断已脱敏");
+    failures.push(
+      error instanceof GatewayTrustBoundaryError || error instanceof GatewayTrustCatalogError
+        ? error.message
+        : "可信采集只读事务失败，内部诊断已脱敏",
+    );
   }
   // 即使 BEGIN 结果未知，也尝试回滚并独立关闭；失败不重试、不进入下一身份。
   try {
@@ -194,18 +248,29 @@ export async function verifyGatewayTrustDbReadBoundaries(open, systemIdentifier)
     else requireMatch(fingerprint === ownerFingerprint, "可信采集两种身份目录证据不一致");
   }
   return Object.freeze({
-    status: "GATEWAY_TRUST_READ_BOUNDARY_CHECKED", storageHash,
-    ownerBoundaryVerified: true, inspectorBoundaryVerified: true,
-    inspectorDatabasePrivilegesVerified: true, transactionsRolledBack: true, connectionsClosed: true,
-    physicalInventoryChecked: true, selectedAclChecked: true, ownerCatalogGuardChecked: true,
+    status: "GATEWAY_TRUST_READ_BOUNDARY_CHECKED",
+    storageHash,
+    ownerBoundaryVerified: true,
+    inspectorBoundaryVerified: true,
+    inspectorDatabasePrivilegesVerified: true,
+    transactionsRolledBack: true,
+    connectionsClosed: true,
+    physicalInventoryChecked: true,
+    selectedAclChecked: true,
+    ownerCatalogGuardChecked: true,
     baselineConstraintsIndexesCommentsChecked: true,
     baselinePhysicalColumnDefinitionsChecked: true,
-    markerDefinitionChecked: true, inspectorSharedDependenciesChecked: true,
-    clusterMembershipsChecked: true, selectedSystemAclChecked: true,
+    markerDefinitionChecked: true,
+    inspectorSharedDependenciesChecked: true,
+    clusterMembershipsChecked: true,
+    selectedSystemAclChecked: true,
     ownerEmptyDataChecked: true,
     catalogFingerprint: ownerFingerprint,
-    baselineCatalogVerified: false, baselineAclVerified: false,
-    databaseAdmissionPassed: false, planAdmitted: false, databaseWriteAdmitted: false,
+    baselineCatalogVerified: false,
+    baselineAclVerified: false,
+    databaseAdmissionPassed: false,
+    planAdmitted: false,
+    databaseWriteAdmitted: false,
     productionAdmitted: false,
   });
 }
@@ -216,8 +281,12 @@ export function listGatewayTrustReadStatements(role) {
   return [
     { sql: begin, command: "BEGIN" },
     ...settings.map((sql) => ({ sql, command: /** @type {const} 固定设置命令。 */ ("SET") })),
-    ...[identitySql, markerSql, ...(role === target.inspector ? [databasesSql] : []), ...listGatewayTrustCatalogSql(role)]
-      .map((sql) => ({ sql, command: /** @type {const} 固定读取命令。 */ ("SELECT") })),
+    ...[
+      identitySql,
+      markerSql,
+      ...(role === target.inspector ? [databasesSql] : []),
+      ...listGatewayTrustCatalogSql(role),
+    ].map((sql) => ({ sql, command: /** @type {const} 固定读取命令。 */ ("SELECT") })),
     { sql: "ROLLBACK", command: "ROLLBACK" },
   ];
 }
@@ -229,7 +298,11 @@ export function listGatewayTrustReadStatements(role) {
  */
 export async function verifyPreparedGatewayTrustDbReadBoundaries(runner, record) {
   let fixed;
-  try { fixed = verifyRegisteredGatewayTrustDbInitial(runner, record); } catch { throw new GatewayTrustBoundaryError("可信采集连接前实际集群及宿主核验失败"); }
+  try {
+    fixed = verifyRegisteredGatewayTrustDbInitial(runner, record);
+  } catch {
+    throw new GatewayTrustBoundaryError("可信采集连接前实际集群及宿主核验失败");
+  }
   requireClusterId(fixed.systemIdentifier);
   const before = fixed.hostFingerprint;
   const readHost = () => verifyRegisteredGatewayTrustDbInitial(runner, record).hostFingerprint;
@@ -246,14 +319,28 @@ export async function verifyPreparedGatewayTrustDbReadBoundaries(runner, record)
       return openGatewayTrustPsql(() => runner.startPiped(args), statements);
     }, fixed.systemIdentifier);
   } catch (error) {
-    failures.push(error instanceof GatewayTrustBoundaryError ? error.message : "可信采集隔离连接核验失败，内部诊断已脱敏");
+    failures.push(
+      error instanceof GatewayTrustBoundaryError
+        ? error.message
+        : "可信采集隔离连接核验失败，内部诊断已脱敏",
+    );
   }
-  try { checkHost(); } catch { failures.push("可信采集连接后宿主核验失败"); }
-  if (failures.length || !result) throw new GatewayTrustBoundaryError(failures.join("；") || "可信采集隔离连接未完成");
+  try {
+    checkHost();
+  } catch {
+    failures.push("可信采集连接后宿主核验失败");
+  }
+  if (failures.length || !result)
+    throw new GatewayTrustBoundaryError(failures.join("；") || "可信采集隔离连接未完成");
   // 本机 Docker CLI 正常退出不等同于独立确认远端 psql 与数据库后端消失。
   return Object.freeze({
-    ...result, status: "GATEWAY_TRUST_PSQL_BOUNDARY_CHECKED",
-    hostFingerprint: before, preparedHostVerified: true, hostRechecked: true,
-    transportProcessesClosed: true, connectionsClosed: false, databaseBackendsReclaimed: false,
+    ...result,
+    status: "GATEWAY_TRUST_PSQL_BOUNDARY_CHECKED",
+    hostFingerprint: before,
+    preparedHostVerified: true,
+    hostRechecked: true,
+    transportProcessesClosed: true,
+    connectionsClosed: false,
+    databaseBackendsReclaimed: false,
   });
 }

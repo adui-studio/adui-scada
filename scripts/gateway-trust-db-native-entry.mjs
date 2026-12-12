@@ -24,8 +24,11 @@ if (process.argv.length !== 2) {
     await writeMarker(ready);
     let offset = 0;
     for await (const chunk of process.stdin) {
-      if (!Buffer.isBuffer(chunk) || offset + chunk.length > finish.length ||
-        !chunk.equals(finish.subarray(offset, offset + chunk.length))) {
+      if (
+        !Buffer.isBuffer(chunk) ||
+        offset + chunk.length > finish.length ||
+        !chunk.equals(finish.subarray(offset, offset + chunk.length))
+      ) {
         throw new Error("可信采集固定工具输入不匹配");
       }
       offset += chunk.length;

@@ -281,8 +281,17 @@ void test("Sparkplug 仅固定本地 CycloneDX 查询使用八 MiB 捕获上限"
   assert.equal(dockerCommandOutputLimit([...args.slice(0, 6), LOCAL_ALIAS]), limit);
   const archiveReference = "archive://" + resolve("adui-native-export-Ab12Cd", "image.tar");
   assert.equal(dockerCommandOutputLimit([...args.slice(0, 6), archiveReference]), limit);
-  assert.equal(dockerCommandOutputLimit([...args.slice(0, 6), "archive://" + resolve("other", "image.tar")]), 1024 * 1024);
-  assert.equal(dockerCommandOutputLimit([...args.slice(0, 6), "archive://adui-native-export-Ab12Cd/image.tar"]), 1024 * 1024);
+  assert.equal(
+    dockerCommandOutputLimit([...args.slice(0, 6), "archive://" + resolve("other", "image.tar")]),
+    1024 * 1024,
+  );
+  assert.equal(
+    dockerCommandOutputLimit([
+      ...args.slice(0, 6),
+      "archive://adui-native-export-Ab12Cd/image.tar",
+    ]),
+    1024 * 1024,
+  );
   for (const other of [
     [],
     ["scout", "cves"],

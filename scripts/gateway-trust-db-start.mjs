@@ -17,19 +17,41 @@ function failure(stage) {
  * @param {{startMs: number, closeMs: number}} limits 内部测试仅允许收紧预算。
  */
 export async function startGatewayTrustBootstrap(start, lease, limits = defaults) {
-  if (!lease || typeof lease !== "object" || consumedLeases.has(lease)) throw failure("凭据租约不可重复消费");
+  if (!lease || typeof lease !== "object" || consumedLeases.has(lease))
+    throw failure("凭据租约不可重复消费");
   consumedLeases.add(lease);
-  if (!Number.isSafeInteger(limits.startMs) || limits.startMs < 1 || limits.startMs > defaults.startMs ||
-    !Number.isSafeInteger(limits.closeMs) || limits.closeMs < 1 || limits.closeMs > defaults.closeMs) throw failure("预算无效");
+  if (
+    !Number.isSafeInteger(limits.startMs) ||
+    limits.startMs < 1 ||
+    limits.startMs > defaults.startMs ||
+    !Number.isSafeInteger(limits.closeMs) ||
+    limits.closeMs < 1 ||
+    limits.closeMs > defaults.closeMs
+  )
+    throw failure("预算无效");
   const { startMs, closeMs } = limits;
   const frame = Buffer.alloc(88);
   let child;
   try {
     lease.assertCurrent();
-    for (const [role, offset] of /** @type {const} */ ([["owner", 0], ["inspector", 44]])) {
+    for (const [role, offset] of /** @type {const} */ ([
+      ["owner", 0],
+      ["inspector", 44],
+    ])) {
       await lease.withPassword(role, (bytes) => {
-        if (!Buffer.isBuffer(bytes) || bytes.length !== 43 || !bytes.every((byte) =>
-          byte >= 65 && byte <= 90 || byte >= 97 && byte <= 122 || byte >= 48 && byte <= 57 || byte === 45 || byte === 95)) throw failure("口令格式无效");
+        if (
+          !Buffer.isBuffer(bytes) ||
+          bytes.length !== 43 ||
+          !bytes.every(
+            (byte) =>
+              (byte >= 65 && byte <= 90) ||
+              (byte >= 97 && byte <= 122) ||
+              (byte >= 48 && byte <= 57) ||
+              byte === 45 ||
+              byte === 95,
+          )
+        )
+          throw failure("口令格式无效");
         frame.set(bytes, offset);
         frame[offset + 43] = 10;
       });
@@ -59,15 +81,21 @@ export async function startGatewayTrustBootstrap(start, lease, limits = defaults
     resolveReady = () => resolve(undefined);
     rejectReady = reject;
   });
-  const completed = new Promise((resolve) => attached.once("close", () => {
-    closed = true;
-    if (!closing) fail("附着进程提前退出");
-    resolve(undefined);
-  }));
+  const completed = new Promise((resolve) =>
+    attached.once("close", () => {
+      closed = true;
+      if (!closing) fail("附着进程提前退出");
+      resolve(undefined);
+    }),
+  );
 
   function terminate() {
     if (!closed) {
-      try { attached.kill("SIGKILL"); } catch { /* 必须另行等待实际 close 事件。 */ }
+      try {
+        attached.kill("SIGKILL");
+      } catch {
+        /* 必须另行等待实际 close 事件。 */
+      }
     }
   }
   function fail(stage) {
@@ -86,8 +114,11 @@ export async function startGatewayTrustBootstrap(start, lease, limits = defaults
   attached.stderr.on("data", () => fail("收到外部诊断"));
   attached.stdout.on("data", (chunk) => {
     if (failed || closing) return;
-    if (!Buffer.isBuffer(chunk) || received + chunk.length > handoff.length ||
-      !chunk.equals(handoff.subarray(received, received + chunk.length))) {
+    if (
+      !Buffer.isBuffer(chunk) ||
+      received + chunk.length > handoff.length ||
+      !chunk.equals(handoff.subarray(received, received + chunk.length))
+    ) {
       fail("交接输出不一致");
       return;
     }
@@ -95,7 +126,16 @@ export async function startGatewayTrustBootstrap(start, lease, limits = defaults
     checkReady();
   });
   function assertCurrent() {
-    if (failed || closed || closing || attached.exitCode !== null || attached.signalCode !== null || !written || received !== handoff.length) throw failure("附着状态失效");
+    if (
+      failed ||
+      closed ||
+      closing ||
+      attached.exitCode !== null ||
+      attached.signalCode !== null ||
+      !written ||
+      received !== handoff.length
+    )
+      throw failure("附着状态失效");
   }
   function closeLocalAttachment() {
     closePromise ??= (async () => {
@@ -104,9 +144,16 @@ export async function startGatewayTrustBootstrap(start, lease, limits = defaults
       /** @type {ReturnType<typeof setTimeout> | undefined} 本地回收期限。 */
       let deadline;
       try {
-        const done = await Promise.race([completed.then(() => true), new Promise((resolve) => { deadline = setTimeout(() => resolve(false), closeMs); })]);
+        const done = await Promise.race([
+          completed.then(() => true),
+          new Promise((resolve) => {
+            deadline = setTimeout(() => resolve(false), closeMs);
+          }),
+        ]);
         if (!done) throw failure("本地附着回收未确认");
-      } finally { clearTimeout(deadline); }
+      } finally {
+        clearTimeout(deadline);
+      }
     })();
     return closePromise;
   }
@@ -119,13 +166,19 @@ export async function startGatewayTrustBootstrap(start, lease, limits = defaults
         written = true;
         checkReady();
       });
-    } catch { fail("输入写入失败"); }
+    } catch {
+      fail("输入写入失败");
+    }
     await ready;
     lease.assertCurrent();
     assertCurrent();
     return Object.freeze({ assertCurrent, closeLocalAttachment });
   } catch {
-    try { await closeLocalAttachment(); } catch { throw failure("启动失败且本地附着回收未确认"); }
+    try {
+      await closeLocalAttachment();
+    } catch {
+      throw failure("启动失败且本地附着回收未确认");
+    }
     throw failure("引导交接未确认");
   } finally {
     clearTimeout(timer);

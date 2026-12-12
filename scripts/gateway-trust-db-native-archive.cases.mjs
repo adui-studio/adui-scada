@@ -12,7 +12,8 @@ const encode = (value) => Buffer.from(JSON.stringify(value), "utf8");
 const digest = (bytes) => "sha256:" + createHash("sha256").update(bytes).digest("hex");
 const describe = (mediaType, bytes) => ({ mediaType, digest: digest(bytes), size: bytes.length });
 const pathOf = (descriptor) => "blobs/sha256/" + descriptor.digest.slice(7);
-const deny = (action, reason) => assert.throws(action, { name: "Error", message: "可信采集原生工具归档审核失败：" + reason });
+const deny = (action, reason) =>
+  assert.throws(action, { name: "Error", message: "可信采集原生工具归档审核失败：" + reason });
 
 function tarEntry(name, bytes, type = "0") {
   const header = Buffer.alloc(512);
@@ -28,11 +29,14 @@ function tarEntry(name, bytes, type = "0") {
   header.write("00", 263, "ascii");
   const checksum = header.reduce((sum, value) => sum + value, 0);
   header.write(checksum.toString(8).padStart(6, "0") + "\0 ", 148, "ascii");
-  return Buffer.concat([header, bytes, Buffer.alloc((512 - bytes.length % 512) % 512)]);
+  return Buffer.concat([header, bytes, Buffer.alloc((512 - (bytes.length % 512)) % 512)]);
 }
 
 function tar(files) {
-  return Buffer.concat([...Array.from(files, ([name, bytes]) => tarEntry(name, bytes)), Buffer.alloc(1024)]);
+  return Buffer.concat([
+    ...Array.from(files, ([name, bytes]) => tarEntry(name, bytes)),
+    Buffer.alloc(1024),
+  ]);
 }
 
 function fixture(mode = "manifest", damage = "none") {
@@ -42,32 +46,109 @@ function fixture(mode = "manifest", damage = "none") {
     files.set(pathOf(descriptor), bytes);
     return descriptor;
   };
-  const decoded = ["甲", "乙", "丙"].map((text) => tar(new Map([["payload.txt", Buffer.from(text)]])));
+  const decoded = ["甲", "乙", "丙"].map((text) =>
+    tar(new Map([["payload.txt", Buffer.from(text)]])),
+  );
   const gzip = gzipSync(decoded[1]);
   const zstd = zstdCompressSync(decoded[2], { params: { [constants.ZSTD_c_checksumFlag]: 1 } });
-  const layers = [add(tarType, decoded[0]), add(tarType + "+gzip", damage === "trailing" ? Buffer.concat([gzip, Buffer.alloc(1)]) : damage === "gzip" ? Buffer.from("合成损坏") : gzip), add(tarType + "+zstd", damage === "zstd-truncated" ? zstd.subarray(0, -1) : damage === "zstd-extra" ? Buffer.concat([zstd, zstd]) : zstd)];
+  const layers = [
+    add(tarType, decoded[0]),
+    add(
+      tarType + "+gzip",
+      damage === "trailing"
+        ? Buffer.concat([gzip, Buffer.alloc(1)])
+        : damage === "gzip"
+          ? Buffer.from("合成损坏")
+          : gzip,
+    ),
+    add(
+      tarType + "+zstd",
+      damage === "zstd-truncated"
+        ? zstd.subarray(0, -1)
+        : damage === "zstd-extra"
+          ? Buffer.concat([zstd, zstd])
+          : zstd,
+    ),
+  ];
   const config = {
-    os: "linux", architecture: "amd64", rootfs: { type: "layers", diff_ids: decoded.map(digest) },
-    config: { User: "10000:10000", WorkingDir: "/workspace", Entrypoint: ["/bin/false"], Cmd: null,
+    os: "linux",
+    architecture: "amd64",
+    rootfs: { type: "layers", diff_ids: decoded.map(digest) },
+    config: {
+      User: "10000:10000",
+      WorkingDir: "/workspace",
+      Entrypoint: ["/bin/false"],
+      Cmd: null,
       Labels: { "org.adui.scada.scope": "gateway-trust-native-tool" },
-      Env: ["PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin", "NODE_VERSION=24.18.0", "HOME=/tmp"] },
+      Env: [
+        "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+        "NODE_VERSION=24.18.0",
+        "HOME=/tmp",
+      ],
+    },
   };
   if (damage === "order") config.rootfs.diff_ids.reverse();
   const configDescriptor = add(configType, encode(config));
-  const manifest = add(manifestType, encode({ schemaVersion: 2, mediaType: manifestType, config: configDescriptor, layers }));
-  const proofConfig = mode === "index" ? add(configType, encode({ architecture: "unknown", os: "unknown" })) : null;
-  const proofLayer = mode === "index" ? add("application/vnd.in-toto+json", encode({ predicateType: "合成证明" })) : null;
-  const proof = mode === "index" ? add(manifestType, encode({ schemaVersion: 2, mediaType: manifestType, config: proofConfig, layers: [proofLayer] })) : null;
-  const target = mode === "index" ? add(indexType, encode({ schemaVersion: 2, mediaType: indexType, manifests: [
-    { ...manifest, platform: { os: "linux", architecture: "amd64" } },
-    { ...proof, platform: { os: "unknown", architecture: "unknown" }, annotations: { "vnd.docker.reference.type": "attestation-manifest", "vnd.docker.reference.digest": manifest.digest } },
-  ] })) : manifest;
+  const manifest = add(
+    manifestType,
+    encode({ schemaVersion: 2, mediaType: manifestType, config: configDescriptor, layers }),
+  );
+  const proofConfig =
+    mode === "index" ? add(configType, encode({ architecture: "unknown", os: "unknown" })) : null;
+  const proofLayer =
+    mode === "index"
+      ? add("application/vnd.in-toto+json", encode({ predicateType: "合成证明" }))
+      : null;
+  const proof =
+    mode === "index"
+      ? add(
+          manifestType,
+          encode({
+            schemaVersion: 2,
+            mediaType: manifestType,
+            config: proofConfig,
+            layers: [proofLayer],
+          }),
+        )
+      : null;
+  const target =
+    mode === "index"
+      ? add(
+          indexType,
+          encode({
+            schemaVersion: 2,
+            mediaType: indexType,
+            manifests: [
+              { ...manifest, platform: { os: "linux", architecture: "amd64" } },
+              {
+                ...proof,
+                platform: { os: "unknown", architecture: "unknown" },
+                annotations: {
+                  "vnd.docker.reference.type": "attestation-manifest",
+                  "vnd.docker.reference.digest": manifest.digest,
+                },
+              },
+            ],
+          }),
+        )
+      : manifest;
   files.set("oci-layout", encode({ imageLayoutVersion: "1.0.0" }));
   files.set("index.json", encode({ schemaVersion: 2, manifests: [target] }));
-  const inspect = { Id: mode === "legacy" ? configDescriptor.digest : target.digest, Descriptor: mode === "legacy" ? null : target,
-    Os: config.os, Architecture: config.architecture, RootFS: { Type: "layers", Layers: config.rootfs.diff_ids }, Config: config.config };
-  const metadata = { "containerimage.digest": target.digest, "containerimage.descriptor": target, ...(mode === "legacy" ? { "containerimage.config.digest": configDescriptor.digest } : {}) };
-  const review = (archive = tar(files)) => reviewGatewayTrustNativeToolArchive(archive, encode(metadata), encode(inspect));
+  const inspect = {
+    Id: mode === "legacy" ? configDescriptor.digest : target.digest,
+    Descriptor: mode === "legacy" ? null : target,
+    Os: config.os,
+    Architecture: config.architecture,
+    RootFS: { Type: "layers", Layers: config.rootfs.diff_ids },
+    Config: config.config,
+  };
+  const metadata = {
+    "containerimage.digest": target.digest,
+    "containerimage.descriptor": target,
+    ...(mode === "legacy" ? { "containerimage.config.digest": configDescriptor.digest } : {}),
+  };
+  const review = (archive = tar(files)) =>
+    reviewGatewayTrustNativeToolArchive(archive, encode(metadata), encode(inspect));
   return { files, target, layers, proof, proofLayer, metadata, inspect, review, decoded };
 }
 
@@ -79,20 +160,53 @@ void test("完整外层归档绑定两种存储身份及三种层编码，不签
     assert.equal(report.archiveDigest, digest(archive));
     assert.equal(report.targetDigest, f.target.digest);
     assert.equal(report.layerDigestsVerified, true);
-    assert.deepEqual(report.layers.map((item) => item.diffId), f.decoded.map(digest));
-    assert.deepEqual(report.layers.map((item) => item.digest), f.layers.map((item) => item.digest));
-    assert.equal(report.expandedBytes, f.decoded.reduce((sum, bytes) => sum + bytes.length, 0));
+    assert.deepEqual(
+      report.layers.map((item) => item.diffId),
+      f.decoded.map(digest),
+    );
+    assert.deepEqual(
+      report.layers.map((item) => item.digest),
+      f.layers.map((item) => item.digest),
+    );
+    assert.equal(
+      report.expandedBytes,
+      f.decoded.reduce((sum, bytes) => sum + bytes.length, 0),
+    );
     assert.equal(report.attestationCount, mode === "index" ? 1 : 0);
     assert.equal(report.attestationBlobDigestsVerified, mode === "index");
-    for (const key of ["attestationTrustVerified", "baseImageVerified", "filesystemSemanticsVerified", "dependencyClosureVerified", "imageContentVerified", "imageSecurityVerified", "toolImageApproved", "startupAdmitted", "baselineCatalogVerified", "baselineAclVerified", "databaseAdmissionPassed", "planAdmitted", "databaseWriteAdmitted", "productionAdmitted"]) {
+    for (const key of [
+      "attestationTrustVerified",
+      "baseImageVerified",
+      "filesystemSemanticsVerified",
+      "dependencyClosureVerified",
+      "imageContentVerified",
+      "imageSecurityVerified",
+      "toolImageApproved",
+      "startupAdmitted",
+      "baselineCatalogVerified",
+      "baselineAclVerified",
+      "databaseAdmissionPassed",
+      "planAdmitted",
+      "databaseWriteAdmitted",
+      "productionAdmitted",
+    ]) {
       assert.equal(report[key], false);
     }
-    assert.ok(Object.isFrozen(report) && Object.isFrozen(report.layers) && report.layers.every(Object.isFrozen));
+    assert.ok(
+      Object.isFrozen(report) &&
+        Object.isFrozen(report.layers) &&
+        report.layers.every(Object.isFrozen),
+    );
   }
 });
 
 void test("拒绝外层索引替换、附加目标或外部描述符", () => {
-  for (const manifests of [[], [fixture().target, fixture().target], [{ ...fixture().target, urls: ["https://invalid.example/"] }], [{ ...fixture().target, digest: "sha256:" + "0".repeat(64) }]]) {
+  for (const manifests of [
+    [],
+    [fixture().target, fixture().target],
+    [{ ...fixture().target, urls: ["https://invalid.example/"] }],
+    [{ ...fixture().target, digest: "sha256:" + "0".repeat(64) }],
+  ]) {
     const f = fixture();
     f.files.set("index.json", encode({ schemaVersion: 2, manifests }));
     deny(f.review, "外层 OCI 目标绑定");
@@ -135,9 +249,17 @@ void test("索引证明必须有实际完整 Blob，但不宣称证明可信", (
 
 void test("拒绝外层重复、非法路径、链接及未引用 Blob", () => {
   const f = fixture();
-  for (const entry of [tarEntry("./oci-layout", encode({})), tarEntry("../逃逸", Buffer.from("字节")), tarEntry("index.json", Buffer.alloc(0), "2"), tarEntry("blobs/sha256/" + "0".repeat(64), Buffer.from("额外"))]) {
+  for (const entry of [
+    tarEntry("./oci-layout", encode({})),
+    tarEntry("../逃逸", Buffer.from("字节")),
+    tarEntry("index.json", Buffer.alloc(0), "2"),
+    tarEntry("blobs/sha256/" + "0".repeat(64), Buffer.from("额外")),
+  ]) {
     const raw = Buffer.concat([entry, tar(f.files)]);
-    assert.throws(() => f.review(raw), /可信采集原生工具归档审核失败：(?:外层 TAR 条目或重复路径|归档存在额外 Blob)/u);
+    assert.throws(
+      () => f.review(raw),
+      /可信采集原生工具归档审核失败：(?:外层 TAR 条目或重复路径|归档存在额外 Blob)/u,
+    );
   }
 });
 
@@ -159,7 +281,10 @@ void test("外层校验和、填充与结束标记异常均拒绝", () => {
 void test("实际构建回执与检查快照漂移仍由既有身份门禁拒绝", () => {
   const f = fixture();
   f.metadata["containerimage.digest"] = "sha256:" + "0".repeat(64);
-  assert.throws(f.review, { name: "Error", message: "可信采集原生工具审核失败：构建目标描述符绑定" });
+  assert.throws(f.review, {
+    name: "Error",
+    message: "可信采集原生工具审核失败：构建目标描述符绑定",
+  });
   const g = fixture();
   g.inspect.Config.User = "0:0";
   assert.throws(g.review, { name: "Error", message: "可信采集原生工具审核失败：非执行镜像配置" });
@@ -167,8 +292,13 @@ void test("实际构建回执与检查快照漂移仍由既有身份门禁拒绝
 
 void test("允许固定普通目录和 Docker 辅助清单但不将辅助清单作为身份依据", () => {
   const f = fixture("index");
-  const raw = Buffer.concat([tarEntry("./", Buffer.alloc(0), "5"), tarEntry("blobs/", Buffer.alloc(0), "5"),
-    tarEntry("blobs/sha256/", Buffer.alloc(0), "5"), tarEntry("manifest.json", encode([{ Config: "合成辅助信息" }])), tar(f.files)]);
+  const raw = Buffer.concat([
+    tarEntry("./", Buffer.alloc(0), "5"),
+    tarEntry("blobs/", Buffer.alloc(0), "5"),
+    tarEntry("blobs/sha256/", Buffer.alloc(0), "5"),
+    tarEntry("manifest.json", encode([{ Config: "合成辅助信息" }])),
+    tar(f.files),
+  ]);
   assert.equal(f.review(raw).targetDigest, f.target.digest);
   assert.equal(f.review(raw).imageContentVerified, false);
 });

@@ -131,7 +131,10 @@ function createWindowsLabNtfsGuard(
     "v1.0",
     "powershell.exe",
   );
-  const encoded = Buffer.from(aclScript(directoryPattern, files, verifyCurrent), "utf16le").toString("base64");
+  const encoded = Buffer.from(
+    aclScript(directoryPattern, files, verifyCurrent),
+    "utf16le",
+  ).toString("base64");
   let directory;
   let stage = "directory";
   const verified = new Set();
@@ -215,7 +218,10 @@ function createWindowsLabNtfsGuard(
   }
 
   return Object.freeze({
-    protectDirectory, verifyFile, assertComplete, getStage: () => stage,
+    protectDirectory,
+    verifyFile,
+    assertComplete,
+    getStage: () => stage,
     ...(verifyCurrent ? { assertCurrent } : {}),
   });
 }

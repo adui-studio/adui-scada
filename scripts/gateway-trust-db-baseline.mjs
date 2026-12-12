@@ -29,7 +29,10 @@ function parseContract(source) {
     }
     models.set(model, { table, fields, body });
   }
-  requireBaseline(models.size === 12 && [...models.values()].reduce((sum, model) => sum + model.fields.size, 0) === 85);
+  requireBaseline(
+    models.size === 12 &&
+      [...models.values()].reduce((sum, model) => sum + model.fields.size, 0) === 85,
+  );
   const constraints = [];
   const indexes = [];
   function columns(model, list) {
@@ -41,29 +44,74 @@ function parseContract(source) {
   }
   for (const model of models.values()) {
     const { table, body } = model;
-    const base = { table, columns: null, expression: null, targetSchema: null, targetTable: null, targetColumns: null, updateAction: null, deleteAction: null, matchType: null, valid: true };
+    const base = {
+      table,
+      columns: null,
+      expression: null,
+      targetSchema: null,
+      targetTable: null,
+      targetColumns: null,
+      updateAction: null,
+      deleteAction: null,
+      matchType: null,
+      valid: true,
+    };
     const id = /@@id\(\[([^\]]+)\], map: "([^"]+)"\)/u.exec(body);
     if (!id) throw new Error("可信采集固定基准主键定义缺失");
     const primary = columns(model, id[1]);
     constraints.push({ ...base, name: id[2], kind: "p", columns: primary });
-    indexes.push({ table, name: id[2], columns: primary, primary: true, unique: true, valid: true });
-    for (const [, list, unique, name] of body.matchAll(/@@index\(\[([^\]]+)\], (unique: true, )?map: "([^"]+)"\)/gu)) {
-      indexes.push({ table, name, columns: columns(model, list), primary: false, unique: Boolean(unique), valid: true });
+    indexes.push({
+      table,
+      name: id[2],
+      columns: primary,
+      primary: true,
+      unique: true,
+      valid: true,
+    });
+    for (const [, list, unique, name] of body.matchAll(
+      /@@index\(\[([^\]]+)\], (unique: true, )?map: "([^"]+)"\)/gu,
+    )) {
+      indexes.push({
+        table,
+        name,
+        columns: columns(model, list),
+        primary: false,
+        unique: Boolean(unique),
+        valid: true,
+      });
     }
-    for (const [, expression, name] of body.matchAll(/@@check\(expression: sql`([^`]+)`, map: "([^"]+)"\)/gu)) {
+    for (const [, expression, name] of body.matchAll(
+      /@@check\(expression: sql`([^`]+)`, map: "([^"]+)"\)/gu,
+    )) {
       constraints.push({ ...base, name, kind: "c", expression });
     }
-    for (const [, target, local, remote, name] of body.matchAll(/^  \w+ (\w+)\?? @relation\((?:"[^"]+", )?fields: \[([^\]]+)\], references: \[([^\]]+)\], onDelete: Restrict, onUpdate: Cascade, map: "([^"]+)", index: (?:false|"[^"]+")\)$/gmu)) {
+    for (const [, target, local, remote, name] of body.matchAll(
+      /^  \w+ (\w+)\?? @relation\((?:"[^"]+", )?fields: \[([^\]]+)\], references: \[([^\]]+)\], onDelete: Restrict, onUpdate: Cascade, map: "([^"]+)", index: (?:false|"[^"]+")\)$/gmu,
+    )) {
       const parent = models.get(target);
       if (!parent) throw new Error("可信采集固定基准外键目标缺失");
-      constraints.push({ ...base, name, kind: "f", columns: columns(model, local), targetSchema: "public", targetTable: parent.table, targetColumns: columns(parent, remote), updateAction: "c", deleteAction: "r", matchType: "s" });
+      constraints.push({
+        ...base,
+        name,
+        kind: "f",
+        columns: columns(model, local),
+        targetSchema: "public",
+        targetTable: parent.table,
+        targetColumns: columns(parent, remote),
+        updateAction: "c",
+        deleteAction: "r",
+        matchType: "s",
+      });
     }
   }
-  requireBaseline(constraints.filter((row) => row.kind === "p").length === 12 &&
-    constraints.filter((row) => row.kind === "c").length === 36 &&
-    constraints.filter((row) => row.kind === "f").length === 13 &&
-    indexes.length === 32 && new Set(indexes.map((row) => row.name)).size === 32 &&
-    new Set(constraints.map((row) => row.table + "." + row.name)).size === 61);
+  requireBaseline(
+    constraints.filter((row) => row.kind === "p").length === 12 &&
+      constraints.filter((row) => row.kind === "c").length === 36 &&
+      constraints.filter((row) => row.kind === "f").length === 13 &&
+      indexes.length === 32 &&
+      new Set(indexes.map((row) => row.name)).size === 32 &&
+      new Set(constraints.map((row) => row.table + "." + row.name)).size === 61,
+  );
   return { constraints, indexes };
 }
 
@@ -71,13 +119,26 @@ function parseContract(source) {
 function parseComments(source) {
   const comments = [];
   for (const line of source.trimEnd().split("\n")) {
-    const match = /^COMMENT ON (TABLE|COLUMN|INDEX) "public"\."([a-z_]+)"(?:\."([a-z_]+)")? IS '((?:[^']|'')+)';$/u.exec(line);
-    if (!match || (match[1] === "COLUMN") !== Boolean(match[3])) throw new Error("可信采集固定基准注释结构不一致");
-    comments.push({ kind: match[1], name: match[2], column: match[3] ?? null, description: match[4].replaceAll("''", "'") });
+    const match =
+      /^COMMENT ON (TABLE|COLUMN|INDEX) "public"\."([a-z_]+)"(?:\."([a-z_]+)")? IS '((?:[^']|'')+)';$/u.exec(
+        line,
+      );
+    if (!match || (match[1] === "COLUMN") !== Boolean(match[3]))
+      throw new Error("可信采集固定基准注释结构不一致");
+    comments.push({
+      kind: match[1],
+      name: match[2],
+      column: match[3] ?? null,
+      description: match[4].replaceAll("''", "'"),
+    });
   }
-  requireBaseline(comments.length === 119 && comments.filter((row) => row.kind === "TABLE").length === 12 &&
-    comments.filter((row) => row.kind === "COLUMN").length === 85 && comments.filter((row) => row.kind === "INDEX").length === 22 &&
-    new Set(comments.map((row) => [row.kind, row.name, row.column].join("."))).size === 119);
+  requireBaseline(
+    comments.length === 119 &&
+      comments.filter((row) => row.kind === "TABLE").length === 12 &&
+      comments.filter((row) => row.kind === "COLUMN").length === 85 &&
+      comments.filter((row) => row.kind === "INDEX").length === 22 &&
+      new Set(comments.map((row) => [row.kind, row.name, row.column].join("."))).size === 119,
+  );
   return comments;
 }
 
@@ -89,7 +150,10 @@ function parsePhysicalColumns(source) {
     const table = /^\s*@@map\("([a-z_]+)"\)$/mu.exec(body)?.[1];
     requireBaseline(typeof table === "string");
     for (const line of body.split("\n")) {
-      const match = /^  (\w+) (String(?:\(storage: varchar, length: \d+\))?|BigInt|Int|DateTime\(precision: 6\)|Json\(storage: jsonb\)|Uuid)(\?)?(?: |$)/u.exec(line);
+      const match =
+        /^  (\w+) (String(?:\(storage: varchar, length: \d+\))?|BigInt|Int|DateTime\(precision: 6\)|Json\(storage: jsonb\)|Uuid)(\?)?(?: |$)/u.exec(
+          line,
+        );
       if (!match) continue;
       const [, field, type, nullable] = match;
       const name = /@map\("([a-z_]+)"\)/u.exec(line)?.[1] ?? field;
@@ -103,20 +167,38 @@ function parsePhysicalColumns(source) {
         physicalType = "timestamptz";
         typeModifier = 6;
       } else {
-        physicalType = { String: "text", BigInt: "int8", Int: "int4", Uuid: "uuid", "Json(storage: jsonb)": "jsonb" }[type];
+        physicalType = {
+          String: "text",
+          BigInt: "int8",
+          Int: "int4",
+          Uuid: "uuid",
+          "Json(storage: jsonb)": "jsonb",
+        }[type];
       }
       requireBaseline(typeof physicalType === "string");
       let defaultKind = "none";
       if (line.includes("@default(")) {
         if (line.includes("@default(0)") && type === "BigInt") defaultKind = "bigint-zero";
-        else if (line.includes("@default(now())") && physicalType === "timestamptz") defaultKind = "now";
-        else if (line.includes('@default("active")') && physicalType === "varchar") defaultKind = "active";
+        else if (line.includes("@default(now())") && physicalType === "timestamptz")
+          defaultKind = "now";
+        else if (line.includes('@default("active")') && physicalType === "varchar")
+          defaultKind = "active";
         else throw new Error("可信采集固定基准列默认值不受支持");
       }
-      columns.push({ table, name, physicalType, typeModifier, notNull: nullable === undefined, defaultKind, valid: true });
+      columns.push({
+        table,
+        name,
+        physicalType,
+        typeModifier,
+        notNull: nullable === undefined,
+        defaultKind,
+        valid: true,
+      });
     }
   }
-  requireBaseline(columns.length === 85 && new Set(columns.map((row) => row.table + "." + row.name)).size === 85);
+  requireBaseline(
+    columns.length === 85 && new Set(columns.map((row) => row.table + "." + row.name)).size === 85,
+  );
   return columns;
 }
 
@@ -236,25 +318,61 @@ export const gatewayTrustMarkerColumnNames = Object.freeze(markerDefinitions.map
 
 function markerQueries() {
   const markerConstraint = {
-    table: "marker", name: "marker_pkey", kind: "p", columns: ["space"],
-    expression: null, targetSchema: null, targetTable: null, targetColumns: null,
-    updateAction: null, deleteAction: null, matchType: null, valid: true,
+    table: "marker",
+    name: "marker_pkey",
+    kind: "p",
+    columns: ["space"],
+    expression: null,
+    targetSchema: null,
+    targetTable: null,
+    targetColumns: null,
+    updateAction: null,
+    deleteAction: null,
+    matchType: null,
+    valid: true,
   };
-  const markerIndex = { table: "marker", name: "marker_pkey", columns: ["space"], primary: true, unique: true, valid: true };
+  const markerIndex = {
+    table: "marker",
+    name: "marker_pkey",
+    columns: ["space"],
+    primary: true,
+    unique: true,
+    valid: true,
+  };
   const markerColumns = markerDefinitions.map(([name, physicalType, notNull, defaultKind]) => ({
-    table: "marker", name, physicalType, typeModifier: physicalType === "timestamptz" ? 6 : -1,
-    notNull, defaultKind, valid: true,
+    table: "marker",
+    name,
+    physicalType,
+    typeModifier: physicalType === "timestamptz" ? 6 : -1,
+    notNull,
+    defaultKind,
+    valid: true,
   }));
   return [
-    { stage: "基准标记约束", sql: constraintSql.replace("n.nspname = 'public'", "n.nspname = 'prisma_contract'"), expected: [markerConstraint] },
-    { stage: "基准标记索引", sql: indexSql.replace("n.nspname = 'public'", "n.nspname = 'prisma_contract'"), expected: [markerIndex] },
-    { stage: "基准标记列定义", sql: columnSql
-      .replace("n.nspname = 'public'", "n.nspname = 'prisma_contract'")
-      .replace("a.attndims = 0", "a.attndims = CASE WHEN t.typname = '_text' THEN 1 ELSE 0 END")
-      .replace("    ELSE 'unexpected'", `    WHEN a.atthasdef AND t.typname = 'text' AND pg_catalog.pg_get_expr(d.adbin, d.adrelid, false) = '''app''::text' THEN 'app'
+    {
+      stage: "基准标记约束",
+      sql: constraintSql.replace("n.nspname = 'public'", "n.nspname = 'prisma_contract'"),
+      expected: [markerConstraint],
+    },
+    {
+      stage: "基准标记索引",
+      sql: indexSql.replace("n.nspname = 'public'", "n.nspname = 'prisma_contract'"),
+      expected: [markerIndex],
+    },
+    {
+      stage: "基准标记列定义",
+      sql: columnSql
+        .replace("n.nspname = 'public'", "n.nspname = 'prisma_contract'")
+        .replace("a.attndims = 0", "a.attndims = CASE WHEN t.typname = '_text' THEN 1 ELSE 0 END")
+        .replace(
+          "    ELSE 'unexpected'",
+          `    WHEN a.atthasdef AND t.typname = 'text' AND pg_catalog.pg_get_expr(d.adbin, d.adrelid, false) = '''app''::text' THEN 'app'
     WHEN a.atthasdef AND t.typname = 'jsonb' AND pg_catalog.pg_get_expr(d.adbin, d.adrelid, false) = '''{}''::jsonb' THEN 'empty-jsonb'
     WHEN a.atthasdef AND t.typname = '_text' AND pg_catalog.pg_get_expr(d.adbin, d.adrelid, false) = '''{}''::text[]' THEN 'empty-text-array'
-    ELSE 'unexpected'`), expected: markerColumns },
+    ELSE 'unexpected'`,
+        ),
+      expected: markerColumns,
+    },
   ];
 }
 
@@ -279,8 +397,10 @@ export function loadGatewayTrustBaselineOperationIds() {
   const ids = [
     ...constraints.filter((row) => row.kind === "p").map((row) => "table." + row.table),
     ...indexes.filter((row) => !row.primary).map((row) => "index." + row.table + "." + row.name),
-    ...constraints.filter((row) => row.kind === "f").map((row) => "foreignKey." + row.table + "." + row.name),
+    ...constraints
+      .filter((row) => row.kind === "f")
+      .map((row) => "foreignKey." + row.table + "." + row.name),
   ];
   requireBaseline(ids.length === 45 && new Set(ids).size === 45);
-  return Object.freeze(ids.sort((left, right) => left < right ? -1 : left > right ? 1 : 0));
+  return Object.freeze(ids.sort((left, right) => (left < right ? -1 : left > right ? 1 : 0)));
 }

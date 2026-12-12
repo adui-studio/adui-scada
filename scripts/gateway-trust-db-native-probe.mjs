@@ -19,11 +19,21 @@ function failure(stage) {
  * @param {() => void} verifyExited 远端工具退出后宿主复验。
  * @param {{runMs: number, closeMs: number}} limits 内部测试仅允许收紧预算。
  */
-export async function executeGatewayTrustNativeProbe(start, observe, verifyExited, limits = defaults) {
+export async function executeGatewayTrustNativeProbe(
+  start,
+  observe,
+  verifyExited,
+  limits = defaults,
+) {
   if (
-    !Number.isSafeInteger(limits.runMs) || limits.runMs < 1 || limits.runMs > defaults.runMs ||
-    !Number.isSafeInteger(limits.closeMs) || limits.closeMs < 1 || limits.closeMs > defaults.closeMs
-  ) throw failure("预算无效");
+    !Number.isSafeInteger(limits.runMs) ||
+    limits.runMs < 1 ||
+    limits.runMs > defaults.runMs ||
+    !Number.isSafeInteger(limits.closeMs) ||
+    limits.closeMs < 1 ||
+    limits.closeMs > defaults.closeMs
+  )
+    throw failure("预算无效");
 
   const started = performance.now();
   /** @type {ReturnType<typeof start>} 本次唯一附着进程。 */
@@ -42,12 +52,22 @@ export async function executeGatewayTrustNativeProbe(start, observe, verifyExite
   let signalReady = () => {};
   /** @type {() => void} 异常信号。 */
   let signalFailure = () => {};
-  const ready = new Promise((resolve) => { signalReady = () => resolve(undefined); });
-  const failed = new Promise((resolve) => { signalFailure = () => resolve(undefined); });
+  const ready = new Promise((resolve) => {
+    signalReady = () => resolve(undefined);
+  });
+  const failed = new Promise((resolve) => {
+    signalFailure = () => resolve(undefined);
+  });
   const completed = new Promise((resolve) => {
     child.once("close", (code, signal) => {
       closed = true;
-      if (!finishing || !flushed || received !== doneFrame.length || code !== 0 || signal !== null) {
+      if (
+        !finishing ||
+        !flushed ||
+        received !== doneFrame.length ||
+        code !== 0 ||
+        signal !== null
+      ) {
         fail("附着退出或完成帧不一致");
       }
       resolve(undefined);
@@ -66,8 +86,14 @@ export async function executeGatewayTrustNativeProbe(start, observe, verifyExite
   }
 
   function assertActive() {
-    if (rejected || closed || child.exitCode !== null || child.signalCode !== null ||
-      received !== readyFrame.length || !withinBudget()) {
+    if (
+      rejected ||
+      closed ||
+      child.exitCode !== null ||
+      child.signalCode !== null ||
+      received !== readyFrame.length ||
+      !withinBudget()
+    ) {
       throw failure(rejected || "观察窗口已失效");
     }
   }
@@ -80,15 +106,21 @@ export async function executeGatewayTrustNativeProbe(start, observe, verifyExite
   child.stdout.on("data", (chunk) => {
     if (rejected) return;
     const expected = finishing ? doneFrame : readyFrame;
-    if (!Buffer.isBuffer(chunk) || received + chunk.length > expected.length ||
-      !chunk.equals(expected.subarray(received, received + chunk.length))) {
+    if (
+      !Buffer.isBuffer(chunk) ||
+      received + chunk.length > expected.length ||
+      !chunk.equals(expected.subarray(received, received + chunk.length))
+    ) {
       fail("固定输出帧不一致");
       return;
     }
     received += chunk.length;
     if (!finishing && received === readyFrame.length) signalReady();
   });
-  const timer = setTimeout(() => fail("固定观察预算耗尽"), Math.max(0, limits.runMs - (performance.now() - started)));
+  const timer = setTimeout(
+    () => fail("固定观察预算耗尽"),
+    Math.max(0, limits.runMs - (performance.now() - started)),
+  );
 
   let stage = "就绪帧未确认";
   try {
@@ -128,13 +160,19 @@ export async function executeGatewayTrustNativeProbe(start, observe, verifyExite
     // 回收导致的预期终止不能覆盖首个失败阶段。
     const failedStage = rejected || stage;
     if (!closed) {
-      try { child.kill("SIGKILL"); } catch { /* 仍须独立等待本地 close。 */ }
+      try {
+        child.kill("SIGKILL");
+      } catch {
+        /* 仍须独立等待本地 close。 */
+      }
       /** @type {ReturnType<typeof setTimeout> | undefined} 本地回收期限。 */
       let deadline;
       try {
         const reclaimed = await Promise.race([
           completed.then(() => true),
-          new Promise((resolve) => { deadline = setTimeout(() => resolve(false), limits.closeMs); }),
+          new Promise((resolve) => {
+            deadline = setTimeout(() => resolve(false), limits.closeMs);
+          }),
         ]);
         if (!reclaimed) throw failure("本地附着回收未确认");
       } finally {
