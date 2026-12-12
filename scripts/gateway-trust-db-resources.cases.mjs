@@ -2389,10 +2389,7 @@ function retirementFingerprint(f) {
 }
 
 /** @param {string} fingerprint 本次实际计划摘要。 */
-const retirementArgs = (fingerprint) => [
-  "--confirm-delete-disposable-retained-lab",
-  fingerprint,
-];
+const retirementArgs = (fingerprint) => ["--confirm-delete-disposable-retained-lab", fingerprint];
 
 void test("保留现场退役计划只读取零退出代次，绑定独立用途摘要且不准入删除", () => {
   for (const indexBacked of [false, true]) {
@@ -2558,7 +2555,9 @@ void test("已退出容器删除后拒绝外部卷引用、卷身份或同名工
           args[0] === "container" &&
           args[1] === "ls" &&
           args.at(-1) ===
-            (mode === "tool" ? "name=adui-scada-gateway-trust-native-tool" : "volume=" + target.volume)
+            (mode === "tool"
+              ? "name=adui-scada-gateway-trust-native-tool"
+              : "volume=" + target.volume)
             ? { status: 0, stdout: "f".repeat(64) }
             : result;
       }
