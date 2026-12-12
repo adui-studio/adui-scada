@@ -1160,7 +1160,7 @@ assert.ok(
 
 assert.equal(
   scripts["test:gateway:trust:host"],
-  "node --test scripts/gateway-trust-db-host.cases.mjs scripts/gateway-trust-db-resources.cases.mjs scripts/gateway-trust-db-secrets.cases.mjs scripts/gateway-trust-db-ntfs.cases.mjs scripts/gateway-trust-db-bootstrap.cases.mjs scripts/gateway-trust-db-start.cases.mjs scripts/gateway-trust-db-native-create.cases.mjs scripts/gateway-trust-db-dual-runtime.cases.mjs scripts/gateway-trust-db-native-entry.cases.mjs scripts/gateway-trust-db-native-probe.cases.mjs scripts/gateway-trust-db-native-lifecycle.cases.mjs",
+  "node --test scripts/gateway-trust-db-host.cases.mjs scripts/gateway-trust-db-resources.cases.mjs scripts/gateway-trust-db-secrets.cases.mjs scripts/gateway-trust-db-ntfs.cases.mjs scripts/gateway-trust-db-bootstrap.cases.mjs scripts/gateway-trust-db-start.cases.mjs scripts/gateway-trust-db-native-create.cases.mjs scripts/gateway-trust-db-dual-runtime.cases.mjs scripts/gateway-trust-db-native-entry.cases.mjs scripts/gateway-trust-db-native-probe.cases.mjs scripts/gateway-trust-db-native-lifecycle.cases.mjs scripts/gateway-trust-db-lab.cases.mjs",
 );
 assert.equal(
   scripts["db:prisma8:gateway:host:preflight"],
@@ -1173,6 +1173,14 @@ assert.ok(
 assert.ok(
   !scripts.ready?.includes("db:prisma8:gateway:host:preflight"),
   "实际 Docker 宿主核验必须独立显式执行",
+);
+assert.equal(
+  scripts["db:prisma8:gateway:lab:empty"],
+  "node scripts/gateway-trust-db-lab-run.mjs",
+);
+assert.ok(
+  !scripts.ready?.includes("db:prisma8:gateway:lab:empty"),
+  "可信采集真实空库实验必须独立显式执行",
 );
 
 assert.equal(
