@@ -967,3 +967,15 @@ ADui-PR308-Node-v24.18.0-linux-x64-material.zip（SHA-256 71fe06b6919206da56a47e
 独立回环专项实际复用 pg@8.23.1、pg-protocol@1.16.1 及十四份固定包展开树的既有 SHA-256 清单校验；使用固定签名已核验的 Linux Node v24.18.0，隔离环境中真实 TCP 合成对端独立检查客户端证明和三个精确 Query 字节，同一 Client 只连接一次。新增正常批次、确定性逐字节分片、错误签名零查询、错误行值不交付 SDK 且不擅自回滚四项。既有回环关闭、双方 Socket/监听回收及端口重新绑定断言全部保留。Node 24 测试运行器自动注入 NODE_TEST_WORKER_ID，旧精确白名单首次拒绝；仅添加这一内部变量，PGHOST 等数据库环境仍拒绝，见 E-277。
 
 原传输专项 15 项增加 9 项为 24/24；独立真实 pg 专项 16 项增加 4 项为 20/20；最终同命令实际复跑 44/44、零失败/取消/跳过/todo，退出 0。固定 TypeScript 6.0.3 strict checkJs 与 node --check 对四份变更 MJS 和未变的 SCRAM 门禁实际通过。编码前已逐段阅读本轮 AI_MISTAKES 全文（基线 Blob eb38b673d7c7f7ce61fc1f5f0444fb539c757aab）。保持原 package.json/锁、ready/boundary 入口不变；boundary 预计 383 项，独立 pg 20 项不计入其中。正式全仓 Vite+、文档检查、Windows、Docker、实际 PostgreSQL/SQL、同一真实后端身份及原生规划未验收。合成成功不等于真实只读事务、PG19 回滚或后端回收；下一步仍需固定 RC25 descriptor 与同一受控 Client 的一次性绑定、精确 DateStyle/GUC 及事务内原生规划与严格验证，保持实际操作授权和全部真实拒绝状态。不合并 PR #308。
+
+### 11.8.63 固定 RC25 公开驱动在同一已认证合成连接上的一次性读取接线
+
+延续 §11.8.62 固定三步合成事务门禁，仅把 read 步骤接入实际 RC25 公开 family、target、adapter、driver 与 Toolchain createControlClient。新增 gateway-trust-db-native-control-handoff.mjs，以唯一固定合成 token 及精确 {sessionSettings:{DateStyle:"ISO"}} 接收 descriptor.create，一次性消费同一外部 pg Client（WeakSet），保留取消信号与外部截止，不允许默认 Driver 自行建立连接。公开 PostgresControlDriver 使用独立逻辑端口，只允许一次精确 SELECT 1 AS probe 查询对象（text/types），保留上游类型解析器绑定；底层真实 pg 返回 command 与 rows 时独立核对 SELECT 和 [{probe:1}]，再核对上游仅返回的 rows。无任意 SQL、参数、数据库目标、连接工厂或活连接输出，不改变原协议门禁，不能用端口自报证明真实身份。
+
+逻辑 end 只收回本次驱动，不调用底层 Client.end；控制器 close 返回不被当作实际连接关闭，独立核对逻辑收回次数并由原外部传输门禁继续固定 ROLLBACK、失效及物理回收。重复创建/读取/关闭、未知会话设置、SQL/参数或结果漂移、取消及关闭失败拒绝成功。该模块只用于受信合成回归的固定 read 步骤，尚未接入生产入口，也未执行任意原生规划、introspect 或实际 PostgreSQL GUC 检查。DateStyle 的固定创建选项被核对，不证明真实会话已设置。
+
+新增独立材料审查与真实 SDK 回归脚本。沿 §11.8.61 已核对 SRI 的材料树验证固定 graph.json 实际字节 SHA-256 c90b3bb79a1884fdf70c30f6cfc1e13c92e11cd1ad87306c9c7b62c53733aaa5（区别于前批紧凑投影摘要）、133 槽位、205 依赖链接目标、5690 普通文件、150830573 字节、完整文件名册 SHA-256 b16df91c5d06f86ea00ca545990f66aae6693b67bbdcd1ea5e503be3b2d277a9；核对固定根导入链接、真实 Node 二进制及隔离环境，使用 registerHooks 审核实际公开模块解析槽位与依赖边。通过固定公开入口动态加载并检查实际导出形状，只有被审核 descriptor 的 create 替换为受控回调；不执行安装脚本、不改上游包、不增加项目依赖。材料测试在独立副本中实际拒绝锁图单字节变化、错误链接目标和等长文件篡改，再恢复复验。此为受信私有材料目录的内容及解析证据，不宣称对抗并发文件篡改或操作系统级网络隔离。独立 pg 专项的十四包与 Provider 槽位中同版本 pg 可分别加载，不将两份 SDK 模块视为同一实例；实际每个正向场景的 Client、回环连接和三条 Query 帧为同一条。
+
+实际基线复跑 44/44；最终固定 Node v24.18.0、Linux x64、非 root、env -i PATH=/usr/bin:/bin 联合 61/61，新增逻辑端口 12、真实 RC25/pg 合成接线 4、完整材料反例 1。真实正常/逐字节分片场景一次 connect、客户端证明匹配、固定 BEGIN/read/ROLLBACK 三帧、底层 SELECT 结果与上游 rows 相等、逻辑关闭不结束物理连接、原外部一次结束及双方 Socket/监听回收和端口重绑均通过。错误签名无原生读取、零 Query；错误行值在两条 Query 后拒绝且不交付 DataRow 或追加回滚。仅合成 PostgreSQL 协议对端，不执行 SQL。四份修改源码与测试局部固定 TS6.0.3 strict checkJs、node --check 及原中文扫描器局部通过，详见 VALIDATION。E-278/E-279 记录两项实际错误和最小修复。本轮已逐段读取基线错误复盘全文，未改变原认证与 SCRAM 门禁、依赖、锁或实际入口。
+
+独立专项不接入 ready/boundary，原 boundary 预计 383 项、独立 pg 20 项不变（联合 61 项已含该 20 项及 24 项传输，不重复累计）。仍需在同一受控事务下设计固定原生规划/严格验证的精确读语句、会话设置、身份与回收约束；所有实际数据库、权限、SQL 写入、工业/生产准入均拒绝，正式全仓 Vite+、文档、Windows、Docker、PG19 尚未验收。不合并原 Draft PR #308。

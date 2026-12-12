@@ -5186,3 +5186,7 @@ clientScramRequired、nativeConnectionVerified、planningConnectionVerified、da
 ## 2026-12-12 · A9-07c3b2 原生认证至同连接只读事务交接
 
 在原 Draft PR #308 基线 f2249e2c 上新增 runGatewayTrustNativeAuthHandoff，仅受信合成端口可执行固定 BEGIN/SELECT 1/ROLLBACK 探针；共享原端口、连接 Promise、取消与截止，精确检查 Query、RowDescription、DataRow、CommandComplete、ReadyForQuery 和回调结果，失败先失效再独立关闭，不返回活 Client 或自动重连。旧认证入口保持原行为。真实 pg 8.23.1 独立回环同一个 Client、一次连接、独立密码学证明、精确三条查询和双方回收重绑成立；错误签名零查询，错误行值拒绝且不擅自回滚。固定 Node 24.18.0 实际 24/24 + 20/20，联合 44/44；TS6.0.3 局部 strict checkJs 与语法通过。新增 E-277（Node 测试内部变量）。本轮已完整重读 AI_MISTAKES 后修改正式候选代码，boundary 预计 383 项、独立 pg 20 项，原入口与依赖锁不变；全仓质量链、正式原生规划、真实数据库/回收及 Windows 未验收，所有真实准入保持 false。继续固定 RC25 公开 descriptor 一次性绑定及同事务规划，见 ADR-0080 第 11.8.62 节。
+
+## 2026-12-12 · A9-07c3b2 RC25 公开驱动同一认证连接固定读接线
+
+原 Draft PR #308 在 d10b2646 基线增加三个独立原生控制接线/材料/回归模块，并仅扩展原 SDK 回环的 read 步骤受控回调与临时副本权限。固定合成 token、DateStyle ISO 创建选项、单次消费、固定查询对象及底层 command/rows、逻辑关闭独立计数；外部旧认证传输负责三步协议、截止及实际连接结束。真实 RC25/pg 合成完整批次、逐字节分片及错误签名/行值四项通过，材料锁图/错误链接/等长文件漂移拒绝，固定原件与真实公开导出/解析槽位复核。联合非 root 实际 61/61（24 传输、20 原 SDK、17 新增），局部 TS6.0.3 strict、语法、原中文扫描器通过；E-278/E-279 记录实际错误。未接入默认入口，boundary 预计 383 项、独立 pg 20 项不变，不重复累计。无真实数据库、SQL、GUC、规划、权限、Docker 或 Windows 全质量链证据；继续固定原生规划与严格验证，所有实际准入及独立授权保持不变。见 ADR-0080 第 11.8.63 节。

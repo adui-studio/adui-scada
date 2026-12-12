@@ -2984,3 +2984,9 @@ Windows 增量验收：`pnpm run build:core && pnpm run test:gateway:fins && nod
 - [原生认证传输与交接](../scripts/gateway-trust-db-native-auth-transport.mjs)：新增 runGatewayTrustNativeAuthHandoff；原认证入口不变，共用端口与连接 Promise 独占、截止和独立清理；只接受固定三步合成事务、协议帧与返回形状，不暴露活连接、不提供任意 SQL 或真实数据库准入。
 - [认证与交接回归](../scripts/gateway-trust-db-native-auth-transport.cases.mjs)：实际 24/24，新增九项并由原 boundary 入口覆盖。
 - [固定材料审查](../scripts/gateway-trust-db-native-sdk-material.mjs) 与 [真实 SDK 独立回环](../scripts/gateway-trust-db-native-sdk.cases.mjs)：仅新增固定 Node 内部 worker 环境键，原完整名册与隔离保护不变；真实 pg 20/20，新增同 Client 三步、分片、签名及错误行拒绝四项；独立临时目录运行，不纳入默认 ready/boundary。原生 RC25 规划接线、实际事务和后端回收仍待验证。
+
+### 2026-12-12 · 原生控制公开驱动固定合成接线
+
+- [原生控制一次性交接](../scripts/gateway-trust-db-native-control-handoff.mjs)：受信合成 read 步骤的固定 descriptor/Driver、精确 SELECT 结果、单次消费及逻辑收回，不返回活连接，物理关闭由原认证传输负责。
+- [固定 RC25 材料审核](../scripts/gateway-trust-db-native-control-sdk-material.mjs)：独立 Linux 材料树、133 槽位与 205 链接、完整普通文件名册摘要及固定公开模块加载路径门禁；不安装项目依赖。
+- [真实 RC25 联合回归](../scripts/gateway-trust-db-native-control-sdk.cases.mjs)：复用原真实 pg SDK 回环 20 项，新增 17 项；与认证传输联合 61/61，独立于默认 ready/boundary，仍非实际数据库准入或原生规划。

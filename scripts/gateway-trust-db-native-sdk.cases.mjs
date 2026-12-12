@@ -2,7 +2,7 @@ import { strict as assert } from "node:assert";
 import { spawnSync } from "node:child_process";
 import { createHash, createHmac, pbkdf2Sync, timingSafeEqual } from "node:crypto";
 import { once } from "node:events";
-import { cpSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -12,10 +12,10 @@ import { runGatewayTrustNativeAuthHandoff, runGatewayTrustNativeAuthTransport } 
 import { loadFixedPgFixture, verifyFixedPgFixture } from "./gateway-trust-db-native-sdk-material.mjs";
 
 /** @typedef {{host: string, port: number, user: string, database: string, application_name: string, password: string | (() => Promise<string>), ssl: false, enableChannelBinding: false, keepAlive: false, connectionTimeoutMillis: number, scramMaxIterations: number, stream: Duplex}} ClientConfig 固定合成客户端配置 */
-/** @typedef {import("node:events").EventEmitter & {connect: () => Promise<unknown>, end: () => Promise<void>, query: (sql: string) => Promise<{command: string, rows: unknown[]}>}} ClientPort 本专项实际使用的公共客户端接口 */
+/** @typedef {import("node:events").EventEmitter & {connect: () => Promise<unknown>, end: () => Promise<void>, query: (sql: string | import("./gateway-trust-db-native-control-handoff.mjs").PgQuery) => Promise<{command: string, rows: unknown[]}>}} ClientPort 本专项实际使用的公共客户端接口 */
 /** @typedef {"client" | "server"} Direction 固定传输方向 */
 /** @typedef {{direction: Direction, bytes: Buffer}} Chunk 独立字节批次 */
-/** @typedef {{fragment?: boolean, runMs?: number, unguarded?: boolean, handoff?: boolean}} Options 合成场景参数 */
+/** @typedef {{fragment?: boolean, runMs?: number, unguarded?: boolean, handoff?: boolean, controlRead?: (client: ClientPort, signal: AbortSignal) => Promise<import("./gateway-trust-db-native-control-handoff.mjs").PgResult>}} Options 合成场景参数 */
 
 // 只有精确原件展开树通过审核后才加载实际固定 SDK；此处仅约束测试使用的接口。
 const Client = /** @type {new (config: ClientConfig) => ClientPort} */ (/** @type {unknown} */ (loadFixedPgFixture()));
@@ -183,7 +183,7 @@ function createPeer(mode, handoff) {
 }
 
 /** @param {import("node:test").TestContext} context 本次测试生命周期 @param {string} mode 固定场景 @param {Options} [options] 合成传输选项 */
-async function run(context, mode, { fragment = false, runMs = 1500, unguarded = false, handoff = false } = {}) {
+async function run(context, mode, { fragment = false, runMs = 1500, unguarded = false, handoff = false, controlRead } = {}) {
   const { server, state, peerClosed, sockets, forceClose } = createPeer(mode, handoff);
   const socket = new Socket();
   const socketClosed = deferred();
@@ -316,7 +316,7 @@ async function run(context, mode, { fragment = false, runMs = 1500, unguarded = 
       const current = probeVectors[probeCalls.length];
       assert.equal(step, current?.step);
       probeCalls.push(step);
-      const result = await client.query(current.sql);
+      const result = step === "read" && controlRead ? await controlRead(client, signal) : await client.query(current.sql);
       return { command: result.command, rows: result.rows };
     },
     close: async () => {
@@ -397,6 +397,7 @@ void test("固定真实 SDK 完整材料拒绝同长度文件篡改及额外文�
     verifyFixedPgFixture(root);
     const filename = join(root, "pg", "package.json");
     const original = readFileSync(filename);
+    chmodSync(filename, 0o600);
     const altered = Buffer.from(original);
     altered[0] ^= 1;
     writeFileSync(filename, altered);
@@ -540,3 +541,5 @@ void test("真实 SDK 合成事务错误行值拒绝且不发送回滚", { timeo
   assert.deepEqual(result.probeCalls, ["begin", "read"]);
   assert.ok(!result.delivered.includes("D"), "错误行值不得交付真实 SDK");
 });
+
+export { run as runFixedPgProbe };
