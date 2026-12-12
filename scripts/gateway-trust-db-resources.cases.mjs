@@ -6,7 +6,7 @@ import { listGatewayTrustInitialStatements } from "./gateway-trust-db-initial.mj
 import { registerGatewayTrustDbInitial, verifyRegisteredGatewayTrustDbInitial, refreshGatewayTrustDbInitial } from "./gateway-trust-db-initial-session.mjs";
 import { buildGatewayTrustPsqlArgs } from "./gateway-trust-db-psql.mjs";
 import { emptyKeys } from "./prisma8-fresh-empty-preflight.mjs";
-import { gatewayTrustDbTarget as target, reserveGatewayTrustDbResources, verifyGatewayTrustDbReservation, createStoppedGatewayTrustDbContainer, classifyGatewayTrustStoppedCreationFailure, diagnoseGatewayTrustDbStoppedLab, verifyStoppedGatewayTrustDbContainer, startGatewayTrustDbContainer, verifyRunningGatewayTrustDbContainer, prepareGatewayTrustDbDualStoppedPlan, verifyGatewayTrustDbDualStoppedPlan, registerGatewayTrustDbDualStopped, verifyGatewayTrustDbDualStopped, requestGatewayTrustDbDualStoppedCreation, discardGatewayTrustDbDualStoppedPlan, discardGatewayTrustDbDualStopped, startGatewayTrustDbDualDatabase, verifyGatewayTrustDbDualDatabaseRunning, startGatewayTrustDbDualNativeProbe } from "./gateway-trust-db-host.mjs";
+import { gatewayTrustDbTarget as target, reserveGatewayTrustDbResources, verifyGatewayTrustDbReservation, createStoppedGatewayTrustDbContainer, classifyGatewayTrustStoppedCreationFailure, diagnoseGatewayTrustDbStoppedLab, removeGatewayTrustDbStoppedLab, verifyStoppedGatewayTrustDbContainer, startGatewayTrustDbContainer, verifyRunningGatewayTrustDbContainer, prepareGatewayTrustDbDualStoppedPlan, verifyGatewayTrustDbDualStoppedPlan, registerGatewayTrustDbDualStopped, verifyGatewayTrustDbDualStopped, requestGatewayTrustDbDualStoppedCreation, discardGatewayTrustDbDualStoppedPlan, discardGatewayTrustDbDualStopped, startGatewayTrustDbDualDatabase, verifyGatewayTrustDbDualDatabaseRunning, startGatewayTrustDbDualNativeProbe } from "./gateway-trust-db-host.mjs";
 import { gatewayTrustBootstrap, gatewayTrustBootstrapCommand } from "./gateway-trust-db-bootstrap.mjs";
 import { reviewGatewayTrustNativeToolBuildOutput } from "./gateway-trust-db-native-tool.mjs";
 
@@ -1093,4 +1093,140 @@ void test("仅本模块实际签发的停止态失败对象可分类，外部伪
     assert.equal(classifyGatewayTrustStoppedCreationFailure(category), undefined);
     assert.throws(() => createStoppedGatewayTrustDbContainer(f.run, reserved), /缺少本次资源创建记录/u);
   }
+});
+
+const stoppedCleanupArgs = ["--confirm-delete-disposable-stopped-lab"];
+
+function cleanupFixture() {
+  const f = fixture(true);
+  createStoppedGatewayTrustDbContainer(f.run, reserveGatewayTrustDbResources(f.run));
+  /** @type {string[][]} 实际处置命令。 */
+  const removals = [];
+  const changes = {
+    fail: "",
+    /** @type {(kind: string) => void} 处置后的现场漂移探针。 */
+    afterRemove: () => {},
+  };
+  /** @param {string[]} args 固定命令参数。 @param {boolean} showOutput 是否展示外部输出。 @param {number} timeout 命令预算。 */
+  const run = (args, showOutput, timeout) => {
+    if (args[1] !== "rm") return f.run(args, showOutput, timeout);
+    assert.equal(showOutput, false);
+    assert.equal(timeout, 30000);
+    removals.push(args);
+    const kind = args[0];
+    if (kind === changes.fail) return { status: 1, stdout: "模拟秘密" };
+    if (kind === "container") {
+      assert.deepEqual(args, ["container", "rm", containerId]);
+      f.state.container = null;
+      f.state.network.members = {};
+    } else if (kind === "volume") {
+      assert.deepEqual(args, ["volume", "rm", target.volume]);
+      f.state.volume = null;
+    } else if (kind === "network") {
+      assert.deepEqual(args, ["network", "rm", networkId]);
+      f.state.network = null;
+    } else throw new Error("禁止处置非实验资源");
+    changes.afterRemove(kind);
+    return { status: 0, stdout: args[2] };
+  };
+  return { f, run, removals, changes };
+}
+
+void test("独立遗留处置必须明确确认可丢弃数据卷，错误参数不得访问 Docker", () => {
+  const f = cleanupFixture();
+  const before = f.f.calls.length;
+  for (const args of [[], ["--confirm"], [...stoppedCleanupArgs, "其他参数"]]) {
+    assert.throws(() => removeGatewayTrustDbStoppedLab(f.run, args), /必须明确确认删除/u);
+  }
+  assert.equal(f.f.calls.length, before);
+  assert.deepEqual(f.removals, []);
+});
+
+void test("只删除经重新核验的停止态容器、可丢弃专用卷及独占网络，禁止强制删除", () => {
+  const f = cleanupFixture();
+  const before = f.f.calls.length;
+  const result = removeGatewayTrustDbStoppedLab(f.run, stoppedCleanupArgs);
+  assert.equal(result.status, "GATEWAY_TRUST_STOPPED_LAB_REMOVED");
+  assert.equal(result.resourcesAbsent, true);
+  assert.equal(result.resourcesRemoved, true);
+  assert.equal(result.containerRemoved, true);
+  assert.equal(result.volumeRemoved, true);
+  assert.equal(result.networkRemoved, true);
+  for (const field of ["recordRecreated", "startupAdmitted", "databaseAccessed", "databaseWritten",
+    "resourcesCreated", "databaseAdmissionPassed", "databaseWriteAdmitted", "productionAdmitted"]) {
+    assert.equal(result[field], false);
+  }
+  assert.deepEqual(f.removals, [
+    ["container", "rm", containerId], ["volume", "rm", target.volume], ["network", "rm", networkId],
+  ]);
+  assert.ok(f.f.calls.slice(before).every((args) => args[0] === "info" || ["inspect", "ls"].includes(args[1])));
+  assert.throws(() => removeGatewayTrustDbStoppedLab(f.run, stoppedCleanupArgs), /停止态现场复核/u);
+  assert.equal(f.removals.length, 3);
+});
+
+void test("已启动、身份错误或处置前快照漂移均不得删除任何资源", () => {
+  for (const change of [
+    (/** @type {ReturnType<typeof cleanupFixture>} 处置夹具。 */ f) => { f.f.state.container.startedAt = createdAt; },
+    (/** @type {ReturnType<typeof cleanupFixture>} 处置夹具。 */ f) => { f.f.state.container.image = "sha256:" + "f".repeat(64); },
+    (/** @type {ReturnType<typeof cleanupFixture>} 处置夹具。 */ f) => {
+      let reads = 0;
+      f.f.state.alter = (args, result) => {
+        if (args[0] === "container" && args[1] === "inspect" && ++reads === 4) {
+          f.f.state.container.startedAt = createdAt;
+          return { status: 0, stdout: JSON.stringify(f.f.state.container) };
+        }
+        return result;
+      };
+    },
+  ]) {
+    const f = cleanupFixture();
+    change(f);
+    assert.throws(() => removeGatewayTrustDbStoppedLab(f.run, stoppedCleanupArgs), /停止态现场复核/u);
+    assert.deepEqual(f.removals, []);
+  }
+});
+
+void test("独立处置任何删除失败只执行一次并保留剩余现场，不输出外部错误", () => {
+  for (const kind of ["container", "volume", "network"]) {
+    const f = cleanupFixture();
+    f.changes.fail = kind;
+    assert.throws(() => removeGatewayTrustDbStoppedLab(f.run, stoppedCleanupArgs),
+      /可信采集遗留实验处置失败：专用.+删除；保留剩余现场，禁止重试或自动删除/u);
+    assert.equal(f.removals.length, ["container", "volume", "network"].indexOf(kind) + 1);
+    assert.ok(kind === "container" ? f.f.state.container : kind === "volume" ? f.f.state.volume : f.f.state.network);
+  }
+});
+
+void test("容器删除后出现其他卷引用或卷身份漂移时保留卷和网络", () => {
+  for (const mode of ["reference", "volume"]) {
+    const f = cleanupFixture();
+    f.changes.afterRemove = (kind) => {
+      if (kind !== "container") return;
+      if (mode === "volume") f.f.state.volume.createdAt = "2026-12-09T01:00:00Z";
+      else {
+        f.f.state.alter = (args, result) => args[1] === "ls" && args.at(-1) === "volume=" + target.volume
+          ? { status: 0, stdout: "f".repeat(64) } : result;
+      }
+    };
+    assert.throws(() => removeGatewayTrustDbStoppedLab(f.run, stoppedCleanupArgs), /容器删除后及数据卷删除前复核/u);
+    assert.deepEqual(f.removals, [["container", "rm", containerId]]);
+    assert.ok(f.f.state.volume && f.f.state.network);
+  }
+});
+
+void test("数据卷删除后网络身份漂移或最终残留均不得报告成功", () => {
+  const drift = cleanupFixture();
+  drift.changes.afterRemove = (kind) => { if (kind === "volume") drift.f.state.network.internal = false; };
+  assert.throws(() => removeGatewayTrustDbStoppedLab(drift.run, stoppedCleanupArgs), /数据卷删除后及网络删除前复核/u);
+  assert.equal(drift.removals.length, 2);
+  assert.ok(drift.f.state.network);
+  const residual = cleanupFixture();
+  residual.changes.afterRemove = (kind) => {
+    if (kind === "network") {
+      residual.f.state.alter = (args, result) => args[0] === "volume" && args[1] === "ls" && args.at(-1) === "label=" + prefix + residual.f.state.creation
+        ? { status: 0, stdout: target.volume } : result;
+    }
+  };
+  assert.throws(() => removeGatewayTrustDbStoppedLab(residual.run, stoppedCleanupArgs), /资源删除后复核/u);
+  assert.equal(residual.removals.length, 3);
 });

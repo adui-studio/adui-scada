@@ -8181,3 +8181,13 @@ Node22.16.0 实际独立临时探针（真实 ESM、Node 内置 assert/test，�
 最小兼容修复：在同一次固定容器 inspect 投影中读取 .ImageManifestDescriptor，沿用原本地 linux/amd64 平台及固定镜像摘要核验。传统 CONFIG_DIGEST 模式仍仅接受固定 config 摘要、无描述符；TARGET_DESCRIPTOR 模式仅允许容器 .Image 为固定 index 或固定平台 manifest，同时强制实际描述符 digest 等于锁定 AMD64 manifest，size 与本地已核验描述符一致且为正安全整数，mediaType 与本地一致且属于允许的 manifest 类型；若提供 platform，必须为 linux/amd64。仅索引、描述符缺失、错误摘要/大小/类型/架构、其他镜像引用均拒绝。原停止态、运行态、双容器数据库宿主核验及旧准备态宿主核验共享该判定；原始引用及描述符留在快照指纹内，单库启动前后保持一致，双容器交接原完整比较也拒绝该漂移。只读诊断新增 containerImageIdentityVerified，保留 containerImageMatches 表示原始值严格相等，固定 Index 表示下后者 false 并非单独拒绝原因；不再分两次读取容器描述符。不得以现场自报身份恢复原登记、凭据或签发启动准入。
 
 现有专用容器、网络、数据卷均保留，不执行删除、停止、启动、创建、接管、SQL 或 Prisma；旧一次性进程登记不可恢复，不能直接启动现有容器。更新后先运行原固定只读诊断，检查 containerImageIdentityVerified=true 与完整快照是否返回 METADATA_MATCH_ONLY；如仍不匹配，保留现场继续定位。即使只读匹配，也须另行明确授权并设计固定资源精确处置及新一轮同进程 Lab，禁止自动清理或重试。原路线不变，所有业务/生产准入关闭，PR #308 保持 Draft。
+
+#### 2026-12-12 · A9-07c3b2 镜像身份实际复验通过及处置候选
+
+维护者 Windows 同步 42e0bfb8 后执行 `pnpm run db:prisma8:gateway:lab:diagnose`，退出码 0，实际返回 GATEWAY_TRUST_STOPPED_LAB_DIAGNOSTIC、METADATA_MATCH_ONLY、rejectedCheck=NONE、containerImageIdentityVerified=true、containerImageMatches=false、localImageKind=TARGET_DESCRIPTOR、containerImageKind=INDEX_DIGEST、containerManifestKind=TARGET_DESCRIPTOR。固定容器、网络、卷各 1，创建标签、独占卷引用、neverStarted、引导命令、安全选项、tmpfs 和数据挂载均匹配；访问、写入、资源变更、恢复记录、启动及生产准入均 false。E-290 镜像身份兼容问题的实际只读复验通过，不再重复镜像取证；这不是空卷内容、数据库启动、SCRAM、业务基准或生产安全验收。
+
+最终候选两份 MJS 适配语法解析通过；提取实际候选宿主函数和原资源夹具，V8 适配 21/21（新增处置 6 项），Node 密码学及断言为替身。覆盖缺少确认、全流程精确处置、已启动或身份漂移、逐项删除失败、外部引用、卷/网络身份及最终残留。另扩展原真实 CLI 子进程参数拒绝用例（本轮未运行），脚本和共享配置静态映射一致，默认宿主专项预计 138 项（原 132 + 6）。协作环境 Node v22.16.0，缺 Docker、pnpm、Vite+；未执行完整正式 Node、Vite+、中文、文档门禁或真实 Docker 处置。已获取 AI_MISTAKES 全文并核对相关历史约束，未逐段完整重读。
+
+新增独立维护处置入口 `pnpm run db:prisma8:gateway:lab:cleanup --confirm-delete-disposable-stopped-lab`。维护者执行该命令须明确确认仅这三个专用资源可丢弃，特别是 adui-scada-gateway-trust-data 的内容无需保留；不得仅凭 neverStarted 或元数据推断数据卷为空。关闭其他可能操作这些资源的进程，确保 Docker 独占维护窗口。真实入口仍仅 Windows 本机 Docker Desktop、固定目标及唯一明确参数，独立于 ready 与空库入口。复用原诊断的完整停止态快照，私有保存本次观察对象、删除前再次核对，不恢复旧创建登记或凭据；依次使用非强制 container rm 完整 ID、volume rm 固定名称、network rm 完整 ID。每次删除后检查项目及创建标签、同名资源、独占卷引用、网络成员、剩余卷和网络身份；漂移、失败或结果未知立即停止并保留剩余资源，不重试、强制删除、prune、停止容器或自动启动新实验。最终要求原标签全部消失及原新建前预检通过，才返回 GATEWAY_TRUST_STOPPED_LAB_REMOVED、resourcesRemoved=true、resourcesAbsent=true，其余数据库及生产准入仍 false。Docker inspect 与删除不是原子操作，卷删除不可恢复；不抵御同宿主高权限操作者并发替换，不支持运行过、部分残留或不匹配资源的自动清理。
+
+维护者同意继续原阶段；先集中执行 `pnpm run test:gateway:trust:host`、`pnpm run config:check`、`pnpm run messages:check`、`vp check`、`pnpm run docs:check`。全部通过并明确确认专用卷可删除后，仅执行上述独立处置一次，核对其退出 0 与删除/无残留字段；随后由维护者明确执行一次原 `pnpm run db:prisma8:gateway:lab:empty --confirm-create-start-empty-lab`，使用新的同进程创建记录与凭据，保留原有失败门禁及新实验现场。禁止直接恢复原容器、自动重试、运行十二表基准或连接正式库。PR #308 保持 Draft，原路线与依赖、锁文件不变；实际处置及空库验证尚未执行，不视为已授权合并。

@@ -242,10 +242,16 @@ void test("第二次目录读取检测已创建目标的挂载元数据漂移", 
 
 void test("真实子进程拒绝额外参数且不进入 Docker", () => {
   const script = fileURLToPath(new URL("./gateway-trust-db-host.mjs", import.meta.url));
-  const result = spawnSync(process.execPath, [script, "--create"], { encoding: "utf8" });
-  assert.equal(result.status, 1);
-  assert.equal(result.stdout, "");
-  assert.equal(result.stderr.trim(), "可信采集宿主只读入口不接受额外参数");
+  for (const args of [
+    ["--create"], ["--cleanup-stopped-lab"],
+    ["--cleanup-stopped-lab", "--confirm-delete-disposable-stopped-lab", "其他参数"],
+    ["--confirm-delete-disposable-stopped-lab"],
+  ]) {
+    const result = spawnSync(process.execPath, [script, ...args], { encoding: "utf8" });
+    assert.equal(result.status, 1);
+    assert.equal(result.stdout, "");
+    assert.equal(result.stderr.trim(), "可信采集宿主只读入口不接受额外参数");
+  }
 });
 
 void test("事务连接装配拒绝操作者自报的容器或集群身份，即使宿主目录形状正确", async () => {

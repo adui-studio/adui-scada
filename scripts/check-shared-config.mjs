@@ -1190,6 +1190,14 @@ assert.ok(
   !scripts.ready?.includes("db:prisma8:gateway:lab:diagnose"),
   "可信采集失败现场诊断必须独立显式执行",
 );
+assert.equal(
+  scripts["db:prisma8:gateway:lab:cleanup"],
+  "node scripts/gateway-trust-db-host.mjs --cleanup-stopped-lab",
+);
+assert.ok(
+  !scripts.ready?.includes("db:prisma8:gateway:lab:cleanup"),
+  "可信采集遗留实验处置必须独立显式执行",
+);
 
 assert.equal(
   scripts["test:gateway:trust:boundary"],

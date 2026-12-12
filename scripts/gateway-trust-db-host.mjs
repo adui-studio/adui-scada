@@ -1076,8 +1076,9 @@ function diagnosticImageKind(value) {
  * 失败现场只读观察，不恢复任何原登记、凭据、指纹或授权。
  * 使用现场目录构造的临时比较条件仅传入私有只读快照函数，不进入登记 WeakMap。
  * @param {DockerRun} run 固定本机执行端口。
+ * @param {{snapshot?: ReturnType<typeof registeredSnapshot>}} [matched] 仅供独立处置流程持有本次实际只读快照。
  */
-export function diagnoseGatewayTrustDbStoppedLab(run) {
+function observeGatewayTrustDbStoppedLab(run, matched) {
   let stage = "ENGINE";
   /** @type {{namedContainers: number | null, projectContainers: number | null, namedNetworks: number | null, namedVolumes: number | null, volumeReferencesMatch: boolean | null, creationLabelsMatch: boolean | null, neverStarted: boolean | null, localImageKind: string | null, containerImageKind: string | null, containerImageMatches: boolean | null, containerImageIdentityVerified: boolean | null, containerManifestKind: string | null, bootstrapMatches: boolean | null, securityOptionsMatch: boolean | null, tmpfsMatches: boolean | null, dataMountMatches: boolean | null}} 仅允许固定脱敏观察字段。 */
   const observations = {
@@ -1182,6 +1183,7 @@ export function diagnoseGatewayTrustDbStoppedLab(run) {
         !isDeepStrictEqual(registeredSnapshot(run, comparison), before)) {
         return finish("MISMATCH", "SNAPSHOT_DRIFT");
       }
+      if (matched) matched.snapshot = before;
     } catch (error) {
       const category = error instanceof GatewayTrustHostError ? stoppedDiagnosticChecks.get(error.message) : undefined;
       return finish(category ? "MISMATCH" : "READ_FAILED", category ?? stage);
@@ -1192,14 +1194,99 @@ export function diagnoseGatewayTrustDbStoppedLab(run) {
   }
 }
 
+/** @param {DockerRun} run 固定本机执行端口。 */
+export function diagnoseGatewayTrustDbStoppedLab(run) {
+  return observeGatewayTrustDbStoppedLab(run);
+}
+
+/**
+ * 独立维护者处置，仅删除本次重新核验且从未启动的专用实验资源。
+ * 明确确认表示维护者接受专用数据卷的不可恢复删除；元数据不能证明卷内无数据。
+ * 不恢复创建记录、不启动或新建资源、不使用强制删除、不在失败后重试。
+ * @param {DockerRun} run 固定本机执行端口。
+ * @param {readonly string[]} args 唯一明确处置确认参数。
+ */
+export function removeGatewayTrustDbStoppedLab(run, args) {
+  requireMatch(
+    isDeepStrictEqual(args, ["--confirm-delete-disposable-stopped-lab"]),
+    "可信采集遗留实验处置必须明确确认删除专用容器、网络及可丢弃数据卷",
+  );
+  let stage = "停止态现场复核";
+  try {
+    /** @type {{snapshot?: ReturnType<typeof registeredSnapshot>}} 本次私有现场快照，不是创建或启动记录。 */
+    const matched = {};
+    const observed = observeGatewayTrustDbStoppedLab(run, matched);
+    const before = matched.snapshot;
+    requireMatch(observed.outcome === "METADATA_MATCH_ONLY" && before, "可信采集遗留现场不满足独立处置条件");
+    if (!before) throw new GatewayTrustHostError("可信采集遗留现场缺少实际快照");
+    const comparison = {
+      containerId: before.container.id, networkId: before.network.id,
+      creationId: before.network.creation, imageId: before.image.imageId,
+      volumeCreatedAt: before.volume.createdAt,
+    };
+    requireMatch(
+      isDeepStrictEqual(registeredSnapshot(run, comparison), before),
+      "可信采集处置前现场已漂移",
+    );
+    // 只允许原容器删除导致网络成员变化，其余网络、镜像和卷身份必须保持。
+    /** @param {Record<string, unknown>} network 已核验的网络元数据。 */
+    const withoutMembers = (network) => Object.fromEntries(Object.entries(network).filter(([key]) => key !== "members"));
+    stage = "专用停止态容器删除";
+    checked(run, ["container", "rm", comparison.containerId], stage);
+    stage = "容器删除后及数据卷删除前复核";
+    const afterContainer = reserveSnapshot(run, comparison, true);
+    requireMatch(
+      isDeepStrictEqual(afterContainer.image, before.image) &&
+      isDeepStrictEqual(afterContainer.volume, before.volume) &&
+      isDeepStrictEqual(withoutMembers(afterContainer.network), withoutMembers(before.network)),
+      "可信采集容器删除后剩余资源漂移",
+    );
+    stage = "专用数据卷删除";
+    checked(run, ["volume", "rm", target.volume], stage);
+    stage = "数据卷删除后及网络删除前复核";
+    const afterVolume = reserveSnapshot(run, comparison, false);
+    requireMatch(
+      isDeepStrictEqual(afterVolume.image, before.image) &&
+      isDeepStrictEqual(withoutMembers(afterVolume.network), withoutMembers(before.network)),
+      "可信采集数据卷删除后剩余资源漂移",
+    );
+    stage = "专用网络删除";
+    checked(run, ["network", "rm", comparison.networkId], stage);
+    stage = "资源删除后复核";
+    for (const kind of ["container", "network", "volume"]) {
+      requireMatch(
+        list(run, kind, "label=" + creationLabel + "=" + comparison.creationId).length === 0,
+        "可信采集处置后仍有本次标签资源",
+      );
+    }
+    const absent = preflightGatewayTrustDbHost(run);
+    return Object.freeze({
+      ...report("GATEWAY_TRUST_STOPPED_LAB_REMOVED", {
+        resourcesAbsent: absent.resourcesAbsent,
+        containerRemoved: true,
+        volumeRemoved: true,
+        networkRemoved: true,
+        startupAdmitted: false,
+        recordRecreated: false,
+      }),
+      resourcesRemoved: true,
+    });
+  } catch {
+    throw new GatewayTrustHostError("可信采集遗留实验处置失败：" + stage + "；保留剩余现场，禁止重试或自动删除");
+  }
+}
+
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
     const diagnose = process.argv.length === 3 && process.argv[2] === "--diagnose-stopped-lab";
-    requireMatch(process.argv.length === 2 || diagnose, "可信采集宿主只读入口不接受额外参数");
+    const cleanup = process.argv.length === 4 && process.argv[2] === "--cleanup-stopped-lab" &&
+      process.argv[3] === "--confirm-delete-disposable-stopped-lab";
+    requireMatch(process.argv.length === 2 || diagnose || cleanup, "可信采集宿主只读入口不接受额外参数");
     requireMatch(process.platform === "win32", "可信采集宿主仅允许 Windows 本机 Docker Desktop");
     const { createLocalDockerRunner } = await import("./docker-opcua-lab.mjs");
     const { run } = createLocalDockerRunner();
-    const result = diagnose ? diagnoseGatewayTrustDbStoppedLab(run) : preflightGatewayTrustDbHost(run);
+    const result = cleanup ? removeGatewayTrustDbStoppedLab(run, process.argv.slice(3)) :
+      diagnose ? diagnoseGatewayTrustDbStoppedLab(run) : preflightGatewayTrustDbHost(run);
     process.stdout.write(JSON.stringify(result) + "\n");
     if (diagnose && "outcome" in result && result.outcome === "READ_FAILED") process.exitCode = 1;
   } catch (error) {
