@@ -997,3 +997,35 @@ ADui-PR308-Node-v24.18.0-linux-x64-material.zip（SHA-256 71fe06b6919206da56a47e
 原固定合成契约、预览、严格缺表三路径、GUC 行及恢复断言抽取为独立测试夹具，避免重复注册旧测试；同一已通过独立合成 SCRAM 证明/签名审核的真实 pg Client 在回环 TCP 与真实固定 RC25 公共驱动之间执行实际查询对象，逐条与原 SQL/参数模型及合成行投影比较。固定计划仍只返回 additive 建表预览，严格校验仍拒绝缺表。服务端响应由共享合成线协议金样生成，并非独立 PostgreSQL 后端；空结果使用合成零列 RowDescription，不证明真实目录列元数据，GUC/事务状态仅为夹具。成功两场景均 39 条目录请求（25 扩展、14 简单）、141 个客户端查询帧含 BEGIN/ROLLBACK、328 个事务交接协议消息；分别完整批次和双向逐字节分片。逻辑控制关闭与物理连接、监听和本地终止回收保持分离。四类负例：响应篡改、Bind 参数篡改、额外 Sync、错误 SCRAM 签名，均拒绝且无成功报告，后两种客户端篡改未交付任何规划请求，错误签名未进入事务。原准入字段 planningConnectionVerified、databaseAdmissionPassed 仍为 false。
 
 固定 Node 24.18.0 非 root 联合 73/73（原 67 + 新 6），局部 TS6.0.3 strict checkJs、六份 MJS 语法及局部原中文检查器通过。仍未执行真实 PostgreSQL、实际候选十表契约、数据库角色/集群/ACL/GUC/事务核验、Docker、正式 Windows Vite+ 或全仓质量链。下一步扩展固定实际候选契约的请求及结果名册，独立审查真实后端事务与身份门禁、GUC 恢复和失败资源回收，仍不得启动真实数据库或扩大权限。原默认入口、依赖、锁文件及所有真实准入不变，PR #308 保持 Draft。
+
+### 11.8.66 实际可信采集十表同连接规划取证与接线设计
+
+本轮限定 §11.8.65 后续原生合成协议扩展，不重新发射或生成历史离线迁移图，不进入实际数据库。对父提交 a89d4fd55166f3b81a7bad497f7f6feb883fe0ac 固定 contract.prisma、initial-comments.sql、gateway-trust.prisma、gateway-trust-comments.sql 和 gateway-trust-inventory.json 独立复算五份 SHA-256，均匹配 gateway-trust-plan-review.mjs 已审阅值；独立 PSL 名称提取与库存比对如下（列为物理列，索引不含主键）。
+
+| 增量表（scada_gateway_ 前缀） | 列 | 主键 | 索引 | 外键 | CHECK |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| fence | 5 | 1 | 0 | 0 | 3 |
+| registrations | 9 | 1 | 3 | 0 | 8 |
+| mappings | 7 | 1 | 3 | 2 | 3 |
+| mapping_tags | 6 | 1 | 1 | 1 | 2 |
+| ownership | 5 | 1 | 1 | 1 | 0 |
+| challenges | 13 | 1 | 4 | 2 | 8 |
+| sessions | 15 | 1 | 4 | 1 | 10 |
+| audit | 9 | 1 | 2 | 0 | 5 |
+| receipts | 7 | 1 | 1 | 2 | 4 |
+| projection | 12 | 1 | 3 | 3 | 3 |
+| 合计 | 88 | 10 | 22 | 12 | 46 |
+
+所有表、列、主键、索引、外键、CHECK 名称与库存逐表一致，十二张原业务表与十张增量表无重名；22 非主键索引含 12 个唯一索引。130 条中文注释目标恰好覆盖 88 列、10 表和 32 物理索引，零缺项、额外目标或重复。十二外键均为 Restrict/Restrict，唯一跨增量边界引用 scada_gateway_mappings_version_fk 指向 scada_project_versions 的 tenantId/projectId/revision/contentHash，不能将十表片段作为独立空库目标，亦不能以无基准的单表夹具替代完整候选。
+
+后续仍使用原固定审核输入：baseline/contract.json 字节 SHA-256 为 715e66ae145d69dbce57c56ddad7bf8cb4569b5ae047abc9bd9ffd73d8e0887d，candidate/contract.json 为 263df494f208f9d4d629bcbfe9c17647819c828cd2044eccc93d616bb6708e15，review.json 为 9e08c1ec2a65af6c72646444911e531cc587c603fb440834831595fccbd0ab7b。沿用已审核的 baseline storageHash 9ab29293ba3d8ce61b05d057a1bfe85acd0b730793971d16dfaa199d4a514436 与 candidate storageHash 2d92a256136a7a5eba77d08a936fe85e66c1d1632d43bbb759f00b5ddf3d41de；复用 reviewGatewayTrustPlanEvidence 对原始命名空间、原十二表不变、十表完整语义摘要及计数的审核，而非以自行组装 PSL/JSON 或历史数字代替发射原件。上述原件本轮未取得，因此未重新验证其原始字节或原生生成结果，也不将 storageHash 自动提升为实际 marker 允许值。
+
+接线按以下合成场景顺序实施，继续保留原 SELECT 1、三步认证及单表 73 项历史回归，不将新夹具接入任意 SQL 执行入口：
+
+1. 固定十二表合成基准目录，独立按已审阅原件、物理列/约束/索引及实际 RC25 自省结果字段建立行金样；先让原生 schemaVerify(strict=true) 对完整基准零差异。明确 marker 缺失/存在及其元数据使用何种合成状态，分别取证，不假定 marker 或空结果的零列 RowDescription 等于真实基准。
+2. 对同一已认证合成连接和基准目录执行固定二十二表目标 dbInit(mode=plan)。十二表到二十二表的历史预期增量为 10 表 + 22 索引 + 12 外键 = 44 个操作，CHECK 与主键内联在创建表中；拒绝基准变更、额外 Schema、非批准对象和写入。此为历史离线边及待核验实时预期，不得直接复用原空库基线 45/46 项或历史完整图 90 项。具体操作 ID、顺序、类别及完整预览 SQL 须由固定 RC25 公开接口实际输出并经独立审阅；禁止将预览 SQL 发给连接。
+3. 在同一连接保持原十二表目录不变，执行二十二表目标严格验证，必须拒绝缺少增量的实际差异，核对真实原生错误路径及完整结果，不预先臆造差异数量。另起独立合成匹配场景验证二十二表目录零差异，不能在原计划后通过修改夹具状态伪装已实施迁移。负例覆盖基准列/主键漂移、复合外键目标或顺序、唯一索引、CHECK、额外对象、行策略/权限证据及原始材料漂移；原生严格验证能力之外的目录与 ACL 仍由独立门禁验证。
+4. 对每个场景以固定 RC25/pg 原件重新记录完整查询对象、参数序列、批次长度/SHA-256/帧数和响应列名/OID/NULL/行值/命令标签，区分简单 Query 与 Parse/Bind/Describe/Execute/Sync。现有单表 20/19 请求和 39 个线协议批次仅为历史固定探针，不推定候选请求数量、参数上限、结果元数据或摘要相同。新名册须独立于执行端响应构造审核，保持完整批次先核后交付、拒绝多余帧、篡改和任意 SQL，验证完整与逐字节分片、错误签名、失败取消及连接/监听回收。
+5. 事务边界继续使用现有固定合成 BEGIN/ROLLBACK 及 GUC 模型，分别证明真实 SDK 在同一逻辑驱动内不产生第二连接或自行 BEGIN/COMMIT，结果只在完整验收及关闭后交付。真正的后端身份、事务只读/隔离级别、目录/权限、实际 GUC 恢复和资源回收仍待独立实机证据，不把合成状态或严格校验结果当作实际基准或准入。
+
+本轮静态源核对及设计取证，不新增代码/测试/入口，不改依赖或锁。当前会话未恢复上轮固定 Node 24.18.0、pg/RC25 原件及发射证据，GitHub Git 直连 DNS 失败；AI_MISTAKES 最新全文已取得但未逐段通读，依 AGENTS 不开始代码修改。未复跑原 73 项、正式 Vite+、类型、中文、文档、完整 boundary、Windows 或 Docker，原 boundary 预计 383、独立 pg 20 项及全部实际准入不变。PR #308 保持 Draft，实际数据库、初始化、迁移、授权、生产和其他独立操作继续关闭。

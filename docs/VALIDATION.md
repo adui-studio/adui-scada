@@ -7933,3 +7933,21 @@ Linux 固定 Node v24.18.0、x64、glibc 2.41；非 root、清空环境、Node p
 基线 04b1f9fdb165bf4533eaedb0c1af6ca02a7c8f6a，原十份专项源码 Git Blob 与远端一致。复用原固定 Node 24.18.0 Linux x64、pg 十四包、RC25 133 槽位/205 边/5690 文件材料及公开接口。依据上一轮真实 RC25 请求日志及固定 pg serializer 独立 Python struct 计算 20 个批次长度、完整原文 SHA-256 和帧数，校验复用后 19 个批次；确认真实 SDK 输出与金样吻合。真实 pg 和 RC25 在合成回环 TCP 上共用一次 SCRAM 认证连接，固定 BEGIN、20 条规划请求、一项 additive SQL 预览（不执行）、19 条严格校验及缺表三路径、固定 ROLLBACK 与实际测试连接/监听资源回收。成功场景均 39 条目录请求、141 个客户端查询帧含事务首尾、328 个事务交接协议消息。合成对端与门禁使用同一固定响应模型；空结果零列 RowDescription，非真实数据库目录元数据。未连接实际 PostgreSQL、未执行实际 SQL、真实事务/GUC/目录/权限尚未验证。
 
 最终在独立材料目录执行非 root oai、env -i PATH=/usr/bin:/bin、固定 Node --test gateway-trust-db-native-auth-transport.cases.mjs gateway-trust-db-native-control-sdk.cases.mjs gateway-trust-db-native-control-plan.cases.mjs：73/73、零失败/取消/跳过/todo，6956.681433ms，退出 0，日志 SHA-256 c97ca996f4bcacdcc4212a423392be5435c08f4b94041d6409363a12181d8601。新六项为完整批次、双向逐字节分片、响应漂移、Bind 参数篡改、额外 Sync、错误签名。客户端篡改均仅 BEGIN 到达合成对端，无规划请求；错误签名零事务，响应漂移仅 BEGIN 与首个完整五帧查询到达，均无成功报告。原 67 项保留，无测试重复注册。六份 MJS node --check 与固定 TS6.0.3 CLI --noEmit --allowJs --checkJs --strict --target ES2023 --module NodeNext --moduleResolution NodeNext --types node --typeRoots 指向固定 @types/node 槽位退出 0；原中文检查器 Blob 3b0b0a862ca3b15018d8fbd04cbb8f1eceb99cd9 在局部六份代码及六配置占位文件检查 12 个文件通过（非全仓）。E-283 记录候选 JSDoc 实际 TS7006 修正。最终实测 Git Blob：auth-transport a41c72a581a4ecb2a43f987768643686904b55e1；control-wire 5a0cb33f0470e2d0a1164eec526380686418c1ba；sdk.cases 348e7245fe37793b9b09b0918b8cd27bf320952b；control-plan.cases bef32c560fbac939d393c3b336b3d7e45bee610b；control-plan-fixture e8a78e54cf35702989f50ca78dbec6943b2ed9b4；control-sdk.cases 1a0716c06d00d3fb19ea42728e5639aefdee255b。未运行正式 Vite+、config:check、docs:check、全仓 messages:check、正式 boundary、Windows 或 Docker；原默认入口/依赖/锁不变，boundary 预计 383、独立 pg 20 项不变，不将局部联合结果重复累加。planningConnectionVerified、databaseAdmissionPassed 等实际准入均保持 false。见 ADR-0080 第 11.8.65 节。
+
+## 2026-12-12 · A9-07c3b2 实际十表候选静态取证（非原生回归）
+
+基线 a89d4fd55166f3b81a7bad497f7f6feb883fe0ac；GitHub 插件读取该提交固定文件，独立 JavaScript UTF-8 SHA-256 实现以标准 abc 金样自检后复算以下五份源码，与 gateway-trust-plan-review.mjs 的固定值全部一致：
+
+| 文件（apps/server/prisma） | SHA-256 |
+| --- | --- |
+| contract.prisma | e35bc6e946220df310ce39bdc61e3072ac00630c76efdbb449770e6606e8d61b |
+| initial-comments.sql | 06a47418f3477c263cb19c7a3550a6be3810a4ffd9c22afada7ecd28f6322fb7 |
+| gateway-trust.prisma | ee499b716f81a3dd83a9bce223580875a69a81cd97f5d0945db13c8f10832452 |
+| gateway-trust-comments.sql | 49feff507c67e09fecc6316ee9c5fd6b998faacb24954497eda2ec84f9444156 |
+| gateway-trust-inventory.json | d9bd8fecb23c45fda9130b992358c42e36ec942e2da57b9fb00bec18a4b98d76 |
+
+独立解析固定 PSL 模型、物理列名、主键、索引、CHECK、关系及表映射，十二表和十表无重名；十表的模型与上述对象名集合均与库存逐项相符。按库存目标精确比较全部 COMMENT ON COLUMN/TABLE/INDEX 语句，88+10+32=130 条均有中文内容、零重复、零缺失或额外目标。22 个非主键索引中 12 个唯一，12 个外键的 onDelete/onUpdate 均为 Restrict；其中唯一指向基准表的是 scada_gateway_mappings_version_fk，引用 scada_project_versions 的 tenantId/projectId/revision/contentHash。此检查只是源级对象名、注释目标与固定摘要核对，不是 PSL 编译、生成契约语义复算、SQL 执行或原生计划审核。
+
+原件审查锁中 baseline/contract.json、candidate/contract.json、review.json 的字节摘要仍存在，但本会话未取得这三份原始文件，不重新发射或伪造契约。已核对原单表 fixture、transcript 和 wire：20/19 请求名册及 39 批次只适用于现有固定合成探针；未证明实际候选具有相同请求、参数、类型元数据、响应或计划。后续按 ADR-0080 11.8.66 固定独立基准/目标证据和原生请求名册。
+
+当前 Linux Node.js 22.16.0，git ls-remote 直连 GitHub DNS 失败，当前挂载及 Library 标题检索未找到上轮固定 Node 24.18.0、RC25 133 槽位和 pg 十四包的原件。AI_MISTAKES 当前全文已取得（2466 行，含末尾空行），但未逐段通读，按 AGENTS 仅修改文档。未实际执行 73 项历史联合回归、新原生回归、正式 Vite+、类型、中文、文档或全仓质量链；原 boundary 预计 383、独立 pg 20 项保持，不新增或重复累计测试。未执行 Docker、PostgreSQL、DDL/DML、迁移、授权或生产操作，所有实际准入保持 false，PR #308 继续 Draft。
