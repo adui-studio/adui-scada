@@ -18,6 +18,8 @@ import {
   classifyGatewayTrustStoppedCreationFailure,
   diagnoseGatewayTrustDbStoppedLab,
   diagnoseGatewayTrustDbRetainedLab,
+  planGatewayTrustDbRetainedStop,
+  stopGatewayTrustDbRetainedLab,
   removeGatewayTrustDbStoppedLab,
   verifyStoppedGatewayTrustDbContainer,
   startGatewayTrustDbContainer,
@@ -2018,6 +2020,293 @@ void test("保留现场诊断拒绝状态变化、读取失败及空资源名册
   const appeared = observeRetainedFixture(absent);
   assert.equal(appeared.outcome, "MISMATCH");
   assert.equal(appeared.rejectedCheck, "RESOURCE_ROSTER");
+});
+
+function retainedStopFixture(indexBacked = false) {
+  const f = fixture(indexBacked);
+  createStoppedGatewayTrustDbContainer(f.run, reserveGatewayTrustDbResources(f.run));
+  setRetainedFixtureState(f, "running");
+  const lifecycle = {
+    pid: 123,
+    finishedAt: "0001-01-01T00:00:00Z",
+    exitCode: 0,
+    oomKilled: false,
+    errorFree: true,
+  };
+  const options = {
+    alter: (args, result) => result,
+    afterSignal: () => {},
+  };
+  /** @type {string[][]} 本次停止入口实际调用。 */
+  const calls = [];
+  const run = (args, showOutput, timeout) => {
+    calls.push(args);
+    assert.equal(showOutput, false);
+    assert.equal(timeout, 30000);
+    let result;
+    if (args[0] === "container" && args[1] === "inspect" && args[3].includes(".State.Pid")) {
+      assert.equal(args.at(-1), containerId);
+      assert.ok(args[3].includes(".State.FinishedAt"));
+      assert.ok(args[3].includes(".State.ExitCode"));
+      assert.ok(!args[3].includes(".Config.Env"));
+      result = {
+        status: 0,
+        stdout: JSON.stringify({
+          id: containerId,
+          status: f.state.container.status,
+          running: f.state.container.running,
+          startedAt: f.state.container.startedAt,
+          ...lifecycle,
+        }),
+      };
+    } else if (args[0] === "container" && args[1] === "kill") {
+      assert.deepEqual(args, ["container", "kill", "--signal", "SIGINT", containerId]);
+      setRetainedFixtureState(f, "exited");
+      lifecycle.pid = 0;
+      lifecycle.finishedAt = "2026-12-12T00:00:00Z";
+      options.afterSignal();
+      result = { status: 0, stdout: containerId + "\n" };
+    } else if (args[0] === "container" && args[1] === "wait") {
+      assert.deepEqual(args, ["container", "wait", containerId]);
+      result = { status: 0, stdout: "0\n" };
+    } else {
+      result = f.run(args, showOutput, timeout);
+    }
+    return options.alter(args, result);
+  };
+  return { f, lifecycle, options, run, calls };
+}
+
+/** @param {ReturnType<typeof retainedStopFixture>} f 停止场景。 */
+function stopFingerprint(f) {
+  const plan = planGatewayTrustDbRetainedStop(f.run);
+  assert.equal(plan.status, "GATEWAY_TRUST_RETAINED_STOP_PLAN");
+  assert.equal(plan.containerState, "RUNNING");
+  assert.equal(plan.stopAdmitted, false);
+  assert.equal(plan.retirementAdmitted, false);
+  assert.equal(plan.containerStopped, false);
+  assert.equal(plan.resourcesRetained, true);
+  assert.match(plan.stopFingerprint, /^[0-9a-f]{64}$/u);
+  assert.ok(!JSON.stringify(plan).includes(containerId));
+  assert.ok(!JSON.stringify(plan).includes(networkId));
+  assert.doesNotMatch(JSON.stringify(plan), /模拟秘密|\/var\/lib\/docker/u);
+  assert.equal(plan.databaseAccessed, false);
+  assert.equal(plan.databaseWritten, false);
+  assert.equal(plan.recordRecreated, false);
+  assert.equal(plan.reusableSession, false);
+  return plan.stopFingerprint;
+}
+
+/** @param {ReturnType<typeof retainedStopFixture>} f 停止场景。 */
+function stopActions(f) {
+  return f.calls.filter((args) => args[0] !== "info" && !["ls", "inspect"].includes(args[1]));
+}
+
+void test("保留现场停止计划只读绑定完整资源及当前进程代次，不提供操作准入", () => {
+  for (const indexBacked of [false, true]) {
+    const f = retainedStopFixture(indexBacked);
+    const first = stopFingerprint(f);
+    assert.equal(stopFingerprint(f), first);
+    assert.deepEqual(stopActions(f), []);
+    f.lifecycle.pid += 1;
+    assert.notEqual(stopFingerprint(f), first);
+    assert.deepEqual(stopActions(f), []);
+  }
+});
+
+void test("保留现场停止缺少独立确认或摘要格式错误时不得读取 Docker", () => {
+  const f = retainedStopFixture();
+  for (const args of [
+    [],
+    ["--confirm-stop-retained-lab"],
+    ["--confirm-stop-retained-lab", "模拟秘密"],
+    ["--confirm-stop-retained-lab", "a".repeat(64), "其他参数"],
+    ["--confirm-delete-disposable-stopped-lab", "a".repeat(64)],
+  ]) {
+    assert.throws(
+      () => stopGatewayTrustDbRetainedLab(f.run, args),
+      /必须明确确认并提供本次停止摘要/u,
+    );
+  }
+  assert.deepEqual(f.calls, []);
+});
+
+void test("保留现场停止计划拒绝运行身份、启动代次、网络或数据卷变化", () => {
+  for (const change of [
+    (/** @type {ReturnType<typeof retainedStopFixture>} 夹具。 */ f) => {
+      f.lifecycle.pid += 1;
+    },
+    (/** @type {ReturnType<typeof retainedStopFixture>} 夹具。 */ f) => {
+      f.f.state.container.startedAt = "2026-12-10T00:00:00Z";
+    },
+    (/** @type {ReturnType<typeof retainedStopFixture>} 夹具。 */ f) => {
+      f.f.state.network.options = { "com.docker.network.driver.mtu": "1500" };
+    },
+    (/** @type {ReturnType<typeof retainedStopFixture>} 夹具。 */ f) => {
+      f.f.state.volume.createdAt = "2026-12-10T00:00:00Z";
+    },
+  ]) {
+    const f = retainedStopFixture();
+    const fingerprint = stopFingerprint(f);
+    change(f);
+    assert.throws(
+      () => stopGatewayTrustDbRetainedLab(f.run, ["--confirm-stop-retained-lab", fingerprint]),
+      /停止前现场复核/u,
+    );
+    assert.deepEqual(stopActions(f), []);
+  }
+});
+
+void test("保留现场停止只发送一次固定快速关闭信号及一次等待，退出后保留全部资源", () => {
+  for (const indexBacked of [false, true]) {
+    const f = retainedStopFixture(indexBacked);
+    const fingerprint = stopFingerprint(f);
+    const report = stopGatewayTrustDbRetainedLab(f.run, ["--confirm-stop-retained-lab", fingerprint]);
+    assert.equal(report.status, "GATEWAY_TRUST_RETAINED_LAB_STOPPED");
+    assert.equal(report.containerState, "EXITED");
+    assert.equal(report.containerStopped, true);
+    assert.equal(report.containerExitCode, 0);
+    assert.equal(report.fastShutdownSignalSent, true);
+    assert.equal(report.exitMetadataVerified, true);
+    assert.equal(report.resourcesRetained, true);
+    assert.equal(report.resourcesRemoved, false);
+    assert.equal(report.resourcesCreated, false);
+    assert.equal(report.postgresMayFlushData, true);
+    assert.equal(report.retirementAdmitted, false);
+    assert.equal(report.clusterIdentityVerified, false);
+    assert.equal(report.databaseAuthenticated, false);
+    assert.equal(report.databaseBackendsReclaimed, false);
+    assert.equal(report.recordRecreated, false);
+    assert.equal(report.reusableSession, false);
+    assert.equal(report.databaseAccessed, false);
+    assert.equal(report.databaseWritten, false);
+    assert.equal(report.databaseAdmissionPassed, false);
+    assert.equal(report.planAdmitted, false);
+    assert.equal(report.databaseWriteAdmitted, false);
+    assert.equal(report.productionAdmitted, false);
+    assert.ok(f.f.state.container && f.f.state.network && f.f.state.volume);
+    assert.deepEqual(stopActions(f), [
+      ["container", "kill", "--signal", "SIGINT", containerId],
+      ["container", "wait", containerId],
+    ]);
+    assert.throws(
+      () => stopGatewayTrustDbRetainedLab(f.run, ["--confirm-stop-retained-lab", fingerprint]),
+      /停止前现场复核/u,
+    );
+    assert.throws(
+      () => removeGatewayTrustDbStoppedLab(f.run, ["--confirm-delete-disposable-stopped-lab"]),
+      /停止态现场复核/u,
+    );
+    assert.equal(stopActions(f).length, 2);
+  }
+});
+
+void test("快速关闭信号结果未知时禁止等待、重试、强制终止或回显外部诊断", () => {
+  for (const invalid of [
+    { status: 1, stdout: "模拟秘密" },
+    { status: 0, stdout: "模拟秘密" },
+    { status: null, stdout: "", error: new Error("模拟秘密") },
+  ]) {
+    const f = retainedStopFixture();
+    const fingerprint = stopFingerprint(f);
+    f.options.alter = (args, result) => (args[1] === "kill" ? invalid : result);
+    assert.throws(
+      () => stopGatewayTrustDbRetainedLab(f.run, ["--confirm-stop-retained-lab", fingerprint]),
+      { message: "可信采集保留现场停止失败：单次快速关闭信号；保留资源，禁止重试或强制终止" },
+    );
+    assert.deepEqual(stopActions(f), [["container", "kill", "--signal", "SIGINT", containerId]]);
+  }
+});
+
+void test("容器等待超时、失败或非零退出时保留全部资源且不再次发送信号", () => {
+  for (const invalid of [
+    { status: 0, stdout: "137" },
+    { status: 0, stdout: "0\n0" },
+    { status: 1, stdout: "模拟秘密" },
+    { status: null, stdout: "", error: new Error("模拟秘密") },
+  ]) {
+    const f = retainedStopFixture();
+    const fingerprint = stopFingerprint(f);
+    f.options.alter = (args, result) => (args[1] === "wait" ? invalid : result);
+    assert.throws(
+      () => stopGatewayTrustDbRetainedLab(f.run, ["--confirm-stop-retained-lab", fingerprint]),
+      { message: "可信采集保留现场停止失败：等待固定容器零退出；保留资源，禁止重试或强制终止" },
+    );
+    assert.deepEqual(stopActions(f), [
+      ["container", "kill", "--signal", "SIGINT", containerId],
+      ["container", "wait", containerId],
+    ]);
+    assert.ok(f.f.state.container && f.f.state.network && f.f.state.volume);
+  }
+});
+
+void test("等待零退出不能替代同次进程退出、资源身份及挂载后置复核", () => {
+  for (const change of [
+    (/** @type {ReturnType<typeof retainedStopFixture>} 夹具。 */ f) => {
+      f.lifecycle.pid = 1;
+    },
+    (/** @type {ReturnType<typeof retainedStopFixture>} 夹具。 */ f) => {
+      f.lifecycle.exitCode = 1;
+    },
+    (/** @type {ReturnType<typeof retainedStopFixture>} 夹具。 */ f) => {
+      f.lifecycle.oomKilled = true;
+    },
+    (/** @type {ReturnType<typeof retainedStopFixture>} 夹具。 */ f) => {
+      f.lifecycle.errorFree = false;
+    },
+    (/** @type {ReturnType<typeof retainedStopFixture>} 夹具。 */ f) => {
+      f.lifecycle.finishedAt = "0001-01-01T00:00:00Z";
+    },
+    (/** @type {ReturnType<typeof retainedStopFixture>} 夹具。 */ f) => {
+      f.f.state.container.startedAt = "2026-12-11T00:00:00Z";
+    },
+    (/** @type {ReturnType<typeof retainedStopFixture>} 夹具。 */ f) => {
+      f.f.state.volume.createdAt = "2026-12-11T00:00:00Z";
+    },
+    (/** @type {ReturnType<typeof retainedStopFixture>} 夹具。 */ f) => {
+      f.f.state.container.tmpfs = {};
+    },
+    (/** @type {ReturnType<typeof retainedStopFixture>} 夹具。 */ f) => {
+      setRetainedFixtureState(f.f, "running");
+    },
+  ]) {
+    const f = retainedStopFixture();
+    const fingerprint = stopFingerprint(f);
+    f.options.afterSignal = () => change(f);
+    assert.throws(
+      () => stopGatewayTrustDbRetainedLab(f.run, ["--confirm-stop-retained-lab", fingerprint]),
+      /退出后资源与生命周期复核/u,
+    );
+    assert.equal(stopActions(f).length, 2);
+    assert.ok(f.f.state.container && f.f.state.network && f.f.state.volume);
+  }
+});
+
+void test("停止计划拒绝异常进程字段和生命周期二次读取漂移", () => {
+  for (const change of [
+    { pid: 0 },
+    { pid: -1 },
+    { exitCode: 1 },
+    { finishedAt: "2026-12-12T00:00:00Z" },
+    { oomKilled: true },
+    { errorFree: false },
+  ]) {
+    const f = retainedStopFixture();
+    Object.assign(f.lifecycle, change);
+    assert.throws(() => planGatewayTrustDbRetainedStop(f.run), /生命周期证据不一致/u);
+    assert.deepEqual(stopActions(f), []);
+  }
+  const f = retainedStopFixture();
+  let reads = 0;
+  f.options.alter = (args, result) =>
+    args[0] === "container" &&
+    args[1] === "inspect" &&
+    args[3].includes(".State.Pid") &&
+    ++reads === 2
+      ? { status: 0, stdout: JSON.stringify({ ...JSON.parse(result.stdout), pid: 999 }) }
+      : result;
+  assert.throws(() => planGatewayTrustDbRetainedStop(f.run), /现场在复核期间漂移/u);
+  assert.deepEqual(stopActions(f), []);
 });
 
 void test("仅本模块实际签发的停止态失败对象可分类，外部伪造消息无效", () => {

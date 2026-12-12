@@ -1469,8 +1469,8 @@ function diagnosticImageKind(value) {
  * 失败现场只读观察，不恢复任何原登记、凭据、指纹或授权。
  * 使用现场目录构造的临时比较条件仅传入私有只读快照函数，不进入登记 WeakMap。
  * @param {DockerRun} run 固定本机执行端口。
- * @param {{snapshot?: ReturnType<typeof registeredSnapshot>}} [matched] 仅供独立处置流程持有本次实际只读快照。
- * @param {boolean} retained 是否仅观察保留现场，不向处置流程提供快照。
+ * @param {{snapshot?: ReturnType<typeof registeredSnapshot>}} [matched] 仅供私有处置预检持有本次实际只读快照。
+ * @param {boolean} retained 是否观察保留现场；公开诊断不传入私有快照接收器。
  */
 function observeGatewayTrustDbStoppedLab(run, matched, retained = false) {
   let stage = "ENGINE";
@@ -1668,7 +1668,7 @@ function observeGatewayTrustDbStoppedLab(run, matched, retained = false) {
       ) {
         return finish("MISMATCH", "SNAPSHOT_DRIFT");
       }
-      if (!retained && matched) matched.snapshot = before;
+      if (matched) matched.snapshot = before;
     } catch (error) {
       const category =
         error instanceof GatewayTrustHostError
@@ -1691,6 +1691,193 @@ export function diagnoseGatewayTrustDbStoppedLab(run) {
  * @param {DockerRun} run 固定本机执行端口。 */
 export function diagnoseGatewayTrustDbRetainedLab(run) {
   return observeGatewayTrustDbStoppedLab(run, undefined, true);
+}
+
+// 退役只核验固定状态字段，不读取环境、日志、凭据或外部错误原文。
+const retainedLifecycleFormat = [
+  '{"id":{{json .Id}},"status":{{json .State.Status}},"running":{{json .State.Running}},',
+  '"pid":{{json .State.Pid}},"startedAt":{{json .State.StartedAt}},',
+  '"finishedAt":{{json .State.FinishedAt}},"exitCode":{{json .State.ExitCode}},',
+  '"oomKilled":{{json .State.OOMKilled}},"errorFree":{{json (eq .State.Error "")}}}',
+].join("");
+const neverStartedAt = "0001-01-01T00:00:00Z";
+
+/** @param {DockerRun} run 固定本机端口。 @param {"running" | "exited"} state 本次预期状态。 */
+function readRetainedRetirementSnapshot(run, state) {
+  /** @type {{snapshot?: ReturnType<typeof registeredSnapshot>}} 仅本次退役预检私有快照。 */
+  const matched = {};
+  const observation = observeGatewayTrustDbStoppedLab(run, matched, true);
+  const snapshot = matched.snapshot;
+  requireMatch(
+    observation.outcome === "METADATA_MATCH_ONLY" &&
+      "containerState" in observation &&
+      observation.containerState === state.toUpperCase() &&
+      observation.neverStarted === false &&
+      snapshot,
+    "可信采集退役现场未通过固定资源及状态复核",
+  );
+  if (!snapshot || !snapshot.volume) {
+    throw new GatewayTrustHostError("可信采集退役现场缺少完整资源快照");
+  }
+  const record = {
+    containerId: snapshot.container.id,
+    networkId: snapshot.network.id,
+    creationId: snapshot.network.creation,
+    imageId: snapshot.image.imageId,
+    volumeCreatedAt: snapshot.volume.createdAt,
+  };
+  const readLifecycle = () =>
+    inspect(run, "container", record.containerId, retainedLifecycleFormat, "退役容器生命周期");
+  const lifecycle = readLifecycle();
+  requireMatch(
+    lifecycle?.id === record.containerId &&
+      lifecycle.status === state &&
+      lifecycle.running === (state === "running") &&
+      lifecycle.startedAt === snapshot.container.startedAt &&
+      typeof lifecycle.startedAt === "string" &&
+      Number.isFinite(Date.parse(lifecycle.startedAt)) &&
+      Date.parse(lifecycle.startedAt) > Date.parse(neverStartedAt) &&
+      lifecycle.exitCode === 0 &&
+      lifecycle.oomKilled === false &&
+      lifecycle.errorFree === true &&
+      (state === "running"
+        ? Number.isSafeInteger(lifecycle.pid) &&
+          lifecycle.pid > 0 &&
+          lifecycle.finishedAt === neverStartedAt
+        : lifecycle.pid === 0 &&
+          typeof lifecycle.finishedAt === "string" &&
+          Number.isFinite(Date.parse(lifecycle.finishedAt)) &&
+          Date.parse(lifecycle.finishedAt) >= Date.parse(lifecycle.startedAt)),
+    "可信采集退役容器生命周期证据不一致",
+  );
+  requireMatch(
+    isDeepStrictEqual(registeredSnapshot(run, record, state), snapshot) &&
+      isDeepStrictEqual(readLifecycle(), lifecycle) &&
+      list(run, "container", "name=" + nativeToolName).length === 0,
+    "可信采集退役现场在复核期间漂移",
+  );
+  return { snapshot, lifecycle, record };
+}
+
+/** @param {ReturnType<typeof readRetainedRetirementSnapshot>} current 已核验的本次运行现场。 */
+function retainedStopFingerprint(current) {
+  // 摘要绑定完整元数据及实际进程代次，不作为数据库身份或操作授权。
+  return reservationFingerprint({
+    purpose: "GATEWAY_TRUST_RETAINED_STOP_V1",
+    snapshot: current.snapshot,
+    lifecycle: current.lifecycle,
+  });
+}
+
+/** @param {DockerRun} run 固定本机端口。 */
+export function planGatewayTrustDbRetainedStop(run) {
+  const current = readRetainedRetirementSnapshot(run, "running");
+  return report("GATEWAY_TRUST_RETAINED_STOP_PLAN", {
+    ...current.snapshot.image,
+    diagnosticOnly: true,
+    containerState: "RUNNING",
+    stopFingerprint: retainedStopFingerprint(current),
+    resourcesRetained: true,
+    stopAdmitted: false,
+    retirementAdmitted: false,
+    containerStopped: false,
+    clusterIdentityVerified: false,
+    databaseAuthenticated: false,
+    databaseBackendsReclaimed: false,
+    recordRecreated: false,
+    reusableSession: false,
+  });
+}
+
+/** @param {Record<string, unknown>} network 已核验的网络快照。 */
+function retainedNetworkIdentity(network) {
+  return Object.fromEntries(Object.entries(network).filter(([key]) => key !== "members"));
+}
+
+/** @param {Record<string, unknown>} container 已核验的容器快照。 */
+function retainedContainerIdentity(container) {
+  // 仅排除经过完整状态快照核验的生命周期、端点及内存挂载表示。
+  const identity = Object.fromEntries(
+    Object.entries(container).filter(
+      ([key]) => !["status", "running", "networks", "ports", "mounts"].includes(key),
+    ),
+  );
+  const mounts = Array.isArray(container.mounts) ? container.mounts : [];
+  return { ...identity, dataMounts: mounts.filter((mount) => mount?.Type === "volume") };
+}
+
+/**
+ * 独立停止入口仅发送一次 PostgreSQL 快速关闭信号并核验退出，保留全部资源。
+ * 维护者须独占本机实验；重复快照不能提供对抗外部并发操作的原子锁。
+ * @param {DockerRun} run 固定本机端口。
+ * @param {readonly string[]} args 固定确认参数及维护者核对的当次停止摘要。
+ */
+export function stopGatewayTrustDbRetainedLab(run, args) {
+  requireMatch(
+    args.length === 2 &&
+      args[0] === "--confirm-stop-retained-lab" &&
+      typeof args[1] === "string" &&
+      /^[a-f0-9]{64}$/u.test(args[1]),
+    "可信采集保留现场停止必须明确确认并提供本次停止摘要",
+  );
+  let stage = "停止前现场复核";
+  try {
+    const before = readRetainedRetirementSnapshot(run, "running");
+    requireMatch(
+      retainedStopFingerprint(before) === args[1],
+      "可信采集本次停止摘要与实际现场不一致",
+    );
+    const id = before.record.containerId;
+    stage = "单次快速关闭信号";
+    requireMatch(
+      checked(run, ["container", "kill", "--signal", "SIGINT", id], stage) === id,
+      "可信采集停止信号结果未确认",
+    );
+    // Docker wait 只等待退出，不追加信号；原执行端口有固定单命令超时。
+    stage = "等待固定容器零退出";
+    requireMatch(
+      checked(run, ["container", "wait", id], stage) === "0",
+      "可信采集固定容器未报告零退出",
+    );
+    stage = "退出后资源与生命周期复核";
+    const after = readRetainedRetirementSnapshot(run, "exited");
+    requireMatch(
+      isDeepStrictEqual(after.record, before.record) &&
+        isDeepStrictEqual(after.snapshot.image, before.snapshot.image) &&
+        isDeepStrictEqual(after.snapshot.volume, before.snapshot.volume) &&
+        isDeepStrictEqual(
+          retainedNetworkIdentity(after.snapshot.network),
+          retainedNetworkIdentity(before.snapshot.network),
+        ) &&
+        isDeepStrictEqual(
+          retainedContainerIdentity(after.snapshot.container),
+          retainedContainerIdentity(before.snapshot.container),
+        ) &&
+        after.lifecycle.startedAt === before.lifecycle.startedAt,
+      "可信采集停止前后固定资源或启动代次变化",
+    );
+    return report("GATEWAY_TRUST_RETAINED_LAB_STOPPED", {
+      ...after.snapshot.image,
+      containerState: "EXITED",
+      containerStopped: true,
+      containerExitCode: 0,
+      fastShutdownSignalSent: true,
+      exitMetadataVerified: true,
+      resourcesRetained: true,
+      // 关闭数据库可能持久化内部状态，不声称磁盘内容不变。
+      postgresMayFlushData: true,
+      retirementAdmitted: false,
+      clusterIdentityVerified: false,
+      databaseAuthenticated: false,
+      databaseBackendsReclaimed: false,
+      recordRecreated: false,
+      reusableSession: false,
+    });
+  } catch {
+    throw new GatewayTrustHostError(
+      "可信采集保留现场停止失败：" + stage + "；保留资源，禁止重试或强制终止",
+    );
+  }
 }
 
 /**
@@ -1783,12 +1970,18 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     const diagnose = process.argv.length === 3 && process.argv[2] === "--diagnose-stopped-lab";
     const diagnoseRetained =
       process.argv.length === 3 && process.argv[2] === "--diagnose-retained-lab";
+    const stopPlan = process.argv.length === 3 && process.argv[2] === "--plan-retained-stop";
+    const stopRetained =
+      process.argv.length === 5 &&
+      process.argv[2] === "--stop-retained-lab" &&
+      process.argv[3] === "--confirm-stop-retained-lab" &&
+      /^[a-f0-9]{64}$/u.test(process.argv[4]);
     const cleanup =
       process.argv.length === 4 &&
       process.argv[2] === "--cleanup-stopped-lab" &&
       process.argv[3] === "--confirm-delete-disposable-stopped-lab";
     requireMatch(
-      process.argv.length === 2 || diagnose || diagnoseRetained || cleanup,
+      process.argv.length === 2 || diagnose || diagnoseRetained || stopPlan || stopRetained || cleanup,
       "可信采集宿主只读入口不接受额外参数",
     );
     requireMatch(process.platform === "win32", "可信采集宿主仅允许 Windows 本机 Docker Desktop");
@@ -1800,7 +1993,11 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
         ? diagnoseGatewayTrustDbStoppedLab(run)
         : diagnoseRetained
           ? diagnoseGatewayTrustDbRetainedLab(run)
-          : preflightGatewayTrustDbHost(run);
+          : stopPlan
+            ? planGatewayTrustDbRetainedStop(run)
+            : stopRetained
+              ? stopGatewayTrustDbRetainedLab(run, process.argv.slice(3))
+              : preflightGatewayTrustDbHost(run);
     process.stdout.write(JSON.stringify(result) + "\n");
     if ((diagnose || diagnoseRetained) && "outcome" in result && result.outcome === "READ_FAILED") {
       process.exitCode = 1;

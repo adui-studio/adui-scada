@@ -1196,6 +1196,18 @@ assert.ok(
   "可信采集保留现场诊断必须独立显式执行",
 );
 assert.equal(
+  scripts["db:prisma8:gateway:lab:stop:plan"],
+  "node scripts/gateway-trust-db-host.mjs --plan-retained-stop",
+);
+assert.equal(
+  scripts["db:prisma8:gateway:lab:stop"],
+  "node scripts/gateway-trust-db-host.mjs --stop-retained-lab",
+);
+assert.ok(
+  !scripts.ready?.includes("db:prisma8:gateway:lab:stop"),
+  "可信采集保留现场停止计划及实际停止必须独立显式执行",
+);
+assert.equal(
   scripts["db:prisma8:gateway:lab:cleanup"],
   "node scripts/gateway-trust-db-host.mjs --cleanup-stopped-lab",
 );

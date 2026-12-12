@@ -427,6 +427,11 @@ void test("真实子进程拒绝额外参数且不进入 Docker", () => {
   for (const args of [
     ["--create"],
     ["--diagnose-retained-lab", "其他参数"],
+    ["--plan-retained-stop", "其他参数"],
+    ["--stop-retained-lab"],
+    ["--stop-retained-lab", "--confirm-stop-retained-lab"],
+    ["--stop-retained-lab", "--confirm-stop-retained-lab", "其他参数"],
+    ["--stop-retained-lab", "--confirm-stop-retained-lab", "a".repeat(64), "其他参数"],
     ["--cleanup-stopped-lab"],
     ["--cleanup-stopped-lab", "--confirm-delete-disposable-stopped-lab", "其他参数"],
     ["--confirm-delete-disposable-stopped-lab"],
