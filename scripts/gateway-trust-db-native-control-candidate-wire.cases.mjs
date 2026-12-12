@@ -12,12 +12,12 @@ const stat = lstatSync(fixturePath);
 assert.ok(stat.isFile() && stat.size === 305002, "固定候选响应原件不匹配");
 const fixtureBytes = readFileSync(fixturePath);
 assert.equal(createHash("sha256").update(fixtureBytes).digest("hex"), "30a0d302c622ef8971ab0a8308d1f1444aea6086f1b6ae07dfae589511051985", "固定候选响应摘要不匹配");
-/** @type {{scenarios: Record<Scenario, Vector[]>, frames: Record<string, string>}} 已固定字节的实际合成编解码原件。 */
+/** @type {{scenarios: Record<Exclude<Scenario, "baseline-delta">, Vector[]>, frames: Record<string, string>}} 已固定字节的实际合成编解码原件。 */
 const fixture = JSON.parse(fixtureBytes.toString("utf8"));
 const denied = /可信采集原生候选线协议拒绝/u;
 /** @param {Scenario} scenario 固定候选场景。 */
 function material(scenario) {
-  const vectors = fixture.scenarios[scenario];
+  const vectors = scenario === "baseline-delta" ? [...fixture.scenarios.baseline, ...fixture.scenarios.delta] : fixture.scenarios[scenario];
   return {
     vectors,
     manifest: Buffer.from(JSON.stringify(vectors)),
@@ -31,7 +31,7 @@ function gate(scenario) {
   return { wire: createFixedRc25CandidateWire(scenario, manifest, responses), vectors, requests, responses };
 }
 /** @type {Scenario[]} 原独立实验的全部场景。 */
-const scenarios = ["baseline", "delta", "complete", "column-drift", "pk-drift", "fk-drift", "unique-drift", "check-drift", "extra-table", "rls-drift"];
+const scenarios = ["baseline-delta", "baseline", "delta", "complete", "column-drift", "pk-drift", "fk-drift", "unique-drift", "check-drift", "extra-table", "rls-drift"];
 for (const scenario of scenarios) {
   for (const fragment of [false, true]) {
     void test("固定候选场景 " + scenario + (fragment ? " 逐字节" : " 完整批次") + " 双向金样", () => {

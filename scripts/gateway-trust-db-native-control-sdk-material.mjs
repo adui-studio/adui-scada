@@ -6,6 +6,8 @@ import { join, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const graphDigest = "c90b3bb79a1884fdf70c30f6cfc1e13c92e11cd1ad87306c9c7b62c53733aaa5";
+// 另一已独立审核的固定紧凑投影，见 ADR-0080 第 11.8.61 节。
+const compactGraphDigest = "16bfffb4d7438bf25bf211e18183a21b3092e0cff38212bd994e9b2a7258697b";
 const filesDigest = "b16df91c5d06f86ea00ca545990f66aae6693b67bbdcd1ea5e503be3b2d277a9";
 const nodeDigest = "41a74efb34cbde5c7632cdac0cf8bd1a14d0b8d73dc1e82755014d9a9ce70f5c";
 const rootSlots = [14, 15, 16, 17, 18, 85, 87];
@@ -22,11 +24,21 @@ const compare = (a, b) => a < b ? -1 : a > b ? 1 : 0;
 
 /** @param {string} root 已独立展开的固定候选目录。 */
 export function verifyFixedRc25Fixture(root) {
+  return verifyFixture(root, graphDigest);
+}
+
+/** @param {string} root 已审核的独立紧凑投影目录。 */
+export function verifyFixedRc25CompactFixture(root) {
+  return verifyFixture(root, compactGraphDigest);
+}
+
+/** @param {string} root 已独立展开的固定候选目录。 @param {string} digest 仅由两个固定入口选择的摘要。 */
+function verifyFixture(root, digest) {
   assert.ok(realpathSync(root) === root && lstatSync(root).isDirectory(), "固定 RC25 目录身份无效");
   const graphFile = join(root, "graph.json");
   assert.ok(lstatSync(graphFile).isFile(), "固定 RC25 锁图不是普通文件");
   const raw = readFileSync(graphFile);
-  assert.equal(sha(raw), graphDigest, "固定 RC25 锁图漂移");
+  assert.equal(sha(raw), digest, "固定 RC25 锁图漂移");
   /** @type {Graph} 已按完整固定摘要验证的独立投影。 */
   const graph = JSON.parse(raw.toString("utf8"));
   const names = graph.coords.map((coord) => coord.slice(0, coord.lastIndexOf("@")));
@@ -97,11 +109,21 @@ export function verifyFixedRc25Fixture(root) {
 
 /** 仅在固定 Linux 合成专项中加载真实 RC25 公开组件，加载后保持槽位解析门禁。 */
 export async function loadFixedRc25ControlSdk() {
+  return loadControlSdk(false);
+}
+
+/** 独立实际候选专项使用已审核的固定紧凑图，不改变原图校验。 */
+export async function loadFixedRc25CompactControlSdk() {
+  return loadControlSdk(true);
+}
+
+/** @param {boolean} compact 本次唯一固定图表示。 */
+async function loadControlSdk(compact) {
   assert.ok(process.platform === "linux" && process.arch === "x64" && process.version === "v24.18.0", "固定 RC25 专项运行时不匹配");
   assert.ok(Object.keys(process.env).every((key) => /^(PATH|NODE_TEST_CONTEXT|NODE_TEST_WORKER_ID)$/u.test(key)), "固定 RC25 专项须使用隔离环境");
   assert.equal(sha(readFileSync(process.execPath)), nodeDigest, "固定 RC25 Node 二进制漂移");
   const root = join(realpathSync(import.meta.dirname), "rc25-fixture");
-  const { graph, packagePath } = verifyFixedRc25Fixture(root);
+  const { graph, packagePath } = compact ? verifyFixedRc25CompactFixture(root) : verifyFixedRc25Fixture(root);
   const probeUrl = pathToFileURL(join(root, "probe", "probe.mjs")).href;
   const publicImports = new Map([
     ["@prisma/orm-postgres/family/control", 16],

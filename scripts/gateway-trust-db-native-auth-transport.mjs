@@ -1,5 +1,6 @@
 import { performance } from "node:perf_hooks";
 import { isDeepStrictEqual } from "node:util";
+import { createFixedRc25CandidateWire } from "./gateway-trust-db-native-control-candidate-wire.mjs";
 import { createFixedRc25PlanningWire } from "./gateway-trust-db-native-control-wire.mjs";
 import { createGatewayTrustNativeScramGate } from "./gateway-trust-db-native-scram.mjs";
 
@@ -23,6 +24,8 @@ const startup = Buffer.concat([startupHeader, startupBody]);
 /** @typedef {"begin" | "read" | "rollback"} ProbeStep 固定合成只读事务步骤。 */
 /** @typedef {(step: ProbeStep, signal: AbortSignal) => Promise<unknown>} ProbeOperation 同端口固定操作，不接收任意 SQL 或实际连接目标。 */
 /** @typedef {Ports & {probe: ProbeOperation}} ProbePorts 固定合成交接端口。 */
+/** @typedef {Parameters<typeof createFixedRc25CandidateWire>} CandidateMaterial 固定候选场景及原始材料。 */
+const candidateIssues = Object.freeze({ "baseline-delta": 188, baseline: 0, delta: 188, complete: 0, "column-drift": 1, "pk-drift": 1, "fk-drift": 2, "unique-drift": 1, "check-drift": 1, "extra-table": 1, "rls-drift": 1 });
 
 /** @param {string} type 固定协议类型。 @param {Buffer | string} body 固定合成载荷。 */
 function probeFrame(type, body) {
@@ -138,13 +141,29 @@ export async function runGatewayTrustNativeAuthPlanningHandoff(ports, runMs = 15
 }
 
 /**
+ * 固定实际候选的合成目录回环，材料验证和认证使用同一有界生命周期。
+ * 不提供真实数据库连接、任意 SQL 或实际准入。
+ * @param {ProbePorts} ports 本地受信测试端口。
+ * @param {CandidateMaterial[0]} scenario 固定合成场景。
+ * @param {unknown} manifestBytes 固定向量原件。
+ * @param {readonly unknown[]} responseBatches 固定响应原件。
+ * @param {number} [runMs] 同一运行预算。
+ * @param {number} [cleanupMs] 独立清理预算。
+ */
+export async function runGatewayTrustNativeAuthCandidateHandoff(ports, scenario, manifestBytes, responseBatches, runMs = 15000, cleanupMs = 3000) {
+  if (!ports || typeof ports.probe !== "function") throw new Error(failure);
+  return runTransport(ports, runMs, cleanupMs, ports.probe, false, [scenario, manifestBytes, responseBatches]);
+}
+
+/**
  * @param {Ports & {probe?: ProbeOperation}} ports 同一合成传输。
  * @param {number} runMs 单次运行预算。
  * @param {number} cleanupMs 独立清理预算。
  * @param {ProbeOperation} [probe] 仅固定合成交接入口传入。
  * @param {boolean} [planning] 固定合成规划分支。
+ * @param {CandidateMaterial} [candidate] 独立固定实际候选材料。
  */
-async function runTransport(ports, runMs, cleanupMs, probe, planning = false) {
+async function runTransport(ports, runMs, cleanupMs, probe, planning = false, candidate) {
   if (!ports || typeof ports !== "object" || usedPorts.has(ports) ||
     !(ports.connected instanceof Promise) || usedConnections.has(ports.connected) ||
     typeof ports.read !== "function" || typeof ports.deliver !== "function" || typeof ports.close !== "function" ||
@@ -163,6 +182,9 @@ async function runTransport(ports, runMs, cleanupMs, probe, planning = false) {
   let startupBytes = 0;
   let deliveredMessages = 0;
   let handoffDeliveredMessages = 0;
+  let candidateRequests = 0;
+  /** @type {ReturnType<typeof createFixedRc25CandidateWire> | undefined} 本次固定实际候选门禁。 */
+  let candidateWire;
   /** @type {ReturnType<typeof gate.finish> | undefined} 本次有限协议证据。 */
   let evidence;
   const timer = setTimeout(() => controller.abort(), runMs);
@@ -216,7 +238,9 @@ async function runTransport(ports, runMs, cleanupMs, probe, planning = false) {
       const observedResult = pending.then(
         (result) => {
           try {
-            const expected = planning && step.step === "read" ? { command: "SELECT", rows: [{ planned: 1, strictIssues: 3 }] } : step.result;
+            const expected = step.step === "read" && candidate
+              ? { command: "SELECT", rows: [{ planned: candidate[0] === "delta" || candidate[0] === "baseline-delta" ? 44 : 0, strictIssues: candidateIssues[candidate[0]] }] }
+              : planning && step.step === "read" ? { command: "SELECT", rows: [{ planned: 1, strictIssues: 3 }] } : step.result;
             if (finalReadyDelivered && isDeepStrictEqual(result, expected)) return true;
           } catch {
             // 不传播外部结果的异常或访问器内容。
@@ -229,6 +253,53 @@ async function runTransport(ports, runMs, cleanupMs, probe, planning = false) {
           return false;
         },
       );
+      if (candidateWire && step.step === "read") {
+        const wire = candidateWire;
+        while (!wire.complete()) {
+          let request = null;
+          while (!request) {
+            const value = await bounded(() => {
+              assertPorts();
+              return read.call(ports, controller.signal);
+            }, controller, deadline);
+            assertPorts();
+            const { direction, bytes } = reviewChunk(value);
+            if (direction !== "client") throw new Error(failure);
+            request = wire.acceptClient(bytes);
+          }
+          await forward("client", request.bytes, false, false);
+          handoffDeliveredMessages += request.frames;
+          let response = null;
+          while (!response) {
+            const value = await bounded(() => {
+              assertPorts();
+              return read.call(ports, controller.signal);
+            }, controller, deadline);
+            assertPorts();
+            const { direction, bytes } = reviewChunk(value);
+            if (direction !== "server") throw new Error(failure);
+            response = wire.acceptServer(bytes);
+          }
+          if (wire.complete()) {
+            candidateRequests = wire.finish();
+            if (candidateRequests !== (candidate?.[0] === "baseline-delta" ? 58 : candidate?.[0] === "delta" ? 39 : 19)) throw new Error(failure);
+          }
+          const matchedResponse = response;
+          const result = await bounded(() => {
+            assertPorts();
+            if (wire.complete()) finalReadyDelivered = true;
+            return deliver.call(ports, "server", matchedResponse.bytes, controller.signal);
+          }, controller, deadline);
+          if (result !== undefined) throw new Error(failure);
+          await Promise.resolve();
+          assertPorts();
+          assertActive(controller, deadline);
+          handoffDeliveredMessages += matchedResponse.frames;
+        }
+        if (await bounded(() => observedResult, controller, deadline) !== true) throw new Error(failure);
+        assertPorts();
+        continue;
+      }
       if (planning && step.step === "read") {
         const wire = createFixedRc25PlanningWire();
         while (!wire.complete()) {
@@ -322,6 +393,7 @@ async function runTransport(ports, runMs, cleanupMs, probe, planning = false) {
 
   let runFailed = false;
   try {
+    if (candidate) candidateWire = createFixedRc25CandidateWire(...candidate);
     while (!readyDelivered) {
       assertPorts();
       const value = await bounded(() => {
@@ -391,6 +463,7 @@ async function runTransport(ports, runMs, cleanupMs, probe, planning = false) {
       syntheticReadOnlyHandoffMatched: true,
       handoffDeliveredMessages,
       ...(planning ? { syntheticRc25PlanningWireMatched: true, syntheticRc25CatalogRequests: 39 } : {}),
+      ...(candidate ? { syntheticRc25CandidateWireMatched: true, syntheticRc25CandidateScenario: candidate[0], syntheticRc25CandidateRequests: candidateRequests } : {}),
     } : {}),
   });
 }

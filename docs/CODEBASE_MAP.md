@@ -3000,3 +3000,10 @@ Windows 增量验收：`pnpm run build:core && pnpm run test:gateway:fins && nod
 
 - [固定候选线协议](../scripts/gateway-trust-db-native-control-candidate-wire.mjs)：十场景独立向量摘要与全部响应批次预核验、双向完整批次匹配、非法状态永久拒绝与缓冲隔离；仅合成协议候选，不直接访问连接或执行 SQL。
 - [独立固定候选回归](../scripts/gateway-trust-db-native-control-candidate-wire.cases.mjs)：固定 305002 字节的外部合成原件，实际 24/24；不纳入默认 ready/boundary。原 SCRAM/TCP 接线及实际数据库准入待验收。
+
+### 2026-12-12 · 实际候选 SCRAM 同连接 TCP 合成专项
+
+- [认证传输](../scripts/gateway-trust-db-native-auth-transport.mjs)：新增固定候选交接，材料在认证前复核、原连接 Promise/端口独占、截止/取消/关闭不变；固定双向完整批次、原生结果、合成事务三步，禁止任意 SQL 和真实准入。
+- [RC25 材料](../scripts/gateway-trust-db-native-control-sdk-material.mjs)：明确独立固定紧凑投影入口，原图摘要入口保持严格；共用全文件/链接名册及模块解析审核。
+- [固定候选线协议](../scripts/gateway-trust-db-native-control-candidate-wire.mjs)及[回归](../scripts/gateway-trust-db-native-control-candidate-wire.cases.mjs)：原十场景加连续 58 请求组合，实际 26/26。
+- [固定 pg SDK 回环](../scripts/gateway-trust-db-native-sdk.cases.mjs)及[实际候选原生回环](../scripts/gateway-trust-db-native-control-candidate-sdk.cases.mjs)：原 20 项不减，新增 32 项；同一已认证 Client 与控制器、真实 RC25 计划/严格结果、失败结算与物理合成回环回收，联合 78/78。独立外部材料，未接默认质量链或实际数据库。
