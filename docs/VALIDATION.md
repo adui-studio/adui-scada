@@ -7887,3 +7887,12 @@ Linux Node 22.16.0，清空子进程环境（仅 PATH）；原门禁 Git Blob cb
 另行交付一次性 PowerShell 7 材料收集脚本 ADui-SCADA-PR308-RC25-material.ps1（SHA-256 747e7aac756f5b0477cdbb859e5ac123f8cfacd6cdc16e0e6e3b870f4c97996c），仅在已匹配固定锁的仓库根目录启动，读取锁及固定 119 包清单、从官方 registry 下载原始 tgz、按固定 SRI 验证每包和 ZIP 内原件，输出独立临时目录分卷 ZIP；另尝试官方 Node 发行归档和校验清单/签名材料，仅对照 SHA-256，不执行且仍须独立验证发行签名。脚本固定归档清单按 LF 排序文本 SHA-256 ea05f5cd3f2db45c39bfa736c85d0aae15ffdc1a889b79edb57dbf460f392462，和实际锁图输出的 119 项、2633 字节及 FNV-1a-64 ebbe77b9f4363f63 一致；本地静态校验名称、文件名去重通过，V8 执行同等锁行 SRI 提取规则逐项匹配 119/119。当前协作环境再次实际请求 registry.npmjs.org 与 nodejs.org 均 DNS 失败，未取得新归档或运行时；无 PowerShell 环境，未实跑下载脚本，不宣称下载、ZIP 或 Node 签名已经验收。无需真实凭据、安装脚本、工作区依赖、Docker、数据库或 SQL。
 
 本轮仅新增材料计划及证据文档，未修改仓库代码、正式测试、依赖、配置、锁、镜像入口或 main；未完成本轮编码前错误复盘全文重读，不提前编写正式装配代码。独立 pg 专项历史 16 项、boundary 预计 374 项不变，本轮未运行全量质量链。下一步仅在取得固定原件及合格独立 Node 运行时后按精确解析槽位装配 RC25，核对公开入口与受控同连接生命周期，再推进规划及目录/ACL；所有真实数据库、写入、生产及独立操作授权保持拒绝。PR #308 保持 Draft、Assignee adui-dev，不合并。
+
+## 2026-12-12 · A9-07c3b2 固定 RC25 材料及独立运行时局部实证
+
+基线 0da63edb1a1e051334f49d2386b659d7bc331453。实际读取新增 119 原始 tgz，顶层 package.json 身份和文件名匹配 119/119，无重复坐标；协作 Python 计算原始 SHA-512 SRI，V8 现有固定锁图独立计算预期 119 项，规范名册 14057 字节，双方 SHA-256 10355616e9f3acd2f649ef4401565adbe0b3920a9d47510695e10ab32cfd6991 一致；V8 摘要函数经 abc 已知向量自检。首次临时探针误以为全部归档顶层目录均为 package，实际部分 @types 使用不同目录，修正为唯一顶层普通 package.json 并复验通过；未修改正式归档审核代码，不作完整 tar 成员安全审核通过判断。
+
+独立 GPG home 实际导入 Node 官方 release-keys 发布者公钥，官方完整指纹 C82FA3AE1CBEDC6BE46B9360C43CEC45C17AB93C，验证返回 GOODSIG、VALIDSIG，签名明文与随包清单 cmp 退出 0；GPG 本地 ownertrust 未设置，官方指纹独立比对。Node 发行 SHA-256 55aa7153f9d88f28d765fcdad5ae6945b5c0f98a36881703817e4c450fa76742 与签名清单一致，独立已核验 bin/node 在 env -i 下实际输出 v24.18.0/linux/x64/glibc 2.41，退出 0。不执行 npm 生命周期、第三方包入口或 SQL。
+
+实际静态读取 RC25 原件 exports、控制 facade、Toolchain createControlClient 及默认 PostgresControlDriver，尚无真实加载/同连接规划运行。旧 14 包的历史原件及证据包可定位但原始字节复制实际拒绝；正式代码前错误复盘全文已获取但未逐段通读，故仅四份文档。未执行 Windows/Vite+、完整文档检查、联合 boundary、pg 复跑或真实 Docker/PG；boundary 预计 374 项、独立历史 pg 16 项不变，全部真实准入保持拒绝，不修改依赖、锁或 main，不合并。详见 ADR-0080 第 11.8.60 节。
+
