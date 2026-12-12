@@ -1,8 +1,19 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
+import { spawn, spawnSync } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import test from "node:test";
 import { constants, gzipSync, zstdCompressSync } from "node:zlib";
-import { reviewGatewayTrustNativeToolArchive } from "./gateway-trust-db-native-archive.mjs";
+import {
+  reviewGatewayTrustNativeToolArchive,
+  reviewGatewayTrustNativeToolArchiveIdentity,
+} from "./gateway-trust-db-native-archive.mjs";
+import { runGatewayTrustNativeToolIdentityExport } from "./gateway-trust-db-native-export.mjs";
+import {
+  buildGatewayTrustNativeToolStoppedArgs,
+  verifyGatewayTrustNativeToolLocalImage,
+} from "./gateway-trust-db-native-tool.mjs";
 
 const manifestType = "application/vnd.oci.image.manifest.v1+json";
 const indexType = "application/vnd.oci.image.index.v1+json";
@@ -306,4 +317,202 @@ void test("允许固定普通目录和 Docker 辅助清单但不将辅助清单�
 void test("拒绝 Zstd 缺失校验尾部及额外帧，即使解压字节可能完全一致", () => {
   deny(fixture("manifest", "zstd-truncated").review, "文件系统层 Zstd 帧边界");
   deny(fixture("manifest", "zstd-extra").review, "文件系统层 Zstd 帧边界");
+});
+
+void test("独立元数据审核返回原登记并拒绝报告副本，不宣称完整归档通过", () => {
+  for (const mode of ["manifest", "legacy", "index"]) {
+    const f = fixture(mode);
+    const raw = tar(f.files);
+    const inspect = encode(f.inspect);
+    const image = reviewGatewayTrustNativeToolArchiveIdentity(raw, encode(f.metadata), inspect);
+    assert.equal(image.imageId, f.inspect.Id);
+    assert.equal(image.buildMetadataBound, true);
+    assert.equal(image.imageContentVerified, false);
+    assert.equal(image.imageSecurityVerified, false);
+    assert.equal(image.toolImageApproved, false);
+    assert.equal(image.startupAdmitted, false);
+    assert.ok(Object.isFrozen(image));
+    verifyGatewayTrustNativeToolLocalImage(image, inspect);
+    assert.ok(
+      buildGatewayTrustNativeToolStoppedArgs(image, "a".repeat(64), "b".repeat(32)).includes(
+        image.imageId,
+      ),
+    );
+    assert.throws(() => verifyGatewayTrustNativeToolLocalImage({ ...image }, inspect), /原始构建身份/u);
+    assert.throws(() => verifyGatewayTrustNativeToolLocalImage(f.review(raw), inspect), /原始构建身份/u);
+  }
+});
+
+void test("元数据模式仍拒绝目标清单和配置原始字节篡改", () => {
+  for (const kind of ["target", "config"]) {
+    const f = fixture();
+    const targetRaw = f.files.get(pathOf(f.target));
+    assert.ok(targetRaw);
+    const target = JSON.parse(targetRaw.toString("utf8"));
+    const path = pathOf(kind === "target" ? f.target : target.config);
+    const bytes = f.files.get(path);
+    assert.ok(bytes);
+    const raw = Buffer.from(bytes);
+    raw[0] ^= 1;
+    f.files.set(path, raw);
+    deny(
+      () => reviewGatewayTrustNativeToolArchiveIdentity(tar(f.files), encode(f.metadata), encode(f.inspect)),
+      "归档 Blob 摘要或长度",
+    );
+  }
+});
+
+void test("元数据身份不替代层原件审核，原完整归档门禁仍拒绝缺失层", () => {
+  const f = fixture();
+  f.files.delete(pathOf(f.layers[0]));
+  const image = reviewGatewayTrustNativeToolArchiveIdentity(
+    tar(f.files),
+    encode(f.metadata),
+    encode(f.inspect),
+  );
+  assert.equal(image.buildMetadataBound, true);
+  assert.equal(image.imageContentVerified, false);
+  assert.equal(image.toolImageApproved, false);
+  deny(f.review, "归档 Blob 摘要或长度");
+});
+
+/** @param {Buffer} bytes 测试二进制子进程输出，压缩编码避免 Windows 命令行长度限制。 */
+function identityOutput(bytes) {
+  const encoded = gzipSync(bytes).toString("base64");
+  return spawn(
+    process.execPath,
+    [
+      "-e",
+      "process.stdout.write(require('node:zlib').gunzipSync(Buffer.from(process.argv[1],'base64')))",
+      encoded,
+    ],
+    { stdio: ["pipe", "pipe", "pipe"], shell: false, windowsHide: true },
+  );
+}
+
+/** @param {string} [failure] 固定模拟故障。 */
+function identityExportFixture(failure = "") {
+  const f = fixture("index");
+  const archive = tar(f.files);
+  const metadata = encode(f.metadata);
+  const inspect = encode(f.inspect);
+  const original = Buffer.from("独立原构建报告");
+  /** @type {string[][]} 固定查询参数。 */
+  const calls = [];
+  /** @type {string[]} 本次独占归档路径。 */
+  const paths = [];
+  let reads = 0;
+  /** @type {Parameters<typeof runGatewayTrustNativeToolIdentityExport>[2]} 固定导出测试端口。 */
+  const ports = {
+    reviewReceipt: (root, reportRaw) => {
+      assert.equal(root, "固定仓库");
+      assert.deepEqual(reportRaw, original);
+      reads += 1;
+      return {
+        report: { retainedEvidenceMatched: true },
+        metadata,
+        inspect: failure === "receipt" && reads === 2 ? Buffer.from("变化回执") : inspect,
+        iid: f.inspect.Id,
+      };
+    },
+    createRunner: () => ({
+      startPiped: (args) => {
+        calls.push(args);
+        if (calls.length === 2)
+          return identityOutput(failure === "archive" ? Buffer.from("无效归档") : archive);
+        if (calls.length === 3 && failure === "inspect")
+          return identityOutput(encode({ ...f.inspect, RepoTags: ["changed:latest"] }));
+        return identityOutput(inspect);
+      },
+    }),
+    readBounded: (path, limit) => {
+      paths.push(path);
+      assert.equal(limit, 512 * 1024 * 1024);
+      return readFileSync(path);
+    },
+  };
+  return { f, inspect, archive, original, calls, paths, ports, reads: () => reads };
+}
+
+void test("同次身份导出保留原审核对象且独立报告不宣称层、来源或启动准入", async () => {
+  const x = identityExportFixture();
+  const { image, report } = await runGatewayTrustNativeToolIdentityExport(
+    "固定仓库",
+    x.original,
+    x.ports,
+  );
+  assert.deepEqual(x.calls, [
+    ["image", "inspect", "--format", "{{json .}}", x.f.inspect.Id],
+    ["image", "save", x.f.inspect.Id],
+    ["image", "inspect", "--format", "{{json .}}", x.f.inspect.Id],
+  ]);
+  assert.equal(x.reads(), 2);
+  assert.equal(x.paths.length, 1);
+  assert.ok(x.paths.every((path) => !existsSync(path)));
+  verifyGatewayTrustNativeToolLocalImage(image, x.inspect);
+  assert.throws(() => verifyGatewayTrustNativeToolLocalImage({ ...image }, x.inspect), /原始构建身份/u);
+  assert.equal(image.imageId, x.f.inspect.Id);
+  assert.deepEqual(
+    Object.fromEntries(
+      Object.entries(report).filter(([key]) =>
+        [
+          "status",
+          "archiveReclaimed",
+          "archiveDigest",
+          "layerDigestsVerified",
+          "sourceAuthenticated",
+          "toolImageApproved",
+          "startupAdmitted",
+          "productionAdmitted",
+        ].includes(key),
+      ),
+    ),
+    {
+      status: "GATEWAY_TRUST_NATIVE_TOOL_IDENTITY_EXPORT_REVIEWED",
+      archiveReclaimed: true,
+      archiveDigest: digest(x.archive),
+      layerDigestsVerified: false,
+      sourceAuthenticated: false,
+      toolImageApproved: false,
+      startupAdmitted: false,
+      productionAdmitted: false,
+    },
+  );
+});
+
+void test("同次身份导出漂移或无效原件拒绝且不遗留临时归档", async () => {
+  for (const { failure, stage } of [
+    { failure: "inspect", stage: /导出后镜像身份/u },
+    { failure: "archive", stage: /原始 OCI 元数据身份审核/u },
+    { failure: "receipt", stage: /原构建回执后置复验/u },
+  ]) {
+    const x = identityExportFixture(failure);
+    await assert.rejects(
+      runGatewayTrustNativeToolIdentityExport("固定仓库", x.original, x.ports),
+      stage,
+    );
+    assert.equal(x.calls.length, 3);
+    assert.ok(x.paths.every((path) => !existsSync(path)));
+  }
+});
+
+void test("真实双容器身份预检入口拒绝额外参数或缺少原构建报告，不访问 Docker", () => {
+  const file = fileURLToPath(new URL("./gateway-trust-db-dual-identity-run.mjs", import.meta.url));
+  const flag = "--confirm-review-gateway-trust-dual-identity";
+  for (const args of [[], [flag, "other"], [flag]]) {
+    const result = spawnSync(process.execPath, [file, ...args], {
+      input: "{}",
+      encoding: "utf8",
+      timeout: 10000,
+    });
+    assert.equal(result.status, 1);
+    assert.equal(result.signal, null);
+    assert.equal(result.stdout, "");
+    assert.match(
+      result.stderr,
+      args.length === 1 && process.platform === "win32"
+        ? /原生工具镜像身份装配；原构建回执复验/u
+        : /需要唯一固定确认参数及 Windows 本机 Docker Desktop/u,
+    );
+  }
 });

@@ -1231,6 +1231,26 @@ export async function startGatewayTrustDbDualNativeProbe(runner, record) {
 }
 
 /**
+ * 固定双镜像及空资源名册只读预检，不创建记录或签发操作许可。
+ * @param {DockerRun} run 原本机 Docker 端口。
+ * @param {NativeImageProof} image 同模块原始镜像审核对象。
+ */
+export function preflightGatewayTrustDbDualHost(run, image) {
+  const context = { run, image };
+  verifyNativeImageOnHost(context);
+  requireMatch(
+    list(run, "container", "name=" + nativeToolName).length === 0,
+    "可信采集已有同名工具容器，禁止接管",
+  );
+  preflightGatewayTrustDbHost(run);
+  requireMatch(
+    list(run, "container", "name=" + nativeToolName).length === 0,
+    "可信采集已有同名工具容器，禁止接管",
+  );
+  verifyNativeImageOnHost(context);
+}
+
+/**
  * 固定同进程候选接线，不接收外部审批器、命令或凭据。
  * 当前独立操作门禁固定拒绝，任何本地凭据或远端资源创建前必须通过。
  * @param {Runner} runner 原本机 Docker 端口。
@@ -1244,18 +1264,7 @@ export function runGatewayTrustDbDualLab(runner, image) {
   }
   return executeGatewayTrustDualLabCandidate(runner, image, {
     preflight: (_runner, proof) => {
-      const context = { run: currentRun(), image: proof };
-      verifyNativeImageOnHost(context);
-      requireMatch(
-        list(run, "container", "name=" + nativeToolName).length === 0,
-        "可信采集已有同名工具容器，禁止接管",
-      );
-      preflightGatewayTrustDbHost(run);
-      requireMatch(
-        list(run, "container", "name=" + nativeToolName).length === 0,
-        "可信采集已有同名工具容器，禁止接管",
-      );
-      verifyNativeImageOnHost(context);
+      preflightGatewayTrustDbDualHost(currentRun(), proof);
       currentRun();
     },
     assertApproved: () => {

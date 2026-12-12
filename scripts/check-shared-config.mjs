@@ -1174,6 +1174,15 @@ assert.ok(
   !scripts.ready?.includes("db:prisma8:gateway:host:preflight"),
   "实际 Docker 宿主核验必须独立显式执行",
 );
+assert.equal(
+  scripts["db:prisma8:gateway:lab:dual:identity"],
+  "node scripts/gateway-trust-db-dual-identity-run.mjs",
+);
+assert.ok(
+  !scripts.ready?.includes("db:prisma8:gateway:lab:dual:identity"),
+  "真实双容器镜像身份预检必须独立显式执行",
+);
+
 assert.equal(scripts["db:prisma8:gateway:lab:empty"], "node scripts/gateway-trust-db-lab-run.mjs");
 assert.ok(
   !scripts.ready?.includes("db:prisma8:gateway:lab:empty"),

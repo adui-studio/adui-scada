@@ -244,8 +244,8 @@ function unpackLayer(bytes, mediaType, budget) {
   return result.buffer;
 }
 
-/** @param {Buffer} archiveRaw 原始归档 @param {Buffer} metadataRaw 原构建证据 @param {Buffer} inspectRaw 本机镜像检查 @param {Pick<ReturnType<typeof createNativeToolFilesystemModel>, "apply">} [model] 可选的同次内层文件系统模型 */
-function reviewArchive(archiveRaw, metadataRaw, inspectRaw, model) {
+/** @param {Buffer} archiveRaw 原始归档 @param {Buffer} metadataRaw 原构建证据 @param {Buffer} inspectRaw 本机镜像检查 */
+function readArchiveIdentity(archiveRaw, metadataRaw, inspectRaw) {
   const files = readArchive(archiveRaw);
   const used = new Set();
   const layout = readJson(files.get("oci-layout"));
@@ -310,6 +310,24 @@ function reviewArchive(archiveRaw, metadataRaw, inspectRaw, model) {
     inspectRaw,
     isIndex ? targetRaw : undefined,
   );
+  return { files, used, manifest, config, manifestDescriptor, attestations, identity };
+}
+
+/**
+ * 仅核验原始 OCI 元数据与构建回执身份，返回同模块登记的原对象。
+ * 不读取层内容、签发完整归档证据或授予创建与启动许可。
+ * @param {Buffer} archiveRaw 原始归档。
+ * @param {Buffer} metadataRaw 原构建证据。
+ * @param {Buffer} inspectRaw 本机镜像检查。
+ */
+export function reviewGatewayTrustNativeToolArchiveIdentity(archiveRaw, metadataRaw, inspectRaw) {
+  return readArchiveIdentity(archiveRaw, metadataRaw, inspectRaw).identity;
+}
+
+/** @param {Buffer} archiveRaw 原始归档 @param {Buffer} metadataRaw 原构建证据 @param {Buffer} inspectRaw 本机镜像检查 @param {Pick<ReturnType<typeof createNativeToolFilesystemModel>, "apply">} [model] 可选的同次内层文件系统模型 */
+function reviewArchive(archiveRaw, metadataRaw, inspectRaw, model) {
+  const { files, used, manifest, config, manifestDescriptor, attestations, identity } =
+    readArchiveIdentity(archiveRaw, metadataRaw, inspectRaw);
   let expandedBytes = 0;
   const layers = [];
   for (const [index, descriptor] of manifest.layers.entries()) {

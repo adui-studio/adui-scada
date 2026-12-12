@@ -3019,3 +3019,9 @@ Windows 增量验收：`pnpm run build:core && pnpm run test:gateway:fins && nod
 - `scripts/gateway-trust-db-dual-lab.mjs`：无实际 Docker 导入的内部一次性编排，先预检和审批、再凭据及资源准备、原登记消费、探针结果约束和独立本地回收。
 - `scripts/gateway-trust-db-host.mjs` 的 `runGatewayTrustDbDualLab`：固定现有宿主接口接线，实际创建与启动审批仍固定拒绝，不提供 CLI。
 - `scripts/gateway-trust-db-dual-lab.cases.mjs` 与 `scripts/gateway-trust-db-resources.cases.mjs`：离线核心及固定接线负向回归，统一进入 `test:gateway:trust:host`；不代表真实双容器或数据库准入。
+
+## A9-07c3b2 原生工具独立身份装配
+
+- `scripts/gateway-trust-db-native-archive.mjs` 的 `reviewGatewayTrustNativeToolArchiveIdentity`：原 OCI 元数据审核对象，仅绑定身份，不替代原逐层归档审核。
+- `scripts/gateway-trust-db-native-export.mjs` 的 `runGatewayTrustNativeToolIdentityExport`：同进程原回执、固定本机导出及后置复核，保留原审核对象；旧完整导出仍要求层摘要通过。
+- `scripts/gateway-trust-db-dual-identity-run.mjs` 与宿主 `preflightGatewayTrustDbDualHost`：独立只读双镜像及空资源预检，所有真实操作门禁仍拒绝，CLI 报告不可恢复原登记。

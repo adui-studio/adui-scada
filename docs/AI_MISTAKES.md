@@ -2529,3 +2529,9 @@
 - 实际现象：新增独立编排测试 Node 8/8，但 TypeScript 5.8.3 strict checkJs 首次报告 4 处 TS2502，涉及 checkInput 的 r/i 与两个撤销方法的 r；测试夹具中的 `typeof runner`、`typeof image` 经泛型编排及返回对象形成间接自引用推导。
 - 最小修复：对原宿主测试端口使用 `object`，原镜像使用 `{imageId: string}` 的直接 JSDoc 参数结构，保留对象身份严格相等断言，不修改真实宿主接口，不关闭检查。实际两个 MJS 语法、strict checkJs 及原生 Node 8/8 复验通过，测试及核心 Blob 已与远端候选一致。
 - 防复发：在 JS 泛型夹具的回调和返回闭包间避免自引用 `typeof` 推导，先采用明确定义的最小结构类型，保持原对象身份和负向测试；局部类型和测试通过不替代 Windows 正式全仓检查。实际固定宿主接线及 Docker 尚待验收。
+
+### E-293 · 双容器编排测试提取未绑定方法导致 Lint 警告（候选修复待 Windows 复验）
+
+- 实际现象：维护者在 6a855d49 格式化工作区正式宿主 168/169（1 既有平台跳过、零失败）及中文/共享配置/114 文档通过，但 Vite+ 742 个受检文件报告 1 条 typescript(unbound-method) 警告，位置为 `gateway-trust-db-dual-lab.cases.mjs` 的 `const original = f.operations.preflight`；纯格式提交 f49b20d2 不关闭该警告。与 E-016 同类。
+- 最小修复：提取时显式 `bind(f.operations)` 保留原方法接收者，仍以原预检记录调用并注入第二/第三次漂移，不删除断言、不关闭 Lint。协作实际恢复维护者格式后字节并核对 Blob 2953ed7ee02d60fa4234845987b188018c2fa7cf，Node 22.16.0 语法与专项 8/8（68.098326ms）通过；不宣称 Vite+ 零警告已经实机复验。
+- 防复发：替换对象方法作测试注入前用箭头函数或显式绑定，避免未绑定方法；格式化后核对实际 Lint 警告数量，而非仅退出码或提交说明。正式 Windows Vite+ 复验后关闭本条。

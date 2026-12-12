@@ -244,7 +244,7 @@ void test("候选编排使用同一端口和原始登记且不签发真实准入
 void test("审批后及凭据准备后复验漂移均阻止任何资源创建", async () => {
   for (const occurrence of [2, 3]) {
     const f = fixture();
-    const original = f.operations.preflight;
+    const original = f.operations.preflight.bind(f.operations);
     let observed = 0;
     f.operations.preflight = (r, i) => {
       original(r, i);

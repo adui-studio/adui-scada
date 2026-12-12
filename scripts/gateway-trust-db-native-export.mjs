@@ -138,8 +138,9 @@ function sha256(bytes) {
  * @param {string} root 仓库根目录
  * @param {Buffer} originalReport 独立保留的原构建报告
  * @param {ExportPorts} ports 内部固定依赖
+ * @param {boolean} identityOnly 内部独立元数据审核模式，完整审核入口固定为否。
  */
-export async function runGatewayTrustNativeToolExport(root, originalReport, ports) {
+async function runNativeToolExport(root, originalReport, ports, identityOnly) {
   /** @type {string | undefined} 本轮独占临时目录 */
   let scratch;
   let stage = "原构建回执复验";
@@ -206,13 +207,13 @@ export async function runGatewayTrustNativeToolExport(root, originalReport, port
     const bytes = ports.readBounded(path, archiveLimit);
     if (bytes.length !== streamed.size || sha256(bytes) !== streamed.sha256)
       fail("归档管道与文件不一致");
-    stage = "原始 OCI 归档摘要审核";
+    stage = identityOnly ? "原始 OCI 元数据身份审核" : "原始 OCI 归档摘要审核";
     const archive = ports.reviewArchive(bytes, retained.metadata, before.bytes);
     if (
       archive.imageId !== retained.iid ||
       archive.archiveDigest !== "sha256:" + streamed.sha256 ||
       archive.archiveBytes !== streamed.size ||
-      archive.layerDigestsVerified !== true ||
+      archive.layerDigestsVerified !== !identityOnly ||
       archive.buildMetadataBound !== true
     ) {
       fail("归档审核身份与导出证据不一致");
@@ -246,7 +247,9 @@ export async function runGatewayTrustNativeToolExport(root, originalReport, port
     report = {
       ...retained.report,
       ...archive,
-      status: "GATEWAY_TRUST_NATIVE_TOOL_IMAGE_EXPORT_REVIEWED",
+      status: identityOnly
+        ? "GATEWAY_TRUST_NATIVE_TOOL_IDENTITY_EXPORT_REVIEWED"
+        : "GATEWAY_TRUST_NATIVE_TOOL_IMAGE_EXPORT_REVIEWED",
       buildInspectSha256: sha256(retained.inspect),
       beforeInspectSha256: before.sha256,
       afterInspectSha256: after.sha256,
@@ -286,6 +289,52 @@ export async function runGatewayTrustNativeToolExport(root, originalReport, port
   }
   if (failures.length > 0 || report === undefined) fail(failures.join("；") || "报告未完成");
   return Object.freeze({ ...report, archiveReclaimed: true });
+}
+
+/** @param {string} root 仓库根目录。 @param {Buffer} originalReport 原构建报告。 @param {ExportPorts} ports 完整归档审核端口。 */
+export async function runGatewayTrustNativeToolExport(root, originalReport, ports) {
+  return runNativeToolExport(root, originalReport, ports, false);
+}
+
+/**
+ * 独立元数据身份装配：复用同一有界导出与原回执复验，不放宽原完整审核。
+ * 只在导出、后置回执及本地回收全部成功后交付原审核对象，报告副本不作为登记。
+ * @param {string} root 仓库根目录。
+ * @param {Buffer} originalReport 独立保留的原构建报告。
+ * @param {Omit<ExportPorts, "reviewArchive" | "reviewRetainedArchive">} ports 原固定导出端口。
+ */
+export async function runGatewayTrustNativeToolIdentityExport(root, originalReport, ports) {
+  const { reviewGatewayTrustNativeToolArchiveIdentity } =
+    await import("./gateway-trust-db-native-archive.mjs");
+  /** @type {{image?: ReturnType<typeof reviewGatewayTrustNativeToolArchiveIdentity>}} 本次原审核对象。 */
+  const session = {};
+  const report = await runNativeToolExport(
+    root,
+    originalReport,
+    {
+      reviewReceipt: ports.reviewReceipt,
+      createRunner: ports.createRunner,
+      readBounded: ports.readBounded,
+      reviewArchive: (bytes, metadata, inspect) => {
+        const identity = reviewGatewayTrustNativeToolArchiveIdentity(bytes, metadata, inspect);
+        session.image = identity;
+        return {
+          ...identity,
+          archiveDigest: "sha256:" + sha256(bytes),
+          archiveBytes: bytes.length,
+          layerDigestsVerified: false,
+        };
+      },
+    },
+    true,
+  );
+  if (!session.image) fail("原始工具镜像审核对象缺失");
+  return Object.freeze({ image: session.image, report });
+}
+
+/** @param {unknown} error 仅本模块签发的固定诊断可公开。 */
+export function gatewayTrustNativeToolExportErrorMessage(error) {
+  return error instanceof NativeToolExportError ? error.message : "内部诊断已脱敏";
 }
 
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
