@@ -8006,3 +8006,22 @@ Linux 固定 Node v24.18.0、x64、glibc 2.41；非 root、清空环境、Node p
 最终实际 Node 联合 88/88，0 失败/取消/跳过/todo，15868.812387ms，日志 SHA-256 bcd73bded30182a1dc71247343333c9d841e087f58afb06e430ce45ab5cebf06；固定 TS6.0.3、@types/node 24.19.2 局部 allowJs/checkJs/strict/noEmit/NodeNext/ES2024 通过，六份 node --check 通过，原中文扫描器在局部工作树实际检查 13 个文件通过。六实测 Blob：auth-transport 327cc46519933d39ed46d8bee9d714066c9552da、candidate-sdk.cases 7bdb81ec80f5602f4eefaf9a846e01f542e90d6a、candidate-wire.cases c564ad1c41973a1697d0e8f2d3a0cdc9f308dea2、candidate-wire 23178fcbb75567f3d7b72d694fd87be8fb7558bc、plan-transcript 5d9b4f6afacacbd84fb47d9c9fbdde383d0e3fb9、sdk.cases 9cea7c919a995ea40fa767a593a4b65984e5ad84。
 
 证据 ZIP ADui-SCADA-PR308-initial-preview-evidence.zip SHA-256 5436bbe132a8b00faf53cdffc5a3783b7ec58b1ac3fb7a2a804fd1362ebb4c3c，20 文件；含本批六源码、独立捕获原件、探针、日志、复现说明。原件仍独立于仓库默认质量链。AI_MISTAKES 原文已完整取得并对全部记录程序化扫描、核查相关条目；未逐段人工复读全文。协作环境无法 git 直连或运行完整 pnpm/Vite+、Windows、Docker/PG19，因此仅声明上述局部实测；默认 boundary 预计 383、独立 pg 20 项不变。真实身份/目录/ACL、GUC、实际事务及后端回收均未验收；不连接 PostgreSQL、不执行 DDL/DML、授权或初始化，全部真实准入 false。
+
+## 2026-12-12 · A9-07c3b2 同一原生连接身份与初始 ACL 静态取证
+
+父提交 `321776cc80f96cdfdb5e2ce7e36ba0680b67c762`，实际远端 PR #308 Draft/Open，Assignee adui-dev。本次通过 GitHub 读取固定父提交源码，在协作 V8 对源码执行十项结构条件核查，10/10 与源码事实一致；这是源码审查条件，不是单元、协议、SQL 运行或实机通过数。
+
+| 固定源 | 父提交 Git Blob |
+| --- | --- |
+| `scripts/gateway-trust-db-initial.mjs` | `ed96fd0b7b33fef65b84d1bba7de7453ea5a3aee` |
+| `scripts/prisma8-fresh-empty-preflight.mjs` | `81ac154f4e587916745c9d449f36072625faae26` |
+| `scripts/gateway-trust-db-psql.mjs` | `595207c4da3eada93f6133545f9bdfdd033f95e3` |
+| `scripts/gateway-trust-db-initial-session.mjs` | `2228505e0d132dc3da8f59fedc6ed720be569d02` |
+| `scripts/gateway-trust-db-native-auth-transport.mjs` | `327cc46519933d39ed46d8bee9d714066c9552da` |
+| `scripts/gateway-trust-db-native-control-plan-transcript.mjs` | `5d9b4f6afacacbd84fb47d9c9fbdde383d0e3fb9` |
+| `scripts/gateway-trust-db-catalog.mjs` | `87fdce57109d8622d51911bc0b7927ef74e10bfc` |
+| `scripts/gateway-trust-db-bootstrap.mjs` | `b1e88a2c39a89ffb8dedb9ad5d8d80b00ac8aa44` |
+
+静态条件依次为：六项 SET LOCAL；初始两次读取后回滚和关闭；身份行包含集群/后端/SCRAM/回环/只读；23 类空目录；仅排除非 plpgsql 扩展；初始集群 SQL 仅含 public 直接 ACL 而无 datacl/pg_auth_members/pg_init_privs；安装后 ACL 模块依赖检查角色和 marker 且系统 ACL 查询排除控制函数；psql 启动选项提供强制 SCRAM 及只读默认而固定服务端启动选项未提供后者；初始登记复核限定单容器；原生认证传输固定三步及合成初始 GUC。另人工审阅 `gateway-trust-db-native-session.mjs`（Blob `83d60a8a538d7e71e043bfb19ffa4b40c7b1e187`）和 `gateway-trust-db-dual-runtime.mjs`（Blob `b2206d0f02408637eb8edecbaf867755f9909c9a`），现有身份候选持有事务及关闭生命周期、只检查 rows 形状且未知在途不回滚；双容器过渡仅纯快照比较，不签发认证或实际网络证据。未重新计算这些源码的本地 Blob，不称本轮原生测试执行。
+
+Git 直连 DNS 失败；当前协作容器 Node 22.16.0，未取得原固定 Node 24.18.0、133 包 RC25 材料和上轮初始预览证据包。错误复盘全文 2472 行已取回并扫描相关记录，未逐段通读；遵循 AGENTS 本批仅文档审查及取证，不修改正式代码/测试/依赖/锁/入口。未复跑历史联合 88/88、未执行 Vite+、正式文档校验、Windows、Docker 或 PG19。默认 boundary 预计 383、独立 pg 20 项保持，真实身份、目录/ACL、GUC、回滚、后端回收及生产/写入等准入仍未通过。后续按 ADR-0080 第 11.8.71 节实施离线候选，真实操作仍须独立授权。
