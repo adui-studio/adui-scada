@@ -96,7 +96,7 @@ export function buildGatewayTrustContainerArgs(record) {
     "--tmpfs", target.secretDirectory + ":" + target.tmpfsOptions,
     "--interactive", "--user", "0:0", "--restart", "no", "--log-driver", "none",
     "--security-opt", "no-new-privileges=true", "--entrypoint", target.entrypoint,
-    "docker.io/library/postgres@sha256:3fb624f672a1cb628d0bdc0f533cffad31345421eedf16ab1f85ed1ea0d07d2e",
+    "docker.io/library/postgres@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e",
     ...gatewayTrustBootstrapCommand,
   ];
 }

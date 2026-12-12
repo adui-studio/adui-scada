@@ -51,6 +51,7 @@ function fixture(prepared = false) {
       assert.equal(args[2], "--format");
       assert.ok(!args[3].includes(".Env"));
       assert.ok(!args[3].includes("{{json .}}"));
+      assert.deepEqual(args.slice(4, -1), kind === "image" ? ["--platform", "linux/amd64"] : []);
       assert.equal(args.at(-1), { image: target.image, container: containerId, network: networkId, volume: target.volume }[kind]);
       stdout = JSON.stringify(state[kind]);
     } else {
@@ -78,6 +79,7 @@ void test("新建前固定镜像及名称和项目标签双重检查均通过", 
   const result = preflightGatewayTrustDbHost(f.run);
   assert.equal(result.status, "GATEWAY_TRUST_HOST_PREFLIGHT_PASS");
   assert.equal(result.imageIdKind, "CONFIG_DIGEST");
+  assert.equal(target.image, "docker.io/library/postgres@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e");
   assert.equal(result.resourcesAbsent, true);
   assert.equal(result.preparedHostVerified, false);
   assert.equal(f.calls.length, 15);
@@ -112,6 +114,30 @@ void test("传统镜像与容器存储后端分别绑定固定摘要和描述符
   f.image.descriptor = null;
   f.image.arch = "arm64";
   assert.throws(() => preflightGatewayTrustDbHost(f.run), /固定镜像平台不一致/u);
+});
+
+void test("固定镜像索引按 AMD64 解析实际描述符且不接受索引身份替代平台身份", () => {
+  const f = fixture();
+  f.state.override = (args) => {
+    if (args[0] !== "image") return;
+    assert.deepEqual(args.slice(4), ["--platform", "linux/amd64", "docker.io/library/postgres@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e"]);
+    return { status: 0, stdout: JSON.stringify({
+      id: "sha256:3fb624f672a1cb628d0bdc0f533cffad31345421eedf16ab1f85ed1ea0d07d2e",
+      descriptor: { digest: "sha256:3fb624f672a1cb628d0bdc0f533cffad31345421eedf16ab1f85ed1ea0d07d2e", mediaType: "application/vnd.oci.image.manifest.v1+json", size: 3251, platform: { os: "linux", architecture: "amd64" }, annotations: { "org.opencontainers.image.version": "19.0" } },
+      os: "linux", arch: "amd64",
+    }) };
+  };
+  const result = preflightGatewayTrustDbHost(f.run);
+  assert.equal(result.imageId, target.manifestDigest);
+  assert.equal(result.imageIdKind, "TARGET_DESCRIPTOR");
+  assert.equal(result.descriptorSize, 3251);
+  assertNoAdmission(result);
+  assert.equal(f.calls.filter((args) => args[0] === "image").length, 2);
+
+  const invalid = fixture();
+  invalid.image.id = target.indexDigest;
+  invalid.image.descriptor = { digest: target.indexDigest, mediaType: "application/vnd.oci.image.index.v1+json", size: 3251 };
+  assert.throws(() => preflightGatewayTrustDbHost(invalid.run), /固定镜像身份不一致/u);
 });
 
 void test("任一名称冲突或带项目标签的残留均拒绝且不接管", () => {

@@ -12,7 +12,7 @@ void test("停止态容器仅使用固定镜像、独占网络卷与受限内存
   assert.deepEqual(args.slice(0, 2), ["container", "create"]);
   assert.equal(option("--pull"), "never");
   assert.equal(option("--platform"), "linux/amd64");
-  assert.ok(args.includes("docker.io/library/postgres@sha256:3fb624f672a1cb628d0bdc0f533cffad31345421eedf16ab1f85ed1ea0d07d2e"));
+  assert.ok(args.includes("docker.io/library/postgres@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e"));
   assert.equal(option("--network"), record.networkId);
   assert.equal(option("--mount"), "type=volume,source=adui-scada-gateway-trust-data,target=/var/lib/postgresql,volume-nocopy");
   assert.equal(option("--tmpfs"), gatewayTrustBootstrap.secretDirectory + ":" + gatewayTrustBootstrap.tmpfsOptions);

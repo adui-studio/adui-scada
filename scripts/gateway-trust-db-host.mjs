@@ -24,7 +24,7 @@ export const gatewayTrustDbTarget = Object.freeze({
   database: "adui_scada_gateway_trust_lab",
   owner: "adui_scada_gateway_lab_owner",
   inspector: "adui_scada_gateway_lab_inspector",
-  image: "docker.io/library/postgres@" + manifestDigest,
+  image: "docker.io/library/postgres@" + indexDigest,
   indexDigest,
   manifestDigest,
   configDigest,
@@ -85,7 +85,8 @@ function checked(run, args, stage) {
 }
 
 function inspect(run, kind, name, format, stage) {
-  const output = checked(run, [kind, "inspect", "--format", format, name], stage);
+  const platformArgs = kind === "image" ? ["--platform", target.platform] : [];
+  const output = checked(run, [kind, "inspect", "--format", format, ...platformArgs, name], stage);
   try {
     return JSON.parse(output);
   } catch {

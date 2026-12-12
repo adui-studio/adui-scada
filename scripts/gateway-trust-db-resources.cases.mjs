@@ -31,6 +31,7 @@ function fixture() {
     if (kind === "info") stdout = state.platform;
     else if (kind === "image" && action === "inspect") {
       assert.equal(args.at(-1), target.image);
+      assert.deepEqual(args.slice(4, -1), ["--platform", "linux/amd64"]);
       stdout = JSON.stringify({ id: target.configDigest, os: "linux", arch: "amd64", descriptor: null });
     } else if (action === "ls") {
       const filter = args.at(-1);
@@ -67,7 +68,9 @@ function fixture() {
         assert.equal(kind, "container");
         assert.equal(creation, state.creation);
         assert.equal(state.container, null);
-        assert.ok(args.includes("--pull") && args.includes("never"));
+        assert.equal(args[args.indexOf("--pull") + 1], "never");
+        assert.equal(args[args.indexOf("--platform") + 1], "linux/amd64");
+        assert.equal(args.at(-gatewayTrustBootstrapCommand.length - 1), target.image);
         assert.ok(args.includes(networkId));
         assert.deepEqual(args.slice(-gatewayTrustBootstrapCommand.length), [...gatewayTrustBootstrapCommand]);
         state.container = { id: containerId, name: "/" + target.container, image: target.configDigest,
