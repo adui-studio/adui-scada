@@ -1880,6 +1880,127 @@ export function stopGatewayTrustDbRetainedLab(run, args) {
   }
 }
 
+/** @param {ReturnType<typeof readRetainedRetirementSnapshot>} current 已核验的本次退出现场。 */
+function retainedRetirementFingerprint(current) {
+  return reservationFingerprint({
+    purpose: "GATEWAY_TRUST_RETAINED_RETIREMENT_V1",
+    snapshot: current.snapshot,
+    lifecycle: current.lifecycle,
+  });
+}
+
+/** 已退出现场只读退役计划，不读取卷内容或签发删除授权。
+ * @param {DockerRun} run 固定本机端口。 */
+export function planGatewayTrustDbRetainedRetirement(run) {
+  const current = readRetainedRetirementSnapshot(run, "exited");
+  return report("GATEWAY_TRUST_RETAINED_RETIREMENT_PLAN", {
+    ...current.snapshot.image,
+    diagnosticOnly: true,
+    containerState: "EXITED",
+    containerExitCode: 0,
+    exitMetadataVerified: true,
+    retirementFingerprint: retainedRetirementFingerprint(current),
+    resourcesRetained: true,
+    retirementAdmitted: false,
+    dataVolumeDeletionRequired: true,
+    dataVolumeContentVerified: false,
+    clusterIdentityVerified: false,
+    databaseAuthenticated: false,
+    databaseBackendsReclaimed: false,
+    recordRecreated: false,
+    reusableSession: false,
+  });
+}
+
+/** @param {DockerRun} run 固定本机端口。 @param {ReturnType<typeof readRetainedRetirementSnapshot>} before 本次已核验的退出快照。 @param {boolean} volumeExpected 专用卷是否仍应存在。 */
+function verifyRetainedRetirementRemainder(run, before, volumeExpected) {
+  const remaining = reserveSnapshot(run, before.record, volumeExpected);
+  requireMatch(
+    isDeepStrictEqual(remaining.image, before.snapshot.image) &&
+      isDeepStrictEqual(remaining.volume, volumeExpected ? before.snapshot.volume : null) &&
+      emptyMap(remaining.network.members) &&
+      isDeepStrictEqual(
+        retainedNetworkIdentity(remaining.network),
+        retainedNetworkIdentity(before.snapshot.network),
+      ) &&
+      list(run, "container", "name=" + nativeToolName).length === 0,
+    "可信采集保留现场退役剩余资源漂移",
+  );
+}
+
+/**
+ * 仅在维护者明确接受本次已初始化专用数据卷不可恢复删除后，精确退役零退出现场。
+ * 不恢复原登记，不读卷内容，不停止或启动容器，不强制删除或在失败后重试。
+ * 维护者须独占本机 Docker；卷按名称删除，重复快照不能消除外部并发替换风险。
+ * @param {DockerRun} run 固定本机端口。
+ * @param {readonly string[]} args 固定永久删除确认及本次退出现场摘要。
+ */
+export function removeGatewayTrustDbRetainedLab(run, args) {
+  requireMatch(
+    args.length === 2 &&
+      args[0] === "--confirm-delete-disposable-retained-lab" &&
+      typeof args[1] === "string" &&
+      /^[a-f0-9]{64}$/u.test(args[1]),
+    "可信采集保留现场退役必须明确确认永久删除专用数据卷并提供本次退役摘要",
+  );
+  let stage = "已退出现场复核";
+  try {
+    const before = readRetainedRetirementSnapshot(run, "exited");
+    requireMatch(
+      retainedRetirementFingerprint(before) === args[1],
+      "可信采集本次退役摘要与实际现场不一致",
+    );
+    const { record } = before;
+    stage = "专用已退出容器删除";
+    checked(run, ["container", "rm", record.containerId], stage);
+    stage = "容器删除后及专用卷删除前复核";
+    verifyRetainedRetirementRemainder(run, before, true);
+    stage = "专用已初始化数据卷删除";
+    checked(run, ["volume", "rm", target.volume], stage);
+    stage = "专用卷删除后及网络删除前复核";
+    verifyRetainedRetirementRemainder(run, before, false);
+    stage = "专用隔离网络删除";
+    checked(run, ["network", "rm", record.networkId], stage);
+    stage = "退役资源删除后复核";
+    const absent = preflightGatewayTrustDbHost(run);
+    requireMatch(
+      isDeepStrictEqual(readImage(run), before.snapshot.image) &&
+        list(run, "container", "name=" + nativeToolName).length === 0,
+      "可信采集退役后固定镜像或工具名册漂移",
+    );
+    for (const kind of ["container", "network", "volume"]) {
+      requireMatch(
+        list(run, kind, "label=" + creationLabel + "=" + record.creationId).length === 0,
+        "可信采集退役后仍有本次标签资源",
+      );
+    }
+    requireResources(run);
+    return Object.freeze({
+      ...report("GATEWAY_TRUST_RETAINED_LAB_REMOVED", {
+        resourcesAbsent: absent.resourcesAbsent,
+        containerRemoved: true,
+        volumeRemoved: true,
+        networkRemoved: true,
+        imageRetained: true,
+        retirementCompleted: true,
+        retirementAdmitted: false,
+        dataVolumeContentVerified: false,
+        clusterIdentityVerified: false,
+        databaseAuthenticated: false,
+        databaseBackendsReclaimed: false,
+        recordRecreated: false,
+        reusableSession: false,
+        startupAdmitted: false,
+      }),
+      resourcesRemoved: true,
+    });
+  } catch {
+    throw new GatewayTrustHostError(
+      "可信采集保留现场退役失败：" + stage + "；保留剩余现场，禁止重试或自动删除",
+    );
+  }
+}
+
 /**
  * 独立维护者处置，仅删除本次重新核验且从未启动的专用实验资源。
  * 明确确认表示维护者接受专用数据卷的不可恢复删除；元数据不能证明卷内无数据。
@@ -1976,6 +2097,13 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       process.argv[2] === "--stop-retained-lab" &&
       process.argv[3] === "--confirm-stop-retained-lab" &&
       /^[a-f0-9]{64}$/u.test(process.argv[4]);
+    const retirementPlan =
+      process.argv.length === 3 && process.argv[2] === "--plan-retained-retirement";
+    const retire =
+      process.argv.length === 5 &&
+      process.argv[2] === "--retire-retained-lab" &&
+      process.argv[3] === "--confirm-delete-disposable-retained-lab" &&
+      /^[a-f0-9]{64}$/u.test(process.argv[4]);
     const cleanup =
       process.argv.length === 4 &&
       process.argv[2] === "--cleanup-stopped-lab" &&
@@ -1986,6 +2114,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
         diagnoseRetained ||
         stopPlan ||
         stopRetained ||
+        retirementPlan ||
+        retire ||
         cleanup,
       "可信采集宿主只读入口不接受额外参数",
     );
@@ -2002,7 +2132,11 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
             ? planGatewayTrustDbRetainedStop(run)
             : stopRetained
               ? stopGatewayTrustDbRetainedLab(run, process.argv.slice(3))
-              : preflightGatewayTrustDbHost(run);
+              : retirementPlan
+                ? planGatewayTrustDbRetainedRetirement(run)
+                : retire
+                  ? removeGatewayTrustDbRetainedLab(run, process.argv.slice(3))
+                  : preflightGatewayTrustDbHost(run);
     process.stdout.write(JSON.stringify(result) + "\n");
     if ((diagnose || diagnoseRetained) && "outcome" in result && result.outcome === "READ_FAILED") {
       process.exitCode = 1;

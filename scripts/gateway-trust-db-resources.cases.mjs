@@ -20,6 +20,8 @@ import {
   diagnoseGatewayTrustDbRetainedLab,
   planGatewayTrustDbRetainedStop,
   stopGatewayTrustDbRetainedLab,
+  planGatewayTrustDbRetainedRetirement,
+  removeGatewayTrustDbRetainedLab,
   removeGatewayTrustDbStoppedLab,
   verifyStoppedGatewayTrustDbContainer,
   startGatewayTrustDbContainer,
@@ -2310,6 +2312,288 @@ void test("停止计划拒绝异常进程字段和生命周期二次读取漂移
       : result;
   assert.throws(() => planGatewayTrustDbRetainedStop(f.run), /现场在复核期间漂移/u);
   assert.deepEqual(stopActions(f), []);
+});
+
+function retainedRetirementFixture(indexBacked = false) {
+  const f = retainedStopFixture(indexBacked);
+  setRetainedFixtureState(f.f, "exited");
+  f.lifecycle.pid = 0;
+  f.lifecycle.finishedAt = "2026-12-12T00:00:00Z";
+  /** @type {string[][]} 本次退役执行端口全部调用。 */
+  const calls = [];
+  /** @type {string[][]} 本次退役删除调用。 */
+  const removals = [];
+  const changes = {
+    fail: "",
+    unknown: "",
+    /** @type {(kind: string) => void} 删除后的现场漂移探针。 */
+    afterRemove: () => {},
+  };
+  /** @type {Parameters<typeof removeGatewayTrustDbRetainedLab>[0]} 本次固定退役执行端口。 */
+  const run = (args, showOutput, timeout) => {
+    calls.push(args);
+    assert.equal(showOutput, false);
+    assert.equal(timeout, 30000);
+    if (args[1] !== "rm") return f.run(args, showOutput, timeout);
+    const kind = args[0];
+    removals.push(args);
+    if (kind === changes.fail) return { status: 1, stdout: "模拟秘密" };
+    if (kind === "container") {
+      assert.deepEqual(args, ["container", "rm", containerId]);
+      f.f.state.container = null;
+      f.f.state.network.members = {};
+    } else if (kind === "volume") {
+      assert.deepEqual(args, ["volume", "rm", target.volume]);
+      f.f.state.volume = null;
+    } else if (kind === "network") {
+      assert.deepEqual(args, ["network", "rm", networkId]);
+      f.f.state.network = null;
+    } else throw new Error("禁止删除其他资源");
+    changes.afterRemove(kind);
+    if (kind === changes.unknown) return { status: null, stdout: "", error: new Error("模拟秘密") };
+    return { status: 0, stdout: args[2] };
+  };
+  return { f, calls, removals, changes, run };
+}
+
+/** @param {ReturnType<typeof retainedRetirementFixture>} f 已退出现场夹具。 */
+function retirementFingerprint(f) {
+  const plan = planGatewayTrustDbRetainedRetirement(f.run);
+  assert.equal(plan.status, "GATEWAY_TRUST_RETAINED_RETIREMENT_PLAN");
+  assert.equal(plan.diagnosticOnly, true);
+  assert.equal(plan.containerState, "EXITED");
+  assert.equal(plan.containerExitCode, 0);
+  assert.equal(plan.exitMetadataVerified, true);
+  assert.equal(plan.resourcesRetained, true);
+  assert.equal(plan.retirementAdmitted, false);
+  assert.equal(plan.dataVolumeDeletionRequired, true);
+  assert.equal(plan.dataVolumeContentVerified, false);
+  assert.equal(plan.databaseAccessed, false);
+  assert.equal(plan.databaseWritten, false);
+  assert.equal(plan.resourcesCreated, false);
+  assert.equal(plan.resourcesRemoved, false);
+  assert.equal(plan.clusterIdentityVerified, false);
+  assert.equal(plan.databaseAuthenticated, false);
+  assert.equal(plan.databaseBackendsReclaimed, false);
+  assert.equal(plan.recordRecreated, false);
+  assert.equal(plan.reusableSession, false);
+  assert.equal(plan.databaseAdmissionPassed, false);
+  assert.equal(plan.planAdmitted, false);
+  assert.equal(plan.databaseWriteAdmitted, false);
+  assert.equal(plan.productionAdmitted, false);
+  assert.match(plan.retirementFingerprint, /^[0-9a-f]{64}$/u);
+  assert.ok(!JSON.stringify(plan).includes(containerId));
+  assert.ok(!JSON.stringify(plan).includes(networkId));
+  assert.doesNotMatch(JSON.stringify(plan), /模拟秘密|\/var\/lib\/docker/u);
+  return plan.retirementFingerprint;
+}
+
+/** @param {string} fingerprint 本次实际计划摘要。 */
+const retirementArgs = (fingerprint) => [
+  "--confirm-delete-disposable-retained-lab",
+  fingerprint,
+];
+
+void test("保留现场退役计划只读取零退出代次，绑定独立用途摘要且不准入删除", () => {
+  for (const indexBacked of [false, true]) {
+    const f = retainedRetirementFixture(indexBacked);
+    const first = retirementFingerprint(f);
+    assert.equal(retirementFingerprint(f), first);
+    assert.ok(f.calls.every((args) => args[0] === "info" || ["ls", "inspect"].includes(args[1])));
+    assert.deepEqual(f.removals, []);
+    f.f.lifecycle.finishedAt = "2026-12-12T01:00:00Z";
+    assert.notEqual(retirementFingerprint(f), first);
+  }
+});
+
+void test("保留现场退役缺少永久删除确认、摘要或存在额外参数时不访问 Docker", () => {
+  const f = retainedRetirementFixture();
+  for (const args of [
+    [],
+    ["--confirm-delete-disposable-retained-lab"],
+    ["--confirm-delete-disposable-retained-lab", "模拟秘密"],
+    [...retirementArgs("a".repeat(64)), "其他参数"],
+    ["--confirm-stop-retained-lab", "a".repeat(64)],
+    ["--confirm-delete-disposable-stopped-lab", "a".repeat(64)],
+  ]) {
+    assert.throws(
+      () => removeGatewayTrustDbRetainedLab(f.run, args),
+      /必须明确确认永久删除专用数据卷/u,
+    );
+  }
+  assert.deepEqual(f.calls, []);
+  assert.deepEqual(f.removals, []);
+});
+
+void test("退役计划拒绝非零退出、非零 PID、异常结束时间及从未启动或仍运行的现场", () => {
+  for (const change of [
+    { pid: 1 },
+    { exitCode: 137 },
+    { oomKilled: true },
+    { errorFree: false },
+    { finishedAt: "0001-01-01T00:00:00Z" },
+  ]) {
+    const f = retainedRetirementFixture();
+    Object.assign(f.f.lifecycle, change);
+    assert.throws(() => planGatewayTrustDbRetainedRetirement(f.run), /生命周期证据不一致/u);
+    assert.deepEqual(f.removals, []);
+  }
+  const running = retainedRetirementFixture();
+  setRetainedFixtureState(running.f.f, "running");
+  assert.throws(() => planGatewayTrustDbRetainedRetirement(running.run), /状态复核/u);
+  const created = cleanupFixture();
+  assert.throws(() => planGatewayTrustDbRetainedRetirement(created.run), /状态复核/u);
+  assert.deepEqual(running.removals, []);
+  assert.deepEqual(created.removals, []);
+});
+
+void test("保留现场退役拒绝错误用途摘要、结束代次及卷身份变化，不删除任何资源", () => {
+  const f = retainedRetirementFixture();
+  const fingerprint = retirementFingerprint(f);
+  assert.throws(
+    () => removeGatewayTrustDbRetainedLab(f.run, retirementArgs("f".repeat(64))),
+    /已退出现场复核/u,
+  );
+  f.f.lifecycle.finishedAt = "2026-12-12T01:00:00Z";
+  assert.throws(
+    () => removeGatewayTrustDbRetainedLab(f.run, retirementArgs(fingerprint)),
+    /已退出现场复核/u,
+  );
+  const changed = retirementFingerprint(f);
+  f.f.f.state.volume.createdAt = "2026-12-10T00:00:00Z";
+  assert.throws(
+    () => removeGatewayTrustDbRetainedLab(f.run, retirementArgs(changed)),
+    /已退出现场复核/u,
+  );
+  assert.deepEqual(f.removals, []);
+  const running = retainedStopFixture();
+  const wrongPurpose = stopFingerprint(running);
+  const exited = retainedRetirementFixture();
+  assert.throws(
+    () => removeGatewayTrustDbRetainedLab(exited.run, retirementArgs(wrongPurpose)),
+    /已退出现场复核/u,
+  );
+  assert.deepEqual(exited.removals, []);
+});
+
+void test("保留现场退役仅按容器、专用卷、网络顺序删除并复核无残留，旧入口仍拒绝", () => {
+  for (const indexBacked of [false, true]) {
+    const f = retainedRetirementFixture(indexBacked);
+    const fingerprint = retirementFingerprint(f);
+    assert.throws(
+      () => removeGatewayTrustDbStoppedLab(f.run, ["--confirm-delete-disposable-stopped-lab"]),
+      /停止态现场复核/u,
+    );
+    assert.deepEqual(f.removals, []);
+    const result = removeGatewayTrustDbRetainedLab(f.run, retirementArgs(fingerprint));
+    assert.equal(result.status, "GATEWAY_TRUST_RETAINED_LAB_REMOVED");
+    assert.equal(result.resourcesAbsent, true);
+    assert.equal(result.resourcesRemoved, true);
+    assert.equal(result.retirementCompleted, true);
+    assert.equal(result.containerRemoved, true);
+    assert.equal(result.volumeRemoved, true);
+    assert.equal(result.networkRemoved, true);
+    assert.equal(result.imageRetained, true);
+    assert.equal(result.dataVolumeContentVerified, false);
+    assert.equal(result.retirementAdmitted, false);
+    assert.equal(result.clusterIdentityVerified, false);
+    assert.equal(result.databaseAuthenticated, false);
+    assert.equal(result.databaseBackendsReclaimed, false);
+    assert.equal(result.recordRecreated, false);
+    assert.equal(result.reusableSession, false);
+    assert.equal(result.startupAdmitted, false);
+    assert.equal(result.databaseAccessed, false);
+    assert.equal(result.databaseWritten, false);
+    assert.equal(result.resourcesCreated, false);
+    assert.equal(result.databaseAdmissionPassed, false);
+    assert.equal(result.planAdmitted, false);
+    assert.equal(result.databaseWriteAdmitted, false);
+    assert.equal(result.productionAdmitted, false);
+    assert.deepEqual(f.removals, [
+      ["container", "rm", containerId],
+      ["volume", "rm", target.volume],
+      ["network", "rm", networkId],
+    ]);
+    assert.ok(
+      f.calls.every((args) => args[0] === "info" || ["ls", "inspect", "rm"].includes(args[1])),
+    );
+    assert.equal(f.f.f.state.container, null);
+    assert.equal(f.f.f.state.volume, null);
+    assert.equal(f.f.f.state.network, null);
+    assert.throws(
+      () => removeGatewayTrustDbRetainedLab(f.run, retirementArgs(fingerprint)),
+      /已退出现场复核/u,
+    );
+    assert.equal(f.removals.length, 3);
+  }
+});
+
+void test("保留现场退役任一删除失败或结果未知时不继续、不重试且诊断脱敏", () => {
+  for (const kind of ["container", "volume", "network"]) {
+    for (const mode of ["fail", "unknown"]) {
+      const f = retainedRetirementFixture();
+      const fingerprint = retirementFingerprint(f);
+      if (mode === "fail") f.changes.fail = kind;
+      else f.changes.unknown = kind;
+      assert.throws(
+        () => removeGatewayTrustDbRetainedLab(f.run, retirementArgs(fingerprint)),
+        /可信采集保留现场退役失败：专用.+删除；保留剩余现场，禁止重试或自动删除/u,
+      );
+      assert.equal(f.removals.length, ["container", "volume", "network"].indexOf(kind) + 1);
+      if (kind === "container") assert.ok(f.f.f.state.volume && f.f.f.state.network);
+      if (kind === "volume") assert.ok(f.f.f.state.network);
+    }
+  }
+});
+
+void test("已退出容器删除后拒绝外部卷引用、卷身份或同名工具变化，保留数据卷", () => {
+  for (const mode of ["reference", "volume", "tool"]) {
+    const f = retainedRetirementFixture();
+    const fingerprint = retirementFingerprint(f);
+    f.changes.afterRemove = (kind) => {
+      if (kind !== "container") return;
+      if (mode === "volume") f.f.f.state.volume.createdAt = "2026-12-10T00:00:00Z";
+      else {
+        f.f.f.state.alter = (args, result) =>
+          args[0] === "container" &&
+          args[1] === "ls" &&
+          args.at(-1) ===
+            (mode === "tool" ? "name=adui-scada-gateway-trust-native-tool" : "volume=" + target.volume)
+            ? { status: 0, stdout: "f".repeat(64) }
+            : result;
+      }
+    };
+    assert.throws(
+      () => removeGatewayTrustDbRetainedLab(f.run, retirementArgs(fingerprint)),
+      /容器删除后及专用卷删除前复核/u,
+    );
+    assert.deepEqual(f.removals, [["container", "rm", containerId]]);
+    assert.ok(f.f.f.state.volume && f.f.f.state.network);
+  }
+});
+
+void test("专用卷删除后网络漂移或最终创建标签和同名工具残留拒绝成功报告", () => {
+  for (const mode of ["network", "label", "tool"]) {
+    const f = retainedRetirementFixture();
+    const fingerprint = retirementFingerprint(f);
+    f.changes.afterRemove = (kind) => {
+      if (mode === "network" && kind === "volume") f.f.f.state.network.internal = false;
+      if (mode !== "network" && kind === "network") {
+        f.f.f.state.alter = (args, result) =>
+          args[1] === "ls" &&
+          (mode === "tool"
+            ? args[0] === "container" && args.at(-1) === "name=adui-scada-gateway-trust-native-tool"
+            : args[0] === "volume" && args.at(-1) === "label=" + prefix + f.f.f.state.creation)
+            ? { status: 0, stdout: "f".repeat(64) }
+            : result;
+      }
+    };
+    assert.throws(
+      () => removeGatewayTrustDbRetainedLab(f.run, retirementArgs(fingerprint)),
+      mode === "network" ? /专用卷删除后及网络删除前复核/u : /退役资源删除后复核/u,
+    );
+    assert.equal(f.removals.length, mode === "network" ? 2 : 3);
+  }
 });
 
 void test("仅本模块实际签发的停止态失败对象可分类，外部伪造消息无效", () => {

@@ -1208,6 +1208,18 @@ assert.ok(
   "可信采集保留现场停止计划及实际停止必须独立显式执行",
 );
 assert.equal(
+  scripts["db:prisma8:gateway:lab:retire:plan"],
+  "node scripts/gateway-trust-db-host.mjs --plan-retained-retirement",
+);
+assert.equal(
+  scripts["db:prisma8:gateway:lab:retire"],
+  "node scripts/gateway-trust-db-host.mjs --retire-retained-lab",
+);
+assert.ok(
+  !scripts.ready?.includes("db:prisma8:gateway:lab:retire"),
+  "可信采集已退出现场退役计划及实际删除必须独立显式执行",
+);
+assert.equal(
   scripts["db:prisma8:gateway:lab:cleanup"],
   "node scripts/gateway-trust-db-host.mjs --cleanup-stopped-lab",
 );
