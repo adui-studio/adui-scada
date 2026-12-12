@@ -8078,3 +8078,11 @@ Git 直连 DNS 失败，当前 Linux Node 22.16.0，无 pnpm、固定 Node24.18.
 前五项不是独立基准验收通过；本批只执行单轮共享读取函数，复用上一批双次一致性测试的机制，不声称重复执行了完整会话或35/35。上述合成 SQL 返回布尔不能验证真实 ACL。源推导仅产生待独立核实的名册，特别是模板库不能用全 NULL 金样。pg_control_system 的完整初始化 ACL、扩展实际成员及完整系统对象名册仍缺证；不以 pg_proc BKI 默认或数据库自报 pg_init_privs 单独证明最终 ACL。
 
 既有维护者清单查询证据为 PG19.0-trixie index `sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e`、AMD64 manifest `sha256:3fb624f672a1cb628d0bdc0f533cffad31345421eedf16ab1f85ed1ea0d07d2e`，官方目录 config `sha256:d4bc84774caeb69f85d1453368c340824392d6ca9bca20ba8594b7f47ffa39e2`；未在本轮恢复这些实际镜像字节或证明包构建与上游源码一致。当前 Linux Node22.16.0，无 pnpm；GitHub DNS 不通，原始下载未成功，当前 HEAD 的 pull_request/push Actions 查询均无记录。已重新获取 AI_MISTAKES 2484 行全文，未逐段重读，故本批仅取证文档，不改代码/测试/配置/锁，未执行 Node ESM、TS/Vite+、中文/文档正式检查、历史35或88项、真实 Docker/PG。默认 boundary 预计393、独立 pg20 不变；所有实际准入 false。详见 ADR-0080 §11.8.73。
+
+## 2026-12-12 · PR #308 初始四库精确 ACL 候选验证
+
+父提交 `7552f8571177d18d922fd16d92e28aa9ddcc6f2b`；已按 AGENTS 逐段读取完整 AI_MISTAKES 2484 行（含补读截断段）。本批最终候选 Blob 为 `scripts/gateway-trust-db-native-initial-evidence.mjs` `18e0a4cf719a5c493c517c61c0c5b65c37c429c2` 与 `scripts/gateway-trust-db-native-session.cases.mjs` `767cf5626710afe6c2f3be386f3a54730dac066b`。第一份及固定引导 Blob `b1e88a2c39a89ffb8dedb9ad5d8d80b00ac8aa44` 已在隔离目录按 Git Blob SHA1 验证原始字节一致；未启动引导程序。核心 `node --check` 与 TypeScript 5.8.3 `--allowJs --checkJs --strict --noEmit --module NodeNext --moduleResolution NodeNext --target ES2022`（本地 Node 类型）退出0。
+
+Node22.16.0 实际独立临时探针（真实 ESM、Node 内置 assert/test，合成查询行、未执行 SQL）：6/6、无失败/取消/跳过，97.309461ms。覆盖四库18条及顺序无关、原始 NULL 状态、空/缺/额外/重复授权、错误 grantor/grantee/privilege/grantable/额外字段、畸形/超界/非法控制字符输入、模板 PUBLIC 差异、固定扩展及 GUC、固定 SQL 结构；临时探针不提交，不计入正式 boundary 数量。
+
+另以最终候选和父提交依赖原文模块体、替换 ESM 加载及 isDeepStrictEqual/assert/test、Date.now 计时与 Atomics 阻塞替身执行 V8 适配：native-session30/30、旧初始8/8，合计38/38；原安装后系统 ACL、初始系统 ACL、成员关系 SQL 和成员名册均与父提交相等。该结果不是实际仓库 Node test runner 验收。新增3项并加强旧用例，默认 boundary 预计396（原393+3），独立 pg20 不变，历史88项未复跑。完整仓库仍未恢复，固定 Node24.18.0、TS6/Vite+、中文及文档检查、真实 PG19/镜像、RC25、认证/规划接线和实际后端回收均未验证。DateStyle、lc_monetary 及扩展完整成员、系统 ACL 独立名册仍待实际证据。原始 ACL 不输出，全部实际准入及 initialIndependentBaselineVerified 保持 false；无实际初始化、授权变更、写入、启动或生产操作。

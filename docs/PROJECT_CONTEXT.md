@@ -5250,3 +5250,9 @@ clientScramRequired、nativeConnectionVerified、planningConnectionVerified、da
 在 PR #308 父提交 `50b098a1675d1aca82403a4b2022430a4db7e23e` 核对现有初始原生候选与固定引导脚本。独立取得 PostgreSQL REL_19_0 固定提交 `5c839a2a08b9b87a349be97371fac6c5a2873b10` 源码：initdb 在两个模板库撤销 PUBLIC CREATE/TEMPORARY，createdb 新记录 datacl 为 NULL、不复制模板数据库 ACL；默认数据库 ACL 为 owner CREATE/CONNECT/TEMPORARY 和 PUBLIC CONNECT/TEMPORARY，普通权限无显式 grant option。由此推导目标库和 postgres 原始 ACL NULL、template0/template1 显式非空 ACL，两个模板库 PUBLIC 仅 CONNECT；后续需按原始状态及双向精确展开名册检查，不比较 ACL 文本顺序，不因缺项而误通过。plpgsql 源码默认版本1.0、pg_catalog，安装脚本定义三个固定函数及一个受信语言；具体依赖成员、二进制及完整初始 ACL/系统名册仍要核实指定镜像。GUC 的编译默认与 initdb locale 生成值不同，原合成 ISO DMY 不能直接用于真实启动与恢复。
 
 实际执行六个当前共享读取器 V8 合成观察，五个接受、明确额外越权标志拒绝；稳定空 ACL、稳定错误扩展版本和稳定非默认输出设置仍能成为有限候选，独立基准始终未获准。这次为独立上游源码证据和实现约束，未修改代码或测试。Git 直连与原始源码下载失败，当前提交无 pull_request/push Actions 记录；固定 Node/RC25 原件仍未恢复，未运行正式 Node/TS/Vite+、真实 Docker/数据库，已重新取得错误复盘全文但未逐段重读，保持仅文档取证。下一步按 ADR-0080 §11.8.73 补齐独立名册及实际镜像证据，再接真实身份与固定原生规划；所有实际准入 false。
+
+## 2026-12-12 · A9-07c3b2 初始四库精确 ACL 候选
+
+在原 Draft PR #308 父提交 `7552f8571177d18d922fd16d92e28aa9ddcc6f2b` 实现 §11.8.73 的源码推导名册。初始四库不再接受数据库自报越权布尔值：分别核对原始 datacl NULL 状态和完整展开授权 JSON 文本，按 owner OID10、PUBLIC OID0、grantor OID10、普通权限及无显式 grant option 精确匹配 18 项，无顺序依赖；目标库/postgres 各5项、template0/template1 各4项。允许 NULL 展开默认授权，不允许显式空或模板 PUBLIC TEMPORARY。拒绝稳定但错误的 ACL/扩展版本/确定 GUC，固定 plpgsql 1.0、UTC、IntervalStyle postgres、bytea_output hex；DateStyle 与 lc_monetary 仍为受限双次观察，不能冒充真实镜像恢复值。原初始系统 ACL、安装后系统 ACL、成员关系 SQL 与固定名册保持不变，复用同事务生命周期，不扩大真实连接或执行权限。
+
+本批已分段通读 AI_MISTAKES 全2484行。协作 Node22.16.0 恢复核心模块和引导模块实际字节并核对 Git Blob，独立临时合成探针6/6、核心语法及 TS5.8.3 strict checkJs 通过；远端 native-session30 与旧初始8 项使用 V8 适配验证38/38（替换 ESM、深比较、断言、计时/同步阻塞替身）。没有完整本地仓库 Node runner、固定 Node24/TS6/Vite+、中文/文档正式校验、指定镜像或 RC25 原件，未连接真实 PG。默认 boundary 预计396、独立 pg20 不变；独立实际初始基准和所有真实准入仍 false。下一步继续固定扩展实际成员与独立镜像/系统 ACL/GUC 证据，不提前接入真实认证或规划。详见 VALIDATION 与 ADR-0080 §11.8.74。

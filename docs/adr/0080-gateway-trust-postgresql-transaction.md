@@ -1110,3 +1110,11 @@ GUC：固定源码编译默认 DateStyle ISO MDY、IntervalStyle postgres、byte
 当前候选的实际六个 V8 合成读取中，稳定空 ACL、全 NULL、版本漂移和非基准输出设置可作为有限候选，额外越权标志拒绝；这与 §11.8.72 的未签发独立基准相符，不是真实权限已被绕过。下一次实现应把独立来源与镜像身份、引导输入和实际初始目录绑定，保留原始角色/ACL/扩展/GUC 负向案例，覆盖稳定但不匹配金样、来源缺失/篡改及错误阶段，禁止自行学习当前受检库作为独立金样；底层认证/查询标签/回收仍独立完成。
 
 本轮未恢复实际固定 SDK、镜像或完整 Node 源码工作区，未执行真实 Node/TS/Vite+ 或数据库；重新取得错误复盘全文但未逐段重读，因此仅提交独立源码取证和实现设计，不修改代码、测试、依赖或入口。默认 boundary 预计393、独立 pg20 和全部实际准入不变，原 Draft PR 不合并。
+
+### 11.8.74 初始四库精确 ACL 源码候选实现
+
+承接 §11.8.73 固定 PostgreSQL REL_19_0 源码，替换初始四库单向 selectedAclMatched 布尔观察。固定 SELECT 分开读取 datacl IS NULL、数据库所有者及全量 aclexplode(COALESCE(datacl, acldefault))，使用 jsonb_agg/jsonb_build_object 聚合 grantor/grantee OID 文本、privilege、grantable；无 WHERE 子集过滤，空结果显式 []，保留真实 NULL 与显式 ACL 的区别。读取结果为有界 JSON 文本，按四库独立名册及每项完全相等且恰好一次的多重集合约束核验；数据库顺序及 ACL 顺序不影响结果。目标库与 postgres 必须原始 NULL 且 owner 三项/PUBLIC CONNECT、TEMPORARY；两个模板必须原始非 NULL 且 owner 三项/PUBLIC CONNECT；共18条，grantor OID10、无显式 grant option。稳定的错误名册、显式空、缺项、重复、额外、错误授权来源或选项也拒绝。报告只保留核验状态，不输出 ACL 文本或原始 GUC。
+
+依据独立源码固定唯一 plpgsql 1.0（已有 Schema/所有者核验保留）、UTC、IntervalStyle postgres、bytea_output hex；固定镜像 locale 和实际启动参数未确认前，DateStyle 仅接受 ISO 的已限定顺序格式，lc_monetary 仍为有界无控制字符文本，二者须同事务双次一致且不进入报告，不把候选输出值冒充实际 RC25 恢复值。成员关系及初始/安装后系统 ACL SQL 与原文一致；既有一次性驱动、六项 SET LOCAL、双次身份/目录、未知在途、回滚及关闭边界不变。真实扩展依赖成员、指定镜像及其完整系统 ACL 初始证据尚未取得，故 initialIndependentBaselineVerified 和实际认证、ACL/目录、规划、写入、启动、生产等准入始终 false。
+
+本批通读 AI_MISTAKES 全2484行；实际核心 Node22 独立合成探针6/6，核心语法及 TS5.8.3 strict checkJs 通过；最终仓库用例 V8 适配38/38（30+8），未恢复完整工作区执行正式 Node/Vite+。新增3项，默认 boundary 预计396、独立 pg20 不变；历史88项未复跑。保持 Draft PR #308，不新增执行入口、不启动真实容器或数据库，不改变锁文件与授权边界。详见 VALIDATION 同批记录。

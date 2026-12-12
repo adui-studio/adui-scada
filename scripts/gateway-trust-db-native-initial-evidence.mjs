@@ -58,17 +58,19 @@ const systemAclSql = (baseline) => `SELECT NOT EXISTS (
 export const gatewayTrustBaselineSystemAclSql = systemAclSql(true);
 export const gatewayTrustInitialSystemAclSql = systemAclSql(false);
 
-// 仅选定初始目录条件；版本与原始 ACL 保留为两次观察值，不自行宣告完整基准。
+// PostgreSQL REL_19_0 独立源码推导的候选条件，尚未证明实际镜像与该源码一致。
 const extensionSql = `SELECT e.extname::text AS name, n.nspname::text AS schema,
   e.extowner = 10 AS "ownerMatched", e.extversion::text AS version
 FROM pg_catalog.pg_extension e JOIN pg_catalog.pg_namespace n ON n.oid = e.extnamespace`;
 
+// 展开全部 ACL，不按允许角色或权限过滤；文本 JSON 避免依赖驱动的 JSON 类型解码。
 const databaseAclSql = `SELECT d.datname::text AS name, d.datdba = 10 AS "ownerMatched",
-  d.datacl::text AS "rawAcl",
-  NOT EXISTS (SELECT 1 FROM pg_catalog.aclexplode(COALESCE(d.datacl, pg_catalog.acldefault('d', d.datdba))) g
-    WHERE NOT (g.grantor = d.datdba AND NOT g.is_grantable AND
-      ((g.grantee = d.datdba AND g.privilege_type IN ('CREATE','CONNECT','TEMPORARY')) OR
-        (g.grantee = 0 AND g.privilege_type IN ('CONNECT','TEMPORARY'))))) AS "selectedAclMatched"
+  d.datacl IS NULL AS "rawAclNull",
+  COALESCE((SELECT jsonb_agg(jsonb_build_object(
+    'grantor', g.grantor::text, 'grantee', g.grantee::text,
+    'privilege', g.privilege_type, 'grantable', g.is_grantable))
+    FROM pg_catalog.aclexplode(COALESCE(d.datacl, pg_catalog.acldefault('d', d.datdba))) g),
+    '[]'::jsonb)::text AS "expandedAcl"
 FROM pg_catalog.pg_database d`;
 
 const outputSettingsSql = `SELECT current_setting('TimeZone') AS "timeZone",
@@ -93,27 +95,55 @@ function requireMatch(condition, stage) {
   if (!condition) throw new Error("可信采集初始原生证据不一致：" + stage);
 }
 
-/** @param {unknown} value 待核验的行。 @param {string} stage 固定脱敏阶段。 */
+/** @param {unknown} value 待核验的行。 @param {string} stage 固定脱敏阶段。 @returns {Record<string, unknown>} 独立行投影。 */
 function object(value, stage) {
   if (value === null || typeof value !== "object" || Array.isArray(value)) throw new Error("可信采集初始原生证据不一致：" + stage);
   return Object.fromEntries(Object.entries(value));
 }
 
-/** @param {unknown} value 有界实际观察文本。 @param {number} maximum 字符数上限。 */
+/** @param {unknown} value 有界实际观察文本。 @param {number} maximum 字符数上限。 @returns {value is string} 是否为合法观察文本。 */
 function text(value, maximum) {
-  return typeof value === "string" && value.length > 0 && value.length <= maximum && !/[\u0000-\u001f\u007f]/u.test(value);
+  if (typeof value !== "string" || value.length === 0 || value.length > maximum) return false;
+  for (let index = 0; index < value.length; index += 1) {
+    const code = value.charCodeAt(index);
+    if (code <= 31 || code === 127) return false;
+  }
+  return true;
+}
+
+/** @param {boolean} template 是否为模板数据库。 */
+function expectedDatabaseAcl(template) {
+  const owner = ["CREATE", "CONNECT", "TEMPORARY"].map((privilege) =>
+    ({ grantor: "10", grantee: "10", privilege, grantable: false }));
+  const publicPrivileges = (template ? ["CONNECT"] : ["CONNECT", "TEMPORARY"]).map((privilege) =>
+    ({ grantor: "10", grantee: "0", privilege, grantable: false }));
+  return [...owner, ...publicPrivileges];
+}
+
+/** @param {unknown} value 完整展开授权的文本投影。 @param {boolean} template 是否为模板数据库。 */
+function databaseAclMatched(value, template) {
+  if (!text(value, 4096)) return false;
+  /** @type {unknown} 未信任的目录 JSON。 */
+  let actual;
+  try {
+    actual = JSON.parse(value);
+  } catch {
+    return false;
+  }
+  const expected = expectedDatabaseAcl(template);
+  return Array.isArray(actual) && actual.length === expected.length &&
+    expected.every((entry) => actual.filter((row) => isDeepStrictEqual(row, entry)).length === 1);
 }
 
 /**
- * 只读候选目录补充：实际初始版本和四库原始 ACL 需另行固定，不能以数据库自报值作授权。
- * 原始 ACL 与输出设置仅在本次事务内部比较，成功报告不回显这些值。
+ * 只读候选目录补充：仅锁定独立源码已证实的初始权限及版本条件，不签发实际镜像或数据库基准。
+ * 权限集合按语义比较，不依赖数组顺序；实际输出设置仅在同一事务内部比较。
  * @param {(sql: string, stage: string, length: number) => Promise<unknown[]>} read 同一驱动内部固定读取端口。
  */
 export async function readGatewayTrustNativeInitialEvidence(read) {
   const extension = object((await read(queries[0].sql, queries[0].stage, 1))[0], queries[0].stage);
-  const version = extension.version;
-  requireMatch(text(version, 64) && isDeepStrictEqual(extension, {
-    name: "plpgsql", schema: "pg_catalog", ownerMatched: true, version,
+  requireMatch(isDeepStrictEqual(extension, {
+    name: "plpgsql", schema: "pg_catalog", ownerMatched: true, version: "1.0",
   }), queries[0].stage);
 
   const databases = await read(queries[1].sql, queries[1].stage, 4);
@@ -121,13 +151,12 @@ export async function readGatewayTrustNativeInitialEvidence(read) {
     const matches = databases.map((row) => object(row, queries[1].stage)).filter((row) => row.name === name);
     requireMatch(matches.length === 1, queries[1].stage);
     const item = matches[0];
-    const rawAcl = item.rawAcl;
-    // NULL、显式空数组及其他显式 ACL 保持区别；绝不以默认展开值代替原始值。
-    requireMatch((rawAcl === null || (typeof rawAcl === "string" && text(rawAcl, 4096) &&
-      rawAcl.startsWith("{") && rawAcl.endsWith("}"))) && isDeepStrictEqual(item, {
-      name, ownerMatched: true, rawAcl, selectedAclMatched: true,
-    }), queries[1].stage);
-    return { name, rawAcl };
+    const template = name === "template0" || name === "template1";
+    // 普通库要求原始 NULL；模板库要求显式 ACL。空数组不得回退到默认授权。
+    requireMatch(isDeepStrictEqual(item, {
+      name, ownerMatched: true, rawAclNull: !template, expandedAcl: item.expandedAcl,
+    }) && databaseAclMatched(item.expandedAcl, template), queries[1].stage);
+    return { name, rawAclNull: !template, expandedAclCount: template ? 4 : 5 };
   });
 
   const members = await read(queries[2].sql, queries[2].stage, gatewayTrustMemberships.length);
@@ -139,8 +168,7 @@ export async function readGatewayTrustNativeInitialEvidence(read) {
   const settings = object((await read(queries[4].sql, queries[4].stage, 1))[0], queries[4].stage);
   const { dateStyle, intervalStyle, byteaOutput, lcMonetary } = settings;
   requireMatch(typeof dateStyle === "string" && /^ISO, (MDY|DMY|YMD)$/u.test(dateStyle) &&
-    typeof intervalStyle === "string" && ["postgres", "postgres_verbose", "sql_standard", "iso_8601"].includes(intervalStyle) &&
-    typeof byteaOutput === "string" && ["hex", "escape"].includes(byteaOutput) && text(lcMonetary, 128) &&
+    intervalStyle === "postgres" && byteaOutput === "hex" && text(lcMonetary, 128) &&
     isDeepStrictEqual(settings, { timeZone: "UTC", dateStyle, intervalStyle, byteaOutput, lcMonetary }), queries[4].stage);
-  return { version, databaseAcls, settings: { timeZone: "UTC", dateStyle, intervalStyle, byteaOutput, lcMonetary } };
+  return { version: "1.0", databaseAcls, settings: { timeZone: "UTC", dateStyle, intervalStyle, byteaOutput, lcMonetary } };
 }

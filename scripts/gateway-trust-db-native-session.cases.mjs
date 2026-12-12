@@ -225,6 +225,21 @@ const initialSelects = initialStatements.filter((item) => item.command === "SELE
 const supplementalSelects = listGatewayTrustNativeInitialEvidenceSql();
 const initialReads = [...initialSelects, ...supplementalSelects];
 
+// 独立合成 ACL 名册：两个普通库各五项，两个模板库各四项。
+function initialDatabaseRows() {
+  return ["adui_scada_gateway_trust_lab", "postgres", "template0", "template1"].map((name) => {
+    const template = name === "template0" || name === "template1";
+    const entries = [
+      { grantor: "10", grantee: "10", privilege: "CREATE", grantable: false },
+      { grantor: "10", grantee: "10", privilege: "CONNECT", grantable: false },
+      { grantor: "10", grantee: "10", privilege: "TEMPORARY", grantable: false },
+      { grantor: "10", grantee: "0", privilege: "CONNECT", grantable: false },
+    ];
+    if (!template) entries.push({ grantor: "10", grantee: "0", privilege: "TEMPORARY", grantable: false });
+    return { name, ownerMatched: true, rawAclNull: !template, expandedAcl: JSON.stringify(entries) };
+  });
+}
+
 function initialRows() {
   return [
     [{ initialRolesMatched: true, initialDatabasesMatched: true, initialLocaleMatched: true,
@@ -232,8 +247,7 @@ function initialRows() {
       noOtherClientSessions: true, noPreparedTransactions: true, noReplicationSlots: true }],
     [{ hbaFileMatched: true }], [Object.fromEntries(emptyKeys.map((key) => [key, false]))],
     [{ name: "plpgsql", schema: "pg_catalog", ownerMatched: true, version: "1.0" }],
-    ["adui_scada_gateway_trust_lab", "postgres", "template0", "template1"].map((name) =>
-      ({ name, ownerMatched: true, rawAcl: null, selectedAclMatched: true })),
+    initialDatabaseRows(),
     ["pg_read_all_settings", "pg_read_all_stats", "pg_stat_scan_tables"].map((role) =>
       ({ role, member: "pg_monitor", grantor: owner, admin: false, inherit: true, setRole: true })),
     [{ systemAclMatched: true }],
@@ -281,7 +295,11 @@ void test("初始系统授权查询必须包含控制函数且固定成员关系
   assert.ok(gatewayTrustBaselineSystemAclSql.includes(exclusion));
   assert.equal(gatewayTrustInitialSystemAclSql, gatewayTrustBaselineSystemAclSql.replace(exclusion, ""));
   assert.ok(gatewayTrustInitialSystemAclSql.includes("pg_catalog.pg_init_privs"));
-  assert.ok(supplementalSelects[1].includes("d.datacl::text"));
+  assert.ok(supplementalSelects[1].includes('d.datacl IS NULL AS "rawAclNull"'));
+  assert.ok(supplementalSelects[1].includes("jsonb_agg(jsonb_build_object("));
+  assert.ok(supplementalSelects[1].includes("'grantor', g.grantor::text, 'grantee', g.grantee::text"));
+  assert.ok(supplementalSelects[1].includes("'privilege', g.privilege_type, 'grantable', g.is_grantable"));
+  assert.ok(!/\bWHERE\b/u.test(supplementalSelects[1]));
   assert.ok(supplementalSelects[1].includes("COALESCE(d.datacl, pg_catalog.acldefault"));
   assert.ok(Object.isFrozen(gatewayTrustMemberships));
   assert.ok(gatewayTrustMemberships.every(Object.isFrozen));
@@ -309,34 +327,84 @@ void test("缺失、额外或错误所有者和命名空间的初始扩展均拒
   }
   const drift = initialFixture((index, round, rows) => index === 3 && round === 1
     ? [{ name: "plpgsql", schema: "pg_catalog", ownerMatched: true, version: "2.0" }] : rows);
-  await assert.rejects(drift.run(), /初始目录或输出设置观察漂移/u);
+  await assert.rejects(drift.run(), /末次固定初始扩展/u);
+  const stableWrong = initialFixture((index, _round, rows) => index === 3
+    ? [{ name: "plpgsql", schema: "pg_catalog", ownerMatched: true, version: "2.0" }] : rows);
+  await assert.rejects(stableWrong.run(), /首次固定初始扩展/u);
+  assert.deepEqual(stableWrong.calls.slice(-2), [rollback, "关闭"]);
 });
 
 void test("初始四库授权拒绝额外库、重复库、错误所有者和越权结果", async () => {
-  const db = initialRows()[4];
+  const db = initialDatabaseRows();
   for (const rows of [
     db.slice(1), [db[0], db[0], ...db.slice(2)], [...db, db[0]],
     db.map((row, index) => index === 0 ? { ...row, ownerMatched: false } : row),
-    db.map((row, index) => index === 0 ? { ...row, selectedAclMatched: false } : row),
-    db.map((row, index) => index === 0 ? { ...row, rawAcl: "非法原始授权" } : row),
+    db.map((row, index) => index === 0 ? { ...row, expandedAcl: "非法原始授权" } : row),
+    db.map((row, index) => index === 0 ? { ...row, expandedAcl: "[]" } : row),
+    db.map((row, index) => index === 0 ? { ...row, extra: true } : row),
   ]) {
     const f = initialFixture((index, _round, value) => index === 4 ? rows : value);
     await assert.rejects(f.run(), /首次初始四库直接授权/u);
   }
 });
 
-void test("四库原始 ACL 保留 NULL 与显式空差异且不回显外部值", async () => {
-  const db = initialRows()[4];
-  const explicit = db.map((row, index) => index === 0 ? { ...row, rawAcl: "{}" } : row);
-  for (const [first, last] of [[db, explicit], [explicit, db]]) {
-    const f = initialFixture((index, round, rows) => index === 4 ? (round === 0 ? first : last) : rows);
-    await assert.rejects(f.run(), /初始目录或输出设置观察漂移/u);
-    assert.deepEqual(f.calls.slice(-2), [rollback, "关闭"]);
+void test("四库原始 ACL 区分普通库 NULL、模板显式授权与空数组，稳定错误亦拒绝", async () => {
+  const db = initialDatabaseRows();
+  for (const wrong of [
+    db.map((row) => ({ ...row, rawAclNull: true })),
+    db.map((row) => ({ ...row, rawAclNull: false })),
+    db.map((row) => ({ ...row, rawAclNull: false, expandedAcl: "[]" })),
+    db.map((row, index) => index === 2 ? { ...row, expandedAcl: "[]" } : row),
+  ]) {
+    for (const round of [0, 1]) {
+      const f = initialFixture((index, r, rows) => index === 4 && r === round ? wrong : rows);
+      await assert.rejects(f.run(), /初始四库直接授权/u);
+      assert.deepEqual(f.calls.slice(-2), [rollback, "关闭"]);
+    }
+    const stable = initialFixture((index, _round, rows) => index === 4 ? wrong : rows);
+    await assert.rejects(stable.run(), /首次初始四库直接授权/u);
   }
-  const fixed = initialFixture((index, _round, rows) => index === 4 ? explicit : rows);
-  const report = await fixed.run();
+});
+
+void test("四库完整授权共十八项且与数据库和 ACL 条目顺序无关", async () => {
+  const db = initialDatabaseRows();
+  const expanded = db.map((row) => JSON.parse(row.expandedAcl));
+  assert.deepEqual(expanded.map((entries) => entries.length), [5, 5, 4, 4]);
+  const reverse = db.map((row) => ({ ...row, expandedAcl: JSON.stringify(JSON.parse(row.expandedAcl).reverse()) })).reverse();
+  const f = initialFixture((index, round, rows) => index === 4 && round === 1 ? reverse : rows);
+  const report = await f.run();
+  assert.equal(report.initialSelectedAclRowsMatched, true);
   assert.equal(report.initialIndependentBaselineVerified, false);
   assert.equal(report.baselineAclVerified, false);
+  assert.ok(!JSON.stringify(report).includes("expandedAcl"));
+});
+
+void test("初始数据库 ACL 拒绝缺项、重复、额外权限、错误来源和授权选项", async () => {
+  const db = initialDatabaseRows();
+  /** @type {{grantor: string, grantee: string, privilege: string, grantable: boolean}[]} 独立合成授权条目。 */
+  const entries = JSON.parse(db[0].expandedAcl);
+  const invalid = [
+    entries.slice(1), [...entries, entries[0]], [entries[0], entries[0], ...entries.slice(2)],
+    entries.map((entry, index) => index === 0 ? { ...entry, grantor: "11" } : entry),
+    entries.map((entry, index) => index === 0 ? { ...entry, grantee: "11" } : entry),
+    entries.map((entry, index) => index === 0 ? { ...entry, grantable: true } : entry),
+    entries.map((entry, index) => index === 0 ? { ...entry, privilege: "USAGE" } : entry),
+    entries.map((entry, index) => index === 0 ? { ...entry, extra: true } : entry),
+  ];
+  for (const expanded of [...invalid.map((entry) => JSON.stringify(entry)), "null", "{}", "[null]", "x".repeat(4097)]) {
+    const wrong = db.map((row, index) => index === 0 ? { ...row, expandedAcl: expanded } : row);
+    const f = initialFixture((index, _round, rows) => index === 4 ? wrong : rows);
+    await assert.rejects(f.run(), /首次初始四库直接授权/u);
+    assert.deepEqual(f.calls.slice(-2), [rollback, "关闭"]);
+  }
+  // 模板不能额外保留 PUBLIC TEMPORARY，普通库不能缺少该项。
+  for (const wrong of [
+    db.map((row, index) => index === 2 ? { ...row, expandedAcl: db[0].expandedAcl } : row),
+    db.map((row, index) => index === 0 ? { ...row, expandedAcl: db[2].expandedAcl } : row),
+  ]) {
+    const f = initialFixture((index, _round, rows) => index === 4 ? wrong : rows);
+    await assert.rejects(f.run(), /首次初始四库直接授权/u);
+  }
 });
 
 void test("安装后额外角色成员关系和初始系统 ACL 漂移均拒绝", async () => {
@@ -354,6 +422,15 @@ void test("初始输出设置五项逐个漂移均拒绝且原始值不进入报
   for (const patch of [{ timeZone: "Asia/Shanghai" }, { dateStyle: "ISO, MDY" }, { intervalStyle: "iso_8601" }, { byteaOutput: "escape" }, { lcMonetary: "C" }]) {
     const f = initialFixture((index, round, rows) => index === 7 && round === 1 ? [{ ...settings, ...patch }] : rows);
     await assert.rejects(f.run(), /末次初始原生输出设置|初始目录或输出设置观察漂移/u);
+  }
+});
+
+void test("初始输出设置稳定但违反已证实默认值时拒绝", async () => {
+  const settings = initialRows()[7][0];
+  for (const patch of [{ intervalStyle: "iso_8601" }, { byteaOutput: "escape" }, { lcMonetary: "C" + String.fromCharCode(0) }]) {
+    const f = initialFixture((index, _round, rows) => index === 7 ? [{ ...settings, ...patch }] : rows);
+    await assert.rejects(f.run(), /首次初始原生输出设置/u);
+    assert.deepEqual(f.calls.slice(-2), [rollback, "关闭"]);
   }
 });
 
