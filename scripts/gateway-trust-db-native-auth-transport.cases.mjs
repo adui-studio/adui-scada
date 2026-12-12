@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { runGatewayTrustNativeAuthTransport } from "./gateway-trust-db-native-auth-transport.mjs";
+import { runGatewayTrustNativeAuthHandoff, runGatewayTrustNativeAuthTransport } from "./gateway-trust-db-native-auth-transport.mjs";
 
 const denied = /可信采集原生认证传输候选拒绝/u;
 /** @param {number} value 固定四字节整数。 */
@@ -270,5 +270,196 @@ void test("端口漂移永久拒绝并使用原关闭回调，预算只允许收
     await assert.rejects(runGatewayTrustNativeAuthTransport(invalid.ports, value), denied);
     assert.deepEqual(invalid.delivered, []);
     assert.deepEqual(invalid.counts(), { reads: 0, closes: 0 });
+  }
+});
+
+
+/** @param {number} value 固定两字节整数。 */
+function int16(value) {
+  const bytes = Buffer.alloc(2);
+  bytes.writeInt16BE(value);
+  return bytes;
+}
+
+// 测试金样独立按字段编码，不从被测模块读取协议字节。
+const probeVectors = [
+  { step: "begin", query: frame("Q", "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY\0"),
+    responses: [frame("C", "BEGIN\0"), frame("Z", "T")], result: { command: "BEGIN", rows: [] } },
+  { step: "read", query: frame("Q", "SELECT 1 AS probe\0"),
+    responses: [frame("T", Buffer.concat([int16(1), Buffer.from("probe\0"), int32(0), int16(0), int32(23), int16(4), int32(-1), int16(0)])),
+      frame("D", Buffer.concat([int16(1), int32(1), Buffer.from("1")])), frame("C", "SELECT 1\0"), frame("Z", "T")],
+    result: { command: "SELECT", rows: [{ probe: 1 }] } },
+  { step: "rollback", query: frame("Q", "ROLLBACK\0"),
+    responses: [frame("C", "ROLLBACK\0"), frame("Z", "I")], result: { command: "ROLLBACK", rows: [] } },
+];
+const probeChunks = probeVectors.flatMap((step) => [chunk("client", step.query), chunk("server", Buffer.concat(step.responses))]);
+const probeDelivered = probeVectors.flatMap((step) => [chunk("client", step.query), ...step.responses.map((bytes) => chunk("server", bytes))]);
+
+/** @typedef {"begin" | "read" | "rollback"} ProbeStep 测试固定操作名。 */
+/** @param {{steps?: Chunk[], fragment?: boolean, authOptions?: Parameters<typeof fixture>[1], fault?: "early" | "reject" | "hang" | "wrong" | "accessor"}} [options] 独立交接夹具。 */
+function handoffFixture(options = {}) {
+  const steps = options.steps ?? [...complete, ...probeChunks];
+  const input = options.fragment ? steps.flatMap((item) => Array.from(item.bytes, (byte) => chunk(item.direction, Buffer.from([byte])))) : steps;
+  const f = fixture(input, options.authOptions);
+  /** @type {ProbeStep[]} 固定操作调用轨迹。 */
+  const calls = [];
+  const responses = probeVectors.map(() => /** @type {ReturnType<typeof deferred<unknown>>} 合成驱动响应。 */ (deferred()));
+  /** @type {AbortSignal[]} 实际交接信号。 */
+  const signals = [];
+  const ports = {
+    ...f.ports,
+    /** @param {ProbeStep} step 固定操作。 @param {AbortSignal} signal 原运行取消信号。 */
+    probe: (step, signal) => {
+      assert.equal(signal, f.signals().runSignal);
+      assert.equal(signal.aborted, false);
+      assert.equal(step, probeVectors[calls.length]?.step);
+      assert.ok(f.delivered.length >= expected.length);
+      calls.push(step);
+      signals.push(signal);
+      const index = calls.length - 1;
+      if (step === "read" && options.fault === "early") responses[index].resolve(probeVectors[index].result);
+      if (step === "read" && options.fault === "reject") responses[index].reject(new Error("合成敏感驱动错误"));
+      return responses[index].promise;
+    },
+    /** @param {Direction} direction 固定方向。 @param {Buffer} bytes 已审核字节。 @param {AbortSignal} signal 原运行信号。 */
+    deliver: async (direction, bytes, signal) => {
+      await f.ports.deliver(direction, bytes, signal);
+      const index = calls.length - 1;
+      const current = probeVectors[index];
+      if (current && direction === "server" && bytes.equals(current.responses.at(-1) ?? Buffer.alloc(0))) {
+        if (current.step === "read" && options.fault === "hang") return;
+        if (current.step === "read" && options.fault === "wrong") responses[index].resolve({ command: "SELECT", rows: [{ probe: 2 }] });
+        else if (current.step === "read" && options.fault === "accessor") responses[index].resolve({ get command() { throw new Error("合成敏感访问器错误"); }, rows: [{ probe: 1 }] });
+        else responses[index].resolve(current.result);
+      }
+    },
+  };
+  return { ...f, ports, calls, responses, probeSignals: signals };
+}
+
+void test("同一认证端口固定事务交接逐帧通过且不授予真实准入", async () => {
+  for (const fragment of [false, true]) {
+    const f = handoffFixture({ fragment });
+    const report = await runGatewayTrustNativeAuthHandoff(f.ports);
+    assert.deepEqual(f.calls, ["begin", "read", "rollback"]);
+    assert.deepEqual(f.delivered, [...expected, ...probeDelivered]);
+    assert.equal(report.deliveredMessages, expected.length);
+    assert.equal(report.status, "GATEWAY_TRUST_NATIVE_AUTH_HANDOFF_CANDIDATE_CHECKED");
+    assert.equal(report.syntheticReadOnlyHandoffMatched, true);
+    assert.equal(report.handoffDeliveredMessages, 11);
+    assert.equal(report.syntheticCloseResolved, true);
+    assert.ok(Object.isFrozen(report));
+    assert.ok(f.probeSignals.every((signal) => signal === f.signals().runSignal && signal.aborted));
+    assert.equal(f.counts().closes, 1);
+    for (const field of ["socketClosed", "clientScramRequired", "serverSignatureVerified", "nativeConnectionVerified", "planningConnectionVerified", "databaseAuthenticated", "databaseBackendsReclaimed", "baselineCatalogVerified", "baselineAclVerified", "databaseAdmissionPassed", "planAdmitted", "databaseWriteAdmitted", "startupAdmitted", "productionAdmitted"]) {
+      assert.equal(Object.getOwnPropertyDescriptor(report, field)?.value, false);
+    }
+  }
+});
+
+void test("原认证入口不进入交接且旧连接不可再次消费", async () => {
+  const f = handoffFixture();
+  const report = await runGatewayTrustNativeAuthTransport(f.ports);
+  assert.equal(report.status, "GATEWAY_TRUST_NATIVE_AUTH_TRANSPORT_CANDIDATE_CHECKED");
+  assert.equal(Object.hasOwn(report, "syntheticReadOnlyHandoffMatched"), false);
+  await assert.rejects(runGatewayTrustNativeAuthHandoff(f.ports), denied);
+  assert.deepEqual(f.calls, []);
+  assert.deepEqual(f.delivered, expected);
+  assert.equal(f.counts().closes, 1);
+});
+
+void test("认证拒绝或提前就绪不得启动固定事务交接", async () => {
+  for (const authOptions of [{ signatureReject: true }, { earlyResolve: true }]) {
+    const f = handoffFixture({ authOptions });
+    await assert.rejects(runGatewayTrustNativeAuthHandoff(f.ports), denied);
+    assert.deepEqual(f.calls, []);
+    assert.equal(f.counts().closes, 1);
+  }
+  const f = handoffFixture({ steps: [...beforeFinal, chunk("server", Buffer.concat([finalBatch, ready])), ...probeChunks] });
+  await assert.rejects(runGatewayTrustNativeAuthHandoff(f.ports), denied);
+  assert.deepEqual(f.calls, []);
+  assert.deepEqual(f.delivered, beforeFinal);
+  assert.equal(f.counts().closes, 1);
+});
+
+void test("交接拒绝任意 SQL、方向漂移与客户端尾随整批", async () => {
+  for (const first of [
+    chunk("client", frame("Q", "SELECT 2\0")),
+    chunk("server", probeVectors[0].query),
+    chunk("client", Buffer.concat([probeVectors[0].query, frame("Q", "SELECT 2\0")])),
+  ]) {
+    const f = handoffFixture({ steps: [...complete, first, ...probeChunks.slice(1)] });
+    await assert.rejects(runGatewayTrustNativeAuthHandoff(f.ports), denied);
+    assert.deepEqual(f.calls, ["begin"]);
+    assert.deepEqual(f.delivered, expected);
+    assert.equal(f.counts().closes, 1);
+  }
+});
+
+void test("交接拒绝错误事务状态、行值及同批额外帧", async () => {
+  const goodRead = probeVectors[1].responses;
+  for (const serverBytes of [
+    Buffer.concat([...goodRead.slice(0, -1), ready]),
+    Buffer.concat([goodRead[0], frame("D", Buffer.concat([int16(1), int32(1), Buffer.from("2")])), ...goodRead.slice(2)]),
+    Buffer.concat([...goodRead, ready]),
+  ]) {
+    const f = handoffFixture({ steps: [...complete, ...probeChunks.slice(0, 3), chunk("server", serverBytes), ...probeChunks.slice(4)] });
+    await assert.rejects(runGatewayTrustNativeAuthHandoff(f.ports), denied);
+    assert.deepEqual(f.calls, ["begin", "read"]);
+    assert.deepEqual(f.delivered, [...expected, ...probeDelivered.slice(0, 4)]);
+    assert.equal(f.counts().closes, 1);
+  }
+});
+
+void test("交接拒绝提前结果、异常结果及访问器且不擅自回滚", async () => {
+  for (const fault of /** @type {const} 固定故障枚举。 */ (["early", "reject", "wrong", "accessor"])) {
+    const f = handoffFixture({ fault });
+    await assert.rejects(runGatewayTrustNativeAuthHandoff(f.ports), { message: "可信采集原生认证传输候选拒绝" });
+    assert.deepEqual(f.calls, ["begin", "read"]);
+    assert.equal(f.counts().closes, 1);
+    assert.equal(f.probeSignals[0].aborted, true);
+  }
+});
+
+void test("交接共用硬截止且迟到查询完成不发送回滚", async () => {
+  const f = handoffFixture({ fault: "hang" });
+  await assert.rejects(runGatewayTrustNativeAuthHandoff(f.ports, 100), denied);
+  assert.deepEqual(f.calls, ["begin", "read"]);
+  const delivered = f.delivered.length;
+  f.responses[1].resolve(probeVectors[1].result);
+  await Promise.resolve();
+  assert.equal(f.delivered.length, delivered);
+  assert.deepEqual(f.calls, ["begin", "read"]);
+  assert.equal(f.counts().closes, 1);
+});
+
+void test("交接与旧入口共享独占消费且禁止操作身份漂移", async () => {
+  const f = handoffFixture();
+  const pending = runGatewayTrustNativeAuthHandoff(f.ports);
+  await assert.rejects(runGatewayTrustNativeAuthHandoff({ ...f.ports }), denied);
+  await assert.rejects(runGatewayTrustNativeAuthTransport(f.ports), denied);
+  await pending;
+  await assert.rejects(runGatewayTrustNativeAuthHandoff(f.ports), denied);
+  assert.equal(f.counts().closes, 1);
+  const drift = handoffFixture();
+  const original = drift.ports.probe;
+  drift.ports.probe = (step, signal) => {
+    const response = original(step, signal);
+    drift.ports.probe = async () => null;
+    return response;
+  };
+  await assert.rejects(runGatewayTrustNativeAuthHandoff(drift.ports), denied);
+  assert.deepEqual(drift.calls, ["begin"]);
+  assert.deepEqual(drift.delivered, expected);
+  assert.equal(drift.counts().closes, 1);
+});
+
+void test("固定事务全部完成但独立关闭未确认仍不交付证据", async () => {
+  for (const authOptions of [{ closeReject: true }, { closeHang: true }]) {
+    const f = handoffFixture({ authOptions });
+    await assert.rejects(runGatewayTrustNativeAuthHandoff(f.ports, 15000, 100), { message: "可信采集原生认证传输候选拒绝；关闭响应未确认" });
+    assert.deepEqual(f.calls, ["begin", "read", "rollback"]);
+    assert.equal(f.counts().closes, 1);
+    assert.equal(f.signals().closeSignal?.aborted, true);
   }
 });

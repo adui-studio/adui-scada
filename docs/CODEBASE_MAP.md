@@ -2978,3 +2978,9 @@ Windows 增量验收：`pnpm run build:core && pnpm run test:gateway:fins && nod
 
 - scripts/gateway-trust-db-native-sdk-material.mjs：仅审核独立实验中由十四份固定原始归档展开的完整路径/内容清单、环境白名单、包身份、依赖解析关系及实际 SDK 公共构造器；不是生产依赖加载器或镜像准入模块。
 - scripts/gateway-trust-db-native-sdk.cases.mjs：16 项独立真实 SDK 回归，含两项材料/环境负向及十四项 TCP 合成认证场景；复用原 SCRAM/认证传输门禁，验证独立证明、逐帧交付、认证拒绝、迟到回调、关闭及重绑，不执行 SQL。需要原始归档独立复核并在临时目录装配；不纳入默认 ready/boundary。
+
+## 2026-12-12 · A9-07c3b2 原生认证至同连接合成事务交接
+
+- [原生认证传输与交接](../scripts/gateway-trust-db-native-auth-transport.mjs)：新增 runGatewayTrustNativeAuthHandoff；原认证入口不变，共用端口与连接 Promise 独占、截止和独立清理；只接受固定三步合成事务、协议帧与返回形状，不暴露活连接、不提供任意 SQL 或真实数据库准入。
+- [认证与交接回归](../scripts/gateway-trust-db-native-auth-transport.cases.mjs)：实际 24/24，新增九项并由原 boundary 入口覆盖。
+- [固定材料审查](../scripts/gateway-trust-db-native-sdk-material.mjs) 与 [真实 SDK 独立回环](../scripts/gateway-trust-db-native-sdk.cases.mjs)：仅新增固定 Node 内部 worker 环境键，原完整名册与隔离保护不变；真实 pg 20/20，新增同 Client 三步、分片、签名及错误行拒绝四项；独立临时目录运行，不纳入默认 ready/boundary。原生 RC25 规划接线、实际事务和后端回收仍待验证。

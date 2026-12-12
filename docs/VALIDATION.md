@@ -7904,3 +7904,10 @@ Linux 固定 Node v24.18.0、x64、glibc 2.41；非 root、清空环境、Node p
 
 独立复跑日志 SHA-256 7e276cefe29e778f3a8e464097af48668d1fb3d14ae1a251babdcc1bee2e4fe7，cmp 退出 0，装配日志 SHA-256 c7595be5605175241250087e93bceee05905d47833f5675505b447a2412a7a77；实验源、图、日志另存证据 ZIP（SHA-256 7c19a2ff31ca245d4e4b6c77225fcb430f53d0dae0c93a64c3fc2acca4be0438）。错误复盘全文取得但只完成部分逐段通读，本次未新增正式代码，不计入正式专项测试数；boundary 预计 374、独立 pg 历史 16 不变，未重跑 pg、正式 Vite+、文档检查、Windows、真实 Docker/数据库。当前实际授权不变，真实准入保持拒绝。详见 ADR-0080 第 11.8.61 节。
 
+## 2026-12-12 · A9-07c3b2 固定合成认证同连接交接实际回归
+
+基线 f2249e2c9963f9b5c497497065de86df742dc160，编码前逐段重读 AI_MISTAKES 全文（Blob eb38b673d7c7f7ce61fc1f5f0444fb539c757aab），复核当前 ADR 及原传输/认证/真实 SDK。使用前批独立核验并装配的固定原件，从 133 槽位复制 pg 精确十四包至独立临时 node_modules；既有材料清单的 168 条目、469685 字节及 SHA-256 7f876333be574dfd50cd73303ce2bf55e7132bd6319ee32c8adc07c624a1b299 实际验证通过，并验证同长度篡改及额外文件拒绝。固定 Node 24.18.0 首轮 SDK 测试因其自动注入 NODE_TEST_WORKER_ID 被旧白名单拒绝；仅补入此精确变量，旧 SDK 专项 16/16 后新增四项实际 20/20。未运行安装脚本或连接真实数据库。
+
+固定探针门禁专项 24/24（原 15 + 新 9）；真实 SDK 20/20（原 16 + 新 4）。最终在独立目录清空环境执行 env -i PATH=/usr/bin:/bin <固定 Node> --test gateway-trust-db-native-auth-transport.cases.mjs gateway-trust-db-native-sdk.cases.mjs，44/44，零失败/取消/跳过/todo，778.227742ms，退出 0，原始日志 SHA-256 ff83c8ff266566b9932c82228737dc522eba5f223151c644d5c6207b51a4b5de。真实 pg 仅与独立合成回环 TCP 对端交换认证和固定 Query 帧；不执行 SQL。正常与分片同一 Client 一次连接三次 query；错误签名零 query；错误行值无 DataRow 交付、无追加回滚。每个实际场景双方 Socket/监听结束与端口重绑仍须通过。
+
+固定 TypeScript 6.0.3 CLI 使用 --allowJs --checkJs --noEmit --strict --target es2022 --module nodenext --moduleResolution nodenext --types node --typeRoots 指定固定 @types/node 槽位 --skipLibCheck 对四个变更 MJS 与原 SCRAM MJS 实际退出 0；同五文件 node --check 退出 0。测试/类型检查对应实际 Git Blob：auth-transport 7d04270f49ad4b4185ddcb56f51ed2e02beb6427；auth-transport.cases 75a1e363b86021a0fc80ea092703b7e15fef169a；sdk-material 8902116ae39febdc4753cbe36d19bcc13dffd19e；sdk.cases f706b7cfc30a6b04f474c1f5a3c716ca7d5060ca；未变 scram cb8750b4c8bfa19f60e978f8d14943f2f8820567。未执行全仓 Vite+、文档检查、完整 boundary、Windows、Docker、PG19、原生规划与权限验收。boundary 预计 383 项、独立 SDK 20 项不并入；保持全部真实准入 false，不修改依赖、锁、脚本入口或 main。详见 ADR-0080 第 11.8.62 节。

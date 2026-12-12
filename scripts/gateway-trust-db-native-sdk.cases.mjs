@@ -8,14 +8,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Duplex } from "node:stream";
 import { test } from "node:test";
-import { runGatewayTrustNativeAuthTransport } from "./gateway-trust-db-native-auth-transport.mjs";
+import { runGatewayTrustNativeAuthHandoff, runGatewayTrustNativeAuthTransport } from "./gateway-trust-db-native-auth-transport.mjs";
 import { loadFixedPgFixture, verifyFixedPgFixture } from "./gateway-trust-db-native-sdk-material.mjs";
 
 /** @typedef {{host: string, port: number, user: string, database: string, application_name: string, password: string | (() => Promise<string>), ssl: false, enableChannelBinding: false, keepAlive: false, connectionTimeoutMillis: number, scramMaxIterations: number, stream: Duplex}} ClientConfig 固定合成客户端配置 */
-/** @typedef {import("node:events").EventEmitter & {connect: () => Promise<unknown>, end: () => Promise<void>}} ClientPort 本专项实际使用的公共客户端接口 */
+/** @typedef {import("node:events").EventEmitter & {connect: () => Promise<unknown>, end: () => Promise<void>, query: (sql: string) => Promise<{command: string, rows: unknown[]}>}} ClientPort 本专项实际使用的公共客户端接口 */
 /** @typedef {"client" | "server"} Direction 固定传输方向 */
 /** @typedef {{direction: Direction, bytes: Buffer}} Chunk 独立字节批次 */
-/** @typedef {{fragment?: boolean, runMs?: number, unguarded?: boolean}} Options 合成场景参数 */
+/** @typedef {{fragment?: boolean, runMs?: number, unguarded?: boolean, handoff?: boolean}} Options 合成场景参数 */
 
 // 只有精确原件展开树通过审核后才加载实际固定 SDK；此处仅约束测试使用的接口。
 const Client = /** @type {new (config: ClientConfig) => ClientPort} */ (/** @type {unknown} */ (loadFixedPgFixture()));
@@ -46,6 +46,21 @@ const parameter = frame("S", "client_encoding\0UTF8\0");
 const key = frame("K", Buffer.concat([i32(42), i32(1)]));
 const ready = frame("Z", "I");
 const term = frame("X", "");
+/** @param {number} value 协议短整数 */
+function i16(value) {
+  const bytes = Buffer.alloc(2);
+  bytes.writeInt16BE(value);
+  return bytes;
+}
+/** @typedef {"begin" | "read" | "rollback"} ProbeStep 固定操作名 */
+const probeVectors = /** @type {const} 合成对端独立编码金样 */ ([
+  { step: "begin", sql: "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY", responses: [frame("C", "BEGIN\0"), frame("Z", "T")] },
+  { step: "read", sql: "SELECT 1 AS probe", responses: [
+    frame("T", Buffer.concat([i16(1), Buffer.from("probe\0"), i32(0), i16(0), i32(23), i16(4), i32(-1), i16(0)])),
+    frame("D", Buffer.concat([i16(1), i32(1), Buffer.from("1")])), frame("C", "SELECT 1\0"), frame("Z", "T"),
+  ] },
+  { step: "rollback", sql: "ROLLBACK", responses: [frame("C", "ROLLBACK\0"), ready] },
+]);
 /** @param {Buffer} secret 独立合成密钥 @param {string} message 合成认证原文 */
 const hmac = (secret, message) => createHmac("sha256", secret).update(message).digest();
 /** @param {Buffer} bytes 合成证明字节 */
@@ -68,8 +83,8 @@ function stopListening(server) {
   return new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve(undefined)));
 }
 
-/** @param {string} mode 固定合成故障模式 */
-function createPeer(mode) {
+/** @param {string} mode 固定合成故障模式 @param {boolean} handoff 是否接受固定事务金样 */
+function createPeer(mode, handoff) {
   const state = { received: /** @type {Buffer[]} 合成客户端消息 */ ([]), proofMatched: /** @type {boolean | null} 独立证明匹配结果 */ (null), closed: 0, accepted: 0, failed: false, finalBatchLength: 0 };
   /** @type {Set<Socket>} 本次所有已登记对端连接 */
   const sockets = new Set();
@@ -102,6 +117,17 @@ function createPeer(mode) {
         if (mode === "truncated") { send(offer.subarray(0, -1)); socket.end(); return; }
         if (mode === "silent") return;
         return send(offer);
+      }
+      if (phase >= 3 && handoff) {
+        const current = probeVectors[phase - 3];
+        assert.ok(current, "固定事务不得出现额外请求");
+        assert.deepEqual(bytes, frame("Q", current.sql + "\0"));
+        phase++;
+        const responses = [...current.responses];
+        if (mode === "handoff-wrong-value" && current.step === "read") {
+          responses[1] = frame("D", Buffer.concat([i16(1), i32(1), Buffer.from("2")]));
+        }
+        return send(Buffer.concat(responses));
       }
       assert.equal(bytes[0], 112);
       if (phase === 1) {
@@ -157,8 +183,8 @@ function createPeer(mode) {
 }
 
 /** @param {import("node:test").TestContext} context 本次测试生命周期 @param {string} mode 固定场景 @param {Options} [options] 合成传输选项 */
-async function run(context, mode, { fragment = false, runMs = 1500, unguarded = false } = {}) {
-  const { server, state, peerClosed, sockets, forceClose } = createPeer(mode);
+async function run(context, mode, { fragment = false, runMs = 1500, unguarded = false, handoff = false } = {}) {
+  const { server, state, peerClosed, sockets, forceClose } = createPeer(mode, handoff);
   const socket = new Socket();
   const socketClosed = deferred();
   const streamClosed = deferred();
@@ -173,6 +199,8 @@ async function run(context, mode, { fragment = false, runMs = 1500, unguarded = 
   const queue = [];
   /** @type {string[]} 实际交付消息类别 */
   const delivered = [];
+  /** @type {ProbeStep[]} 同一 Client 固定查询调用轨迹 */
+  const probeCalls = [];
   let queueBytes = 0, clientWrites = 0, localTerminations = 0, lateWrites = 0;
   let rawFinalChunks = 0, finalPending = Buffer.alloc(0), finalBatchDelivered = false;
   let passwordCalls = 0, latePasswordCompleted = false;
@@ -229,7 +257,7 @@ async function run(context, mode, { fragment = false, runMs = 1500, unguarded = 
   socket.on("data", (bytes) => {
     try {
       assert.ok(Buffer.isBuffer(bytes), "合成传输仅接受原始字节");
-      if (!state.finalBatchLength) { forwardServer(bytes); return; }
+      if (!state.finalBatchLength || (handoff && finalBatchDelivered)) { forwardServer(bytes); return; }
       // 仅合成测试桥接按对端已发送批次长度收齐 TCP 数据，避免依赖操作系统分段。
       assert.ok(!finalBatchDelivered && finalPending.length + bytes.length <= state.finalBatchLength);
       rawFinalChunks++;
@@ -280,6 +308,17 @@ async function run(context, mode, { fragment = false, runMs = 1500, unguarded = 
       if (direction === "client") await new Promise((resolve, reject) => socket.write(bytes, (error) => error ? reject(error) : resolve(undefined)));
       else assert.equal(stream.push(bytes), true);
     },
+    /** @param {ProbeStep} step 固定操作 @param {AbortSignal} signal 认证同一运行信号 */
+    probe: async (step, signal) => {
+      assert.ok(handoff && !stopping && !signal.aborted && !socket.destroyed, "固定交接连接必须仍在运行");
+      assert.equal(connection.status, "resolved");
+      assert.equal(connectCount, 1);
+      const current = probeVectors[probeCalls.length];
+      assert.equal(step, current?.step);
+      probeCalls.push(step);
+      const result = await client.query(current.sql);
+      return { command: result.command, rows: result.rows };
+    },
     close: async () => {
       closeCount++;
       stopping = true;
@@ -318,7 +357,7 @@ async function run(context, mode, { fragment = false, runMs = 1500, unguarded = 
       await ports.close();
     } finally { clearTimeout(timer); }
   } else {
-    try { report = await runGatewayTrustNativeAuthTransport(ports, runMs, 1000); }
+    try { report = await (handoff ? runGatewayTrustNativeAuthHandoff(ports, runMs, 1000) : runGatewayTrustNativeAuthTransport(ports, runMs, 1000)); }
     catch (cause) { error = cause; }
   }
   if (mode === "late-password") {
@@ -337,14 +376,17 @@ async function run(context, mode, { fragment = false, runMs = 1500, unguarded = 
   assert.equal(endCount, 1);
   assert.equal(closeCount, 1);
   assert.equal(server.listening, false);
-  assert.ok(state.received.every((bytes, index) => index === 0 ? bytes.equals(startup) : bytes[0] === 112));
+  assert.ok(state.received.slice(0, 3).every((bytes, index) => index === 0 ? bytes.equals(startup) : bytes[0] === 112));
+  const queryFrames = state.received.slice(3);
+  assert.ok(queryFrames.length <= probeCalls.length);
+  assert.deepEqual(queryFrames, probeVectors.slice(0, queryFrames.length).map((item) => frame("Q", item.sql + "\0")));
   assert.equal(lateWrites, 0);
   const rebind = createServer();
   context.after(async () => { if (rebind.listening) await stopListening(rebind); });
   rebind.listen(port, "127.0.0.1");
   await once(rebind, "listening");
   await stopListening(rebind);
-  return { report, error, connection, connectCount, errorCount, clientWrites, peerFrames: state.received.length, proofMatched: state.proofMatched, delivered, finalBatchDelivered, rawFinalChunks, localTerminations, passwordCalls, latePasswordCompleted };
+  return { report, error, connection, connectCount, errorCount, clientWrites, peerFrames: state.received.length, queryFrames: queryFrames.length, probeCalls, proofMatched: state.proofMatched, delivered, finalBatchDelivered, rawFinalChunks, localTerminations, passwordCalls, latePasswordCompleted };
 }
 
 void test("固定真实 SDK 完整材料拒绝同长度文件篡改及额外文件", () => {
@@ -462,4 +504,39 @@ void test("截止后真实 SDK 异步口令完成不发送迟到证明", { timeo
   assert.equal(result.clientWrites, 1);
   assert.equal(result.passwordCalls, 1);
   assert.equal(result.latePasswordCompleted, true);
+});
+
+for (const fragment of [false, true]) {
+  void test(fragment ? "同一真实 SDK 认证交接逐字节分片" : "同一真实 SDK 认证交接固定只读事务", { timeout: 5000 }, async (context) => {
+    const result = await run(context, "normal", { handoff: true, fragment });
+    assert.equal(result.error, undefined);
+    assert.equal(result.report?.syntheticReadOnlyHandoffMatched, true);
+    assert.equal(result.report?.handoffDeliveredMessages, 11);
+    assert.equal(result.report?.syntheticCloseResolved, true);
+    assert.equal(result.report?.planningConnectionVerified, false);
+    assert.equal(result.report?.databaseAdmissionPassed, false);
+    assert.equal(result.connectCount, 1);
+    assert.equal(result.proofMatched, true);
+    assert.equal(result.queryFrames, 3);
+    assert.deepEqual(result.probeCalls, ["begin", "read", "rollback"]);
+    assert.deepEqual(result.delivered, ["startup", "R10", "p", "R11", "p", "R12", "R0", "S", "K", "Z", "Q", "C", "Z", "Q", "T", "D", "C", "Z", "Q", "C", "Z"]);
+  });
+}
+void test("错误真实 SDK 签名不得进入固定事务交接", { timeout: 5000 }, async (context) => {
+  const result = await run(context, "wrong-signature", { handoff: true });
+  assert.ok(result.error instanceof Error);
+  assert.match(result.error.message, denied);
+  assert.equal(result.connectCount, 0);
+  assert.equal(result.queryFrames, 0);
+  assert.deepEqual(result.probeCalls, []);
+});
+void test("真实 SDK 合成事务错误行值拒绝且不发送回滚", { timeout: 5000 }, async (context) => {
+  const result = await run(context, "handoff-wrong-value", { handoff: true });
+  assert.ok(result.error instanceof Error);
+  assert.match(result.error.message, denied);
+  assert.equal(result.report, undefined);
+  assert.equal(result.connectCount, 1);
+  assert.equal(result.queryFrames, 2);
+  assert.deepEqual(result.probeCalls, ["begin", "read"]);
+  assert.ok(!result.delivered.includes("D"), "错误行值不得交付真实 SDK");
 });

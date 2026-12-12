@@ -66,7 +66,7 @@ export function verifyFixedPgFixture(root) {
 
 /** 仅在已清空环境且由原始归档展开的独立目录中加载真实 SDK。 */
 export function loadFixedPgFixture() {
-  assert.ok(Object.keys(process.env).every((key) => /^(PATH|SYSTEMROOT|WINDIR|NODE_TEST_CONTEXT)$/iu.test(key)), "固定 SDK 专项须使用隔离环境");
+  assert.ok(Object.keys(process.env).every((key) => /^(PATH|SYSTEMROOT|WINDIR|NODE_TEST_CONTEXT|NODE_TEST_WORKER_ID)$/iu.test(key)), "固定 SDK 专项须使用隔离环境");
   const root = join(realpathSync(import.meta.dirname), "node_modules");
   verifyFixedPgFixture(root);
   const requireFrom = createRequire(import.meta.url);

@@ -958,3 +958,12 @@ ADui-PR308-Node-v24.18.0-linux-x64-material.zip（SHA-256 71fe06b6919206da56a47e
 
 全新目录再次从两个原始 ZIP 校验 SHA-256 名册并完整展开装配，实际复跑日志逐字节一致；assembly.log SHA-256 c7595be5605175241250087e93bceee05905d47833f5675505b447a2412a7a77，probe.log SHA-256 7e276cefe29e778f3a8e464097af48668d1fb3d14ae1a251babdcc1bee2e4fe7。独立证据包 ADui-SCADA-PR308-RC25-assembly-evidence.zip（SHA-256 7c19a2ff31ca245d4e4b6c77225fcb430f53d0dae0c93a64c3fc2acca4be0438）含图、临时装配与探针源、日志及复现条件，不含第三方原件、Node 二进制或秘密。此次是独立真实 SDK 合成实验，不计入原 374 项 boundary 或独立 pg 历史 16 项，不称正式 Node 测试套件。错误复盘全文已获取、部分逐段阅读及相关条目核对，未完成全文通读，按 AGENTS 仅提交实证与复盘文档，不新增正式执行代码。保留原阶段、全部真实拒绝状态及独立操作授权；未执行真实 Docker、数据库、SQL、权限或生产操作，PR #308 Draft、Assignee adui-dev，不合并。
 
+### 11.8.62 固定合成认证至同连接只读事务一次性交接
+
+按既定顺序从原认证传输门禁推进，不将历史关闭后的报告转换为活连接。新增 runGatewayTrustNativeAuthHandoff，原 runGatewayTrustNativeAuthTransport 仍仅执行认证；两个入口共享同一个端口、连接 Promise 独占登记及同一内部运行控制。仅本地受信合成端口可提供固定步骤回调，不能传入 SQL 字符串、数据库目标、连接工厂、真实凭据或返回活 Client。认证完整帧及连接 Promise 均成功后，在原控制器、单调截止及取消信号下继续固定合成三步 BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY、SELECT 1 AS probe、ROLLBACK。
+
+每步预先约束客户端 Q 与独立服务端命令/事务状态：BEGIN/T、SELECT 单个 int4 列及文本行值 1/SELECT 1/T、ROLLBACK/I。允许确定性分片，但同批完整审核后才逐帧交付，不接受额外尾帧、错误方向、未知 SQL、错误值或状态；每步等待实际回调 Promise 且仅在最终 ReadyForQuery 已交付、返回精确 command/rows 后才能继续。签名错误、提前或异常结果、身份漂移、预算耗尽、未知在途状态均拒绝；不盲目追加 ROLLBACK、不重试，先永久失效，再使用原独立清理预算且关闭响应未确认时不交付报告。成功仅增加 syntheticReadOnlyHandoffMatched 和 11 条交接帧计数，原认证-only 返回形状不变；所有真实准入、socketClosed、数据库认证、后端回收、nativeConnectionVerified、planningConnectionVerified 等保持 false。
+
+独立回环专项实际复用 pg@8.23.1、pg-protocol@1.16.1 及十四份固定包展开树的既有 SHA-256 清单校验；使用固定签名已核验的 Linux Node v24.18.0，隔离环境中真实 TCP 合成对端独立检查客户端证明和三个精确 Query 字节，同一 Client 只连接一次。新增正常批次、确定性逐字节分片、错误签名零查询、错误行值不交付 SDK 且不擅自回滚四项。既有回环关闭、双方 Socket/监听回收及端口重新绑定断言全部保留。Node 24 测试运行器自动注入 NODE_TEST_WORKER_ID，旧精确白名单首次拒绝；仅添加这一内部变量，PGHOST 等数据库环境仍拒绝，见 E-277。
+
+原传输专项 15 项增加 9 项为 24/24；独立真实 pg 专项 16 项增加 4 项为 20/20；最终同命令实际复跑 44/44、零失败/取消/跳过/todo，退出 0。固定 TypeScript 6.0.3 strict checkJs 与 node --check 对四份变更 MJS 和未变的 SCRAM 门禁实际通过。编码前已逐段阅读本轮 AI_MISTAKES 全文（基线 Blob eb38b673d7c7f7ce61fc1f5f0444fb539c757aab）。保持原 package.json/锁、ready/boundary 入口不变；boundary 预计 383 项，独立 pg 20 项不计入其中。正式全仓 Vite+、文档检查、Windows、Docker、实际 PostgreSQL/SQL、同一真实后端身份及原生规划未验收。合成成功不等于真实只读事务、PG19 回滚或后端回收；下一步仍需固定 RC25 descriptor 与同一受控 Client 的一次性绑定、精确 DateStyle/GUC 及事务内原生规划与严格验证，保持实际操作授权和全部真实拒绝状态。不合并 PR #308。

@@ -1,4 +1,5 @@
 import { performance } from "node:perf_hooks";
+import { isDeepStrictEqual } from "node:util";
 import { createGatewayTrustNativeScramGate } from "./gateway-trust-db-native-scram.mjs";
 
 const failure = "可信采集原生认证传输候选拒绝";
@@ -17,6 +18,42 @@ const startup = Buffer.concat([startupHeader, startupBody]);
 /** @typedef {"client" | "server"} Direction 合成协议方向。 */
 /** @typedef {{direction: Direction, bytes: Buffer}} Chunk 本次独立原始输入。 */
 /** @typedef {{connected: Promise<unknown>, read: (signal: AbortSignal) => Promise<unknown>, deliver: (direction: Direction, bytes: Buffer, signal: AbortSignal) => Promise<void>, close: (signal: AbortSignal) => Promise<void>}} Ports 仅离线合成端口，不是实际 Socket 或 SDK 工厂。 */
+
+/** @typedef {"begin" | "read" | "rollback"} ProbeStep 固定合成只读事务步骤。 */
+/** @typedef {(step: ProbeStep, signal: AbortSignal) => Promise<unknown>} ProbeOperation 同端口固定操作，不接收任意 SQL 或实际连接目标。 */
+/** @typedef {Ports & {probe: ProbeOperation}} ProbePorts 固定合成交接端口。 */
+
+/** @param {string} type 固定协议类型。 @param {Buffer | string} body 固定合成载荷。 */
+function probeFrame(type, body) {
+  const payload = Buffer.from(body);
+  const header = Buffer.alloc(5);
+  header.write(type, 0, "ascii");
+  header.writeInt32BE(payload.length + 4, 1);
+  return Buffer.concat([header, payload]);
+}
+
+// 仅合成协议金样：一个 int4 列、一个文本行。不执行或接受一般 SQL。
+const column = Buffer.from("000170726f626500000000000000000000170004ffffffff0000", "hex");
+const row = Buffer.from("00010000000131", "hex");
+const probeSteps = /** @type {const} 固定事务顺序。 */ ([
+  {
+    step: "begin",
+    frames: [probeFrame("Q", "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY\0"),
+      probeFrame("C", "BEGIN\0"), probeFrame("Z", "T")],
+    result: { command: "BEGIN", rows: [] },
+  },
+  {
+    step: "read",
+    frames: [probeFrame("Q", "SELECT 1 AS probe\0"), probeFrame("T", column),
+      probeFrame("D", row), probeFrame("C", "SELECT 1\0"), probeFrame("Z", "T")],
+    result: { command: "SELECT", rows: [{ probe: 1 }] },
+  },
+  {
+    step: "rollback",
+    frames: [probeFrame("Q", "ROLLBACK\0"), probeFrame("C", "ROLLBACK\0"), probeFrame("Z", "I")],
+    result: { command: "ROLLBACK", rows: [] },
+  },
+]);
 
 /** @param {AbortController} controller 本次独立取消控制器。 @param {number} deadline 单调截止时刻。 */
 function assertActive(controller, deadline) {
@@ -73,6 +110,28 @@ function reviewChunk(value) {
  * @param {number} [cleanupMs] 最多三秒的独立清理预算。
  */
 export async function runGatewayTrustNativeAuthTransport(ports, runMs = 15000, cleanupMs = 3000) {
+  return runTransport(ports, runMs, cleanupMs);
+}
+
+/**
+ * 只在同一合成传输的完整认证及连接 Promise 成功后，执行固定事务协议探针。
+ * 仍由原入口统一失效和关闭；不返回活连接，不开放任意 SQL 或真实数据库准入。
+ * @param {ProbePorts} ports 本地受信测试端口。
+ * @param {number} [runMs] 认证和探针共用的运行预算。
+ * @param {number} [cleanupMs] 独立清理预算。
+ */
+export async function runGatewayTrustNativeAuthHandoff(ports, runMs = 15000, cleanupMs = 3000) {
+  if (!ports || typeof ports.probe !== "function") throw new Error(failure);
+  return runTransport(ports, runMs, cleanupMs, ports.probe);
+}
+
+/**
+ * @param {Ports & {probe?: ProbeOperation}} ports 同一合成传输。
+ * @param {number} runMs 单次运行预算。
+ * @param {number} cleanupMs 独立清理预算。
+ * @param {ProbeOperation} [probe] 仅固定合成交接入口传入。
+ */
+async function runTransport(ports, runMs, cleanupMs, probe) {
   if (!ports || typeof ports !== "object" || usedPorts.has(ports) ||
     !(ports.connected instanceof Promise) || usedConnections.has(ports.connected) ||
     typeof ports.read !== "function" || typeof ports.deliver !== "function" || typeof ports.close !== "function" ||
@@ -90,6 +149,7 @@ export async function runGatewayTrustNativeAuthTransport(ports, runMs = 15000, c
   let readyDelivered = false;
   let startupBytes = 0;
   let deliveredMessages = 0;
+  let handoffDeliveredMessages = 0;
   /** @type {ReturnType<typeof gate.finish> | undefined} 本次有限协议证据。 */
   let evidence;
   const timer = setTimeout(() => controller.abort(), runMs);
@@ -109,7 +169,8 @@ export async function runGatewayTrustNativeAuthTransport(ports, runMs = 15000, c
   );
 
   function assertPorts() {
-    if (ports.connected !== connection || ports.read !== read || ports.deliver !== deliver || ports.close !== close) {
+    if (ports.connected !== connection || ports.read !== read || ports.deliver !== deliver || ports.close !== close ||
+      (probe !== undefined && ports.probe !== probe)) {
       controller.abort();
       throw new Error(failure);
     }
@@ -129,6 +190,74 @@ export async function runGatewayTrustNativeAuthTransport(ports, runMs = 15000, c
     assertPorts();
     assertActive(controller, deadline);
     deliveredMessages++;
+  }
+
+  /** @param {ProbeOperation} operation 已登记固定合成交接操作。 */
+  async function runProbe(operation) {
+    for (const step of probeSteps) {
+      assertPorts();
+      assertActive(controller, deadline);
+      let finalReadyDelivered = false;
+      const pending = operation.call(ports, step.step, controller.signal);
+      if (!(pending instanceof Promise)) throw new Error(failure);
+      const observedResult = pending.then(
+        (result) => {
+          try {
+            if (finalReadyDelivered && isDeepStrictEqual(result, step.result)) return true;
+          } catch {
+            // 不传播外部结果的异常或访问器内容。
+          }
+          controller.abort();
+          return false;
+        },
+        () => {
+          controller.abort();
+          return false;
+        },
+      );
+      let index = 0;
+      let prefix = 0;
+      while (index < step.frames.length) {
+        const value = await bounded(() => {
+          assertPorts();
+          return read.call(ports, controller.signal);
+        }, controller, deadline);
+        assertPorts();
+        const { direction, bytes } = reviewChunk(value);
+        // 先逐字审核整批，再交付已完整匹配的帧；禁止额外帧及方向漂移。
+        const completed = [];
+        let offset = 0;
+        while (offset < bytes.length) {
+          const expected = step.frames[index];
+          if (!expected || direction !== (index === 0 ? "client" : "server")) throw new Error(failure);
+          const length = Math.min(bytes.length - offset, expected.length - prefix);
+          if (!bytes.subarray(offset, offset + length).equals(expected.subarray(prefix, prefix + length))) {
+            throw new Error(failure);
+          }
+          offset += length;
+          prefix += length;
+          if (prefix === expected.length) {
+            completed.push({ bytes: expected, final: index === step.frames.length - 1 });
+            index++;
+            prefix = 0;
+          }
+        }
+        for (const frame of completed) {
+          const result = await bounded(() => {
+            assertPorts();
+            if (frame.final) finalReadyDelivered = true;
+            return deliver.call(ports, direction, Buffer.from(frame.bytes), controller.signal);
+          }, controller, deadline);
+          if (result !== undefined) throw new Error(failure);
+          await Promise.resolve();
+          assertPorts();
+          assertActive(controller, deadline);
+          handoffDeliveredMessages++;
+        }
+      }
+      if (await bounded(() => observedResult, controller, deadline) !== true) throw new Error(failure);
+      assertPorts();
+    }
   }
 
   let runFailed = false;
@@ -159,6 +288,7 @@ export async function runGatewayTrustNativeAuthTransport(ports, runMs = 15000, c
     if (await bounded(() => observed, controller, deadline) !== true) throw new Error(failure);
     assertPorts();
     assertActive(controller, deadline);
+    if (probe) await runProbe(probe);
     evidence = transcript;
   } catch {
     runFailed = true;
@@ -196,5 +326,10 @@ export async function runGatewayTrustNativeAuthTransport(ports, runMs = 15000, c
     syntheticConnectionResolved: true,
     syntheticCloseResolved: true,
     socketClosed: false,
+    ...(probe ? {
+      status: "GATEWAY_TRUST_NATIVE_AUTH_HANDOFF_CANDIDATE_CHECKED",
+      syntheticReadOnlyHandoffMatched: true,
+      handoffDeliveredMessages,
+    } : {}),
   });
 }

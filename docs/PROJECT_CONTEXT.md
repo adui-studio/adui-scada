@@ -5183,3 +5183,6 @@ clientScramRequired、nativeConnectionVerified、planningConnectionVerified、da
 
 维护者补交原十四包，实际固定锁 133/133 SRI 完整名册与 205 边图 SHA-256 对照一致；5690 文件、150830573 字节独立展开、精确链接。Node v24.18.0/Linux x64 glibc 2.41 实际公开 Provider/Toolchain/pg 导入，482 文件 URL、49 对跨槽位关系审核；真实 SDK 经合成 Client 进行 marker/markers/ledger 三读、单次消费与重复连接、并发进入 descriptor 对照及 end 拒绝被吞对照。原生自省调用者事务内 19 条、外 20 条合成捕获，验证临时 GUC 与自主管理事务分支，未执行 SQL。完整装配从原件独立复跑日志逐字节一致，材料与公开接口加载阻塞解除。原认证 transport 总是关闭，后续必须实现单次受控同连接交接，不假装既有 pg 专项为存活连接；继续规划与严格核验、ACL，保留实际操作授权。独立实验证据包另交付，不改正式代码（编码前复盘全文尚未逐段通读）、依赖、锁、ready/boundary；预计 374 项及历史独立 pg 16 项不变。正式 Vite+、Windows、真实 Docker/数据库未验收，全部真实准入保持 false。见 ADR-0080 第 11.8.61 节。
 
+## 2026-12-12 · A9-07c3b2 原生认证至同连接只读事务交接
+
+在原 Draft PR #308 基线 f2249e2c 上新增 runGatewayTrustNativeAuthHandoff，仅受信合成端口可执行固定 BEGIN/SELECT 1/ROLLBACK 探针；共享原端口、连接 Promise、取消与截止，精确检查 Query、RowDescription、DataRow、CommandComplete、ReadyForQuery 和回调结果，失败先失效再独立关闭，不返回活 Client 或自动重连。旧认证入口保持原行为。真实 pg 8.23.1 独立回环同一个 Client、一次连接、独立密码学证明、精确三条查询和双方回收重绑成立；错误签名零查询，错误行值拒绝且不擅自回滚。固定 Node 24.18.0 实际 24/24 + 20/20，联合 44/44；TS6.0.3 局部 strict checkJs 与语法通过。新增 E-277（Node 测试内部变量）。本轮已完整重读 AI_MISTAKES 后修改正式候选代码，boundary 预计 383 项、独立 pg 20 项，原入口与依赖锁不变；全仓质量链、正式原生规划、真实数据库/回收及 Windows 未验收，所有真实准入保持 false。继续固定 RC25 公开 descriptor 一次性绑定及同事务规划，见 ADR-0080 第 11.8.62 节。
