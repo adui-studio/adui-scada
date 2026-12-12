@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { listGatewayTrustExpectedSystemAcl } from "./gateway-trust-db-native-system-acl.mjs";
 import { gatewayTrustDbTarget as target } from "./gateway-trust-db-host.mjs";
 import { listGatewayTrustReadStatements, verifyGatewayTrustDbReadBoundaries } from "./gateway-trust-db-boundary.mjs";
 import { loadGatewayTrustBaselineQueries } from "./gateway-trust-db-baseline.mjs";
@@ -67,7 +68,7 @@ function catalogRows(sql, role) {
   }
   if (sql.includes('AS "systemAclMatched"')) {
     assert.equal(role, target.owner);
-    return [{ systemAclMatched: true }];
+    return [{ systemAclMatched: true, independentAcl: JSON.stringify(listGatewayTrustExpectedSystemAcl(true)) }];
   }
   if (sql.includes('AS "fixedRolesWithPasswords"')) {
     assert.equal(role, target.owner);
@@ -584,7 +585,12 @@ void test("系统初始授权漂移拒绝且检查身份不读取安装身份专
   assert.ok(acl.every((call) => call.role === target.owner));
   assert.ok(acl[0].sql.includes("pg_catalog.pg_init_privs"));
   assert.equal(acl[0].sql.split("EXCEPT ALL").length, 3);
-  for (const rows of [[], [{ systemAclMatched: false }], [{ systemAclMatched: true, unexpected: true }]]) {
+  const forged = listGatewayTrustExpectedSystemAcl(true);
+  forged[0].grants[0][1] = "0";
+  forged[0].initial[0][2][0][1] = "0";
+  for (const rows of [[], [{ systemAclMatched: false }], [{ systemAclMatched: true, unexpected: true }],
+    [{ systemAclMatched: true, independentAcl: JSON.stringify(forged) }],
+    [{ systemAclMatched: true, independentAcl: JSON.stringify(listGatewayTrustExpectedSystemAcl(false)) }]]) {
     const g = fixture();
     g.state.modify = (_role, sql, result) => sql.includes('AS "systemAclMatched"') ? { ...result, rows } : result;
     await assert.rejects(run(g), { message: "可信采集当前库系统对象授权漂移" });

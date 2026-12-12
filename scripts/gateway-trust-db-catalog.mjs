@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { matchGatewayTrustSystemAcl } from "./gateway-trust-db-native-system-acl.mjs";
 import { isDeepStrictEqual } from "node:util";
 import { gatewayTrustDbTarget as target } from "./gateway-trust-db-host.mjs";
 import { gatewayTrustMarkerColumnNames, loadGatewayTrustBaselineQueries } from "./gateway-trust-db-baseline.mjs";
@@ -207,7 +208,7 @@ export async function readGatewayTrustDbCatalog(read, role) {
       noUserRoutines: true, noUserTriggers: true, noPolicies: true, noEventTriggers: true,
       noForeignObjects: true, noReplicationObjects: true, fixedExtension: true, noDroppedColumns: true,
     }], "可信采集安装身份发现未批准角色或目录对象");
-    exactRows(await read(systemAclSql, "当前库选定系统对象初始授权"), [{ systemAclMatched: true }], "可信采集当前库系统对象授权漂移");
+    requireMatch(matchGatewayTrustSystemAcl(await read(systemAclSql, "当前库选定系统对象初始授权"), true), "可信采集当前库系统对象授权漂移");
     exactRows(await read(emptyDataSql, "十二表空数据检查"), Object.keys(businessColumns).map((name) => ({ name, empty: true })), "可信采集十二表存在业务数据或空数据证据不一致");
   }
   return fingerprint;

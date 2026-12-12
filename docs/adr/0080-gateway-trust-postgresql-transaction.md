@@ -1311,3 +1311,13 @@ GUC：固定源码编译默认 DateStyle ISO MDY、IntervalStyle postgres、byte
 后续候选必须以已审核的对象类别、身份、所有者、原始 ACL 状态、完整展开权限与初始记录状态分别核验；上述 63 个对象仅作为明确的后置初始化授权来源，不得整 Schema 跳过、不以任意现有 ACL 填补基准、不单独按 PUBLIC 权限布尔值或总数判断。对 67 个 BKI 显式 ACL、初始控制函数、information_schema 声明及授权逐项进行缺失、重复、额外、所有者、grantor、grant option、raw NULL/空数组、伪造 initprivs 和前后稳定错误的负向回归。保留原系统对象其余范围与安装后专用控制函数门禁；关系/列、类型、语言、TOAST、完整系统对象身份及 GUC 仍须补齐独立证据。
 
 本批仅源取证和候选修正设计，未逐段重读 AI_MISTAKES 全文，故遵循 AGENTS 不修改代码。未执行正式 Node、TypeScript、Vite+、真实 SQL、Docker 或 PostgreSQL；默认 boundary 预计399、独立 pg20 不变，原始历史88项未复跑。实际镜像、完整系统 ACL、原生 SCRAM/RC25 同连接与回收仍未验收；所有真实准入保持 false。保持原 Draft PR #308，不合并、不启动或写入数据库。
+
+### 11.8.77 系统 ACL 独立源码候选门禁实现
+
+父提交 `e4e4181a9dbdb761846111269fc5810071bcfa50`。按 ADR-0080 §11.8.76 将固定 REL_19_0 67 个显式 proacl 函数（83 条直接 EXECUTE）、information_schema 一个 Schema 与全部69个关系（62个 PUBLIC SELECT、7个未授予），以及初始 pg_control_system() 精确候选名册接入初始和安装后共享 SQL。两个阶段分别核验138/137个对象；按固定名称、类别、函数 OID/输入类型 OID、owner、原始 ACL NULL 状态、完整 grantor/grantee/privilege/grantable 及初始记录 subid/类型/完整授权匹配。只排除进入独立名册核验的对象原通用自比较，列/类型/语言及其余系统对象保留原双向 EXCEPT ALL；安装后控制函数仍由原专用契约核验。额外显式或记录初始 ACL 的 pg_catalog 函数进入独立比较后拒绝，不按权限过滤授权条目；无序名册、稳定错误、伪造初始 ACL 和错误阶段独立验证。仍为上游源码候选，动态关系/Schema OID 不作为固定金样，其他对象完整独立名册与实际指定镜像待核实。
+
+初始控制函数固定 OID3441、空输入签名、owner/PUBLIC EXECUTE、原始 NULL、无对应初始记录；安装后仍执行已批准的原控制函数角色授权契约，不把初始 PUBLIC 权限带入安装后放行。67 个函数原始非 NULL、初始记录恰有一条 subid0/i 且授权精确相等；information_schema Schema 与62个公开关系原始非 NULL，7个未公开关系原始 NULL，均无对应初始记录。关系 owner 八项（INSERT、SELECT、UPDATE、DELETE、TRUNCATE、REFERENCES、TRIGGER、MAINTAIN）来自固定源码 acl.h 的 ACL_ALL_RIGHTS_RELATION；Schema owner CREATE/USAGE，PUBLIC 仅固定 USAGE 或 SELECT。直接授权来源 OID10、无显式 grant option；固定输入类型来自 §11.8.76 对应 pg_type.dat（text25、oid26、int8 20、bool16、int4 23、pg_lsn3220、timestamptz1184）。
+
+共享固定 SELECT 保留单行返回，除原其余对象比较布尔值外，新增独立 ACL JSON 文本，读取实际所有授权及选定对象全部 subid 初始记录，避免按预期过滤，256 Ki 字符上限与原传输预算独立。名册内部固定、返回新副本，不接受外部预期或 SQL。对象及各授权集合双向精确匹配、无序、每项恰好一次；拒绝缺项、重复、额外、字段错误、显式空、稳定错误、同值伪造的当前和初始 ACL、错误阶段及有界结果形状不符。初始同事务双次读取及安装后已有门禁、异常回滚/关闭及原报告字段不变；原始授权不进入报告。
+
+边界：目前只对上述候选对象具备独立精确权限名册，其他系统对象继续自比较，尚不证明完整对象存在性及全部初始授权（包括普通默认函数、列、类型、语言、TOAST 或其他目录对象）；也不证明包内实际文件、真实查询执行、无并发或 GUC 恢复。本批已逐段通读父提交 AI_MISTAKES 全2484行（补读截断段）；新核心及独立回归的最终 Git Blob 与本地逐字节一致。固定源码重新逐项解析和对比 67/67 函数、69/69 关系、62个唯一 PUBLIC SELECT 及 Schema USAGE 一致。Node22.16.0 实际运行新增独立仓库专项6/6（合成目录证据和固定 SQL 字符串检查；524.658863ms，零失败/取消/跳过），两文件 node --check 与 TS5.8.3 strict checkJs 通过；初始/安装后合成 JSON 字节43007/42812，初始 SQL 字节5160，不改变已有查询数、超时、输出预算或驱动权限。新增会话集成用例1项、扩充安装后既有回归，两个入口和测试配置静态核对通过，未运行完整会话/边界套件或固定 Node24/TS6/Vite+、全仓中文/文档检查、真实 SQL、Docker、PG 或 RC25。默认 boundary 预计406（399+7）、独立 pg20 不变，历史88项未复跑。独立镜像基准与全部真实准入保持 false，原 Draft PR 不合并。

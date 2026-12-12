@@ -1,4 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
+import { gatewayTrustInitialSystemAclSql, matchGatewayTrustSystemAcl } from "./gateway-trust-db-native-system-acl.mjs";
 import { gatewayTrustInitialExtensionSql, matchGatewayTrustInitialExtension } from "./gateway-trust-db-native-extension-evidence.mjs";
 import { gatewayTrustBootstrap as target } from "./gateway-trust-db-bootstrap.mjs";
 
@@ -12,53 +13,7 @@ LEFT JOIN pg_catalog.pg_roles g ON g.oid = a.grantor`;
 export const gatewayTrustMemberships = Object.freeze(["pg_read_all_settings", "pg_read_all_stats", "pg_stat_scan_tables"]
   .map((role) => Object.freeze({ role, member: "pg_monitor", grantor: target.owner, admin: false, inherit: true, setRole: true })));
 
-// 安装后控制函数授权单独核查；初始阶段不得跳过该函数的初始 ACL。
-/** @param {boolean} baseline 是否为安装后的固定基准阶段。 */
-const systemAclSql = (baseline) => `SELECT NOT EXISTS (
-  WITH system_objects AS (
-    SELECT 'pg_catalog.pg_namespace'::regclass AS classid, n.oid AS objid, 0 AS subid,
-      'n'::"char" AS kind, n.nspowner AS owner, n.nspacl AS acl
-    FROM pg_catalog.pg_namespace n WHERE n.nspname IN ('pg_catalog','pg_toast','information_schema')
-    UNION ALL
-    SELECT 'pg_catalog.pg_class'::regclass, c.oid, 0,
-      CASE WHEN c.relkind = 'S' THEN 's'::"char" ELSE 'r'::"char" END, c.relowner, c.relacl
-    FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
-    WHERE n.nspname IN ('pg_catalog','pg_toast','information_schema') AND c.relkind IN ('r','p','v','m','f','S','t')
-    UNION ALL
-    SELECT 'pg_catalog.pg_class'::regclass, c.oid, a.attnum::int, 'c'::"char", c.relowner, a.attacl
-    FROM pg_catalog.pg_attribute a JOIN pg_catalog.pg_class c ON c.oid = a.attrelid
-    JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
-    WHERE n.nspname IN ('pg_catalog','pg_toast','information_schema') AND c.relkind IN ('r','p','v','m','f','t')
-      AND a.attnum <> 0 AND NOT a.attisdropped
-    UNION ALL
-    SELECT 'pg_catalog.pg_proc'::regclass, p.oid, 0, 'f'::"char", p.proowner, p.proacl
-    FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
-    WHERE n.nspname IN ('pg_catalog','pg_toast','information_schema')${baseline ? "\n      AND p.oid <> 'pg_catalog.pg_control_system()'::regprocedure" : ""}
-    UNION ALL
-    SELECT 'pg_catalog.pg_type'::regclass, t.oid, 0, 'T'::"char", t.typowner, t.typacl
-    FROM pg_catalog.pg_type t JOIN pg_catalog.pg_namespace n ON n.oid = t.typnamespace
-    WHERE n.nspname IN ('pg_catalog','pg_toast','information_schema')
-    UNION ALL
-    SELECT 'pg_catalog.pg_language'::regclass, l.oid, 0, 'l'::"char", l.lanowner, l.lanacl
-    FROM pg_catalog.pg_language l
-  )
-  SELECT 1 FROM system_objects o
-  LEFT JOIN pg_catalog.pg_init_privs i ON i.classoid = o.classid AND i.objoid = o.objid AND i.objsubid = o.subid
-  CROSS JOIN LATERAL (SELECT pg_catalog.acldefault(o.kind, o.owner) AS acl) f
-  WHERE EXISTS (
-    SELECT * FROM pg_catalog.aclexplode(COALESCE(o.acl, f.acl))
-    EXCEPT ALL
-    SELECT * FROM pg_catalog.aclexplode(COALESCE(i.initprivs, f.acl))
-  ) OR EXISTS (
-    SELECT * FROM pg_catalog.aclexplode(COALESCE(i.initprivs, f.acl))
-    EXCEPT ALL
-    SELECT * FROM pg_catalog.aclexplode(COALESCE(o.acl, f.acl))
-  )
-) AS "systemAclMatched"`;
-
-export const gatewayTrustBaselineSystemAclSql = systemAclSql(true);
-export const gatewayTrustInitialSystemAclSql = systemAclSql(false);
-
+export { gatewayTrustBaselineSystemAclSql, gatewayTrustInitialSystemAclSql } from "./gateway-trust-db-native-system-acl.mjs";
 
 // 展开全部 ACL，不按允许角色或权限过滤；文本 JSON 避免依赖驱动的 JSON 类型解码。
 const databaseAclSql = `SELECT d.datname::text AS name, d.datdba = 10 AS "ownerMatched",
@@ -158,8 +113,7 @@ export async function readGatewayTrustNativeInitialEvidence(read) {
   const members = await read(queries[2].sql, queries[2].stage, gatewayTrustMemberships.length);
   requireMatch(gatewayTrustMemberships.every((expected) =>
     members.filter((row) => isDeepStrictEqual(row, expected)).length === 1), queries[2].stage);
-  requireMatch(isDeepStrictEqual(await read(queries[3].sql, queries[3].stage, 1),
-    [{ systemAclMatched: true }]), queries[3].stage);
+  requireMatch(matchGatewayTrustSystemAcl(await read(queries[3].sql, queries[3].stage, 1), false), queries[3].stage);
 
   const settings = object((await read(queries[4].sql, queries[4].stage, 1))[0], queries[4].stage);
   const { dateStyle, intervalStyle, byteaOutput, lcMonetary } = settings;

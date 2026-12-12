@@ -8102,3 +8102,22 @@ Node22.16.0 实际独立临时探针（真实 ESM、Node 内置 assert/test，�
 实际从固定 Git Blob 原文按对象记录解析 proacl、独立核对字段次数 67/67、唯一 OID 67；按 CREATE VIEW/TABLE 与 GRANT 逐名匹配，69/69 声明唯一，62/62 SELECT 授权目标唯一且存在，另 1 条 Schema USAGE，未授权关系 7 个。官方目录逐项核对 12 个层及压缩大小，先识别带括号的整数大小得到 10 层，补充两条仅以 B 表示的 116、183 字节后，12 层总和精确匹配。该统计为连接器取得原文后的独立静态提取，不是 Node 测试、镜像内容审核、SQL 实测或现场故障复现。源码引用、完整名单和原候选失败机理详见 ADR-0080 §11.8.76。
 
 仅文档取证及候选缺陷登记；未逐段重读 AI_MISTAKES 全文，不改代码/测试/依赖/锁或执行入口，不执行真实 SQL、数据库、Docker 或正式 Node/TS/Vite+。默认 boundary 预计399、独立 pg20 不变，未复跑历史88项；实际镜像字节及完整系统 ACL 仍待取得，全部真实准入 false。保持原 Draft PR。
+
+## 2026-12-12 · PR #308 系统 ACL 独立候选验证
+
+父提交 `e4e4181a9dbdb761846111269fc5810071bcfa50`。
+
+按 ADR-0080 §11.8.76 将固定 REL_19_0 67 个显式 proacl 函数（83 条直接 EXECUTE）、information_schema 一个 Schema 与全部69个关系（62个 PUBLIC SELECT、7个未授予），以及初始 pg_control_system() 精确候选名册接入初始和安装后共享 SQL。两个阶段分别核验138/137个对象；按固定名称、类别、函数 OID/输入类型 OID、owner、原始 ACL NULL 状态、完整 grantor/grantee/privilege/grantable 及初始记录 subid/类型/完整授权匹配。只排除进入独立名册核验的对象原通用自比较，列/类型/语言及其余系统对象保留原双向 EXCEPT ALL；安装后控制函数仍由原专用契约核验。额外显式或记录初始 ACL 的 pg_catalog 函数进入独立比较后拒绝，不按权限过滤授权条目；无序名册、稳定错误、伪造初始 ACL 和错误阶段独立验证。仍为上游源码候选，动态关系/Schema OID 不作为固定金样，其他对象完整独立名册与实际指定镜像待核实。
+
+最终候选 Blob：
+
+- `scripts/gateway-trust-db-native-system-acl.mjs`：`a24349e48840d2200d43e5c0cd97407fbc61ee81`
+- `scripts/gateway-trust-db-native-system-acl.cases.mjs`：`b85b77ae03a630cf6dad645841cb907180e52833`
+- `scripts/gateway-trust-db-native-initial-evidence.mjs`：`c4edddd651da716565b739af9977c49630aab3ee`
+- `scripts/gateway-trust-db-catalog.mjs`：`fe032abd045ecf5fbf6b28ba04f3c303bf28b8f5`
+- `scripts/gateway-trust-db-native-session.cases.mjs`：`0740da11fbc3904ea557b0c7b3b9d699424ebaaf`
+- `scripts/gateway-trust-db-boundary.cases.mjs`：`89ec54013f06bb06f313b77cf8e9bb99c20eb127`
+- `package.json`：`e9768f74d7779ba8a79ecd6048916cdee2cc7f49`
+- `scripts/check-shared-config.mjs`：`2becb728e32d855bfa699754aaac1f35f288e1c6`
+
+本批已逐段通读父提交 AI_MISTAKES 全2484行（补读截断段）；新核心及独立回归的最终 Git Blob 与本地逐字节一致。固定源码重新逐项解析和对比 67/67 函数、69/69 关系、62个唯一 PUBLIC SELECT 及 Schema USAGE 一致。Node22.16.0 实际运行新增独立仓库专项6/6（合成目录证据和固定 SQL 字符串检查；524.658863ms，零失败/取消/跳过），两文件 node --check 与 TS5.8.3 strict checkJs 通过；初始/安装后合成 JSON 字节43007/42812，初始 SQL 字节5160，不改变已有查询数、超时、输出预算或驱动权限。新增会话集成用例1项、扩充安装后既有回归，两个入口和测试配置静态核对通过，未运行完整会话/边界套件或固定 Node24/TS6/Vite+、全仓中文/文档检查、真实 SQL、Docker、PG 或 RC25。默认 boundary 预计406（399+7）、独立 pg20 不变，历史88项未复跑。独立镜像基准与全部真实准入保持 false，原 Draft PR 不合并。

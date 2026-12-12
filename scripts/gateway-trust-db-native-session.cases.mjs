@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { listGatewayTrustExpectedSystemAcl } from "./gateway-trust-db-native-system-acl.mjs";
 import { verifyGatewayTrustNativeControlSession, verifyGatewayTrustNativeInitialControlSession } from "./gateway-trust-db-native-session.mjs";
 import { listGatewayTrustInitialStatements } from "./gateway-trust-db-initial.mjs";
 import { emptyKeys } from "./prisma8-fresh-empty-preflight.mjs";
@@ -275,7 +276,7 @@ function initialRows() {
     initialDatabaseRows(),
     ["pg_read_all_settings", "pg_read_all_stats", "pg_stat_scan_tables"].map((role) =>
       ({ role, member: "pg_monitor", grantor: owner, admin: false, inherit: true, setRole: true })),
-    [{ systemAclMatched: true }],
+    [{ systemAclMatched: true, independentAcl: JSON.stringify(listGatewayTrustExpectedSystemAcl(false)) }],
     [{ timeZone: "UTC", dateStyle: "ISO, DMY", intervalStyle: "postgres", byteaOutput: "hex", lcMonetary: "en_US.utf8" }],
   ];
 }
@@ -318,7 +319,7 @@ void test("初始候选复用六项设置、原身份及固定目录并在同一
 void test("初始系统授权查询必须包含控制函数且固定成员关系不可修改", () => {
   const exclusion = "\n      AND p.oid <> 'pg_catalog.pg_control_system()'::regprocedure";
   assert.ok(gatewayTrustBaselineSystemAclSql.includes(exclusion));
-  assert.equal(gatewayTrustInitialSystemAclSql, gatewayTrustBaselineSystemAclSql.replace(exclusion, ""));
+  assert.equal(gatewayTrustInitialSystemAclSql, gatewayTrustBaselineSystemAclSql.replaceAll(exclusion, ""));
   assert.ok(gatewayTrustInitialSystemAclSql.includes("pg_catalog.pg_init_privs"));
   for (const fragment of ["FROM pg_catalog.pg_depend d", "LEFT JOIN pg_catalog.pg_proc", "LEFT JOIN pg_catalog.pg_language", "ELSE 'other' END", "d.refclassid = 'pg_catalog.pg_extension'::regclass AND d.refobjid = e.oid AND d.deptype = 'e'"]) {
     assert.ok(supplementalSelects[0].includes(fragment));
@@ -540,4 +541,16 @@ void test("原身份入口和初始候选入口并发只能消费同一驱动一
   await assert.rejects(verifyGatewayTrustNativeControlSession(f.driver, cluster), /已消费/u);
   await pending;
   await assert.rejects(f.run(), /已消费/u);
+});
+
+void test("初始系统 ACL 前后稳定错误或末次漂移仍拒绝且回滚关闭", async () => {
+  const entries = listGatewayTrustExpectedSystemAcl(false);
+  entries[0].grants[0][1] = "0";
+  entries[0].initial[0][2][0][1] = "0";
+  const wrong = [{ systemAclMatched: true, independentAcl: JSON.stringify(entries) }];
+  for (const late of [false, true]) {
+    const f = initialFixture((index, round, value) => index === 6 && (!late || round === 1) ? wrong : value);
+    await assert.rejects(f.run(), /初始选定系统对象授权/u);
+    assert.deepEqual(f.calls.slice(-2), [rollback, "关闭"]);
+  }
 });
