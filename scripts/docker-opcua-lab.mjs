@@ -294,12 +294,21 @@ export function dockerCommandFailureMessage(stage, result) {
   );
 }
 
+/** @param {string} value 待核验的归档路径。 */
+function hasArchiveControlCharacter(value) {
+  for (let index = 0; index < value.length; index += 1) {
+    const code = value.charCodeAt(index);
+    if (code <= 0x1f || code === 0x7f) return true;
+  }
+  return false;
+}
+
 /** 仅固定形式的本地 CycloneDX 查询使用较大捕获容量，其他 Docker 调用保持原上限。 */
 export function dockerCommandOutputLimit(args) {
   const archivePath = args[6]?.startsWith("archive://") ? args[6].slice(10) : "";
   const nativeArchive =
     isAbsolute(archivePath) &&
-    !/[\x00-\x1f\x7f]/u.test(archivePath) &&
+    !hasArchiveControlCharacter(archivePath) &&
     basename(archivePath) === "image.tar" &&
     /^adui-native-export-[a-zA-Z0-9]{6}$/u.test(basename(dirname(archivePath)));
   return args.length === 7 &&

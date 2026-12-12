@@ -203,7 +203,7 @@ function fixture() {
   const closed = [];
   const state = {
     modify: (role, sql, result) => result,
-    close: (role) => {},
+    close: (_role) => {},
     failOpen: false,
     reuse: false,
   };

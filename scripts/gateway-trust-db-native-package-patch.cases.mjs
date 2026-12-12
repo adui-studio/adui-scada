@@ -294,8 +294,8 @@ void test("原始包前置字节、文件类型和执行位非法即使重算清
       index === 1 ? { ...entry, ...change } : entry,
     );
     // 非法元数据专门绕过静态类型以验证运行时拒绝。
-    const invalid = /** @type {Original} */ (
-      /** @type {unknown} */ ({ ...f.original, entries, inventorySha256: sha(entries) })
+    const invalid = /** @type {Original} 非法原件报告。 */ (
+      /** @type {unknown} 故意绕过静态类型。 */ ({ ...f.original, entries, inventorySha256: sha(entries) })
     );
     assert.throws(
       () => deriveNativeToolFixedPatchInventory(invalid, f.material, identity),
@@ -332,8 +332,8 @@ void test("缺少补丁目标、重复路径、清单摘要或原件状态不一
   assert.throws(
     () =>
       deriveNativeToolFixedPatchInventory(
-        /** @type {Original} */ (
-          /** @type {unknown} */ ({ ...f.original, patchAppliedVerified: true })
+        /** @type {Original} 非法原件报告。 */ (
+          /** @type {unknown} 故意绕过静态类型。 */ ({ ...f.original, patchAppliedVerified: true })
         ),
         f.material,
         identity,
@@ -393,7 +393,7 @@ void test("独立固定补丁材料不可遗漏、替换或跨构建来源重算
     { ...f.selection, sourceCommit: "0".repeat(40) },
   ])
     assert.throws(
-      () => f.run(/** @type {Selection} */ (/** @type {unknown} */ (proof))),
+      () => f.run(/** @type {Selection} 非法选择证明。 */ (/** @type {unknown} 故意绕过静态类型。 */ (proof))),
       /固定补丁/u,
     );
 });

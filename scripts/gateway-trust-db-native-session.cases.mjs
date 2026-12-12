@@ -16,7 +16,6 @@ import {
 
 const cluster = "18446744073709551615";
 const owner = "adui_scada_gateway_lab_owner";
-const expectedFailure = /可信采集原生控制会话核验失败/u;
 const begin = "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY";
 const rollback = "ROLLBACK";
 
@@ -127,7 +126,7 @@ void test("首次身份拒绝明文、MD5、无认证、未知或空值的结果
   for (const value of [false, null, "md5", "password", "trust", undefined]) {
     const f = changed({
       scramAuthenticated: /** @type {boolean} 故意非法认证字段。 */ (
-        /** @type {unknown} */ (value)
+        /** @type {unknown} 故意绕过静态类型。 */ (value)
       ),
     });
     await assert.rejects(f.run(), /首次同连接身份/u);
@@ -269,7 +268,7 @@ void test("回滚响应或关闭返回值异常均不得返回成功", async () 
   assert.equal(f.calls.at(-1), "关闭");
   const g = fixture();
   g.driver.close = /** @type {typeof g.driver.close} 故意违反关闭返回契约。 */ (
-    /** @type {unknown} */ (async () => true)
+    /** @type {unknown} 故意绕过静态类型。 */ (async () => true)
   );
   await assert.rejects(g.run(), /控制驱动关闭未确认/u);
 });
@@ -343,13 +342,13 @@ void test("预算不能由外部扩大或使用非整数", async () => {
 void test("固定控制端口必须返回异步结果且拒绝同步替代", async () => {
   const f = fixture();
   f.driver.query = /** @type {typeof f.driver.query} 故意替换异步契约。 */ (
-    /** @type {unknown} */ (() => ({ rows: [] }))
+    /** @type {unknown} 故意绕过静态类型。 */ (() => ({ rows: [] }))
   );
   await assert.rejects(f.run(), /开启只读事务；在途查询状态未知/u);
   assert.deepEqual(f.calls, ["关闭"]);
   const g = fixture();
   g.driver.close = /** @type {typeof g.driver.close} 故意替换异步契约。 */ (
-    /** @type {unknown} */ (() => {})
+    /** @type {unknown} 故意绕过静态类型。 */ (() => {})
   );
   await assert.rejects(g.run(), /控制驱动关闭未确认/u);
 });

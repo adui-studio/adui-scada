@@ -280,6 +280,15 @@ export function bindNativeToolImageRisk(value) {
   };
 }
 
+/** @param {string} value 待核验的归档路径。 */
+function hasArchiveControlCharacter(value) {
+  for (let index = 0; index < value.length; index += 1) {
+    const code = value.charCodeAt(index);
+    if (code <= 0x1f || code === 0x7f) return true;
+  }
+  return false;
+}
+
 /** @param {ImageBinding} binding 同次内部审核结果 @param {string} archivePath 原导出器独占临时归档 @param {ScanRunner} run 固定本机扫描端口 @param {() => void} recheck 原始归档字节复验端口 */
 export function collectNativeToolImageRisk(binding, archivePath, run, recheck) {
   if (
@@ -290,7 +299,7 @@ export function collectNativeToolImageRisk(binding, archivePath, run, recheck) {
     fail("同次镜像或组件摘要");
   if (
     !isAbsolute(archivePath) ||
-    /[\x00-\x1f\x7f]/u.test(archivePath) ||
+    hasArchiveControlCharacter(archivePath) ||
     basename(archivePath) !== "image.tar" ||
     !/^adui-native-export-[a-zA-Z0-9]{6}$/u.test(basename(dirname(archivePath)))
   )

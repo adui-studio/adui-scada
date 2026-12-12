@@ -348,3 +348,20 @@ void test("扫描期间组件或扫描器版本漂移拒绝", () => {
     /扫描期间证据变化/u,
   );
 });
+
+void test("原生镜像风险入口拒绝全部三十三个 ASCII 控制字符且不调用扫描器", () => {
+  const f = fixture();
+  const s = scanner(f);
+  for (const code of [...Array.from({ length: 32 }, (_, index) => index), 127]) {
+    const invalid = resolve(
+      "非法" + String.fromCharCode(code) + "目录",
+      "adui-native-export-Ab12Cd",
+      "image.tar",
+    );
+    assert.throws(
+      () => collectNativeToolImageRisk(f.binding, invalid, s.run, () => {}),
+      /固定临时归档路径/u,
+    );
+  }
+  assert.deepEqual(s.calls, []);
+});

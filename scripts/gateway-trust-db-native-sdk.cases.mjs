@@ -38,7 +38,7 @@ import {
 
 // 只有精确原件展开树通过审核后才加载实际固定 SDK；此处仅约束测试使用的接口。
 const Client = /** @type {new (config: ClientConfig) => ClientPort} */ (
-  /** @type {unknown} */ (loadFixedPgFixture())
+  /** @type {unknown} 固定 SDK 原件。 */ (loadFixedPgFixture())
 );
 const identity = "adui_scram_probe";
 const password = "synthetic-only-probe-2026";
