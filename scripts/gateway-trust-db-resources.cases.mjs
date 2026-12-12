@@ -16,7 +16,12 @@ const networkId = "a".repeat(64);
 const containerId = "c".repeat(64);
 const createdAt = "2026-12-09T00:00:00Z";
 
-function fixture() {
+const platformDescriptor = Object.freeze({
+  digest: target.manifestDigest, size: 3251, mediaType: "application/vnd.oci.image.manifest.v1+json",
+  platform: Object.freeze({ os: "linux", architecture: "amd64" }),
+});
+
+function fixture(indexBacked = false) {
   const calls = [];
   const state = {
     network: null, volume: null, container: null, creation: "", platform: "linux/amd64", occupied: false,
@@ -32,7 +37,10 @@ function fixture() {
     else if (kind === "image" && action === "inspect") {
       assert.equal(args.at(-1), target.image);
       assert.deepEqual(args.slice(4, -1), ["--platform", "linux/amd64"]);
-      stdout = JSON.stringify({ id: target.configDigest, os: "linux", arch: "amd64", descriptor: null });
+      stdout = JSON.stringify({
+        id: indexBacked ? target.manifestDigest : target.configDigest, os: "linux", arch: "amd64",
+        descriptor: indexBacked ? platformDescriptor : null,
+      });
     } else if (action === "ls") {
       const filter = args.at(-1);
       if (kind === "container") stdout = state.occupied ? "b".repeat(64) : state.container && ["label=" + project, "name=" + target.container, "label=" + prefix + state.creation, "volume=" + target.volume].includes(filter) ? containerId : "";
@@ -73,7 +81,9 @@ function fixture() {
         assert.equal(args.at(-gatewayTrustBootstrapCommand.length - 1), target.image);
         assert.ok(args.includes(networkId));
         assert.deepEqual(args.slice(-gatewayTrustBootstrapCommand.length), [...gatewayTrustBootstrapCommand]);
-        state.container = { id: containerId, name: "/" + target.container, image: target.configDigest,
+        state.container = { id: containerId, name: "/" + target.container,
+          image: indexBacked ? target.indexDigest : target.configDigest,
+          imageManifestDescriptor: indexBacked ? structuredClone(platformDescriptor) : null,
           project: target.project, service: "postgres", creation, status: "created", running: false, paused: false,
           restarting: false, dead: false, restartCount: 0, startedAt: "0001-01-01T00:00:00Z",
           entrypoint: [gatewayTrustBootstrap.entrypoint], command: [...gatewayTrustBootstrapCommand],
@@ -91,6 +101,7 @@ function fixture() {
       assert.equal(args[2], "--format");
       assert.equal(args.at(-1), kind === "network" ? networkId : kind === "container" ? containerId : target.volume);
       assert.ok(args[3].includes("creation"));
+      if (kind === "container") assert.ok(args[3].includes(".ImageManifestDescriptor"));
       stdout = JSON.stringify(state[kind]);
     } else throw new Error("未批准的资源命令");
     return state.alter(args, { status: 0, stdout });
@@ -902,16 +913,8 @@ void test("停止态现场区分镜像摘要类别及容器实际平台描述符
   const f = fixture();
   const stopped = createStoppedGatewayTrustDbContainer(f.run, reserveGatewayTrustDbResources(f.run));
   f.state.container.image = target.manifestDigest;
-  const run = (args, showOutput, timeout) => {
-    if (args[0] === "container" && args[1] === "inspect" && args[3] === '{"descriptor":{{json .ImageManifestDescriptor}}}') {
-      assert.equal(args.at(-1), containerId);
-      assert.equal(showOutput, false);
-      assert.equal(timeout, 30000);
-      return { status: 0, stdout: JSON.stringify({ descriptor: { digest: target.manifestDigest } }) };
-    }
-    return f.run(args, showOutput, timeout);
-  };
-  const report = diagnoseGatewayTrustDbStoppedLab(run);
+  f.state.container.imageManifestDescriptor = structuredClone(platformDescriptor);
+  const report = diagnoseGatewayTrustDbStoppedLab(f.run);
   assertStoppedDiagnosticOnly(report);
   assert.equal(report.outcome, "MISMATCH");
   assert.equal(report.rejectedCheck, "CONTAINER_IDENTITY_OR_STATE");
@@ -919,7 +922,86 @@ void test("停止态现场区分镜像摘要类别及容器实际平台描述符
   assert.equal(report.containerImageKind, "TARGET_DESCRIPTOR");
   assert.equal(report.containerManifestKind, "TARGET_DESCRIPTOR");
   assert.equal(report.containerImageMatches, false);
+  assert.equal(report.containerImageIdentityVerified, false);
   assert.throws(() => verifyStoppedGatewayTrustDbContainer(f.run, stopped), /容器不是本次新建且从未启动的停止态/u);
+});
+
+void test("固定索引引用与实际 AMD64 描述符匹配时允许停止态核验，现场仍不可接管", () => {
+  for (const image of [target.indexDigest, target.manifestDigest]) {
+    const f = fixture(true);
+    const reservation = reserveGatewayTrustDbResources(f.run);
+    f.state.alter = (args, result) => {
+      if (args[0] === "container" && args[1] === "create") f.state.container.image = image;
+      return result;
+    };
+    const stopped = createStoppedGatewayTrustDbContainer(f.run, reservation);
+    assert.equal(stopped.imageId, target.manifestDigest);
+    verifyStoppedGatewayTrustDbContainer(f.run, stopped);
+    const report = diagnoseGatewayTrustDbStoppedLab(f.run);
+    assertStoppedDiagnosticOnly(report);
+    assert.equal(report.outcome, "METADATA_MATCH_ONLY");
+    assert.equal(report.containerImageKind, image === target.indexDigest ? "INDEX_DIGEST" : "TARGET_DESCRIPTOR");
+    assert.equal(report.containerImageMatches, image === target.manifestDigest);
+    assert.equal(report.containerImageIdentityVerified, true);
+    assert.equal(report.containerManifestKind, "TARGET_DESCRIPTOR");
+    assert.deepEqual(writes(f), ["network", "volume", "container"]);
+    assert.throws(() => verifyStoppedGatewayTrustDbContainer(f.run, { ...stopped }), /缺少本次停止态容器记录/u);
+  }
+});
+
+void test("固定索引不能替代实际平台描述符，拒绝摘要、媒体类型、长度及平台异常", () => {
+  for (const change of [
+    { imageManifestDescriptor: null },
+    { imageManifestDescriptor: { ...platformDescriptor, digest: target.indexDigest } },
+    { imageManifestDescriptor: { ...platformDescriptor, digest: target.configDigest } },
+    { imageManifestDescriptor: { ...platformDescriptor, mediaType: "application/vnd.oci.image.index.v1+json" } },
+    { imageManifestDescriptor: { ...platformDescriptor, size: 3252 } },
+    { imageManifestDescriptor: { ...platformDescriptor, size: 0 } },
+    { imageManifestDescriptor: { ...platformDescriptor, platform: { os: "linux", architecture: "arm64" } } },
+    { image: "sha256:" + "f".repeat(64) },
+    { image: target.configDigest },
+    { image: target.manifestDigest, imageManifestDescriptor: null },
+  ]) {
+    const f = fixture(true);
+    const reservation = reserveGatewayTrustDbResources(f.run);
+    f.state.alter = (args, result) => {
+      if (args[0] === "container" && args[1] === "create") Object.assign(f.state.container, change);
+      return result;
+    };
+    assert.throws(() => createStoppedGatewayTrustDbContainer(f.run, reservation), /停止态容器双次核验/u);
+    const report = diagnoseGatewayTrustDbStoppedLab(f.run);
+    assertStoppedDiagnosticOnly(report);
+    assert.equal(report.rejectedCheck, "CONTAINER_IDENTITY_OR_STATE");
+    assert.equal(report.containerImageIdentityVerified, false);
+    assert.throws(() => createStoppedGatewayTrustDbContainer(f.run, reservation), /缺少本次资源创建记录/u);
+  }
+});
+
+void test("固定索引数据库交接保持平台描述符及原停止态记录，运行后漂移永久拒绝", async () => {
+  const f = fixture(true);
+  const s = startup(f);
+  const stopped = createStoppedGatewayTrustDbContainer(f.run, reserveGatewayTrustDbResources(f.run));
+  const running = await startGatewayTrustDbContainer(s.runner, stopped, s.lease);
+  try {
+    assert.equal(verifyRunningGatewayTrustDbContainer(s.runner, running).runningHostVerified, true);
+    f.state.container.imageManifestDescriptor = { ...platformDescriptor, size: 3252 };
+    assert.throws(() => verifyRunningGatewayTrustDbContainer(s.runner, running), /证据已失效/u);
+    f.state.container.imageManifestDescriptor = structuredClone(platformDescriptor);
+    assert.throws(() => verifyRunningGatewayTrustDbContainer(s.runner, running), /缺少本次运行态容器记录/u);
+  } finally {
+    await running.closeLocalAttachment();
+  }
+});
+
+void test("数据库启动交接不得改变已登记的镜像引用，即使两种引用各自合法", async () => {
+  const f = fixture(true);
+  const s = startup(f);
+  const stopped = createStoppedGatewayTrustDbContainer(f.run, reserveGatewayTrustDbResources(f.run));
+  s.state.mutate = () => { f.state.container.image = target.manifestDigest; };
+  await assert.rejects(startGatewayTrustDbContainer(s.runner, stopped, s.lease), /禁止重试或自动删除/u);
+  assert.ok(s.state.child);
+  assert.notEqual(s.state.child.signalCode ?? s.state.child.exitCode, null);
+  assert.deepEqual(writes(f), ["network", "volume", "container"]);
 });
 
 void test("现场诊断区分启动策略、卷引用及挂载拒绝且不回显外部数据", () => {

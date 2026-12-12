@@ -119,3 +119,18 @@ void test("拒绝无效快照和相同容器标识", () => {
   after.tool.Id = id;
   assert.throws(() => reviewGatewayTrustDualDatabaseTransition(before, after), reject);
 });
+
+void test("双容器交接不得漂移数据库的实际镜像描述符或索引引用", () => {
+  const { before, after } = fixture();
+  const identity = {
+    image: "sha256:" + "1".repeat(64),
+    imageManifestDescriptor: { digest: "sha256:" + "2".repeat(64), size: 3251, mediaType: "application/vnd.oci.image.manifest.v1+json" },
+  };
+  Object.assign(before.db.container, structuredClone(identity));
+  Object.assign(after.db.container, structuredClone(identity));
+  reviewGatewayTrustDualDatabaseTransition(before, after);
+  Object.assign(after.db.container, { imageManifestDescriptor: { ...identity.imageManifestDescriptor, size: 3252 } });
+  assert.throws(() => reviewGatewayTrustDualDatabaseTransition(before, after), reject);
+  Object.assign(after.db.container, structuredClone(identity), { image: identity.imageManifestDescriptor.digest });
+  assert.throws(() => reviewGatewayTrustDualDatabaseTransition(before, after), reject);
+});

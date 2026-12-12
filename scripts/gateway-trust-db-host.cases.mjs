@@ -18,9 +18,13 @@ const projectLabel = "label=com.docker.compose.project=" + target.project;
 
 function fixture(prepared = false) {
   const record = { containerId, networkId, volumeCreatedAt, imageId: target.configDigest };
-  const image = { id: record.imageId, descriptor: null, os: "linux", arch: "amd64" };
+  const image = { id: record.imageId,
+    /** @type {{digest: string, size: number, mediaType: string, platform?: {os: string, architecture: string}} | null} 本地实际平台描述符。 */
+    descriptor: null, os: "linux", arch: "amd64" };
   const container = {
     id: containerId, name: "/" + target.container, image: record.imageId,
+    /** @type {{digest: string, size: number, mediaType: string, platform?: {os: string, architecture: string}} | null} 容器实际平台描述符。 */
+    imageManifestDescriptor: null,
     project: target.project, service: "postgres", running: true, paused: false,
     restarting: false, status: "running", networkMode: target.network,
     networks: { [target.network]: { NetworkID: networkId } }, bindings: {},
@@ -272,4 +276,22 @@ void test("事务连接装配不接受仅有运行指纹或声称认证完成的
     ownerScramVerified: true, initialClusterCatalogChecked: true, checkedEmptyCategories: 23,
   })), /连接前实际集群及宿主核验失败/u);
   assert.equal(f.calls.length, 0);
+});
+
+void test("宿主运行态核验接受固定索引与实际平台描述符绑定，拒绝描述符漂移", () => {
+  const f = fixture(true);
+  const descriptor = { digest: target.manifestDigest, size: 3251, mediaType: "application/vnd.oci.image.manifest.v1+json" };
+  f.record.imageId = target.manifestDigest;
+  f.image.id = target.manifestDigest;
+  f.image.descriptor = descriptor;
+  f.container.image = target.indexDigest;
+  f.container.imageManifestDescriptor = { ...descriptor };
+  const report = verifyPreparedGatewayTrustDbHost(f.run, f.record);
+  assert.equal(report.preparedHostVerified, true);
+  assert.equal(report.imageId, target.manifestDigest);
+  assertNoAdmission(report);
+  f.container.imageManifestDescriptor = null;
+  assert.throws(() => verifyPreparedGatewayTrustDbHost(f.run, f.record), /容器身份或状态不一致/u);
+  f.container.imageManifestDescriptor = { ...descriptor, size: 3252 };
+  assert.throws(() => verifyPreparedGatewayTrustDbHost(f.run, f.record), /容器身份或状态不一致/u);
 });

@@ -40,6 +40,7 @@ const hexId = /^[0-9a-f]{64}$/u;
 const imageFormat = '{"id":{{json .Id}},"descriptor":{{json .Descriptor}},"os":{{json .Os}},"arch":{{json .Architecture}}}';
 const containerFormat = [
   '{"id":{{json .Id}},"name":{{json .Name}},"image":{{json .Image}},',
+  '"imageManifestDescriptor":{{json .ImageManifestDescriptor}},',
   '"project":{{json (index .Config.Labels "com.docker.compose.project")}},',
   '"service":{{json (index .Config.Labels "com.docker.compose.service")}},',
   '"running":{{json .State.Running}},"paused":{{json .State.Paused}},',
@@ -124,6 +125,25 @@ function readImage(run) {
     "可信采集固定镜像身份不一致",
   );
   return { imageId: image.id, imageIdKind: "TARGET_DESCRIPTOR", descriptorSize: descriptor.size, descriptorMediaType: descriptor.mediaType };
+}
+
+// 容器镜像引用与选定平台内容身份不能混为一谈；固定索引本身不证明实际平台。
+/** @param {{image?: string, imageManifestDescriptor?: {digest?: string, size?: number, mediaType?: string, platform?: {os?: string, architecture?: string} | null} | null} | null | undefined} container 容器同一次目录投影。 @param {ReturnType<typeof readImage>} image 已核验的本地平台镜像。 */
+function matchesContainerImage(container, image) {
+  const descriptor = container?.imageManifestDescriptor;
+  if (image.imageIdKind === "CONFIG_DIGEST") {
+    return image.imageId === configDigest && container?.image === configDigest &&
+      (descriptor === null || descriptor === undefined);
+  }
+  return image.imageIdKind === "TARGET_DESCRIPTOR" && image.imageId === manifestDigest &&
+    (container?.image === indexDigest || container?.image === manifestDigest) &&
+    descriptor !== null && typeof descriptor === "object" && !Array.isArray(descriptor) &&
+    descriptor.digest === manifestDigest && descriptor.size === image.descriptorSize &&
+    typeof descriptor.size === "number" && Number.isSafeInteger(descriptor.size) && descriptor.size > 0 &&
+    typeof descriptor.mediaType === "string" && descriptor.mediaType === image.descriptorMediaType &&
+    ["application/vnd.oci.image.manifest.v1+json", "application/vnd.docker.distribution.manifest.v2+json"].includes(descriptor.mediaType) &&
+    (descriptor.platform === null || descriptor.platform === undefined ||
+      (descriptor.platform.os === "linux" && descriptor.platform.architecture === "amd64"));
 }
 
 function list(run, kind, filter) {
@@ -359,7 +379,7 @@ function registeredSnapshot(run, record, running = false, toolId) {
   const secretDirectory = gatewayTrustBootstrap.secretDirectory;
   requireMatch(
     container?.id === record.containerId && container.name === "/" + target.container &&
-      container.image === record.imageId && container.project === target.project &&
+      matchesContainerImage(container, resources.image) && container.project === target.project &&
       container.service === "postgres" && container.creation === record.creationId &&
       container.paused === false && container.restarting === false && container.dead === false &&
       container.restartCount === 0 && (running ?
@@ -904,6 +924,8 @@ export async function startGatewayTrustDbContainer(runner, record, lease) {
     const networkWithoutMembers = (network) => Object.fromEntries(Object.entries(network).filter(([key]) => key !== "members"));
     requireMatch(
       isDeepStrictEqual(before.image, after.image) && isDeepStrictEqual(before.volume, after.volume) &&
+        before.container.image === after.container.image &&
+        isDeepStrictEqual(before.container.imageManifestDescriptor, after.container.imageManifestDescriptor) &&
         isDeepStrictEqual(networkWithoutMembers(before.network), networkWithoutMembers(after.network)) &&
         isDeepStrictEqual(registeredSnapshot(run, record, true), after),
       "可信采集启动前后资源证据漂移",
@@ -985,7 +1007,7 @@ export function verifyPreparedGatewayTrustDbHost(run, record) {
     const volume = inspect(run, "volume", target.volume, volumeFormat, "目标数据卷");
     requireMatch(
       image.imageId === expected.imageId && container?.id === expected.containerId &&
-        container.name === "/" + target.container && container.image === image.imageId &&
+        container.name === "/" + target.container && matchesContainerImage(container, image) &&
         container.project === target.project && container.service === "postgres" &&
         container.running === true && container.status === "running" &&
         container.paused === false && container.restarting === false,
@@ -1057,7 +1079,7 @@ function diagnosticImageKind(value) {
  */
 export function diagnoseGatewayTrustDbStoppedLab(run) {
   let stage = "ENGINE";
-  /** @type {{namedContainers: number | null, projectContainers: number | null, namedNetworks: number | null, namedVolumes: number | null, volumeReferencesMatch: boolean | null, creationLabelsMatch: boolean | null, neverStarted: boolean | null, localImageKind: string | null, containerImageKind: string | null, containerImageMatches: boolean | null, containerManifestKind: string | null, bootstrapMatches: boolean | null, securityOptionsMatch: boolean | null, tmpfsMatches: boolean | null, dataMountMatches: boolean | null}} 仅允许固定脱敏观察字段。 */
+  /** @type {{namedContainers: number | null, projectContainers: number | null, namedNetworks: number | null, namedVolumes: number | null, volumeReferencesMatch: boolean | null, creationLabelsMatch: boolean | null, neverStarted: boolean | null, localImageKind: string | null, containerImageKind: string | null, containerImageMatches: boolean | null, containerImageIdentityVerified: boolean | null, containerManifestKind: string | null, bootstrapMatches: boolean | null, securityOptionsMatch: boolean | null, tmpfsMatches: boolean | null, dataMountMatches: boolean | null}} 仅允许固定脱敏观察字段。 */
   const observations = {
     namedContainers: null,
     projectContainers: null,
@@ -1069,6 +1091,7 @@ export function diagnoseGatewayTrustDbStoppedLab(run) {
     localImageKind: null,
     containerImageKind: null,
     containerImageMatches: null,
+    containerImageIdentityVerified: null,
     containerManifestKind: null,
     bootstrapMatches: null,
     securityOptionsMatch: null,
@@ -1128,6 +1151,9 @@ export function diagnoseGatewayTrustDbStoppedLab(run) {
       container.startedAt === "0001-01-01T00:00:00Z";
     observations.containerImageKind = diagnosticImageKind(container.image);
     observations.containerImageMatches = container.image === image.imageId;
+    observations.containerImageIdentityVerified = matchesContainerImage(container, image);
+    observations.containerManifestKind = container.imageManifestDescriptor?.digest === undefined
+      ? "UNAVAILABLE" : diagnosticImageKind(container.imageManifestDescriptor.digest);
     observations.bootstrapMatches = isDeepStrictEqual(container.entrypoint, [gatewayTrustBootstrap.entrypoint]) &&
       isDeepStrictEqual(container.command, [...gatewayTrustBootstrapCommand]);
     observations.securityOptionsMatch = isDeepStrictEqual(container.securityOptions, ["no-new-privileges=true"]);
@@ -1139,14 +1165,6 @@ export function diagnoseGatewayTrustDbStoppedLab(run) {
       container.mounts.some((item) => item?.Type === "volume" && item.Name === target.volume &&
         item.Destination === target.dataTarget && item.Source === volume?.mountpoint &&
         item.Driver === "local" && item.RW === true);
-    // 新版 Docker 可提供实际平台描述符；旧接口不提供时仅报告不可取得。
-    try {
-      const descriptor = inspect(run, "container", containers[0], '{"descriptor":{{json .ImageManifestDescriptor}}}', "诊断容器平台描述符");
-      observations.containerManifestKind = descriptor?.descriptor?.digest === undefined
-        ? "UNAVAILABLE" : diagnosticImageKind(descriptor.descriptor.digest);
-    } catch {
-      observations.containerManifestKind = "UNAVAILABLE";
-    }
     stage = "VOLUME_REFERENCES";
     observations.volumeReferencesMatch = isDeepStrictEqual(list(run, "container", "volume=" + target.volume), containers);
     if (!observations.creationLabelsMatch || !observations.volumeReferencesMatch) {
