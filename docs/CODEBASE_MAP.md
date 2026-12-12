@@ -2854,3 +2854,174 @@ A9-14b3 首批新增纯离线固定会话与观察契约：绑定原候选 Image
 Windows 增量验收：`pnpm run build:core && pnpm run test:gateway:fins && node --test apps/gateway/test/adapter-registry.cases.mjs && pnpm run typecheck:gateway && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`。预期 FINS 12/12、Registry 17/17，共 29 项，零失败及零警告；新增专项已列入 test:gateway 和 ready，配置校验断言入口。无需手工启动模拟器、构建 Docker 或重复 MC/HTTP/Sparkplug 已通过专项。
 
 固定实验不代表 FINS/TCP、其他内存区域、实际欧姆龙设备或生产互操作；真实设备配置、现场认证、可信上行、正式发布及通用写入仍待独立评审授权。保留 Sparkplug 未完成门禁，不启动 Broker、不连接现场、不扩大生产权限。下一批按维护者已确认的协议扩展方向优先评审 Beckhoff ADS，具体参数与 SDK 尚未确定。
+
+## 2026-12-10 · A9-07c3b2 原生工具安装名册核心候选
+
+- [候选名册绑定与枚举](../scripts/gateway-trust-db-native-installation-roster.mjs)：独立固定锁候选图、同次包清单原文、有限槽位及入口拓扑；不签发完整安装、安全或运行准入。
+- [名册核心回归](../scripts/gateway-trust-db-native-installation-roster.cases.mjs)：九项原生 Node 合成图与模型接口替身测试，加入 `test:gateway:trust:boundary`；真实归档编排与完整包内容审核待后续。
+
+详见 [ADR-0080 第 11.8.33 节](adr/0080-gateway-trust-postgresql-transaction.md)。
+
+## 2026-12-10 · A9-07c3b2 同次 OCI 双证据接线候选
+
+- [独立安装名册编排](../scripts/gateway-trust-db-native-installation-roster-run.mjs)：独立双锁/输入前置绑定，原 OCI/载荷/回执/基础层和归档回收，双锁及构建输入后置复验。
+- [固定载荷模型](../scripts/gateway-trust-db-native-payload.mjs)、[OCI 归档审核](../scripts/gateway-trust-db-native-archive.mjs)、[固定载荷编排](../scripts/gateway-trust-db-native-payload-run.mjs)：独立候选图可选参数，同一封存模型的双观察器；原三工具入口不变，安装名册证据独立嵌套。
+- [归档集成回归](../scripts/gateway-trust-db-native-filesystem.cases.mjs)：原 27 项加 7 项候选，既有边界专项命令不变，完整候选回归待执行。
+
+详见 [ADR-0080 第 11.8.34 节](adr/0080-gateway-trust-postgresql-transaction.md)。
+
+## 2026-12-11 · A9-07c3b2 独立包归档原件审核核心
+
+- [gateway-trust-db-native-package-archive.mjs](../scripts/gateway-trust-db-native-package-archive.mjs)：独立预期包身份、SHA-512 原件先验、有界单成员 gzip/USTAR 原件解析、确定性文件清单及补丁标识隔离；不执行解包或脚本，尚未连接实际安装名册和同次封存文件模型。
+- [gateway-trust-db-native-package-archive.cases.mjs](../scripts/gateway-trust-db-native-package-archive.cases.mjs)：12 项原生 Node 回归，接入既有 `test:gateway:trust:boundary`；根共享配置同步检查精确入口，ready 不变。真实原件收集、实际文件及补丁后内容审核尚待完成。
+
+## 2026-12-11 · A9-07c3b2 固定锁图与独立包原件绑定候选
+
+- [gateway-trust-db-native-package-originals.mjs](../scripts/gateway-trust-db-native-package-originals.mjs)：完整快照选择、原始 SHA-512 请求去重、补丁上下文和候选缺失分类、确定性证据及固定独立目录只读/后置复验；真实默认材料装配为内部接口，尚未接入同次名册，不新增独立 CLI。
+- [gateway-trust-db-native-package-originals.cases.mjs](../scripts/gateway-trust-db-native-package-originals.cases.mjs)：新增 14 项 Node 回归，接入既有 `test:gateway:trust:boundary`，同步共享配置，ready 不变。实际固定原件、安装槽位、包文件与补丁后内容审核未验收。
+
+## 2026-12-11 · A9-07c3b2 同次封存未打补丁包文件比较核心
+
+- [包文件比较](../scripts/gateway-trust-db-native-package-files.mjs)：同次已绑定快照、独立原件选择与清单摘要、普通包目录双向遍历、文件长度/字节/执行位与缺失/补丁分类；仅内部审核，完整准入仍拒绝。
+- [安装名册](../scripts/gateway-trust-db-native-installation-roster.mjs)：可选内部同步原件审核端口，同一个已封存模型比较；原入口不传端口时原报告结构及摘要不变。尚未接入实际 payload/OCI/宿主导出编排。
+- [真实 USTAR 比较回归](../scripts/gateway-trust-db-native-package-files.cases.mjs)：新增 15 项，接入原边界专项与共享配置，ready 不变。
+
+## 2026-12-11 · A9-07c3b2 同次 OCI 包文件审核编排候选
+
+- [包文件审核入口](../scripts/gateway-trust-db-native-package-files-run.mjs)：固定确认参数与原回执标准输入，复用固定原件目录及只读导出，不启动容器。
+- [安装名册编排](../scripts/gateway-trust-db-native-installation-roster-run.mjs)：可选原件读取端口，独立锁/输入前后复验、同次证据分类及摘要约束；原入口行为保持不变。
+- [载荷运行器](../scripts/gateway-trust-db-native-payload-run.mjs)、[OCI 归档审核](../scripts/gateway-trust-db-native-archive.mjs)、[载荷模型](../scripts/gateway-trust-db-native-payload.mjs)：向同次已封存名册传递原件端口，保留既有审核与回收边界。
+- [OCI 集成回归](../scripts/gateway-trust-db-native-filesystem.cases.mjs)：增加七项，既有边界专项入口与 ready 不变；实际隔离探针 18/18，正式 OCI 七项待集中验收，所有完整准入保持拒绝。
+
+## 2026-12-11 · A9-07c3b2 固定补丁后完整包文件审核候选
+
+- [固定补丁材料及清单推导](../scripts/gateway-trust-db-native-package-patch.mjs)：绑定唯一固定补丁、独立原件两个前置摘要与全清单派生，不执行补丁或包。
+- [包原件选择](../scripts/gateway-trust-db-native-package-originals.mjs)、[包文件比较](../scripts/gateway-trust-db-native-package-files.mjs)：在选定完整快照上绑定材料并重算预期清单，同次封存比较补丁槽位，未知或缺失原件保持待审核。
+- [安装名册编排](../scripts/gateway-trust-db-native-installation-roster-run.mjs)：补丁分类计数后置核验，不修改旧名册无端口语义。
+- [补丁专项](../scripts/gateway-trust-db-native-package-patch.cases.mjs)：八项合成元数据专项加入既有边界质量链，V8 适配 8/8，正式 Node 与真实包待验收。
+
+## 2026-12-11 · A9-07c3b2 同次 npm 组件、许可证及供应链取证候选
+
+- [内部 npm 组件证据](../scripts/gateway-trust-db-native-sbom.mjs)：有限许可声明、根目录许可文件长度与摘要、实际槽位和匹配分类、组件范围与确定性摘要，不宣称标准 SBOM 或许可合规。
+- [安装名册](../scripts/gateway-trust-db-native-installation-roster.mjs)、[包文件比较](../scripts/gateway-trust-db-native-package-files.mjs)：同次实际清单投影，仅整包匹配后绑定许可证据，保持旧名册摘要和原件报告语义。
+- [宿主编排](../scripts/gateway-trust-db-native-installation-roster-run.mjs)：重算组件报告及计数，保留原双锁、固定输入和归档回收门禁。
+- [组件专项](../scripts/gateway-trust-db-native-sbom.cases.mjs)：新增八项实际原生 Node 8/8；[包文件名册](../scripts/gateway-trust-db-native-package-files.cases.mjs) 新增两项真实 USTAR 回归未执行，[完整 OCI 编排](../scripts/gateway-trust-db-native-filesystem.cases.mjs) 两项增加断言待复验，ready 不变。
+
+## 2026-12-11 · A9-07c3b2 同次独立镜像 SBOM 与漏洞证据审核候选
+
+- [独立镜像风险核心](../scripts/gateway-trust-db-native-image-risk.mjs)：绑定同次归档与内部组件摘要、CycloneDX 有限投影、npm 坐标/许可声明差异、Scanner 文本摘要及 0/2 区分。
+- [显式扫描入口](../scripts/gateway-trust-db-native-image-risk-run.mjs)：复用原安装名册和同一本机 Runner，只读审核固定临时归档，完整后置门禁通过后输出报告，不进入默认 ready 真实操作。
+- [导出器](../scripts/gateway-trust-db-native-export.mjs)：增加可选同步归档审核端口、字节复验及追加 inspect，保持旧入口和资源回收语义；[共享 Docker Runner](../scripts/docker-opcua-lab.mjs) 只扩大固定归档 CycloneDX 输出容量。
+- [风险专项](../scripts/gateway-trust-db-native-image-risk.cases.mjs)：八项；[导出专项](../scripts/gateway-trust-db-native-export.cases.mjs) 增两项，隔离实际 10/10，Scanner/OCI 使用替身，正式验收保留。
+
+## 2026-12-11 · A9-07c3b2 双容器停止态隔离与宿主只读登记候选
+
+- [原生工具元数据与停止态候选](../scripts/gateway-trust-db-native-tool.mjs)：原构建记录、本机完整 inspect、固定停止态创建参数与权限/资源约束，不执行创建。
+- [宿主登记](../scripts/gateway-trust-db-host.mjs)：同进程单库记录一次性转入双容器候选，精确名册与指纹复验、失效不可恢复，保留原单库严格独占。
+- [工具专项](../scripts/gateway-trust-db-native-tool.cases.mjs) 增三项，原生 Node 14/14；[宿主资源专项](../scripts/gateway-trust-db-resources.cases.mjs) 增五项，同步子集 V8 适配 15/15，完整原生宿主待验收。
+
+## 2026-12-11 · A9-07c3b2 双容器创建准入及本地生命周期候选
+
+- [宿主登记](../scripts/gateway-trust-db-host.mjs)：两个复验入口在查询期间暂停登记，新增固定创建请求（当前无批准始终拒绝）和候选/停止态本地撤销；不创建、启动、停止或删除资源。
+- [宿主资源专项](../scripts/gateway-trust-db-resources.cases.mjs)：新增六项回归，预计 31 项；V8 同步子集 21/21、原生 Node 函数片段独立探针 8/8，完整原生宿主及正式质量链待验收。
+
+## 2026-12-11 · A9-07c3b2 受控工具停止态创建执行编排候选
+
+- [停止态创建内部编排](../scripts/gateway-trust-db-native-create.mjs)：同步复验、独立审批、二次复验、单次创建、完整 ID 和冻结后置记录，阶段脱敏且不自行访问 Docker 或签发审批。
+- [宿主登记](../scripts/gateway-trust-db-host.mjs)：原候选一次性消费，绑定固定参数及私有审批；现阶段审批始终拒绝，原外部 ID 只读记录与未来命令创建记录分开，原数据库契约不变。
+- [原生创建专项](../scripts/gateway-trust-db-native-create.cases.mjs)：十项实际 Node 替身回归 10/10，接入 host 专项；[宿主资源专项](../scripts/gateway-trust-db-resources.cases.mjs) 新增一项，预计 32 项，同步 V8 适配 22/22，正式宿主和真实 Docker 待验收。
+
+## 2026-12-11 · A9-07c3b2 双容器数据库启动及独立交接态候选
+
+- [过渡比较](../scripts/gateway-trust-db-dual-runtime.mjs)：已经分别审核的双停止态与数据库交接态，只允许固定数据库生命周期、独占端点及凭据 tmpfs 展示差异；工具从未启动，其他证据不变。
+- [宿主登记](../scripts/gateway-trust-db-host.mjs)：真实创建来源与同进程停止态消费、独立审批固定拒绝、未来数据库附着及工具停止态双快照、独立交接记录、复验及本地关闭废止；原单库独占不变。
+- [过渡专项](../scripts/gateway-trust-db-dual-runtime.cases.mjs)：八项原生 Node 8/8，接入 host 专项；[资源专项](../scripts/gateway-trust-db-resources.cases.mjs) 增两项，预计 34 项，V8 适配 24/24。真实工具执行、完整宿主及实机待验收。
+
+## 2026-12-11 · A9-07c3b2 原生工具固定一次性隔离探针及镜像载荷绑定候选
+
+- [固定一次性隔离探针](../scripts/gateway-trust-db-native-entry.mjs)：无参数、固定 READY/FINISH/EOF/DONE、15 秒整体预算、无秘密和数据库操作。
+- [构建固定入口](../scripts/gateway-trust-db-native-build.mjs)、[Dockerfile](../deploy/docker/Dockerfile.gateway-trust-native-tool)、[回执](../scripts/gateway-trust-db-native-receipt.mjs)：原独立 Git Blob、SHA-256、root:root 0444、默认 /bin/false。
+- [OCI 载荷](../scripts/gateway-trust-db-native-payload.mjs)及[编排](../scripts/gateway-trust-db-native-payload-run.mjs)：固定新路径、原字节与属性审核、探针摘要交叉核验、同次证据；旧镜像不满足新审核要求。
+- [入口专项](../scripts/gateway-trust-db-native-entry.cases.mjs)：真实 Node 6/6，接入 host；[构建专项](../scripts/gateway-trust-db-native-build.cases.mjs)和[OCI 专项](../scripts/gateway-trust-db-native-filesystem.cases.mjs)各增一项，待集中验收。固定宿主启动、双运行态与 SCRAM 待实现。
+
+## 2026-12-11 · A9-07c3b2 固定工具附着监督器候选
+
+- [固定附着监督器](../scripts/gateway-trust-db-native-probe.mjs)：固定 READY/FINISH/EOF/DONE、单调时钟预算、独立同步核验端口及本地回收；不授予实际启动或运行隔离。
+- [附着专项](../scripts/gateway-trust-db-native-probe.cases.mjs)：真实 Node 9/9，接入 host 专项；实际宿主创建/运行/退出接线仍待开发。
+
+## 2026-12-11 · A9-07c3b2 固定工具创建与三态宿主接线候选
+
+- [固定生命周期核心](../scripts/gateway-trust-db-native-lifecycle.mjs)及[专项](../scripts/gateway-trust-db-native-lifecycle.cases.mjs)：固定命令、单次附着、created/running/exited、同次起止及双快照比较，实际 Node 6/6。
+- [固定工具元数据](../scripts/gateway-trust-db-native-tool.mjs)：镜像默认拒绝与容器唯一固定命令分离，三态均核对独占资源及权限限额。
+- [宿主编排](../scripts/gateway-trust-db-host.mjs)：原同进程交接记录消费、固定审批拒绝、附着监督、双运行与退出独立快照；实际宿主正向路径尚未开放。元数据及资源新增两项待正式验收。
+
+## 2026-12-11 · A9-07c3b2 原生同连接 SCRAM 身份核验核心候选
+
+- [原生控制会话核验核心](../scripts/gateway-trust-db-native-session.mjs)：固定只读双身份查询、PID 与后端/事务微秒代次、原驱动单次消费、预算与失败回收，不创建连接、不执行原生规划、不证明认证前强制 SCRAM。
+- [原生控制会话专项](../scripts/gateway-trust-db-native-session.cases.mjs)：17 项实际 Node 通过，已接入 boundary 集中入口；驱动及身份行均为合成替身，正式 RC、SQL 与实机仍待验收。
+
+## 2026-12-11 · A9-07c3b2 原生公开控制接口与认证前防降级取证
+
+- 固定公开接口取证见 [ADR-0080 第 11.8.52 节](adr/0080-gateway-trust-postgresql-transaction.md)：本批仅记录源级发布映射及拟议控制组合，原 [原生会话专项](../scripts/gateway-trust-db-native-session.mjs) 仍为一次性查询后关闭候选，不接入规划或真实凭据。实际包导入、传输边界与规划生命周期代码尚未实现。
+
+## 2026-12-11 · A9-07c3b2 固定原生 SCRAM 双向字节门禁候选
+
+- [原生 SCRAM 双向字节门禁](../scripts/gateway-trust-db-native-scram.mjs)：固定非 TLS 认证、启动帧顺序、分段与预算；仅离线帧形状候选，不连接 Socket 或验证签名密码学。
+- [协议门禁专项](../scripts/gateway-trust-db-native-scram.cases.mjs)：实际 Node 14/14；接入 boundary，固定 SDK 和传输装配待开发。
+
+## 2026-12-11 · A9-07c3b2 原生认证前受控传输编排候选
+
+- [认证前受控传输](../scripts/gateway-trust-db-native-auth-transport.mjs)：固定合成 StartupMessage、端口及连接 Promise 单次消费、原门禁整批审核后逐帧交付、连接拒绝观察屏障、主动取消及独立关闭；不提供真实 Socket、SDK、凭据或 SQL。
+- [传输编排专项](../scripts/gateway-trust-db-native-auth-transport.cases.mjs)：15 项真实 Node 合成端口回归，接入 boundary；实际 SDK 与密码学、Socket/后端关闭及所有真实准入待验收。
+
+## 2026-12-11 · A9-07c3b2 固定 pg 真实 SDK 独立回归
+
+- scripts/gateway-trust-db-native-sdk-material.mjs：仅审核独立实验中由十四份固定原始归档展开的完整路径/内容清单、环境白名单、包身份、依赖解析关系及实际 SDK 公共构造器；不是生产依赖加载器或镜像准入模块。
+- scripts/gateway-trust-db-native-sdk.cases.mjs：16 项独立真实 SDK 回归，含两项材料/环境负向及十四项 TCP 合成认证场景；复用原 SCRAM/认证传输门禁，验证独立证明、逐帧交付、认证拒绝、迟到回调、关闭及重绑，不执行 SQL。需要原始归档独立复核并在临时目录装配；不纳入默认 ready/boundary。
+
+## 2026-12-12 · A9-07c3b2 原生认证至同连接合成事务交接
+
+- [原生认证传输与交接](../scripts/gateway-trust-db-native-auth-transport.mjs)：新增 runGatewayTrustNativeAuthHandoff；原认证入口不变，共用端口与连接 Promise 独占、截止和独立清理；只接受固定三步合成事务、协议帧与返回形状，不暴露活连接、不提供任意 SQL 或真实数据库准入。
+- [认证与交接回归](../scripts/gateway-trust-db-native-auth-transport.cases.mjs)：实际 24/24，新增九项并由原 boundary 入口覆盖。
+- [固定材料审查](../scripts/gateway-trust-db-native-sdk-material.mjs) 与 [真实 SDK 独立回环](../scripts/gateway-trust-db-native-sdk.cases.mjs)：仅新增固定 Node 内部 worker 环境键，原完整名册与隔离保护不变；真实 pg 20/20，新增同 Client 三步、分片、签名及错误行拒绝四项；独立临时目录运行，不纳入默认 ready/boundary。原生 RC25 规划接线、实际事务和后端回收仍待验证。
+
+### 2026-12-12 · 原生控制公开驱动固定合成接线
+
+- [原生控制一次性交接](../scripts/gateway-trust-db-native-control-handoff.mjs)：受信合成 read 步骤的固定 descriptor/Driver、精确 SELECT 结果、单次消费及逻辑收回，不返回活连接，物理关闭由原认证传输负责。
+- [固定 RC25 材料审核](../scripts/gateway-trust-db-native-control-sdk-material.mjs)：独立 Linux 材料树、133 槽位与 205 链接、完整普通文件名册摘要及固定公开模块加载路径门禁；不安装项目依赖。
+- [真实 RC25 联合回归](../scripts/gateway-trust-db-native-control-sdk.cases.mjs)：复用原真实 pg SDK 回环 20 项，新增 17 项；与认证传输联合 61/61，独立于默认 ready/boundary，仍非实际数据库准入或原生规划。
+
+### 2026-12-12 · 固定 RC25 计划及严格校验合成目录
+
+- [固定合成目录请求序列](../scripts/gateway-trust-db-native-control-plan-transcript.mjs)：20 条计划及 19 条严格校验固定 SQL/参数摘要、合成目录与输出设置模型、异常永久拒绝；没有连接或执行器，不用于实际 SQL 授权。
+- [固定原生计划与严格校验专项](../scripts/gateway-trust-db-native-control-plan.cases.mjs)：实际固定 SDK dbInit plan、schemaVerify strict、匹配/缺表与事务外 BEGIN 拒绝；6 项新增，联合 67/67，仍独立于默认质量链。未接入已认证物理连接或实际候选数据库。
+
+### 2026-12-12 · 实际候选固定双向批次门禁
+
+- [固定候选线协议](../scripts/gateway-trust-db-native-control-candidate-wire.mjs)：十场景独立向量摘要与全部响应批次预核验、双向完整批次匹配、非法状态永久拒绝与缓冲隔离；仅合成协议候选，不直接访问连接或执行 SQL。
+- [独立固定候选回归](../scripts/gateway-trust-db-native-control-candidate-wire.cases.mjs)：固定 305002 字节的外部合成原件，实际 24/24；不纳入默认 ready/boundary。原 SCRAM/TCP 接线及实际数据库准入待验收。
+
+### 2026-12-12 · 实际候选 SCRAM 同连接 TCP 合成专项
+
+- [认证传输](../scripts/gateway-trust-db-native-auth-transport.mjs)：新增固定候选交接，材料在认证前复核、原连接 Promise/端口独占、截止/取消/关闭不变；固定双向完整批次、原生结果、合成事务三步，禁止任意 SQL 和真实准入。
+- [RC25 材料](../scripts/gateway-trust-db-native-control-sdk-material.mjs)：明确独立固定紧凑投影入口，原图摘要入口保持严格；共用全文件/链接名册及模块解析审核。
+- [固定候选线协议](../scripts/gateway-trust-db-native-control-candidate-wire.mjs)及[回归](../scripts/gateway-trust-db-native-control-candidate-wire.cases.mjs)：原十场景加连续 58 请求组合，实际 26/26。
+- [固定 pg SDK 回环](../scripts/gateway-trust-db-native-sdk.cases.mjs)及[实际候选原生回环](../scripts/gateway-trust-db-native-control-candidate-sdk.cases.mjs)：原 20 项不减，新增 32 项；同一已认证 Client 与控制器、真实 RC25 计划/严格结果、失败结算与物理合成回环回收，联合 78/78。独立外部材料，未接默认质量链或实际数据库。
+
+### 2026-12-12 · 十二表空库初始预览回归
+
+- [固定合成目录请求序列](../scripts/gateway-trust-db-native-control-plan-transcript.mjs)：保留旧 probe 模型，新增 initial 合成输出设置、目录行和恢复请求摘要；不生成执行授权。
+- [固定候选门禁](../scripts/gateway-trust-db-native-control-candidate-wire.mjs)及[回归](../scripts/gateway-trust-db-native-control-candidate-wire.cases.mjs)：独立 initial-preview 场景、外部 26079 字节固定原件、完整及逐字节 2 项。
+- [认证传输](../scripts/gateway-trust-db-native-auth-transport.mjs)、[pg SDK 回环](../scripts/gateway-trust-db-native-sdk.cases.mjs)、[候选原生回环](../scripts/gateway-trust-db-native-control-candidate-sdk.cases.mjs)：39 请求、45 additive/45 预览、严格 189 缺项，新增 2 正向与 6 故障。联合 88/88，不代表真实目录/角色/ACL 审核通过。
+
+## A9-07c3b2 双容器同进程候选编排
+
+- `scripts/gateway-trust-db-dual-lab.mjs`：无实际 Docker 导入的内部一次性编排，先预检和审批、再凭据及资源准备、原登记消费、探针结果约束和独立本地回收。
+- `scripts/gateway-trust-db-host.mjs` 的 `runGatewayTrustDbDualLab`：固定现有宿主接口接线，实际创建与启动审批仍固定拒绝，不提供 CLI。
+- `scripts/gateway-trust-db-dual-lab.cases.mjs` 与 `scripts/gateway-trust-db-resources.cases.mjs`：离线核心及固定接线负向回归，统一进入 `test:gateway:trust:host`；不代表真实双容器或数据库准入。
+
+## A9-07c3b2 原生工具独立身份装配
+
+- `scripts/gateway-trust-db-native-archive.mjs` 的 `reviewGatewayTrustNativeToolArchiveIdentity`：原 OCI 元数据审核对象，仅绑定身份，不替代原逐层归档审核。
+- `scripts/gateway-trust-db-native-export.mjs` 的 `runGatewayTrustNativeToolIdentityExport`：同进程原回执、固定本机导出及后置复核，保留原审核对象；旧完整导出仍要求层摘要通过。
+- `scripts/gateway-trust-db-dual-identity-run.mjs` 与宿主 `preflightGatewayTrustDbDualHost`：独立只读双镜像及空资源预检，所有真实操作门禁仍拒绝，CLI 报告不可恢复原登记。

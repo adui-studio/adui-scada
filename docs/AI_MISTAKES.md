@@ -2295,3 +2295,245 @@
 - **防复发**：监听关闭、连接关闭事件及端口可重绑分别核对，不能通过 sleep、清空台账、扩大权限或假造资源状态掩盖竞态。正式 Vite+ 与完整仓库专项待复验。
 
 > **2026-12-08 · E-246 Windows 正式复验关闭**：维护者 PR #301 实测 MC 12/12（含真实重放、分片、重新绑定和共享 Host 两场景）、Registry 16/16，Core 构建、Gateway 类型及 Vite+ 827 格式/639 受检零警告错误、113 份 Markdown 检查通过。最终格式提交 `847f7e8f` 三个文件未发现逻辑或断言变化；授权合入 main `681cafdf`。本机有限实验资源关闭验收通过，不代表生产运行。
+
+### E-256 · 可信采集目录 SELECT 换行断言及未知字段类型收窄（PR #308，局部修正）
+
+- 首轮实际 Node 联合专项 26/27：新增目录查询的 SELECT 后是合法换行，旧测试仅允许 SELECT 加空格，导致正向事务断言失败。改为匹配 SELECT 后空白，保留固定 SQL、只读命令、回滚关闭和所有负向校验；修复后 27/27。
+- 局部 TypeScript 5.8.3 checkJs 发现 public Schema owner 来自 unknown 字段，不能直接传给字符串数组 includes。先验证 typeof 为 string，再比较固定所有者，不用类型强制断言。修复后局部检查仅有原宿主动态导入的 Docker Runner 未恢复错误；未宣称正式类型检查通过。
+- 防复发：命令类别测试应覆盖合法空白，不依赖排版；外部目录字段先做实际类型收窄。联合回归及语法通过，正式 Vite+、真实 SQL 待验收。编号避开开放 #306 的 E-255，不调整旧编号。
+
+### E-257 · 共享依赖目录标识被旧敏感目录断言误判（PR #308，局部修正）
+
+- **实际现象**：本轮 V8 适配执行事务套件首轮 23/24，旧断言以 SQL 包含 pg_authid 任意字符串为拒绝条件，新固定 pg_shdepend 查询仅通过 regclass 指定被引用对象类别，也被误判为读取敏感目录。
+- **根因及最小修复**：区分引用目录标识和实际 FROM/JOIN 读取；检查身份仍禁止 FROM/JOIN pg_catalog.pg_authid、pg_subscription，正向额外确认固定 refclassid。未扩大权限、未改变共享依赖 SQL。最终 V8 适配 24/24，使用实际候选原文及有限 Node 内置替身，不是正式 Node 或真实数据库验收。
+- **防复发**：SQL 安全结构断言应识别实际读取对象而非仅检查子串；保护敏感行的读取边界，保留真实低权限连接及系统 ACL 负例，严禁将测试替身视为数据库授权或运行证明。Windows 正式验证待集中执行。
+
+### E-258 · 可信采集专项脚本扩展后共享配置精确断言未同步（PR #308，静态修正待正式复验）
+
+- **实际发现**：远端 d9587e7e 的 package.json 已将 `test:gateway:trust:boundary` 接入 psql 专项，但 `scripts/check-shared-config.mjs` 仍只允许原事务测试文件；本轮扩展 `test:gateway:trust:host` 时复核发现这一遗漏。此为源码逐字比较发现的配置不一致，未执行正式 `config:check`，不虚构失败日志。
+- **最小修正**：仅同步两个入口对应的精确命令字符串，保留既有 ready 包含关系及真实宿主预检禁止接入 ready 的断言；不放宽检查器。实际 JSON 解析和两处精确字符串核对通过，正式 Windows config:check/Vite+ 待集中验收。
+- **防复发**：凡调整 package.json 的固定测试命令，必须同步搜索共享配置检查中的精确约束及相关入口，并在正式环境执行 config:check；替身测试通过不代表配置链路通过。
+
+### E-259 · 原生工具审核夹具回调形参与联合类型收窄（PR #308，局部修正）
+
+- 实际 TypeScript 5.8.3 局部 checkJs 首轮报告 TS2554（默认夹具修改回调无形参却以 config 调用）及 TS2339（索引描述符联合类型并非每个分支都有 annotations）。
+- 修正：默认回调保留显式形参，访问证明条目时用 assert.ok 与 in 检查实际收窄；不添加类型强制断言。重新执行两个完整 MJS 的局部 checkJs、node --check 和 node --test，均通过，新测试 7/7。
+- 防复发：夹具回调的形参与实际调用一致；异构外部描述符先证明目标属性存在再访问。正式 Vite+ 和全仓检查仍待验收。
+
+### E-260 · 原生工具非 root 版本探针可能无法读取 root 所有的私有检查器（PR #308，局部修复）
+
+- **现象与根因**：专用宿主上下文检查器以 0600 写入，旧 Dockerfile 本地 COPY 未设置模式，后续 UID/GID 10000 通过只读跨阶段 bind 导入该文件。Docker 官方 COPY 保留本地文件权限，协作 Linux 实际以 UID/GID 10000 导入独立 root 所有的 0600 MJS 得到 EACCES，改为 0444 后成功。未运行真实 Docker 构建，不能声称维护者已发生该构建故障。
+- **最小修复**：仅将镜像内检查器 COPY 设置 --chmod=0444；宿主临时文件保持 0600，非 root、禁网和只读 bind 不变，不扩大最终运行权限。新增静态回归同时核对上述四个条件。
+- **验证与防复发**：实际两组原生工具专项基线 15/15，修复及新增构建身份绑定后 20/20、零失败/跳过/取消；三个变更 MJS 语法、四份 MJS 局部 checkJs 通过，详见 VALIDATION。设计跨阶段 bind 和非 root 版本探针时必须分别核对源文件权限、COPY 模式、最终 UID/GID 及真实读取，不用 root 探针代替。正式 Vite+、真实 Docker 构建及供应链证据待复验；不批准启动或数据库操作。
+
+### E-261 · Zstd 截断仍可返回完整解压数据及 info 返回类型不匹配（PR #308，局部修复）
+
+- **现象**：原生工具归档初版八项 Node 通过，局部 TypeScript 5.8.3 checkJs 实际报 TS2339（声明返回 Buffer，不含 engine；buffer 属性被识别为 ArrayBuffer）。随后 Node 22.16.0 独立实测：压缩一万字节相同文本，带校验尾部 Zstd 帧共 23 字节，截断最后 1、2、4 字节后仍返回全部原始内容，engine.bytesWritten 分别等于 22、21、19；同样的 gzip 尾部截断报 Z_BUF_ERROR。仅以输出 DiffID 及输入消费长度判断压缩流完整是错误假设，未取得真实镜像故障。
+- **修复及防复发**：对解压 info 返回先保留 unknown，以实际 Buffer、engine、bytesWritten 结构核验而非类型强制断言；根据 RFC 8878 限定 Zstd 单个无外部字典普通帧，校验帧头、窗口大小、块计数/边界、最后块及可选校验尾部长度，拒绝额外帧，仍核对完整消费、解压预算与 DiffID。独立拒绝错误压缩或尾部与原始 Blob 不一致，不降低其他身份或准入门禁。
+- **局部验证**：最终四组真实 Node 38/38（207.319446ms，零失败、取消、跳过），新增十项含截断及额外帧拒绝；两份语法检查、局部 checkJs 通过。原生工具实际镜像、完整 Windows 固定工具链、真实 Docker 归档及供应链尚未验收；保留保守兼容范围，不将摘要通过冒充文件系统内容或安全通过。
+
+### E-262 · 原生工具回执测试报告字面类型推宽（PR #308，局部修复）
+
+- **现象与根因**：新增七项 Node 专项初轮通过，随后局部 TypeScript 5.8.3 checkJs 真实报 TS2322，测试变量 report.sourceCommit 被推宽为 string，多个准入 false 也可能推宽为 boolean，无法匹配原构建准备器的固定字面类型。另有未恢复的 Docker Runner 动态导入 TS2307，属于局部环境缺件。
+- **修复**：固定输入加载器声明使用既有准备器返回类型的 Omit（仅去掉 context）；固定材料报告及测试夹具复用对应类型，不放宽字面值、不使用类型断言。局部声明替身仅用于未恢复的 Runner，不提交到仓库。同步中文 JSDoc，不改变生产构建定义或检查器字节。
+- **验证与防复发**：最终五组 Node 45/45（264.964054ms），三份 MJS 语法及局部 checkJs 通过。测试替身必须按真实报告类型约束且保留所有 false；正式 Windows Vite+、全仓检查、真实材料、Docker 和数据库验收待执行，不将声明替身当成正式工具链验证。
+
+### E-263 · 原生工具导出 CLI 引用未导出的回执读取函数（PR #308，局部修正）
+
+- **现象及根因**：恢复上一轮本地导出代码及 12 项测试时，核对真实回执模块发现 readOriginalReport 尚未公开，而局部声明替身已声明该导出。正确确认参数下真实 CLI 因该缺口无法进入原构建回执拒绝阶段；新增 Node 回归在未补齐导出的实际回执源码上 0/1、退出 1，得到通用脱敏错误而非固定阶段。不是 Docker 或数据库故障。
+- **最小修复**：仅补充原函数 export，保持有界标准输入读取和原回执入口行为；保留 12 项已有测试，新增长期真实 CLI 子进程回归，输入缺少回执目录的空 JSON 对象，断言退出 1、无信号、无 stdout、固定脱敏阶段。原导出生产代码字节不变。
+- **防复发及验证**：先核对实际跨模块 export，不能以声明替身代替真实模块链接；正确确认参数须真实启动进程，验证到达预期安全拒绝阶段。协作 Linux Node 22.16.0 已恢复上一轮两份本地候选，先实际复跑原 12/12，再增加正确确认参数下的真实 CLI 子进程回归。旧回执模块未导出 readOriginalReport，新增用例复现 0/1（退出 1，通用脱敏错误），仅补齐该函数 export 后完整新专项实际 13/13（916.252931ms，零失败、取消、跳过）。三份 MJS node --check 通过；TypeScript 5.8.3 对新增两份 MJS 局部 checkJs 通过（四份依赖声明替身）。CLI 回归使用真实导出和回执源码，其他五个未恢复模块使用调用即退出 97 的局部运行替身；无真实 Docker、固定 Git 材料或数据库访问。三个最终实测 Git Blob：export 35f88675e7ab6f499db71365bc48bc37d0a1604f、cases 3990f26760be3df0cc20c07c870f36c0cfbbcacb、receipt 2bf0eccb4cc9c0d61918f20f2220914b0b36654d。共享配置精确入口及 package JSON 静态核对通过，ready 原命令不变；集中预计 159 项（146+13），本轮仅实际执行上述 13 项，不把上轮历史实测累加为本轮通过。正式 config:check、Vite+、中文、文档、真实 Docker 归档尚待维护者集中验收。
+- **交付边界**：上一轮仅创建生产 Blob；本轮恢复本地文件，精确核对两份最终源码及回执 Blob 后进行原子树、提交与非强制分支更新。未逐段重读错误复盘全文，已重新获取并审核相关条目；不扩大既有安全范围。
+
+### E-264 · 内层 TAR 同层链接父路径与 whiteout 预检遗漏
+
+- **实际问题**：首轮 12 项模型回归 11/12。同层符号链接父路径与子 whiteout 同时存在时，原 whiteout 预处理只查询低层目录，漏掉同层父路径冲突，负向断言未抛错。
+- **修复**：在应用 whiteout 前登记同层条目并验证每个声明条目的祖先不为非目录；保留同层添加不被 whiteout 删除的 OCI 语义，拒绝经符号链接写入，不放宽路径限制。保留复现用例。
+- **验证**：局部 Node 22.16.0：首轮模型 11/12，复现同层符号链接父路径与 whiteout 冲突未拒绝，修复预检后模型 12/12（81.69759ms），新完整专项 17/17（449.227392ms）；最终三组实际 42/42（1111.268934ms，0 失败、取消、跳过；新 17、基础层 12、导出 13）。四份 MJS node --check 通过；TypeScript 5.8.3 局部 checkJs 通过（Docker Runner、构建读取器、回执三份局部声明替身）；原中文检查器在四份变更代码及六份空配置占位文件的独立夹具中实际检查 10 个文件通过，不代表全仓通过。运行复用真实 OCI、身份、基础层、导出、回执及构建读取器代码；未恢复的构建模块和 Docker Runner 使用调用即退出 97 的运行替身，未提交替身。正向使用合成 OCI raw/gzip/Zstd、独立合成基础元数据、回执端口替身及真实 Node 二进制子进程代替 Docker，覆盖恶意内层摘要自洽拒绝、回收及 CLI 空报告拒绝。此前独立归档专项文件恢复遇压缩传输距离错误（E-171 类），未重新执行该旧专项 10 项；恢复的实际归档与身份模块 Blob 已核对。没有真实 Docker、官方六份基础原始元数据、固定 Git 材料或数据库访问；固定 pnpm/Vite+、全仓 config:check/messages:check/docs:check 及真实归档待集中验收。重新获取 AI_MISTAKES 全文并筛查相关条目，未逐段通读。
+- **边界**：最终实测并上传的 Git Blob：filesystem db0c8884b698b970b5e9e7876f620363ea860713、filesystem-run 020ad301cc26a4106b12bb3530e2f354cf37255b、filesystem cases c667e9b6c4252f4c0329763f9c5477b4ee6bdc20、archive 665ec07aba52401e2921ec43dff4fcadb9b7bc64。根 package JSON 和共享配置精确命令静态核对通过，ready 原值不变。集中预计 188 项（171+17），不把历史实测累加为本轮通过。 未支持归档语义仍拒绝，真实镜像适配和完整安全审核待集中验收。
+
+### E-265 · 原生工具归档静态反向导入形成 CLI 顶层 await 依赖环
+
+- **实际现象及根因**：新增载荷审核首轮原有三组实际 41/42，旧导出 CLI 正确确认参数的回执拒绝回归失败，实际退出码 13，预期 1。新增归档模块静态导入基础层编排模块，后者静态依赖导出模块；导出 CLI 顶层 await 动态加载归档，形成未完成的模块求值环。此为协作 Node 实际失败，不是 Docker 或数据库故障。
+- **最小修正**：删除归档对基础层编排的反向导入，由载荷编排从独立基础证据取得冻结有序 DiffID，纯归档内核验证非空有界逐层摘要前缀；原基础编排仍核对完整独立证据，不能仅以调用者自报层数绕过。保留旧真实 CLI 正向确认参数拒绝回归及新增固定载荷 CLI 回归，不以替身声明证明模块链接成功。
+- **实际验证**：协作 Linux Node 22.16.0 先复跑上一轮三组 42/42（1174.382783ms）。接入固定载荷时首轮原三组 41/42，旧导出真实 CLI 退出 13 而非预期 1，定位归档静态引用基础层编排模块、基础模块又引用正在动态加载归档的导出入口，形成顶层 await 依赖环（E-265）。删除该反向导入，以有界独立 DiffID 列表在原归档内复核前缀，基础编排仍独立验证原完整证据；原三组恢复 42/42（990.990627ms）。新增 10 项并入已有 filesystem cases，完整该组 27/27（917.696827ms），最终三组实际 52/52（1108.85038ms，0 失败、取消、跳过）。五份变更 MJS node --check 通过；TypeScript 5.8.3 局部 checkJs 通过（原三份局部依赖声明替身，回执声明增加实际已存在的输入复验导出）。原中文检查器 Blob 3b0b0a862ca3b15018d8fbd04cbb8f1eceb99cd9 在五份变更代码及六份空配置占位文件上实际检查 11 个文件通过。正向测试使用从固定 Git Blob 还原并重算一致的真实 Server Manifest 金样，其余包清单、Node/CLI、OCI 和独立基础/输入证据为合成夹具；真实 Node 子进程二进制、原归档/文件系统/基础层/导出编排及回执空报告入口实际执行，Docker、正向回执、固定材料加载使用替身。测试子进程参数改用 gzip 后 Base64，仅为避免 Windows 长命令行，子进程仍输出原始归档字节。独立旧归档十项未在本轮执行；无 Docker、官方六份元数据、实际固定材料或数据库访问。固定 pnpm/Vite+、全仓 config:check/messages:check/docs:check 及真实归档待集中验收。重新取得 AI_MISTAKES 当前全文并核对最新 E-264 及上一轮已读取的相关条目，未逐段重新通读全文。
+- **边界**：最终实测源码 Git Blob：payload a46726498b6be86b91990d1bf6022ce95f2cf77f、payload-run da9a73c8ebfddb06e3d87db889daf00b7d3ff6af、filesystem b8cd334d1b8d164e9e5b4c956666c50a0ed59013、archive 6ab7ceffa9dfdde6778ad8f43a115039dd93cb4e、filesystem cases c7bdacfb31505ce3c2b90b20c7dab168e6971d09。根 package JSON 与共享配置精确断言静态核对通过，原 `test:gateway:trust:boundary` 及 ready 字符串不变；真实新入口不进入默认质量链。集中预计 198 项（188+10），本轮实际仅 52 项，不把历史实测累加。 所有真实运行、内容安全及数据库准入保持关闭。
+
+### E-266 · 固定锁图夹具遗漏可选循环边计数
+
+- **实际现象及根因**：新增十项首轮 Node 回归 9/10；合成图的 optional 包依赖返回 Prisma，正向测试预期兼容边 7 条，实际逐边核对为 8 条。错误属于测试预期，不是生产图遍历重复计算。
+- **最小修正**：修正夹具预期为 8 条并删除一处无效字符串替换，保留循环、必需边提升可选快照、平台排除和 peer/补丁上下文断言，不修改生产遍历门禁。
+- **验证及边界**：协作 Linux Node 22.16.0 新增十项专项首次实际 9/10，正向夹具预期少算 optional 返回 Prisma 的循环边，实际兼容边 8 条；修正预期计数及无效重复字符串替换后实际 10/10（215.899735ms，0 失败、取消、跳过），三份新增 MJS node --check 通过，TypeScript 5.8.3 strict checkJs 局部通过。Graph 模块为本地完整实测源码；固定锁 CLI 局部依赖使用原固定材料记录及实际校验函数的精简副本，未恢复完整构建模块；本地真实 Git 缺失对象拒绝及 Node CLI 缺确认拒绝通过，真实完整固定 Git 对象正向 CLI 未执行。完整实际锁的纯函数执行为 V8 而非 Node 全入口；未实际复跑旧 198 项、全仓 Vite+、中文文案、config:check、docs:check、Docker 或数据库。已重新读取当前相关文档与错误复盘相关条目，未逐段重新通读全文。新增测试已接入既有 test:gateway:trust:boundary，并同步共享配置精确断言，package JSON 静态核对通过；ready 原字符串不变，真实固定 Git 复验独立执行。集中预计 208 项（198+10），本轮实际仅 10 项。
+- **实测源码**：本地最终 Git Blob：lock-graph 078afd78f0e42b77d913eae0b734f0aaca1e3355、lock a5727b0c3dc1f19c2443d9272a7d4299cd849a05、lock cases f58c804f51b9309abb38c53a6c2613c597b7a24f，均与创建的远端 Blob 一致。
+
+### E-267 · 内层模型恢复 Base64 截断（E-171 同类交付问题）
+
+- **实际现象及根因**：从远端恢复原内层文件系统模块时一次手工传输截断，Base64 解码 Incorrect padding，未生成错误候选文件，也未更新分支。
+- **最小修正**：停止该次传输，按远端原始源码分段恢复，实际 Git Blob 复核为原 b8cd334d1b8d164e9e5b4c956666c50a0ed59013；仅新增封存目录枚举后精确匹配 af5c20a0ec4314d1404ec81380cb7efe849081a2，再执行真实 USTAR 回归。
+- **验证边界**：协作 Linux Node 22.16.0 实际运行新增比较核心 12/12，再按真实远端 Blob 恢复原内层模型并增加封存目录、真实 USTAR 相对符号链接、悬空 workspace 与多余入口回归，14/14；补齐独立锁绑定与同槽位普通目录替代拒绝，最终两组实际 26/26（新增 16、既有固定锁 10；265.362996ms，0 失败、取消、跳过）。真实锁解析器及真实内层 TAR 模型参与新增测试；锁、包清单、归档层为合成夹具，部分纯比较用例使用封存接口替身。四份本地变更 MJS node --check 通过，核心、测试及其导入的锁图/文件系统模块 TypeScript 5.8.3 strict checkJs 局部通过。原构建模块仍为前批精简固定材料校验副本，仅用于旧锁专项。恢复文件时一次 Base64 传输截断导致 Incorrect padding，未生成候选文件；改用原文恢复并重算原 Blob b8cd334d1b8d164e9e5b4c956666c50a0ed59013，增加目录接口后精确匹配远端 Blob，记录 E-267。未恢复完整 OCI、载荷及 Docker 编排源码到本地；这三份接线的变更通过远端原文锚点逐项静态核对，未实际运行新 CLI 全导入、正向 OCI 编排、正式全仓类型/Lint/中文/文档、真实 Docker、实际包和数据库。已获取当前错误复盘并筛查相关条目，未逐段重新通读全文。
+- **最终证据**：本地最终实测/检查字节 Blob：dependencies ebaca580c01f5c5c0b857ecc7818112519a99ded、cases 22c42660c4f75a93430f9213b8ba21de0e94f3e0、filesystem af5c20a0ec4314d1404ec81380cb7efe849081a2、dependencies-run 49ab9c1afb06668f8ceb4f657ca911b1d14cd672（该入口仅语法检查）；远端静态接线 payload 7590f6f37c1e0589c40eadcc01098c744de61e3d、archive fc252860eee62652e50cd7e2ce40adcd505fbdf0、payload-run 2adf41bc8dc7d90c024a51c890893d4da3dc869c。同步 test:gateway:trust:boundary 与共享配置精确断言；ready 原命令不变，实际入口独立确认。集中预计 224 项（208+16），本轮实际仅 26 项。
+
+### E-268 · 原件目录缺失回归的 rmSync 参数错误（候选阶段局部修复）
+
+- **现象**：新增绑定初始 13/13；补充固定目录缺失用例后实际两组 25/26，测试准备阶段 rmSync 对目录未启用 recursive，Node 22.16.0 抛 ERR_FS_EISDIR，未进入原件目录拒绝断言。这是协作测试夹具错误，不是生产目录读取、Docker 或数据库故障。
+- **最小修复与防复发**：仅将该次已知专用临时目录删除调用改为 rmSync(l.directory, { recursive: true })，保留实际不存在目录及零文件读取断言；生产读取器仍不删除任何资源。创建、删除及关闭类测试须核对真实 Node 文件系统 API 对普通文件和目录的不同参数要求，不能将测试准备失败当成业务拒绝。
+- **复验**：两组实际 26/26（252.511643ms，零失败、取消、跳过），两份语法及局部 TypeScript 检查、隔离中文文案通过，最终测试 Blob c7be8720f2421967013366f4565aaab7899f558c。绑定与原件读取使用实际远端函数片段，独立固定证据为合成夹具，Windows/Vite+、完整仓库、实际原件及真实操作仍待集中验收。
+
+### E-269 · 固定补丁候选本地传输不一致及临时探针变量遮蔽
+
+- **现象**：协作恢复候选源码时两次原始 Git Blob 重算为 506b32dacb0454cd4edc3b8c3cecbf1e7cc139c6，与预期 d8bed7edf090977b5970fb139fe812b6ec5ecf11 不符，恢复器在写文件前拒绝；未得到完整本地实测源码。第一次 V8 测试适配器 SHA-256 中内部变量 a 遮蔽外部字节数组，触发暂时性死区 ReferenceError，未执行仓库断言。均是协作工具问题，不是生产模块已证实的缺陷。
+- **处置及防复发**：拒绝使用不匹配的恢复字节；停止本轮压缩传输，不用错误文件代替原件。适配器外层字节数组改名 arr，先核对已知摘要向量，再用实际候选源码执行八项原始断言，8/8、53 个断言；正式 Node 源码恢复未完成，适配器不提交。新增测试两处故意违反字面类型的输入仅增加显式 unknown 双重类型转换，未改运行断言。禁止把适配器通过记为原生 Node 或正式 Vite+ 验收；后续逐文件/分块校验原始 Git Blob 后再执行正式专项，详见 VALIDATION。
+
+### E-270 · 临时宿主适配器未支持顶层 await
+
+- **现象：** 同进程双容器候选回归的临时同步 Function 适配器加载含顶层 await 的宿主模块时 SyntaxError，尚未执行断言。
+- **处理：** 改用 AsyncFunction 装配原模块体，并限制 Node API 替身；未为适配器改变生产模块或放宽启动约束。
+- **验证：** 原生工具完整 Node 14/14；宿主最终同步子集 V8 适配 15/15，后者不是 Node ESM 或完整异步宿主实测。后续优先恢复完整源码使用原生 Node 执行正式组，禁止将适配器证据记作真实 Docker 或正式质量链通过。
+
+### E-271 · 双容器过渡测试空数组推断为 never[]（候选局部修复）
+
+- **现象**：新增过渡专项原生 Node 8/8，但 TypeScript 5.8.3 strict checkJs 首轮报告 TS2322 与 TS2345，测试夹具 networkMemberIds 初始为空数组导致后续赋值和 push 不接受字符串。
+- **修复与防复发**：仅为该名册加中文 JSDoc string[]，保留正向网络成员变化及额外工具成员拒绝，不能通过删减断言回避类型错误。对先为空后填充的测试名册明确元素类型，再执行局部类型检查和专项。
+- **验证**：最终实际原生 Node 8/8、两份 MJS 语法及局部 strict checkJs 通过（见 VALIDATION）。正式 Vite+、完整宿主和实机未验收。
+
+### E-272 · 双容器过渡候选文件传输缺少末尾 LF（候选局部修复）
+
+- **现象**：协作环境通过临时变量恢复新文件时末尾 LF 未保留，本地过渡源码 Blob 952374b4489bba354cec2752d9c6cf113cce77fe 与首次远端候选 b2206d0f02408637eb8edecbaf867755f9909c9a 不一致；传输校验拒绝进入分支。实际字节检查确认差异为末尾 LF，非生产逻辑错误。
+- **处置与防复发**：补齐两个本地文件末尾 LF，重新实际执行两份语法检查、strict checkJs 及完整八项 Node 回归，最终本地与远端 Blob b2206d0f02408637eb8edecbaf867755f9909c9a、5a31776219179e14e55b2cda9f812ce9130b444e 完全一致。继续在提交前核对最终实测字节而非规范化近似源码；正式仓库格式、质量及实机待集中验收。
+
+### E-273 · SCRAM 方向门禁的跨函数阶段收窄（PR #308，局部修正）
+
+- **实际现象**：新候选首轮 TypeScript 5.8.3 strict checkJs 报告 Node 声明路径不正确，且 accept 函数第一次排除 ready 后，类型控制流未识别 review 对闭包 phase 的修改，后续比较 ready 触发 TS2367。未发生真实数据库故障。
+- **修复与防复发**：选择协作环境既有 Node 声明目录，将阶段到允许方向的判断集中为 expectedDirection()，不强制类型转换、不关闭 Lint；追加实际运行非法方向的拒绝（含运行时 undefined），并覆盖长度及启动参数上限。跨函数状态变化应重新取得当前状态投影，不依赖此前收窄。
+- **验证**：最终两份 MJS 语法、局部 strict checkJs 及 14 项原生 Node 测试均通过。合成帧不证明 SDK 认证；完整 Vite+、固定 SDK 及实际数据库仍待集中验证，详见 VALIDATION。
+
+### E-274 · 固定 SDK 回环测试 Socket data 的字符串联合类型（PR #308，局部修正）
+
+- **实际现象**：协作 Linux Node 22.16.0 初版真实 SDK 合成专项 15/15；TypeScript 5.8.3 strict checkJs 报 TS2322、TS2345、TS2322，分别涉及 Buffer.concat 的输入、forwardServer 参数及最终批次拼接，Socket data 的类型声明包含 string 与 Buffer。不能把运行时二进制场景成功视为类型检查通过。
+- **最小修复与防复发**：在合成对端及受控桥接两个 data 回调进入字节处理前实际 assert.ok(Buffer.isBuffer(...)) 验证并收窄，保持原拒绝路径、预算与协议断言，不用类型强制转换或放宽规则。增加继承 PGHOST 的子进程拒绝回归，继续使用固定原件并登记独立失败回收。
+- **验证边界**：最终两份 MJS node --check 与局部 strict checkJs 通过，真实 SDK 16/16（827.032996ms），全新目录重验原件及同字节复跑 16/16（919.298771ms），零失败、取消、跳过、todo。最终 Blob material 723eb5b7f253555b8d5a9f84d428a76606df5d67、cases 94276bcf516106cf80fd538a5f3160a2ce55fd92。不是正式 Vite+ 或 Windows 验收；不修改生产门禁、依赖、锁或实际数据库。详见 VALIDATION 与 ADR-0080 第 11.8.58 节。
+
+### E-275 · 固定 RC25 锁图投影转写遗漏空依赖数组（独立实验）
+
+- **实际现象**：临时投影 JSON 首次转写得到 133 个坐标、132 个依赖数组、205 条边；单看边数仍一致，不能装配。未修改仓库锁图解析器或实际依赖。
+- **处理与防复发**：从实际固定锁图输出非空边的显式索引，按完整 133 索引恢复空数组；同时核对坐标及逐槽位数组长度、整图独立 SHA-256（16bfffb4d7438bf25bf211e18183a21b3092e0cff38212bd994e9b2a7258697b）以及 SRI 名册摘要，实际装配和全新目录复跑通过。不能以总边数一致代替逐槽位对应关系，后续优先直接复用现有锁图解析器，不人工转写生产名册。
+- **验证边界**：独立合成实验 133 槽位、205 兼容链接及 5690 文件实际核验，正式仓库代码、pnpm 安装和真实镜像未验收。见 ADR-0080 第 11.8.61 节。
+
+### E-276 · RC25 Driver descriptor 隐式目标会话设置遗漏（独立实验）
+
+- **实际现象**：真实固定 Node 24.18.0 首次公开控制接线探针导入通过，显式 connect 进入合成 descriptor 时断言 options 为 undefined 失败；实际 Framework 自动注入 {sessionSettings:{DateStyle:"ISO"}}。
+- **处理与防复发**：依据真实发布原件的 withSessionSettings 和实际调用修正精确 options 断言，不能忽略未知设置或任意选项。后续实际同连接交接必须独立核对该目标配置、连接身份、输出 GUC、事务以及恢复与资源回收，避免默认 Driver 自行建立新连接或将上游 close 返回当作回收。真实自省还会在事务内探测并临时设置/恢复输出格式，事务外自行开启并回滚事务，不能仅按 SELECT 前缀授权。
+- **验证边界**：合成只读三次调用、重复连接/并发一次性消费、关闭拒绝对照与事务内外原生自省实际复跑日志一致；未发送 SQL、未建立真实连接，不代表真实同连接认证、规划或正式质量通过。见 VALIDATION。
+
+### E-277 · 固定 Node 24 测试运行器自动注入内部 worker 环境变量（PR #308，已局部修复）
+
+- **实际现象**：使用已独立验证的固定 Node 24.18.0、清空环境、原十四包精确名册，首次实际运行旧 SDK 专项在 loadFixedPgFixture 环境断言处失败。独立空测试观察 Node 自动注入 NODE_TEST_CONTEXT=child-v8 与 NODE_TEST_WORKER_ID=1；即使使用 --test-isolation=none 仍有 NODE_TEST_WORKER_ID。旧精确名单仅允许 NODE_TEST_CONTEXT，导致标准测试入口拒绝。
+- **最小修复与防复发**：只增加精确 NODE_TEST_WORKER_ID 名称，保持其他环境拒绝、PGHOST 负向及材料完整性断言；不能为兼容新版 Node 改成任意 NODE_ 前缀白名单。变更运行时版本时先观察无秘密空进程/测试运行器的实际环境键，再执行原拒绝回归。
+- **验证边界**：原 SDK 16/16，新增同连接场景后 20/20；最终与传输门禁 24/24 联合 44/44，固定 TS6.0.3 局部 strict checkJs 与语法通过。未执行完整 Windows/Vite+ 或真实数据库。详见 VALIDATION、ADR-0080 第 11.8.62 节。
+
+### E-278 · 独立 RC25 材料槽位的静态导入无法由仓库类型解析器定位（PR #308，局部修复）
+
+- **实际现象**：独立固定 Node 真实公开入口接线首轮 34/34，随后固定 TypeScript 6.0.3 局部严格检查实际产生五项 TS2307；静态入口导入在测试文件的类型解析路径中查找依赖，而运行时由已核验的独立槽位及 registerHooks 解析，不是项目 workspace 安装目录。
+- **修复与防复发**：动态导入仅接受五个固定公开入口，仍审核完整材料及实际解析依赖边，检查公开组件、descriptor 身份与实际函数导出，再以最小结构化类型描述受信合成端口。没有引入依赖、修改锁、禁用类型检查、扩大导入范围或使用第三方替身冒充实际运行。类型检查应区分 workspace 解析与独立材料运行边界；结构化局部通过不代表上游全部声明兼容。
+- **验证边界**：最终固定 TS6.0.3 strict checkJs 及真实联合 61/61，未执行正式 Vite+ 或 Windows；见 VALIDATION。
+
+### E-279 · 固定 pg 只读材料副本的篡改测试在非 root 下 EACCES（PR #308，局部修复）
+
+- **实际现象**：首次最终联合以非 root 运行，61 项中 60 通过、1 失败，旧材料篡改测试在临时副本 package.json 的 writeFileSync 得到 EACCES。原始材料及新的四项真实 RC25 接线均未出现该故障。
+- **最小修复与防复发**：只在已独占临时副本上 chmod 0600，再执行原等长篡改与额外文件负例；原始文件只读、完整性断言与权限门禁不变。新增材料篡改亦只在独立副本中执行。固定原件应保持只读，负例需在非 root 可写的明确临时副本中构造，不能以 root 权限掩盖夹具问题。
+- **验证边界**：最终非 root、固定 Node 联合 61/61，零失败/取消/跳过/todo；无实际数据库或正式全仓验收。详见 ADR-0080 第 11.8.63 节及 VALIDATION。
+
+### E-280 · RC25 合成契约遗漏 roots 导致反序列化失败（PR #308，局部修复）
+
+- 实际原件探索首次 schemaVerify 和 dbInit 均返回 CONTRACT.VALIDATION_FAILED，底层 validateRoots 在 Object.entries(undefined) 处失败，零目录请求。根据固定 RC25 校验源码补齐空 roots 对象，并核对测试列 pg/int4 对应 codecId pg/int4@1。实际空目录及缺表验证、计划预览随后通过；未改变第三方校验或正式契约。
+- 防复发：可选结构声明不等于当前版本运行时接受缺失字段；使用固定公开接口实际验证最小夹具。此为合成契约探索失败，不是真实数据库错误。
+
+### E-281 · RC25 计划 ResultImpl 被当作普通 JSON 对象（PR #308，局部修复）
+
+- 实际新增专项首轮 3/4，计划返回的真实 ResultImpl 含原型及 _failure 属性，不能与 JSON 序列化投影做深比较。核对固定 orm-framework 的公开 ok/value 访问契约，在确认 ok 后仅比较公开 value 的完整计划，保留精确预览与未执行断言。修正后 4/4，扩展反例后最终 6/6。
+- 防复发：JSON 输出形状不是运行时类实例契约；优先核对公开结果访问器，不依赖私有字段或将序列化差异误作业务失败。
+
+### E-282 · 合成拒绝函数及异步闭包类型收窄（PR #308，局部修复）
+
+- 实际固定 TS6.0.3 初次 checkJs 报 TS2345，未显式标注拒绝函数 never 导致 query 返回推断含 void；追加真实事务外 BEGIN 拒绝后，闭包内 schemaVerify 属性类型为 unknown（TS18046）。明确拒绝函数 never、参数形状，并在检查公开方法后绑定实际接收者，再执行异步拒绝断言。运行时结果作为 unknown 进行字段收窄，未降低类型检查或引入依赖。
+- 最终固定 TS6.0.3 strict checkJs、语法、局部中文检查通过；非 root 固定 Node 联合 67/67。正式 Vite+、完整仓库及真实数据库未验收。
+
+### E-283 · 合成规划夹具重复 JSDoc 导致前两个参数未被类型识别（PR #308，局部修正）
+
+- 实际现象：固定 TypeScript 6.0.3 初次 strict checkJs 对扩展 runScenario 的 context、tablePresent 报两项 TS7006。新增可选参数时单独追加 JSDoc，覆盖原参数注释的类型识别，非数据库或 SDK 运行时故障。初轮实际线协议联合局部 29/29（含原 SDK 20、原计划 6、新 3），不代表类型检查通过。
+- 最小修正：将四个参数统一放入同一 JSDoc；抽取原合成契约与计划/验证共享测试夹具，保持原有断言及单独测试入口，避免导入测试文件造成重复注册。新固定线协议完整批次及负向验证不降低原认证/取消/关闭门禁。
+- 防复发：扩展函数签名时同时检查原类型标签是否仍生效，使用真实固定 TypeScript 严格检查；独立共用夹具不隐式注册测试。最终固定 TS6.0.3 strict checkJs、六文件 node --check、局部原中文扫描器及固定 Node 73/73 均通过。正式 Vite+、全仓及真实 PostgreSQL 仍待验收。
+
+### E-284 · 候选连续场景扩展中间态遗漏穷尽场景类型（PR #308，局部修复）
+
+- 实际现象：新增 baseline-delta 固定向量后，临时补丁生成器发现 creates 断言锚点出现两次而拒绝写入新测试文件，随后固定 TypeScript 6.0.3 报 TS2741，strictGold 尚缺新增场景键。是候选编辑中间态错误，未推送、不是真实数据库失败。
+- 最小修正与防复发：明确两个实际断言替换位置，按固定场景联合类型同步穷尽严格结果名册；外部原始十场景数据使用 Exclude<Scenario, "baseline-delta">，新组合只复用两个已固定的向量，不假造原件中存在新场景。原始十场景和原独立 pg 断言不减。
+- 验证：最终固定 TS6.0.3 strict checkJs、六份语法、局部中文扫描器通过，非 root 固定 Node 联合 78/78，真实合成 TCP 回环新增 32 项。原始图旧入口、默认质量链和所有真实数据库准入保留；详见 VALIDATION 与 ADR-0080 第 11.8.69 节。
+
+### E-285 · 共享固定角色名册提取后暴露可变引用（PR #308，候选局部修复）
+
+- 实际静态审查发现上一轮候选 Blob 将原私有固定成员关系名册直接导出为可变数组，调用者可以修改成员或条目，使两个阶段核验预期共同漂移；未观察到真实数据库越权。
+- 最小修正：冻结数组及每个固定成员对象，不接受外部预期名册；新增反射写入失败与冻结断言。原安装后角色查询和系统 ACL SQL 逐字不变。
+- 防复发：抽取跨模块安全金样时同时审查导出可变性、所有权及依赖方向。V8 适配最终35/35；未执行正式 Node/TS/Vite+ 或真实权限验收。
+
+### E-286 · 初始只读 SQL 的 SELECT 后换行被固定前缀断言误判（PR #308，候选局部修复）
+
+- 实际首轮 V8 适配 34/35，新增正向 SQL 检查以 startsWith("SELECT ") 判断，已有 clusterSql、emptySql 使用 SELECT 后换行，故断言失败，不是 SQL 执行或数据库失败。
+- 最小修正：使用 SELECT 后空白边界并保留禁止分号、固定语句顺序和数量断言；生产 SQL 不变。适配装载时另有 target 别名遗漏，修正装载器后才执行实际用例。
+- 防复发：只读语句的结构测试应兼容已审核金样中的合法换行，不通过删减实际安全断言掩盖问题。最终适配 35/35（214ms），原17+8及新增10项全部通过；正式 Node/TS/Vite+、真实 PG19 尚待验证，详见 VALIDATION。
+
+### E-287 · 系统 ACL 自比较忽略后置初始化授权（PR #308，源码候选修复）
+
+- 实际静态取证：固定 PG19 REL_19_0 initdb 先 setup_privileges 再 setup_schema，information_schema 的63个正常显式授权对象不自动补录 pg_init_privs；原默认 ACL 回退与其当前 ACL 不符，且稳定伪造两份 ACL 无独立预期约束。这是固定上游源模型反例，未观察真实镜像或生产故障。
+- 最小修正与防复发：将固定对象完整名册、原始 NULL 状态及展开权限与初始记录分开核验，保留未选中对象原双向 EXCEPT ALL 及安装后控制函数专用门禁；不跳过整个 Schema、不用受检库的自报 ACL 生成预期，不把源码候选当实际镜像证据。初始/安装后同时接线，并同步测试命令与共享配置断言。
+- 验证边界：新独立仓库专项实际 Node22 6/6、两个最终 Blob 字节一致、语法和局部 TS5.8.3 strict checkJs 通过；新增会话用例及加强既有边界回归仍待正式执行，实际 SQL、指定镜像、正式质量链和所有真实准入未通过。见 VALIDATION、ADR-0080 §11.8.77。
+
+### E-288 · 将固定平台 Manifest 当作本地可独立解析的仓库引用（PR #308，候选修复待 Windows 复验）
+
+- 实际现象及原因：维护者 Windows 宿主预检先报“可信采集宿主查询失败：固定本地镜像”，退出 1。随后同机只读对照：直接 `docker image inspect --format ... docker.io/library/postgres@sha256:3fb624f672a1cb628d0bdc0f533cffad31345421eedf16ab1f85ed1ea0d07d2e` 返回 No such image（退出 1）；以 `postgres@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e` 并显式 `--platform linux/amd64` 查询退出 0，Id 与 descriptor.digest 均为固定 AMD64 manifest，媒体类型为 application/vnd.oci.image.manifest.v1+json、size=3251、os=linux、architecture=amd64、版本 annotation=19.0。证明该本地存储未提供可独立解析的子 manifest 仓库引用，但已能通过固定 index 选择目标平台；不等于完整镜像原件或 PostgreSQL 实际运行版本验收。
+- 最小修复与防复发：最小修复：宿主只读 inspect 改用固定 index 引用及显式 AMD64 平台，非镜像 inspect 参数不变；停止态 PostgreSQL 创建同步使用相同固定 index、原有 --platform linux/amd64 和 --pull never。仍严格核验选定平台 manifest Id/描述符或既有传统固定 Config Id 形态，拒绝用 index Id 代替平台身份、摘要/架构/描述符异常及查询失败；不使用 latest、不切换镜像、不重试或拉取。资源独占、双次复核、停止态/运行态容器实际 Image 身份核验、密码、ACL 和全部准入门禁原样保留。真实容器创建的选定镜像身份仍须在独立授权后实测；不能由 inspect 成功推断 create 成功。 固定 index、平台 manifest 和 config 摘要职责不同；对实际 Docker Desktop 存储方式必须验证精确命令及返回值，不以 Docker images 清单或上游目录推定本地仓库引用可解析。新增回归覆盖真实返回形状、错误索引身份、平台参数及禁止拉取，保留所有旧安全断言。
+- 验证边界：协作 Linux Node 22.16.0 使用从本次候选实际提取的 inspect/readImage、固定身份与容器创建参数函数（引导命令采用有限替身）运行独立原生 node:test 6/6，0 失败、取消、跳过（94.570806ms）；两份提取模块 node --check 通过。覆盖真实返回形状、传统 Config、错误平台/摘要/描述符、缺失时无回退及脱敏、非镜像参数保持、固定创建参数及禁止拉取。提取模块 SHA-256 分别为 d57bd745dd78f73f2c7f188ccd3274945f50792982a8cdf523d1aac97c4f40ef 和 490b7501694de9249d06cfe85d1d0bb39ccb970c5f574845933e09f3b505bed3。五份候选 MJS 使用移除 ESM 导入/导出及替换 import.meta.url 的 V8 适配语法解析通过，非完整 Node 模块执行。新增一项宿主回归，扩充原宿主、资源及引导测试断言；未执行完整仓库宿主联合测试、正式 Node24/Vite+、中文或文档门禁、修复后 Windows 宿主预检和真实 Docker/PG19。错误复盘重新获取完整 2490 行并核对 E-187/E-204/E-235 等相关案例，未将历史结果作为本轮实测。 本轮不改依赖、锁文件、业务库、网络/卷隔离或生产权限；不创建、启动、删除资源或操作数据库。按 §11.8.79 继续原 Draft PR #308，全部实际准入保持 false。下一步只需维护者复验 `pnpm run db:prisma8:gateway:host:preflight`；正式宿主回归和质量检查集中执行，不重复原镜像取证或 c3b1。
+
+> **2026-12-12 · E-288 实际 Windows 复验补录**：维护者于 2026-12-12 提供修复后 Windows 实际命令 `pnpm run db:prisma8:gateway:host:preflight` 的完整 JSON：version=1、status=GATEWAY_TRUST_HOST_PREFLIGHT_PASS、imageId=imageManifestDigest=sha256:3fb624f672a1cb628d0bdc0f533cffad31345421eedf16ab1f85ed1ea0d07d2e、imageIdKind=TARGET_DESCRIPTOR、descriptorSize=3251、descriptorMediaType=application/vnd.oci.image.manifest.v1+json、resourcesAbsent=true、preparedHostVerified=false。databaseAccessed、databaseWritten、resourcesCreated、resourcesRemoved、databaseAdmissionPassed、planAdmitted、databaseWriteAdmitted、productionAdmitted 全部 false。终端正常返回提示符，未单独打印数值退出码和本机 HEAD，不将日志严格绑定到某 SHA。E-288 实际只读宿主解析阻塞关闭，不再重复取证或预检验收；后续实际创建前的程序内身份复核仍保留。 本次关闭仅限宿主只读解析，停止态容器创建及实际数据库仍待独立验收；协作环境实际 Node v22.16.0，仍缺 Docker/pnpm/vp，GitHub 直接 git ls-remote DNS 失败。通过 GitHub 读取并恢复引导模块，git hash-object 与远端 Blob 9d32d38bd33f38d6fa392b84980770f9b27197f5 一致；实际 node --check 及 Node assert 独立三组局部检查退出 0：固定 index+AMD64+--pull never、固定网络与禁止端口/特权等参数；四种非法创建记录拒绝；固定 Bash 脚本 /bin/bash -n 仅解析成功。原 cases 文件本地 Base64 转录失败，Blob 不匹配，未运行该文件，不宣称完整 Node 测试套件通过。上一轮提取函数 6/6 属历史报告，本轮不重复计入实测。正式宿主/边界联合回归、Vite+、中文、文档及真实 Docker 创建/PG19 未执行。
+
+### E-289 · 可信采集停止态创建错误被两层阶段异常覆盖（PR #308，诊断候选待实机）
+
+- **实际现象**：维护者 Windows 同步父提交 216b10a 后执行宿主专项 118 项（117 通过、0 失败、1 项 Windows Bash 平台跳过），共享配置 11 个消费端及中文文案 776 个文件通过；首次实际空库入口在“停止态容器创建与核验”阶段退出 1，随后再次运行在“固定宿主预检”阶段退出 1。首次失败发生在启动入口之前，第二次失败可能与首次保留资源有关，尚无现场目录证据，不能认定具体 Docker 失败原因或资源状态；禁止继续重试。
+- **已确认的代码原因**：原宿主创建 catch 丢失细粒度检查，外层 Lab catch 又只记录统一编排阶段，导致现有日志不能区分创建前复核、Docker 创建命令或创建后隔离核验。该原因仅解释诊断不足，不是第一次 Docker 失败的实际根因。
+- **处置与防复发**：新增固定 Windows 本机只读入口 `pnpm run db:prisma8:gateway:lab:diagnose`，仅通过原 Runner 执行 info、ls、inspect，核对固定容器、网络、卷、创建标签、镜像摘要类别、启动策略及挂载的脱敏观察，复用原停止态快照断言，不恢复原登记或凭据、不生成可启动记录。输出 GATEWAY_TRUST_STOPPED_LAB_DIAGNOSTIC；CONTAINER_ABSENT 表示现场未找到目标容器，CREATE_RESULT_UNKNOWN 不是证明未发生创建；MISMATCH、READ_FAILED 或 METADATA_MATCH_ONLY 均不是原创建证据、数据库身份或准入，后者只表示本次观察目录符合当前比较条件。READ_FAILED 退出 1，其他观察结果退出 0，不表示空库成功。原创建失败只从本模块签发的对象映射 CREATE_PRECHECK、CREATE_COMMAND、CREATE_POSTCHECK；编排仅输出固定白名单，不传播外部错误文本。 保留同进程一次性消费和失败回收；禁止以外部异常字符串相等冒充本模块签发的分类，不以现场同名资源自报值恢复创建记录。
+- **验证边界**：协作环境 Node v22.16.0，缺 Docker、pnpm、Vite+，GitHub Git 直连 DNS 失败；从实际远端候选 Blob 提取固定宿主函数及原夹具、执行新增资源测试 6 项及 Lab 编排测试 9 项，V8 适配 15/15，使用密码学摘要、随机数、深比较、计时及 Node 断言替身，未执行真实 CLI 子进程项；五份 MJS 去除 ESM 声明并替换 import.meta.url 后适配语法解析通过，非原生 Node、TypeScript 或 Vite+ 通过。正式宿主专项预计 126 项（原 118 + 新 8），配置、中文、文档及真实只读诊断待本机验证。不重新运行已失败的空库入口。 原固定镜像、资源独占、双次核验、同进程记录、认证及生产/计划/数据库写入准入保持拒绝；不创建、启动、接管、删除资源，不执行 SQL 或 Prisma，不合并原 Draft PR #308。下一步只收集现有现场脱敏诊断，然后针对实际拒绝项修正；现场处置及下一次实际运行须独立授权。
+
+> **2026-12-12 · E-289 实际 Windows 诊断复验**：维护者 Windows 同步 70b89d7 后执行固定 `pnpm run db:prisma8:gateway:lab:diagnose`，实际退出 0，返回 MISMATCH / CONTAINER_IDENTITY_OR_STATE。同名及项目容器各 1、网络及卷各 1；volumeReferencesMatch、creationLabelsMatch、neverStarted、bootstrapMatches、securityOptionsMatch、tmpfsMatches、dataMountMatches 均 true。本地 imageIdKind=TARGET_DESCRIPTOR，容器 .Image=INDEX_DIGEST，实际 ImageManifestDescriptor=TARGET_DESCRIPTOR，原直接比较结果 containerImageMatches=false。六项准入及资源创建/删除、数据库访问/写入均 false。此为实际现场只读观察，证明原直接摘要等式拒绝已创建且从未启动的目标容器；不证明其余完整停止态断言均通过，也不证明可接管、空卷内容或实际数据库。E-289 诊断入口实机有效，首次创建后核验的已知身份不兼容定位完成。
+
+### E-290 · 容器固定 Index 引用被误当作实际平台镜像身份（PR #308，修复待实机复验）
+
+- **实际现象及根因**：维护者 Windows 同步 70b89d7 后执行固定 `pnpm run db:prisma8:gateway:lab:diagnose`，实际退出 0，返回 MISMATCH / CONTAINER_IDENTITY_OR_STATE。同名及项目容器各 1、网络及卷各 1；volumeReferencesMatch、creationLabelsMatch、neverStarted、bootstrapMatches、securityOptionsMatch、tmpfsMatches、dataMountMatches 均 true。本地 imageIdKind=TARGET_DESCRIPTOR，容器 .Image=INDEX_DIGEST，实际 ImageManifestDescriptor=TARGET_DESCRIPTOR，原直接比较结果 containerImageMatches=false。六项准入及资源创建/删除、数据库访问/写入均 false。此为实际现场只读观察，证明原直接摘要等式拒绝已创建且从未启动的目标容器；不证明其余完整停止态断言均通过，也不证明可接管、空卷内容或实际数据库。E-289 诊断入口实机有效，首次创建后核验的已知身份不兼容定位完成。 原 registeredSnapshot 和 verifyPreparedGatewayTrustDbHost 直接要求容器 .Image 等于本地选定镜像 Id，在此次 Docker 存储行为中引用和实际内容身份不同，造成已创建停止态容器被拒绝。
+- **最小修复与防复发**：最小兼容修复：在同一次固定容器 inspect 投影中读取 .ImageManifestDescriptor，沿用原本地 linux/amd64 平台及固定镜像摘要核验。传统 CONFIG_DIGEST 模式仍仅接受固定 config 摘要、无描述符；TARGET_DESCRIPTOR 模式仅允许容器 .Image 为固定 index 或固定平台 manifest，同时强制实际描述符 digest 等于锁定 AMD64 manifest，size 与本地已核验描述符一致且为正安全整数，mediaType 与本地一致且属于允许的 manifest 类型；若提供 platform，必须为 linux/amd64。仅索引、描述符缺失、错误摘要/大小/类型/架构、其他镜像引用均拒绝。原停止态、运行态、双容器数据库宿主核验及旧准备态宿主核验共享该判定；原始引用及描述符留在快照指纹内，单库启动前后保持一致，双容器交接原完整比较也拒绝该漂移。只读诊断新增 containerImageIdentityVerified，保留 containerImageMatches 表示原始值严格相等，固定 Index 表示下后者 false 并非单独拒绝原因；不再分两次读取容器描述符。不得以现场自报身份恢复原登记、凭据或签发启动准入。 不能从镜像索引摘要或 docker image inspect 结果推断容器实际选定平台，实际容器描述符须同次读取、与固定平台及本地描述符交叉核对。
+- **验证边界**：本轮 Node v22.16.0 独立原生探针 7/7（0 失败、0 跳过），仅对从候选提取的 matchesContainerImage 函数及固定摘要运行，函数源码 1166 字符、FNV-1a 7327151e 一致，不是完整仓库测试。实际四份候选 MJS 适配语法解析通过；提取固定宿主函数并使用原资源/宿主/双容器测试夹具，V8 适配 41/41（含新增 6 项），密码学、Node 断言、附着及子进程为替身。正式宿主专项预计 132 项（126 + 6），Windows 正式 Node、Vite+、中文、文档及实际诊断复验待执行。协作无 Docker、pnpm、Vite+，不宣称实际镜像全量验证或真实数据库通过。 现有专用容器、网络、数据卷均保留，不执行删除、停止、启动、创建、接管、SQL 或 Prisma；旧一次性进程登记不可恢复，不能直接启动现有容器。更新后先运行原固定只读诊断，检查 containerImageIdentityVerified=true 与完整快照是否返回 METADATA_MATCH_ONLY；如仍不匹配，保留现场继续定位。即使只读匹配，也须另行明确授权并设计固定资源精确处置及新一轮同进程 Lab，禁止自动清理或重试。原路线不变，所有业务/生产准入关闭，PR #308 保持 Draft。
+
+> **2026-12-12 · E-290 实际 Windows 只读复验关闭**：维护者 Windows 同步 42e0bfb8 后执行 `pnpm run db:prisma8:gateway:lab:diagnose`，退出码 0，实际返回 GATEWAY_TRUST_STOPPED_LAB_DIAGNOSTIC、METADATA_MATCH_ONLY、rejectedCheck=NONE、containerImageIdentityVerified=true、containerImageMatches=false、localImageKind=TARGET_DESCRIPTOR、containerImageKind=INDEX_DIGEST、containerManifestKind=TARGET_DESCRIPTOR。固定容器、网络、卷各 1，创建标签、独占卷引用、neverStarted、引导命令、安全选项、tmpfs 和数据挂载均匹配；访问、写入、资源变更、恢复记录、启动及生产准入均 false。E-290 镜像身份兼容问题的实际只读复验通过，不再重复镜像取证；这不是空卷内容、数据库启动、SCRAM、业务基准或生产安全验收。 本次不新增镜像取证或重复原诊断专项；独立处置候选及集中真实验收安排见 ADR-0080 §11.8.85 与 VALIDATION。不可把目录匹配当作无数据或删除授权。
+
+### E-291 · 累计格式化后双重 JSDoc 断言拆行及归档控制字符 Lint 警告（PR #308，待实机复验）
+
+- **实际现象**：维护者 Windows 在 53cb6dff 及格式提交 511b1e16 上两次完成宿主专项 138 项（137 通过、1 项 Windows Bash 平台跳过、0 失败），共享配置 11 个消费端通过。首次中文检查 776 个文件通过，随后 Vite+ 报 106 个文件格式问题；维护者执行 vp check --fix，740 个受检文件零错误、4 警告，并推送 106 文件格式提交 511b1e164a891b3d43944a98f66e82ce87951d75。再次验收在中文检查报告 8 处 JSDoc 缺少中文后中止，未执行 docs:check、专用资源删除或新空库实验。未将格式提交说明视为零警告或全部验收。
+- **根因及最小修复**：最小修复：三份原生测试的 JSDoc 类型断言补充中文解释，避免格式器将双重断言分行后触发既有中文检查；删去未使用 expectedFailure，边界测试保留 close 参数并按既有约定命名为 _role。两个归档路径控制字符正则改为 E-242 已用的 charCodeAt 逐码元拒绝 0～31、127，原绝对路径、固定目录及文件名、扫描器命令和输出容量规则不变，不关闭 Lint 或调整中文检查。新增两项定向测试，穷举全部 33 个 ASCII 控制字符，分别验证容量降级及扫描器调用前拒绝；保留合法空格路径。 这是 E-199、E-242 同类复发。格式化前的中文检查不代表格式化后仍通过；最终验收须先格式化再检查中文，核对实际零警告而非仅退出码。
+- **验证边界**：协作 Node v22.16.0 独立探针 4/4，通过固定候选提取的控制字符函数及 Docker 容量函数 FNV-1a 指纹核对（90e24e3e、bb02d739），使用实际 node:path、全部 65536 个 UTF-16 码元及 Windows/POSIX 路径语法，零失败。候选八份 MJS 移除 ESM 声明后的 V8 语法解析通过；按原中文检查规则在八份源码上复现原 8 处失败、修复后 0 处，原风险入口路径前置检查片段拒绝 33/33 控制字符且接受合法空格路径（路径替身，未执行扫描）。Git 直连 DNS 失败，协作无 pnpm、Vite+、Docker，未运行正式全仓质量链、SDK 原件测试或真实资源操作；已重新取得 AI_MISTAKES 全文并审阅相关复盘，未逐段完整重读。
+- **后续**：正式验收先执行 vp check --fix，再检查中文文案、Vite+ 零警告、共享配置及文档，定向验证两处路径守卫；保留既有 511b1e16 的宿主专项证据（本批未改变宿主编排、身份和认证逻辑，最终全量验收仍待实际执行）。通过后由维护者明确确认专用数据卷可丢弃，再执行已有 lab:cleanup 和一次 lab:empty；任何失败保留现场，不重试、不接管、不执行十二表初始化。PR #308 继续 Draft，不合并，不改变依赖、路线或生产准入。
+
+> **2026-12-12 · E-291 Windows 工作区复验**：维护者快进至 b9603c2 后先执行 vp check --fix，再执行 messages:check（776 文件）、vp check（929 格式文件、740 受检零警告/Lint/类型错误）、config:check（11 消费端）、两份路径安全专项 26/26（零失败、零跳过）、docs:check（114 份）及 git diff --check，通过原质量阻塞。本机仍有 scripts/gateway-trust-db-native-package-patch.cases.mjs 修改，未取得差异字节，故仅关闭本机工作区阻塞，不声称远端 HEAD 格式完全一致或完整 boundary 套件已通过。后续按既有规则保存实际格式差异并复验。实际处置及空库结果见 VALIDATION、ADR-0080 §11.8.87；不将本次已初始化现场当作从未启动的可清理现场。
+
+> **2026-12-12 · E-291 格式化证据补录**：维护者 Windows 在 afe92f85 格式化工作区正式宿主 143 项（142 通过、1 平台跳过、0 失败）、中文 776 文件、Vite+ 929 格式/740 受检零警告错误、共享配置 11、114 份文档与 Git 差异检查通过，实际保留现场诊断退出 0。格式化提交 a1e796e9 已推送，实际 diff 三份 MJS 仅排版，包含原生包补丁测试此前本机差异。格式问题证据补齐，不冒称格式提交重跑完整 boundary 或真实数据库；新候选协作适配器 import.meta 解析限制及局部证据见 VALIDATION。
+
+### E-292 · 双容器编排测试夹具的自引用类型推导（候选局部修复）
+
+- 实际现象：新增独立编排测试 Node 8/8，但 TypeScript 5.8.3 strict checkJs 首次报告 4 处 TS2502，涉及 checkInput 的 r/i 与两个撤销方法的 r；测试夹具中的 `typeof runner`、`typeof image` 经泛型编排及返回对象形成间接自引用推导。
+- 最小修复：对原宿主测试端口使用 `object`，原镜像使用 `{imageId: string}` 的直接 JSDoc 参数结构，保留对象身份严格相等断言，不修改真实宿主接口，不关闭检查。实际两个 MJS 语法、strict checkJs 及原生 Node 8/8 复验通过，测试及核心 Blob 已与远端候选一致。
+- 防复发：在 JS 泛型夹具的回调和返回闭包间避免自引用 `typeof` 推导，先采用明确定义的最小结构类型，保持原对象身份和负向测试；局部类型和测试通过不替代 Windows 正式全仓检查。实际固定宿主接线及 Docker 尚待验收。
+
+### E-293 · 双容器编排测试提取未绑定方法导致 Lint 警告（候选修复待 Windows 复验）
+
+- 实际现象：维护者在 6a855d49 格式化工作区正式宿主 168/169（1 既有平台跳过、零失败）及中文/共享配置/114 文档通过，但 Vite+ 742 个受检文件报告 1 条 typescript(unbound-method) 警告，位置为 `gateway-trust-db-dual-lab.cases.mjs` 的 `const original = f.operations.preflight`；纯格式提交 f49b20d2 不关闭该警告。与 E-016 同类。
+- 最小修复：提取时显式 `bind(f.operations)` 保留原方法接收者，仍以原预检记录调用并注入第二/第三次漂移，不删除断言、不关闭 Lint。协作实际恢复维护者格式后字节并核对 Blob 2953ed7ee02d60fa4234845987b188018c2fa7cf，Node 22.16.0 语法与专项 8/8（68.098326ms）通过；不宣称 Vite+ 零警告已经实机复验。
+- 防复发：替换对象方法作测试注入前用箭头函数或显式绑定，避免未绑定方法；格式化后核对实际 Lint 警告数量，而非仅退出码或提交说明。正式 Windows Vite+ 复验后关闭本条。
+
+E-293 正式复验补充（2026-12-12）：维护者在 207b0038 格式化工作区完成 Vite+ 932 个格式文件、743 个受检文件零警告/Lint/类型错误，宿主 168/169（1 既有平台跳过、零失败），原绑定修复及新增编排专项均通过；远端 f5497a19 仅整理归档测试排版，关闭本条正式 Lint 验收，不将结果扩大为真实 Docker 或数据库准入。

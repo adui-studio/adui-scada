@@ -1158,4 +1158,164 @@ assert.ok(
   "实际原生迁移包生成必须独立显式执行",
 );
 
+assert.equal(
+  scripts["test:gateway:trust:host"],
+  "node --test scripts/gateway-trust-db-host.cases.mjs scripts/gateway-trust-db-resources.cases.mjs scripts/gateway-trust-db-secrets.cases.mjs scripts/gateway-trust-db-ntfs.cases.mjs scripts/gateway-trust-db-bootstrap.cases.mjs scripts/gateway-trust-db-start.cases.mjs scripts/gateway-trust-db-native-create.cases.mjs scripts/gateway-trust-db-dual-runtime.cases.mjs scripts/gateway-trust-db-native-entry.cases.mjs scripts/gateway-trust-db-native-probe.cases.mjs scripts/gateway-trust-db-native-lifecycle.cases.mjs scripts/gateway-trust-db-lab.cases.mjs scripts/gateway-trust-db-dual-lab.cases.mjs",
+);
+assert.equal(
+  scripts["db:prisma8:gateway:host:preflight"],
+  "node scripts/gateway-trust-db-host.mjs",
+);
+assert.ok(
+  scripts.ready?.includes("pnpm run test:gateway:trust:host &&"),
+  "完整质量链必须包含可信采集宿主核验回归",
+);
+assert.ok(
+  !scripts.ready?.includes("db:prisma8:gateway:host:preflight"),
+  "实际 Docker 宿主核验必须独立显式执行",
+);
+assert.equal(
+  scripts["db:prisma8:gateway:lab:dual:identity"],
+  "node scripts/gateway-trust-db-dual-identity-run.mjs",
+);
+assert.ok(
+  !scripts.ready?.includes("db:prisma8:gateway:lab:dual:identity"),
+  "真实双容器镜像身份预检必须独立显式执行",
+);
+
+assert.equal(scripts["db:prisma8:gateway:lab:empty"], "node scripts/gateway-trust-db-lab-run.mjs");
+assert.ok(
+  !scripts.ready?.includes("db:prisma8:gateway:lab:empty"),
+  "可信采集真实空库实验必须独立显式执行",
+);
+assert.equal(
+  scripts["db:prisma8:gateway:lab:diagnose"],
+  "node scripts/gateway-trust-db-host.mjs --diagnose-stopped-lab",
+);
+assert.ok(
+  !scripts.ready?.includes("db:prisma8:gateway:lab:diagnose"),
+  "可信采集失败现场诊断必须独立显式执行",
+);
+assert.equal(
+  scripts["db:prisma8:gateway:lab:diagnose-retained"],
+  "node scripts/gateway-trust-db-host.mjs --diagnose-retained-lab",
+);
+assert.ok(
+  !scripts.ready?.includes("db:prisma8:gateway:lab:diagnose-retained"),
+  "可信采集保留现场诊断必须独立显式执行",
+);
+assert.equal(
+  scripts["db:prisma8:gateway:lab:stop:plan"],
+  "node scripts/gateway-trust-db-host.mjs --plan-retained-stop",
+);
+assert.equal(
+  scripts["db:prisma8:gateway:lab:stop"],
+  "node scripts/gateway-trust-db-host.mjs --stop-retained-lab",
+);
+assert.ok(
+  !scripts.ready?.includes("db:prisma8:gateway:lab:stop"),
+  "可信采集保留现场停止计划及实际停止必须独立显式执行",
+);
+assert.equal(
+  scripts["db:prisma8:gateway:lab:retire:plan"],
+  "node scripts/gateway-trust-db-host.mjs --plan-retained-retirement",
+);
+assert.equal(
+  scripts["db:prisma8:gateway:lab:retire"],
+  "node scripts/gateway-trust-db-host.mjs --retire-retained-lab",
+);
+assert.ok(
+  !scripts.ready?.includes("db:prisma8:gateway:lab:retire"),
+  "可信采集已退出现场退役计划及实际删除必须独立显式执行",
+);
+assert.equal(
+  scripts["db:prisma8:gateway:lab:cleanup"],
+  "node scripts/gateway-trust-db-host.mjs --cleanup-stopped-lab",
+);
+assert.ok(
+  !scripts.ready?.includes("db:prisma8:gateway:lab:cleanup"),
+  "可信采集遗留实验处置必须独立显式执行",
+);
+
+assert.equal(
+  scripts["test:gateway:trust:boundary"],
+  "node --test scripts/gateway-trust-db-boundary.cases.mjs scripts/gateway-trust-db-psql.cases.mjs scripts/gateway-trust-db-initial.cases.mjs scripts/gateway-trust-db-native-review.cases.mjs scripts/gateway-trust-db-native-tool.cases.mjs scripts/gateway-trust-db-native-build.cases.mjs scripts/gateway-trust-db-native-build-run.cases.mjs scripts/gateway-trust-db-native-archive.cases.mjs scripts/gateway-trust-db-native-receipt.cases.mjs scripts/gateway-trust-db-native-export.cases.mjs scripts/gateway-trust-db-native-base.cases.mjs scripts/gateway-trust-db-native-filesystem.cases.mjs scripts/gateway-trust-db-native-lock.cases.mjs scripts/gateway-trust-db-native-dependencies.cases.mjs scripts/gateway-trust-db-native-installation-roster.cases.mjs scripts/gateway-trust-db-native-package-archive.cases.mjs scripts/gateway-trust-db-native-package-originals.cases.mjs scripts/gateway-trust-db-native-package-files.cases.mjs scripts/gateway-trust-db-native-package-patch.cases.mjs scripts/gateway-trust-db-native-sbom.cases.mjs scripts/gateway-trust-db-native-image-risk.cases.mjs scripts/gateway-trust-db-native-session.cases.mjs scripts/gateway-trust-db-native-system-acl.cases.mjs scripts/gateway-trust-db-native-scram.cases.mjs scripts/gateway-trust-db-native-auth-transport.cases.mjs",
+);
+assert.ok(
+  scripts.ready?.includes("pnpm run test:gateway:trust:boundary &&"),
+  "完整质量链必须包含可信采集只读事务边界回归",
+);
+
+assert.equal(
+  scripts["db:prisma8:gateway:native-tool:build"],
+  "node scripts/gateway-trust-db-native-build-run.mjs",
+);
+assert.ok(
+  !scripts.ready?.includes("db:prisma8:gateway:native-tool:build"),
+  "真实原生工具镜像构建必须独立显式执行",
+);
+
+assert.equal(
+  scripts["db:prisma8:gateway:native-tool:receipt"],
+  "node scripts/gateway-trust-db-native-receipt.mjs",
+);
+assert.ok(
+  !scripts.ready?.includes("db:prisma8:gateway:native-tool:receipt"),
+  "原生工具真实回执复验必须独立显式执行",
+);
+
+assert.equal(
+  scripts["db:prisma8:gateway:native-tool:export"],
+  "node scripts/gateway-trust-db-native-export.mjs",
+);
+assert.ok(
+  !scripts.ready?.includes("db:prisma8:gateway:native-tool:export"),
+  "真实原生工具镜像导出审核必须独立显式执行",
+);
+
+assert.equal(
+  scripts["db:prisma8:gateway:native-tool:base"],
+  "node scripts/gateway-trust-db-native-base.mjs",
+);
+assert.ok(
+  !scripts.ready?.includes("db:prisma8:gateway:native-tool:base"),
+  "真实原生工具基础层复验必须独立显式执行",
+);
+
+assert.equal(
+  scripts["db:prisma8:gateway:native-tool:filesystem"],
+  "node scripts/gateway-trust-db-native-filesystem-run.mjs",
+);
+assert.ok(
+  !scripts.ready?.includes("db:prisma8:gateway:native-tool:filesystem"),
+  "真实原生工具文件系统复验必须独立显式执行",
+);
+
+assert.equal(
+  scripts["db:prisma8:gateway:native-tool:payload"],
+  "node scripts/gateway-trust-db-native-payload-run.mjs",
+);
+assert.ok(
+  !scripts.ready?.includes("db:prisma8:gateway:native-tool:payload"),
+  "真实原生工具载荷复验必须独立显式执行",
+);
+
+assert.equal(
+  scripts["db:prisma8:gateway:native-tool:lock"],
+  "node scripts/gateway-trust-db-native-lock.mjs",
+);
+assert.ok(
+  !scripts.ready?.includes("db:prisma8:gateway:native-tool:lock"),
+  "固定原生工具锁原件复验必须独立显式执行",
+);
+
+assert.equal(
+  scripts["db:prisma8:gateway:native-tool:dependencies"],
+  "node scripts/gateway-trust-db-native-dependencies-run.mjs",
+);
+assert.ok(
+  !scripts.ready?.includes("db:prisma8:gateway:native-tool:dependencies"),
+  "真实原生工具依赖图复验必须独立显式执行",
+);
+
 console.log(`共享配置检查通过：${expected.size} 个 TSConfig 消费端，根目录统一管理格式化与 Lint`);

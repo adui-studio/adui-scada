@@ -1,0 +1,40 @@
+# syntax=docker/dockerfile:1
+# 仅接受专用材料目录，不使用仓库根目录作为构建上下文。
+FROM --platform=linux/amd64 node:24.18.0-bookworm@sha256:5711a0d445a1af54af9589066c646df387d1831a608226f4cd694fc59e745059 AS dependency-fetch
+WORKDIR /workspace
+COPY workspace/ /workspace/
+COPY bootstrap/ /materials/bootstrap/
+COPY --chmod=0444 build.mjs /materials/build.mjs
+RUN --network=none node --input-type=module -e 'import { reviewGatewayTrustNativeToolBuildContext } from "/materials/build.mjs"; import { writeFileSync } from "node:fs"; writeFileSync("/materials/input-evidence.json", JSON.stringify(reviewGatewayTrustNativeToolBuildContext("/workspace", "/materials/bootstrap")));'
+# 先核对锁定归档再解包，直接执行固定 glibc 平台二进制，不使用 npm 全局安装或下载回退。
+RUN --network=none mkdir -p /opt/pnpm /opt/pnpm-platform \
+    && tar -xzf /materials/bootstrap/pnpm-12.23.0.tgz -C /opt/pnpm --strip-components=1 \
+    && tar -xzf /materials/bootstrap/exe.linux-x64-12.23.0.tgz -C /opt/pnpm-platform --strip-components=1 \
+    && install -m 0755 /opt/pnpm-platform/pnpm /opt/pnpm/pnpm \
+    && test "$(/opt/pnpm/pnpm --version)" = "12.23.0"
+# 仅依赖获取阶段允许联网；保留完整双文档锁和补丁。
+RUN /opt/pnpm/pnpm fetch --store-dir /pnpm/store
+
+FROM dependency-fetch AS dependency-install
+# 原生 CLI 是开发依赖，禁止仅生产依赖安装；离线候选不能联网补装。
+RUN --network=none /opt/pnpm/pnpm install --filter @adui/scada-server... --offline --frozen-lockfile --ignore-scripts --store-dir /pnpm/store
+RUN --network=none node --input-type=module -e 'import { reviewGatewayTrustNativeToolInstalledSources } from "/materials/build.mjs"; reviewGatewayTrustNativeToolInstalledSources("/workspace");'
+
+FROM --platform=linux/amd64 node:24.18.0-bookworm-slim@sha256:6f7b03f7c2c8e2e784dcf9295400527b9b1270fd37b7e9a7285cf83b6951452d AS native-tool
+WORKDIR /workspace
+ENV HOME=/tmp
+LABEL org.adui.scada.scope="gateway-trust-native-tool"
+# 仅装配依赖及必要清单，不复制 Server 源码、构建产物、配置、凭据或离线迁移包。
+COPY --from=dependency-install /workspace/node_modules/ /workspace/node_modules/
+COPY --from=dependency-install /workspace/apps/server/node_modules/ /workspace/apps/server/node_modules/
+COPY --from=dependency-install --chmod=0444 /workspace/apps/server/package.json /workspace/apps/server/package.json
+COPY --from=dependency-install /materials/input-evidence.json /workspace/input-evidence.json
+# 单独复制经固定 Git 对象审核的一次性入口；默认仍不可执行。
+COPY --chown=0:0 --chmod=0444 entry.mjs /workspace/native-entry.mjs
+# 在最终平台文件系统中按候选 UID/GID 执行离线版本探针。
+RUN --network=none mkdir /workspace/evidence && chown 10000:10000 /workspace/evidence
+USER 10000:10000
+RUN --network=none --mount=type=bind,from=dependency-install,source=/materials/build.mjs,target=/tmp/build.mjs,ro \
+    node --input-type=module -e 'import { reviewGatewayTrustNativeToolPayload } from "/tmp/build.mjs"; import { writeFileSync } from "node:fs"; writeFileSync("/workspace/evidence/tool-payload.json", JSON.stringify(reviewGatewayTrustNativeToolPayload("/workspace")));'
+ENTRYPOINT ["/bin/false"]
+CMD []
