@@ -5212,3 +5212,9 @@ clientScramRequired、nativeConnectionVerified、planningConnectionVerified、da
 以真实固定 RC25 公开控制接口，基准十二表合成目录 strict 零差异，二十二表目标 dbInit(mode=plan) 精确 10 表+22 索引+12 外键共 44 additive/44 SQL 预览，未转发预览；同一逻辑驱动基准目录保持不变，严格拒绝 188 缺项，另起完整二十二表目录 strict 零差异。七个独立结构漂移均拒绝：可空性、主键列序、跨边界外键目标列序、唯一性、缺 CHECK、额外表和 RLS。直接逻辑探针及真实 pg-protocol/pg Result 内存协议编解码探针各 10 场景、11 次实际原生调用。后者 210 个固定请求、742 个客户端帧、5777 个服务端帧，完整批次及逐字节解析结果一致，非 root 进程禁止 socket/connect/bind/listen/accept/accept4，重复运行日志逐字节一致。目录行及响应 OID 为由已审阅契约派生的合成模型，不是独立真实 PostgreSQL 目录取证，未经过 SCRAM/TCP，也未确认真实事务、GUC、ACL 或后端回收。
 
 证据包 ADui-SCADA-PR308-RC25-candidate-evidence.zip（SHA-256 2b7f66161beaaa7ccfb5c4942bb93d28e2efe5f717d922e18a074717a33e1fe9）含实际临时装配与探针、日志和复现说明，不含第三方原件或秘密。当前 AI_MISTAKES 全文已取得但未逐段通读，依 AGENTS 本批仅提交实际独立取证文档，不修改正式代码、测试、入口、依赖或锁；原 73 项未复跑，默认 boundary 预计 383、独立 pg 20 项及全部实际准入不变。继续固定基准与完整目标目录响应金样接入既有认证传输、实际 TCP 负向回归及后续独立安全门禁。见 ADR-0080 第 11.8.67 节。
+
+## 2026-12-12 · A9-07c3b2 实际候选双向批次门禁固化
+
+原 Draft PR #308 父提交 7813ff64。本轮五份固定 ZIP 实际 SHA-256 复验匹配，复用恢复后的固定 Node 24.18.0、RC25 及 pg 实验槽位，不重新发射契约。按 §11.8.67 无 Socket 探针增加独立原始请求/响应捕获，全部 210 对批次与上轮长度、摘要相符；10 场景、55 份唯一批次组成 305002 字节固定原件。新增两份独立合成候选门禁与专项，先固定十场景向量 SHA-256 及各响应原件，再按客户端/服务端方向完整批次审核；非法输入不可恢复，复制缓冲隔离，不接收 SQL 或访问数据库。
+
+实际固定 Node 非 root 专项 24/24、局部 TS6 严格、两份语法及原中文扫描器局部通过。新证据包 ADui-SCADA-PR308-candidate-wire-evidence.zip SHA-256 d4130fc9c961ae21ee159afd6c1927b0944508af9db04cf844a6635a106efe60，含两份代码、固定原件、重采集脚本及日志。原件独立于 Git 运行目录，不进入默认 ready/boundary；未将新增门禁接入原认证传输，未运行原 73 项、正式全仓、Windows/Docker/PG19 或真实 ACL/GUC 核验。下一步保留原单表探针，继续同一已认证合成 pg Client 的十表计划、严格缺项及独立完整目标与失败回收接线；实际准入及独立授权不变。见 ADR-0080 第 11.8.68 节。

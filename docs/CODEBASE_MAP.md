@@ -2995,3 +2995,8 @@ Windows 增量验收：`pnpm run build:core && pnpm run test:gateway:fins && nod
 
 - [固定合成目录请求序列](../scripts/gateway-trust-db-native-control-plan-transcript.mjs)：20 条计划及 19 条严格校验固定 SQL/参数摘要、合成目录与输出设置模型、异常永久拒绝；没有连接或执行器，不用于实际 SQL 授权。
 - [固定原生计划与严格校验专项](../scripts/gateway-trust-db-native-control-plan.cases.mjs)：实际固定 SDK dbInit plan、schemaVerify strict、匹配/缺表与事务外 BEGIN 拒绝；6 项新增，联合 67/67，仍独立于默认质量链。未接入已认证物理连接或实际候选数据库。
+
+### 2026-12-12 · 实际候选固定双向批次门禁
+
+- [固定候选线协议](../scripts/gateway-trust-db-native-control-candidate-wire.mjs)：十场景独立向量摘要与全部响应批次预核验、双向完整批次匹配、非法状态永久拒绝与缓冲隔离；仅合成协议候选，不直接访问连接或执行 SQL。
+- [独立固定候选回归](../scripts/gateway-trust-db-native-control-candidate-wire.cases.mjs)：固定 305002 字节的外部合成原件，实际 24/24；不纳入默认 ready/boundary。原 SCRAM/TCP 接线及实际数据库准入待验收。
