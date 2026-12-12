@@ -8094,3 +8094,11 @@ Node22.16.0 实际独立临时探针（真实 ESM、Node 内置 assert/test，�
 按固定 PostgreSQL REL_19_0 提交 `5c839a2a08b9b87a349be97371fac6c5a2873b10` 的 plpgsql 安装脚本、控制文件、pg_proc、proclang、pg_depend、functioncmds 和固定类型/语言目录，精确读取并核验指向唯一 plpgsql 1.0 的全部 e 类成员依赖：三个 C 函数和一个受信过程语言，双端 subid 为0，固定 Schema/所有者/参数类型/返回类型/严格性/函数种类/安全属性/库路径及 C 符号，语言必须引用实际三函数 OID。未知对象类别保留后拒绝；稳定错误、缺项/重复/额外及错误关联拒绝。动态成员 OID 仅用于同事务两轮精确一致性，不固定实际数值、不进入报告。扩展不可迁移且无配置表及条件；原八项读取/轮、事务边界、四库 ACL 和安装后核验均不变。未涵盖其他类型依赖边、全部函数属性、实际共享库字节或完整系统 ACL；不得视为独立镜像基准。
 
 本批已逐段通读 AI_MISTAKES 全2484行。实际 Node22.16.0 隔离 ESM 探针6/6（合成目录行、真实 node:test/assert），新核心 Git Blob 与本地字节一致，语法和 TS5.8.3 strict checkJs 通过。仓库新增3项尚未运行完整 Node runner，默认 boundary 预计399、独立 pg20 不变；历史88项未复跑。固定 Node24/TS6/Vite+、中文/文档检查、实际镜像/数据库及 RC25 原件仍待验收；所有实际准入保持 false。临时探针覆盖正常/无序、扩展属性、成员边、对象定义、JSON/动态身份及固定只读 SQL 结构；复跑202.74641ms，无失败、取消或跳过。临时探针不提交，不计入正式用例数；未实际执行 SQL。新增仓库用例覆盖顺序无关及报告脱敏、稳定错误成员、末次错误与动态成员身份漂移。未执行这些新增仓库用例，不能将独立探针计作集成测试。
+
+## 2026-12-12 · PR #308 系统 ACL 独立源码取证及共享 SQL 兼容缺口
+
+父提交 `1d09c0eef164305993cdfe54fde43f521b213f11`；重新固定官方 PG19.0-trixie 镜像目录提交 `c0314bde8d86ef4bdf06678d1dd8634e9afdcb86`：index、AMD64 manifest、config 三摘要一致，12 层压缩大小逐项合计 169873667 字节；实际 AMD64 软件包为目录声明的 19.0-2.pgdg13+1，未取得镜像实际文件字节。独立提取固定 PG19 上游 67 个显式 proacl（51 owner、11 owner+pg_monitor、5 owner+pg_read_all_stats，共83条直接 EXECUTE）及 information_schema 69 个关系声明、63 个 GRANT（1 Schema、62 关系）。确认 initdb 的 setup_privileges 先于 setup_schema，而普通授权不会自动记录 pg_init_privs；现有初始和安装后共享 systemAclSql 的默认回退会在固定源模型误拒绝 information_schema 的 63 个合法授权对象。pg_control_system() 初始源码候选为原始 NULL、owner/PUBLIC EXECUTE、无 i 类初始记录，安装后专用门禁不混用。完整名册、来源、反例及后续独立取证要求见 [ADR-0080 §11.8.76](adr/0080-gateway-trust-postgresql-transaction.md)。
+
+实际从固定 Git Blob 原文按对象记录解析 proacl、独立核对字段次数 67/67、唯一 OID 67；按 CREATE VIEW/TABLE 与 GRANT 逐名匹配，69/69 声明唯一，62/62 SELECT 授权目标唯一且存在，另 1 条 Schema USAGE，未授权关系 7 个。官方目录逐项核对 12 个层及压缩大小，先识别带括号的整数大小得到 10 层，补充两条仅以 B 表示的 116、183 字节后，12 层总和精确匹配。该统计为连接器取得原文后的独立静态提取，不是 Node 测试、镜像内容审核、SQL 实测或现场故障复现。源码引用、完整名单和原候选失败机理详见 ADR-0080 §11.8.76。
+
+仅文档取证及候选缺陷登记；未逐段重读 AI_MISTAKES 全文，不改代码/测试/依赖/锁或执行入口，不执行真实 SQL、数据库、Docker 或正式 Node/TS/Vite+。默认 boundary 预计399、独立 pg20 不变，未复跑历史88项；实际镜像字节及完整系统 ACL 仍待取得，全部真实准入 false。保持原 Draft PR。
