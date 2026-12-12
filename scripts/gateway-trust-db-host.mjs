@@ -344,7 +344,15 @@ const stoppedContainerFormat = containerFormat.slice(0, -1) + [
 /** @type {WeakMap<Readonly<StoppedRecord>, DockerRun>} 停止态记录只绑定创建端口。 */
 const stoppedRecords = new WeakMap();
 
-/** @param {DockerRun} run 同一运行端口。 @param {Reservation & {containerId: string}} record 本次新建资源身份。 @param {boolean} running 是否核验已交接的运行态。 @param {string} [toolId] 仅独立双容器核验使用，工具必须另行证明仍为停止态。 */
+/** @type {WeakMap<object, string>} 仅本模块签发的真实创建失败分类，不信任外部异常文本。 */
+const stoppedCreationFailures = new WeakMap();
+
+/** @param {unknown} error 原始失败对象。 */
+export function classifyGatewayTrustStoppedCreationFailure(error) {
+  return error !== null && typeof error === "object" ? stoppedCreationFailures.get(error) : undefined;
+}
+
+/** @param {DockerRun} run 同一运行端口。 @param {Pick<Reservation, "networkId" | "imageId" | "creationId"> & {volumeCreatedAt?: string, containerId: string}} record 只读快照比较身份。 @param {boolean} running 是否核验已交接的运行态。 @param {string} [toolId] 仅独立双容器核验使用，工具必须另行证明仍为停止态。 */
 function registeredSnapshot(run, record, running = false, toolId) {
   const resources = reserveSnapshot(run, record, true, record.containerId, toolId);
   const container = inspect(run, "container", record.containerId, stoppedContainerFormat, running ? "本次运行态容器" : "本次停止态容器");
@@ -435,7 +443,11 @@ export function createStoppedGatewayTrustDbContainer(run, record) {
     stoppedRecords.set(stopped, run);
     return stopped;
   } catch {
-    throw new GatewayTrustHostError("可信采集停止态容器准备失败：" + stage + "；禁止重试或自动删除");
+    const failure = new GatewayTrustHostError("可信采集停止态容器准备失败：" + stage + "；禁止重试或自动删除");
+    const category = stage === "创建前资源复核" ? "CREATE_PRECHECK" :
+      stage === "固定停止态容器创建" ? "CREATE_COMMAND" : "CREATE_POSTCHECK";
+    stoppedCreationFailures.set(failure, category);
+    throw failure;
   } finally {
     // 即使创建结果未知或后置检查失败，也不可再次消费原记录。
     reservations.delete(record);
@@ -1017,13 +1029,161 @@ export function verifyPreparedGatewayTrustDbHost(run, record) {
   });
 }
 
+// 仅将本模块已知拒绝类别映射为固定代码；不得传播 Docker 或外部异常原文。
+const stoppedDiagnosticChecks = new Map([
+  ["可信采集隔离资源身份或数量不一致，禁止接管", "RESOURCE_ROSTER"],
+  ["可信采集本次创建标签或独占资源不一致", "CREATION_OR_VOLUME_REFERENCES"],
+  ["可信采集准备期间镜像身份漂移", "LOCAL_IMAGE_DRIFT"],
+  ["可信采集新建网络身份或隔离属性不一致", "NETWORK_IDENTITY"],
+  ["可信采集新建卷身份或属性不一致", "VOLUME_IDENTITY"],
+  ["可信采集容器不是本次新建且从未启动的停止态", "CONTAINER_IDENTITY_OR_STATE"],
+  ["可信采集固定引导命令或启动策略不一致", "BOOTSTRAP_OR_START_POLICY"],
+  ["可信采集停止态容器网络或权限隔离不一致", "NETWORK_OR_PRIVILEGES"],
+  ["可信采集停止态数据卷或非持久凭据挂载不一致", "MOUNTS"],
+]);
+
+/** @param {unknown} value 仅比较已锁定摘要，不输出实际未知标识。 */
+function diagnosticImageKind(value) {
+  if (value === manifestDigest) return "TARGET_DESCRIPTOR";
+  if (value === configDigest) return "CONFIG_DIGEST";
+  if (value === indexDigest) return "INDEX_DIGEST";
+  return "OTHER";
+}
+
+/**
+ * 失败现场只读观察，不恢复任何原登记、凭据、指纹或授权。
+ * 使用现场目录构造的临时比较条件仅传入私有只读快照函数，不进入登记 WeakMap。
+ * @param {DockerRun} run 固定本机执行端口。
+ */
+export function diagnoseGatewayTrustDbStoppedLab(run) {
+  let stage = "ENGINE";
+  /** @type {{namedContainers: number | null, projectContainers: number | null, namedNetworks: number | null, namedVolumes: number | null, volumeReferencesMatch: boolean | null, creationLabelsMatch: boolean | null, neverStarted: boolean | null, localImageKind: string | null, containerImageKind: string | null, containerImageMatches: boolean | null, containerManifestKind: string | null, bootstrapMatches: boolean | null, securityOptionsMatch: boolean | null, tmpfsMatches: boolean | null, dataMountMatches: boolean | null}} 仅允许固定脱敏观察字段。 */
+  const observations = {
+    namedContainers: null,
+    projectContainers: null,
+    namedNetworks: null,
+    namedVolumes: null,
+    volumeReferencesMatch: null,
+    creationLabelsMatch: null,
+    neverStarted: null,
+    localImageKind: null,
+    containerImageKind: null,
+    containerImageMatches: null,
+    containerManifestKind: null,
+    bootstrapMatches: null,
+    securityOptionsMatch: null,
+    tmpfsMatches: null,
+    dataMountMatches: null,
+  };
+  /** @param {string} outcome 固定观察结果。 @param {string} rejectedCheck 固定差异类别。 */
+  const finish = (outcome, rejectedCheck) => report("GATEWAY_TRUST_STOPPED_LAB_DIAGNOSTIC", {
+    diagnosticOnly: true,
+    outcome,
+    rejectedCheck,
+    ...observations,
+    preparedHostVerified: false,
+    startupAdmitted: false,
+    recordRecreated: false,
+    reusableSession: false,
+  });
+  try {
+    requireArchitecture(run);
+    stage = "RESOURCE_ROSTER";
+    const containers = list(run, "container", "name=" + target.container);
+    const projectContainers = list(run, "container", projectLabel);
+    const networks = list(run, "network", "name=" + target.network);
+    const volumes = list(run, "volume", "name=" + target.volume);
+    observations.namedContainers = containers.length;
+    observations.projectContainers = projectContainers.length;
+    observations.namedNetworks = networks.length;
+    observations.namedVolumes = volumes.length;
+    if (containers.length === 0 && projectContainers.length === 0) {
+      return finish("CONTAINER_ABSENT", "CREATE_RESULT_UNKNOWN");
+    }
+    if (containers.length !== 1 || !isId(containers[0]) ||
+      !isDeepStrictEqual(projectContainers, containers) ||
+      networks.length !== 1 || !isId(networks[0]) ||
+      !isDeepStrictEqual(list(run, "network", projectLabel), networks) ||
+      !isDeepStrictEqual(volumes, [target.volume]) ||
+      !isDeepStrictEqual(list(run, "volume", projectLabel), volumes)) {
+      return finish("MISMATCH", stage);
+    }
+    stage = "LOCAL_IMAGE";
+    const image = readImage(run);
+    observations.localImageKind = image.imageIdKind;
+    stage = "NETWORK";
+    const network = inspect(run, "network", networks[0], reservedNetworkFormat, "诊断网络");
+    stage = "VOLUME";
+    const volume = inspect(run, "volume", target.volume, reservedVolumeFormat, "诊断数据卷");
+    stage = "CONTAINER";
+    const container = inspect(run, "container", containers[0], stoppedContainerFormat, "诊断停止态容器");
+    if (!container || container.id !== containers[0] || container.name !== "/" + target.container ||
+      container.project !== target.project || container.service !== "postgres") {
+      return finish("MISMATCH", "CONTAINER_IDENTITY_OR_STATE");
+    }
+    observations.creationLabelsMatch = typeof network?.creation === "string" &&
+      /^[a-f0-9]{32}$/u.test(network.creation) && network.creation === volume?.creation &&
+      network.creation === container.creation;
+    observations.neverStarted = container.status === "created" && container.running === false &&
+      container.startedAt === "0001-01-01T00:00:00Z";
+    observations.containerImageKind = diagnosticImageKind(container.image);
+    observations.containerImageMatches = container.image === image.imageId;
+    observations.bootstrapMatches = isDeepStrictEqual(container.entrypoint, [gatewayTrustBootstrap.entrypoint]) &&
+      isDeepStrictEqual(container.command, [...gatewayTrustBootstrapCommand]);
+    observations.securityOptionsMatch = isDeepStrictEqual(container.securityOptions, ["no-new-privileges=true"]);
+    observations.tmpfsMatches = isDeepStrictEqual(container.tmpfs, {
+      [gatewayTrustBootstrap.secretDirectory]: gatewayTrustBootstrap.tmpfsOptions,
+    });
+    observations.dataMountMatches = Array.isArray(container.mounts) &&
+      container.mounts.filter((item) => item?.Type === "volume").length === 1 &&
+      container.mounts.some((item) => item?.Type === "volume" && item.Name === target.volume &&
+        item.Destination === target.dataTarget && item.Source === volume?.mountpoint &&
+        item.Driver === "local" && item.RW === true);
+    // 新版 Docker 可提供实际平台描述符；旧接口不提供时仅报告不可取得。
+    try {
+      const descriptor = inspect(run, "container", containers[0], '{"descriptor":{{json .ImageManifestDescriptor}}}', "诊断容器平台描述符");
+      observations.containerManifestKind = descriptor?.descriptor?.digest === undefined
+        ? "UNAVAILABLE" : diagnosticImageKind(descriptor.descriptor.digest);
+    } catch {
+      observations.containerManifestKind = "UNAVAILABLE";
+    }
+    stage = "VOLUME_REFERENCES";
+    observations.volumeReferencesMatch = isDeepStrictEqual(list(run, "container", "volume=" + target.volume), containers);
+    if (!observations.creationLabelsMatch || !observations.volumeReferencesMatch) {
+      return finish("MISMATCH", "CREATION_OR_VOLUME_REFERENCES");
+    }
+    if (!observations.neverStarted) return finish("MISMATCH", "CONTAINER_IDENTITY_OR_STATE");
+    stage = "STOPPED_SNAPSHOT";
+    const comparison = {
+      containerId: containers[0], networkId: networks[0], creationId: network.creation,
+      imageId: image.imageId, volumeCreatedAt: volume.createdAt,
+    };
+    try {
+      const before = registeredSnapshot(run, comparison);
+      if (!isDeepStrictEqual(before, { image, network, volume, container }) ||
+        !isDeepStrictEqual(registeredSnapshot(run, comparison), before)) {
+        return finish("MISMATCH", "SNAPSHOT_DRIFT");
+      }
+    } catch (error) {
+      const category = error instanceof GatewayTrustHostError ? stoppedDiagnosticChecks.get(error.message) : undefined;
+      return finish(category ? "MISMATCH" : "READ_FAILED", category ?? stage);
+    }
+    return finish("METADATA_MATCH_ONLY", "NONE");
+  } catch {
+    return finish("READ_FAILED", stage);
+  }
+}
+
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
-    requireMatch(process.argv.length === 2, "可信采集宿主只读入口不接受额外参数");
+    const diagnose = process.argv.length === 3 && process.argv[2] === "--diagnose-stopped-lab";
+    requireMatch(process.argv.length === 2 || diagnose, "可信采集宿主只读入口不接受额外参数");
     requireMatch(process.platform === "win32", "可信采集宿主仅允许 Windows 本机 Docker Desktop");
     const { createLocalDockerRunner } = await import("./docker-opcua-lab.mjs");
     const { run } = createLocalDockerRunner();
-    process.stdout.write(JSON.stringify(preflightGatewayTrustDbHost(run)) + "\n");
+    const result = diagnose ? diagnoseGatewayTrustDbStoppedLab(run) : preflightGatewayTrustDbHost(run);
+    process.stdout.write(JSON.stringify(result) + "\n");
+    if (diagnose && "outcome" in result && result.outcome === "READ_FAILED") process.exitCode = 1;
   } catch (error) {
     const message = error instanceof GatewayTrustHostError ? error.message : "可信采集宿主预检未完成，内部诊断已脱敏";
     process.stderr.write(message + "\n");

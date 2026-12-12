@@ -187,3 +187,43 @@ void test("外部异常伪造固定阶段文本仍不得进入公开诊断", () 
   const forged = new Error("可信采集空库实验仅允许 Windows 本机 Docker Desktop");
   assert.equal(gatewayTrustEmptyLabErrorMessage(forged), "可信采集空库实验未完成，内部诊断已脱敏；禁止重试或自动删除");
 });
+
+void test("停止态失败仅保留固定分类并释放凭据，不继续启动", async () => {
+  for (const category of ["CREATE_PRECHECK", "CREATE_COMMAND", "CREATE_POSTCHECK"]) {
+    const f = fixture();
+    f.settings.fail = "create";
+    await assert.rejects(runGatewayTrustEmptyLab(args, "win32", {
+      ...f.operations,
+      classifyStoppedFailure: () => category,
+    }), {
+      message: "可信采集空库实验失败：停止态容器创建与核验；停止态分类=" + category +
+        "；保留远端现场，禁止重试或自动删除",
+    });
+    assert.deepEqual(f.calls.slice(-2), ["create", "release"]);
+  }
+});
+
+void test("未知停止态分类和分类器异常保持脱敏且不影响回收", async () => {
+  for (const classifyStoppedFailure of [
+    () => "禁止回显的模拟秘密",
+    () => { throw new Error("禁止回显的模拟秘密"); },
+  ]) {
+    const f = fixture();
+    f.settings.fail = "create";
+    await assert.rejects(runGatewayTrustEmptyLab(args, "win32", {
+      ...f.operations,
+      classifyStoppedFailure,
+    }), {
+      message: "可信采集空库实验失败：停止态容器创建与核验；保留远端现场，禁止重试或自动删除",
+    });
+    assert.deepEqual(f.calls.slice(-2), ["create", "release"]);
+  }
+  const earlier = fixture();
+  earlier.settings.fail = "preflight";
+  let calls = 0;
+  await assert.rejects(runGatewayTrustEmptyLab(args, "win32", {
+    ...earlier.operations,
+    classifyStoppedFailure: () => { calls += 1; return "CREATE_COMMAND"; },
+  }), /固定宿主预检/u);
+  assert.equal(calls, 0);
+});

@@ -152,6 +152,7 @@
     "db:prisma8:gateway:native-tool:dependencies": "node scripts/gateway-trust-db-native-dependencies-run.mjs",
     "db:prisma8:gateway:host:preflight": "node scripts/gateway-trust-db-host.mjs",
     "db:prisma8:gateway:lab:empty": "node scripts/gateway-trust-db-lab-run.mjs",
+    "db:prisma8:gateway:lab:diagnose": "node scripts/gateway-trust-db-host.mjs --diagnose-stopped-lab",
     "test:deps:archive": "node --test scripts/dependency-archive.cases.mjs",
     "build:core": "pnpm --filter @adui/scada-core run build:node",
     "test:docker:server": "node scripts/test-server-container.mjs",

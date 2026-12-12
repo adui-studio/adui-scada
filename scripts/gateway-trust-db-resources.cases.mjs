@@ -6,7 +6,7 @@ import { listGatewayTrustInitialStatements } from "./gateway-trust-db-initial.mj
 import { registerGatewayTrustDbInitial, verifyRegisteredGatewayTrustDbInitial, refreshGatewayTrustDbInitial } from "./gateway-trust-db-initial-session.mjs";
 import { buildGatewayTrustPsqlArgs } from "./gateway-trust-db-psql.mjs";
 import { emptyKeys } from "./prisma8-fresh-empty-preflight.mjs";
-import { gatewayTrustDbTarget as target, reserveGatewayTrustDbResources, verifyGatewayTrustDbReservation, createStoppedGatewayTrustDbContainer, verifyStoppedGatewayTrustDbContainer, startGatewayTrustDbContainer, verifyRunningGatewayTrustDbContainer, prepareGatewayTrustDbDualStoppedPlan, verifyGatewayTrustDbDualStoppedPlan, registerGatewayTrustDbDualStopped, verifyGatewayTrustDbDualStopped, requestGatewayTrustDbDualStoppedCreation, discardGatewayTrustDbDualStoppedPlan, discardGatewayTrustDbDualStopped, startGatewayTrustDbDualDatabase, verifyGatewayTrustDbDualDatabaseRunning, startGatewayTrustDbDualNativeProbe } from "./gateway-trust-db-host.mjs";
+import { gatewayTrustDbTarget as target, reserveGatewayTrustDbResources, verifyGatewayTrustDbReservation, createStoppedGatewayTrustDbContainer, classifyGatewayTrustStoppedCreationFailure, diagnoseGatewayTrustDbStoppedLab, verifyStoppedGatewayTrustDbContainer, startGatewayTrustDbContainer, verifyRunningGatewayTrustDbContainer, prepareGatewayTrustDbDualStoppedPlan, verifyGatewayTrustDbDualStoppedPlan, registerGatewayTrustDbDualStopped, verifyGatewayTrustDbDualStopped, requestGatewayTrustDbDualStoppedCreation, discardGatewayTrustDbDualStoppedPlan, discardGatewayTrustDbDualStopped, startGatewayTrustDbDualDatabase, verifyGatewayTrustDbDualDatabaseRunning, startGatewayTrustDbDualNativeProbe } from "./gateway-trust-db-host.mjs";
 import { gatewayTrustBootstrap, gatewayTrustBootstrapCommand } from "./gateway-trust-db-bootstrap.mjs";
 import { reviewGatewayTrustNativeToolBuildOutput } from "./gateway-trust-db-native-tool.mjs";
 
@@ -847,4 +847,168 @@ void test("固定工具探针拒绝外部记录和附加审批参数，不进入
   assert.equal(invoked, false);
   assert.equal(d.calls.length, calls);
   assert.equal(verifyGatewayTrustDbDualStopped(d.run, record), record);
+});
+
+/** @param {ReturnType<typeof diagnoseGatewayTrustDbStoppedLab>} report 只读现场报告。 */
+function assertStoppedDiagnosticOnly(report) {
+  assert.equal(report.status, "GATEWAY_TRUST_STOPPED_LAB_DIAGNOSTIC");
+  assert.equal(report.diagnosticOnly, true);
+  assert.equal(report.preparedHostVerified, false);
+  assert.equal(report.startupAdmitted, false);
+  assert.equal(report.recordRecreated, false);
+  assert.equal(report.reusableSession, false);
+  assert.equal(report.resourcesCreated, false);
+  assert.equal(report.resourcesRemoved, false);
+  assert.equal(report.databaseAccessed, false);
+  assert.equal(report.databaseWritten, false);
+  assert.equal(report.databaseAdmissionPassed, false);
+  assert.equal(report.planAdmitted, false);
+  assert.equal(report.databaseWriteAdmitted, false);
+  assert.equal(report.productionAdmitted, false);
+  assert.doesNotMatch(JSON.stringify(report), /模拟秘密/u);
+}
+
+void test("失败现场无目标容器时仅报告创建结果未知，不重新创建", () => {
+  const f = fixture();
+  reserveGatewayTrustDbResources(f.run);
+  const previous = f.calls.length;
+  const report = diagnoseGatewayTrustDbStoppedLab(f.run);
+  assertStoppedDiagnosticOnly(report);
+  assert.equal(report.outcome, "CONTAINER_ABSENT");
+  assert.equal(report.rejectedCheck, "CREATE_RESULT_UNKNOWN");
+  assert.equal(report.namedNetworks, 1);
+  assert.equal(report.namedVolumes, 1);
+  assert.equal(report.namedContainers, 0);
+  assert.ok(f.calls.slice(previous).every((args) => args[0] === "info" || ["ls", "inspect"].includes(args[1])));
+  assert.deepEqual(writes(f), ["network", "volume"]);
+});
+
+void test("停止态目录全部匹配也仅是观察，绝不恢复同进程登记", () => {
+  const f = fixture();
+  const stopped = createStoppedGatewayTrustDbContainer(f.run, reserveGatewayTrustDbResources(f.run));
+  const previous = f.calls.length;
+  const report = diagnoseGatewayTrustDbStoppedLab(f.run);
+  assertStoppedDiagnosticOnly(report);
+  assert.equal(report.outcome, "METADATA_MATCH_ONLY");
+  assert.equal(report.rejectedCheck, "NONE");
+  assert.equal(report.containerImageMatches, true);
+  assert.equal(report.neverStarted, true);
+  assert.ok(f.calls.slice(previous).every((args) => args[0] === "info" || ["ls", "inspect"].includes(args[1])));
+  assert.throws(() => verifyStoppedGatewayTrustDbContainer(f.run, { ...stopped }), /缺少本次停止态容器记录/u);
+  verifyStoppedGatewayTrustDbContainer(f.run, stopped);
+});
+
+void test("停止态现场区分镜像摘要类别及容器实际平台描述符，不放宽原身份门禁", () => {
+  const f = fixture();
+  const stopped = createStoppedGatewayTrustDbContainer(f.run, reserveGatewayTrustDbResources(f.run));
+  f.state.container.image = target.manifestDigest;
+  const run = (args, showOutput, timeout) => {
+    if (args[0] === "container" && args[1] === "inspect" && args[3] === '{"descriptor":{{json .ImageManifestDescriptor}}}') {
+      assert.equal(args.at(-1), containerId);
+      assert.equal(showOutput, false);
+      assert.equal(timeout, 30000);
+      return { status: 0, stdout: JSON.stringify({ descriptor: { digest: target.manifestDigest } }) };
+    }
+    return f.run(args, showOutput, timeout);
+  };
+  const report = diagnoseGatewayTrustDbStoppedLab(run);
+  assertStoppedDiagnosticOnly(report);
+  assert.equal(report.outcome, "MISMATCH");
+  assert.equal(report.rejectedCheck, "CONTAINER_IDENTITY_OR_STATE");
+  assert.equal(report.localImageKind, "CONFIG_DIGEST");
+  assert.equal(report.containerImageKind, "TARGET_DESCRIPTOR");
+  assert.equal(report.containerManifestKind, "TARGET_DESCRIPTOR");
+  assert.equal(report.containerImageMatches, false);
+  assert.throws(() => verifyStoppedGatewayTrustDbContainer(f.run, stopped), /容器不是本次新建且从未启动的停止态/u);
+});
+
+void test("现场诊断区分启动策略、卷引用及挂载拒绝且不回显外部数据", () => {
+  const policy = fixture();
+  createStoppedGatewayTrustDbContainer(policy.run, reserveGatewayTrustDbResources(policy.run));
+  policy.state.container.securityOptions = ["模拟秘密"];
+  const policyReport = diagnoseGatewayTrustDbStoppedLab(policy.run);
+  assertStoppedDiagnosticOnly(policyReport);
+  assert.equal(policyReport.rejectedCheck, "BOOTSTRAP_OR_START_POLICY");
+  assert.equal(policyReport.securityOptionsMatch, false);
+  const volume = fixture();
+  createStoppedGatewayTrustDbContainer(volume.run, reserveGatewayTrustDbResources(volume.run));
+  volume.state.alter = (args, result) => args[1] === "ls" && args.at(-1) === "volume=" + target.volume
+    ? { status: 0, stdout: "" } : result;
+  const volumeReport = diagnoseGatewayTrustDbStoppedLab(volume.run);
+  assertStoppedDiagnosticOnly(volumeReport);
+  assert.equal(volumeReport.rejectedCheck, "CREATION_OR_VOLUME_REFERENCES");
+  assert.equal(volumeReport.volumeReferencesMatch, false);
+  const mounts = fixture();
+  createStoppedGatewayTrustDbContainer(mounts.run, reserveGatewayTrustDbResources(mounts.run));
+  mounts.state.container.tmpfs = {};
+  const mountsReport = diagnoseGatewayTrustDbStoppedLab(mounts.run);
+  assertStoppedDiagnosticOnly(mountsReport);
+  assert.equal(mountsReport.rejectedCheck, "MOUNTS");
+  assert.equal(mountsReport.tmpfsMatches, false);
+});
+
+void test("现场读取失败、启动过的容器及初次观察后的目录漂移均不得签发准入", () => {
+  const failed = fixture();
+  createStoppedGatewayTrustDbContainer(failed.run, reserveGatewayTrustDbResources(failed.run));
+  failed.state.alter = (args, result) => {
+    if (args[0] === "network" && args[1] === "inspect") throw new Error("模拟秘密");
+    return result;
+  };
+  const failedReport = diagnoseGatewayTrustDbStoppedLab(failed.run);
+  assertStoppedDiagnosticOnly(failedReport);
+  assert.equal(failedReport.outcome, "READ_FAILED");
+  assert.equal(failedReport.rejectedCheck, "NETWORK");
+  const started = fixture();
+  createStoppedGatewayTrustDbContainer(started.run, reserveGatewayTrustDbResources(started.run));
+  started.state.container.running = true;
+  started.state.container.status = "running";
+  const startedReport = diagnoseGatewayTrustDbStoppedLab(started.run);
+  assertStoppedDiagnosticOnly(startedReport);
+  assert.equal(startedReport.rejectedCheck, "CONTAINER_IDENTITY_OR_STATE");
+  assert.equal(startedReport.neverStarted, false);
+  const drift = fixture();
+  createStoppedGatewayTrustDbContainer(drift.run, reserveGatewayTrustDbResources(drift.run));
+  let reads = 0;
+  drift.state.alter = (args, result) => {
+    if (args[0] === "network" && args[1] === "inspect" && ++reads === 2) {
+      drift.state.network.options = { "com.docker.network.driver.mtu": "1500" };
+      return { status: 0, stdout: JSON.stringify(drift.state.network) };
+    }
+    return result;
+  };
+  const driftReport = diagnoseGatewayTrustDbStoppedLab(drift.run);
+  assertStoppedDiagnosticOnly(driftReport);
+  assert.equal(driftReport.rejectedCheck, "SNAPSHOT_DRIFT");
+});
+
+void test("仅本模块实际签发的停止态失败对象可分类，外部伪造消息无效", () => {
+  for (const category of ["CREATE_PRECHECK", "CREATE_COMMAND", "CREATE_POSTCHECK"]) {
+    const f = fixture();
+    const reserved = reserveGatewayTrustDbResources(f.run);
+    if (category === "CREATE_PRECHECK") {
+      f.state.network.internal = false;
+    } else if (category === "CREATE_COMMAND") {
+      f.state.alter = (args, result) => args[0] === "container" && args[1] === "create"
+        ? { status: 1, stdout: "模拟秘密" } : result;
+    } else {
+      f.state.alter = (args, result) => {
+        if (args[0] === "container" && args[1] === "create") f.state.container.tmpfs = {};
+        return result;
+      };
+    }
+    let caught;
+    assert.throws(() => {
+      try {
+        createStoppedGatewayTrustDbContainer(f.run, reserved);
+      } catch (error) {
+        caught = error;
+        throw error;
+      }
+    }, /禁止重试或自动删除/u);
+    assert.equal(classifyGatewayTrustStoppedCreationFailure(caught), category);
+    assert.equal(classifyGatewayTrustStoppedCreationFailure(new Error(String(caught))), undefined);
+    assert.equal(classifyGatewayTrustStoppedCreationFailure(null), undefined);
+    assert.equal(classifyGatewayTrustStoppedCreationFailure(category), undefined);
+    assert.throws(() => createStoppedGatewayTrustDbContainer(f.run, reserved), /缺少本次资源创建记录/u);
+  }
 });

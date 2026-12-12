@@ -1,6 +1,7 @@
 import { setTimeout as delay } from "node:timers/promises";
 
 const confirmation = "--confirm-create-start-empty-lab";
+const stoppedFailureCodes = new Set(["CREATE_PRECHECK", "CREATE_COMMAND", "CREATE_POSTCHECK"]);
 
 class EmptyLabError extends Error {}
 
@@ -64,7 +65,7 @@ async function waitForReady(runner, running, verifyRunning) {
  * @template {LabRunning} U 本次运行态登记。
  * @param {readonly string[]} args 唯一确认参数。
  * @param {string} platform 宿主平台。
- * @param {{createRunner: () => R, preflight: (runner: R) => unknown, createLease: () => Promise<L>, reserve: (runner: R) => S, createStopped: (runner: R, reserved: S) => T, start: (runner: R, stopped: T, lease: L) => Promise<U>, verifyRunning: (runner: R, running: U) => unknown, verifyInitial: (runner: R, running: U) => Promise<LabInitial>}} operations 固定编排端口。
+ * @param {{createRunner: () => R, preflight: (runner: R) => unknown, createLease: () => Promise<L>, reserve: (runner: R) => S, createStopped: (runner: R, reserved: S) => T, classifyStoppedFailure?: (error: unknown) => string | undefined, start: (runner: R, stopped: T, lease: L) => Promise<U>, verifyRunning: (runner: R, running: U) => unknown, verifyInitial: (runner: R, running: U) => Promise<LabInitial>}} operations 固定编排端口。
  */
 export async function runGatewayTrustEmptyLab(args, platform, operations) {
   assertGatewayTrustEmptyLabRequest(args, platform);
@@ -106,8 +107,16 @@ export async function runGatewayTrustEmptyLab(args, platform, operations) {
     stage = "最终运行态复核";
     operations.verifyRunning(runner, running);
     evidence = initial;
-  } catch {
+  } catch (error) {
     failures.push(stage);
+    if (stage === "停止态容器创建与核验") {
+      try {
+        const category = operations.classifyStoppedFailure?.(error);
+        if (category && stoppedFailureCodes.has(category)) failures.push("停止态分类=" + category);
+      } catch {
+        // 诊断失败不影响后续独立回收，禁止输出外部异常。
+      }
+    }
   }
 
   // 两项本地回收独立进行；不得以关闭附着推断远端容器已经停止。

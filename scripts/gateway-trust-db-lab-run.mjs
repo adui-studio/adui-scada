@@ -8,6 +8,7 @@ async function main() {
     preflightGatewayTrustDbHost,
     reserveGatewayTrustDbResources,
     createStoppedGatewayTrustDbContainer,
+    classifyGatewayTrustStoppedCreationFailure,
     startGatewayTrustDbContainer,
     verifyRunningGatewayTrustDbContainer,
   } = await import("./gateway-trust-db-host.mjs");
@@ -20,6 +21,7 @@ async function main() {
     createLease: createGatewayTrustSecretLease,
     reserve: (runner) => reserveGatewayTrustDbResources(runner.run),
     createStopped: (runner, reserved) => createStoppedGatewayTrustDbContainer(runner.run, reserved),
+    classifyStoppedFailure: classifyGatewayTrustStoppedCreationFailure,
     start: startGatewayTrustDbContainer,
     verifyRunning: verifyRunningGatewayTrustDbContainer,
     verifyInitial: registerGatewayTrustDbInitial,

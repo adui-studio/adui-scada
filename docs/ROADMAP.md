@@ -379,3 +379,5 @@ A9-17 及开放 PR 中的 A9-18～A9-20 等扩展标记亦不得被重新分配�
 - PR #308：维护者 Windows 固定 AMD64 宿主预检实际返回 GATEWAY_TRUST_HOST_PREFLIGHT_PASS、TARGET_DESCRIPTOR、3251 字节、resourcesAbsent=true，所有实际准入及访问/写入/资源变更字段 false；E-288 只读宿主解析阻塞关闭。依 [ADR-0080 第 11.8.81 节](adr/0080-gateway-trust-postgresql-transaction.md) 下一步集中装配真实隔离 Lab 首次准备及空库核验，保持同进程记录与独立实际操作授权，先解决成功后资源生命周期，不再增加镜像取证。协作引导模块字节一致的三组局部检查通过，完整正式回归待验收。本轮仅文档变更，继续原 Draft。
 
 - PR #308 首次隔离空库实际入口：依 [ADR-0080 第 11.8.82 节](adr/0080-gateway-trust-postgresql-transaction.md)，已获维护者明确创建/启动/空库核验授权，装配固定确认参数的独立 CLI，完成协作精确核心的 8 项替身探针；正式宿主回归和本机真实验证待验收。不写业务表、不自动删远端资源、不跨进程复用、准入关闭，保持 Draft。
+
+- PR #308 首次真实隔离空库未通过：维护者宿主专项 117/118（1 平台跳过、0 失败），共享配置和中文检查通过，实际入口先在停止态容器创建与核验失败、再次运行在宿主预检失败。依 [ADR-0080 第 11.8.83 节](adr/0080-gateway-trust-postgresql-transaction.md) 先运行 `pnpm run db:prisma8:gateway:lab:diagnose` 只读诊断保留现场，未确认根因前不再次创建、不删除或接管、不进入十二表初始化。协作 V8 适配 15/15，正式复验待执行，原路线和 Draft 不变。
