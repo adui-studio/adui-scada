@@ -5238,3 +5238,9 @@ clientScramRequired、nativeConnectionVerified、planningConnectionVerified、da
 父提交 `321776cc80f96cdfdb5e2ce7e36ba0680b67c762` 实际已位于 PR #308 HEAD，Draft、Assignee adui-dev。已有 `gateway-trust-db-native-session.mjs` 固定身份行（含后端/事务启动时间）、一次性消费、有界操作及未知在途拒绝回滚；已有 psql 初始登记核验及原生固定 39 请求合成回环。不能将两个拥有 BEGIN/ROLLBACK/close 的入口直接串联，也不能以单容器阶段的 psql 行或合成帧替代原生连接的真实 SCRAM 和身份。最小后续设计为复用既有内部身份及目录核查，单一连接生命周期先核验、再预览、再复核并确认回滚，独立回收仍在外部宿主门禁；不得新增任意 SQL 或公共操作入口。
 
 源码审查确认初始空库 23 类仅拒绝非 plpgsql 扩展，不能证明 plpgsql 存在；初始 public ACL 并不覆盖四库直接授权、固定内置成员关系及初始系统 ACL，后安装 `gateway-trust-db-catalog.mjs` 又依赖检查角色、marker 及其授权，不得原样移用。现有 psql PGOPTIONS 提供只读默认，数据库固定 serverOptions 未设置该默认，原生会话需独立固定客户端启动选项并验证实际生效；合成 ISO DMY/locale 不视为真实镜像初始值。见 ADR-0080 第 11.8.71 节。当前仅完成八份源码十项静态检查与两份相关模块审阅，未恢复固定 Node/RC25 原件和原回环证据包，未重新逐段通读 AI_MISTAKES 全文，不修改代码或测试，不执行真实 Docker/数据库。历史 88/88 保留为历史记录，默认 boundary 预计 383、独立 pg 20 项及全部实际准入 false 不变。
+
+## 2026-12-12 · A9-07c3b2 初始原生控制候选实现
+
+在原 Draft PR #308 父提交 `0254e930a8f8da23aac8fa6aaa0241c598fc2f88` 上实现 `verifyGatewayTrustNativeInitialControlSession`，与旧身份入口共享唯一消费、同一事务、固定预算、未知在途拒绝回滚及脱敏清理。原 psql 初始目录核验抽为内部固定读取函数；安装后成员关系及系统 ACL SQL 提取后保持原字节，初始查询单独纳入 pg_control_system，角色固定名册及成员深冻结。初始候选六项 SET LOCAL 后核验身份与已有三项目录，新增唯一 plpgsql（名称、Schema、所有者、观察版本）、四库原始 ACL 与选定越权、固定内置成员、选定系统 ACL 和五项输出设置两次一致，再核验同一后端/事务身份并回滚关闭。两次观察不证明实际完整初始名册、无并发或 RC25 恢复；原始 ACL、版本及 GUC 不进入报告，独立初始基准及所有真实准入均 false。
+
+协作环境 Git DNS 不通、无固定 Node 24.18.0/RC25 材料，使用连接器获取最终原文执行 V8 适配，35/35（原身份17、原 psql8、新10），未运行真正 Node test runner、固定 TS、Vite+、完整文档/中文检查及历史88项。默认 boundary 预计393（383+10），独立pg20不变；已重新获取错误复盘全文并核对相关条目，未逐段重读，作为 Draft 候选明确记录规范缺口。见 VALIDATION、ADR-0080 第11.8.72节；尚无真实初始化或其他操作授权。

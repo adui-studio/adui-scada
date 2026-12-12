@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { gatewayTrustDbTarget as target } from "./gateway-trust-db-host.mjs";
 import { gatewayTrustMarkerColumnNames, loadGatewayTrustBaselineQueries } from "./gateway-trust-db-baseline.mjs";
+import { gatewayTrustMembershipSql as membershipSql, gatewayTrustMemberships as expectedMemberships, gatewayTrustBaselineSystemAclSql as systemAclSql } from "./gateway-trust-db-native-initial-evidence.mjs";
 
 // 固定物理清单与十二表原生契约、既有 B4 物理列清单一致；不从数据库自报名称生成预期权限。
 const businessColumns = Object.freeze({
@@ -101,61 +102,9 @@ FROM pg_catalog.pg_shdepend d
 WHERE d.refclassid = 'pg_catalog.pg_authid'::regclass AND d.refobjid = ${inspectorOid}`;
 
 // 固定 PG19 初始化成员关系：安装身份只作为三项预定义监控角色的授权者。
-const membershipSql = `SELECT r.rolname::text AS role, m.rolname::text AS member, g.rolname::text AS grantor,
-  a.admin_option AS admin, a.inherit_option AS inherit, a.set_option AS "setRole"
-FROM pg_catalog.pg_auth_members a
-LEFT JOIN pg_catalog.pg_roles r ON r.oid = a.roleid
-LEFT JOIN pg_catalog.pg_roles m ON m.oid = a.member
-LEFT JOIN pg_catalog.pg_roles g ON g.oid = a.grantor`;
 const expectedDependencies = ["database", "public-schema", "marker-schema", "marker-space", "marker-hash", "cluster-function"]
   .map((object) => ({ kind: "a", object }));
-const expectedMemberships = ["pg_read_all_settings", "pg_read_all_stats", "pg_stat_scan_tables"]
-  .map((role) => ({ role, member: "pg_monitor", grantor: target.owner, admin: false, inherit: true, setRole: true }));
-
 // 当前库系统对象 ACL 与 initdb/扩展初始 ACL 比较；控制函数的唯一额外授权由单独查询核验。
-const systemAclSql = `SELECT NOT EXISTS (
-  WITH system_objects AS (
-    SELECT 'pg_catalog.pg_namespace'::regclass AS classid, n.oid AS objid, 0 AS subid,
-      'n'::"char" AS kind, n.nspowner AS owner, n.nspacl AS acl
-    FROM pg_catalog.pg_namespace n WHERE n.nspname IN ('pg_catalog','pg_toast','information_schema')
-    UNION ALL
-    SELECT 'pg_catalog.pg_class'::regclass, c.oid, 0,
-      CASE WHEN c.relkind = 'S' THEN 's'::"char" ELSE 'r'::"char" END, c.relowner, c.relacl
-    FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
-    WHERE n.nspname IN ('pg_catalog','pg_toast','information_schema') AND c.relkind IN ('r','p','v','m','f','S','t')
-    UNION ALL
-    SELECT 'pg_catalog.pg_class'::regclass, c.oid, a.attnum::int, 'c'::"char", c.relowner, a.attacl
-    FROM pg_catalog.pg_attribute a JOIN pg_catalog.pg_class c ON c.oid = a.attrelid
-    JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
-    WHERE n.nspname IN ('pg_catalog','pg_toast','information_schema') AND c.relkind IN ('r','p','v','m','f','t')
-      AND a.attnum <> 0 AND NOT a.attisdropped
-    UNION ALL
-    SELECT 'pg_catalog.pg_proc'::regclass, p.oid, 0, 'f'::"char", p.proowner, p.proacl
-    FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
-    WHERE n.nspname IN ('pg_catalog','pg_toast','information_schema')
-      AND p.oid <> 'pg_catalog.pg_control_system()'::regprocedure
-    UNION ALL
-    SELECT 'pg_catalog.pg_type'::regclass, t.oid, 0, 'T'::"char", t.typowner, t.typacl
-    FROM pg_catalog.pg_type t JOIN pg_catalog.pg_namespace n ON n.oid = t.typnamespace
-    WHERE n.nspname IN ('pg_catalog','pg_toast','information_schema')
-    UNION ALL
-    SELECT 'pg_catalog.pg_language'::regclass, l.oid, 0, 'l'::"char", l.lanowner, l.lanacl
-    FROM pg_catalog.pg_language l
-  )
-  SELECT 1 FROM system_objects o
-  LEFT JOIN pg_catalog.pg_init_privs i ON i.classoid = o.classid AND i.objoid = o.objid AND i.objsubid = o.subid
-  CROSS JOIN LATERAL (SELECT pg_catalog.acldefault(o.kind, o.owner) AS acl) f
-  WHERE EXISTS (
-    SELECT * FROM pg_catalog.aclexplode(COALESCE(o.acl, f.acl))
-    EXCEPT ALL
-    SELECT * FROM pg_catalog.aclexplode(COALESCE(i.initprivs, f.acl))
-  ) OR EXISTS (
-    SELECT * FROM pg_catalog.aclexplode(COALESCE(i.initprivs, f.acl))
-    EXCEPT ALL
-    SELECT * FROM pg_catalog.aclexplode(COALESCE(o.acl, f.acl))
-  )
-) AS "systemAclMatched"`;
-
 const ownerSecuritySql = `SELECT
   (SELECT count(*) FROM pg_catalog.pg_authid WHERE left(rolname, 3) <> 'pg_') = 2
     AND (SELECT count(*) FROM pg_catalog.pg_authid WHERE rolname IN ('${target.owner}','${target.inspector}') AND rolpassword IS NOT NULL) = 2 AS "fixedRolesWithPasswords",

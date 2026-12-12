@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { verifyGatewayTrustNativeControlSession } from "./gateway-trust-db-native-session.mjs";
+import { verifyGatewayTrustNativeControlSession, verifyGatewayTrustNativeInitialControlSession } from "./gateway-trust-db-native-session.mjs";
+import { listGatewayTrustInitialStatements } from "./gateway-trust-db-initial.mjs";
+import { emptyKeys } from "./prisma8-fresh-empty-preflight.mjs";
+import { listGatewayTrustNativeInitialEvidenceSql, gatewayTrustMemberships, gatewayTrustBaselineSystemAclSql, gatewayTrustInitialSystemAclSql } from "./gateway-trust-db-native-initial-evidence.mjs";
 
 const cluster = "18446744073709551615";
 const owner = "adui_scada_gateway_lab_owner";
@@ -213,4 +216,161 @@ void test("预算在异步操作前固定，拒绝通过外部修改延长等待
   await assert.rejects(verifyGatewayTrustNativeControlSession(f.driver, cluster, limits), /在途查询状态未知/u);
   assert.equal(f.calls.length, 3);
   assert.equal(f.calls.includes(rollback), false);
+});
+
+// 初始空库候选夹具与既有身份夹具独立；不启动数据库或加载原生 SDK。
+const initialStatements = listGatewayTrustInitialStatements();
+const initialSettings = initialStatements.filter((item) => item.command === "SET").map((item) => item.sql);
+const initialSelects = initialStatements.filter((item) => item.command === "SELECT").slice(1).map((item) => item.sql);
+const supplementalSelects = listGatewayTrustNativeInitialEvidenceSql();
+const initialReads = [...initialSelects, ...supplementalSelects];
+
+function initialRows() {
+  return [
+    [{ initialRolesMatched: true, initialDatabasesMatched: true, initialLocaleMatched: true,
+      initialSchemasMatched: true, initialPublicAclMatched: true, noRoleSettings: true,
+      noOtherClientSessions: true, noPreparedTransactions: true, noReplicationSlots: true }],
+    [{ hbaFileMatched: true }], [Object.fromEntries(emptyKeys.map((key) => [key, false]))],
+    [{ name: "plpgsql", schema: "pg_catalog", ownerMatched: true, version: "1.0" }],
+    ["adui_scada_gateway_trust_lab", "postgres", "template0", "template1"].map((name) =>
+      ({ name, ownerMatched: true, rawAcl: null, selectedAclMatched: true })),
+    ["pg_read_all_settings", "pg_read_all_stats", "pg_stat_scan_tables"].map((role) =>
+      ({ role, member: "pg_monitor", grantor: owner, admin: false, inherit: true, setRole: true })),
+    [{ systemAclMatched: true }],
+    [{ timeZone: "UTC", dateStyle: "ISO, DMY", intervalStyle: "postgres", byteaOutput: "hex", lcMonetary: "en_US.utf8" }],
+  ];
+}
+
+/** @typedef {(index: number, round: number, rows: unknown[]) => unknown[]} Modify 初始目录故障替身。 */
+/** @param {Modify} [modify] 固定响应变更。 @param {() => Promise<void>} [close] 关闭故障替身。 */
+function initialFixture(modify = (_index, _round, rows) => rows, close) {
+  let reads = 0;
+  const f = fixture({ query: async (sql) => {
+    if (sql === begin || sql === rollback || initialSettings.includes(sql)) return { rows: [] };
+    const index = initialReads.indexOf(sql);
+    if (index < 0) return { rows: [identity()] };
+    const round = Math.floor(reads++ / initialReads.length);
+    return { rows: modify(index, round, initialRows()[index]) };
+  }, close });
+  return { ...f, run: () => verifyGatewayTrustNativeInitialControlSession(f.driver, cluster) };
+}
+
+void test("初始候选复用六项设置、原身份及固定目录并在同一事务双次核验", async () => {
+  const f = initialFixture();
+  const report = await f.run();
+  const identitySql = f.calls[7];
+  assert.ok(identitySql.includes("backendStartMicros"));
+  assert.deepEqual(f.calls, [begin, ...initialSettings, identitySql, ...initialReads, ...initialReads, identitySql, rollback, "关闭"]);
+  assert.equal(initialSettings.length, 6);
+  assert.equal(initialReads.length, 8);
+  assert.equal(report.status, "GATEWAY_TRUST_NATIVE_INITIAL_CONTROL_CANDIDATE_CHECKED");
+  assert.equal(report.initialCatalogRowsMatched, true);
+  assert.equal(report.initialSelectedAclRowsMatched, true);
+  assert.equal(report.initialExtensionRowMatched, true);
+  assert.equal(report.initialOutputSettingsStable, true);
+  for (const key of ["initialIndependentBaselineVerified", "baselineCatalogVerified", "baselineAclVerified", "nativeConnectionVerified", "planningConnectionVerified", "databaseBackendsReclaimed", "databaseAdmissionPassed", "planAdmitted", "databaseWriteAdmitted", "startupAdmitted", "productionAdmitted"]) {
+    assert.equal(Object.getOwnPropertyDescriptor(report, key)?.value, false);
+  }
+  assert.ok(!JSON.stringify(report).includes("rawAcl") && !JSON.stringify(report).includes("en_US.utf8"));
+  await assert.rejects(verifyGatewayTrustNativeControlSession(f.driver, cluster), /已消费/u);
+  assert.ok(initialReads.every((sql) => /^SELECT\s/u.test(sql) && !sql.includes(";")));
+});
+
+void test("初始系统授权查询必须包含控制函数且固定成员关系不可修改", () => {
+  const exclusion = "\n      AND p.oid <> 'pg_catalog.pg_control_system()'::regprocedure";
+  assert.ok(gatewayTrustBaselineSystemAclSql.includes(exclusion));
+  assert.equal(gatewayTrustInitialSystemAclSql, gatewayTrustBaselineSystemAclSql.replace(exclusion, ""));
+  assert.ok(gatewayTrustInitialSystemAclSql.includes("pg_catalog.pg_init_privs"));
+  assert.ok(supplementalSelects[1].includes("d.datacl::text"));
+  assert.ok(supplementalSelects[1].includes("COALESCE(d.datacl, pg_catalog.acldefault"));
+  assert.ok(Object.isFrozen(gatewayTrustMemberships));
+  assert.ok(gatewayTrustMemberships.every(Object.isFrozen));
+  assert.equal(Reflect.set(gatewayTrustMemberships[0], "member", "未批准成员"), false);
+});
+
+void test("初始三类原有目录在前后任一轮漂移均拒绝", async () => {
+  for (const round of [0, 1]) {
+    for (const index of [0, 1, 2]) {
+      const f = initialFixture((i, r, rows) => i === index && r === round ? [{}] : rows);
+      await assert.rejects(f.run(), /初始集群目录|固定 HBA 文件|二十三类空库目录/u);
+      assert.deepEqual(f.calls.slice(-2), [rollback, "关闭"]);
+    }
+  }
+});
+
+void test("缺失、额外或错误所有者和命名空间的初始扩展均拒绝", async () => {
+  for (const rows of [[], [{ name: "plpgsql", schema: "public", ownerMatched: true, version: "1.0" }],
+    [{ name: "plpgsql", schema: "pg_catalog", ownerMatched: false, version: "1.0" }],
+    [{ name: "plpgsql", schema: "pg_catalog", ownerMatched: true, version: "" }],
+    [...initialRows()[3], ...initialRows()[3]]]) {
+    const f = initialFixture((index, _round, value) => index === 3 ? rows : value);
+    await assert.rejects(f.run(), /首次固定初始扩展/u);
+    assert.deepEqual(f.calls.slice(-2), [rollback, "关闭"]);
+  }
+  const drift = initialFixture((index, round, rows) => index === 3 && round === 1
+    ? [{ name: "plpgsql", schema: "pg_catalog", ownerMatched: true, version: "2.0" }] : rows);
+  await assert.rejects(drift.run(), /初始目录或输出设置观察漂移/u);
+});
+
+void test("初始四库授权拒绝额外库、重复库、错误所有者和越权结果", async () => {
+  const db = initialRows()[4];
+  for (const rows of [
+    db.slice(1), [db[0], db[0], ...db.slice(2)], [...db, db[0]],
+    db.map((row, index) => index === 0 ? { ...row, ownerMatched: false } : row),
+    db.map((row, index) => index === 0 ? { ...row, selectedAclMatched: false } : row),
+    db.map((row, index) => index === 0 ? { ...row, rawAcl: "非法原始授权" } : row),
+  ]) {
+    const f = initialFixture((index, _round, value) => index === 4 ? rows : value);
+    await assert.rejects(f.run(), /首次初始四库直接授权/u);
+  }
+});
+
+void test("四库原始 ACL 保留 NULL 与显式空差异且不回显外部值", async () => {
+  const db = initialRows()[4];
+  const explicit = db.map((row, index) => index === 0 ? { ...row, rawAcl: "{}" } : row);
+  for (const [first, last] of [[db, explicit], [explicit, db]]) {
+    const f = initialFixture((index, round, rows) => index === 4 ? (round === 0 ? first : last) : rows);
+    await assert.rejects(f.run(), /初始目录或输出设置观察漂移/u);
+    assert.deepEqual(f.calls.slice(-2), [rollback, "关闭"]);
+  }
+  const fixed = initialFixture((index, _round, rows) => index === 4 ? explicit : rows);
+  const report = await fixed.run();
+  assert.equal(report.initialIndependentBaselineVerified, false);
+  assert.equal(report.baselineAclVerified, false);
+});
+
+void test("安装后额外角色成员关系和初始系统 ACL 漂移均拒绝", async () => {
+  for (const index of [5, 6]) {
+    for (const round of [0, 1]) {
+      const f = initialFixture((i, r, rows) => i === index && r === round
+        ? index === 5 ? [{ role: "未批准角色" }, ...rows.slice(1)] : [{ systemAclMatched: false }] : rows);
+      await assert.rejects(f.run(), /初始角色成员关系|初始选定系统对象授权/u);
+    }
+  }
+});
+
+void test("初始输出设置五项逐个漂移均拒绝且原始值不进入报告", async () => {
+  const settings = initialRows()[7][0];
+  for (const patch of [{ timeZone: "Asia/Shanghai" }, { dateStyle: "ISO, MDY" }, { intervalStyle: "iso_8601" }, { byteaOutput: "escape" }, { lcMonetary: "C" }]) {
+    const f = initialFixture((index, round, rows) => index === 7 && round === 1 ? [{ ...settings, ...patch }] : rows);
+    await assert.rejects(f.run(), /末次初始原生输出设置|初始目录或输出设置观察漂移/u);
+  }
+});
+
+void test("初始候选查询拒绝后不并发回滚且关闭错误不泄露原文", async () => {
+  const f = initialFixture((index, _round, rows) => {
+    if (index === 4) throw new Error("模拟敏感连接信息");
+    return rows;
+  }, async () => { throw new Error("模拟敏感关闭信息"); });
+  await assert.rejects(f.run(), (error) => error instanceof Error && /在途查询状态未知，回滚未确认；控制驱动关闭未确认/u.test(error.message) && !error.message.includes("模拟敏感"));
+  assert.ok(!f.calls.includes(rollback));
+  assert.equal(f.calls.at(-1), "关闭");
+});
+
+void test("原身份入口和初始候选入口并发只能消费同一驱动一次", async () => {
+  const f = initialFixture();
+  const pending = f.run();
+  await assert.rejects(verifyGatewayTrustNativeControlSession(f.driver, cluster), /已消费/u);
+  await pending;
+  await assert.rejects(f.run(), /已消费/u);
 });

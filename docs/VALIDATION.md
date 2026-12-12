@@ -8025,3 +8025,19 @@ Linux 固定 Node v24.18.0、x64、glibc 2.41；非 root、清空环境、Node p
 静态条件依次为：六项 SET LOCAL；初始两次读取后回滚和关闭；身份行包含集群/后端/SCRAM/回环/只读；23 类空目录；仅排除非 plpgsql 扩展；初始集群 SQL 仅含 public 直接 ACL 而无 datacl/pg_auth_members/pg_init_privs；安装后 ACL 模块依赖检查角色和 marker 且系统 ACL 查询排除控制函数；psql 启动选项提供强制 SCRAM 及只读默认而固定服务端启动选项未提供后者；初始登记复核限定单容器；原生认证传输固定三步及合成初始 GUC。另人工审阅 `gateway-trust-db-native-session.mjs`（Blob `83d60a8a538d7e71e043bfb19ffa4b40c7b1e187`）和 `gateway-trust-db-dual-runtime.mjs`（Blob `b2206d0f02408637eb8edecbaf867755f9909c9a`），现有身份候选持有事务及关闭生命周期、只检查 rows 形状且未知在途不回滚；双容器过渡仅纯快照比较，不签发认证或实际网络证据。未重新计算这些源码的本地 Blob，不称本轮原生测试执行。
 
 Git 直连 DNS 失败；当前协作容器 Node 22.16.0，未取得原固定 Node 24.18.0、133 包 RC25 材料和上轮初始预览证据包。错误复盘全文 2472 行已取回并扫描相关记录，未逐段通读；遵循 AGENTS 本批仅文档审查及取证，不修改正式代码/测试/依赖/锁/入口。未复跑历史联合 88/88、未执行 Vite+、正式文档校验、Windows、Docker 或 PG19。默认 boundary 预计 383、独立 pg 20 项保持，真实身份、目录/ACL、GUC、回滚、后端回收及生产/写入等准入仍未通过。后续按 ADR-0080 第 11.8.71 节实施离线候选，真实操作仍须独立授权。
+
+## 2026-12-12 · PR #308 初始原生身份、目录及选定 ACL 候选
+
+父提交 `0254e930a8f8da23aac8fa6aaa0241c598fc2f88`。由连接器获取真实候选 Blob，实际在隔离 V8 中使用原文模块体、替换 ESM 导入/导出连接以及 Node util/assert/test/perf_hooks 和 Atomics 同步阻塞替身，顺序执行原 native-session 17 项、原 psql 初始 8 项与新增 10 项。首轮 34/35：新增固定 SQL 断言将 SELECT 换行误判为非法；改用 SELECT 后空白边界，不变更生产 SQL。最终 35/35（214ms，零失败）。适配装载首轮遗漏 target 导入别名，修复适配器后才执行上述测试；不是生产模块失败或真实 Node 测试。原安装后成员查询、系统 ACL 查询逐字比对一致，实际适配目录列表包含原系统 ACL、不混入初始系统 ACL，新增固定补充查询5条。
+
+| 最终候选文件 | Git Blob |
+| --- | --- |
+| `scripts/gateway-trust-db-initial.mjs` | `7c5c94ff6a589fed396f44e88699532eae239fce` |
+| `scripts/gateway-trust-db-catalog.mjs` | `19ddb77724859a20404bd306e1721867d86834a6` |
+| `scripts/gateway-trust-db-native-session.mjs` | `c9ec0c2d487753b89360f5a9e519a2102ab155f1` |
+| `scripts/gateway-trust-db-native-initial-evidence.mjs` | `74f0cd825c2d9f3417981feb50e2385d61448995` |
+| `scripts/gateway-trust-db-native-session.cases.mjs` | `3945a191883426ddd2b71062990c3a916dd1a35a` |
+
+正向顺序为 BEGIN、6 SET、原身份、8 固定目录/补充 SELECT 两轮、原身份、ROLLBACK、关闭（26条查询、一次关闭）；原独立身份与 psql 行为不退化。初始扩展缺失/额外/错误 owner/ns/版本漂移、初始四库名册重复/缺项/越权、原始 ACL NULL/显式空跨轮漂移、额外成员及系统 ACL、五项输出设置逐项漂移、未知在途与关闭失败脱敏、跨入口竞争均纳入新增回归。固定成员数组及每项冻结，不能从外部修改既定预期。当前仅候选观察，允许两次一致且形状合规的显式空 ACL 并保留独立基准 false；不是实际完整四库授权合格，不证明真实初始 public 原始 ACL、plpgsql 版本/成员独立金样或真实 GUC 恢复。
+
+Git 直连 DNS 失败，当前 Linux Node 22.16.0，无 pnpm、固定 Node24.18.0 与 RC25 材料，未恢复完整 Node 工作区或实测 ESM 链、正式 checkJs、Vite+、中文、文档、Docker、真实 PG19。已重新取得 AI_MISTAKES 2472 行全文并核对相关条目，未逐段重新通读；记录 Draft 候选的流程缺口，不声称完整 AGENTS 编码前阅读已通过。既有 package.json 和共享配置精确测试入口原文不变（新增用例进入原 cases 文件），ready 不变；默认 boundary 预计 393（383+10），不是本轮已运行数量；独立 pg20 和历史 88/88 未复跑。所有真实认证、规划、安装、权限、写入、启动及生产准入 false，真实后端回收未核验。见 ADR-0080 第 11.8.72 节、E-285/E-286。

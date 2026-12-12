@@ -1,5 +1,7 @@
 import { performance } from "node:perf_hooks";
 import { isDeepStrictEqual } from "node:util";
+import { listGatewayTrustInitialStatements, readGatewayTrustInitialCatalog } from "./gateway-trust-db-initial.mjs";
+import { readGatewayTrustNativeInitialEvidence } from "./gateway-trust-db-native-initial-evidence.mjs";
 
 // 固定隔离安装身份，与 gateway-trust-db-bootstrap.mjs 的目标契约独立对照。
 const database = "adui_scada_gateway_trust_lab";
@@ -115,6 +117,22 @@ async function bounded(operation, ms, onTimeout) {
  * @param {Limits} limits 仅内部测试可收紧的预算。
  */
 export async function verifyGatewayTrustNativeControlSession(driver, systemIdentifier, limits = defaults) {
+  return verifySession(driver, systemIdentifier, limits, false);
+}
+
+/**
+ * 初始空库原生身份、目录、选定 ACL 与输出设置候选；仍无真实连接、原生规划或授权入口。
+ * 与原身份入口共用一次性消费、事务和清理生命周期。
+ * @param {ControlDriver} driver 当前仅候选测试的独占驱动。
+ * @param {string} systemIdentifier 独立登记的预期集群标识。
+ * @param {Limits} limits 仅内部测试可收紧的预算。
+ */
+export async function verifyGatewayTrustNativeInitialControlSession(driver, systemIdentifier, limits = defaults) {
+  return verifySession(driver, systemIdentifier, limits, true);
+}
+
+/** @param {ControlDriver} driver 独占驱动。 @param {string} systemIdentifier 固定集群。 @param {Limits} limits 操作预算。 @param {boolean} initial 是否核验初始空库候选。 */
+async function verifySession(driver, systemIdentifier, limits, initial) {
   if (!driver || typeof driver !== "object" || consumed.has(driver) || driver.familyId !== "sql" ||
     driver.targetId !== "postgres" || typeof driver.query !== "function" || typeof driver.close !== "function") {
     throw failure("独占控制驱动不可用或已消费");
@@ -162,8 +180,33 @@ export async function verifyGatewayTrustNativeControlSession(driver, systemIdent
     stage = "开启只读事务";
     started = true;
     rowsOf(await send(begin), 0);
+    if (initial) {
+      stage = "固定初始事务设置";
+      for (const { sql, command } of listGatewayTrustInitialStatements()) {
+        if (command === "SET") rowsOf(await send(sql), 0);
+      }
+    }
+    /** @param {string} label 本轮固定阶段。 */
+    async function readInitial(label) {
+      stage = label + "初始目录";
+      await readGatewayTrustInitialCatalog(async (sql, name) => {
+        stage = label + name;
+        return rowsOf(await send(sql), 1)[0];
+      });
+      return readGatewayTrustNativeInitialEvidence(async (sql, name, length) => {
+        stage = label + name;
+        return rowsOf(await send(sql), length);
+      });
+    }
     stage = "首次同连接身份";
     const before = reviewIdentity(await send(identity), systemIdentifier);
+    const beforeInitial = initial ? await readInitial("首次") : undefined;
+    // 当前仅双次观察，尚无真实原生规划接线；不得用替身证明预览或实际 GUC 恢复。
+    const afterInitial = initial ? await readInitial("末次") : undefined;
+    if (initial) {
+      stage = "初始目录或输出设置观察漂移";
+      if (!isDeepStrictEqual(beforeInitial, afterInitial)) throw failure(stage);
+    }
     stage = "末次同连接身份";
     const after = reviewIdentity(await send(identity), systemIdentifier);
     if (!isDeepStrictEqual(before, after)) throw failure("后端或事务身份漂移");
@@ -193,7 +236,14 @@ export async function verifyGatewayTrustNativeControlSession(driver, systemIdent
   }
   if (errors.length || !evidence) throw failure(errors.join("；") || "身份凭据缺失");
   return Object.freeze({
-    status: "GATEWAY_TRUST_NATIVE_CONTROL_IDENTITY_CANDIDATE_CHECKED",
+    status: initial ? "GATEWAY_TRUST_NATIVE_INITIAL_CONTROL_CANDIDATE_CHECKED" : "GATEWAY_TRUST_NATIVE_CONTROL_IDENTITY_CANDIDATE_CHECKED",
+    ...(initial ? {
+      initialCatalogRowsMatched: true,
+      initialSelectedAclRowsMatched: true,
+      initialExtensionRowMatched: true,
+      initialOutputSettingsStable: true,
+      initialIndependentBaselineVerified: false,
+    } : {}),
     ...evidence,
     scramIdentityRowMatched: true,
     sameBackendMatched: true,

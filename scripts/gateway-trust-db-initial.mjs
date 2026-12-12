@@ -111,6 +111,16 @@ async function query(connection, sql, command, stage) {
   return result.rows[0];
 }
 
+/**
+ * 复用固定初始目录查询和结果核验，不开启、回滚或关闭事务。
+ * @param {(sql: string, stage: string) => Promise<unknown>} read 当前事务内固定单行读取端口。
+ */
+export async function readGatewayTrustInitialCatalog(read) {
+  requireMatch(isDeepStrictEqual(await read(clusterSql, "初始集群目录"), expectedCluster), "初始集群目录");
+  requireMatch(isDeepStrictEqual(await read(hbaSql, "固定 HBA 文件"), { hbaFileMatched: true }), "固定 HBA 文件");
+  requireMatch(emptyKeys.length === 23 && isDeepStrictEqual(await read(emptySql, "二十三类空库目录"), expectedEmpty), "二十三类空库目录");
+}
+
 /** @param {ReadConnection} connection 当前只读连接。 */
 async function readInitial(connection) {
   const row = await query(connection, identitySql, "SELECT", "实际安装身份与集群");
@@ -123,9 +133,7 @@ async function readInitial(connection) {
     database: target.database, role: target.owner, sessionRole: target.owner, version: "190000", systemIdentifier,
     backendPid, scramAuthenticated: true, loopback: true, readBoundaryMatched: true, serverSettingsMatched: true,
   }), "实际安装身份与集群");
-  requireMatch(isDeepStrictEqual(await query(connection, clusterSql, "SELECT", "初始集群目录"), expectedCluster), "初始集群目录");
-  requireMatch(isDeepStrictEqual(await query(connection, hbaSql, "SELECT", "固定 HBA 文件"), { hbaFileMatched: true }), "固定 HBA 文件");
-  requireMatch(emptyKeys.length === 23 && isDeepStrictEqual(await query(connection, emptySql, "SELECT", "二十三类空库目录"), expectedEmpty), "二十三类空库目录");
+  await readGatewayTrustInitialCatalog((sql, stage) => query(connection, sql, "SELECT", stage));
   // 比较两次实际查询得到的集群及后端身份；不接受外部提供的预期集群 ID。
   return { systemIdentifier, backendPid };
 }
