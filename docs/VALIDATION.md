@@ -8147,3 +8147,11 @@ Node22.16.0 实际独立临时探针（真实 ESM、Node 内置 assert/test，�
 协作 Linux Node 22.16.0 使用从本次候选实际提取的 inspect/readImage、固定身份与容器创建参数函数（引导命令采用有限替身）运行独立原生 node:test 6/6，0 失败、取消、跳过（94.570806ms）；两份提取模块 node --check 通过。覆盖真实返回形状、传统 Config、错误平台/摘要/描述符、缺失时无回退及脱敏、非镜像参数保持、固定创建参数及禁止拉取。提取模块 SHA-256 分别为 d57bd745dd78f73f2c7f188ccd3274945f50792982a8cdf523d1aac97c4f40ef 和 490b7501694de9249d06cfe85d1d0bb39ccb970c5f574845933e09f3b505bed3。五份候选 MJS 使用移除 ESM 导入/导出及替换 import.meta.url 的 V8 适配语法解析通过，非完整 Node 模块执行。新增一项宿主回归，扩充原宿主、资源及引导测试断言；未执行完整仓库宿主联合测试、正式 Node24/Vite+、中文或文档门禁、修复后 Windows 宿主预检和真实 Docker/PG19。错误复盘重新获取完整 2490 行并核对 E-187/E-204/E-235 等相关案例，未将历史结果作为本轮实测。
 
 本轮不改依赖、锁文件、业务库、网络/卷隔离或生产权限；不创建、启动、删除资源或操作数据库。按 §11.8.79 继续原 Draft PR #308，全部实际准入保持 false。下一步只需维护者复验 `pnpm run db:prisma8:gateway:host:preflight`；正式宿主回归和质量检查集中执行，不重复原镜像取证或 c3b1。
+
+## 2026-12-12 · PR #308 Windows 宿主预检实际验收
+
+核对远端候选父提交 `245b4d388e01d9c4b06766a6b06b6d646ef38656`。维护者于 2026-12-12 提供修复后 Windows 实际命令 `pnpm run db:prisma8:gateway:host:preflight` 的完整 JSON：version=1、status=GATEWAY_TRUST_HOST_PREFLIGHT_PASS、imageId=imageManifestDigest=sha256:3fb624f672a1cb628d0bdc0f533cffad31345421eedf16ab1f85ed1ea0d07d2e、imageIdKind=TARGET_DESCRIPTOR、descriptorSize=3251、descriptorMediaType=application/vnd.oci.image.manifest.v1+json、resourcesAbsent=true、preparedHostVerified=false。databaseAccessed、databaseWritten、resourcesCreated、resourcesRemoved、databaseAdmissionPassed、planAdmitted、databaseWriteAdmitted、productionAdmitted 全部 false。终端正常返回提示符，未单独打印数值退出码和本机 HEAD，不将日志严格绑定到某 SHA。E-288 实际只读宿主解析阻塞关闭，不再重复取证或预检验收；后续实际创建前的程序内身份复核仍保留。
+
+协作环境实际 Node v22.16.0，仍缺 Docker/pnpm/vp，GitHub 直接 git ls-remote DNS 失败。通过 GitHub 读取并恢复引导模块，git hash-object 与远端 Blob 9d32d38bd33f38d6fa392b84980770f9b27197f5 一致；实际 node --check 及 Node assert 独立三组局部检查退出 0：固定 index+AMD64+--pull never、固定网络与禁止端口/特权等参数；四种非法创建记录拒绝；固定 Bash 脚本 /bin/bash -n 仅解析成功。原 cases 文件本地 Base64 转录失败，Blob 不匹配，未运行该文件，不宣称完整 Node 测试套件通过。上一轮提取函数 6/6 属历史报告，本轮不重复计入实测。正式宿主/边界联合回归、Vite+、中文、文档及真实 Docker 创建/PG19 未执行。
+
+本轮仅实际预检验收记录、原引导模块局部核验与既有内部入口衔接审查。重新获取当前 AI_MISTAKES 全文 2496 行，未逐段完整重读；因此不修改代码、测试、配置、依赖，不新增可执行入口。未创建、启动、停止、删除 Docker 资源或连接数据库。原 Draft PR #308 保持不合并，准入全部关闭。
