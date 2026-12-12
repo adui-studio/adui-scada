@@ -32,10 +32,13 @@ function readFixed(name, size, digest) {
 const baselineBytes = readFixed("baseline/contract.json", 110385, "715e66ae145d69dbce57c56ddad7bf8cb4569b5ae047abc9bd9ffd73d8e0887d");
 const candidateBytes = readFixed("candidate/contract.json", 209557, "263df494f208f9d4d629bcbfe9c17647819c828cd2044eccc93d616bb6708e15");
 readFixed("review.json", 2472, "9e08c1ec2a65af6c72646444911e531cc587c603fb440834831595fccbd0ab7b");
-/** @type {{scenarios: Record<Exclude<Scenario, "baseline-delta">, Vector[]>, frames: Record<string, string>}} 已固定原件的十场景名册。 */
+/** @type {{scenarios: Record<Exclude<Scenario, "baseline-delta" | "initial-preview">, Vector[]>, frames: Record<string, string>}} 已固定原件的十场景名册。 */
 const fixture = JSON.parse(readFixed("candidate-wire-fixture.json", 305002, "30a0d302c622ef8971ab0a8308d1f1444aea6086f1b6ae07dfae589511051985").toString("utf8"));
+/** @type {{vectors: Vector[], frames: Record<string, string>}} 独立初始预览原件。 */
+const initialFixture = JSON.parse(readFixed("initial-wire-fixture.json", 26079, "7ff137b8b2d0b8fde9bc20c46c539d9bb16dd18e93079d65c6e635a11915b755").toString("utf8"));
 /** @type {Record<Scenario, {baseline: boolean, count: number, digest: string}>} 上轮独立原生内存实证的完整差异摘要。 */
 const strictGold = {
+  "initial-preview": { baseline: true, count: 189, digest: "4c0e994e5dc7f5dd2fd1e45faec8747b89f1a54156a3a0b0c1d97c3dc28049b3" },
   "baseline-delta": { baseline: false, count: 188, digest: "fe6e2a216d14f7b64f5657acba6df800b35635d7e02ad2b2c7ee6e8a884de824" },
   baseline: { baseline: true, count: 0, digest: "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945" },
   delta: { baseline: false, count: 188, digest: "fe6e2a216d14f7b64f5657acba6df800b35635d7e02ad2b2c7ee6e8a884de824" },
@@ -56,12 +59,13 @@ after(() => {
 const usedClients = new WeakSet();
 /** @param {Scenario} scenario 固定合成场景。 */
 function vectorsFor(scenario) {
-  return scenario === "baseline-delta" ? [...fixture.scenarios.baseline, ...fixture.scenarios.delta] : fixture.scenarios[scenario];
+  return scenario === "initial-preview" ? initialFixture.vectors : scenario === "baseline-delta" ? [...fixture.scenarios.baseline, ...fixture.scenarios.delta] : fixture.scenarios[scenario];
 }
 /** @param {Scenario} scenario 固定合成场景。 @returns {CandidateMaterial} 固定候选传输材料。 */
 function material(scenario) {
   const vectors = vectorsFor(scenario);
-  return [scenario, Buffer.from(JSON.stringify(vectors)), vectors.map((v) => Buffer.from(fixture.frames[v[5]], "base64"))];
+  const source = scenario === "initial-preview" ? initialFixture : fixture;
+  return [scenario, Buffer.from(JSON.stringify(vectors)), vectors.map((v) => Buffer.from(source.frames[v[5]], "base64"))];
 }
 
 /** @param {boolean} baseline 是否使用固定原基准契约。 */
@@ -139,7 +143,7 @@ async function runCandidate(context, scenario, client, signal, trace) {
     const schemaVerify = control.schemaVerify.bind(control);
     /** @param {ReturnType<typeof contractFor>} selected 本次固定原始契约。 @param {typeof strictGold[Scenario]} expected 独立严格校验金样。 */
     async function verify(selected, expected) {
-      active = createFixedRc25CatalogTranscript("verify", false);
+      active = createFixedRc25CatalogTranscript("verify", false, scenario === "initial-preview" ? "initial" : "probe");
       /** @type {unknown} 实际 RC25 严格校验结果。 */
       const verified = await schemaVerify({ contract: selected.contract, strict: true });
       assertActive();
@@ -162,18 +166,22 @@ async function runCandidate(context, scenario, client, signal, trace) {
       assert.equal(await verify(contractFor(true), strictGold.baseline), 0);
       assert.equal(trace.requests, 19);
     }
-    if (scenario === "delta" || scenario === "baseline-delta") {
-      active = createFixedRc25CatalogTranscript("plan", false);
+    if (scenario === "delta" || scenario === "baseline-delta" || scenario === "initial-preview") {
+      active = createFixedRc25CatalogTranscript("plan", false, scenario === "initial-preview" ? "initial" : "probe");
       /** @type {unknown} 实际 RC25 公开计划结果。 */
       const result = await control.dbInit({ contract: target.contract, mode: "plan", invocation: { cwd: migrationsDir, configPath: undefined, dbGiven: false }, migrationsDir });
       assertActive();
       assert.ok(result && typeof result === "object" && "ok" in result && result.ok === true && "value" in result);
-      assert.equal(sha(JSON.stringify(result.value)), "8221d9b911b37e7786a4c5bad7e1147e947f74f839477f20d8c990aeee04f86d", "完整计划及预览不得漂移");
+      assert.equal(sha(JSON.stringify(result.value)), scenario === "initial-preview" ? "07d735a8576af69a53417a0ce1186bd785692be877d15bc7461b27eff9f45c49" : "8221d9b911b37e7786a4c5bad7e1147e947f74f839477f20d8c990aeee04f86d", "完整计划及预览不得漂移");
       const value = result.value;
       assert.ok(value && typeof value === "object" && "plan" in value && value.plan && typeof value.plan === "object" && "operations" in value.plan && Array.isArray(value.plan.operations) && "preview" in value.plan && value.plan.preview && typeof value.plan.preview === "object" && "statements" in value.plan.preview && Array.isArray(value.plan.preview.statements));
       planned = value.plan.operations.length;
-      assert.equal(planned, 44);
-      assert.equal(value.plan.preview.statements.length, 44);
+      assert.equal(planned, scenario === "initial-preview" ? 45 : 44);
+      assert.equal(value.plan.preview.statements.length, planned);
+      if (scenario === "initial-preview") {
+        assert.equal(sha(JSON.stringify(value.plan.operations)), "4ca2a8ae309959e61a225b5331c2c14b148fc92319919c3070c14f527055b6e4");
+        assert.equal(sha(JSON.stringify(value.plan.preview.statements)), "9bb7aeba01716c59432f448f04d0ca05e2418b57bf8ccf70402eef7c70734514");
+      }
       assert.deepEqual(active.finish(), { requests: 20, syntheticOutputSettingsRestored: true, databaseAccessed: false });
     }
     strictIssues = await verify(target, gold);
@@ -193,7 +201,7 @@ async function runCandidate(context, scenario, client, signal, trace) {
 }
 
 /** @type {Scenario[]} 已固定的十场景。 */
-const scenarios = ["baseline-delta", "baseline", "delta", "complete", "column-drift", "pk-drift", "fk-drift", "unique-drift", "check-drift", "extra-table", "rls-drift"];
+const scenarios = ["initial-preview", "baseline-delta", "baseline", "delta", "complete", "column-drift", "pk-drift", "fk-drift", "unique-drift", "check-drift", "extra-table", "rls-drift"];
 for (const scenario of scenarios) {
   for (const fragment of [false, true]) {
     void test("真实 RC25 同一认证回环 " + scenario + (fragment ? " 逐字节" : " 完整批次"), { timeout: 15000 }, async (context) => {
@@ -255,6 +263,29 @@ for (const mode of ["wrong-signature", "candidate-bind-drift", "candidate-extra-
       assert.equal(result.candidateClientBatches, expected);
       assert.equal(result.candidateServerBatches, mode === "candidate-result-drift" ? 39 : 0);
     }
+  });
+}
+for (const { mode, clients, servers } of [
+  { mode: "initial-timezone-drift", clients: 3, servers: 2 },
+  { mode: "initial-owner-drift", clients: 16, servers: 15 },
+  { mode: "initial-extension-drift", clients: 17, servers: 16 },
+  { mode: "initial-path-drift", clients: 18, servers: 17 },
+  { mode: "initial-restore-drift", clients: 20, servers: 19 },
+  { mode: "initial-restore-bind-drift", clients: 19, servers: 19 },
+]) {
+  void test("初始预览固定回环拒绝 " + mode, { timeout: 5000 }, async (context) => {
+    const trace = newTrace();
+    const result = await runFixedPgProbe(context, mode, { handoff: true, candidate: material("initial-preview"), runMs: 3000, controlRead: async (client, signal) => {
+      try { return await runCandidate(context, "initial-preview", client, signal, trace); } finally { trace.settled = true; }
+    } });
+    assert.ok(result.error instanceof Error);
+    assert.match(result.error.message, denied);
+    assert.equal(result.report, undefined);
+    assert.deepEqual(result.probeCalls, ["begin", "read"]);
+    assert.equal(result.connectCount, 1);
+    assert.equal(result.candidateClientBatches, clients);
+    assert.equal(result.candidateServerBatches, servers);
+    assert.deepEqual(trace, { creates: 1, ends: 1, requests: mode === "initial-restore-bind-drift" ? 20 : clients, settled: true });
   });
 }
 void test("紧凑锁图只允许独立固定入口且拒绝等长篡改", (context) => {

@@ -5226,3 +5226,9 @@ clientScramRequired、nativeConnectionVerified、planningConnectionVerified、da
 实际 RC25 在同一已认证真实 pg Client、同一逻辑控制器中连续 baseline strict（19 请求、零差异）、candidate plan（20 请求、44 additive/44 SQL 预览）、candidate strict（19 请求、188 缺项、完整差异摘要一致），共 58 个固定目录请求、206 客户端及 1106 服务端目录帧，随后合成 ROLLBACK。独立完整二十二表零差异，七类结构漂移准确拒绝；11 场景完整与逐字节两种方式各通过。错误签名、Bind 参数漂移、客户端尾帧、服务端响应篡改、截断、沉默、提前结果及完整回环后错误结果均拒绝，失败无成功报告、无额外回滚请求；已开始的原生调用均结算并逻辑结束一次。实际回环双方 Socket、Client/stream、监听与端口重绑均核对。合成对端不执行 SQL，不代表真实数据库后端、事务、GUC 或 ACL 证明。
 
 固定 Node 24.18.0 非 root 实际联合 78/78（原独立 pg 20、固定候选门禁 26、新候选回环/材料 32）；六份语法、固定 TS6 局部 strict、原中文扫描器局部通过。证据包 ADui-SCADA-PR308-candidate-tcp-evidence.zip SHA-256 b737480914889dca9c9cac0dd3941badc161c8ceb23d820de8149814cc3e9688。原 73 项联合未整体复跑，默认 boundary 预计 383、独立 pg 20 项、正式质量链及所有真实准入保持原边界。继续按 ADR-0080 第 11.8 节完成实际隔离身份、目录与 ACL 独立门禁，不重新发射契约、不初始化或操作真实数据库。
+
+## 2026-12-12 · A9-07c3b2 十二表初始预览及合成身份/设置响应边界
+
+父提交 2368757e63e27334716c692711ea78a0e3d0a6fc，保留已有候选 44 项及连续 58 请求场景。复用原固定十二表契约、Node 24.18.0、RC25/pg 与紧凑材料。新 initial-preview 模型仅模拟 public 已存在、安装角色 adui_scada_gateway_lab_owner、pg_catalog.plpgsql、搜索路径 pg_catalog、UTC/ISO DMY/postgres/hex/en_US.utf8 输出设置；这些目录和 locale 是合成选择，不是实际 PG19 集群观察。真实 RC25 计划 45 additive、45 SQL 预览，12 表/20 非主键索引/13 外键对象 ID 与当前 PSL 完整一致；同一原目录不变下严格 189 缺项（12 表、85 列、12 主键、20 索引、13 外键、36 CHECK、11 默认值）。合成缺角色、缺扩展及旧输出设置三对照仍返回同一完整计划与严格差异，不能用计划成功替代独立身份、目录及权限准入。
+
+固定新外部 26079 字节原件及 39 请求向量（20 plan/19 strict、139 客户端/185 服务端帧），复用原 SCRAM 已认证合成 TCP 交接生命周期；完整与逐字节双向通过。时区、安装角色、扩展、搜索路径、恢复响应与恢复 Bind 六类篡改均拒绝，未签发成功结果，逻辑结束及物理合成回环回收仍核对。实际联合 88/88（原 78 项在父提交独立复跑通过，新增 10 项），六份修改局部 TS6 严格/语法/中文检查通过。证据包 ADui-SCADA-PR308-initial-preview-evidence.zip SHA-256 5436bbe132a8b00faf53cdffc5a3783b7ec58b1ac3fb7a2a804fd1362ebb4c3c，20 文件。未重新发射契约或执行 SQL；未接独立真实身份/ACL 读门禁，未核验实际 PG19 的 GUC、事务与后端回收；没有改依赖/锁、默认 boundary/ready 或真实入口。所有真实准入 false。下一步仍为同一实际隔离身份及初始目录/ACL 独立核查门禁与正式质量链，非真实数据库初始化授权。见 ADR-0080 第 11.8.70 节。

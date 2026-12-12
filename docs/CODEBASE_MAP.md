@@ -3007,3 +3007,9 @@ Windows 增量验收：`pnpm run build:core && pnpm run test:gateway:fins && nod
 - [RC25 材料](../scripts/gateway-trust-db-native-control-sdk-material.mjs)：明确独立固定紧凑投影入口，原图摘要入口保持严格；共用全文件/链接名册及模块解析审核。
 - [固定候选线协议](../scripts/gateway-trust-db-native-control-candidate-wire.mjs)及[回归](../scripts/gateway-trust-db-native-control-candidate-wire.cases.mjs)：原十场景加连续 58 请求组合，实际 26/26。
 - [固定 pg SDK 回环](../scripts/gateway-trust-db-native-sdk.cases.mjs)及[实际候选原生回环](../scripts/gateway-trust-db-native-control-candidate-sdk.cases.mjs)：原 20 项不减，新增 32 项；同一已认证 Client 与控制器、真实 RC25 计划/严格结果、失败结算与物理合成回环回收，联合 78/78。独立外部材料，未接默认质量链或实际数据库。
+
+### 2026-12-12 · 十二表空库初始预览回归
+
+- [固定合成目录请求序列](../scripts/gateway-trust-db-native-control-plan-transcript.mjs)：保留旧 probe 模型，新增 initial 合成输出设置、目录行和恢复请求摘要；不生成执行授权。
+- [固定候选门禁](../scripts/gateway-trust-db-native-control-candidate-wire.mjs)及[回归](../scripts/gateway-trust-db-native-control-candidate-wire.cases.mjs)：独立 initial-preview 场景、外部 26079 字节固定原件、完整及逐字节 2 项。
+- [认证传输](../scripts/gateway-trust-db-native-auth-transport.mjs)、[pg SDK 回环](../scripts/gateway-trust-db-native-sdk.cases.mjs)、[候选原生回环](../scripts/gateway-trust-db-native-control-candidate-sdk.cases.mjs)：39 请求、45 additive/45 预览、严格 189 缺项，新增 2 正向与 6 故障。联合 88/88，不代表真实目录/角色/ACL 审核通过。

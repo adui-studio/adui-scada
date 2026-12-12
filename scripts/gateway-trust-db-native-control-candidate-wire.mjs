@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 const failure = "可信采集原生候选线协议拒绝";
 // 由已审阅原始契约的独立真实 RC25/pg 内存编解码实验固定，不从传输端声明推导。
 const manifests = Object.freeze({
+  "initial-preview": [39, "c853ffe167a59e7f94616f5ba97da133c2a011ae9907702334f8343edbadcffc"],
   "baseline-delta": [58, "90d1c5e8de8b431719d2cfb33aef5908cddbbf3cfb17b2049adbc3be6a099d3c"],
   baseline: [19, "27eb4d7eddd590ef025cb389d1cdb6b15e6a676f09954e18beee4cc1dadb4566"],
   delta: [39, "aaa8114cf9981b077e5f3f777e0fe1bb5eb26cbff39d44c2a8993035ea291a44"],

@@ -130,7 +130,21 @@ function createPeer(mode, handoff, planning, candidate) {
         const response = candidateWire.response();
         assert.ok(candidateWire.acceptServer(response));
         candidateBatches++;
-        if (candidateWire.complete()) { assert.equal(candidateWire.finish(), candidate?.[0] === "baseline-delta" ? 58 : candidate?.[0] === "delta" ? 39 : 19); phase++; }
+        if (candidateWire.complete()) { assert.equal(candidateWire.finish(), candidate?.[0] === "baseline-delta" ? 58 : candidate?.[0] === "delta" || candidate?.[0] === "initial-preview" ? 39 : 19); phase++; }
+        if (candidate?.[0] === "initial-preview") {
+          const drift = [
+            { mode: "initial-timezone-drift", batch: 3, text: "UTC" },
+            { mode: "initial-owner-drift", batch: 16, text: "adui_scada_gateway_lab_owner" },
+            { mode: "initial-extension-drift", batch: 17, text: "plpgsql" },
+            { mode: "initial-path-drift", batch: 18, text: "pg_catalog" },
+            { mode: "initial-restore-drift", batch: 20, text: "en_US.utf8" },
+          ].find((entry) => entry.mode === mode && entry.batch === candidateBatches);
+          if (drift) {
+            const offset = response.indexOf(drift.text);
+            assert.ok(offset >= 5);
+            response[offset] ^= 1;
+          }
+        }
         if (candidateBatches === 1) {
           if (mode === "candidate-silent") return;
           if (mode === "candidate-response-truncated") { send(response.subarray(0, -1)); socket.end(); return; }
@@ -270,6 +284,12 @@ async function run(context, mode, { fragment = false, runMs = 1500, unguarded = 
           enqueue("client", changed);
         } else if (planning && mode === "planning-extra-tail" && bytes[0] === 83) {
           enqueue("client", Buffer.concat([bytes, bytes]));
+        } else if (candidate?.[0] === "initial-preview" && mode === "initial-restore-bind-drift" && bytes[0] === 66 && bytes.includes(Buffer.from("en_US.utf8"))) {
+          const changed = Buffer.from(bytes);
+          const offset = changed.indexOf("en_US.utf8");
+          assert.ok(offset >= 5);
+          changed[offset] ^= 1;
+          enqueue("client", changed);
         } else if (candidate && mode === "candidate-bind-drift" && bytes[0] === 66) {
           const changed = Buffer.from(bytes);
           const offset = changed.indexOf("prisma_contract");
@@ -450,7 +470,7 @@ async function run(context, mode, { fragment = false, runMs = 1500, unguarded = 
       for (const bytes of queryFrames.slice(1, -1)) {
         if (audit.acceptClient(bytes)) assert.ok(audit.acceptServer(audit.response()));
       }
-      assert.equal(audit.finish(), candidate[0] === "baseline-delta" ? 58 : candidate[0] === "delta" ? 39 : 19);
+      assert.equal(audit.finish(), candidate[0] === "baseline-delta" ? 58 : candidate[0] === "delta" || candidate[0] === "initial-preview" ? 39 : 19);
       assert.deepEqual(queryFrames.at(-1), frame("Q", "ROLLBACK\0"));
     }
   } else if (planning) {

@@ -25,7 +25,7 @@ const startup = Buffer.concat([startupHeader, startupBody]);
 /** @typedef {(step: ProbeStep, signal: AbortSignal) => Promise<unknown>} ProbeOperation 同端口固定操作，不接收任意 SQL 或实际连接目标。 */
 /** @typedef {Ports & {probe: ProbeOperation}} ProbePorts 固定合成交接端口。 */
 /** @typedef {Parameters<typeof createFixedRc25CandidateWire>} CandidateMaterial 固定候选场景及原始材料。 */
-const candidateIssues = Object.freeze({ "baseline-delta": 188, baseline: 0, delta: 188, complete: 0, "column-drift": 1, "pk-drift": 1, "fk-drift": 2, "unique-drift": 1, "check-drift": 1, "extra-table": 1, "rls-drift": 1 });
+const candidateIssues = Object.freeze({ "initial-preview": 189, "baseline-delta": 188, baseline: 0, delta: 188, complete: 0, "column-drift": 1, "pk-drift": 1, "fk-drift": 2, "unique-drift": 1, "check-drift": 1, "extra-table": 1, "rls-drift": 1 });
 
 /** @param {string} type 固定协议类型。 @param {Buffer | string} body 固定合成载荷。 */
 function probeFrame(type, body) {
@@ -239,7 +239,7 @@ async function runTransport(ports, runMs, cleanupMs, probe, planning = false, ca
         (result) => {
           try {
             const expected = step.step === "read" && candidate
-              ? { command: "SELECT", rows: [{ planned: candidate[0] === "delta" || candidate[0] === "baseline-delta" ? 44 : 0, strictIssues: candidateIssues[candidate[0]] }] }
+              ? { command: "SELECT", rows: [{ planned: candidate[0] === "initial-preview" ? 45 : candidate[0] === "delta" || candidate[0] === "baseline-delta" ? 44 : 0, strictIssues: candidateIssues[candidate[0]] }] }
               : planning && step.step === "read" ? { command: "SELECT", rows: [{ planned: 1, strictIssues: 3 }] } : step.result;
             if (finalReadyDelivered && isDeepStrictEqual(result, expected)) return true;
           } catch {
@@ -282,7 +282,7 @@ async function runTransport(ports, runMs, cleanupMs, probe, planning = false, ca
           }
           if (wire.complete()) {
             candidateRequests = wire.finish();
-            if (candidateRequests !== (candidate?.[0] === "baseline-delta" ? 58 : candidate?.[0] === "delta" ? 39 : 19)) throw new Error(failure);
+            if (candidateRequests !== (candidate?.[0] === "baseline-delta" ? 58 : candidate?.[0] === "delta" || candidate?.[0] === "initial-preview" ? 39 : 19)) throw new Error(failure);
           }
           const matchedResponse = response;
           const result = await bounded(() => {

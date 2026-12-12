@@ -12,17 +12,25 @@ const stat = lstatSync(fixturePath);
 assert.ok(stat.isFile() && stat.size === 305002, "固定候选响应原件不匹配");
 const fixtureBytes = readFileSync(fixturePath);
 assert.equal(createHash("sha256").update(fixtureBytes).digest("hex"), "30a0d302c622ef8971ab0a8308d1f1444aea6086f1b6ae07dfae589511051985", "固定候选响应摘要不匹配");
-/** @type {{scenarios: Record<Exclude<Scenario, "baseline-delta">, Vector[]>, frames: Record<string, string>}} 已固定字节的实际合成编解码原件。 */
+/** @type {{scenarios: Record<Exclude<Scenario, "baseline-delta" | "initial-preview">, Vector[]>, frames: Record<string, string>}} 已固定字节的实际合成编解码原件。 */
 const fixture = JSON.parse(fixtureBytes.toString("utf8"));
+const initialPath = join(import.meta.dirname, "rc25-fixture", "initial-wire-fixture.json");
+const initialStat = lstatSync(initialPath);
+assert.ok(initialStat.isFile() && initialStat.size === 26079, "固定空库预览响应原件不匹配");
+const initialBytes = readFileSync(initialPath);
+assert.equal(createHash("sha256").update(initialBytes).digest("hex"), "7ff137b8b2d0b8fde9bc20c46c539d9bb16dd18e93079d65c6e635a11915b755", "固定空库预览响应摘要不匹配");
+/** @type {{vectors: Vector[], frames: Record<string, string>}} 独立固定初始预览原件。 */
+const initialFixture = JSON.parse(initialBytes.toString("utf8"));
 const denied = /可信采集原生候选线协议拒绝/u;
 /** @param {Scenario} scenario 固定候选场景。 */
 function material(scenario) {
-  const vectors = scenario === "baseline-delta" ? [...fixture.scenarios.baseline, ...fixture.scenarios.delta] : fixture.scenarios[scenario];
+  const vectors = scenario === "initial-preview" ? initialFixture.vectors : scenario === "baseline-delta" ? [...fixture.scenarios.baseline, ...fixture.scenarios.delta] : fixture.scenarios[scenario];
+  const source = scenario === "initial-preview" ? initialFixture : fixture;
   return {
     vectors,
     manifest: Buffer.from(JSON.stringify(vectors)),
-    requests: vectors.map((v) => Buffer.from(fixture.frames[v[2]], "base64")),
-    responses: vectors.map((v) => Buffer.from(fixture.frames[v[5]], "base64")),
+    requests: vectors.map((v) => Buffer.from(source.frames[v[2]], "base64")),
+    responses: vectors.map((v) => Buffer.from(source.frames[v[5]], "base64")),
   };
 }
 /** @param {Scenario} scenario 固定候选场景。 */
@@ -31,7 +39,7 @@ function gate(scenario) {
   return { wire: createFixedRc25CandidateWire(scenario, manifest, responses), vectors, requests, responses };
 }
 /** @type {Scenario[]} 原独立实验的全部场景。 */
-const scenarios = ["baseline-delta", "baseline", "delta", "complete", "column-drift", "pk-drift", "fk-drift", "unique-drift", "check-drift", "extra-table", "rls-drift"];
+const scenarios = ["initial-preview", "baseline-delta", "baseline", "delta", "complete", "column-drift", "pk-drift", "fk-drift", "unique-drift", "check-drift", "extra-table", "rls-drift"];
 for (const scenario of scenarios) {
   for (const fragment of [false, true]) {
     void test("固定候选场景 " + scenario + (fragment ? " 逐字节" : " 完整批次") + " 双向金样", () => {
@@ -62,6 +70,7 @@ void test("固定向量、响应名册、等长篡改和跨场景原件均拒绝
   changed[0] ^= 1;
   assert.throws(() => createFixedRc25CandidateWire("delta", changed, responses), denied);
   assert.throws(() => createFixedRc25CandidateWire("baseline", manifest, responses), denied);
+  assert.throws(() => createFixedRc25CandidateWire("initial-preview", manifest, responses), denied);
   assert.throws(() => createFixedRc25CandidateWire("delta", manifest, responses.slice(1)), denied);
   const altered = responses.map((bytes) => Buffer.from(bytes));
   altered[0][0] ^= 1;

@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 
 const original = Object.freeze(["Asia/Shanghai", "ISO, DMY", "postgres", "hex", "C"]);
+const initial = Object.freeze(["UTC", "ISO, DMY", "postgres", "hex", "en_US.utf8"]);
 const canonical = Object.freeze(["UTC", "ISO, MDY", "postgres", "hex", "C"]);
 const failure = "可信采集原生合成目录请求拒绝";
 // 固定 RC25 实际请求的 SHA-256，覆盖完整 SQL 字节和有序参数，不允许前缀匹配。
@@ -55,16 +56,20 @@ function digestQuery(input) {
  * 每次计划和校验分别消费固定顺序，任何错误永久拒绝；不用于实际 SQL 授权。
  * @param {"plan" | "verify"} operation 固定操作。
  * @param {boolean} tablePresent 是否模拟已经存在的固定测试表。
+ * @param {"probe" | "initial"} [profile] 固定合成输出设置与初始目录模型。
  */
-export function createFixedRc25CatalogTranscript(operation, tablePresent) {
+export function createFixedRc25CatalogTranscript(operation, tablePresent, profile = "probe") {
   if ((operation !== "plan" && operation !== "verify") || typeof tablePresent !== "boolean" ||
-    (operation === "plan" && tablePresent)) throw new Error(failure);
-  const expected = operation === "plan" ? [marker, ...introspection] : introspection;
+    (operation === "plan" && tablePresent) || (profile !== "probe" && profile !== "initial") ||
+    (profile === "initial" && tablePresent)) throw new Error(failure);
+  const start = profile === "initial" ? initial : original;
+  const sequence = profile === "initial" ? [...introspection.slice(0, -1), "593f2f6dd6db14045ce667c5de3d118d5521e267929bac9eeaf1c0667906517e"] : introspection;
+  const expected = operation === "plan" ? [marker, ...sequence] : sequence;
   let position = 0;
   let failed = false;
   let sealed = false;
   let transactionMarker = false;
-  let settings = [...original];
+  let settings = [...start];
   /** @returns {never} 固定拒绝并永久失效。 */
   function deny() {
     failed = true;
@@ -84,10 +89,13 @@ export function createFixedRc25CatalogTranscript(operation, tablePresent) {
     }
     if (!isDeepStrictEqual(settings, canonical)) deny();
     if (index === 18) {
-      settings = [...original];
+      settings = [...start];
       return [{ set_config: settings[4] }];
     }
     if (index === 13) return [{ version: "PostgreSQL 19.0 synthetic" }];
+    if (profile === "initial" && index === 14) return [{ rolname: "adui_scada_gateway_lab_owner" }];
+    if (profile === "initial" && index === 15) return [{ extname: "plpgsql", nspname: "pg_catalog" }];
+    if (profile === "initial" && index === 16) return [{ schema_name: "pg_catalog" }];
     if (index === 16) return [{ schema_name: "pg_catalog" }, { schema_name: "public" }];
     if (index === 17) return [{ nspname: "public" }];
     if (!tablePresent) return [];
@@ -110,7 +118,7 @@ export function createFixedRc25CatalogTranscript(operation, tablePresent) {
     },
     finish: () => {
       if (failed || sealed || position !== expected.length || !transactionMarker ||
-        !isDeepStrictEqual(settings, original)) return deny();
+        !isDeepStrictEqual(settings, start)) return deny();
       sealed = true;
       return { requests: position, syntheticOutputSettingsRestored: true, databaseAccessed: false };
     },
