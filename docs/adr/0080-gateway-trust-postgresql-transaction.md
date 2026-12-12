@@ -979,3 +979,13 @@ ADui-PR308-Node-v24.18.0-linux-x64-material.zip（SHA-256 71fe06b6919206da56a47e
 实际基线复跑 44/44；最终固定 Node v24.18.0、Linux x64、非 root、env -i PATH=/usr/bin:/bin 联合 61/61，新增逻辑端口 12、真实 RC25/pg 合成接线 4、完整材料反例 1。真实正常/逐字节分片场景一次 connect、客户端证明匹配、固定 BEGIN/read/ROLLBACK 三帧、底层 SELECT 结果与上游 rows 相等、逻辑关闭不结束物理连接、原外部一次结束及双方 Socket/监听回收和端口重绑均通过。错误签名无原生读取、零 Query；错误行值在两条 Query 后拒绝且不交付 DataRow 或追加回滚。仅合成 PostgreSQL 协议对端，不执行 SQL。四份修改源码与测试局部固定 TS6.0.3 strict checkJs、node --check 及原中文扫描器局部通过，详见 VALIDATION。E-278/E-279 记录两项实际错误和最小修复。本轮已逐段读取基线错误复盘全文，未改变原认证与 SCRAM 门禁、依赖、锁或实际入口。
 
 独立专项不接入 ready/boundary，原 boundary 预计 383 项、独立 pg 20 项不变（联合 61 项已含该 20 项及 24 项传输，不重复累计）。仍需在同一受控事务下设计固定原生规划/严格验证的精确读语句、会话设置、身份与回收约束；所有实际数据库、权限、SQL 写入、工业/生产准入均拒绝，正式全仓 Vite+、文档、Windows、Docker、PG19 尚未验收。不合并原 Draft PR #308。
+
+### 11.8.64 固定 RC25 原生计划模式与严格校验的合成目录请求门禁
+
+在 §11.8.63 固定真实 SDK 及同连接读探针基础上，先独立核对实际发布包 ControlClientImpl 的 dbInit、schemaVerify 及 executeRun：dbInit 的 plan 模式在执行迁移前返回计划，仍会读取标记并自省；schemaVerify 独立反序列化契约并自省、严格比较。使用纯合成公开 Driver 端口，没有 pg Client、Socket、URL、外部响应或 SQL 执行器；本节不是 §11.8.63 已认证物理连接的规划接线，不扩大其固定三条简单 Query 门禁。
+
+新增 gateway-trust-db-native-control-plan-transcript.mjs 固定 RC25 实际请求名册：按 UTF-8 的 JSON.stringify([SQL 原文, 有序文本参数或 null]) 计算 SHA-256，分别精确接受规划 20 条、严格校验 19 条（少一条标记存在性查询）。严格校验请求由事务探测、五项输出 GUC 的临时设置、表/列/键/索引/检查/枚举/行策略/行安全/版本/角色/扩展/搜索路径/命名空间目录读取及原五项输出设置恢复组成。无参数与空数组区分，拒绝非法对象、额外字段、超预算、参数/顺序漂移、跳步、重复、DDL、BEGIN 及提前结束，拒绝后永久失效。只有内存合成行返回，不产生实际查询授权。事务探测自定义 GUC 的生命周期仍须外部真实事务核验；五项输出恢复仅为合成模型，不声称实际数据库 GUC 已恢复。
+
+固定独立临时空迁移目录，使用原固定材料加载器、公开 createControl 与 PostgresControlDriver，合成 token、DateStyle 参数及单次 descriptor 消费保持。真实 dbInit(mode=plan) 对仅一表一 int4 主键的固定合成目标输出一条 additive 建表计划，完整公开 Result.value（含 SQL 预览、目标、空间及摘要）精确比较；没有执行或转发该预览。随后同一逻辑驱动 schemaVerify(strict=true) 对仍缺表的合成目录返回 CONTRACT.SCHEMA_VERIFICATION_FAILED 及表/列/主键三路径。独立已存在表的合成目录严格验证通过；临时目录保持为空、逻辑关闭计数为一。另以事务探测返回 false 的独立故障夹具触发真实上游 BEGIN 并由固定序列拒绝，无实际事务开启。
+
+最终固定 Node 24.18.0 非 root 联合 67/67（原 61 + 新 6），局部 TS6.0.3 strict checkJs、两文件 node --check 和原中文扫描器局部通过。新增 E-280 至 E-282 记录合成契约 roots、Result 实际返回形状及类型收窄的实测问题。原八份模块、依赖、锁、默认 ready/boundary 入口不变；boundary 预计 383，独立真实 pg 20 项不变，不重复累计。下一步应在已认证同一受控连接的外部事务内实现固定扩展查询协议及逐请求结果/状态核验，再接入实际候选契约、独立数据库身份、GUC、回滚及物理资源门禁。没有实际 PostgreSQL、Docker、生产操作或正式全仓验收，所有真实准入仍关闭，PR #308 保持 Draft。

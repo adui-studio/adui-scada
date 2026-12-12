@@ -2990,3 +2990,8 @@ Windows 增量验收：`pnpm run build:core && pnpm run test:gateway:fins && nod
 - [原生控制一次性交接](../scripts/gateway-trust-db-native-control-handoff.mjs)：受信合成 read 步骤的固定 descriptor/Driver、精确 SELECT 结果、单次消费及逻辑收回，不返回活连接，物理关闭由原认证传输负责。
 - [固定 RC25 材料审核](../scripts/gateway-trust-db-native-control-sdk-material.mjs)：独立 Linux 材料树、133 槽位与 205 链接、完整普通文件名册摘要及固定公开模块加载路径门禁；不安装项目依赖。
 - [真实 RC25 联合回归](../scripts/gateway-trust-db-native-control-sdk.cases.mjs)：复用原真实 pg SDK 回环 20 项，新增 17 项；与认证传输联合 61/61，独立于默认 ready/boundary，仍非实际数据库准入或原生规划。
+
+### 2026-12-12 · 固定 RC25 计划及严格校验合成目录
+
+- [固定合成目录请求序列](../scripts/gateway-trust-db-native-control-plan-transcript.mjs)：20 条计划及 19 条严格校验固定 SQL/参数摘要、合成目录与输出设置模型、异常永久拒绝；没有连接或执行器，不用于实际 SQL 授权。
+- [固定原生计划与严格校验专项](../scripts/gateway-trust-db-native-control-plan.cases.mjs)：实际固定 SDK dbInit plan、schemaVerify strict、匹配/缺表与事务外 BEGIN 拒绝；6 项新增，联合 67/67，仍独立于默认质量链。未接入已认证物理连接或实际候选数据库。
