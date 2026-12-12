@@ -2523,3 +2523,9 @@
 > **2026-12-12 · E-291 Windows 工作区复验**：维护者快进至 b9603c2 后先执行 vp check --fix，再执行 messages:check（776 文件）、vp check（929 格式文件、740 受检零警告/Lint/类型错误）、config:check（11 消费端）、两份路径安全专项 26/26（零失败、零跳过）、docs:check（114 份）及 git diff --check，通过原质量阻塞。本机仍有 scripts/gateway-trust-db-native-package-patch.cases.mjs 修改，未取得差异字节，故仅关闭本机工作区阻塞，不声称远端 HEAD 格式完全一致或完整 boundary 套件已通过。后续按既有规则保存实际格式差异并复验。实际处置及空库结果见 VALIDATION、ADR-0080 §11.8.87；不将本次已初始化现场当作从未启动的可清理现场。
 
 > **2026-12-12 · E-291 格式化证据补录**：维护者 Windows 在 afe92f85 格式化工作区正式宿主 143 项（142 通过、1 平台跳过、0 失败）、中文 776 文件、Vite+ 929 格式/740 受检零警告错误、共享配置 11、114 份文档与 Git 差异检查通过，实际保留现场诊断退出 0。格式化提交 a1e796e9 已推送，实际 diff 三份 MJS 仅排版，包含原生包补丁测试此前本机差异。格式问题证据补齐，不冒称格式提交重跑完整 boundary 或真实数据库；新候选协作适配器 import.meta 解析限制及局部证据见 VALIDATION。
+
+### E-292 · 双容器编排测试夹具的自引用类型推导（候选局部修复）
+
+- 实际现象：新增独立编排测试 Node 8/8，但 TypeScript 5.8.3 strict checkJs 首次报告 4 处 TS2502，涉及 checkInput 的 r/i 与两个撤销方法的 r；测试夹具中的 `typeof runner`、`typeof image` 经泛型编排及返回对象形成间接自引用推导。
+- 最小修复：对原宿主测试端口使用 `object`，原镜像使用 `{imageId: string}` 的直接 JSDoc 参数结构，保留对象身份严格相等断言，不修改真实宿主接口，不关闭检查。实际两个 MJS 语法、strict checkJs 及原生 Node 8/8 复验通过，测试及核心 Blob 已与远端候选一致。
+- 防复发：在 JS 泛型夹具的回调和返回闭包间避免自引用 `typeof` 推导，先采用明确定义的最小结构类型，保持原对象身份和负向测试；局部类型和测试通过不替代 Windows 正式全仓检查。实际固定宿主接线及 Docker 尚待验收。

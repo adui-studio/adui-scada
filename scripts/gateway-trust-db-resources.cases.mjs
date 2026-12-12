@@ -36,6 +36,7 @@ import {
   startGatewayTrustDbDualDatabase,
   verifyGatewayTrustDbDualDatabaseRunning,
   startGatewayTrustDbDualNativeProbe,
+  runGatewayTrustDbDualLab,
 } from "./gateway-trust-db-host.mjs";
 import {
   gatewayTrustBootstrap,
@@ -2812,4 +2813,57 @@ void test("数据卷删除后网络身份漂移或最终残留均不得报告成
     /资源删除后复核/u,
   );
   assert.equal(residual.removals.length, 3);
+});
+
+function dualLabFixture() {
+  const dual = dualFixture();
+  const fresh = fixture();
+  const { runner: base } = startup(fresh);
+  /** @type {string[][]} 本次候选的宿主命令。 */
+  const calls = [];
+  const runner = {
+    ...base,
+    /** @param {string[]} args 固定查询。 @param {boolean} show 是否显示输出。 @param {number} timeout 单次期限。 */
+    run(args, show, timeout) {
+      calls.push(args);
+      const end = args.at(-1);
+      if (
+        (args[0] === "image" && args[1] === "inspect" && end === dual.image.imageId) ||
+        (args[0] === "container" && args[1] === "ls" && end === "name=" + nativeName)
+      ) {
+        return { stderr: "", ...dual.run(args, show, timeout) };
+      }
+      return fresh.run(args, show, timeout);
+    },
+    startPiped() {
+      assert.fail("未批准不得启动任何容器");
+    },
+  };
+  return { dual, fresh, runner, calls };
+}
+
+void test("固定双容器接线在真实资源创建前核验镜像和空名册并拒绝未批准操作", async () => {
+  const f = dualLabFixture();
+  await assert.rejects(runGatewayTrustDbDualLab(f.runner, f.dual.image), /镜像风险与独立操作审批/u);
+  assert.ok(f.calls.some((args) => args.at(-1) === target.image));
+  assert.equal(f.calls.filter((args) => args.at(-1) === f.dual.image.imageId).length, 2);
+  assert.equal(f.calls.filter((args) => args.at(-1) === "name=" + nativeName).length, 2);
+  assert.ok(f.calls.every((args) => args[0] === "info" || ["ls", "inspect"].includes(args[1])));
+  assert.equal(f.fresh.state.network, null);
+  assert.equal(f.fresh.state.volume, null);
+  assert.equal(f.fresh.state.container, null);
+});
+
+void test("固定双容器接线拒绝同名工具、镜像漂移及复制的镜像审核对象", async () => {
+  for (const mode of ["同名工具", "镜像漂移", "复制对象"]) {
+    const f = dualLabFixture();
+    f.dual.state.foreignName = mode === "同名工具";
+    f.dual.state.changedImage = mode === "镜像漂移";
+    const image = mode === "复制对象" ? Object.freeze({ ...f.dual.image }) : f.dual.image;
+    await assert.rejects(runGatewayTrustDbDualLab(f.runner, image), /固定双镜像及空资源预检/u);
+    assert.ok(f.calls.every((args) => args[0] === "info" || ["ls", "inspect"].includes(args[1])));
+    assert.equal(f.fresh.state.network, null);
+    assert.equal(f.fresh.state.volume, null);
+    assert.equal(f.fresh.state.container, null);
+  }
 });

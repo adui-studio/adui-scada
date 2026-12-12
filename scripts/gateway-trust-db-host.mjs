@@ -18,6 +18,8 @@ import {
 } from "./gateway-trust-db-native-tool.mjs";
 import { reviewGatewayTrustNativeProbeTransition } from "./gateway-trust-db-native-lifecycle.mjs";
 import { executeGatewayTrustNativeProbe } from "./gateway-trust-db-native-probe.mjs";
+import { executeGatewayTrustDualLabCandidate } from "./gateway-trust-db-dual-lab.mjs";
+import { createGatewayTrustSecretLease } from "./gateway-trust-db-secrets.mjs";
 
 const indexDigest = "sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e";
 const manifestDigest = "sha256:3fb624f672a1cb628d0bdc0f533cffad31345421eedf16ab1f85ed1ea0d07d2e";
@@ -703,7 +705,7 @@ const dualStoppedPlans = new WeakMap();
 /** @type {WeakMap<Readonly<DualStoppedRecord>, DualStoppedContext>} 只读登记与原端口及证据绑定。 */
 const dualStoppedRecords = new WeakMap();
 
-/** @param {DualStoppedContext} context 原同进程上下文。 */
+/** @param {Pick<DualStoppedContext, "run" | "image">} context 原端口与同模块镜像证据。 */
 function verifyNativeImageOnHost(context) {
   const raw = checked(
     context.run,
@@ -1226,6 +1228,55 @@ export async function startGatewayTrustDbDualNativeProbe(runner, record) {
       "可信采集固定工具启动失败：" + stage + "；禁止重试或自动删除，远端状态需独立确认",
     );
   }
+}
+
+/**
+ * 固定同进程候选接线，不接收外部审批器、命令或凭据。
+ * 当前独立操作门禁固定拒绝，任何本地凭据或远端资源创建前必须通过。
+ * @param {Runner} runner 原本机 Docker 端口。
+ * @param {NativeImageProof} image 同模块原始镜像审核对象。
+ */
+export function runGatewayTrustDbDualLab(runner, image) {
+  const run = runner.run;
+  function currentRun() {
+    requireMatch(runner.run === run, "可信采集双容器宿主端口已漂移");
+    return run;
+  }
+  return executeGatewayTrustDualLabCandidate(runner, image, {
+    preflight: (_runner, proof) => {
+      const context = { run: currentRun(), image: proof };
+      verifyNativeImageOnHost(context);
+      requireMatch(
+        list(run, "container", "name=" + nativeToolName).length === 0,
+        "可信采集已有同名工具容器，禁止接管",
+      );
+      preflightGatewayTrustDbHost(run);
+      requireMatch(
+        list(run, "container", "name=" + nativeToolName).length === 0,
+        "可信采集已有同名工具容器，禁止接管",
+      );
+      verifyNativeImageOnHost(context);
+      currentRun();
+    },
+    assertApproved: () => {
+      requireMatch(process.platform === "win32", "可信采集双容器仅允许 Windows 本机 Docker Desktop");
+      // 提前拒绝仍未获得任何阶段批准的候选，后续宿主各阶段仍独立复核。
+      requireDualCreationApproval();
+      requireDualDatabaseStartupApproval();
+      requireDualNativeProbeApproval();
+    },
+    createLease: createGatewayTrustSecretLease,
+    reserve: () => reserveGatewayTrustDbResources(currentRun()),
+    createDatabase: (_runner, reserved) => createStoppedGatewayTrustDbContainer(currentRun(), reserved),
+    prepareTool: (_runner, database, proof) =>
+      prepareGatewayTrustDbDualStoppedPlan(currentRun(), database, proof),
+    discardPlan: (_runner, plan) => discardGatewayTrustDbDualStoppedPlan(run, plan),
+    createTool: (_runner, plan) => requestGatewayTrustDbDualStoppedCreation(currentRun(), plan),
+    discardStopped: (_runner, stopped) => discardGatewayTrustDbDualStopped(run, stopped),
+    startDatabase: (r, stopped, lease) => startGatewayTrustDbDualDatabase(r, stopped, lease),
+    verifyRunning: verifyGatewayTrustDbDualDatabaseRunning,
+    startProbe: startGatewayTrustDbDualNativeProbe,
+  });
 }
 
 /** @typedef {StoppedRecord & {runningFingerprint: string, closeLocalAttachment: () => Promise<void>}} RunningRecord 仅交接与宿主证据，不含数据库认证证明。 */

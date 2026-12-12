@@ -6996,3 +6996,9 @@ Windows 增量验收：`pnpm run build:core && pnpm run test:gateway:fins && nod
 本批仅同步文档及接线审查；可执行 `pnpm run docs:check` 和 `git diff --check` 核验文档，不要求单独重复正式宿主或原真实退役。下一次代码集中验收再运行适用质量链。新双容器尚无实际入口或执行许可，旧 `lab:empty`、`lab:cleanup`、`lab:retire` 不再执行。见 [ADR-0080 第 11.8.92 节](adr/0080-gateway-trust-postgresql-transaction.md)。
 
 本批仅同步维护者实机验收、审查现有接线和记录下一增量边界。重新取得 AI_MISTAKES 全文 2526 行、358746 字符，程序化筛查并复核相关 E-222/E-224/E-241/E-258/E-259/E-289/E-290/E-291；未逐段完整通读，按 AGENTS.md 不修改代码、测试或配置。协作 Node 22.16.0 可用，Git 直连 DNS 失败，缺固定 pnpm、Vite+ 与 Docker；未运行新的正式检查、真实资源或数据库操作。PR #308 保持 Draft、Assignee adui-dev，不合并。
+
+## 2026-12-12 · A9-07c3b2 原生工具双容器同进程候选编排
+
+协作 Linux Node.js 22.16.0 实际执行新增 `gateway-trust-db-dual-lab.cases.mjs` 8/8、零失败/取消/跳过，两个新增 MJS node --check、TypeScript 5.8.3 局部 strict checkJs 通过；首次 checkJs 发现夹具自引用类型推导 TS2502，改为直接结构注解后复验通过（E-292）。实际测试使用固定操作替身，非真实 Docker 或数据库，实测两个 Git Blob 为 f951464b19fcb4319d401a5191820e092cc03522（核心）、9dfe8a0c0892afcbfdda906140b2ee60f194d3d6（测试），已与提交候选一致。新增两项既有宿主资源夹具测试核验固定接线只读拒绝、同名工具、镜像漂移及复制对象；正式整组尚未执行。宿主专项入口追加新测试文件并同步共享配置精确断言，预计 169 项（159+10），保留 1 个既有 Windows Bash 平台跳过。
+
+正式 Windows 集中增量验收：先 `vp check --fix`，再执行 `pnpm run messages:check && vp check && pnpm run config:check && pnpm run test:gateway:trust:host && pnpm run docs:check && git diff --check`；预计 169 项（168 通过、1 既有平台跳过、零失败），以实际日志为准。真实操作入口没有变化，禁止重复 lab:empty、停止或退役；不执行真实双容器、SQL 或十二表初始化。可在后续同一目标集中验收，不需要单独重跑原单库实机。详见 [ADR-0080 第 11.8.93 节](adr/0080-gateway-trust-postgresql-transaction.md)。

@@ -3013,3 +3013,9 @@ Windows 增量验收：`pnpm run build:core && pnpm run test:gateway:fins && nod
 - [固定合成目录请求序列](../scripts/gateway-trust-db-native-control-plan-transcript.mjs)：保留旧 probe 模型，新增 initial 合成输出设置、目录行和恢复请求摘要；不生成执行授权。
 - [固定候选门禁](../scripts/gateway-trust-db-native-control-candidate-wire.mjs)及[回归](../scripts/gateway-trust-db-native-control-candidate-wire.cases.mjs)：独立 initial-preview 场景、外部 26079 字节固定原件、完整及逐字节 2 项。
 - [认证传输](../scripts/gateway-trust-db-native-auth-transport.mjs)、[pg SDK 回环](../scripts/gateway-trust-db-native-sdk.cases.mjs)、[候选原生回环](../scripts/gateway-trust-db-native-control-candidate-sdk.cases.mjs)：39 请求、45 additive/45 预览、严格 189 缺项，新增 2 正向与 6 故障。联合 88/88，不代表真实目录/角色/ACL 审核通过。
+
+## A9-07c3b2 双容器同进程候选编排
+
+- `scripts/gateway-trust-db-dual-lab.mjs`：无实际 Docker 导入的内部一次性编排，先预检和审批、再凭据及资源准备、原登记消费、探针结果约束和独立本地回收。
+- `scripts/gateway-trust-db-host.mjs` 的 `runGatewayTrustDbDualLab`：固定现有宿主接口接线，实际创建与启动审批仍固定拒绝，不提供 CLI。
+- `scripts/gateway-trust-db-dual-lab.cases.mjs` 与 `scripts/gateway-trust-db-resources.cases.mjs`：离线核心及固定接线负向回归，统一进入 `test:gateway:trust:host`；不代表真实双容器或数据库准入。
