@@ -7020,3 +7020,11 @@ Windows 增量验收：`pnpm run build:core && pnpm run test:gateway:fins && nod
 使用已独立保存的原构建报告作为标准输入，执行 `pnpm run db:prisma8:gateway:lab:dual:identity --confirm-review-gateway-trust-dual-identity`。只接受真实 GATEWAY_TRUST_DUAL_IDENTITY_PREFLIGHT_PASS、退出 0、buildMetadataBound=true、retainedEvidenceRechecked=true、localImageIdentityBound=true、archiveReclaimed=true、resourcesAbsent=true 及原生工具 image/manifest/config/target/buildMetadata 摘要；layerDigestsVerified、imageContentVerified、imageSecurityVerified、toolImageApproved、资源创建/删除、数据库访问/写入及全部准入仍 false。该报告不是可复用原 WeakMap 对象或实际操作授权。通过后再进入原路线限定非生产双容器操作审批与同进程重新取得原对象。完整原件和全量系统 ACL 仍按 §11.8.79 延期，不标为通过。
 
 本轮纯文档，可在下次集中验收执行 docs:check；不要求重复已通过的 200 项质量链或旧单库实机。真实预检失败停止并提供固定脱敏诊断，不重复运行、不接管、不清理或打开实际操作门禁。见 [ADR-0080 第 11.8.95 节](adr/0080-gateway-trust-postgresql-transaction.md)。
+
+## 2026-12-12 · A9-07c3b2 真实原生工具镜像身份预检及独立操作审批评审
+
+维护者 Windows 已完成真实固定材料核验、原生工具镜像构建和原报告输入的双容器身份预检（退出码 0）；nativeImageId/target 为 `sha256:09e3758be961e89b9109b7fcceffc62ff47b871db8fb7130fff4da0f5532429e`，manifest/config/buildMetadata 独立摘要见 [ADR-0080 第 11.8.96 节](adr/0080-gateway-trust-postgresql-transaction.md)。五项身份与空资源预检标志 true，完整层、内容、安全及工具批准、资源创建/删除、数据库访问/写入、各级准入全部 false。关闭实际构建与身份预检，按原路线评审三道独立操作审批，不重建镜像或重复已通过实验；完整原件及全量系统 ACL 仍延期，非生产候选也不等于风险或执行许可，原 Draft。
+
+保留上述独立原始 JSON、镜像与四份本机证据，不重新构建或自动选择最新回执；下一阶段实际运行前需同进程重新取得原审核对象、获得独立审批并复核资源与创建代次。现有固定接线三道拒绝不变，禁止提前创建凭据或任何远端资源。未来新增审批相关测试须验证无审批零副作用、缺项、错阶段、复制、漂移、重复消费和失败回收；实际构建及身份预检已通过，无须重跑历史 200 项、单库空库或退役专项。
+
+本次仅提交实机证据和下一阶段操作审批设计，不改变业务代码、测试、依赖、锁、Schema、默认 ready 或任何真实门禁。未执行新增文档质量链、真实 Docker 或数据库操作；未逐段重新通读 AI_MISTAKES 全文，故不开始修改代码。已有 199/200 正式质量结果（1 既有平台跳过、0 失败）保持，不要求重复构建、身份专项或已关闭单库实验。PR #308 保持 Draft、Assignee adui-dev，不合并。
