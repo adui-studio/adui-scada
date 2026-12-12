@@ -7896,3 +7896,11 @@ Linux Node 22.16.0，清空子进程环境（仅 PATH）；原门禁 Git Blob cb
 
 实际静态读取 RC25 原件 exports、控制 facade、Toolchain createControlClient 及默认 PostgresControlDriver，尚无真实加载/同连接规划运行。旧 14 包的历史原件及证据包可定位但原始字节复制实际拒绝；正式代码前错误复盘全文已获取但未逐段通读，故仅四份文档。未执行 Windows/Vite+、完整文档检查、联合 boundary、pg 复跑或真实 Docker/PG；boundary 预计 374 项、独立历史 pg 16 项不变，全部真实准入保持拒绝，不修改依赖、锁或 main，不合并。详见 ADR-0080 第 11.8.60 节。
 
+## 2026-12-12 · A9-07c3b2 完整 RC25 独立原生接口实证
+
+基线 8fd2aa9dece4c6e71a15854751462608f2743552。实际取得两份合计 133 个原始 tgz；逐包 SHA-512 SRI 规范名册 15646 字节、预期/实际 SHA-256 489a523c53d91e368cfce28ca54d2aa851754a2331e07ebdd605652e9e88ea1a 一致。锁图投影 4175 字节，独立 SHA-256 16bfffb4d7438bf25bf211e18183a21b3092e0cff38212bd994e9b2a7258697b 一致。首次手工转写索引数组少一个空项，数量断言拒绝，按显式索引恢复及核对完整图摘要（E-275）。实际展开 5690 文件/150830573 字节、205 精确链接、9 组多版本分槽，无安装脚本。两份独立目录装配名册与探针输出一致。
+
+Linux 固定 Node v24.18.0、x64、glibc 2.41；非 root、清空环境、Node permission 限读及宿主 30 秒预算，OS 网络 namespace 受限未建立。真实公开模块导入及 482 不同文件 URL、49 对跨槽位解析核验，原始 SDK 代码未修改。合成 Client 三次元数据 SELECT、一次 descriptor 创建、重复连接拒绝、关闭幂等及关闭后拒绝通过；首次探针误判 descriptor options，实际包含 DateStyle ISO（E-276）。实际并发调用两次进入 descriptor，实验同步消费仅接受一次；真实 close 吞掉 end 拒绝对照。真实 introspect 事务内/外分别捕获 19/20 调用，事务内两次配置/恢复无 BEGIN 或 ROLLBACK，外一次配置及 BEGIN、ROLLBACK 各一。仅合成查询接收，不发数据库 SQL；不宣称真实同连接 SCRAM、PG19 事务、GUC、目录、ACL、预览、严格验证或后端回收。
+
+独立复跑日志 SHA-256 7e276cefe29e778f3a8e464097af48668d1fb3d14ae1a251babdcc1bee2e4fe7，cmp 退出 0，装配日志 SHA-256 c7595be5605175241250087e93bceee05905d47833f5675505b447a2412a7a77；实验源、图、日志另存证据 ZIP（SHA-256 7c19a2ff31ca245d4e4b6c77225fcb430f53d0dae0c93a64c3fc2acca4be0438）。错误复盘全文取得但只完成部分逐段通读，本次未新增正式代码，不计入正式专项测试数；boundary 预计 374、独立 pg 历史 16 不变，未重跑 pg、正式 Vite+、文档检查、Windows、真实 Docker/数据库。当前实际授权不变，真实准入保持拒绝。详见 ADR-0080 第 11.8.61 节。
+

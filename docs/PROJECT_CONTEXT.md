@@ -5179,3 +5179,7 @@ clientScramRequired、nativeConnectionVerified、planningConnectionVerified、da
 
 原 Draft PR #308 基线 0da63edb，维护者提交新增 119 包 ZIP 与 Node 24.18.0 材料。实际逐包 SRI 对照原锁图 119/119，无重复包坐标；独立取得 Node 官方发布公钥，GPG VALIDSIG 完整指纹匹配、签名清单逐字节匹配、发行 SHA-256 一致，实际独立 Linux Node v24.18.0/x64/glibc 2.41 版本查询通过。读取实际 RC25 公共控制 API、默认 Driver 自行建连、同一内部 driver 的操作委托及 close 吞掉拒绝的实现；候选采用可注入 descriptor 的公开 Toolchain 接口，独立验证真实同连接与回收，不直接使用默认 facade 自动连接。上轮 14 包原件已实测但历史文件原始字节在本会话复制失败，不能完成完整闭包装配。编码前复盘全文未逐段通读，仅提交材料及源码取证文档；无正式代码、依赖、锁、ready/boundary 变化，预计 374 项及独立 pg 历史 16 项不变。全仓质量链未执行，未操作 Docker、数据库或权限，不改变全部真实拒绝状态，不合并。详见 ADR-0080 第 11.8.60 节。
 
+## 2026-12-12 · A9-07c3b2 完整 RC25 独立装配与公开控制接口实证
+
+维护者补交原十四包，实际固定锁 133/133 SRI 完整名册与 205 边图 SHA-256 对照一致；5690 文件、150830573 字节独立展开、精确链接。Node v24.18.0/Linux x64 glibc 2.41 实际公开 Provider/Toolchain/pg 导入，482 文件 URL、49 对跨槽位关系审核；真实 SDK 经合成 Client 进行 marker/markers/ledger 三读、单次消费与重复连接、并发进入 descriptor 对照及 end 拒绝被吞对照。原生自省调用者事务内 19 条、外 20 条合成捕获，验证临时 GUC 与自主管理事务分支，未执行 SQL。完整装配从原件独立复跑日志逐字节一致，材料与公开接口加载阻塞解除。原认证 transport 总是关闭，后续必须实现单次受控同连接交接，不假装既有 pg 专项为存活连接；继续规划与严格核验、ACL，保留实际操作授权。独立实验证据包另交付，不改正式代码（编码前复盘全文尚未逐段通读）、依赖、锁、ready/boundary；预计 374 项及历史独立 pg 16 项不变。正式 Vite+、Windows、真实 Docker/数据库未验收，全部真实准入保持 false。见 ADR-0080 第 11.8.61 节。
+
