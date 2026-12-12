@@ -184,7 +184,13 @@ function fixture() {
 }
 
 void test("缺少独立审批时不创建凭据、网络、卷或容器", async () => {
-  for (const approval of [true, false, {}, Promise.resolve(undefined), Promise.reject(new Error("禁止回显"))]) {
+  for (const approval of [
+    true,
+    false,
+    {},
+    Promise.resolve(undefined),
+    Promise.reject(new Error("禁止回显")),
+  ]) {
     const f = fixture();
     f.settings.approval = approval;
     await assert.rejects(f.run(), /镜像风险与独立操作审批/u);
@@ -200,8 +206,20 @@ void test("候选编排使用同一端口和原始登记且不签发真实准入
   const f = fixture();
   const result = await f.run();
   assert.deepEqual(f.calls, [
-    "preflight", "approval", "preflight", "lease", "preflight", "reserve", "database", "plan",
-    "tool", "start", "verify", "probe", "close", "release",
+    "preflight",
+    "approval",
+    "preflight",
+    "lease",
+    "preflight",
+    "reserve",
+    "database",
+    "plan",
+    "tool",
+    "start",
+    "verify",
+    "probe",
+    "close",
+    "release",
   ]);
   assert.equal(result.status, "GATEWAY_TRUST_DUAL_LAB_PROBE_CANDIDATE_COMPLETE");
   assert.equal(result.toolProbeCompleted, true);
@@ -240,7 +258,17 @@ void test("审批后及凭据准备后复验漂移均阻止任何资源创建", 
 });
 
 void test("每个编排失败阶段立即停止且只回收已取得的本地资源", async () => {
-  for (const failed of ["preflight", "lease", "reserve", "database", "plan", "tool", "start", "verify", "probe"]) {
+  for (const failed of [
+    "preflight",
+    "lease",
+    "reserve",
+    "database",
+    "plan",
+    "tool",
+    "start",
+    "verify",
+    "probe",
+  ]) {
     const f = fixture();
     f.settings.fail = failed;
     await assert.rejects(f.run(), /保留远端现场，禁止重试或自动删除/u);
@@ -265,7 +293,11 @@ void test("错数据库候选或相同工具标识拒绝并撤销尚未消费登
 });
 
 void test("交接身份漂移、复制登记或退出代次不明不得交付成功", async () => {
-  for (const key of /** @type {const} 三种证据错误。 */ (["runningMismatch", "copiedRunning", "probeMismatch"])) {
+  for (const key of /** @type {const} 三种证据错误。 */ ([
+    "runningMismatch",
+    "copiedRunning",
+    "probeMismatch",
+  ])) {
     const f = fixture();
     f.settings[key] = true;
     await assert.rejects(f.run(), /保留远端现场，禁止重试或自动删除/u);
@@ -280,7 +312,8 @@ void test("本地附着与凭据双重回收失败均固定脱敏且独立报告
   f.settings.closeFail = true;
   f.settings.releaseFail = true;
   await assert.rejects(f.run(), {
-    message: "可信采集双容器候选失败：固定工具探针及退出核验；数据库本地附着回收未确认；本地凭据回收未确认；保留远端现场，禁止重试或自动删除",
+    message:
+      "可信采集双容器候选失败：固定工具探针及退出核验；数据库本地附着回收未确认；本地凭据回收未确认；保留远端现场，禁止重试或自动删除",
   });
   assert.deepEqual(f.calls.slice(-2), ["close", "release"]);
   const completed = fixture();
@@ -295,7 +328,8 @@ void test("候选撤销失败不能阻止独立凭据回收", async () => {
   f.settings.discardFail = true;
   f.settings.releaseFail = true;
   await assert.rejects(f.run(), {
-    message: "可信采集双容器候选失败：同进程工具候选准备；本地工具候选撤销未确认；本地凭据回收未确认；保留远端现场，禁止重试或自动删除",
+    message:
+      "可信采集双容器候选失败：同进程工具候选准备；本地工具候选撤销未确认；本地凭据回收未确认；保留远端现场，禁止重试或自动删除",
   });
   assert.deepEqual(f.calls.slice(-2), ["discardPlan", "release"]);
 });

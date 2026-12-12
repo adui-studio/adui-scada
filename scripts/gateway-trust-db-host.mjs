@@ -1259,7 +1259,10 @@ export function runGatewayTrustDbDualLab(runner, image) {
       currentRun();
     },
     assertApproved: () => {
-      requireMatch(process.platform === "win32", "可信采集双容器仅允许 Windows 本机 Docker Desktop");
+      requireMatch(
+        process.platform === "win32",
+        "可信采集双容器仅允许 Windows 本机 Docker Desktop",
+      );
       // 提前拒绝仍未获得任何阶段批准的候选，后续宿主各阶段仍独立复核。
       requireDualCreationApproval();
       requireDualDatabaseStartupApproval();
@@ -1267,7 +1270,8 @@ export function runGatewayTrustDbDualLab(runner, image) {
     },
     createLease: createGatewayTrustSecretLease,
     reserve: () => reserveGatewayTrustDbResources(currentRun()),
-    createDatabase: (_runner, reserved) => createStoppedGatewayTrustDbContainer(currentRun(), reserved),
+    createDatabase: (_runner, reserved) =>
+      createStoppedGatewayTrustDbContainer(currentRun(), reserved),
     prepareTool: (_runner, database, proof) =>
       prepareGatewayTrustDbDualStoppedPlan(currentRun(), database, proof),
     discardPlan: (_runner, plan) => discardGatewayTrustDbDualStoppedPlan(run, plan),
