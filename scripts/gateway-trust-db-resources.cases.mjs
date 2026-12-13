@@ -2870,10 +2870,7 @@ void test("固定双容器接线拒绝同名工具、镜像漂移及复制的镜
 });
 
 void test("真实双容器入口不能从其他进程入口直接申请审批", async () => {
-  await assert.rejects(
-    runGatewayTrustDbDualLabApproved(),
-    /仅允许固定实验入口单次执行/u,
-  );
+  await assert.rejects(runGatewayTrustDbDualLabApproved(), /仅允许固定实验入口单次执行/u);
 });
 
 void test("原候选入口不接受调用方注入审批且不创建任何资源", async () => {

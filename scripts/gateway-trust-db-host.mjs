@@ -719,7 +719,11 @@ const dualOperationApprovals = new WeakMap();
 /** @param {DualStoppedContext} context 原双容器上下文。 @param {string} message 固定拒绝诊断。 @param {Runner} [runner] 原附着端口。 */
 function getDualOperationApproval(context, message, runner) {
   const entry = dualOperationApprovals.get(context.database);
-  if (!entry || entry.runner.run !== context.run || (runner !== undefined && entry.runner !== runner)) {
+  if (
+    !entry ||
+    entry.runner.run !== context.run ||
+    (runner !== undefined && entry.runner !== runner)
+  ) {
     entry?.approval.close();
     throw new GatewayTrustHostError(message);
   }
@@ -1089,7 +1093,9 @@ export async function startGatewayTrustDbDualDatabase(runner, record, lease) {
       },
     });
     // 在附着仍受本函数失败回收保护时绑定原交接记录。
-    getDualOperationApproval(context, "可信采集数据库引导审批登记缺失", runner).bindRunning(running);
+    getDualOperationApproval(context, "可信采集数据库引导审批登记缺失", runner).bindRunning(
+      running,
+    );
     dualDatabaseRunningRecords.set(running, registration);
     return running;
   } catch {
@@ -1327,7 +1333,9 @@ async function runGatewayTrustDbDualLabInternal(runner, image, approval) {
           "可信采集双容器仅允许 Windows 本机 Docker Desktop",
         );
         if (!approval) {
-          throw new GatewayTrustHostError("可信采集原生工具镜像风险与操作授权尚未获批准；未创建或启动容器");
+          throw new GatewayTrustHostError(
+            "可信采集原生工具镜像风险与操作授权尚未获批准；未创建或启动容器",
+          );
         }
         approval.assertReady();
       },
@@ -1413,7 +1421,12 @@ export async function runGatewayTrustDbDualLabApproved() {
       throw new GatewayTrustHostError("可信采集本次镜像原始证据或回收未确认");
     }
     stage = "已评审镜像范围与三项独立操作确认";
-    const approval = createGatewayTrustDualOperationApproval(args, process.platform, session.runner, image);
+    const approval = createGatewayTrustDualOperationApproval(
+      args,
+      process.platform,
+      session.runner,
+      image,
+    );
     stage = "双容器固定同进程实验";
     const result = await runGatewayTrustDbDualLabInternal(session.runner, image, approval);
     return Object.freeze({

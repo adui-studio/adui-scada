@@ -88,7 +88,9 @@ export function createGatewayTrustDualOperationApproval(args, platform, runner, 
     /** @param {Database} record 本次新建数据库原记录。 */
     bindDatabase(record) {
       requireMatch(
-        stage === "reserving" && Object.isFrozen(record) && idPattern.test(record.containerId) &&
+        stage === "reserving" &&
+          Object.isFrozen(record) &&
+          idPattern.test(record.containerId) &&
           /^[0-9a-f]{32}$/u.test(record.creationId),
       );
       database = record;
@@ -102,24 +104,41 @@ export function createGatewayTrustDualOperationApproval(args, platform, runner, 
     /** @param {Stopped} record 本次实际双停止态登记。 */
     bindStopped(record) {
       requireMatch(
-        stage === "creatingTool" && Object.isFrozen(record) && record.databaseId === database?.containerId &&
-          idPattern.test(record.toolId) && record.toolId !== record.databaseId && record.imageId === image.imageId &&
-          record.toolCreationVerified === true && record.startupAdmitted === false,
+        stage === "creatingTool" &&
+          Object.isFrozen(record) &&
+          record.databaseId === database?.containerId &&
+          idPattern.test(record.toolId) &&
+          record.toolId !== record.databaseId &&
+          record.imageId === image.imageId &&
+          record.toolCreationVerified === true &&
+          record.startupAdmitted === false,
       );
       stopped = record;
       stage = "stopped";
     },
     /** @param {unknown} port 原宿主端口。 @param {Image} proof 原镜像。 @param {Database} db 原数据库。 @param {Stopped} record 原双停止态。 */
     consumeDatabaseStartup(port, proof, db, record) {
-      requireMatch(stage === "stopped" && port === run && proof === image && db === database && record === stopped);
+      requireMatch(
+        stage === "stopped" &&
+          port === run &&
+          proof === image &&
+          db === database &&
+          record === stopped,
+      );
       stage = "startingDatabase";
     },
     /** @param {Running} record 本次原交接登记。 */
     bindRunning(record) {
       requireMatch(
-        stage === "startingDatabase" && Object.isFrozen(record) && record.databaseId === stopped?.databaseId &&
-          record.toolId === stopped?.toolId && record.imageId === image.imageId && record.toolCreationVerified === true &&
-          record.bootstrapHandoff === true && record.toolStarted === false && record.databaseAuthenticated === false &&
+        stage === "startingDatabase" &&
+          Object.isFrozen(record) &&
+          record.databaseId === stopped?.databaseId &&
+          record.toolId === stopped?.toolId &&
+          record.imageId === image.imageId &&
+          record.toolCreationVerified === true &&
+          record.bootstrapHandoff === true &&
+          record.toolStarted === false &&
+          record.databaseAuthenticated === false &&
           record.startupAdmitted === false,
       );
       running = record;
@@ -127,7 +146,13 @@ export function createGatewayTrustDualOperationApproval(args, platform, runner, 
     },
     /** @param {unknown} port 原宿主端口。 @param {Image} proof 原镜像。 @param {Database} db 原数据库。 @param {Running} record 原交接。 */
     consumeProbeStartup(port, proof, db, record) {
-      requireMatch(stage === "running" && port === run && proof === image && db === database && record === running);
+      requireMatch(
+        stage === "running" &&
+          port === run &&
+          proof === image &&
+          db === database &&
+          record === running,
+      );
       stage = "consumed";
     },
     close,

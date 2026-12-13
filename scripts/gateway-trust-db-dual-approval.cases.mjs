@@ -49,23 +49,53 @@ function fixture() {
 
 void test("仅接受三个独立固定确认且不接受其他平台、缺项或额外参数", () => {
   assert.equal(assertGatewayTrustDualOperationRequest(args, "win32"), undefined);
-  for (const bad of [[], args.slice(1), [args[0], args[0], args[2]], [...args].reverse(), [...args, "额外参数"]]) {
-    assert.throws(() => assertGatewayTrustDualOperationRequest(bad, "win32"), /三项独立固定操作确认/u);
+  for (const bad of [
+    [],
+    args.slice(1),
+    [args[0], args[0], args[2]],
+    [...args].reverse(),
+    [...args, "额外参数"],
+  ]) {
+    assert.throws(
+      () => assertGatewayTrustDualOperationRequest(bad, "win32"),
+      /三项独立固定操作确认/u,
+    );
   }
   assert.throws(() => assertGatewayTrustDualOperationRequest(args, "linux"), /Windows 本机环境/u);
 });
 
 void test("每项镜像摘要和拒绝标志均绑定于已评审范围", () => {
   const runner = { run: () => undefined };
-  for (const key of /** @type {const} 固定镜像摘要字段。 */ (["imageId", "targetDigest", "manifestDigest", "configDigest", "buildMetadataDigest"])) {
+  for (const key of /** @type {const} 固定镜像摘要字段。 */ ([
+    "imageId",
+    "targetDigest",
+    "manifestDigest",
+    "configDigest",
+    "buildMetadataDigest",
+  ])) {
     const wrong = Object.freeze({ ...image, [key]: "sha256:" + "0".repeat(64) });
-    assert.throws(() => createGatewayTrustDualOperationApproval(args, "win32", runner, wrong), /已评审的有限操作范围/u);
+    assert.throws(
+      () => createGatewayTrustDualOperationApproval(args, "win32", runner, wrong),
+      /已评审的有限操作范围/u,
+    );
   }
-  for (const key of /** @type {const} 未获准的固定标志。 */ (["buildMetadataBound", "toolImageApproved", "startupAdmitted", "imageContentVerified", "imageSecurityVerified"])) {
+  for (const key of /** @type {const} 未获准的固定标志。 */ ([
+    "buildMetadataBound",
+    "toolImageApproved",
+    "startupAdmitted",
+    "imageContentVerified",
+    "imageSecurityVerified",
+  ])) {
     const wrong = Object.freeze({ ...image, [key]: !image[key] });
-    assert.throws(() => createGatewayTrustDualOperationApproval(args, "win32", runner, wrong), /已评审的有限操作范围/u);
+    assert.throws(
+      () => createGatewayTrustDualOperationApproval(args, "win32", runner, wrong),
+      /已评审的有限操作范围/u,
+    );
   }
-  assert.throws(() => createGatewayTrustDualOperationApproval(args, "win32", runner, { ...image }), /已评审的有限操作范围/u);
+  assert.throws(
+    () => createGatewayTrustDualOperationApproval(args, "win32", runner, { ...image }),
+    /已评审的有限操作范围/u,
+  );
 });
 
 void test("原记录按三项操作顺序消费且完成后不能重放", () => {
@@ -91,7 +121,10 @@ void test("创建前拒绝跳过前置阶段、重复资源申请以及错误创
   assert.throws(() => second.approval.beginReservation(), denied);
   const third = fixture();
   third.approval.beginReservation();
-  assert.throws(() => third.approval.bindDatabase(Object.freeze({ ...db, creationId: "b".repeat(64) })), denied);
+  assert.throws(
+    () => third.approval.bindDatabase(Object.freeze({ ...db, creationId: "b".repeat(64) })),
+    denied,
+  );
 });
 
 void test("复制原镜像或数据库登记、错误端口均永久废止审批", () => {
@@ -100,11 +133,15 @@ void test("复制原镜像或数据库登记、错误端口均永久废止审批
     approval.beginReservation();
     approval.bindDatabase(db);
     if (mode === "漂移") runner.run = () => undefined;
-    assert.throws(() => approval.consumeToolCreation(
-      mode === "端口" ? () => undefined : port,
-      mode === "镜像" ? Object.freeze({ ...image }) : image,
-      mode === "数据库" ? Object.freeze({ ...db }) : db,
-    ), denied);
+    assert.throws(
+      () =>
+        approval.consumeToolCreation(
+          mode === "端口" ? () => undefined : port,
+          mode === "镜像" ? Object.freeze({ ...image }) : image,
+          mode === "数据库" ? Object.freeze({ ...db }) : db,
+        ),
+      denied,
+    );
     assert.throws(() => approval.consumeToolCreation(port, image, db), denied);
   }
 });
@@ -117,14 +154,23 @@ void test("双停止态必须来自正确代次及独立工具容器，复制不
     approval.consumeToolCreation(port, image, db);
     if (mode === "复制") {
       approval.bindStopped(stopped);
-      assert.throws(() => approval.consumeDatabaseStartup(port, image, db, Object.freeze({ ...stopped })), denied);
+      assert.throws(
+        () => approval.consumeDatabaseStartup(port, image, db, Object.freeze({ ...stopped })),
+        denied,
+      );
     } else {
-      assert.throws(() => approval.bindStopped(Object.freeze({
-        ...stopped,
-        databaseId: mode === "错库" ? "e".repeat(64) : stopped.databaseId,
-        toolId: mode === "同容器" ? db.containerId : stopped.toolId,
-        toolCreationVerified: mode !== "来源",
-      })), denied);
+      assert.throws(
+        () =>
+          approval.bindStopped(
+            Object.freeze({
+              ...stopped,
+              databaseId: mode === "错库" ? "e".repeat(64) : stopped.databaseId,
+              toolId: mode === "同容器" ? db.containerId : stopped.toolId,
+              toolCreationVerified: mode !== "来源",
+            }),
+          ),
+        denied,
+      );
     }
     assert.throws(() => approval.consumeDatabaseStartup(port, image, db, stopped), denied);
   }
@@ -140,14 +186,23 @@ void test("交接必须保持工具未启动和数据库未认证，复制交接
     approval.consumeDatabaseStartup(port, image, db, stopped);
     if (mode === "复制") {
       approval.bindRunning(running);
-      assert.throws(() => approval.consumeProbeStartup(port, image, db, Object.freeze({ ...running })), denied);
+      assert.throws(
+        () => approval.consumeProbeStartup(port, image, db, Object.freeze({ ...running })),
+        denied,
+      );
     } else {
-      assert.throws(() => approval.bindRunning(Object.freeze({
-        ...running,
-        toolId: mode === "错工具" ? "d".repeat(64) : running.toolId,
-        databaseAuthenticated: mode === "已认证",
-        toolStarted: mode === "已启动",
-      })), denied);
+      assert.throws(
+        () =>
+          approval.bindRunning(
+            Object.freeze({
+              ...running,
+              toolId: mode === "错工具" ? "d".repeat(64) : running.toolId,
+              databaseAuthenticated: mode === "已认证",
+              toolStarted: mode === "已启动",
+            }),
+          ),
+        denied,
+      );
     }
     assert.throws(() => approval.consumeProbeStartup(port, image, db, running), denied);
   }
@@ -168,7 +223,12 @@ void test("失败或退出撤销后不能继续且不会影响另一次显式申
 
 void test("固定真实入口缺失或重复确认时以非零退出且无成功报告", () => {
   const entry = fileURLToPath(new URL("./gateway-trust-db-dual-run.mjs", import.meta.url));
-  for (const invalid of [[], args.slice(0, 2), [args[0], args[0], args[2]], [...args, "额外参数"]]) {
+  for (const invalid of [
+    [],
+    args.slice(0, 2),
+    [args[0], args[0], args[2]],
+    [...args, "额外参数"],
+  ]) {
     const result = spawnSync(process.execPath, [entry, ...invalid], {
       input: "{}",
       encoding: "utf8",
