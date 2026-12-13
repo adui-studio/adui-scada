@@ -7028,3 +7028,20 @@ Windows 增量验收：`pnpm run build:core && pnpm run test:gateway:fins && nod
 保留上述独立原始 JSON、镜像与四份本机证据，不重新构建或自动选择最新回执；下一阶段实际运行前需同进程重新取得原审核对象、获得独立审批并复核资源与创建代次。现有固定接线三道拒绝不变，禁止提前创建凭据或任何远端资源。未来新增审批相关测试须验证无审批零副作用、缺项、错阶段、复制、漂移、重复消费和失败回收；实际构建及身份预检已通过，无须重跑历史 200 项、单库空库或退役专项。
 
 本次仅提交实机证据和下一阶段操作审批设计，不改变业务代码、测试、依赖、锁、Schema、默认 ready 或任何真实门禁。未执行新增文档质量链、真实 Docker 或数据库操作；未逐段重新通读 AI_MISTAKES 全文，故不开始修改代码。已有 199/200 正式质量结果（1 既有平台跳过、0 失败）保持，不要求重复构建、身份专项或已关闭单库实验。PR #308 保持 Draft、Assignee adui-dev，不合并。
+
+## 2026-12-14 · A9-07c3b2 双容器独立审批及有限实机入口候选
+
+维护者确认 §11.8.96 三项有限非生产操作范围，依 [ADR-0080 第 11.8.97 节](adr/0080-gateway-trust-postgresql-transaction.md) 新增私有一次性审批状态机及固定 `db:prisma8:gateway:lab:dual:probe` 实机入口，原候选仍拒绝外部审批；固定原报告复验及原同进程宿主，资源创建/空库引导/探针各独立消费。局部原生 Node 9/9、strict checkJs、V8 接线适配 5/5；新增既有宿主拒绝 2 项，正式预计 180 项（1 既有平台跳过）及真实双容器待验收。业务初始化、原生实际数据库认证、生产/写入/计划准入仍关闭，完整审计延期，原 Draft，不重复旧实验。
+
+协作 Linux Node.js 22.16.0 新增独立审批 9/9（285.467611ms、0 失败/取消/跳过），覆盖三项固定参数、五个摘要字段与拒绝标志、顺序、重放、复制、错误端口/创建代次、停止态及交接证据、失效和四种真实 CLI 子进程非法确认。三份新 MJS node --check、两个独立审批 MJS TypeScript 5.8.3 strict checkJs（使用已安装 ts-node 的 Node 声明目录）通过；实际本地 Git Blob 分别 cf164ffe54c136d7c64afd50ba0542d7bf450305、11f6b5d9be16670ba3762ccfd792194c825952e9、3a653a93a495d372517691f79436848d613638ae 与远端候选一致。真实 Linux 完整三确认 CLI 也在导入宿主模块前退出 1；未运行 Windows 正向入口。
+
+从候选 Git Blob 提取原同进程编排及新增宿主接线、三道真实门禁和私有登记函数，用固定合成端口执行 V8 适配 5/5（正向顺序、默认拒绝、复制 Runner、复制交接、漂移）；无真实 Docker、凭据或数据库。四份变更 MJS 移除 ESM 声明、替换 import.meta 的 V8 语法解析通过，不是完整 Node/TS/Vite+ 检查。package JSON 与共享配置精确测试入口及实际入口排除 ready 静态核对通过。新增既有宿主两项拒绝回归尚未在真实 Node 完整仓库执行；正式宿主预计 180 项（169+9+2，保留 1 个既有 Windows Bash 跳过）。AI_MISTAKES 重新取得全文 2540 行、360024 字符并程序扫描全部条目、复核相关 E-015/016、E-169、E-263/265、E-288～293 等，不冒称逐段人工通读。协作缺 Docker、pnpm、vp，Git 直接连接 DNS 失败，未完成正式 Windows/Vite+、中文、共享配置、文档或实际双容器运行；没有新增依赖、锁、Schema、原生工具构建定义变化。原 PR #308 保持 Draft、Assignee adui-dev，不合并。
+
+质量验收先格式化再执行 `pnpm run messages:check`、`vp check`（必须零警告错误）、`pnpm run config:check`、`pnpm run test:gateway:trust:host`、`pnpm run docs:check`、`git diff --check`；不重复此前真实构建、身份独立验收或归档/导出 31 项。正式质量通过后，使用已保留原构建报告 `.artifacts/gateway-trust-native-tool/build-report-b2813a6a71b94d908f8fe92de7e31e72.json` 的原始标准输入运行固定命令：
+
+```powershell
+Get-Content -Raw -LiteralPath ".artifacts/gateway-trust-native-tool/build-report-b2813a6a71b94d908f8fe92de7e31e72.json" |
+    pnpm run db:prisma8:gateway:lab:dual:probe --confirm-create-gateway-trust-dual-resources --confirm-bootstrap-gateway-trust-dual-database --confirm-start-gateway-trust-dual-probe
+```
+
+本次不要求重新构建、重选报告、自动重试、清理现场或操作其他容器；取得实际 JSON、退出码后再核验远端资源状态与独立处置方案。

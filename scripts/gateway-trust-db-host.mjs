@@ -18,7 +18,14 @@ import {
 } from "./gateway-trust-db-native-tool.mjs";
 import { reviewGatewayTrustNativeProbeTransition } from "./gateway-trust-db-native-lifecycle.mjs";
 import { executeGatewayTrustNativeProbe } from "./gateway-trust-db-native-probe.mjs";
-import { executeGatewayTrustDualLabCandidate } from "./gateway-trust-db-dual-lab.mjs";
+import {
+  executeGatewayTrustDualLabCandidate,
+  GatewayTrustDualLabError,
+} from "./gateway-trust-db-dual-lab.mjs";
+import {
+  assertGatewayTrustDualOperationRequest,
+  createGatewayTrustDualOperationApproval,
+} from "./gateway-trust-db-dual-approval.mjs";
 import { createGatewayTrustSecretLease } from "./gateway-trust-db-secrets.mjs";
 
 const indexDigest = "sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e";
@@ -705,6 +712,20 @@ const dualStoppedPlans = new WeakMap();
 /** @type {WeakMap<Readonly<DualStoppedRecord>, DualStoppedContext>} 只读登记与原端口及证据绑定。 */
 const dualStoppedRecords = new WeakMap();
 
+/** @typedef {ReturnType<typeof createGatewayTrustDualOperationApproval>} DualOperationApproval 本次有限操作审批。 */
+/** @type {WeakMap<Readonly<StoppedRecord>, {approval: DualOperationApproval, runner: Runner}>} 私有审批仅绑定真实新建的原数据库登记。 */
+const dualOperationApprovals = new WeakMap();
+
+/** @param {DualStoppedContext} context 原双容器上下文。 @param {string} message 固定拒绝诊断。 @param {Runner} [runner] 原附着端口。 */
+function getDualOperationApproval(context, message, runner) {
+  const entry = dualOperationApprovals.get(context.database);
+  if (!entry || entry.runner.run !== context.run || (runner !== undefined && entry.runner !== runner)) {
+    entry?.approval.close();
+    throw new GatewayTrustHostError(message);
+  }
+  return entry.approval;
+}
+
 /** @param {Pick<DualStoppedContext, "run" | "image">} context 原端口与同模块镜像证据。 */
 function verifyNativeImageOnHost(context) {
   const raw = checked(
@@ -727,7 +748,7 @@ function requireDualPlanSnapshot(context) {
 }
 
 /**
- * 消费原单库停止态记录，生成只读双容器创建候选。没有真实创建或启动入口。
+ * 消费原单库停止态记录，生成只读双容器创建候选。本函数不创建或启动工具。
  * @param {DockerRun} run 同一本机端口。
  * @param {Readonly<StoppedRecord>} database 本进程实际登记的数据库停止态记录。
  * @param {NativeImageProof} image 同模块原始构建元数据审核记录。
@@ -777,16 +798,19 @@ export function verifyGatewayTrustDbDualStoppedPlan(run, plan) {
 }
 
 /**
- * 固定宿主审批门禁；当前只有供应链取证候选，没有可签发实际操作的审批记录。
- * 不接受外部确认值或可注入审批器；未来审批必须独立绑定原镜像和本次资源。
- * @returns {void} 当前阶段始终拒绝。
+ * 仅消费私有原数据库登记绑定的本次有限工具创建审批。
+ * 不接受外部确认值或可注入审批器；缺失、错代次或已消费均拒绝。
+ * @param {DualStoppedContext} context 原双容器上下文。
  */
-function requireDualCreationApproval() {
-  throw new GatewayTrustHostError("可信采集原生工具镜像风险与操作授权尚未获批准；未创建或启动容器");
+function requireDualCreationApproval(context) {
+  getDualOperationApproval(
+    context,
+    "可信采集原生工具镜像风险与操作授权尚未获批准；未创建或启动容器",
+  ).consumeToolCreation(context.run, context.image, context.database);
 }
 
 /**
- * 同进程一次性固定停止态创建编排；当前审批门禁始终拒绝实际创建。
+ * 同进程一次性固定停止态创建编排；没有私有本次审批时拒绝实际创建。
  * 不接受任意命令、容器标识或调用方审批器；只有独立批准后才可能进入固定创建步骤。
  * @param {DockerRun} run 同一本机端口。
  * @param {Readonly<DualStoppedPlan>} plan 原候选对象。
@@ -812,9 +836,13 @@ export function requestGatewayTrustDbDualStoppedCreation(run, plan) {
         "可信采集固定工具创建参数已漂移",
       );
     },
-    assertApproved: requireDualCreationApproval,
+    assertApproved: () => requireDualCreationApproval(context),
     createStopped: () => checked(run, [...plan.createArgs], "固定原生工具停止态创建"),
-    verifyCreated: (toolId) => captureDualStoppedRecord(context, toolId, true),
+    verifyCreated: (toolId) => {
+      const record = captureDualStoppedRecord(context, toolId, true);
+      getDualOperationApproval(context, "可信采集工具创建审批登记缺失").bindStopped(record);
+      return record;
+    },
   });
 }
 
@@ -967,16 +995,22 @@ export function discardGatewayTrustDbDualStopped(run, record) {
 const dualDatabaseRunningRecords = new WeakMap();
 
 /**
- * 当前未取得镜像风险及数据库初始化的独立批准，不接受调用方覆盖。
- * @returns {void} 当前始终拒绝；工具启动仍须另行固定执行契约。
+ * 仅消费本次真实双停止态登记的专用空库引导审批，不接受调用方覆盖。
+ * @param {DualStoppedContext} context 原双容器上下文。
+ * @param {Runner} runner 本次原宿主及附着端口。
+ * @param {Readonly<DualStoppedRecord>} record 本次真实创建登记。
  */
-function requireDualDatabaseStartupApproval() {
-  throw new GatewayTrustHostError("可信采集双容器数据库初始化操作尚未获批准");
+function requireDualDatabaseStartupApproval(context, runner, record) {
+  getDualOperationApproval(
+    context,
+    "可信采集双容器数据库初始化操作尚未获批准",
+    runner,
+  ).consumeDatabaseStartup(context.run, context.image, context.database, record);
 }
 
 /**
  * 未来只启动本次已验证创建来源的数据库容器，固定探针工具仍处于从未启动的停止态。
- * 使用原引导和凭据租约，不签发工具启动、认证或数据库准入；当前审批不可通过。
+ * 使用原引导和凭据租约，不签发工具启动、认证或业务数据库准入。
  * @param {Runner} runner 同一本机端口。
  * @param {Readonly<DualStoppedRecord>} record 本次真实创建来源及停止态核验记录。
  * @param {SecretLease} lease 独立凭据租约，所有权归调用方。
@@ -1004,7 +1038,7 @@ export async function startGatewayTrustDbDualDatabase(runner, record, lease) {
       "可信采集双容器停止态证据漂移",
     );
     stage = "镜像风险及数据库初始化操作审批";
-    requireDualDatabaseStartupApproval();
+    requireDualDatabaseStartupApproval(context, runner, record);
     stage = "固定数据库引导交接";
     attachment = await startGatewayTrustBootstrap(() => {
       requireMatch(
@@ -1054,6 +1088,8 @@ export async function startGatewayTrustDbDualDatabase(runner, record, lease) {
         return registration.attachment.closeLocalAttachment();
       },
     });
+    // 在附着仍受本函数失败回收保护时绑定原交接记录。
+    getDualOperationApproval(context, "可信采集数据库引导审批登记缺失", runner).bindRunning(running);
     dualDatabaseRunningRecords.set(running, registration);
     return running;
   } catch {
@@ -1107,16 +1143,22 @@ export function verifyGatewayTrustDbDualDatabaseRunning(runner, record) {
 }
 
 /**
- * 固定工具启动必须独立取得操作批准；目前始终拒绝，不能由调用方传入确认值。
- * @returns {void} 当前没有成功分支。
+ * 仅消费本次原数据库交接登记绑定的固定工具探针审批。
+ * @param {DualStoppedContext} context 原双容器上下文。
+ * @param {Runner} runner 本次原宿主及附着端口。
+ * @param {Readonly<DualDatabaseRunningRecord>} record 本次原交接记录。
  */
-function requireDualNativeProbeApproval() {
-  throw new GatewayTrustHostError("可信采集固定工具启动操作尚未获批准");
+function requireDualNativeProbeApproval(context, runner, record) {
+  getDualOperationApproval(
+    context,
+    "可信采集固定工具启动操作尚未获批准",
+    runner,
+  ).consumeProbeStartup(context.run, context.image, context.database, record);
 }
 
 /**
  * 消费原同进程数据库交接记录，未来仅启动本次固定工具 ID 并等待唯一退出。
- * 不接受命令或审批器；当前审批固定拒绝。失败后不恢复旧记录，数据库附着仍归原调用方。
+ * 不接受命令或审批器；缺少私有审批即拒绝。失败后不恢复旧记录，数据库附着仍归原调用方。
  * @param {Runner} runner 同一本机端口。
  * @param {Readonly<DualDatabaseRunningRecord>} record 原真实创建来源及交接记录。
  */
@@ -1146,7 +1188,7 @@ export async function startGatewayTrustDbDualNativeProbe(runner, record) {
       "可信采集工具启动前证据漂移",
     );
     stage = "工具镜像风险及启动审批";
-    requireDualNativeProbeApproval();
+    requireDualNativeProbeApproval(context, runner, record);
     stage = "审批后固定启动前复验";
     assertCurrent();
     requireMatch(
@@ -1251,45 +1293,165 @@ export function preflightGatewayTrustDbDualHost(run, image) {
 }
 
 /**
- * 固定同进程候选接线，不接收外部审批器、命令或凭据。
- * 当前独立操作门禁固定拒绝，任何本地凭据或远端资源创建前必须通过。
+ * 原候选入口保持默认拒绝，不接收外部审批器、命令或凭据。
  * @param {Runner} runner 原本机 Docker 端口。
  * @param {NativeImageProof} image 同模块原始镜像审核对象。
  */
 export function runGatewayTrustDbDualLab(runner, image) {
+  return runGatewayTrustDbDualLabInternal(runner, image);
+}
+
+/**
+ * 仅内部固定接线允许私有本次审批；本地秘密及远端资源创建前须通过。
+ * @param {Runner} runner 原本机 Docker 端口。
+ * @param {NativeImageProof} image 同模块原始镜像审核对象。
+ * @param {DualOperationApproval} [approval] 仅固定实际入口生成的审批。
+ */
+async function runGatewayTrustDbDualLabInternal(runner, image, approval) {
   const run = runner.run;
+  /** @type {Readonly<StoppedRecord> | undefined} 本次审批绑定的原数据库记录。 */
+  let approvedDatabase;
   function currentRun() {
     requireMatch(runner.run === run, "可信采集双容器宿主端口已漂移");
     return run;
   }
-  return executeGatewayTrustDualLabCandidate(runner, image, {
-    preflight: (_runner, proof) => {
-      preflightGatewayTrustDbDualHost(currentRun(), proof);
-      currentRun();
-    },
-    assertApproved: () => {
-      requireMatch(
-        process.platform === "win32",
-        "可信采集双容器仅允许 Windows 本机 Docker Desktop",
-      );
-      // 提前拒绝仍未获得任何阶段批准的候选，后续宿主各阶段仍独立复核。
-      requireDualCreationApproval();
-      requireDualDatabaseStartupApproval();
-      requireDualNativeProbeApproval();
-    },
-    createLease: createGatewayTrustSecretLease,
-    reserve: () => reserveGatewayTrustDbResources(currentRun()),
-    createDatabase: (_runner, reserved) =>
-      createStoppedGatewayTrustDbContainer(currentRun(), reserved),
-    prepareTool: (_runner, database, proof) =>
-      prepareGatewayTrustDbDualStoppedPlan(currentRun(), database, proof),
-    discardPlan: (_runner, plan) => discardGatewayTrustDbDualStoppedPlan(run, plan),
-    createTool: (_runner, plan) => requestGatewayTrustDbDualStoppedCreation(currentRun(), plan),
-    discardStopped: (_runner, stopped) => discardGatewayTrustDbDualStopped(run, stopped),
-    startDatabase: (r, stopped, lease) => startGatewayTrustDbDualDatabase(r, stopped, lease),
-    verifyRunning: verifyGatewayTrustDbDualDatabaseRunning,
-    startProbe: startGatewayTrustDbDualNativeProbe,
-  });
+  try {
+    return await executeGatewayTrustDualLabCandidate(runner, image, {
+      preflight: (_runner, proof) => {
+        preflightGatewayTrustDbDualHost(currentRun(), proof);
+        currentRun();
+      },
+      assertApproved: () => {
+        requireMatch(
+          process.platform === "win32",
+          "可信采集双容器仅允许 Windows 本机 Docker Desktop",
+        );
+        if (!approval) {
+          throw new GatewayTrustHostError("可信采集原生工具镜像风险与操作授权尚未获批准；未创建或启动容器");
+        }
+        approval.assertReady();
+      },
+      createLease: createGatewayTrustSecretLease,
+      reserve: () => {
+        if (!approval) throw new GatewayTrustHostError("可信采集双容器资源创建审批缺失");
+        approval.beginReservation();
+        return reserveGatewayTrustDbResources(currentRun());
+      },
+      createDatabase: (_runner, reserved) => {
+        if (!approval) throw new GatewayTrustHostError("可信采集双容器数据库创建审批缺失");
+        const database = createStoppedGatewayTrustDbContainer(currentRun(), reserved);
+        approval.bindDatabase(database);
+        approvedDatabase = database;
+        dualOperationApprovals.set(database, { approval, runner });
+        return database;
+      },
+      prepareTool: (_runner, database, proof) =>
+        prepareGatewayTrustDbDualStoppedPlan(currentRun(), database, proof),
+      discardPlan: (_runner, plan) => discardGatewayTrustDbDualStoppedPlan(run, plan),
+      createTool: (_runner, plan) => requestGatewayTrustDbDualStoppedCreation(currentRun(), plan),
+      discardStopped: (_runner, stopped) => discardGatewayTrustDbDualStopped(run, stopped),
+      startDatabase: (r, stopped, lease) => startGatewayTrustDbDualDatabase(r, stopped, lease),
+      verifyRunning: verifyGatewayTrustDbDualDatabaseRunning,
+      startProbe: startGatewayTrustDbDualNativeProbe,
+    });
+  } finally {
+    // 只撤销本地审批，不改变原编排的附着、租约或远端现场所有权。
+    if (approvedDatabase !== undefined) dualOperationApprovals.delete(approvedDatabase);
+    approval?.close();
+  }
+}
+
+let approvedDualInvocationStarted = false;
+
+/**
+ * 固定 Windows 真实入口，无可注入端口、镜像对象或审批器。
+ * 三项明确操作确认与原构建报告均来自本次 CLI，不能恢复先前进程的登记。
+ */
+export async function runGatewayTrustDbDualLabApproved() {
+  requireMatch(
+    process.argv[1] &&
+      resolve(process.argv[1]) === resolve(import.meta.dirname, "gateway-trust-db-dual-run.mjs") &&
+      !approvedDualInvocationStarted,
+    "可信采集双容器仅允许固定实验入口单次执行",
+  );
+  const args = process.argv.slice(2);
+  assertGatewayTrustDualOperationRequest(args, process.platform);
+  approvedDualInvocationStarted = true;
+  let stage = "独立原构建报告";
+  try {
+    const { readOriginalReport, reviewRetainedNativeToolBuildEvidence } =
+      await import("./gateway-trust-db-native-receipt.mjs");
+    const { readBounded } = await import("./gateway-trust-db-native-build-run.mjs");
+    const { createLocalDockerRunner } = await import("./docker-opcua-lab.mjs");
+    const { runGatewayTrustNativeToolIdentityExport } =
+      await import("./gateway-trust-db-native-export.mjs");
+    /** @type {{runner?: Runner}} 仅本次固定本机端口。 */
+    const session = {};
+    const original = readOriginalReport();
+    stage = "原生工具镜像身份与保留回执复验";
+    const { image, report } = await runGatewayTrustNativeToolIdentityExport(
+      resolve(import.meta.dirname, ".."),
+      original,
+      {
+        reviewReceipt: reviewRetainedNativeToolBuildEvidence,
+        createRunner: () => {
+          const runner = createLocalDockerRunner();
+          session.runner = runner;
+          return runner;
+        },
+        readBounded,
+      },
+    );
+    if (
+      !session.runner ||
+      report.status !== "GATEWAY_TRUST_NATIVE_TOOL_IDENTITY_EXPORT_REVIEWED" ||
+      report.localImageIdentityBound !== true ||
+      report.retainedEvidenceRechecked !== true ||
+      report.archiveReclaimed !== true ||
+      report.layerDigestsVerified !== false
+    ) {
+      throw new GatewayTrustHostError("可信采集本次镜像原始证据或回收未确认");
+    }
+    stage = "已评审镜像范围与三项独立操作确认";
+    const approval = createGatewayTrustDualOperationApproval(args, process.platform, session.runner, image);
+    stage = "双容器固定同进程实验";
+    const result = await runGatewayTrustDbDualLabInternal(session.runner, image, approval);
+    return Object.freeze({
+      ...result,
+      status: "GATEWAY_TRUST_DUAL_LAB_PROBE_COMPLETE",
+      limitedNonProductionOperationsConfirmed: true,
+      nativeImageId: image.imageId,
+      nativeManifestDigest: image.manifestDigest,
+      nativeConfigDigest: image.configDigest,
+      nativeTargetDigest: image.targetDigest,
+      buildMetadataDigest: image.buildMetadataDigest,
+      buildMetadataBound: true,
+      retainedEvidenceRechecked: true,
+      localImageIdentityBound: true,
+      archiveReclaimed: true,
+      layerDigestsVerified: false,
+      imageContentVerified: false,
+      imageSecurityVerified: false,
+      toolImageApproved: false,
+      resourcesCreated: true,
+      resourcesRemoved: false,
+      experimentDatabaseInitialized: true,
+      databaseAccessed: true,
+      databaseWritten: true,
+    });
+  } catch (error) {
+    if (error instanceof GatewayTrustDualLabError) throw error;
+    throw new GatewayTrustHostError(
+      "可信采集双容器实验未完成：" + stage + "；内部诊断已脱敏，禁止重试或自动删除",
+    );
+  }
+}
+
+/** @param {unknown} error 只公开本模块及固定编排生成的脱敏错误。 */
+export function gatewayTrustDbDualOperationErrorMessage(error) {
+  return error instanceof GatewayTrustHostError || error instanceof GatewayTrustDualLabError
+    ? error.message
+    : "内部诊断已脱敏，禁止重试或自动删除";
 }
 
 /** @typedef {StoppedRecord & {runningFingerprint: string, closeLocalAttachment: () => Promise<void>}} RunningRecord 仅交接与宿主证据，不含数据库认证证明。 */

@@ -37,6 +37,7 @@ import {
   verifyGatewayTrustDbDualDatabaseRunning,
   startGatewayTrustDbDualNativeProbe,
   runGatewayTrustDbDualLab,
+  runGatewayTrustDbDualLabApproved,
 } from "./gateway-trust-db-host.mjs";
 import {
   gatewayTrustBootstrap,
@@ -2866,4 +2867,30 @@ void test("固定双容器接线拒绝同名工具、镜像漂移及复制的镜
     assert.equal(f.fresh.state.volume, null);
     assert.equal(f.fresh.state.container, null);
   }
+});
+
+void test("真实双容器入口不能从其他进程入口直接申请审批", async () => {
+  await assert.rejects(
+    runGatewayTrustDbDualLabApproved(),
+    /仅允许固定实验入口单次执行/u,
+  );
+});
+
+void test("原候选入口不接受调用方注入审批且不创建任何资源", async () => {
+  const f = dualLabFixture();
+  let invoked = false;
+  const externalApproval = {
+    assertReady() {
+      invoked = true;
+    },
+  };
+  await assert.rejects(
+    Reflect.apply(runGatewayTrustDbDualLab, undefined, [f.runner, f.dual.image, externalApproval]),
+    /镜像风险与独立操作审批/u,
+  );
+  assert.equal(invoked, false);
+  assert.ok(f.calls.every((args) => args[0] === "info" || ["ls", "inspect"].includes(args[1])));
+  assert.equal(f.fresh.state.network, null);
+  assert.equal(f.fresh.state.volume, null);
+  assert.equal(f.fresh.state.container, null);
 });

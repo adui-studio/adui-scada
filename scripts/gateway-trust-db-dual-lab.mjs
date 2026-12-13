@@ -1,6 +1,9 @@
 const idPattern = /^[0-9a-f]{64}$/u;
 const imagePattern = /^sha256:[0-9a-f]{64}$/u;
 
+// 仅固定编排阶段及本地回收错误允许实际入口公开。
+export class GatewayTrustDualLabError extends Error {}
+
 /** @typedef {{imageId: string}} ImageProof 原工具镜像证据。 */
 /** @typedef {{release: () => void}} Lease 本次独立凭据租约。 */
 /** @typedef {{containerId: string, creationId: string}} Database 本次停止态数据库登记。 */
@@ -167,7 +170,7 @@ export async function executeGatewayTrustDualLabCandidate(runner, image, operati
     }
   }
   if (!completed || failures.length > 0) {
-    throw new Error(
+    throw new GatewayTrustDualLabError(
       "可信采集双容器候选失败：" +
         (failures.join("；") || "证据缺失") +
         "；保留远端现场，禁止重试或自动删除",

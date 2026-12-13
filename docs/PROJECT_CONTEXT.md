@@ -5475,3 +5475,17 @@ clientScramRequired、nativeConnectionVerified、planningConnectionVerified、da
 - 审批与生命周期：三项各自独立确认、范围和当次实际镜像身份绑定；未来候选须在任何秘密及资源创建之前拒绝缺项，并在每阶段按实际完整资源 ID、创建代次、原 runner、镜像对象及阶段登记复核并一次性消费。不得接收调用方布尔值、可注入审批器或先前 CLI 输出作为可信审批凭据，不将测试替身或记录复制当授权。拒绝缺失、重复、错阶段、漂移、跨进程重放及额外输入；失败保留远端现场，独立回收本地附着和凭据，不自动重试、停止或删除。成功也不推定远端数据库退出、后端回收或实际认证通过。后续原生同连接 SCRAM、实时 45 项新增对象预览、十二表初始化、119 条注释、目录/ACL、事务及回收按既定顺序另行评审。
 
 本次仅提交实机证据和下一阶段操作审批设计，不改变业务代码、测试、依赖、锁、Schema、默认 ready 或任何真实门禁。未执行新增文档质量链、真实 Docker 或数据库操作；未逐段重新通读 AI_MISTAKES 全文，故不开始修改代码。已有 199/200 正式质量结果（1 既有平台跳过、0 失败）保持，不要求重复构建、身份专项或已关闭单库实验。PR #308 保持 Draft、Assignee adui-dev，不合并。
+
+#### 2026-12-14 · A9-07c3b2 双容器独立审批及有限实机入口候选
+
+维护者在 §11.8.96 实际镜像身份预检通过后明确同意三项有限非生产操作的范围：创建本次专用独占网络、数据卷和两个固定容器；启动固定 PG19 并执行专用实验空库引导；启动固定 Node 工具探针并核验握手、隔离快照和退出。此为实现及有限实验范围授权，不包含业务十二表初始化、业务 DDL/DML、原生实际数据库连接、检查角色授权、生产部署或风险普遍接受。每次实际入口仍须维护者显式在 Windows 本机独占 Docker Desktop 执行三项确认，不把本段文档或聊天记录当作可重放凭据。
+
+新增 gateway-trust-db-dual-approval.mjs 纯状态机，固定 §11.8.96 已评审的实际 image/target、manifest、config、buildMetadata 摘要及原未准入标志，不接受镜像替换、额外参数、遗漏/重复/乱序确认或其他平台。三项确认作为本次固定 CLI 输入，不接受调用方布尔审批或外部审批器；纯状态机合成对象不能被宿主导入为真实授权。新增 gateway-trust-db-dual-run.mjs，固定入口以原构建回执 STDIN 重新取得原生工具同模块审核对象及原本机 Runner，要求身份导出、原回执复核和临时归档回收通过；固定入口自身与宿主均核对三项参数，且宿主无参真实入口核对实际入口路径、每进程仅一次调用。原 runGatewayTrustDbDualLab 保持无授权拒绝，额外审批参数不生效。
+
+宿主在任何秘密或远端资源创建之前进行固定双镜像与空资源预检、检查本次全部确认；租约前后原预检保留。资源创建前消费本次申请阶段，在真实停止态数据库登记后把私有审批绑定原数据库对象及 Runner，再由原工具创建、数据库引导及探针启动门禁各自消费。核对原镜像、原端口、完整数据库和工具 ID、创建标签（32 位小写十六进制）、真实停止态及交接对象；拒绝复制、阶段重入、端口和身份漂移。数据库交接绑定在原启动函数的附着回收保护内执行；失败不恢复登记，编排结束撤销私有审批，保留原本地附着与租约独立回收及远端保留、不重试、不自动删除语义。无可序列化授权或跨进程续接；新进程重新调用须由维护者重新显式确认且通过空资源预检，失败禁止自行重跑。完整 OCI 层/内容/安全和全量内置系统 ACL 仍按 §11.8.79 延期，不标为通过。
+
+成功报告候选为 GATEWAY_TRUST_DUAL_LAB_PROBE_COMPLETE，limitedNonProductionOperationsConfirmed、resourcesCreated、experimentDatabaseInitialized、databaseAccessed、databaseWritten=true（真实专用空库引导本身有必要写入），resourcesRemoved、businessSchemaWritten、databaseAuthenticated、databaseBackendsReclaimed、remoteRuntimeAfterDetachVerified、reusableSession、runtimeIsolationVerified、layerDigestsVerified、imageContentVerified、imageSecurityVerified、toolImageApproved 及各级准入仍 false。原探针固定 READY/FINISH/EOF/DONE、双运行/退出快照、实际工具退出及本地附着/秘密回收边界不变；不得将本地附着关闭推断为远端 PostgreSQL 已退出或认证成功。固定工具不读取数据库秘密、不连接数据库。后续实际认证、45 项空库预览、十二表与中文注释、目录/ACL、事务及后端回收仍按原路线和独立审批推进。
+
+协作 Linux Node.js 22.16.0 新增独立审批 9/9（285.467611ms、0 失败/取消/跳过），覆盖三项固定参数、五个摘要字段与拒绝标志、顺序、重放、复制、错误端口/创建代次、停止态及交接证据、失效和四种真实 CLI 子进程非法确认。三份新 MJS node --check、两个独立审批 MJS TypeScript 5.8.3 strict checkJs（使用已安装 ts-node 的 Node 声明目录）通过；实际本地 Git Blob 分别 cf164ffe54c136d7c64afd50ba0542d7bf450305、11f6b5d9be16670ba3762ccfd792194c825952e9、3a653a93a495d372517691f79436848d613638ae 与远端候选一致。真实 Linux 完整三确认 CLI 也在导入宿主模块前退出 1；未运行 Windows 正向入口。
+
+从候选 Git Blob 提取原同进程编排及新增宿主接线、三道真实门禁和私有登记函数，用固定合成端口执行 V8 适配 5/5（正向顺序、默认拒绝、复制 Runner、复制交接、漂移）；无真实 Docker、凭据或数据库。四份变更 MJS 移除 ESM 声明、替换 import.meta 的 V8 语法解析通过，不是完整 Node/TS/Vite+ 检查。package JSON 与共享配置精确测试入口及实际入口排除 ready 静态核对通过。新增既有宿主两项拒绝回归尚未在真实 Node 完整仓库执行；正式宿主预计 180 项（169+9+2，保留 1 个既有 Windows Bash 跳过）。AI_MISTAKES 重新取得全文 2540 行、360024 字符并程序扫描全部条目、复核相关 E-015/016、E-169、E-263/265、E-288～293 等，不冒称逐段人工通读。协作缺 Docker、pnpm、vp，Git 直接连接 DNS 失败，未完成正式 Windows/Vite+、中文、共享配置、文档或实际双容器运行；没有新增依赖、锁、Schema、原生工具构建定义变化。原 PR #308 保持 Draft、Assignee adui-dev，不合并。
