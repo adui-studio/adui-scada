@@ -493,3 +493,15 @@ A9-17 及开放 PR 中的 A9-18～A9-20 等扩展标记亦不得被重新分配�
 登记与消费分别双次独立读取，指纹必须一致；同一运行端口仅允许尝试登记一次，WeakMap 仅绑定本实例原始冻结对象、原端口和读取器。复制、序列化、跨登记器、跨端口、已消费、漂移及异常拒绝；消费开始即废止原记录，失败不恢复。报告的 clusterIdentityVerified、databaseAuthenticated、databaseAccessed、databaseWritten、databaseBackendsReclaimed、recordRecreated、reusableSession、startupAdmitted、databaseAdmissionPassed、planAdmitted、databaseWriteAdmitted、productionAdmitted 均 false。进程内记录不提供跨进程、外部并发或实际 PostgreSQL 身份认证保证；无真实连接、新凭据交接或第三个容器。下一步完成新宿主完整仓库回归与独立实际集群登记候选，不把宿主证据当作 SCRAM 认证。
 
 协作 Linux Node 22.16.0 两个完整新文件 node --check、原生 node:test 5/5（零失败、取消、跳过）、TypeScript 5.8.3 strict checkJs 通过；模块 Blob d0b887ad48e02864559b2bf7edf2ceea4b9e5681、测试 Blob 3ab68e3ed8c496fb9a3fde3b803444ba3c69dcc9 与本地实测文件一致。宿主新增接线片段 4625 个 UTF-16 码元、FNV-1a 55227227，与实际 Node 片段夹具一致；使用现有宿主依赖替身验证正常登记/消费四读、引擎/生命周期/共享网络/主进程/外部引用拒绝、回执失败、消费漂移，4/4。片段测试不是完整宿主文件或真实 Docker 实测。宿主联合脚本及共享配置精确断言同步加入新专项；未执行 Windows 全仓宿主、Vite+、中文、文档或真实 Docker/数据库操作。错误复盘全文已取得并逐节程序化扫描，结合相关防复发规则和当前源码核查；未声称逐段人工通读或正式质量链通过。PR #308 保持 Draft，不合并。
+
+### 2026-12-14 · A9-07c3b2 保留成功代次独立集群离线候选接线
+
+维护者 Windows 在 `7a00c92c1c5b34446f5eb32d70ff365da4c037eb` 实际独立宿主登记 5/5、Vite+ 945 个格式文件及 756 个受检文件零警告/Lint/TypeScript 错误、共享配置 11 个消费端、中文文案 792 个文件、Markdown 114 份、Git 差异检查退出 0。维护者推送 `b0605acebd3cfda8083805978c6584459bca131b`，远端差异仅 ADR-0080 JSON 数组排版，未发现业务或门禁变化。此前完整宿主联合回归及真实宿主登记仍未执行。
+
+本批完成独立集群离线候选接线：`gateway-trust-db-retained-auth-state.mjs` 在原一次性消费基础上增加 beginCluster 范围，原 WeakMap 记录在查询前永久消费，首尾分别双次读取原指纹（含初次登记共六读），查询失败也执行末次复核，范围结束后禁止恢复。新增 `gateway-trust-db-retained-cluster-state.mjs`，绑定原端口、成功代次、宿主指纹及固定初始查询审核报告，仅接受无符号 64 位十进制集群标识和精确报告结构；并发、重复登记、复制、序列化、跨登记器、换端口及漂移拒绝。消费只返回历史冻结候选，不恢复宿主范围或签发连接许可。
+
+新增 `gateway-trust-db-retained-cluster-session.mjs`，复用 gatewayTrustBootstrap、原成功代次完整数据库 ID、buildGatewayTrustPsqlArgs、listGatewayTrustInitialStatements 与 verifyGatewayTrustInitialConnection。仅向离线连接替身传递冻结的固定参数及语句列表，不装配 startPiped、真实 psql 执行端口或 CLI；不接受操作者指定数据库、角色、SQL 或集群 ID。实际审核器在替身连接上核对同一事务两次安装身份、集群及后端、SCRAM、回环、初始角色/四库/Schema/locale/public ACL/HBA 文件和 23 类空库目录，并确认回滚和传输关闭。宿主 createGatewayTrustRetainedClusterHostCandidate 绑定原私有登记器；候选报告 diagnosticOnly=true，clusterIdentityVerified、databaseAccessed、databaseAuthenticated、databaseWritten、databaseBackendsReclaimed、reusableSession、startupAdmitted、databaseAdmissionPassed、planAdmitted、databaseWriteAdmitted、productionAdmitted 均 false。替身事务证据不证明真实数据库状态、认证或远端后端回收。
+
+协作 Linux Node 22.16.0 重新执行上一轮三个候选完整文件语法、TypeScript 5.8.3 strict checkJs 及原生 Node 7/7（零失败/取消/跳过），三份文件 Git Blob 与本地原件一致。固定初始审核器、空库目录、psql 参数生成器、新装配及宿主新增接线片段的 V8 适配测试 12/12，其中原初始审核 8 项、新接线 4 项（含实际宿主函数片段伪造登记拒绝）；使用离线查询、Node 断言和深比较替身，不是完整 Node 宿主文件、真实 Docker、psql 或 PostgreSQL 实测。新增核心测试接入 test:gateway:trust:host，并同步共享配置精确断言；三项初始接线测试进入原 test:gateway:trust:boundary，一项宿主接线测试进入原宿主用例。正式 Windows/Vite+、全仓中文、配置、文档及完整联合测试待验收。编码前重新取得 2636 行错误复盘全文并程序化逐节筛查相关条目，未完成逐段人工通读。无依赖、锁文件、镜像、数据库 Schema 或既有执行门禁变化。
+
+本批未访问真实数据库、未读取口令、未恢复原凭据租约或运行记录、未创建第三个容器或操作现场。下一步在正式代码质量验收后，独立评审真实集群登记的专项访问授权、固定容器内凭据文件约束、真实 psql 传输与后端回收；未取得实际集群证据前不得进入真实原生认证或写入。原 PR #308 保持 Draft、Assignee adui-dev，不合并，不修改路线。

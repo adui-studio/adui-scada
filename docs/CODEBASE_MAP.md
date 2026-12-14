@@ -3025,3 +3025,11 @@ Windows 增量验收：`pnpm run build:core && pnpm run test:gateway:fins && nod
 - `scripts/gateway-trust-db-native-archive.mjs` 的 `reviewGatewayTrustNativeToolArchiveIdentity`：原 OCI 元数据审核对象，仅绑定身份，不替代原逐层归档审核。
 - `scripts/gateway-trust-db-native-export.mjs` 的 `runGatewayTrustNativeToolIdentityExport`：同进程原回执、固定本机导出及后置复核，保留原审核对象；旧完整导出仍要求层摘要通过。
 - `scripts/gateway-trust-db-dual-identity-run.mjs` 与宿主 `preflightGatewayTrustDbDualHost`：独立只读双镜像及空资源预检，所有真实操作门禁仍拒绝，CLI 报告不可恢复原登记。
+
+## A9-07c3b2 保留成功代次独立集群离线候选
+
+- `scripts/gateway-trust-db-retained-auth-state.mjs`：固定成功代次宿主登记、一次性消费及 beginCluster 首尾复核范围。
+- `scripts/gateway-trust-db-retained-cluster-state.mjs`：集群候选报告结构、无符号 64 位标识、同进程绑定与一次性消费，不签发真实访问权限。
+- `scripts/gateway-trust-db-retained-cluster-session.mjs`：离线连接替身装配，复用固定 psql 参数和初始事务审核器，不启动真实进程。
+- `scripts/gateway-trust-db-host.mjs` 的 createGatewayTrustRetainedClusterHostCandidate：绑定原宿主私有登记器，不提供真实 CLI。
+- `scripts/gateway-trust-db-retained-cluster-state.cases.mjs`、`scripts/gateway-trust-db-initial.cases.mjs`、`scripts/gateway-trust-db-host.cases.mjs`：核心及接线正负向回归，进入原宿主/边界专项。

@@ -40,6 +40,7 @@ import {
   createGatewayTrustRetainedAuthRegistry,
   gatewayTrustRetainedAuthTarget,
 } from "./gateway-trust-db-retained-auth-state.mjs";
+import { createGatewayTrustRetainedClusterCandidate } from "./gateway-trust-db-retained-cluster-session.mjs";
 
 const indexDigest = "sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e";
 const manifestDigest = "sha256:3fb624f672a1cb628d0bdc0f533cffad31345421eedf16ab1f85ed1ea0d07d2e";
@@ -2517,6 +2518,17 @@ export function registerGatewayTrustRetainedAuthHost(
 /** 消费同进程登记并再次双读复核；结果仅为宿主元数据证据。 @param {DockerRun} run 原本机端口。 @param {unknown} record 原始登记对象。 */
 export function consumeGatewayTrustRetainedAuthHost(run, record) {
   return retainedAuthRegistry.consume(run, record);
+}
+
+/**
+ * 绑定原成功代次宿主登记器和固定初始审核器的离线候选，不提供真实连接或 CLI。
+ * @param {import("./gateway-trust-db-retained-cluster-session.mjs").OpenFixture} openFixture 离线连接替身。
+ */
+export function createGatewayTrustRetainedClusterHostCandidate(openFixture) {
+  return createGatewayTrustRetainedClusterCandidate(
+    (run, record) => retainedAuthRegistry.beginCluster(run, record),
+    openFixture,
+  );
 }
 
 /**

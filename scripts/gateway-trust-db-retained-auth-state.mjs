@@ -94,6 +94,30 @@ export function createGatewayTrustRetainedAuthRegistry() {
   const attempted = new WeakSet();
   /** @type {WeakMap<object, Registration>} 仅原始冻结对象绑定原端口和读取器。 */
   const registrations = new WeakMap();
+  /** @param {DockerRun} run 原本机端口。 @param {unknown} record 本实例签发的原对象。 */
+  function take(run, record) {
+    if (record === null || typeof record !== "object") {
+      throw new Error("可信采集成功代次登记缺失、已消费或来源不一致");
+    }
+    const saved = registrations.get(record);
+    registrations.delete(record);
+    if (!saved || saved.run !== run) {
+      throw new Error("可信采集成功代次登记缺失、已消费或来源不一致");
+    }
+    return saved;
+  }
+
+  /** @param {Registration} saved 已永久消费的私有记录。 */
+  function verify(saved) {
+    try {
+      const fingerprint = readStable(saved.read);
+      if (fingerprint !== saved.fingerprint) throw new Error("可信采集成功代次宿主指纹已漂移");
+      return evidence(fingerprint, true);
+    } catch {
+      throw new Error("可信采集成功代次宿主消费复核失败；登记已废止，禁止重试");
+    }
+  }
+
   return Object.freeze({
     /** @param {DockerRun} run 原本机端口。 @param {Read} read 已绑定的完整宿主读取器。 */
     register(run, read) {
@@ -112,21 +136,21 @@ export function createGatewayTrustRetainedAuthRegistry() {
     },
     /** @param {DockerRun} run 原本机端口。 @param {unknown} record 本实例签发的原对象。 */
     consume(run, record) {
-      if (record === null || typeof record !== "object") {
-        throw new Error("可信采集成功代次登记缺失、已消费或来源不一致");
-      }
-      const saved = registrations.get(record);
-      registrations.delete(record);
-      if (!saved || saved.run !== run) {
-        throw new Error("可信采集成功代次登记缺失、已消费或来源不一致");
-      }
-      try {
-        const fingerprint = readStable(saved.read);
-        if (fingerprint !== saved.fingerprint) throw new Error("可信采集成功代次宿主指纹已漂移");
-        return evidence(fingerprint, true);
-      } catch {
-        throw new Error("可信采集成功代次宿主消费复核失败；登记已废止，禁止重试");
-      }
+      return verify(take(run, record));
+    },
+    /** 仅供独立集群候选首尾复核，不签发数据库访问许可。 @param {DockerRun} run 原本机端口。 @param {unknown} record 原始宿主登记。 */
+    beginCluster(run, record) {
+      const saved = take(run, record);
+      const consumed = verify(saved);
+      let finished = false;
+      return Object.freeze({
+        evidence: consumed,
+        finish() {
+          if (finished) throw new Error("可信采集成功代次集群复核范围已结束");
+          finished = true;
+          verify(saved);
+        },
+      });
     },
   });
 }

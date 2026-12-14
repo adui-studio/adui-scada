@@ -6,6 +6,7 @@ import {
   gatewayTrustDbTarget as target,
   preflightGatewayTrustDbHost,
   verifyPreparedGatewayTrustDbHost,
+  createGatewayTrustRetainedClusterHostCandidate,
 } from "./gateway-trust-db-host.mjs";
 
 import { verifyPreparedGatewayTrustDbReadBoundaries } from "./gateway-trust-db-boundary.mjs";
@@ -529,4 +530,21 @@ void test("宿主运行态核验接受固定索引与实际平台描述符绑定
   assert.throws(() => verifyPreparedGatewayTrustDbHost(f.run, f.record), /容器身份或状态不一致/u);
   f.container.imageManifestDescriptor = { ...descriptor, size: 3252 };
   assert.throws(() => verifyPreparedGatewayTrustDbHost(f.run, f.record), /容器身份或状态不一致/u);
+});
+
+void test("保留集群正式宿主接线拒绝伪造登记且不调用任何执行端口", async () => {
+  let opens = 0;
+  let reads = 0;
+  const run = () => {
+    reads++;
+    return { status: 0, stdout: "" };
+  };
+  const registry = createGatewayTrustRetainedClusterHostCandidate(async () => {
+    opens++;
+    throw new Error("不应打开离线连接替身");
+  });
+  await assert.rejects(registry.register(run, {}), /宿主消费失败/u);
+  await assert.rejects(registry.register(run, {}), /已使用/u);
+  assert.equal(opens, 0);
+  assert.equal(reads, 0);
 });

@@ -6,6 +6,12 @@ import {
   listGatewayTrustInitialStatements,
   verifyGatewayTrustInitialConnection,
 } from "./gateway-trust-db-initial.mjs";
+import {
+  createGatewayTrustRetainedAuthRegistry,
+  gatewayTrustRetainedAuthTarget as retained,
+} from "./gateway-trust-db-retained-auth-state.mjs";
+import { createGatewayTrustRetainedClusterCandidate } from "./gateway-trust-db-retained-cluster-session.mjs";
+import { buildGatewayTrustPsqlArgs } from "./gateway-trust-db-psql.mjs";
 
 const cluster = "7654321098765432101";
 const selects = listGatewayTrustInitialStatements().filter(
@@ -221,4 +227,91 @@ void test("第二轮初始目录缺失或漂移不能沿用第一轮通过证据
     assert.equal(f.calls.at(-1), "ROLLBACK");
     assert.equal(f.state.closes, 1);
   }
+});
+
+/** @param {import("./gateway-trust-db-retained-cluster-session.mjs").OpenFixture} openFixture 固定离线连接替身。 */
+function retainedFixture(openFixture) {
+  const host = createGatewayTrustRetainedAuthRegistry();
+  const run = () => ({ status: 0, stdout: "" });
+  const counts = { reads: 0, opens: 0 };
+  const original = host.register(run, () => {
+    counts.reads++;
+    return "a".repeat(64);
+  });
+  const registry = createGatewayTrustRetainedClusterCandidate(
+    (port, record) => host.beginCluster(port, record),
+    (args, statements) => {
+      counts.opens++;
+      assert.equal(counts.reads, 4);
+      assert.equal(Object.isFrozen(args), true);
+      assert.equal(Object.isFrozen(statements), true);
+      assert.ok(statements.every((statement) => Object.isFrozen(statement)));
+      assert.deepEqual(args, buildGatewayTrustPsqlArgs(target, retained.databaseId, target.owner));
+      assert.ok(args.includes("PGREQUIREAUTH=scram-sha-256"));
+      assert.ok(args.includes("--host=127.0.0.1"));
+      assert.ok(args.includes("--username=" + target.owner));
+      assert.ok(args.includes("--dbname=" + target.database));
+      assert.deepEqual(statements, listGatewayTrustInitialStatements());
+      return openFixture(args, statements);
+    },
+  );
+  return { registry, run, original, counts };
+}
+
+void test("保留集群离线接线复用真实初始审核器并完成固定回滚和传输关闭", async () => {
+  const f = fixture();
+  const retained = retainedFixture(async () => f.connection);
+  const report = await retained.registry.register(retained.run, retained.original);
+  assert.deepEqual(retained.counts, { reads: 6, opens: 1 });
+  assert.equal(f.state.closes, 1);
+  assert.deepEqual(f.calls, [
+    ...listGatewayTrustInitialStatements()
+      .filter((item) => item.command !== "ROLLBACK")
+      .map((item) => item.sql),
+    ...selects.map((item) => item.sql),
+    "ROLLBACK",
+  ]);
+  assert.equal(report.systemIdentifier, cluster);
+  assert.equal(report.initialQueryEvidenceMatched, true);
+  assert.equal(report.clusterIdentityVerified, false);
+  assert.equal(report.databaseAuthenticated, false);
+  assert.equal(report.databaseAccessed, false);
+  assert.equal(report.databaseBackendsReclaimed, false);
+  assert.equal(report.productionAdmitted, false);
+  assert.equal(retained.registry.consume(retained.run, report).registrationConsumed, true);
+});
+
+void test("保留集群离线接线拒绝真实审核器发现的身份漂移及回滚关闭失败", async () => {
+  for (const fault of ["identity", "rollback", "close"]) {
+    const f = fixture();
+    let reads = 0;
+    f.state.closeFails = fault === "close";
+    f.state.modify = (sql, result) => {
+      if (fault === "rollback" && sql === "ROLLBACK")
+        throw new Error("模拟敏感诊断");
+      if (fault === "identity" && sql === selects[0]?.sql && ++reads === 2)
+        return { ...result, rows: [{ ...identity(), backendPid: 102 }] };
+      return result;
+    };
+    const retained = retainedFixture(async () => f.connection);
+    await assert.rejects(retained.registry.register(retained.run, retained.original), {
+      message: "可信采集集群候选初始核验失败；保留现场，禁止重试",
+    });
+    assert.equal(f.calls.at(-1), "ROLLBACK");
+    assert.equal(f.state.closes, 1);
+    assert.deepEqual(retained.counts, { reads: 6, opens: 1 });
+    await assert.rejects(retained.registry.register(retained.run, retained.original), /已使用/u);
+  }
+});
+
+void test("保留集群离线连接替身打开失败也复核原宿主且不重试", async () => {
+  const retained = retainedFixture(async () => {
+    throw new Error("模拟敏感诊断");
+  });
+  await assert.rejects(retained.registry.register(retained.run, retained.original), {
+    message: "可信采集集群候选初始核验失败；保留现场，禁止重试",
+  });
+  assert.deepEqual(retained.counts, { reads: 6, opens: 1 });
+  await assert.rejects(retained.registry.register(retained.run, retained.original), /已使用/u);
+  assert.deepEqual(retained.counts, { reads: 6, opens: 1 });
 });
