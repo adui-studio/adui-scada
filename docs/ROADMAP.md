@@ -459,3 +459,5 @@ A9-17 及开放 PR 中的 A9-18～A9-20 等扩展标记亦不得被重新分配�
 - PR #308 2026-12-14 · A9-07c3b2 E-296 精确诊断真实失败路径成功定位：6164d60f 增量 Vite+ 941/752 零警告错误、114 份 Markdown 通过；新一代探针退出 1，运行态共享网络过渡深比较仅报告 tool.HostConfig，值不同。依 [ADR-0080 第 11.8.121 节](adr/0080-gateway-trust-postgresql-transaction.md) 保留新现场，针对未列 HostConfig 子字段做一次集中只读取证，优先检验上游 inspect 合并 Ulimits 的顺序机制，不猜测根因、不放宽比较、不重复整套实验或清理。E-296 实机及 SCRAM 未关闭，原 Draft。
 
 - PR #308 2026-12-14 · A9-07c3b2 E-296 只读取证改为仓库交付：依据 ADR-0080 §11.8.121 恢复原候选 Blob、增加固定独立观察及测试入口，修复 E-298 交付接线缺失；V8 替身六项通过，Windows 原生测试及保留现场 24 次只读取证待复验。路线、生产比较及准入不变，不清理、不重复启动，保持原 Draft。
+
+- PR #308 2026-12-14 · A9-07c3b2 E-296 固定只读观察实机通过：d34870ac 原生 Node 独立六项全过、真实 24 次 HostConfig 无变化、Ulimits 和 OomKillDisable 均为 null，退出 0；E-298 实际交付关闭。依 [ADR-0080 第 11.8.122 节](adr/0080-gateway-trust-postgresql-transaction.md) 优先核验实际 cgroup 与 OomKillDisable 能力及创建 false→启动 null 源码候选；独立无数据库最小复现另行授权，E-296 根因及 SCRAM 未关闭，保留现场、原 Draft，不改门禁。
