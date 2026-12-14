@@ -7660,6 +7660,8 @@ try {
 
 正式质量通过后在仓库根目录独占 Windows 本机 Docker，单独执行如下只读计划。以下重定向传递原始报告字节，不读取或回显报告内容；真实镜像身份审核可能使用临时本地归档并回收，不变更容器、网络、数据卷或数据库。
 
+> E-300 历史命令，已被下文新验收方法替代：原固定摘要绑定 stdin，并未证明等于磁盘摘要；勿重复执行本段。
+
 ```powershell
 $report = ".artifacts/gateway-trust-native-tool/build-report-b2813a6a71b94d908f8fe92de7e31e72.json"
 if ((Get-FileHash -LiteralPath $report -Algorithm SHA256).Hash.ToLowerInvariant() -ne "95cb540c79ee34ff43128b5d9d390fce9db9dbeb7b4bcc0a73e6e2ddc502611f") {
@@ -7672,3 +7674,68 @@ if ($LASTEXITCODE -ne 0) {
 ```
 
 仅在实际零警告质量验收后执行上述计划。不要执行 stop 或 retire；等待本代真实计划证据后另行确认。
+
+#### 2026-12-14 · A9-07c3b2 E-300 原构建报告标准输入摘要与磁盘摘要区分
+
+维护者 Windows 实际快进至 `f2b98f73`，完成宿主联合专项 248 项（247 通过、1 项既有 Windows Bash 平台跳过、零失败、取消，15942.3343ms），新增四项及原 OOM 七项全部通过；11 个共享配置消费端、790 个中文文案文件、943 个格式文件及 754 个 Vite+ 受检文件零警告错误、114 份 Markdown 和 Git 差异检查通过。随后实际远端 `1726da34967903400f77f6e48f83545a381863ef` 的两文件差异经核对仅为参数及字符串拼接换行，未发现行为或断言变化。关闭本代固定入口代码质量专项，不重复宿主联合检查。
+
+真实停止计划未启动：维护者执行 §11.8.126 的人工磁盘 Get-FileHash 前置门禁，原报告存在但磁盘 SHA-256 不等于预期，脚本在进入 CMD、正式 CLI 和 Docker 前抛错。实际磁盘摘要未输出，尚不确定具体字节差异。复核 §11.8.104 等历史报告、HARNESS 的 Get-Content -Raw 管道及正式 CLI 的 readOriginalReport：固定 `95cb540c79ee34ff43128b5d9d390fce9db9dbeb7b4bcc0a73e6e2ddc502611f` 来自实际标准输入 Buffer 的 SHA-256，而非已核验的磁盘文件摘要。上一批将两者视为相同并改用 CMD 文件重定向是验收方法错误。文本管道编码、结尾换行是候选解释，尚未实机证实，不推定原文件未变或报告损坏。
+
+撤回新增的磁盘摘要必须等于固定输入摘要的人工条件。不修改正式 CLI、固定目标、SHA-256 或原报告，不增加白名单、不重写或重建报告。恢复原 Get-Content -Raw 标准输入路径，Node 用原 2 MiB 边界读取实际字节，输出独立磁盘摘要、输入长度、输入摘要及匹配结果。仅非空、未超限且固定 SHA-256 精确匹配时，将同一 Buffer 直接传入现有固定 CLI 的 `--failed-probe-hostconfig --plan-stop`，不经第二次文本编码；CLI 仍独立核验摘要、原回执、镜像与当前现场。不匹配即退出，不猜测变换、不回显报告正文、不访问 Docker。
+
+本轮协作 Linux Node 22.16.0 实际运行六项独立子进程夹具，均通过：真实固定预期与合成输入不匹配、空输入、匹配字节原样转交、额外换行拒绝、子进程非零退出传播、超过 2 MiB 拒绝。成功夹具核对中文与 CRLF 输入的长度、SHA-256 和完整十六进制字节，四项拒绝均无子进程；子进程为固定测试替身，未调用真实 CLI 或 Docker。测试程序 LF 文件 SHA-256 为 `c1f09e344a7448d74348ad94ed555a120533c8776f086efc9bdb1fa783de2485`，仅绑定本轮局部测试程序，不作为正式原报告摘要。协作环境无 pwsh、pnpm、Vite+，未验证 Windows 管道或全仓质量。
+
+本轮仅更新验收文档，未修改正式代码、依赖、锁文件或审批规则；错误复盘全文重新取得并筛查相关条目，未逐段通读。原 Draft #308、Assignee adui-dev 保持。E-300 实际输入及本代只读停止计划待验收；独立停止、永久退役仍需各自确认。未执行真实 Docker、数据库访问、写入或资源处置；独立 OOM 复现容器继续保留，不合并，不重复已通过的宿主专项。
+
+仅在仓库根目录、原 Windows 本机独占 Docker 条件下执行以下命令一次。若 `expectedMatched=false`，只回传摘要及长度，不执行计划、不修改原报告；若 `true`，同一已验证字节交给只读计划入口，仍需取得实际 `GATEWAY_TRUST_DUAL_RETAINED_STOP_PLAN` 及本代独立摘要才评审停止。禁止执行 stop 或 retire。
+
+```powershell
+& {
+    $ErrorActionPreference = "Stop"
+    $report = ".artifacts/gateway-trust-native-tool/build-report-b2813a6a71b94d908f8fe92de7e31e72.json"
+    if (-not (Test-Path -LiteralPath $report -PathType Leaf)) {
+        throw "原构建报告不存在"
+    }
+    $size = (Get-Item -LiteralPath $report).Length
+    if ($size -le 0 -or $size -gt 2MB) {
+        throw "原构建报告文件长度异常"
+    }
+    Write-Host "磁盘文件 SHA-256：$((Get-FileHash -LiteralPath $report -Algorithm SHA256).Hash.ToLowerInvariant())"
+    Write-Host "PowerShell 输出编码：$($OutputEncoding.WebName)"
+    $probe = @'
+const { readSync } = require('node:fs');
+const { createHash } = require('node:crypto');
+const { spawnSync } = require('node:child_process');
+const expected = '95cb540c79ee34ff43128b5d9d390fce9db9dbeb7b4bcc0a73e6e2ddc502611f';
+const limit = 2 * 1024 * 1024;
+try {
+  const buffer = Buffer.alloc(limit + 1);
+  let size = 0;
+  while (size < buffer.length) {
+    const count = readSync(0, buffer, size, buffer.length - size, null);
+    if (count === 0) break;
+    size += count;
+  }
+  const bytes = buffer.subarray(0, size);
+  const actual = createHash('sha256').update(bytes).digest('hex');
+  const matched = size > 0 && size <= limit && actual === expected;
+  console.log(JSON.stringify({ stdinBytes: size, stdinSha256: actual, expectedMatched: matched }));
+  if (!matched) {
+    process.exitCode = 1;
+  } else {
+    const result = spawnSync(process.execPath, [
+      'scripts/gateway-trust-db-dual-retirement-cli.mjs',
+      '--failed-probe-hostconfig',
+      '--plan-stop',
+    ], { input: bytes, stdio: ['pipe', 'inherit', 'inherit'], windowsHide: true, shell: false });
+    if (result.error || result.signal || result.status !== 0) process.exitCode = 1;
+  }
+} catch { process.exitCode = 1; }
+'@
+    Get-Content -Raw -LiteralPath $report | node --input-type=commonjs -e $probe
+    if ($LASTEXITCODE -ne 0) {
+        throw "标准输入摘要或只读计划未通过，保留现场"
+    }
+    Write-Host "本代只读停止计划退出码：0"
+}
+```
