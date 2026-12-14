@@ -1189,7 +1189,9 @@ const dualNativeProbeFailures = new WeakMap();
 
 /** @param {unknown} error 原失败对象，不接受外部自报诊断文本。 */
 export function classifyGatewayTrustDualNativeProbeFailure(error) {
-  return error !== null && typeof error === "object" ? dualNativeProbeFailures.get(error) : undefined;
+  return error !== null && typeof error === "object"
+    ? dualNativeProbeFailures.get(error)
+    : undefined;
 }
 
 const dualProbeDatabaseNetworkFormat = [

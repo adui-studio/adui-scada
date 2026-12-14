@@ -197,10 +197,7 @@ void test("拒绝数据库、卷、网络、权限或启动准入变化", () => 
   for (const mutate of mutations) {
     const { before, running } = fixture();
     mutate(running);
-    assert.throws(
-      () => reviewTransition(before, running, "running"),
-      invalid,
-    );
+    assert.throws(() => reviewTransition(before, running, "running"), invalid);
   }
 });
 
@@ -229,12 +226,24 @@ void test("共享网络五项仅接受本次数据库精确继承且拒绝错代
     );
   }
   const mutations = [
-    (/** @type {ReturnType<typeof fixture>["running"]} 运行态夹具。 */ f) => { f.tool.Config.Hostname = "其他主机"; },
-    (/** @type {ReturnType<typeof fixture>["running"]} 运行态夹具。 */ f) => { f.tool.Config.Domainname = "其他域"; },
-    (/** @type {ReturnType<typeof fixture>["running"]} 运行态夹具。 */ f) => { f.tool.HostnamePath = "/其他/hostname"; },
-    (/** @type {ReturnType<typeof fixture>["running"]} 运行态夹具。 */ f) => { f.tool.HostsPath = "/其他/hosts"; },
-    (/** @type {ReturnType<typeof fixture>["running"]} 运行态夹具。 */ f) => { f.tool.ResolvConfPath = "/其他/resolv.conf"; },
-    (/** @type {ReturnType<typeof fixture>["running"]} 运行态夹具。 */ f) => { f.tool.HostConfig.NetworkMode = "container:" + "c".repeat(64); },
+    (/** @type {ReturnType<typeof fixture>["running"]} 运行态夹具。 */ f) => {
+      f.tool.Config.Hostname = "其他主机";
+    },
+    (/** @type {ReturnType<typeof fixture>["running"]} 运行态夹具。 */ f) => {
+      f.tool.Config.Domainname = "其他域";
+    },
+    (/** @type {ReturnType<typeof fixture>["running"]} 运行态夹具。 */ f) => {
+      f.tool.HostnamePath = "/其他/hostname";
+    },
+    (/** @type {ReturnType<typeof fixture>["running"]} 运行态夹具。 */ f) => {
+      f.tool.HostsPath = "/其他/hosts";
+    },
+    (/** @type {ReturnType<typeof fixture>["running"]} 运行态夹具。 */ f) => {
+      f.tool.ResolvConfPath = "/其他/resolv.conf";
+    },
+    (/** @type {ReturnType<typeof fixture>["running"]} 运行态夹具。 */ f) => {
+      f.tool.HostConfig.NetworkMode = "container:" + "c".repeat(64);
+    },
   ];
   for (const mutate of mutations) {
     const next = fixture();
