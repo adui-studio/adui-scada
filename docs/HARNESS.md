@@ -7103,3 +7103,11 @@ Get-Content -Raw -LiteralPath ".artifacts/gateway-trust-native-tool/build-report
 维护者提交成功日志并同意继续修正后的有限双容器实验。使用原报告 `.artifacts/gateway-trust-native-tool/build-report-b2813a6a71b94d908f8fe92de7e31e72.json` 的标准输入，执行 `pnpm run db:prisma8:gateway:lab:dual:probe --confirm-create-gateway-trust-dual-resources --confirm-bootstrap-gateway-trust-dual-database --confirm-start-gateway-trust-dual-probe`。固定 Windows 入口重新同进程审核原回执、两镜像与空资源，重新消费三项确认；仅创建全新独占资源、引导 PG19 专用实验空库并运行固定 Node 探针。成功预期 GATEWAY_TRUST_DUAL_LAB_PROBE_COMPLETE、databaseBootstrapHandoff、toolCreationVerified、toolProbeCompleted、toolExitSnapshotMatched、databaseLocalAttachmentClosed、hostSecretLeaseReleased、resourcesCreated、experimentDatabaseInitialized、databaseAccessed、databaseWritten=true、退出码 0；实验引导会持久化必要状态。resourcesRemoved、businessSchemaWritten、databaseAuthenticated、databaseBackendsReclaimed、remoteRuntimeAfterDetachVerified、reusableSession、runtimeIsolationVerified 及全部准入仍 false。失败保留新现场，不重试、停止或自动删除；不得初始化业务十二表、执行业务 DDL/DML、授予检查角色权限或操作其他 Docker 项目、主开发环境、根 .env。
 
 本轮仅登记实际退役结果及现有入口范围，未执行新的 Docker 实验或认证，未修改代码、测试、依赖、锁、Schema、门禁或路线。新增文档本机检查待集中执行，E-294 实际交接复验及原生 SCRAM 尚未完成。PR #308 保持 Draft、Assignee adui-dev，不合并。
+
+#### 2026-12-14 · A9-07c3b2 修正双容器数据库交接回归通过及工具探针阻塞
+
+维护者 Windows 实际再次执行 §11.8.107 的原报告与三项固定确认，返回“可信采集双容器候选失败：固定工具探针及退出核验；保留远端现场，禁止重试或自动删除”，退出码 1。依据远端 59095375036380f54c903ff0a6195b2aa0d7f7e1 的严格串行编排，该阶段位于数据库引导、启动前后过渡比较和交接态复核全部通过之后，E-294 数据库交接实际回归通过；整体实验未通过，工具启动、握手、退出、实际认证及后端回收仍未知。E-296 已核实工具子阶段遮蔽，并发现完整 inspect 比较未处理 Docker 共享网络合法派生字段的具体风险；尚不能证明本次唯一根因。
+
+按 ADR-0080 §11.8.108，仅复用现有固定本机 Docker Runner 一次性读取新现场项目名册、两容器身份及生命周期、专用网络和卷、未发布端口及共享网络五项继承字段关系（只输出布尔值，不输出原路径/主机名）；不读取环境、命令、日志、秘密或卷内容，不执行 SQL 或 docker exec。依据实际观察定向修正，不将当前目录快照视为原进程握手或可复用审批。新现场原样保留，不执行旧固定 ID 退役入口、重跑、停止、删除或重建镜像；下一次真实操作另行确认。
+
+本轮仅文档及源码核对，未访问 Docker、修改代码或执行测试；新增文档本机检查待集中执行。原生 SCRAM、业务十二表、事务及生产准入尚未验收，PR #308 保持 Draft、Assignee adui-dev，不合并。
