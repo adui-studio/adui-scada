@@ -3039,3 +3039,9 @@ Windows 增量验收：`pnpm run build:core && pnpm run test:gateway:fins && nod
 - `scripts/gateway-trust-db-retained-credential-metadata.mjs`：固定原数据库容器元数据观察参数、tmpfs/mountinfo/inode 双读审核、脱敏一次性宿主边界，不提供实际执行或凭据读取。
 - `scripts/gateway-trust-db-host.mjs` 的 verifyGatewayTrustRetainedCredentialHostCandidate：绑定原私有登记器及离线观察替身。
 - `scripts/gateway-trust-db-retained-credential-metadata.cases.mjs` 与 `scripts/gateway-trust-db-host.cases.mjs`：八项核心及一项宿主接线回归，进入原宿主专项及共享配置断言。
+
+## A9-07c3b2 保留成功代次实际凭据元数据观察入口
+
+- `scripts/gateway-trust-db-retained-credential-observation.mjs`：独立固定确认、原报告标准输入摘要和有界固定观察端口。
+- `scripts/gateway-trust-db-retained-credential-observation-cli.mjs`：复用原回执、镜像身份和私有宿主登记的独立实际元数据观察候选，默认质量链外显式授权，不读取凭据内容或访问数据库。
+- `scripts/gateway-trust-db-retained-credential-observation.cases.mjs`：七项原生离线及实际子进程拒绝回归，进入原宿主专项。实际容器观察需另行授权与验收。
