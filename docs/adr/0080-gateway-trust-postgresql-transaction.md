@@ -2023,9 +2023,7 @@ Moby master 实际文件 Blob d1b378e41081b84b61985113607e386b63a025a7（daemon/
   "network": {
     "id": "832a139eee3db21528fde8bedb818bf9e2f0dfd797c998de5e78312da272c158",
     "internal": true,
-    "memberIds": [
-      "8ba2601f11b7e770aae7df1cb1c5f0905851bb2a3199db1edc95ad81f02ce45b"
-    ]
+    "memberIds": ["8ba2601f11b7e770aae7df1cb1c5f0905851bb2a3199db1edc95ad81f02ce45b"]
   },
   "volume": {
     "name": "adui-scada-gateway-trust-data",
