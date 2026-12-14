@@ -42,6 +42,19 @@ function orderedTimestamp(value) {
  * @param {Phase} phase 当前预期生命周期。
  */
 export function reviewGatewayTrustNativeProbeLifecycle(raw, phase) {
+  reviewLifecycle(raw, phase, 0);
+}
+
+/**
+ * 仅用于已明确独立授权处置的失败探针，不产生正常退出或运行准入。
+ * @param {unknown} raw 原工具容器检查对象。
+ */
+export function reviewGatewayTrustNativeFailedProbeLifecycle(raw) {
+  reviewLifecycle(raw, "exited", 1);
+}
+
+/** @param {unknown} raw 原工具容器检查对象。 @param {Phase} phase 固定生命周期。 @param {0 | 1} exitCode 固定预期退出码。 */
+function reviewLifecycle(raw, phase, exitCode) {
   const item = object(raw);
   const config = object(item.Config);
   const state = object(item.State);
@@ -67,7 +80,7 @@ export function reviewGatewayTrustNativeProbeLifecycle(raw, phase) {
       state.Dead === false &&
       state.OOMKilled === false &&
       state.Error === "" &&
-      state.ExitCode === 0 &&
+      state.ExitCode === exitCode &&
       item.RestartCount === 0,
   );
   if (phase === "created") {

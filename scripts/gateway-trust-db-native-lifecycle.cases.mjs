@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   gatewayTrustNativeProbeCommand,
   reviewGatewayTrustNativeProbeLifecycle,
+  reviewGatewayTrustNativeFailedProbeLifecycle,
   reviewGatewayTrustNativeProbeTransition,
 } from "./gateway-trust-db-native-lifecycle.mjs";
 
@@ -261,4 +262,23 @@ void test("创建态只允许空字段、自身默认主机名或已继承值", 
   reviewTransition(before, running, "running");
   before.tool.HostsPath = "/不受信任/hosts";
   assert.throws(() => reviewTransition(before, running, "running"), invalid);
+});
+
+void test("失败探针处置仅接受退出一且不能冒充正常生命周期", () => {
+  const { before, running, exited } = fixture();
+  assert.throws(() => reviewGatewayTrustNativeFailedProbeLifecycle(before.tool), invalid);
+  assert.throws(() => reviewGatewayTrustNativeFailedProbeLifecycle(running.tool), invalid);
+  assert.throws(() => reviewGatewayTrustNativeFailedProbeLifecycle(exited.tool), invalid);
+  exited.tool.State.ExitCode = 1;
+  reviewGatewayTrustNativeFailedProbeLifecycle(exited.tool);
+  assert.throws(() => reviewGatewayTrustNativeProbeLifecycle(exited.tool, "exited"), invalid);
+  assert.throws(() => reviewTransition(running, exited, "exited"), invalid);
+  for (const change of [
+    { ExitCode: 137 }, { OOMKilled: true }, { Error: "外部错误" },
+    { Pid: 3 }, { FinishedAt: never },
+  ]) {
+    const candidate = structuredClone(exited.tool);
+    Object.assign(candidate.State, change);
+    assert.throws(() => reviewGatewayTrustNativeFailedProbeLifecycle(candidate), invalid);
+  }
 });

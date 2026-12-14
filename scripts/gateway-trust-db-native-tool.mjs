@@ -3,6 +3,7 @@ import { isDeepStrictEqual } from "node:util";
 import {
   gatewayTrustNativeProbeCommand,
   reviewGatewayTrustNativeProbeLifecycle,
+  reviewGatewayTrustNativeFailedProbeLifecycle,
 } from "./gateway-trust-db-native-lifecycle.mjs";
 
 const digestPattern = /^sha256:[0-9a-f]{64}$/u;
@@ -452,7 +453,7 @@ function exactIds(actual, expected) {
 }
 
 /** 仅审核候选双容器名册及工具快照，不变更原单库宿主门禁。
- * @param {"created" | "running" | "exited"} phase 固定工具预期状态。
+ * @param {"created" | "running" | "exited" | "failed-probe-exited"} phase 固定工具预期状态；非零退出仅用于独立退役。
  */
 export function reviewGatewayTrustNativeToolSnapshot(image, expected, roster, toolRaw, phase) {
   const proof = reviews.get(image);
@@ -477,7 +478,8 @@ export function reviewGatewayTrustNativeToolSnapshot(image, expected, roster, to
       exactIds(roster?.databaseNameIds, [db]) &&
       exactIds(roster?.toolNameIds, [tool]) &&
       (exactIds(roster?.networkMemberIds, [db]) ||
-        (phase === "created" && exactIds(roster?.networkMemberIds, []))) &&
+        ((phase === "created" || phase === "failed-probe-exited") &&
+          exactIds(roster?.networkMemberIds, []))) &&
       exactIds(roster?.volumeReferenceIds, [db]),
     "候选双容器名册",
   );
@@ -492,7 +494,8 @@ export function reviewGatewayTrustNativeToolSnapshot(image, expected, roster, to
       item.Config.Labels[creationLabel] === creation,
     "工具容器身份",
   );
-  reviewGatewayTrustNativeProbeLifecycle(item, phase);
+  if (phase === "failed-probe-exited") reviewGatewayTrustNativeFailedProbeLifecycle(item);
+  else reviewGatewayTrustNativeProbeLifecycle(item, phase);
   // 容器命令已独立精确核验；其余配置沿用原非执行镜像白名单。
   requireMatch(
     isDeepStrictEqual(
@@ -570,7 +573,9 @@ export function reviewGatewayTrustNativeToolSnapshot(image, expected, roster, to
         ? "GATEWAY_TRUST_NATIVE_TOOL_STOPPED_CANDIDATE_REVIEWED"
         : phase === "running"
           ? "GATEWAY_TRUST_NATIVE_TOOL_RUNNING_CANDIDATE_REVIEWED"
-          : "GATEWAY_TRUST_NATIVE_TOOL_EXITED_CANDIDATE_REVIEWED",
+          : phase === "failed-probe-exited"
+            ? "GATEWAY_TRUST_NATIVE_TOOL_FAILED_PROBE_RETIREMENT_REVIEWED"
+            : "GATEWAY_TRUST_NATIVE_TOOL_EXITED_CANDIDATE_REVIEWED",
     candidateRosterMatched: true,
     candidateIsolationMatched: true,
     databaseHostVerified: false,

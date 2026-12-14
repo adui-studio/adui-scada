@@ -230,7 +230,7 @@ void test("固定探针分类只承认原失败对象并保留运行态错误与
         attachmentReclaimFailed: false,
       });
       assert.equal(classifyGatewayTrustNativeProbeFailure(new Error(error.message)), undefined);
-      assert.equal(classifyGatewayTrustNativeProbeFailure({ ...error }), undefined);
+      assert.equal(classifyGatewayTrustNativeProbeFailure({ message: error.message }), undefined);
       assert.doesNotMatch(error.message, /禁止回显的外部异常/u);
       return true;
     },

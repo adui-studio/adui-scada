@@ -2230,7 +2230,8 @@ export function stopGatewayTrustDbRetainedLab(run, args) {
   }
 }
 
-/** @typedef {{databaseId: string, toolId: string, networkId: string, startedAt: string, pid: number}} RetainedDualIdentity 已经独立取证的保留现场标识。 */
+/** @typedef {{creationId: string, volumeCreatedAt: string, toolStartedAt: string, toolFinishedAt: string, buildReportDigest: string}} RetainedFailedProbeIdentity 本代已取证的失败工具及原构建证据。 */
+/** @typedef {{databaseId: string, toolId: string, networkId: string, startedAt: string, pid: number, failedProbe?: Readonly<RetainedFailedProbeIdentity>}} RetainedDualIdentity 已经独立取证的保留现场标识。 */
 /** @typedef {Parameters<typeof import("./gateway-trust-db-dual-retirement.mjs").gatewayTrustDualRetirementFingerprint>[0]} RetainedDualProjection 独立退役证据投影。 */
 
 const retainedDualLifecycleFormat =
@@ -2352,7 +2353,7 @@ function requireRetainedDualPostgresProcess(run, id, pid) {
 
 /**
  * 只构造独立退役读取器，不恢复任何原创建/启动登记，不操作 Docker。
- * 真正的 Windows CLI 只绑定 §11.8.100 已取得的完整容器和网络 ID；本函数的参数便于离线测试。
+ * 真正的 Windows CLI 只绑定已独立取证的完整资源及启动代次；本函数的参数便于离线测试。
  * @param {DockerRun} run 固定本机端口。
  * @param {NativeImageProof} image 原构建元数据审核对象。
  * @param {Readonly<RetainedDualIdentity>} expected 独立取证的原容器及网络身份。
@@ -2366,7 +2367,10 @@ export function createGatewayTrustDualRetirementReader(
   buildReportDigest,
   recheckBuildEvidence,
 ) {
-  const fixed = Object.freeze({ ...expected });
+  const failedProbe = expected.failedProbe
+    ? Object.freeze({ ...expected.failedProbe })
+    : undefined;
+  const fixed = Object.freeze({ ...expected, failedProbe });
   requireMatch(
     [fixed.databaseId, fixed.toolId, fixed.networkId].every(isId) &&
       new Set([fixed.databaseId, fixed.toolId, fixed.networkId]).size === 3 &&
@@ -2374,7 +2378,13 @@ export function createGatewayTrustDualRetirementReader(
       Date.parse(fixed.startedAt) > Date.parse(neverStartedAt) &&
       Number.isSafeInteger(fixed.pid) &&
       fixed.pid > 0 &&
-      /^sha256:[0-9a-f]{64}$/u.test(buildReportDigest),
+      /^sha256:[0-9a-f]{64}$/u.test(buildReportDigest) &&
+      (failedProbe === undefined ||
+        (/^[0-9a-f]{32}$/u.test(failedProbe.creationId) &&
+          Number.isFinite(Date.parse(failedProbe.volumeCreatedAt)) &&
+          Date.parse(failedProbe.toolStartedAt) >= Date.parse(fixed.startedAt) &&
+          Date.parse(failedProbe.toolFinishedAt) >= Date.parse(failedProbe.toolStartedAt) &&
+          failedProbe.buildReportDigest === buildReportDigest)),
     "可信采集保留双容器固定身份无效",
   );
   /** @type {{containerId: string, networkId: string, creationId: string, imageId: string, volumeCreatedAt: string, imageIdentity: ReturnType<typeof readImage>} | undefined} 本次只读比较记录，绝不加入原进程登记。 */
@@ -2411,7 +2421,10 @@ export function createGatewayTrustDualRetirementReader(
           /^[0-9a-f]{32}$/u.test(network.creation) &&
           network.creation === volume?.creation &&
           typeof volume.createdAt === "string" &&
-          Number.isFinite(Date.parse(volume.createdAt)),
+          Number.isFinite(Date.parse(volume.createdAt)) &&
+          (failedProbe === undefined ||
+            (network.creation === failedProbe.creationId &&
+              volume.createdAt === failedProbe.volumeCreatedAt)),
         "可信采集保留双容器创建标签或数据卷无效",
       );
       const imageIdentity = readImage(run);
@@ -2509,9 +2522,41 @@ export function createGatewayTrustDualRetirementReader(
         { databaseId: fixed.databaseId, toolId: fixed.toolId, creationId: record.creationId },
         roster,
         Buffer.from(raw, "utf8"),
-        "created",
+        failedProbe === undefined ? "created" : "failed-probe-exited",
       );
       const value = JSON.parse(raw);
+      if (failedProbe !== undefined) {
+        requireMatch(
+          value.State.StartedAt === failedProbe.toolStartedAt &&
+            value.State.FinishedAt === failedProbe.toolFinishedAt,
+          "可信采集保留失败工具启动或退出代次不一致",
+        );
+        const source = inspect(
+          run,
+          "container",
+          fixed.databaseId,
+          dualProbeDatabaseNetworkFormat,
+          "保留失败工具共享网络来源",
+        );
+        requireMatch(
+          source?.Id === fixed.databaseId &&
+            source.StartedAt === fixed.startedAt &&
+            source.Status === state &&
+            source.Running === (state === "running") &&
+            typeof source.Hostname === "string" &&
+            source.Hostname.length > 0 &&
+            typeof source.Domainname === "string" &&
+            source.Hostname === value.Config.Hostname &&
+            source.Domainname === value.Config.Domainname &&
+            ["HostnamePath", "HostsPath", "ResolvConfPath"].every(
+              (field) =>
+                typeof source[field] === "string" &&
+                source[field].startsWith("/") &&
+                source[field] === value[field],
+            ),
+          "可信采集保留失败工具共享网络来源不一致",
+        );
+      }
       tool = {
         id: fixed.toolId,
         fingerprint: reservationFingerprint(value),

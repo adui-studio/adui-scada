@@ -2908,8 +2908,8 @@ void test("原候选入口不接受调用方注入审批且不创建任何资源
   assert.equal(f.fresh.state.container, null);
 });
 
-/** @param {"running" | "exited"} state 初始保留数据库状态。 */
-function retainedDualReaderFixture(state = "running") {
+/** @param {"running" | "exited"} state 初始保留数据库状态。 @param {boolean} [failedProbe] 已退出的失败探针。 */
+function retainedDualReaderFixture(state = "running", failedProbe = false) {
   const f = dualFixture();
   f.materialize();
   setRetainedFixtureState(f.f, state);
@@ -2933,13 +2933,48 @@ function retainedDualReaderFixture(state = "running") {
     volumesFrom: /** @type {string[] | null} 外部卷来源。 */ (null),
     links: /** @type {string[] | null} 外部链接。 */ (null),
   };
+  const networkSource = {
+    Id: containerId,
+    StartedAt: createdAt,
+    Hostname: containerId.slice(0, 12),
+    Domainname: "",
+    HostnamePath: "/固定数据库/hostname",
+    HostsPath: "/固定数据库/hosts",
+    ResolvConfPath: "/固定数据库/resolv.conf",
+  };
+  const failedIdentity = {
+    creationId: f.f.state.creation,
+    volumeCreatedAt: f.f.state.volume.createdAt,
+    toolStartedAt: "2026-12-10T00:00:00Z",
+    toolFinishedAt: "2026-12-10T00:00:02.6Z",
+    buildReportDigest: "sha256:" + "8".repeat(64),
+  };
   const expected = {
     databaseId: containerId,
     toolId: nativeId,
     networkId,
     startedAt: createdAt,
     pid: 123,
+    failedProbe: failedProbe ? failedIdentity : undefined,
   };
+  if (failedProbe) {
+    assert.ok(f.state.tool);
+    Object.assign(f.state.tool.State, {
+      Status: "exited",
+      StartedAt: failedIdentity.toolStartedAt,
+      FinishedAt: failedIdentity.toolFinishedAt,
+      ExitCode: 1,
+    });
+    Object.assign(f.state.tool.Config, {
+      Hostname: networkSource.Hostname,
+      Domainname: networkSource.Domainname,
+    });
+    Object.assign(f.state.tool, {
+      HostnamePath: networkSource.HostnamePath,
+      HostsPath: networkSource.HostsPath,
+      ResolvConfPath: networkSource.ResolvConfPath,
+    });
+  }
   const options = {
     process: "postgres",
     evidenceDrift: false,
@@ -2994,6 +3029,22 @@ function retainedDualReaderFixture(state = "running") {
         }),
       };
     }
+    if (
+      kind === "container" &&
+      action === "inspect" &&
+      args[3].includes(".HostnamePath") &&
+      args.at(-1) === containerId
+    ) {
+      assert.ok(f.f.state.container);
+      return {
+        status: 0,
+        stdout: JSON.stringify({
+          ...networkSource,
+          Status: f.f.state.container.status,
+          Running: f.f.state.container.running,
+        }),
+      };
+    }
     if (kind === "container" && action === "top") {
       assert.deepEqual(args, ["container", "top", containerId, "-eo", "pid,comm"]);
       return {
@@ -3016,7 +3067,7 @@ function retainedDualReaderFixture(state = "running") {
         return { status: 0, stdout: "0" };
       }
       if (kind === "container" && args[2] === nativeId) {
-        assert.equal(f.state.tool?.State.Status, "created");
+        assert.equal(f.state.tool?.State.Status, failedProbe ? "exited" : "created");
         f.state.tool = null;
         if (options.volumeDriftAfterTool) f.f.state.volume.createdAt = "2026-12-12T00:00:00Z";
       } else if (kind === "container" && args[2] === containerId) {
@@ -3060,6 +3111,8 @@ function retainedDualReaderFixture(state = "running") {
     life,
     external,
     expected,
+    networkSource,
+    failedIdentity,
     options,
     calls,
     mutations,
@@ -3219,6 +3272,92 @@ void test("真实双容器退役 CLI 拒绝缺失确认且正确计划空报告�
       process.platform === "win32" && args.length === 1 && args[0] === "--plan-stop";
     assert.equal(
       result.stderr.trim(),
+      validWindowsPlan
+        ? "可信采集双容器独立处置未完成：独立原构建报告；保留现场，禁止重试或自动删除"
+        : "可信采集双容器独立处置未执行：需要固定操作、独立确认及 Windows 本机环境",
+    );
+  }
+});
+
+void test("本代失败探针宿主替身独立停止及四阶段退役不恢复旧登记", () => {
+  const f = retainedDualReaderFixture("running", true);
+  const mode = "failed-probe";
+  const plan = executeGatewayTrustDualRetirement(["--plan-stop"], f.newPorts(), mode);
+  assert.ok("stopFingerprint" in plan);
+  assert.equal(plan.toolDisposition, "FAILED_PROBE_EXITED");
+  assert.equal(plan.toolExitCode, 1);
+  assert.equal(plan.creationId, f.failedIdentity.creationId);
+  assert.deepEqual(f.mutations, []);
+  assert.doesNotMatch(JSON.stringify(plan), /固定数据库|模拟秘密/u);
+  const stopped = executeGatewayTrustDualRetirement(
+    ["--stop", "--confirm-stop-retained-failed-probe-lab", plan.stopFingerprint],
+    f.newPorts(), mode,
+  );
+  assert.equal(stopped.toolNeverStarted, false);
+  assert.ok(f.f.state.tool && f.f.f.state.container && f.f.f.state.volume && f.f.f.state.network);
+  const retirement = executeGatewayTrustDualRetirement(["--plan-retirement"], f.newPorts(), mode);
+  assert.ok("retirementFingerprint" in retirement);
+  assert.notEqual(plan.stopFingerprint, retirement.retirementFingerprint);
+  const removed = executeGatewayTrustDualRetirement(
+    ["--retire", "--confirm-delete-disposable-retained-failed-probe-lab", retirement.retirementFingerprint],
+    f.newPorts(), mode,
+  );
+  assert.deepEqual(f.mutations, [
+    ["container", "kill", "--signal", "SIGINT", containerId],
+    ["container", "wait", containerId],
+    ["container", "rm", nativeId],
+    ["container", "rm", containerId],
+    ["volume", "rm", target.volume],
+    ["network", "rm", networkId],
+  ]);
+  assert.equal(removed.toolExitCode, 1);
+  assert.equal(removed.resourcesRemoved, true);
+  assert.equal(removed.recordRecreated, false);
+  assert.equal(removed.productionAdmitted, false);
+});
+
+void test("本代处置拒绝错创建标签、卷时间、原回执、工具代次和共享网络来源", () => {
+  const mode = "failed-probe";
+  for (const kind of ["标签", "卷时间", "原回执", "工具代次", "网络来源", "外部引用"]) {
+    const f = retainedDualReaderFixture("running", true);
+    if (kind === "标签") f.failedIdentity.creationId = "f".repeat(32);
+    if (kind === "卷时间") f.failedIdentity.volumeCreatedAt = "2026-12-11T00:00:00Z";
+    if (kind === "原回执") f.failedIdentity.buildReportDigest = "sha256:" + "9".repeat(64);
+    if (kind === "工具代次") f.failedIdentity.toolFinishedAt = "2026-12-11T00:00:00Z";
+    if (kind === "网络来源") f.networkSource.HostsPath = "/其他/hosts";
+    if (kind === "外部引用") f.external.networkMode = "container:" + nativeId;
+    assert.throws(
+      () => executeGatewayTrustDualRetirement(["--plan-stop"], f.newPorts(), mode),
+      /可信采集/u,
+    );
+    assert.deepEqual(f.mutations, []);
+  }
+  const f = retainedDualReaderFixture("running", true);
+  assert.throws(
+    () => executeGatewayTrustDualRetirement(["--plan-stop"], f.newPorts()),
+    /固定现场复核/u,
+  );
+  assert.deepEqual(f.mutations, []);
+});
+
+void test("失败探针实际退役入口拒绝旧确认、任意身份参数及空原报告", () => {
+  const entry = fileURLToPath(
+    new URL("./gateway-trust-db-dual-retirement-cli.mjs", import.meta.url),
+  );
+  for (const args of [
+    ["--failed-probe", "--stop", "--confirm-stop-retained-dual-lab", "a".repeat(64)],
+    ["--failed-probe", "--plan-stop", containerId],
+    ["--failed-probe", "--plan-stop"],
+  ]) {
+    const result = spawnSync(process.execPath, [entry, ...args], {
+      input: "", encoding: "utf8", timeout: 10000, windowsHide: true, shell: false,
+    });
+    assert.equal(result.error, undefined);
+    assert.equal(result.signal, null);
+    assert.equal(result.status, 1);
+    assert.equal(result.stdout, "");
+    const validWindowsPlan = process.platform === "win32" && args.length === 2;
+    assert.equal(result.stderr.trim(),
       validWindowsPlan
         ? "可信采集双容器独立处置未完成：独立原构建报告；保留现场，禁止重试或自动删除"
         : "可信采集双容器独立处置未执行：需要固定操作、独立确认及 Windows 本机环境",
