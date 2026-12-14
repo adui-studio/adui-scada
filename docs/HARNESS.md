@@ -8011,6 +8011,8 @@ try {
 
 预期 GATEWAY_TRUST_DUAL_POST_PROBE_OBSERVATION、stable=true、matched=true、rosterMatched=true、databaseLifecycleMatched=true、toolLifecycleMatched=true、networkMatched=true、portsMatched=true、readOnly=true、diagnosticOnly=true，数据库当前状态可为 running 或正常 exited，工具 exited/exitCode=0，输出新创建代次、完整 ID、实际起止时间、卷创建时间与退出码 0。matched 仅指本命令列明的有限目录条件，不等同于完整宿主安全门禁、镜像内容验证、远端 PostgreSQL 主进程就绪、集群认证、后端回收或准入；container Image 引用不是独立平台镜像复验。不匹配、异常状态、漂移或查询失败保留现场及脱敏结果，不重复执行、不接管、不重新引导、不重跑固定探针。取得新身份与实际状态后，另行评审原生同连接 SCRAM 的同进程新租约、真实身份与回收闭环；原租约不可复用。
 
+> **2026-12-14 · E-301 修正**：原 `3fd48cd7` 围栏在 Windows 引擎只读查询失败（退出 1）；下方围栏已修正，原失败仍以父提交为历史证据。只允许独立执行一次本修正版只读观察，不重新运行双容器探针；失败继续保留现场。详见 [ADR-0080 第 11.8.133 节](adr/0080-gateway-trust-postgresql-transaction.md)。
+
 在原 Windows 仓库根目录且独占本机 Docker 时一次执行以下只读命令，返回完整脱敏 JSON 与退出码。无需原构建报告输入或重新运行此前 248 项宿主专项。
 
 ```powershell
@@ -8049,7 +8051,7 @@ const containerFields = {
   oomKilled: ".State.OOMKilled", errorFree: '(eq .State.Error "")',
   paused: ".State.Paused", restarting: ".State.Restarting", dead: ".State.Dead",
   restartCount: ".RestartCount", networkMode: ".HostConfig.NetworkMode",
-  publishAll: ".HostConfig.PublishAllPorts", bindingCount: "(len .HostConfig.PortBindings)",
+  publishAll: ".HostConfig.PublishAllPorts", bindings: ".HostConfig.PortBindings",
   ports: ".NetworkSettings.Ports",
 };
 try {
@@ -8069,11 +8071,14 @@ try {
     return value ? value.split(/\r?\n/u).sort() : [];
   }
   function readSite() {
-    stage = "引擎只读查询";
-    const engine = JSON.parse(query(["version", "--format", format({
-      version: ".Server.Version", apiVersion: ".Server.ApiVersion",
-      gitCommit: ".Server.GitCommit", os: ".Server.Os", arch: ".Server.Arch",
-    })]));
+    stage = "引擎版本只读查询";
+    const server = JSON.parse(query(["version", "--format", "{{json .Server}}"]));
+    requireMatch(server !== null && typeof server === "object" && !Array.isArray(server));
+    const engine = {
+      version: server.Version, apiVersion: server.ApiVersion,
+      gitCommit: server.GitCommit, os: server.Os, arch: server.Arch,
+    };
+    stage = "引擎能力只读查询";
     const capability = JSON.parse(query(["info", "--format", format({
       cgroupVersion: ".CgroupVersion", oomKillDisableSupported: ".OomKillDisable",
     })]));
@@ -8094,6 +8099,8 @@ try {
     stage = "新代次身份与镜像引用";
     const creation = database.creation;
     requireMatch(engine.os === "linux" && engine.arch === "amd64" &&
+      typeof engine.version === "string" && typeof engine.apiVersion === "string" &&
+      typeof engine.gitCommit === "string" &&
       /^\d+\.\d+\.\d+(?:[-+][a-zA-Z0-9.-]+)?$/u.test(engine.version) &&
       /^\d+\.\d+$/u.test(engine.apiVersion) && /^[0-9a-f]{7,40}$/u.test(engine.gitCommit) &&
       ["1", "2"].includes(capability.cgroupVersion) &&
@@ -8128,8 +8135,11 @@ try {
     isDeepStrictEqual(x.containers, [db.id, tool.id].sort()) &&
     isDeepStrictEqual(x.networks, [network.id]) && isDeepStrictEqual(x.volumes, [volumeName])) &&
     isDeepStrictEqual(volumeRefs, [db.id]);
-  const noPublishedPorts = x => x.publishAll === false && x.bindingCount === 0 &&
-    Object.values(x.ports ?? {}).every(v => v === null || (Array.isArray(v) && v.length === 0));
+  const isMap = x => x !== null && typeof x === "object" && !Array.isArray(x);
+  const noPublishedPorts = x => x.publishAll === false &&
+    (x.bindings === null || (isMap(x.bindings) && Object.keys(x.bindings).length === 0)) &&
+    (x.ports === null || (isMap(x.ports) && Object.values(x.ports).every(v =>
+      v === null || (Array.isArray(v) && v.length === 0))));
   const healthy = x => x.oomKilled === false && x.errorFree === true &&
     x.paused === false && x.restarting === false && x.dead === false && x.restartCount === 0;
   const timestamp = x => typeof x === "string" && Number.isFinite(Date.parse(x)) && Date.parse(x) > 0;
@@ -8185,3 +8195,13 @@ try {
 ```
 
 本轮仅文档更新并复核当前正式源码，错误复盘全文重新取得、程序化分节筛查并核对相关 E-294～300 条目，未逐段通读，不修改仓库正式代码、依赖、锁、Schema、镜像或审批门禁。HARNESS 的一次性只读命令以同一程序正文在协作 V8 中去除两个 import 后使用固定端口与深比较替身验证七种场景（正常运行、正常退出、两读漂移、已退役代次拒绝、工具非零退出、额外项目容器、查询失败脱敏），7/7；不代表原生 Node ESM、真实 Docker 模板解析、Windows 或完整宿主验证。未访问维护者本机 Docker，未运行新正式宿主回归、Vite+ 或全仓 docs:check，未创建、启动、停止、删除资源或访问数据库。E-296 实机路径已通过，实际新代次远端状态、原生 SCRAM、45 项空库新增对象预览、业务十二表、完整目录 ACL、事务与生产准入仍待验收。PR #308 保持 Draft、Assignee adui-dev，不合并、不改变路线。
+
+#### 2026-12-14 · A9-07c3b2 E-301 成功现场引擎只读取证修正（待实机复验）
+
+维护者 Windows 快进 `756a49b4` 至 `3fd48cd7138c5dee3b6e6398a11a0bdfb4b34d43`，实际 `docs:check` 114 份 Markdown 通过；执行 §11.8.132 一次性成功现场只读观察，报告“引擎只读查询”失败，退出 1，未取得新代次 JSON。该失败发生在资源目录检查之前，不推翻已通过的 E-296 双容器运行及退出路径，也不证明数据库已停止、启动或可连接。
+
+核对仓库 `scripts/gateway-trust-db-native-lifecycle.mjs` 及此前实机 §11.8.123：`version --format '{{json .Server}}'` 解析后使用 `server.ApiVersion`；Docker CLI 上游 Go `serverVersion` 字段是 `APIVersion`，JSON 标签才是 `ApiVersion`（[上游源码变更 bff56f04](https://github.com/docker/cli/commit/bff56f04935b5b4ec08511d15aba732204ff1278)）。原 `.Server.ApiVersion` 模板访问错误可在 Go text/template 独立结构体夹具确定复现；实际 Windows 脱敏日志未保留 Docker stderr，不将该证据冒称 Windows 唯一失败原因。恢复已实机通过的整段 Server JSON 读取，并仅投影原五个版本字段，要求三项版本字符串类型，分开版本与能力查询阶段，不回显原始 JSON 或异常。另将 `len .HostConfig.PortBindings` 改为原宿主惯用 JSON 投影及 JS 显式 null/空对象校验；端口字段也必须为 null 或对象且无发布，拒绝缺失、数组及非空绑定。此为预防性修正，非本次 Windows 已观察到的第二个故障。其他身份、生命周期、两次稳定性、名册、网络及准入门禁不变。
+
+协作 Linux Node 22.16.0 由维护者实际粘贴的原围栏提取同一正文，原生 `node --check` 通过；新围栏 LF 正文 FNV-1a（UTF-16 码元）`5320c386` 与本地执行候选一致。独立 Go text/template 夹具实际拒绝旧字段、正确输出新 Server JSON，并正确投影 null、空和非空绑定；不是完整 Docker CLI/Windows 实测。原生 Node ESM 子进程使用固定 Docker runner 替身执行 13/13：正常运行、正常退出、双读漂移、已退役代次、工具非零、额外容器、版本查询失败、版本 JSON 失败、能力查询失败、API 缺失、非空绑定、非法绑定、端口发布，均符合退出/脱敏及适用的只读状态契约。未执行真实 Docker 或全仓正式质量链。
+
+本轮只修订 HARNESS 原一次性观察围栏及关联证据文档；错误复盘全文已重新取得并核对相关尾部记录，未逐段通读，不修改正式 MJS、package.json、依赖、镜像、Schema、固定摘要、生产门禁或路线。允许维护者仅执行本修正版独立只读观察一次；无需原报告、构建、248 项宿主回归或双容器探针。仍须返回完整 JSON、退出 0；失败保留现场、不再次重试、不启动、停止、删除、引导、接管、访问数据库或复用凭据。新代次身份、远端实际状态、原生同连接 SCRAM、空库预览、业务十二表、完整 ACL、事务与准入仍未验收；原 PR #308 保持 Draft、Assignee adui-dev、不合并。
