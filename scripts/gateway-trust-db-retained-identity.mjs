@@ -57,7 +57,8 @@ function review(result) {
     !("rows" in result) ||
     !Array.isArray(result.rows) ||
     result.rows.length !== 1
-  ) throw failure();
+  )
+    throw failure();
   const row = result.rows[0];
   if (!row || typeof row !== "object" || Array.isArray(row)) throw failure();
   const { systemIdentifier, backendPid, backendStartMicros, transactionStartMicros } =
@@ -85,8 +86,14 @@ function review(result) {
       readBoundaryMatched: true,
       serverSettingsMatched: true,
     })
-  ) throw failure();
-  return Object.freeze({ systemIdentifier, backendPid, backendStartMicros, transactionStartMicros });
+  )
+    throw failure();
+  return Object.freeze({
+    systemIdentifier,
+    backendPid,
+    backendStartMicros,
+    transactionStartMicros,
+  });
 }
 
 /** @typedef {ReturnType<typeof review>} Identity 内部已核验四元身份。 */

@@ -25,7 +25,9 @@ function clock() {
   return {
     deadline: createGatewayTrustRetainedDeadline({ totalMs: 2000, cleanupMs: 800 }, () => current),
     /** @param {number} ms 推进的测试时钟。 */
-    advance: (ms) => { current += ms; },
+    advance: (ms) => {
+      current += ms;
+    },
   };
 }
 
@@ -69,7 +71,9 @@ function processFixture(mode = "normal") {
         windowsHide: true,
       });
       completion = once(child, "close");
-      child.once("close", () => { closed = true; });
+      child.once("close", () => {
+        closed = true;
+      });
       return child;
     },
     getStarts: () => starts,
@@ -106,7 +110,8 @@ void test("非法预算、伪造截止、失败及倒退时钟永久拒绝新连
     { totalMs: 100, cleanupMs: 100 },
     { totalMs: 500, cleanupMs: 0 },
     { totalMs: 500.5, cleanupMs: 100 },
-  ]) assert.throws(() => createGatewayTrustRetainedDeadline(budget), deadlineFailure);
+  ])
+    assert.throws(() => createGatewayTrustRetainedDeadline(budget), deadlineFailure);
   const f = clock();
   assert.throws(() => claimGatewayTrustRetainedConnection({ ...f.deadline }), deadlineFailure);
   const scope = claimGatewayTrustRetainedConnection(f.deadline);
@@ -135,9 +140,16 @@ void test("真实本地传输使用同一截止串行打开两次并拒绝第三
   const a = processFixture();
   const b = processFixture();
   const c = processFixture();
-  t.after(async () => { await a.cleanup(); await b.cleanup(); await c.cleanup(); });
+  t.after(async () => {
+    await a.cleanup();
+    await b.cleanup();
+    await c.cleanup();
+  });
   const first = await openGatewayTrustPsql(a.start, statements, limits, f.deadline);
-  await assert.rejects(openGatewayTrustPsql(b.start, statements, limits, f.deadline), deadlineFailure);
+  await assert.rejects(
+    openGatewayTrustPsql(b.start, statements, limits, f.deadline),
+    deadlineFailure,
+  );
   assert.equal(b.getStarts(), 0);
   assert.deepEqual(await first.query(sql), { command: "SELECT", rows: [{ value: 1 }] });
   f.advance(200);
@@ -147,7 +159,10 @@ void test("真实本地传输使用同一截止串行打开两次并拒绝第三
   assert.deepEqual(await second.query(sql), { command: "SELECT", rows: [{ value: 1 }] });
   await second.close();
   assert.equal(b.isClosed(), true);
-  await assert.rejects(openGatewayTrustPsql(c.start, statements, limits, f.deadline), deadlineFailure);
+  await assert.rejects(
+    openGatewayTrustPsql(c.start, statements, limits, f.deadline),
+    deadlineFailure,
+  );
   assert.equal(c.getStarts(), 0);
 });
 
@@ -155,7 +170,10 @@ void test("已耗尽工作预算在打开前拒绝且不启动子进程", async 
   const f = clock();
   const child = processFixture();
   f.advance(1200);
-  await assert.rejects(openGatewayTrustPsql(child.start, statements, limits, f.deadline), deadlineFailure);
+  await assert.rejects(
+    openGatewayTrustPsql(child.start, statements, limits, f.deadline),
+    deadlineFailure,
+  );
   assert.equal(child.getStarts(), 0);
 });
 
@@ -163,7 +181,10 @@ void test("在途结果迟到时拒绝，关闭后不能打开观察连接", asy
   const f = clock();
   const child = processFixture();
   const next = processFixture();
-  t.after(async () => { await child.cleanup(); await next.cleanup(); });
+  t.after(async () => {
+    await child.cleanup();
+    await next.cleanup();
+  });
   const connection = await openGatewayTrustPsql(child.start, statements, limits, f.deadline);
   const pending = connection.query(sql);
   f.advance(1200);
@@ -171,7 +192,10 @@ void test("在途结果迟到时拒绝，关闭后不能打开观察连接", asy
   await assert.rejects(connection.query(sql), /连接状态无效/u);
   await assert.rejects(connection.close(), /正常关闭未确认/u);
   assert.equal(child.isClosed(), true);
-  await assert.rejects(openGatewayTrustPsql(next.start, statements, limits, f.deadline), deadlineFailure);
+  await assert.rejects(
+    openGatewayTrustPsql(next.start, statements, limits, f.deadline),
+    deadlineFailure,
+  );
   assert.equal(next.getStarts(), 0);
 });
 
@@ -190,13 +214,19 @@ void test("清理预算已经耗尽时拒绝正常关闭且不允许后续连接
   const f = clock();
   const child = processFixture("hang-close");
   const next = processFixture();
-  t.after(async () => { await child.cleanup(); await next.cleanup(); });
+  t.after(async () => {
+    await child.cleanup();
+    await next.cleanup();
+  });
   const connection = await openGatewayTrustPsql(child.start, statements, limits, f.deadline);
   f.advance(2000);
   await assert.rejects(connection.close(), /子进程回收未确认/u);
   await child.cleanup();
   assert.equal(child.isClosed(), true);
-  await assert.rejects(openGatewayTrustPsql(next.start, statements, limits, f.deadline), deadlineFailure);
+  await assert.rejects(
+    openGatewayTrustPsql(next.start, statements, limits, f.deadline),
+    deadlineFailure,
+  );
   assert.equal(next.getStarts(), 0);
 });
 
@@ -222,11 +252,20 @@ const result = (row = identity()) => ({ command: "SELECT", rows: [row] });
 
 void test("固定事务四元身份查询复用严格原生投影，不接收任意 SQL", () => {
   assert.match(gatewayTrustRetainedIdentitySql, /^SELECT /u);
-  assert.match(gatewayTrustRetainedIdentitySql, /pg_catalog\.pg_stat_activity activity WHERE activity\.pid = pg_catalog\.pg_backend_pid\(\)/u);
+  assert.match(
+    gatewayTrustRetainedIdentitySql,
+    /pg_catalog\.pg_stat_activity activity WHERE activity\.pid = pg_catalog\.pg_backend_pid\(\)/u,
+  );
   assert.match(gatewayTrustRetainedIdentitySql, /activity\.backend_start/u);
   assert.match(gatewayTrustRetainedIdentitySql, /pg_catalog\.transaction_timestamp\(\)/u);
-  assert.match(gatewayTrustRetainedIdentitySql, /pg_catalog\.pg_current_xact_id_if_assigned\(\) IS NULL/u);
-  assert.match(gatewayTrustRetainedIdentitySql, /system_user = 'scram-sha-256:adui_scada_gateway_lab_owner'/u);
+  assert.match(
+    gatewayTrustRetainedIdentitySql,
+    /pg_catalog\.pg_current_xact_id_if_assigned\(\) IS NULL/u,
+  );
+  assert.match(
+    gatewayTrustRetainedIdentitySql,
+    /system_user = 'scram-sha-256:adui_scada_gateway_lab_owner'/u,
+  );
   assert.equal(gatewayTrustRetainedIdentitySql.includes(";"), false);
 });
 
@@ -246,7 +285,10 @@ void test("四元身份一致仅签发脱敏候选且私有后端身份只能消
     productionAdmitted: false,
   });
   assert.throws(() => consumeGatewayTrustRetainedIdentityCandidate({ ...report }), identityFailure);
-  assert.throws(() => consumeGatewayTrustRetainedIdentityCandidate(JSON.parse(JSON.stringify(report))), identityFailure);
+  assert.throws(
+    () => consumeGatewayTrustRetainedIdentityCandidate(JSON.parse(JSON.stringify(report))),
+    identityFailure,
+  );
   const saved = consumeGatewayTrustRetainedIdentityCandidate(report);
   assert.deepEqual(saved, {
     systemIdentifier: identity().systemIdentifier,
@@ -264,7 +306,11 @@ void test("任一四元身份漂移均拒绝，不使用外部预期集群标识
     { backendPid: 124 },
     { backendStartMicros: "1797240000000001" },
     { transactionStartMicros: "1797240001000001" },
-  ]) assert.throws(() => reviewGatewayTrustRetainedIdentityPair(result(), result({ ...identity(), ...change })), identityFailure);
+  ])
+    assert.throws(
+      () => reviewGatewayTrustRetainedIdentityPair(result(), result({ ...identity(), ...change })),
+      identityFailure,
+    );
 });
 
 void test("身份范围、固定认证、事务边界及额外字段异常均拒绝", () => {
@@ -283,8 +329,17 @@ void test("身份范围、固定认证、事务边界及额外字段异常均拒
     { serverSettingsMatched: false },
     { version: "190001" },
     { unexpected: "不应回显的内容" },
-  ]) assert.throws(() => reviewGatewayTrustRetainedIdentityPair(result({ ...identity(), ...change }), result()), identityFailure);
-  for (const invalid of [null, { command: "SELECT", rows: [] }, { command: "ROLLBACK", rows: [identity()] }, { ...result(), extra: true }]) {
+  ])
+    assert.throws(
+      () => reviewGatewayTrustRetainedIdentityPair(result({ ...identity(), ...change }), result()),
+      identityFailure,
+    );
+  for (const invalid of [
+    null,
+    { command: "SELECT", rows: [] },
+    { command: "ROLLBACK", rows: [identity()] },
+    { ...result(), extra: true },
+  ]) {
     assert.throws(() => reviewGatewayTrustRetainedIdentityPair(invalid, result()), identityFailure);
   }
 });
@@ -315,11 +370,16 @@ void test("打开期间同步耗尽工作预算时拒绝握手并回收本地进
   const child = processFixture();
   t.after(() => child.cleanup());
   await assert.rejects(
-    openGatewayTrustPsql(() => {
-      const started = child.start();
-      f.advance(1200);
-      return started;
-    }, statements, limits, f.deadline),
+    openGatewayTrustPsql(
+      () => {
+        const started = child.start();
+        f.advance(1200);
+        return started;
+      },
+      statements,
+      limits,
+      f.deadline,
+    ),
     /统一连接工作预算耗尽/u,
   );
   assert.equal(child.isClosed(), true);

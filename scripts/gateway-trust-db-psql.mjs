@@ -222,10 +222,7 @@ export async function openGatewayTrustPsql(start, statements, limits = defaults,
             if (fields.length !== 3 || fields[1] !== "00000") throw failure("SQLSTATE 不一致");
             result = decodeResult(request.lines, request.command, fields[2]);
           }
-          if (
-            scope &&
-            (performance.now() >= request.deadline || scope.workRemaining(1) < 1)
-          ) {
+          if (scope && (performance.now() >= request.deadline || scope.workRemaining(1) < 1)) {
             fail("统一连接工作预算耗尽");
             return;
           }
@@ -267,10 +264,7 @@ export async function openGatewayTrustPsql(start, statements, limits = defaults,
           token +
           " :SQLSTATE :ROW_COUNT\n";
     return new Promise((resolve, reject) => {
-      const timer = setTimeout(
-        () => fail(command === "READY" ? "打开超时" : "查询超时"),
-        waitMs,
-      );
+      const timer = setTimeout(() => fail(command === "READY" ? "打开超时" : "查询超时"), waitMs);
       pending = { token, command, bytes: 0, lines: [], deadline, resolve, reject, timer };
       try {
         child.stdin.write(frame, (error) => {

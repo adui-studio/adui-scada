@@ -19,7 +19,10 @@ function failure() {
  * @param {() => number} now 内部测试时钟，实际装配不得接受调用方时钟。
  * @returns {Deadline} 原始冻结截止对象。
  */
-export function createGatewayTrustRetainedDeadline(limits = defaults, now = () => performance.now()) {
+export function createGatewayTrustRetainedDeadline(
+  limits = defaults,
+  now = () => performance.now(),
+) {
   if (!limits || typeof limits !== "object") throw failure();
   const { totalMs, cleanupMs } = limits;
   if (
