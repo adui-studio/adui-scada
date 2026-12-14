@@ -8241,3 +8241,11 @@ try {
 本批未访问真实数据库、未读取口令、未恢复原凭据租约或运行记录、未创建第三个容器或操作现场。下一步在正式代码质量验收后，独立评审真实集群登记的专项访问授权、固定容器内凭据文件约束、真实 psql 传输与后端回收；未取得实际集群证据前不得进入真实原生认证或写入。原 PR #308 保持 Draft、Assignee adui-dev，不合并，不修改路线。
 
 本批仅执行离线验收：同步原 Draft 分支后，先执行 `node --test scripts/gateway-trust-db-retained-auth-state.cases.mjs scripts/gateway-trust-db-retained-cluster-state.cases.mjs scripts/gateway-trust-db-initial.cases.mjs scripts/gateway-trust-db-host.cases.mjs`；新增核心预计 7 项，初始审核文件预计 11 项（8 项原有、3 项新增），宿主文件新增 1 项。随后执行 `vp check --fix`、`vp check`、`pnpm run config:check`、`pnpm run messages:check`、`pnpm run docs:check` 和 `git diff --check`。不运行真实数据库、Docker 预检、启动、退役、引导或凭据读取；已有其他专项不重复执行，完整联合质量链在阶段集成时执行。
+
+### 2026-12-14 · A9-07c3b2 E-303 定向复验
+
+维护者 Windows 在 2ad05fa9 格式化工作区实际通过 39/39（宿主 16、初始审核 11、宿主登记 5、集群候选 7；零失败、取消或跳过，1054.903ms），Vite+ 948 个格式文件、759 个受检文件零错误但一条 afterFailure 未使用警告，共享配置 11、中文 795、Markdown 114 及 Git 差异检查通过。远端 6822e966f67372b2f3d8d7ee0346f538934d0f5e 四份文件仅排版差异。新增 E-303，最小删除未使用测试变量，不改断言；协作原生 Node 7/7、语法及使用本地 Node 类型的 TypeScript 5.8.3 strict checkJs/noUnusedLocals 通过，修复 Blob 4ecb4f6afbc2930bb04ea076d4a8fbef9ea15a2f 已核对。正式 Windows 零警告尚待复验。
+
+同步本批提交后仅执行 `node --test scripts/gateway-trust-db-retained-cluster-state.cases.mjs`（预期 7 项）、`vp check`（须实际零警告、零错误）、`pnpm run docs:check` 和 `git diff --check`。未修改其他测试、配置或执行入口，不重复已通过的 32 项其他定向回归、共享配置或完整 ready。若仅 Markdown/格式差异，按维护者既有流程处理；若出现其他警告或错误，保留实际日志并停止进入真实操作阶段。禁止真实连接、凭据读取、Docker 启停、清理或重新引导。后续实际访问设计见 ADR-0080 §11.8.137。
+
+本轮重新取得 2636 行错误复盘全文并逐节程序化筛查、重点审阅 E-028/E-050/E-076、E-298～302，未完成逐段人工通读；仅对维护者已指出的测试警告进行单行修复，其余为设计文档。协作无 pnpm、Vite+，GitHub 直连 DNS 失败；未执行正式全仓检查、真实 Docker 或 PostgreSQL，也未读取凭据或操作资源。PR #308 保持 Draft、Assignee adui-dev，不合并、不变更路线。

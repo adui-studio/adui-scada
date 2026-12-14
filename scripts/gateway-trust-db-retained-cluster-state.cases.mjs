@@ -8,7 +8,6 @@ const identifier = "7654321098765432101";
 const makeRun = () => () => ({ status: 0, stdout: "" });
 const hostFailure = /宿主消费失败；保留现场，禁止重试/u;
 const initialFailure = /初始核验失败；保留现场，禁止重试/u;
-const afterFailure = /查询后宿主复核失败；保留现场，禁止重试/u;
 const consumedFailure = /缺失、已消费或来源不一致/u;
 
 function initialEvidence() {
