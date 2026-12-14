@@ -455,3 +455,5 @@ A9-17 及开放 PR 中的 A9-18～A9-20 等扩展标记亦不得被重新分配�
 - PR #308 2026-12-14 · A9-07c3b2 复验失败现场真实永久退役计划通过：4b6f0178 增量 Vite+ 941/752 零警告错误、114 份 Markdown、Git 差异及退出 0；实际 GATEWAY_TRUST_DUAL_RETAINED_RETIREMENT_PLAN、原代次与全部资源身份一致、独立新退役摘要及退出 0。依 [ADR-0080 第 11.8.119 节](adr/0080-gateway-trust-postgresql-transaction.md) 关闭本代只读退役计划，进入实际新摘要绑定的四阶段精确永久退役；仅删除本代专用四项资源，保留原镜像及构建证据，不强制、不重试、不扩大范围、不自动重跑。E-296 实机和 SCRAM 未关闭，原 Draft。
 
 - PR #308 2026-12-14 · A9-07c3b2 复验失败现场真实永久退役完成：4f015508 增量 Vite+ 941/752 零警告错误、114 份 Markdown、Git 差异及退出 0；实际 GATEWAY_TRUST_DUAL_RETAINED_LAB_REMOVED、四项资源全部删除且无残留、原镜像与构建证据保留、退出 0。依 [ADR-0080 第 11.8.120 节](adr/0080-gateway-trust-postgresql-transaction.md) 关闭本代退役，仅推进新一代固定双容器精确诊断实机复验；使用原报告及三项独立确认，不重建镜像、不复用旧身份、不自动重试或删除。E-296 实际根因、原生 SCRAM 及后续数据库专项仍未关闭，原 Draft。
+
+- PR #308 2026-12-14 · A9-07c3b2 E-296 精确诊断真实失败路径成功定位：6164d60f 增量 Vite+ 941/752 零警告错误、114 份 Markdown 通过；新一代探针退出 1，运行态共享网络过渡深比较仅报告 tool.HostConfig，值不同。依 [ADR-0080 第 11.8.121 节](adr/0080-gateway-trust-postgresql-transaction.md) 保留新现场，针对未列 HostConfig 子字段做一次集中只读取证，优先检验上游 inspect 合并 Ulimits 的顺序机制，不猜测根因、不放宽比较、不重复整套实验或清理。E-296 实机及 SCRAM 未关闭，原 Draft。

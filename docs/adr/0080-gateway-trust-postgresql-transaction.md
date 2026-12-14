@@ -1822,3 +1822,15 @@ Moby master 实际文件 Blob d1b378e41081b84b61985113607e386b63a025a7（daemon/
 若失败，完整保留固定脱敏主阶段、适用数据库/工具子阶段、工具管道阶段及独立本地回收结果；对于工具运行态或退出态共享网络过渡比较，若签发了合法过渡诊断则额外记录“工具过渡拒绝”固定标签。共享网络来源复验与过渡比较已分离，任何阶段未取得证据不得推测根因。不得打印原始 inspect、凭据、完整环境或路径内容，不自动重试、停止、删除或复用旧退役入口；保留本代新现场，另行只读取证。即使探针成功，也仅关闭实际验证覆盖的运行/退出路径，不推定原历史失败的精确根因或全部安全属性。
 
 本轮仅同步实际退役报告与新一代 E-296 精确诊断实机复验边界，不修改代码、依赖、锁、Schema、镜像、路线或安全门禁，未连接维护者 Docker、执行真实资源创建、引导、探针、删除、SQL 或认证。新增文档正式 Vite+ 与 docs:check 待本机验证。E-296 实际根因及精确诊断实机回归、原生同连接 SCRAM、45 项空库新增对象预览、十二张业务表及中文注释、完整目录 ACL 与事务仍待验收。PR #308 保持 Draft、Assignee adui-dev，不合并。
+
+#### 11.8.121 E-296 精确诊断实机定位 HostConfig 深比较及定向只读取证（2026-12-14）
+
+维护者 Windows 快进至 `6164d60f3fcc7f4e657d345a10196b8b8f29fb9c`，实际 Vite+ 941 个格式文件、752 个受检文件零警告、Lint 或类型错误，114 份 Markdown、Git 差异及增量退出码 0。以原构建报告及三个固定确认执行新一代真实双容器探针，实际返回“可信采集双容器候选失败：固定工具探针及退出核验；工具子阶段：工具运行态共享网络过渡比较；工具管道阶段：双容器运行态复验；工具过渡拒绝：深比较：tool.HostConfig，值不同；保留远端现场，禁止重试或自动删除”，退出码 1。E-296 精确差异诊断已在真实失败路径成功签发及传播，探针实机仍失败；沿用既有 237 项正式宿主质量结果，不认定业务或生产准入通过。
+
+核对当前 gateway-trust-db-host.mjs、gateway-trust-db-native-lifecycle.mjs（Blob c20230542642b1c0bafd8a95c667eef5ab55dfec）、gateway-trust-db-native-tool.mjs 和 gateway-trust-db-dual-lab.mjs。严格串行接线已越过数据库引导、工具运行态宿主审核及数据库网络来源复验，前后固定生命周期及共享网络五项约束已通过，拒绝发生在发送完成帧前的规范化全量深比较。现有 HostConfig 子路径白名单仅 NetworkMode、PortBindings、ReadonlyRootfs、SecurityOpt、CapDrop；父级单独变化意味着至少一个未列子字段存在性、类型或值不一致，而非已知五字段差异。单侧 HostConfig 审核不等于全量过渡一致。原运行前后私有投影未保留，当前新一代实际容器 ID、卷创建时间、退出状态及准确引擎版本尚未取得，不使用上一代取证代替。
+
+重新取得上一代实际引擎 GitCommit 对应 Moby [54cd494d0b39abfc7a958fcc876f706271f8b909](https://github.com/moby/moby/commit/54cd494d0b39abfc7a958fcc876f706271f8b909) 的 [daemon/inspect.go](https://github.com/moby/moby/blob/54cd494d0b39abfc7a958fcc876f706271f8b909/daemon/inspect.go#L79-L92)（Blob 37f442915a524bf833a0f4bc3597513f62b1417a）、[daemon/oci_linux.go](https://github.com/moby/moby/blob/54cd494d0b39abfc7a958fcc876f706271f8b909/daemon/oci_linux.go#L1093-L1107)（Blob e8147a2389f13fcc313227a30cf802dfa83dbd11）及 api/types/container/hostconfig.go（Blob 297ebc35e58867ea3c6a9453b0a813aeb9eeb7da）。inspect 在副本 HostConfig 合并默认 Ulimits，mergeUlimits 按 Go map 遍历附加缺失项，多个默认项可能产生同内容不同数组顺序；这是可检验的候选机制，不证明本机有多个默认项、实际发生顺序变化或就是原失败根因。启动期资源、运行时、网络、日志、挂载、配置持久化等源文件已局部审查，尚不能确定唯一子字段。新一代实际 GitCommit 须重新取证，禁止仅因上游机制或父级标签直接删除 HostConfig、跳过资源限制或放宽任何准入。
+
+优先保留现有新代次，仅复用原 createLocalDockerRunner Windows 本机只读端口：核对当前 Engine/API/GitCommit、固定两容器及网络卷身份、项目/创建名册及唯一卷引用，确认并保持本次代次与生命周期；对同一实际工具固定 ID 采样 24 次 HostConfig。仅输出固定 Moby 字段名、存在/类型/空值及集合大小形态、不同读数、未知字段变化布尔值，不输出动态未知键或 HostConfig 原值。对 Ulimits 仅在 Name 唯一且 Soft/Hard 为安全整数的严格三字段记录集合中比较完整内容与原数组顺序，区分仅顺序变化与其他变化；不得以排序直接替代正式比较。前后复核身份、名册、网络卷与引擎。若同一稳定现场仅 Ulimits 顺序变化，可作为下一步定向兼容修正的重要证据，但仍不重构历史运行前后快照；若无法复现，不猜测变化，优先评审独立无业务数据库的最小受控复现方案，而不是反复退役及创建整套实验。
+
+协作一次性只读取证脚本作为单独交付，未写入仓库或接入默认质量链；Node 22.16.0 实际 node --check 通过，五组合成端口用例（稳定、Ulimits 仅顺序、数值变化、未知键脱敏、生命周期漂移拒绝）全部通过；使用本地 runner 替身，不是真实 Docker 或完整宿主测试。重新取得 AI_MISTAKES 全文 2587 行并核对 E-294、E-296、E-297 相关条目，未逐段重新通读，故本轮不开始仓库代码修改。未访问维护者 Docker 或执行资源创建、启动、停止、删除、SQL、认证及实验重跑；新增文档正式 Vite+ 与 docs:check 待本机验证。E-296 实际根因、原生 SCRAM、空库预览、业务十二表、目录 ACL 和事务仍未验收，PR #308 保持 Draft、Assignee adui-dev，不合并。
