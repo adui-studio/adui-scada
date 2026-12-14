@@ -8746,3 +8746,11 @@ E-299 仅修正上述两个独立观察文件：六个顶层测试沿用 `void t
 已核对现有引导、租约、宿主、psql、固定探针与合成原生认证候选，不能恢复原运行态 WeakMap 或直接运行已退出工具。下一步按 ADR-0080 §11.8.134 开发保留成功代次的独立实际集群登记、一次性受控 owner 凭据内存交接（仅候选，须另行批准）、新认证专用工具身份及同一物理 SCRAM 连接门禁与独立后端回收证明；不改变原探针、镜像、资源或正式权限，不提前执行认证。
 
 本轮仅补录真实观察和源码设计评审。错误复盘全文已重新取得并核对尾部相关记录，未逐段通读；按 AGENTS.md 不修改正式 MJS、依赖、镜像、配置、Schema、现有门禁或路线。重新读取远端源码并核对原文 Blob、观察围栏 FNV 与实测身份格式；未运行新的正式 Node 专项、Vite+、全仓文档检查、真实 Docker、数据库访问或资源操作。独立原生 SCRAM、45 项空库新增对象预览、业务十二表、完整目录 ACL、事务与生产准入继续未验收；本轮不是启动、密码读取、数据库访问、资源处置或合并授权。PR #308 保持 Draft、Assignee adui-dev。
+
+### 2026-12-14 · A9-07c3b2 保留成功代次独立宿主登记候选
+
+本批按 ADR-0080 §11.8.134 固定已取证成功代次 `69f7cf837d51a25cf627bbfa91a452eb`，新增 `scripts/gateway-trust-db-retained-auth-state.mjs` 及五项 Node 回归，并在 `gateway-trust-db-host.mjs` 接入独立 registerGatewayTrustRetainedAuthHost / consumeGatewayTrustRetainedAuthHost。旧运行记录、租约、探针、退役门禁和现有镜像、依赖不变。固定完整数据库、工具、网络 ID、卷创建时间、原标准输入报告 SHA-256 和两容器实际生命周期；复用已评审工具镜像原对象、原回执复验端口、选定平台镜像、引擎能力、registeredSnapshot、工具零退出审核、共享网络来源、PostgreSQL 主进程名和外部引用核验。只计算用途隔离 SHA-256，不输出完整目录、环境、路径、凭据或原始异常。此候选尚未装配真实 CLI 及原回执读取，未签发真实数据库访问、凭据使用或新资源操作许可。
+
+登记与消费分别双次独立读取，指纹必须一致；同一运行端口仅允许尝试登记一次，WeakMap 仅绑定本实例原始冻结对象、原端口和读取器。复制、序列化、跨登记器、跨端口、已消费、漂移及异常拒绝；消费开始即废止原记录，失败不恢复。报告的 clusterIdentityVerified、databaseAuthenticated、databaseAccessed、databaseWritten、databaseBackendsReclaimed、recordRecreated、reusableSession、startupAdmitted、databaseAdmissionPassed、planAdmitted、databaseWriteAdmitted、productionAdmitted 均 false。进程内记录不提供跨进程、外部并发或实际 PostgreSQL 身份认证保证；无真实连接、新凭据交接或第三个容器。下一步完成新宿主完整仓库回归与独立实际集群登记候选，不把宿主证据当作 SCRAM 认证。
+
+协作 Linux Node 22.16.0 两个完整新文件 node --check、原生 node:test 5/5（零失败、取消、跳过）、TypeScript 5.8.3 strict checkJs 通过；模块 Blob d0b887ad48e02864559b2bf7edf2ceea4b9e5681、测试 Blob 3ab68e3ed8c496fb9a3fde3b803444ba3c69dcc9 与本地实测文件一致。宿主新增接线片段 4625 个 UTF-16 码元、FNV-1a 55227227，与实际 Node 片段夹具一致；使用现有宿主依赖替身验证正常登记/消费四读、引擎/生命周期/共享网络/主进程/外部引用拒绝、回执失败、消费漂移，4/4。片段测试不是完整宿主文件或真实 Docker 实测。宿主联合脚本及共享配置精确断言同步加入新专项；未执行 Windows 全仓宿主、Vite+、中文、文档或真实 Docker/数据库操作。错误复盘全文已取得并逐节程序化扫描，结合相关防复发规则和当前源码核查；未声称逐段人工通读或正式质量链通过。PR #308 保持 Draft，不合并。

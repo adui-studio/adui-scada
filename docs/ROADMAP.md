@@ -485,3 +485,11 @@ A9-17 及开放 PR 中的 A9-18～A9-20 等扩展标记亦不得被重新分配�
 - PR #308 2026-12-14 · A9-07c3b2 E-301 成功现场只读取证失败：`3fd48cd7` Markdown 114 份通过，引擎只读查询退出 1，未取得新代次 JSON。按 [ADR-0080 第 11.8.133 节](adr/0080-gateway-trust-postgresql-transaction.md) 修正 Go 模板与 JSON 字段混用及端口空映射投影，Go 夹具、Node 13/13 替身通过；仅允许修正版一次只读观察，真实新代次证据、SCRAM 与全部准入仍待验收，不重新引导、不复用凭据、不清理、不合并。E-296 已完成的实机路径保持关闭。
 
 - PR #308 2026-12-14 · A9-07c3b2 E-301/E-302 实机关闭：`1c191834`、114 份 Markdown、Git 原始 Blob/程序指纹匹配、GATEWAY_TRUST_DUAL_POST_PROBE_OBSERVATION 退出 0；新代次 `69f7cf837d51a25cf627bbfa91a452eb`，数据库 running、工具 exited(0)、网络卷名册和无发布端口匹配，未访问数据库。依 [ADR-0080 第 11.8.134 节](adr/0080-gateway-trust-postgresql-transaction.md) 仅进入原生同连接 SCRAM 的独立设计及开发前置审查，保留本代及原工具、不重引导、不恢复旧租约或运行记录；真实认证、45 项预览、业务十二表、完整 ACL 与准入仍未验收，保持原 Draft。
+
+### 2026-12-14 · A9-07c3b2 保留成功代次独立宿主登记候选
+
+本批按 ADR-0080 §11.8.134 固定已取证成功代次 `69f7cf837d51a25cf627bbfa91a452eb`，新增 `scripts/gateway-trust-db-retained-auth-state.mjs` 及五项 Node 回归，并在 `gateway-trust-db-host.mjs` 接入独立 registerGatewayTrustRetainedAuthHost / consumeGatewayTrustRetainedAuthHost。旧运行记录、租约、探针、退役门禁和现有镜像、依赖不变。固定完整数据库、工具、网络 ID、卷创建时间、原标准输入报告 SHA-256 和两容器实际生命周期；复用已评审工具镜像原对象、原回执复验端口、选定平台镜像、引擎能力、registeredSnapshot、工具零退出审核、共享网络来源、PostgreSQL 主进程名和外部引用核验。只计算用途隔离 SHA-256，不输出完整目录、环境、路径、凭据或原始异常。此候选尚未装配真实 CLI 及原回执读取，未签发真实数据库访问、凭据使用或新资源操作许可。
+
+登记与消费分别双次独立读取，指纹必须一致；同一运行端口仅允许尝试登记一次，WeakMap 仅绑定本实例原始冻结对象、原端口和读取器。复制、序列化、跨登记器、跨端口、已消费、漂移及异常拒绝；消费开始即废止原记录，失败不恢复。报告的 clusterIdentityVerified、databaseAuthenticated、databaseAccessed、databaseWritten、databaseBackendsReclaimed、recordRecreated、reusableSession、startupAdmitted、databaseAdmissionPassed、planAdmitted、databaseWriteAdmitted、productionAdmitted 均 false。进程内记录不提供跨进程、外部并发或实际 PostgreSQL 身份认证保证；无真实连接、新凭据交接或第三个容器。下一步完成新宿主完整仓库回归与独立实际集群登记候选，不把宿主证据当作 SCRAM 认证。
+
+协作 Linux Node 22.16.0 两个完整新文件 node --check、原生 node:test 5/5（零失败、取消、跳过）、TypeScript 5.8.3 strict checkJs 通过；模块 Blob d0b887ad48e02864559b2bf7edf2ceea4b9e5681、测试 Blob 3ab68e3ed8c496fb9a3fde3b803444ba3c69dcc9 与本地实测文件一致。宿主新增接线片段 4625 个 UTF-16 码元、FNV-1a 55227227，与实际 Node 片段夹具一致；使用现有宿主依赖替身验证正常登记/消费四读、引擎/生命周期/共享网络/主进程/外部引用拒绝、回执失败、消费漂移，4/4。片段测试不是完整宿主文件或真实 Docker 实测。宿主联合脚本及共享配置精确断言同步加入新专项；未执行 Windows 全仓宿主、Vite+、中文、文档或真实 Docker/数据库操作。错误复盘全文已取得并逐节程序化扫描，结合相关防复发规则和当前源码核查；未声称逐段人工通读或正式质量链通过。PR #308 保持 Draft，不合并。

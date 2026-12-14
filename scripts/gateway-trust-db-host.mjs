@@ -31,9 +31,15 @@ import {
 } from "./gateway-trust-db-dual-lab.mjs";
 import {
   assertGatewayTrustDualOperationRequest,
+  assertGatewayTrustDualReviewedImage,
   createGatewayTrustDualOperationApproval,
 } from "./gateway-trust-db-dual-approval.mjs";
 import { createGatewayTrustSecretLease } from "./gateway-trust-db-secrets.mjs";
+import {
+  assertGatewayTrustRetainedAuthLifecycle,
+  createGatewayTrustRetainedAuthRegistry,
+  gatewayTrustRetainedAuthTarget,
+} from "./gateway-trust-db-retained-auth-state.mjs";
 
 const indexDigest = "sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e";
 const manifestDigest = "sha256:3fb624f672a1cb628d0bdc0f533cffad31345421eedf16ab1f85ed1ea0d07d2e";
@@ -2382,6 +2388,135 @@ function requireRetainedDualPostgresProcess(run, id, pid) {
     isDeepStrictEqual(matches, [[String(pid), "postgres"]]),
     "可信采集保留数据库尚未确认 PostgreSQL 主进程",
   );
+}
+
+const retainedAuthLifecycleFormat =
+  retainedDualLifecycleFormat.slice(0, -1) +
+  ',"image":{{json .Image}},"createdAt":{{json .Created}},"restartCount":{{json .RestartCount}}}';
+const retainedAuthRegistry = createGatewayTrustRetainedAuthRegistry();
+
+/**
+ * 独立登记成功代次，只读复核原始镜像证据、固定宿主与两容器生命周期。
+ * 不恢复原创建、启动、凭据或连接记录，不签发任何操作许可；尚无真实 CLI 接线。
+ * @param {DockerRun} run 固定本机端口。
+ * @param {NativeImageProof} image 原构建元数据审核对象。
+ * @param {string} buildReportDigest 原构建报告标准输入字节摘要。
+ * @param {() => void} recheckBuildEvidence 原始回执及构建材料复验。
+ */
+export function registerGatewayTrustRetainedAuthHost(
+  run,
+  image,
+  buildReportDigest,
+  recheckBuildEvidence,
+) {
+  const fixed = gatewayTrustRetainedAuthTarget;
+  return retainedAuthRegistry.register(run, () => {
+    requireMatch(
+      buildReportDigest === fixed.buildReportDigest && typeof recheckBuildEvidence === "function",
+      "可信采集成功代次原构建证据不一致",
+    );
+    assertGatewayTrustDualReviewedImage(image);
+    recheckBuildEvidence();
+    requireMatch(
+      captureGatewayTrustNativeOomCapability(run, fixed.toolId) !== undefined,
+      "可信采集成功代次固定引擎能力不一致",
+    );
+    verifyNativeImageOnHost({ run, image });
+    const selected = readImage(run);
+    const db = registeredSnapshot(
+      run,
+      {
+        containerId: fixed.databaseId,
+        networkId: fixed.networkId,
+        creationId: fixed.creationId,
+        imageId: selected.imageId,
+        volumeCreatedAt: fixed.volumeCreatedAt,
+      },
+      "running",
+      fixed.toolId,
+    );
+    requireMatch(isDeepStrictEqual(selected, db.image), "可信采集成功代次数据库镜像漂移");
+    const filter = "label=" + creationLabel + "=" + fixed.creationId;
+    const roster = {
+      projectContainerIds: list(run, "container", projectLabel).sort(compareCodeUnits),
+      creationContainerIds: list(run, "container", filter).sort(compareCodeUnits),
+      databaseNameIds: list(run, "container", "name=" + target.container),
+      toolNameIds: list(run, "container", "name=" + nativeToolName),
+      networkMemberIds: Object.keys(db.network.members ?? {}),
+      volumeReferenceIds: list(run, "container", "volume=" + target.volume),
+    };
+    const raw = checked(
+      run,
+      ["container", "inspect", "--format", "{{json .}}", fixed.toolId],
+      "成功代次固定工具容器",
+    );
+    reviewGatewayTrustNativeToolSnapshot(image, fixed, roster, Buffer.from(raw, "utf8"), "exited");
+    const tool = JSON.parse(raw);
+    const lifecycle = inspect(
+      run,
+      "container",
+      fixed.databaseId,
+      retainedAuthLifecycleFormat,
+      "成功代次数据库生命周期",
+    );
+    const { exposedPorts, autoRemove, ...database } = lifecycle;
+    assertGatewayTrustRetainedAuthLifecycle(database, {
+      id: tool.Id,
+      image: tool.Image,
+      status: tool.State.Status,
+      running: tool.State.Running,
+      pid: tool.State.Pid,
+      createdAt: tool.Created,
+      startedAt: tool.State.StartedAt,
+      finishedAt: tool.State.FinishedAt,
+      exitCode: tool.State.ExitCode,
+      oomKilled: tool.State.OOMKilled,
+      errorFree: tool.State.Error === "",
+      restartCount: tool.RestartCount,
+    });
+    requireMatch(
+      database.startedAt === db.container.startedAt &&
+        database.image === db.container.image &&
+        autoRemove === false &&
+        isDeepStrictEqual(exposedPorts, { "5432/tcp": {} }) &&
+        (db.container.ports === null ||
+          isDeepStrictEqual(db.container.ports, {}) ||
+          isDeepStrictEqual(db.container.ports, { "5432/tcp": null })),
+      "可信采集成功代次数据库生命周期或端口证据不一致",
+    );
+    const source = readDualProbeDatabaseNetwork(run, fixed.databaseId, database.startedAt);
+    requireMatch(
+      source.Hostname === tool.Config.Hostname &&
+        source.Domainname === tool.Config.Domainname &&
+        ["HostnamePath", "HostsPath", "ResolvConfPath"].every(
+          (field) => source[field] === tool[field],
+        ),
+      "可信采集成功代次工具共享网络来源不一致",
+    );
+    requireRetainedDualPostgresProcess(run, fixed.databaseId, database.pid);
+    verifyRetainedDualExternalReferences(run, {
+      ...fixed,
+      startedAt: database.startedAt,
+      pid: database.pid,
+    });
+    verifyNativeImageOnHost({ run, image });
+    recheckBuildEvidence();
+    return reservationFingerprint({
+      purpose: "retained-success-auth-host-v1",
+      buildReportDigest,
+      buildMetadataDigest: image.buildMetadataDigest,
+      db,
+      roster,
+      lifecycle,
+      tool,
+      source,
+    });
+  });
+}
+
+/** 消费同进程登记并再次双读复核；结果仅为宿主元数据证据。 @param {DockerRun} run 原本机端口。 @param {unknown} record 原始登记对象。 */
+export function consumeGatewayTrustRetainedAuthHost(run, record) {
+  return retainedAuthRegistry.consume(run, record);
 }
 
 /**
