@@ -8205,3 +8205,15 @@ try {
 协作 Linux Node 22.16.0 由维护者实际粘贴的原围栏提取同一正文，原生 `node --check` 通过；新围栏 LF 正文 FNV-1a（UTF-16 码元）`5320c386` 与本地执行候选一致。独立 Go text/template 夹具实际拒绝旧字段、正确输出新 Server JSON，并正确投影 null、空和非空绑定；不是完整 Docker CLI/Windows 实测。原生 Node ESM 子进程使用固定 Docker runner 替身执行 13/13：正常运行、正常退出、双读漂移、已退役代次、工具非零、额外容器、版本查询失败、版本 JSON 失败、能力查询失败、API 缺失、非空绑定、非法绑定、端口发布，均符合退出/脱敏及适用的只读状态契约。未执行真实 Docker 或全仓正式质量链。
 
 本轮只修订 HARNESS 原一次性观察围栏及关联证据文档；错误复盘全文已重新取得并核对相关尾部记录，未逐段通读，不修改正式 MJS、package.json、依赖、镜像、Schema、固定摘要、生产门禁或路线。允许维护者仅执行本修正版独立只读观察一次；无需原报告、构建、248 项宿主回归或双容器探针。仍须返回完整 JSON、退出 0；失败保留现场、不再次重试、不启动、停止、删除、引导、接管、访问数据库或复用凭据。新代次身份、远端实际状态、原生同连接 SCRAM、空库预览、业务十二表、完整 ACL、事务与准入仍未验收；原 PR #308 保持 Draft、Assignee adui-dev、不合并。
+
+#### 2026-12-14 · A9-07c3b2 E-301 实机关闭及保留成功代次原生认证设计
+
+维护者 Windows 已在 `1c191834a156240618f67e70de35691e028a9c9e` 快进并完成 114 份 Markdown 检查。随后直接复制的围栏仍为旧版本，未执行修正版；PowerShell 文本提取校验又在“观察程序不是 E-301 修正版”处拒绝，未进入 Docker 查询，具体失败条件未输出，不认定中文编码是唯一原因。维护者改用 Node 直接读取固定 Git Blob 原始 Buffer，核对 Git SHA-1、HEAD、文档 Blob `43370a3386afcc3deadb2b9d5c3a18c81bdbbd5b`、LF 正文 FNV-1a `5320c386`，以同一 UTF-8 正文 Buffer 传入原生 ESM 子进程，实际输出 VERIFIED、GATEWAY_TRUST_DUAL_POST_PROBE_OBSERVATION 及退出 0。stable、matched、rosterMatched、databaseLifecycleMatched、toolLifecycleMatched、networkMatched、portsMatched、readOnly、diagnosticOnly 均 true；resourcesCreated、resourcesRemoved、resourcesStarted、resourcesStopped、databaseAccessed、databaseWritten、reusableSession、databaseAuthenticated、productionAdmitted 均 false。关闭 E-301 修正版实机及 E-302 验收提取路径阻塞，不重复观察、原探针或引导。
+
+实际创建代次 `69f7cf837d51a25cf627bbfa91a452eb`，数据库 ID `8ba2601f11b7e770aae7df1cb1c5f0905851bb2a3199db1edc95ad81f02ce45b`（镜像 `sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e`），工具 ID `97774ad0433ec17e59de7f723e385a3132d152998eb55ccc9546806f7364c528`（镜像 `sha256:09e3758be961e89b9109b7fcceffc62ff47b871db8fb7130fff4da0f5532429e`），网络 ID `832a139eee3db21528fde8bedb818bf9e2f0dfd797c998de5e78312da272c158`，卷 `adui-scada-gateway-trust-data` 创建 UTC 2026-12-14T07:37:56Z。数据库创建/启动 UTC 2026-12-14T07:38:01.207294797Z / 2026-12-14T07:38:32.555813376Z，running、PID 84108、finishedAt 为零时间、exitCode 0；工具创建/启动/结束 UTC 2026-12-14T07:38:11.749778357Z / 2026-12-14T07:38:55.221218889Z / 2026-12-14T07:38:59.908933127Z，exited、PID 0、exitCode 0。两者 OOM=false、errorFree=true、restartCount=0；internal 网络成员仅上述数据库完整 ID。Engine 29.10.1/API 1.57/GitCommit 54cd494/linux/amd64/cgroup v2/OomKillDisable 支持=false。该报告仅证明观察时刻的有限 Docker 目录及远端容器生命周期，不是当前持续运行保证、数据库主进程就绪、集群身份、认证、空库、后端回收或完整隔离证据，也不签发或恢复运行记录。
+
+已核对现有引导、租约、宿主、psql、固定探针与合成原生认证候选，不能恢复原运行态 WeakMap 或直接运行已退出工具。下一步按 ADR-0080 §11.8.134 开发保留成功代次的独立实际集群登记、一次性受控 owner 凭据内存交接（仅候选，须另行批准）、新认证专用工具身份及同一物理 SCRAM 连接门禁与独立后端回收证明；不改变原探针、镜像、资源或正式权限，不提前执行认证。
+
+**本阶段无新增实机命令。** 历史围栏及固定 Blob 仅保留证据，禁止重复执行。无需原报告、构建、宿主回归或再次观察；下一次认证入口须以独立正式脚本、已评审材料和独立操作批准交付。
+
+本轮仅补录真实观察和源码设计评审。错误复盘全文已重新取得并核对尾部相关记录，未逐段通读；按 AGENTS.md 不修改正式 MJS、依赖、镜像、配置、Schema、现有门禁或路线。重新读取远端源码并核对原文 Blob、观察围栏 FNV 与实测身份格式；未运行新的正式 Node 专项、Vite+、全仓文档检查、真实 Docker、数据库访问或资源操作。独立原生 SCRAM、45 项空库新增对象预览、业务十二表、完整目录 ACL、事务与生产准入继续未验收；本轮不是启动、密码读取、数据库访问、资源处置或合并授权。PR #308 保持 Draft、Assignee adui-dev。

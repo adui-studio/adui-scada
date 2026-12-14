@@ -1968,3 +1968,104 @@ Moby master 实际文件 Blob d1b378e41081b84b61985113607e386b63a025a7（daemon/
 协作 Linux Node 22.16.0 由维护者实际粘贴的原围栏提取同一正文，原生 `node --check` 通过；新围栏 LF 正文 FNV-1a（UTF-16 码元）`5320c386` 与本地执行候选一致。独立 Go text/template 夹具实际拒绝旧字段、正确输出新 Server JSON，并正确投影 null、空和非空绑定；不是完整 Docker CLI/Windows 实测。原生 Node ESM 子进程使用固定 Docker runner 替身执行 13/13：正常运行、正常退出、双读漂移、已退役代次、工具非零、额外容器、版本查询失败、版本 JSON 失败、能力查询失败、API 缺失、非空绑定、非法绑定、端口发布，均符合退出/脱敏及适用的只读状态契约。未执行真实 Docker 或全仓正式质量链。
 
 本轮只修订 HARNESS 原一次性观察围栏及关联证据文档；错误复盘全文已重新取得并核对相关尾部记录，未逐段通读，不修改正式 MJS、package.json、依赖、镜像、Schema、固定摘要、生产门禁或路线。允许维护者仅执行本修正版独立只读观察一次；无需原报告、构建、248 项宿主回归或双容器探针。仍须返回完整 JSON、退出 0；失败保留现场、不再次重试、不启动、停止、删除、引导、接管、访问数据库或复用凭据。新代次身份、远端实际状态、原生同连接 SCRAM、空库预览、业务十二表、完整 ACL、事务与准入仍未验收；原 PR #308 保持 Draft、Assignee adui-dev、不合并。
+
+#### 11.8.134 E-301 实机关闭及保留成功代次原生认证设计（2026-12-14）
+
+维护者 Windows 已在 `1c191834a156240618f67e70de35691e028a9c9e` 快进并完成 114 份 Markdown 检查。随后直接复制的围栏仍为旧版本，未执行修正版；PowerShell 文本提取校验又在“观察程序不是 E-301 修正版”处拒绝，未进入 Docker 查询，具体失败条件未输出，不认定中文编码是唯一原因。维护者改用 Node 直接读取固定 Git Blob 原始 Buffer，核对 Git SHA-1、HEAD、文档 Blob `43370a3386afcc3deadb2b9d5c3a18c81bdbbd5b`、LF 正文 FNV-1a `5320c386`，以同一 UTF-8 正文 Buffer 传入原生 ESM 子进程，实际输出 VERIFIED、GATEWAY_TRUST_DUAL_POST_PROBE_OBSERVATION 及退出 0。stable、matched、rosterMatched、databaseLifecycleMatched、toolLifecycleMatched、networkMatched、portsMatched、readOnly、diagnosticOnly 均 true；resourcesCreated、resourcesRemoved、resourcesStarted、resourcesStopped、databaseAccessed、databaseWritten、reusableSession、databaseAuthenticated、productionAdmitted 均 false。关闭 E-301 修正版实机及 E-302 验收提取路径阻塞，不重复观察、原探针或引导。
+
+实际报告原字段记录如下（根据维护者粘贴的 JSON 重排，非新增查询或签名凭据）：
+
+```json
+{
+  "status": "GATEWAY_TRUST_DUAL_POST_PROBE_OBSERVATION",
+  "stable": true,
+  "matched": true,
+  "engine": {
+    "version": "29.10.1",
+    "apiVersion": "1.57",
+    "gitCommit": "54cd494",
+    "os": "linux",
+    "arch": "amd64"
+  },
+  "capability": {
+    "cgroupVersion": "2",
+    "oomKillDisableSupported": false
+  },
+  "creationId": "69f7cf837d51a25cf627bbfa91a452eb",
+  "database": {
+    "id": "8ba2601f11b7e770aae7df1cb1c5f0905851bb2a3199db1edc95ad81f02ce45b",
+    "image": "sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e",
+    "status": "running",
+    "running": true,
+    "pid": 84108,
+    "createdAt": "2026-12-14T07:38:01.207294797Z",
+    "startedAt": "2026-12-14T07:38:32.555813376Z",
+    "finishedAt": "0001-01-01T00:00:00Z",
+    "exitCode": 0,
+    "oomKilled": false,
+    "errorFree": true,
+    "restartCount": 0
+  },
+  "tool": {
+    "id": "97774ad0433ec17e59de7f723e385a3132d152998eb55ccc9546806f7364c528",
+    "image": "sha256:09e3758be961e89b9109b7fcceffc62ff47b871db8fb7130fff4da0f5532429e",
+    "status": "exited",
+    "running": false,
+    "pid": 0,
+    "createdAt": "2026-12-14T07:38:11.749778357Z",
+    "startedAt": "2026-12-14T07:38:55.221218889Z",
+    "finishedAt": "2026-12-14T07:38:59.908933127Z",
+    "exitCode": 0,
+    "oomKilled": false,
+    "errorFree": true,
+    "restartCount": 0
+  },
+  "network": {
+    "id": "832a139eee3db21528fde8bedb818bf9e2f0dfd797c998de5e78312da272c158",
+    "internal": true,
+    "memberIds": [
+      "8ba2601f11b7e770aae7df1cb1c5f0905851bb2a3199db1edc95ad81f02ce45b"
+    ]
+  },
+  "volume": {
+    "name": "adui-scada-gateway-trust-data",
+    "createdAt": "2026-12-14T07:37:56Z"
+  },
+  "rosterMatched": true,
+  "databaseLifecycleMatched": true,
+  "toolLifecycleMatched": true,
+  "networkMatched": true,
+  "portsMatched": true,
+  "readOnly": true,
+  "diagnosticOnly": true,
+  "resourcesCreated": false,
+  "resourcesRemoved": false,
+  "resourcesStarted": false,
+  "resourcesStopped": false,
+  "databaseAccessed": false,
+  "databaseWritten": false,
+  "reusableSession": false,
+  "databaseAuthenticated": false,
+  "productionAdmitted": false
+}
+```
+
+实际创建代次 `69f7cf837d51a25cf627bbfa91a452eb`，数据库 ID `8ba2601f11b7e770aae7df1cb1c5f0905851bb2a3199db1edc95ad81f02ce45b`（镜像 `sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e`），工具 ID `97774ad0433ec17e59de7f723e385a3132d152998eb55ccc9546806f7364c528`（镜像 `sha256:09e3758be961e89b9109b7fcceffc62ff47b871db8fb7130fff4da0f5532429e`），网络 ID `832a139eee3db21528fde8bedb818bf9e2f0dfd797c998de5e78312da272c158`，卷 `adui-scada-gateway-trust-data` 创建 UTC 2026-12-14T07:37:56Z。数据库创建/启动 UTC 2026-12-14T07:38:01.207294797Z / 2026-12-14T07:38:32.555813376Z，running、PID 84108、finishedAt 为零时间、exitCode 0；工具创建/启动/结束 UTC 2026-12-14T07:38:11.749778357Z / 2026-12-14T07:38:55.221218889Z / 2026-12-14T07:38:59.908933127Z，exited、PID 0、exitCode 0。两者 OOM=false、errorFree=true、restartCount=0；internal 网络成员仅上述数据库完整 ID。Engine 29.10.1/API 1.57/GitCommit 54cd494/linux/amd64/cgroup v2/OomKillDisable 支持=false。该报告仅证明观察时刻的有限 Docker 目录及远端容器生命周期，不是当前持续运行保证、数据库主进程就绪、集群身份、认证、空库、后端回收或完整隔离证据，也不签发或恢复运行记录。
+
+源码审查：`gateway-trust-db-bootstrap.mjs`（Blob c3f9c2c945796e7f96f2ed5a8a815e08cbcd4baa）在数据库容器自身 64 KiB tmpfs 保留 owner/inspector 两份 0600、999:999 的 pgpass 文件，临时 init/maintenance 文件在交接前移除；当前存在性与权限尚未实测，检查角色尚未创建。`gateway-trust-db-host.mjs`（02ad09d2249c78da991457880036b8a590b260a6）原 verifyGatewayTrustDbDualDatabaseRunning 依赖同一 WeakMap、原附着和有效租约；本代成功后均不可重建。`gateway-trust-db-initial-session.mjs`（30161373755a2c1d5d47abe0e314687a1352d49d）原独立集群登记也依赖原运行态对象，不能接受自报 systemIdentifier。`gateway-trust-db-psql.mjs`（6c35d0d6cf7fa2da7c83937581bebe12de4837ef）已有固定容器内 postgres 用户、PGPASSFILE、PGREQUIREAUTH=scram-sha-256、回环及只读设置候选，仅可在新独立宿主门禁和操作授权后复用其固定参数/查询，不可把 psql 认证替代原生认证。
+
+原 `gateway-trust-db-native-entry.mjs`（17d20ee4dfc3aedd84342740a84390dbfed1c7db）只接受 READY/FINISH/DONE 探针，不读口令或连接数据库；Dockerfile（1f7555204417fe5106e6dbeac287926241125057）仅复制该入口，默认 /bin/false。`gateway-trust-db-native-auth-transport.mjs`（4e6b89d328c675377db9b72f56b023bb846821d6）启动帧为合成 adui_scram_probe，`gateway-trust-db-native-control-handoff.mjs`（1b21bdd00b29f7bf7e578102fce4d11ba24ea466）仅合成 SELECT 1；不得直接绑定真实 socket 或改报告布尔值充当真实认证。`gateway-trust-db-native-session.mjs`（6dfa76d00e8bcaa3626728a595665a1c5e3b6027）已固定两次事务身份、PID/后端启动时间/事务时间、SYSTEM_USER、回环、服务设置及 ROLLBACK/驱动关闭候选，返回 clientScramRequired、nativeConnectionVerified、databaseAuthenticated、databaseBackendsReclaimed 等仍 false。
+
+仅提出待实现、待独立评审的保留现场认证方案，不变更现有阶段顺序。新入口先在同一本机固定端口两次完整复核本代身份、精确镜像与构建回执、数据库实际生命周期/启动时间、隔离配置、唯一卷引用、内部网络及固定名册；旧有限观察 JSON 只用于选择本代，绝不作为可消费授权。发现漂移即拒绝，不启动已退出工具、不恢复旧记录、不重试。保持原数据库、原工具、网络、卷和独立 OOM 复现现场；无需重新引导。
+
+独立集群登记候选：先实现只针对本成功代次的宿主只读登记，复用现有固定 psql 参数与安装身份初始事务查询，登记实际 systemIdentifier、原宿主指纹及一次性同进程身份；限制固定 owner、专用实验库、IPv4 回环、SCRAM 与只读事务，确认实际空库、HBA、角色与设置，记录该独立连接回收。不得把旧 WeakMap 重新填充、操作方传入标识、容器 PID 或 PostgreSQL 容器镜像当作实际集群身份。此项涉及真实数据库访问，须另行批准；原生同连接认证仍需独立取证。
+
+凭据交接候选：仅在明确批准后，由固定数据库容器内受限程序验证实际 tmpfs 和 owner pgpass 的文件类型、UID/GID、0600、非符号链接、单硬链接、精确内容结构及长度；不读取检查身份口令。原宿主 NTFS 租约保持废止，不生成新的随机口令假装能认证已有 owner，不轮换密码、不写库。若允许使用数据库容器内尚存的原引导 owner 口令，须创建全新一次性有界内存交接，固定私有管道、独立工具标准输入及完整清零/关闭证据；不输出原始凭据、摘要、文件内容、连接串，不传 argv/env，不写宿主文件、日志、持久卷或共享目录，不以通用 docker exec/cat 暴露读取接口。实际凭据文件缺失、权限不符或该使用未获批准则停止；其他恢复或轮换须另行评审。这里是新租约生命周期，不是新的数据库密码，也不是恢复旧宿主租约。
+
+原生工具候选：保留原零退出工具及镜像和原构建报告。新建独立认证专用固定入口、镜像及独立构建材料/回执审查，复用已锁定原生 SDK/pg 依赖，不修改原探针镜像身份。待评审的拓扑允许本代在原两容器之外临时增加唯一认证工具；独立命令和新的精确三容器名册及阶段门禁须单独实现和批准，不能放宽旧双容器门禁。认证工具只共享固定数据库完整 ID 网络命名空间，无发布端口、数据库卷/宿主挂载、额外能力、特权、外部网络或任意命令；延续非 root、只读根文件系统、固定预算及默认不可执行。创建、启动与处置各自明确授权，保留原工具作为证据，不在本轮创建或启动。
+
+同一实际连接候选：固定 pg Client 独占一个受控 TCP 传输，禁止池、重连、DNS/目标覆盖和认证回退；实际启动帧固定 owner/专用库、只接受 SCRAM-SHA-256，门禁审核完整协议顺序，要求真实客户端验证服务器签名且 AuthenticationOk/ReadyForQuery 成立。将已认证同一 Client 交给固定 RC25 公开 Control Driver，不开放任意 SQL、第二连接或替代驱动；以独立登记的实际集群 ID 对照两次身份、PID+backend_start、事务时间、SYSTEM_USER、回环、只读设置及固定原生查询，实际核对命令标签和回滚，再单次关闭物理连接。逻辑 Driver.close、客户端退出、Docker 附着关闭或 pid 消失均不能单独证明后端回收；由独立受控观察连接查询固定 PID+backend_start 的消失并核对观察连接自身回收，证据不足保留 false。先完成身份专项，不并入 45 项预览、业务十二表、检查角色、ACL 写入或生产准入。
+
+开发验收顺序：先读完当前错误复盘及适用规范，完成真实固定身份/传输候选及负向回归（旧记录、漂移、缺失凭据、非 SCRAM、服务器签名失败、额外连接、同连接身份变化、回滚/物理回收失败、输出泄露），再独立审查构建材料及本机质量。仅在代码、实际镜像与操作范围获批准后提供短固定 CLI 给维护者，按新实机证据推进；不再把需执行的正式程序仅放在长 Markdown 围栏。当前没有真实认证入口或执行许可，不要求维护者再执行历史程序。
+
+本轮仅补录真实观察和源码设计评审。错误复盘全文已重新取得并核对尾部相关记录，未逐段通读；按 AGENTS.md 不修改正式 MJS、依赖、镜像、配置、Schema、现有门禁或路线。重新读取远端源码并核对原文 Blob、观察围栏 FNV 与实测身份格式；未运行新的正式 Node 专项、Vite+、全仓文档检查、真实 Docker、数据库访问或资源操作。独立原生 SCRAM、45 项空库新增对象预览、业务十二表、完整目录 ACL、事务与生产准入继续未验收；本轮不是启动、密码读取、数据库访问、资源处置或合并授权。PR #308 保持 Draft、Assignee adui-dev。

@@ -483,3 +483,5 @@ A9-17 及开放 PR 中的 A9-18～A9-20 等扩展标记亦不得被重新分配�
 - PR #308 2026-12-14 · A9-07c3b2 E-296 修正后真实双容器复验通过：756a49b4、114 份 Markdown、原固定标准输入摘要匹配；实际 GATEWAY_TRUST_DUAL_LAB_PROBE_COMPLETE、工具探针及退出态核验、本地附着及凭据租约回收、退出 0，关闭该实机运行及退出路径阻塞。依 [ADR-0080 第 11.8.132 节](adr/0080-gateway-trust-postgresql-transaction.md) 仅推进成功现场新代次身份与远端容器状态只读取证；原生 SCRAM、目录 ACL、业务初始化和全部准入仍未验收。不复用原租约、不重跑、不删除、不合并，原 Draft。
 
 - PR #308 2026-12-14 · A9-07c3b2 E-301 成功现场只读取证失败：`3fd48cd7` Markdown 114 份通过，引擎只读查询退出 1，未取得新代次 JSON。按 [ADR-0080 第 11.8.133 节](adr/0080-gateway-trust-postgresql-transaction.md) 修正 Go 模板与 JSON 字段混用及端口空映射投影，Go 夹具、Node 13/13 替身通过；仅允许修正版一次只读观察，真实新代次证据、SCRAM 与全部准入仍待验收，不重新引导、不复用凭据、不清理、不合并。E-296 已完成的实机路径保持关闭。
+
+- PR #308 2026-12-14 · A9-07c3b2 E-301/E-302 实机关闭：`1c191834`、114 份 Markdown、Git 原始 Blob/程序指纹匹配、GATEWAY_TRUST_DUAL_POST_PROBE_OBSERVATION 退出 0；新代次 `69f7cf837d51a25cf627bbfa91a452eb`，数据库 running、工具 exited(0)、网络卷名册和无发布端口匹配，未访问数据库。依 [ADR-0080 第 11.8.134 节](adr/0080-gateway-trust-postgresql-transaction.md) 仅进入原生同连接 SCRAM 的独立设计及开发前置审查，保留本代及原工具、不重引导、不恢复旧租约或运行记录；真实认证、45 项预览、业务十二表、完整 ACL 与准入仍未验收，保持原 Draft。
