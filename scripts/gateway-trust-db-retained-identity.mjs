@@ -105,7 +105,8 @@ export function reviewGatewayTrustRetainedIdentityPair(before, after) {
   let identity;
   try {
     identity = reviewGatewayTrustRetainedIdentityResult(before);
-    if (!isDeepStrictEqual(identity, reviewGatewayTrustRetainedIdentityResult(after))) throw failure();
+    if (!isDeepStrictEqual(identity, reviewGatewayTrustRetainedIdentityResult(after)))
+      throw failure();
   } catch {
     throw failure();
   }

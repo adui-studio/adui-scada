@@ -20,7 +20,9 @@ const fingerprint = "a".repeat(64);
 const identifier = "7654321098765432101";
 const statements = listGatewayTrustRetainedInitialStatements();
 const selects = statements.filter((statement) => statement.command === "SELECT");
-const opening = statements.filter((statement) => statement.command === "BEGIN" || statement.command === "SET");
+const opening = statements.filter(
+  (statement) => statement.command === "BEGIN" || statement.command === "SET",
+);
 /** @param {number} index 固定查询索引。 */
 function selectAt(index) {
   const statement = selects[index];
@@ -65,13 +67,16 @@ function identity(phase) {
 function plan(phase, mode) {
   const first = identity(phase);
   if (phase === "primary" && mode === "invalid-first") first.scramAuthenticated = false;
-  if (phase === "observer" && mode === "other-cluster") first.systemIdentifier = "7654321098765432102";
+  if (phase === "observer" && mode === "other-cluster")
+    first.systemIdentifier = "7654321098765432102";
   if (phase === "observer" && mode === "reused-pid") first.backendPid = 101;
   const last = { ...first };
-  if (phase === "primary" && mode === "identity-drift") last.transactionStartMicros = "1797240001000001";
+  if (phase === "primary" && mode === "identity-drift")
+    last.transactionStartMicros = "1797240001000001";
   /** @type {Record<string, boolean>} 末次目录替身可注入单字段异常。 */
   const secondCatalog = { ...catalog };
-  if (phase === "primary" && mode === "catalog-drift") secondCatalog.initialPublicAclMatched = false;
+  if (phase === "primary" && mode === "catalog-drift")
+    secondCatalog.initialPublicAclMatched = false;
   if (phase === "observer" && mode === "other-session") secondCatalog.noOtherClientSessions = false;
   return [
     ...opening,
@@ -83,7 +88,11 @@ function plan(phase, mode) {
     { ...selectAt(2), row: { hbaFileMatched: true } },
     { ...selectAt(3), row: Object.fromEntries(emptyKeys.map((key) => [key, false])) },
     { ...selectAt(0), row: last },
-    { sql: "ROLLBACK", command: "ROLLBACK", badTag: phase === "primary" && mode === "rollback-failed" },
+    {
+      sql: "ROLLBACK",
+      command: "ROLLBACK",
+      badTag: phase === "primary" && mode === "rollback-failed",
+    },
   ];
 }
 
@@ -143,7 +152,10 @@ function fixture(mode = "normal") {
 
   /** @type {StartFixture} 本地模拟进程工厂。 */
   const start = (args, phase) => {
-    assert.deepEqual(args, buildGatewayTrustPsqlArgs(bootstrap, target.databaseId, bootstrap.owner));
+    assert.deepEqual(
+      args,
+      buildGatewayTrustPsqlArgs(bootstrap, target.databaseId, bootstrap.owner),
+    );
     assert.ok(Object.isFrozen(args));
     assert.equal(phase, starts.length === 0 ? "primary" : "observer");
     if (phase === "observer") {
@@ -152,14 +164,22 @@ function fixture(mode = "normal") {
       if (mode === "observer-open-failed") throw new Error("模拟敏感诊断 secret");
     }
     starts.push(phase);
-    const child = spawn(process.execPath, [
-      "-e", program, JSON.stringify({
-        steps: plan(phase, mode),
-        allowEarlyRollback: mode !== "normal" && mode !== "host-drift",
-        badClose: mode === phase + "-close-failed",
-      }),
-    ], { stdio: ["pipe", "pipe", "pipe"], shell: false, windowsHide: true });
-    child.once("close", () => { closes.push(phase); });
+    const child = spawn(
+      process.execPath,
+      [
+        "-e",
+        program,
+        JSON.stringify({
+          steps: plan(phase, mode),
+          allowEarlyRollback: mode !== "normal" && mode !== "host-drift",
+          badClose: mode === phase + "-close-failed",
+        }),
+      ],
+      { stdio: ["pipe", "pipe", "pipe"], shell: false, windowsHide: true },
+    );
+    child.once("close", () => {
+      closes.push(phase);
+    });
     const done = once(child, "close");
     children.push({ child, done });
     return child;
@@ -172,33 +192,54 @@ function fixture(mode = "normal") {
     assert.ok(Object.isFrozen(request));
     assert.ok(Number.isSafeInteger(timeout) && timeout > 0 && timeout <= 5000);
     assert.deepEqual(request, {
-      creationId: target.creationId, databaseId: target.databaseId, hostFingerprint: fingerprint,
+      creationId: target.creationId,
+      databaseId: target.databaseId,
+      hostFingerprint: fingerprint,
       pid: [1, 2, 3, 6].includes(index) ? 101 : 102,
     });
     assert.deepEqual(closes, index < 3 ? [] : index < 6 ? ["primary"] : ["primary", "observer"]);
     const common = {
-      ...request, namespaceInode: "4026533000", postmasterPid: 1,
-      postmasterStartTicks: "10000", postmasterName: "postgres",
+      ...request,
+      namespaceInode: "4026533000",
+      postmasterPid: 1,
+      postmasterStartTicks: "10000",
+      postmasterName: "postgres",
     };
     const present = {
-      ...common, state: "present", parentPid: 1,
-      startTicks: request.pid === 101 ? "10100" : "10200", processName: "postgres",
+      ...common,
+      state: "present",
+      parentPid: 1,
+      startTicks: request.pid === 101 ? "10100" : "10200",
+      processName: "postgres",
     };
     if (mode === "permission" && index === 3) throw new Error("模拟不可读取 secret");
-    if (mode === "wrong-generation" && index === 1) return { ...present, creationId: "f".repeat(32) };
+    if (mode === "wrong-generation" && index === 1)
+      return { ...present, creationId: "f".repeat(32) };
     if (mode === "parent-drift" && index === 1) return { ...present, parentPid: 2 };
     if (mode === "process-reuse" && index === 2) return { ...present, startTicks: "10101" };
-    if (mode === "namespace-drift" && index === 4) return { ...present, namespaceInode: "4026533001" };
-    if (mode === "postmaster-drift" && index === 6) return { ...common, state: "absent", absence: "ENOENT", postmasterStartTicks: "10001" };
+    if (mode === "namespace-drift" && index === 4)
+      return { ...present, namespaceInode: "4026533001" };
+    if (mode === "postmaster-drift" && index === 6)
+      return { ...common, state: "absent", absence: "ENOENT", postmasterStartTicks: "10001" };
     if (mode === "extra-process-field" && index === 1) return { ...present, extra: "secret" };
-    if ((mode === "primary-present" && index === 3) || (mode === "observer-present" && index === 7)) return present;
-    return [1, 2, 4, 5].includes(index) ? present : { ...common, state: "absent", absence: "ENOENT" };
+    if ((mode === "primary-present" && index === 3) || (mode === "observer-present" && index === 7))
+      return present;
+    return [1, 2, 4, 5].includes(index)
+      ? present
+      : { ...common, state: "absent", absence: "ENOENT" };
   };
   const candidate = createGatewayTrustRetainedRecoveryCandidate(
-    (port, original) => host.beginCluster(port, original), start, readProcess,
+    (port, original) => host.beginCluster(port, original),
+    start,
+    readProcess,
   );
   return {
-    run, record, candidate, starts, closes, processReads,
+    run,
+    record,
+    candidate,
+    starts,
+    closes,
+    processReads,
     getReads: () => reads,
     async cleanup() {
       for (const { child, done } of children) {
@@ -214,8 +255,13 @@ void test("保留初始语句只替换旧身份投影且完整复用六项设置
   assert.equal(statements.length, 12);
   assert.equal(selects[0]?.sql, gatewayTrustRetainedIdentitySql);
   assert.notEqual(selects[0]?.sql, original[7]?.sql);
-  assert.deepEqual(statements.filter((_, index) => index !== 7), original.filter((_, index) => index !== 7));
-  assert.ok(Object.isFrozen(statements) && statements.every((statement) => Object.isFrozen(statement)));
+  assert.deepEqual(
+    statements.filter((_, index) => index !== 7),
+    original.filter((_, index) => index !== 7),
+  );
+  assert.ok(
+    Object.isFrozen(statements) && statements.every((statement) => Object.isFrozen(statement)),
+  );
   assert.equal(emptyKeys.length, 23);
 });
 
@@ -229,16 +275,34 @@ void test("两个真实本地管道串行完成完整事务、四元身份和七
   assert.equal(f.getReads(), 6);
   assert.deepEqual(report, {
     status: "GATEWAY_TRUST_RETAINED_RECOVERY_CANDIDATE_CHECKED",
-    creationId: target.creationId, databaseId: target.databaseId, hostFingerprint: fingerprint,
-    systemIdentifier: identifier, registrationConsumed: true, transactionIdentityMatched: true,
-    initialQueryEvidenceMatched: true, checkedEmptyCategories: 23,
-    primaryLocalCloseConfirmed: true, observerLocalCloseConfirmed: true,
-    recoveryEvidenceCandidateMatched: true, hostBoundaryMatched: true, diagnosticOnly: true,
-    clusterIdentityVerified: false, credentialContentsRead: false, credentialContentVerified: false, credentialAccessAdmitted: false,
-    atomicOpenVerified: false, databaseAccessed: false, databaseAuthenticated: false,
-    databaseWritten: false, databaseBackendsReclaimed: false, reusableSession: false,
-    startupAdmitted: false, databaseAdmissionPassed: false, planAdmitted: false,
-    databaseWriteAdmitted: false, productionAdmitted: false,
+    creationId: target.creationId,
+    databaseId: target.databaseId,
+    hostFingerprint: fingerprint,
+    systemIdentifier: identifier,
+    registrationConsumed: true,
+    transactionIdentityMatched: true,
+    initialQueryEvidenceMatched: true,
+    checkedEmptyCategories: 23,
+    primaryLocalCloseConfirmed: true,
+    observerLocalCloseConfirmed: true,
+    recoveryEvidenceCandidateMatched: true,
+    hostBoundaryMatched: true,
+    diagnosticOnly: true,
+    clusterIdentityVerified: false,
+    credentialContentsRead: false,
+    credentialContentVerified: false,
+    credentialAccessAdmitted: false,
+    atomicOpenVerified: false,
+    databaseAccessed: false,
+    databaseAuthenticated: false,
+    databaseWritten: false,
+    databaseBackendsReclaimed: false,
+    reusableSession: false,
+    startupAdmitted: false,
+    databaseAdmissionPassed: false,
+    planAdmitted: false,
+    databaseWriteAdmitted: false,
+    productionAdmitted: false,
   });
   assert.ok(Object.isFrozen(report));
   await assert.rejects(f.candidate.verify(f.run, f.record), /已使用/u);
@@ -322,7 +386,10 @@ void test("观察连接打开或正常关闭未确认不能进入最终回收候
     t.after(() => f.cleanup());
     await assert.rejects(f.candidate.verify(f.run, f.record), /独立观察连接初始只读事务及关闭/u);
     assert.equal(f.getReads(), 6);
-    assert.deepEqual(f.processReads, mode === "observer-open-failed" ? [101, 101, 101] : [101, 101, 101, 102, 102]);
+    assert.deepEqual(
+      f.processReads,
+      mode === "observer-open-failed" ? [101, 101, 101] : [101, 101, 101, 102, 102],
+    );
     await assert.rejects(f.candidate.verify(f.run, f.record), /已使用/u);
   }
 });
@@ -333,7 +400,12 @@ void test("两个本地进程均关闭仍须证明末次主进程稳定与观察
     t.after(() => f.cleanup());
     await assert.rejects(f.candidate.verify(f.run, f.record), /两后端末次独立消失证据/u);
     assert.deepEqual(f.closes, ["primary", "observer"]);
-    assert.deepEqual(f.processReads, mode === "postmaster-drift" ? [101, 101, 101, 102, 102, 101] : [101, 101, 101, 102, 102, 101, 102]);
+    assert.deepEqual(
+      f.processReads,
+      mode === "postmaster-drift"
+        ? [101, 101, 101, 102, 102, 101]
+        : [101, 101, 101, 102, 102, 101, 102],
+    );
     assert.equal(f.getReads(), 6);
   }
 });

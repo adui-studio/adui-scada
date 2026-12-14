@@ -57,7 +57,9 @@ function ticks(value) {
 
 /** @param {unknown} value PostgreSQL 或容器内 PID。 @returns {value is number} 有效 PID。 */
 function pid(value) {
-  return typeof value === "number" && Number.isSafeInteger(value) && value > 0 && value <= 2147483647;
+  return (
+    typeof value === "number" && Number.isSafeInteger(value) && value > 0 && value <= 2147483647
+  );
 }
 
 /**
@@ -67,10 +69,23 @@ function pid(value) {
 export function listGatewayTrustRetainedInitialStatements() {
   const original = listGatewayTrustInitialStatements();
   requireMatch(
-    isDeepStrictEqual(original.map((statement) => statement.command), [
-      "BEGIN", "SET", "SET", "SET", "SET", "SET", "SET",
-      "SELECT", "SELECT", "SELECT", "SELECT", "ROLLBACK",
-    ]),
+    isDeepStrictEqual(
+      original.map((statement) => statement.command),
+      [
+        "BEGIN",
+        "SET",
+        "SET",
+        "SET",
+        "SET",
+        "SET",
+        "SET",
+        "SELECT",
+        "SELECT",
+        "SELECT",
+        "SELECT",
+        "ROLLBACK",
+      ],
+    ),
     "固定初始语句名册",
   );
   const firstSelect = original.findIndex((statement) => statement.command === "SELECT");
@@ -90,24 +105,29 @@ function reviewProcess(value, request, state) {
   const item = Object.fromEntries(Object.entries(value));
   const { namespaceInode, postmasterPid, postmasterStartTicks } = item;
   if (
-    !ticks(namespaceInode) || namespaceInode === "0" ||
-    !pid(postmasterPid) || postmasterPid === request.pid ||
+    !ticks(namespaceInode) ||
+    namespaceInode === "0" ||
+    !pid(postmasterPid) ||
+    postmasterPid === request.pid ||
     !ticks(postmasterStartTicks)
-  ) throw failure("进程命名空间或主进程身份");
+  )
+    throw failure("进程命名空间或主进程身份");
   const boundary = Object.freeze({ namespaceInode, postmasterPid, postmasterStartTicks });
   const common = { ...request, ...boundary, state, postmasterName: "postgres" };
   if (state === "absent") {
-    requireMatch(
-      isDeepStrictEqual(value, { ...common, absence: "ENOENT" }),
-      "后端消失证据",
-    );
+    requireMatch(isDeepStrictEqual(value, { ...common, absence: "ENOENT" }), "后端消失证据");
     return { boundary, startTicks: "" };
   }
   const { startTicks } = item;
   if (!ticks(startTicks) || BigInt(startTicks) < BigInt(postmasterStartTicks))
     throw failure("后端启动标识");
   requireMatch(
-    isDeepStrictEqual(value, { ...common, parentPid: postmasterPid, startTicks, processName: "postgres" }),
+    isDeepStrictEqual(value, {
+      ...common,
+      parentPid: postmasterPid,
+      startTicks,
+      processName: "postgres",
+    }),
     "存活后端父进程或身份",
   );
   return { boundary, startTicks };
@@ -117,8 +137,9 @@ function reviewProcess(value, request, state) {
 async function checkedQuery(connection, sql, command) {
   const result = await connection.query(sql);
   requireMatch(
-    result?.command === command && Array.isArray(result.rows) &&
-    result.rows.length === (command === "SELECT" ? 1 : 0),
+    result?.command === command &&
+      Array.isArray(result.rows) &&
+      result.rows.length === (command === "SELECT" ? 1 : 0),
     "固定事务结果",
   );
   return result;
@@ -148,9 +169,13 @@ async function reviewTransaction(connection, statements, capture) {
     const first = reviewGatewayTrustRetainedIdentityResult(before);
     const firstProcess = capture(first);
     stage = "首次初始目录、HBA 及二十三类空库";
-    await readGatewayTrustInitialCatalog(async (sql) => (await checkedQuery(connection, sql, "SELECT")).rows[0]);
+    await readGatewayTrustInitialCatalog(
+      async (sql) => (await checkedQuery(connection, sql, "SELECT")).rows[0],
+    );
     stage = "末次初始目录、HBA 及二十三类空库";
-    await readGatewayTrustInitialCatalog(async (sql) => (await checkedQuery(connection, sql, "SELECT")).rows[0]);
+    await readGatewayTrustInitialCatalog(
+      async (sql) => (await checkedQuery(connection, sql, "SELECT")).rows[0],
+    );
     stage = "末次四元身份及存活后端";
     const after = await checkedQuery(connection, gatewayTrustRetainedIdentitySql, "SELECT");
     const identity = consumeGatewayTrustRetainedIdentityCandidate(
@@ -185,8 +210,16 @@ async function reviewTransaction(connection, statements, capture) {
  * @param {StartFixture} startFixture 本地模拟子进程工厂。
  * @param {ReadProcessFixture} readProcessFixture 同容器进程元数据替身。
  */
-export function createGatewayTrustRetainedRecoveryCandidate(consumeHost, startFixture, readProcessFixture) {
-  if (typeof consumeHost !== "function" || typeof startFixture !== "function" || typeof readProcessFixture !== "function")
+export function createGatewayTrustRetainedRecoveryCandidate(
+  consumeHost,
+  startFixture,
+  readProcessFixture,
+) {
+  if (
+    typeof consumeHost !== "function" ||
+    typeof startFixture !== "function" ||
+    typeof readProcessFixture !== "function"
+  )
     throw failure("离线装配端口");
   /** @type {WeakSet<DockerRun>} 每个原端口仅允许一次尝试，含失败及并发。 */
   const attempted = new WeakSet();
@@ -207,15 +240,20 @@ export function createGatewayTrustRetainedRecoveryCandidate(consumeHost, startFi
         const host = scope.evidence;
         requireMatch(
           host.status === "GATEWAY_TRUST_RETAINED_AUTH_HOST_CONSUMED" &&
-          host.creationId === target.creationId && host.databaseId === target.databaseId &&
-          host.toolId === target.toolId && host.networkId === target.networkId &&
-          host.registrationConsumed === true && /^[0-9a-f]{64}$/u.test(host.hostFingerprint),
+            host.creationId === target.creationId &&
+            host.databaseId === target.databaseId &&
+            host.toolId === target.toolId &&
+            host.networkId === target.networkId &&
+            host.registrationConsumed === true &&
+            /^[0-9a-f]{64}$/u.test(host.hostFingerprint),
           stage,
         );
         const hostFingerprint = host.hostFingerprint;
         const deadline = createGatewayTrustRetainedDeadline();
         const statements = listGatewayTrustRetainedInitialStatements();
-        const args = Object.freeze(buildGatewayTrustPsqlArgs(bootstrap, target.databaseId, bootstrap.owner));
+        const args = Object.freeze(
+          buildGatewayTrustPsqlArgs(bootstrap, target.databaseId, bootstrap.owner),
+        );
 
         /** @param {number} backendPid 已核验的容器内 PID。 @param {"present" | "absent"} state 固定预期。 */
         function readProcess(backendPid, state) {
@@ -229,7 +267,10 @@ export function createGatewayTrustRetainedRecoveryCandidate(consumeHost, startFi
             pid: backendPid,
           });
           const value = readProcessFixture(request, ms);
-          requireMatch(performance.now() < until && deadline.workRemaining(1) > 0, "进程观察预算耗尽");
+          requireMatch(
+            performance.now() < until && deadline.workRemaining(1) > 0,
+            "进程观察预算耗尽",
+          );
           return reviewProcess(value, request, state);
         }
 
@@ -240,13 +281,21 @@ export function createGatewayTrustRetainedRecoveryCandidate(consumeHost, startFi
 
         /** @param {Phase} phase 固定串行连接阶段。 */
         function open(phase) {
-          return openGatewayTrustPsql(() => startFixture(args, phase), statements, undefined, deadline);
+          return openGatewayTrustPsql(
+            () => startFixture(args, phase),
+            statements,
+            undefined,
+            deadline,
+          );
         }
 
         /** @param {Identity} identity 原后端身份。 @param {ProcessBoundary} boundary 原命名空间及主进程。 */
         function absent(identity, boundary) {
           const observation = readProcess(identity.backendPid, "absent");
-          requireMatch(isDeepStrictEqual(observation.boundary, boundary), "消失证据命名空间或主进程漂移");
+          requireMatch(
+            isDeepStrictEqual(observation.boundary, boundary),
+            "消失证据命名空间或主进程漂移",
+          );
         }
 
         stage = "主连接初始只读事务及关闭";
@@ -257,12 +306,16 @@ export function createGatewayTrustRetainedRecoveryCandidate(consumeHost, startFi
         const observer = await reviewTransaction(await open("observer"), statements, (identity) => {
           requireMatch(
             identity.systemIdentifier === primary.identity.systemIdentifier &&
-            identity.backendPid !== primary.identity.backendPid &&
-            BigInt(identity.backendStartMicros) >= BigInt(primary.identity.transactionStartMicros),
+              identity.backendPid !== primary.identity.backendPid &&
+              BigInt(identity.backendStartMicros) >=
+                BigInt(primary.identity.transactionStartMicros),
             "观察连接不是原集群的新后端",
           );
           const observedProcess = live(identity);
-          requireMatch(isDeepStrictEqual(observedProcess.boundary, primary.process.boundary), "观察连接命名空间或主进程漂移");
+          requireMatch(
+            isDeepStrictEqual(observedProcess.boundary, primary.process.boundary),
+            "观察连接命名空间或主进程漂移",
+          );
           return observedProcess;
         });
         // 原初始目录查询已在观察事务内两次要求无其他 client backend；没有动态 SQL。
