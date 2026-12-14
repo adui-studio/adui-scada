@@ -1246,7 +1246,10 @@ for (const selector of ["recheck", "hostconfig"]) {
     const name = "db:prisma8:gateway:lab:dual:failed:" + selector + ":" + operation;
     assert.equal(
       scripts[name],
-      "node scripts/gateway-trust-db-dual-retirement-cli.mjs --failed-probe-" + selector + " " + mode,
+      "node scripts/gateway-trust-db-dual-retirement-cli.mjs --failed-probe-" +
+        selector +
+        " " +
+        mode,
     );
     assert.ok(
       !scripts.ready?.includes(name),

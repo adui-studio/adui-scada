@@ -626,7 +626,11 @@ void test("HostConfig 本代合成投影拒绝前两代审批及跨用途摘要�
     const oldRunning = generation(selector, true);
     const oldExited = generation(selector, false);
     const oldStop = executeGatewayTrustDualRetirement(["--plan-stop"], oldRunning.ports, mode);
-    const oldRetire = executeGatewayTrustDualRetirement(["--plan-retirement"], oldExited.ports, mode);
+    const oldRetire = executeGatewayTrustDualRetirement(
+      ["--plan-retirement"],
+      oldExited.ports,
+      mode,
+    );
     assert.ok("stopFingerprint" in oldStop && "retirementFingerprint" in oldRetire);
     assert.notEqual(oldStop.stopFingerprint, stop.stopFingerprint);
     assert.notEqual(oldRetire.retirementFingerprint, retire.retirementFingerprint);
