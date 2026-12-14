@@ -497,3 +497,180 @@ void test("同一失败类型的旧代次摘要不能停止或删除复验新代
   assert.deepEqual(newRunning.commands, []);
   assert.deepEqual(newExited.commands, []);
 });
+
+void test("HostConfig 失败现场固定身份与前两代及独立复现容器隔离", () => {
+  const current = selectGatewayTrustDualRetirementTarget([
+    "--failed-probe-hostconfig",
+    "--plan-stop",
+  ]);
+  assert.ok(current.disposition === "failed-probe");
+  assert.deepEqual(current.expected, {
+    databaseId: "ee41cfeb22786ec532af3e3119bdf5a1285b35e3d4ed15c6f31da6e4ecca7cb9",
+    toolId: "d88652e6cdc23dbc1dd58893de35873b62c190e23a30d6376d0b26fdffbf1544",
+    networkId: "15130eec8382106e1875713b96a248fba86ae84368b4280d26f67af5e6e5cb2c",
+    startedAt: "2026-12-14T03:15:00.441736873Z",
+    pid: 77550,
+    failedProbe: {
+      creationId: "0b5c1577b9e24bbf852462c166380c09",
+      volumeCreatedAt: "2026-12-14T03:14:24Z",
+      toolStartedAt: "2026-12-14T03:15:22.425370535Z",
+      toolFinishedAt: "2026-12-14T03:15:24.728086839Z",
+      buildReportDigest: "sha256:95cb540c79ee34ff43128b5d9d390fce9db9dbeb7b4bcc0a73e6e2ddc502611f",
+    },
+  });
+  assert.deepEqual(current.args, ["--plan-stop"]);
+  assert.equal(Object.isFrozen(current.expected), true);
+  assert.equal(Object.isFrozen(current.expected.failedProbe), true);
+  for (const selector of ["--failed-probe", "--failed-probe-recheck"]) {
+    const old = selectGatewayTrustDualRetirementTarget([selector, "--plan-stop"]);
+    assert.ok(old.disposition === "failed-probe");
+    assert.notEqual(old.expected.databaseId, current.expected.databaseId);
+    assert.notEqual(old.expected.toolId, current.expected.toolId);
+    assert.notEqual(old.expected.networkId, current.expected.networkId);
+    assert.notEqual(old.expected.failedProbe.creationId, current.expected.failedProbe.creationId);
+  }
+  assert.notEqual(
+    current.expected.toolId,
+    "59741c48b9958eaf0490d153e9ebae06d677eeb4cca58ce9812fd4aac72a1955",
+  );
+});
+
+void test("HostConfig 本代只接受四项固定操作并拒绝混合选择和错误确认", () => {
+  const scope = "--failed-probe-hostconfig";
+  const hash = "a".repeat(64);
+  for (const args of [
+    [scope],
+    [scope, "--failed-probe", "--plan-stop"],
+    [scope, "--failed-probe-recheck", "--plan-stop"],
+    ["--failed-probe-recheck", scope, "--plan-stop"],
+    [scope, "--plan-stop", db],
+    [scope, "--plan-retirement", net],
+    [scope, "--stop", "--confirm-stop-retained-dual-lab", hash],
+    [scope, "--retire", "--confirm-delete-disposable-retained-dual-lab", hash],
+    [scope, "--stop", "--confirm-stop-retained-failed-probe-lab"],
+    [scope, "--retire", "--confirm-delete-disposable-retained-failed-probe-lab", hash, net],
+    [scope, "--stop", "--confirm-stop-retained-failed-probe-lab", "A".repeat(64)],
+  ]) {
+    assert.throws(() => selectGatewayTrustDualRetirementTarget(args), /固定独立操作/u);
+  }
+  for (const args of [
+    ["--plan-stop"],
+    ["--plan-retirement"],
+    ["--stop", "--confirm-stop-retained-failed-probe-lab", hash],
+    ["--retire", "--confirm-delete-disposable-retained-failed-probe-lab", hash],
+  ]) {
+    const selected = selectGatewayTrustDualRetirementTarget([scope, ...args]);
+    assert.equal(selected.disposition, "failed-probe");
+    assert.deepEqual(selected.args, args);
+  }
+});
+
+void test("HostConfig 本代合成投影拒绝前两代审批及跨用途摘要且不发送命令", () => {
+  /** @param {string} selector 固定已取证代次。 @param {boolean} running 合成数据库状态。 */
+  function generation(selector, running) {
+    const selected = selectGatewayTrustDualRetirementTarget([selector, "--plan-stop"]);
+    assert.ok(selected.disposition === "failed-probe");
+    const { databaseId, toolId, networkId, startedAt, pid, failedProbe } = selected.expected;
+    const snapshot = fixture(running);
+    assert.ok(snapshot.database && snapshot.tool && snapshot.network && snapshot.volume);
+    snapshot.creationId = failedProbe.creationId;
+    snapshot.images.buildReport = failedProbe.buildReportDigest;
+    Object.assign(snapshot.database, {
+      id: databaseId,
+      startedAt,
+      pid: running ? pid : 0,
+      finishedAt: running ? never : "2026-12-14T04:00:00Z",
+    });
+    Object.assign(snapshot.tool, {
+      id: toolId,
+      state: "exited",
+      exitCode: 1,
+      startedAt: failedProbe.toolStartedAt,
+      finishedAt: failedProbe.toolFinishedAt,
+    });
+    snapshot.network.id = networkId;
+    snapshot.volume.createdAt = failedProbe.volumeCreatedAt;
+    const containers = databaseId < toolId ? [databaseId, toolId] : [toolId, databaseId];
+    Object.assign(snapshot.roster, {
+      projectContainerIds: containers,
+      creationContainerIds: containers,
+      databaseNameIds: [databaseId],
+      toolNameIds: [toolId],
+      networkNameIds: [networkId],
+      networkProjectIds: [networkId],
+      networkCreationIds: [networkId],
+      volumeReferenceIds: [databaseId],
+      networkMemberIds: running ? [databaseId] : [],
+    });
+    let commands = 0;
+    return {
+      ports: {
+        read: () => snapshot,
+        command: () => {
+          commands++;
+          return "";
+        },
+      },
+      commands: () => commands,
+    };
+  }
+  const mode = "failed-probe";
+  const scope = "--failed-probe-hostconfig";
+  const running = generation(scope, true);
+  const exited = generation(scope, false);
+  const stop = executeGatewayTrustDualRetirement(["--plan-stop"], running.ports, mode);
+  const retire = executeGatewayTrustDualRetirement(["--plan-retirement"], exited.ports, mode);
+  assert.ok("stopFingerprint" in stop && "retirementFingerprint" in retire);
+  assert.notEqual(stop.stopFingerprint, retire.retirementFingerprint);
+  for (const selector of ["--failed-probe", "--failed-probe-recheck"]) {
+    const oldRunning = generation(selector, true);
+    const oldExited = generation(selector, false);
+    const oldStop = executeGatewayTrustDualRetirement(["--plan-stop"], oldRunning.ports, mode);
+    const oldRetire = executeGatewayTrustDualRetirement(["--plan-retirement"], oldExited.ports, mode);
+    assert.ok("stopFingerprint" in oldStop && "retirementFingerprint" in oldRetire);
+    assert.notEqual(oldStop.stopFingerprint, stop.stopFingerprint);
+    assert.notEqual(oldRetire.retirementFingerprint, retire.retirementFingerprint);
+    for (const hash of [oldStop.stopFingerprint, oldRetire.retirementFingerprint]) {
+      assert.throws(
+        () =>
+          executeGatewayTrustDualRetirement(
+            ["--stop", "--confirm-stop-retained-failed-probe-lab", hash],
+            running.ports,
+            mode,
+          ),
+        /独立确认与现场摘要复核/u,
+      );
+      assert.throws(
+        () =>
+          executeGatewayTrustDualRetirement(
+            ["--retire", "--confirm-delete-disposable-retained-failed-probe-lab", hash],
+            exited.ports,
+            mode,
+          ),
+        /独立确认与现场摘要复核/u,
+      );
+    }
+    assert.equal(oldRunning.commands(), 0);
+    assert.equal(oldExited.commands(), 0);
+  }
+  assert.throws(
+    () =>
+      executeGatewayTrustDualRetirement(
+        ["--stop", "--confirm-stop-retained-failed-probe-lab", retire.retirementFingerprint],
+        running.ports,
+        mode,
+      ),
+    /独立确认与现场摘要复核/u,
+  );
+  assert.throws(
+    () =>
+      executeGatewayTrustDualRetirement(
+        ["--retire", "--confirm-delete-disposable-retained-failed-probe-lab", stop.stopFingerprint],
+        exited.ports,
+        mode,
+      ),
+    /独立确认与现场摘要复核/u,
+  );
+  assert.equal(running.commands(), 0);
+  assert.equal(exited.commands(), 0);
+});

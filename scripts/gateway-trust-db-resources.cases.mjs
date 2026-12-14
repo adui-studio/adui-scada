@@ -3407,3 +3407,37 @@ void test("复验失败探针真实入口只接受固定代次参数且空报告
     );
   }
 });
+
+void test("HostConfig 本代真实入口拒绝混合代次及空报告且不进入 Docker", () => {
+  const entry = fileURLToPath(
+    new URL("./gateway-trust-db-dual-retirement-cli.mjs", import.meta.url),
+  );
+  const scope = "--failed-probe-hostconfig";
+  for (const args of [
+    [scope, "--stop", "--confirm-stop-retained-dual-lab", "a".repeat(64)],
+    [scope, "--plan-stop", containerId],
+    [scope, "--failed-probe-recheck", "--plan-stop"],
+    ["--failed-probe-recheck", scope, "--plan-stop"],
+    [scope, "--plan-stop"],
+    [scope, "--plan-retirement"],
+  ]) {
+    const result = spawnSync(process.execPath, [entry, ...args], {
+      input: "",
+      encoding: "utf8",
+      timeout: 10000,
+      windowsHide: true,
+      shell: false,
+    });
+    assert.equal(result.error, undefined);
+    assert.equal(result.signal, null);
+    assert.equal(result.status, 1);
+    assert.equal(result.stdout, "");
+    const validWindowsPlan = process.platform === "win32" && args.length === 2;
+    assert.equal(
+      result.stderr.trim(),
+      validWindowsPlan
+        ? "可信采集双容器独立处置未完成：独立原构建报告；保留现场，禁止重试或自动删除"
+        : "可信采集双容器独立处置未执行：需要固定操作、独立确认及 Windows 本机环境",
+    );
+  }
+});

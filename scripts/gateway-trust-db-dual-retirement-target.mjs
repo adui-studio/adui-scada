@@ -41,16 +41,41 @@ const recheckExpected = Object.freeze({
   }),
 });
 
+// 仅 §11.8.122 已取证的 HostConfig 比较失败现场；不得替换旧代次或独立复现容器。
+const hostConfigExpected = Object.freeze({
+  databaseId: "ee41cfeb22786ec532af3e3119bdf5a1285b35e3d4ed15c6f31da6e4ecca7cb9",
+  toolId: "d88652e6cdc23dbc1dd58893de35873b62c190e23a30d6376d0b26fdffbf1544",
+  networkId: "15130eec8382106e1875713b96a248fba86ae84368b4280d26f67af5e6e5cb2c",
+  startedAt: "2026-12-14T03:15:00.441736873Z",
+  pid: 77550,
+  failedProbe: Object.freeze({
+    creationId: "0b5c1577b9e24bbf852462c166380c09",
+    volumeCreatedAt: "2026-12-14T03:14:24Z",
+    toolStartedAt: "2026-12-14T03:15:22.425370535Z",
+    toolFinishedAt: "2026-12-14T03:15:24.728086839Z",
+    buildReportDigest: "sha256:95cb540c79ee34ff43128b5d9d390fce9db9dbeb7b4bcc0a73e6e2ddc502611f",
+  }),
+});
+
 /**
  * 固定入口只允许选择已取证代次和固定操作，不接受任意资源、标签或摘要替换身份。
  * 选择不授权任何操作；实际停止和退役仍由同一现场重新计算独立用途摘要。
  * @param {readonly string[]} rawArgs 固定入口参数。
- * @returns {{args: readonly string[], disposition: "never-started", expected: typeof originalExpected} | {args: readonly string[], disposition: "failed-probe", expected: typeof failedExpected | typeof recheckExpected}} 固定处置目标。
+ * @returns {{args: readonly string[], disposition: "never-started", expected: typeof originalExpected} | {args: readonly string[], disposition: "failed-probe", expected: typeof failedExpected | typeof recheckExpected | typeof hostConfigExpected}} 固定处置目标。
  */
 export function selectGatewayTrustDualRetirementTarget(rawArgs) {
   const selector = rawArgs[0];
-  if (selector === "--failed-probe" || selector === "--failed-probe-recheck") {
-    const expected = selector === "--failed-probe" ? failedExpected : recheckExpected;
+  if (
+    selector === "--failed-probe" ||
+    selector === "--failed-probe-recheck" ||
+    selector === "--failed-probe-hostconfig"
+  ) {
+    const expected =
+      selector === "--failed-probe"
+        ? failedExpected
+        : selector === "--failed-probe-recheck"
+          ? recheckExpected
+          : hostConfigExpected;
     const args = rawArgs.slice(1);
     parseGatewayTrustDualRetirementRequest(args, "failed-probe");
     return { args, disposition: "failed-probe", expected };
