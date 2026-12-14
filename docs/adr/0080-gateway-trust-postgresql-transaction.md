@@ -2207,3 +2207,13 @@ verifyGatewayTrustRetainedCredentialMetadataCandidate 先消费原宿主一次�
 **离线验证矩阵。** 文件：合法目录、祖先/末级符号链接、目录替换、错误挂载、UID/GID/mode/链接数/长度、FIFO 等非普通对象、原 inode 原地修改、描述符继承失败、封印失败、泄露及清理。进程：稳定主进程、父进程异常、错命名空间、同刻度 PID 复用、首次绑定竞争、僵尸不算回收、实际不存在、权限/未知错误、预算耗尽、主/观察句柄提前关闭及宿主末次漂移。先用独立非数据库、非实际凭据夹具验证内核语义及失败封闭，再接入原离线恢复契约；固定镜像的工具来源、内核能力、libpq 和实际取证端口仍未验证，不提供真实运行命令。
 
 本次文档仅补录已验收记录、现行源码与公开规范设计分界，不修改可执行代码，未执行新的 Node、正式 Vite+、全仓中文、配置或文档检查。上述技术均为候选，不改变既定路线、依赖、锁文件或安全门禁。原保留双容器、网络、卷、镜像、回执均不动，不安装或复制工具、不创建第三个容器、不读取实际凭据、不连接数据库、不执行 DDL/DML、ACL、停止、重启、清理或生产操作。atomicOpenVerified、credentialContentsRead、credentialContentVerified、credentialAccessAdmitted、clusterIdentityVerified、databaseAccessed、databaseAuthenticated、databaseWritten、databaseBackendsReclaimed、reusableSession、startupAdmitted、databaseAdmissionPassed、planAdmitted、databaseWriteAdmitted、productionAdmitted 均不得据此置 true。PR #308 保持 Draft、Assignee adui-dev，不合并。
+
+#### 11.8.145 原子文件描述符及 pidfd 独立 Linux 合成探针（2026-12-14）
+
+协作独立 Linux 6.18.64 x86_64、Python 3.13.5，核对本机 x86_64 openat2 系统调用号 437 及头文件解析标志。只使用临时合成文件及本次自建子进程，不连接真实 Docker、PostgreSQL、不读取实际凭据。基础探针实际 13/13（UID/GID 0:0；进程 fork 产生一条 Python 多线程弃用警告），独立改用受控子进程后进程专项 3/3、`-W error` 退出 0。另以 setpriv 数值 UID/GID 999:999 且无附加组执行独立合成探针 8/8、`-W error` 退出 0。三次探针存在重叠断言，不合并为不重复的正式用例数量。
+
+实际证实：openat2 相对目录描述符正常、末级及祖先符号链接 ELOOP、向上穿越及既有 procfs 跨挂载 EXDEV，FIFO 仅 O_PATH 元数据识别，未读取内容；目录改名并新建同名目录后，原描述符仍固定旧目录。数值 999:999 下目录 0700、普通文件 0600、单硬链接匹配，但同 UID 原地写入可保持 dev/inode/size 不变而改变已打开文件内容。memfd 封印后写入/增长/缩小拒绝，非 root 同 UID 写入拒绝；指定继承描述符的普通子进程通过 /proc/self/fd 只读重新打开同一合成对象且无 stdout/stderr。pidfd 存活不就绪，退出未 wait 回收时可读且 /proc/stat 状态 Z；本次子进程 wait 后原 pidfd POLLIN|POLLHUP（17）且数字 PID 目录返回 ENOENT。支持 §11.8.144 候选分界，不以描述符固定、封印副本或 poll 可读推定真实凭据来源、认证或后端回收。
+
+独立临时 Python 程序 SHA-256（仅绑定本次实验字节，不是仓库 Blob、固定镜像或验收命令）：基础 `0d7c114b5cc2f71a3d8c4eedd058e121c2b8c6c9bfe24e883fcac459951aead9`，进程复验 `d6d88b08db54bb5ba24f72c69dd927a77353d6cec8221095ae9091c813262625`，非 root `3cf41dfaa0b3ee75faf6c9c83561fdcce7496dfcbbbe17f8c97e46469768f225`。临时合成文件和自建子进程均已回收，未触碰外部进程。
+
+验证限制：三份临时独立探针未纳入仓库、未执行仓库正式 Node/Vite+/类型/配置/中文/Markdown 检查；不是固定 PostgreSQL 镜像、目标 tmpfs、实际 PID 命名空间、libpq、SCRAM、权限隔离或同刻度 PID 复用实测。未完成 AI_MISTAKES.md 2645 行逐段通读，不修改仓库可执行代码或测试入口。下一步仍须按 §11.8.144 在原路线内实现受控目录/不可变使用及原进程身份持有接口；实际访问、认证、写入、回收、启动和生产等准入保持 false。原保留现场不动，PR #308 保持 Draft、Assignee adui-dev，不合并。
