@@ -3045,3 +3045,13 @@ Windows 增量验收：`pnpm run build:core && pnpm run test:gateway:fins && nod
 - `scripts/gateway-trust-db-retained-credential-observation.mjs`：独立固定确认、原报告标准输入摘要和有界固定观察端口。
 - `scripts/gateway-trust-db-retained-credential-observation-cli.mjs`：复用原回执、镜像身份和私有宿主登记的独立实际元数据观察候选，默认质量链外显式授权，不读取凭据内容或访问数据库。
 - `scripts/gateway-trust-db-retained-credential-observation.cases.mjs`：七项原生离线及实际子进程拒绝回归，进入原宿主专项。实际容器观察需另行授权与验收。
+
+## A9-07c3b2 保留连接统一截止与事务四元身份
+
+- `scripts/gateway-trust-db-retained-deadline.mjs`：同一单调截止、最多两次本地串行连接及清理预算的私有候选；无实际入口。
+
+- `scripts/gateway-trust-db-psql.mjs`：第四参数可选接入原截止对象，约束启动、单帧及本地关闭，不改变既有默认调用。
+
+- `scripts/gateway-trust-db-retained-identity.mjs`：固定自身事务四元身份 SQL、两次结果审核与一次性私有投影；不签发实际集群登记。
+
+- `scripts/gateway-trust-db-retained-connection-boundary.cases.mjs`：15 项离线候选及实际本地模拟管道回归，加入 boundary 集中测试。

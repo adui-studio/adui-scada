@@ -5955,3 +5955,17 @@ verifyGatewayTrustRetainedCredentialMetadataCandidate 先消费原宿主一次�
 本轮实际证据只关闭元数据专项；下一实现须先补齐离线截止、同事务四元身份、文件打开边界及独立后端回收契约，详见 ADR-0080 §11.8.141。真实连接、额外观察连接及凭据使用均尚未获独立操作授权；不向维护者提供新的实际连接命令，不启动、停止、删除、修改或重建原容器/网络/卷/镜像，不复制、读取或重新生成凭据，不创建第三个容器，不执行 DDL/DML、授权或生产操作。原保留代次和回执保持不变。
 
 本轮重新取得当前 2645 行（304 个标题段）错误复盘全文并逐节筛查，重点重读 E-028/E-050/E-076/E-200/E-273/E-298～303；未完成逐段通读，按 AGENTS.md 不修改可执行代码。协作容器实际 Node 22.16.0；无 pnpm、Vite+，GitHub 直连 DNS 失败，通过 GitHub 接口修改原分支文档。未执行新的 Node 专项、正式 Vite+、共享配置、中文或 Markdown 检查，未访问本机现场。所述预算及回收方案仅为代码前审查，非实现或实测。PR #308 保持 Draft、Assignee adui-dev，不合并。
+
+### 2026-12-14 · A9-07c3b2 统一连接截止与事务四元身份离线候选
+
+维护者 Windows 已从 `675517c0` 快进至 `13ddf9e83fee46fd2e7560214b0f80066adf203f`，五份文档累计 177 insertions，实际 docs:check 114 份 Markdown 通过。远端父提交已核对，关闭实际元数据观察验收文档检查；不重复原现场观察及已验收的离线专项。
+
+依 ADR-0080 §11.8.141 先实现连接阶段截止与四元身份离线候选，不装配真实容器连接。新增 `gateway-trust-db-retained-deadline.mjs`：单调时钟、默认候选总预算 60000ms/清理预留 12000ms、48 秒工作截止；内部仅收紧预算，最多两次串行本地传输，WeakMap 绑定原截止对象，拒绝伪造、并发、重复消费、时钟倒退及失败后继续。可选接入 `openGatewayTrustPsql` 第四参数 retainedDeadline，既有未传入参数的连接保持原局部预算行为；固定 SQL 白名单和 Docker 参数不改。工作耗尽不得新建进程或发送新查询，打开阶段扣除启动耗时；结果到达再检查单次/总工作截止，超时封闭传输；关闭两次局部等待均从剩余总预算扣减，异常只终止本次本地子进程，必须取得实际 close 才可判断本地回收，绝不据此设置 databaseBackendsReclaimed=true。截止不是 JS 同步阻塞的硬实时中断，也未覆盖宿主镜像导出或全部 Docker 同步读取。
+
+新增 `gateway-trust-db-retained-identity.mjs`，独立固定 PostgreSQL 19 owner SELECT，沿用原生控制会话的自身 pg_stat_activity、SYSTEM_USER SCRAM、回环、事务及服务端设置投影，严格比较 systemIdentifier、backendPid、backendStartMicros、transactionStartMicros；uint64 集群标识、int32 PID、int64 正整数微秒文本及时间先后受限，拒绝缺项、额外字段、错误命令/行数及任一漂移。公开候选不输出 PID 和时间，私有 WeakMap 记录只能消费一次；不签发真实认证或准入，两个传输结果的匹配本身不证明实际同连接事务，后续须与初始审核的 BEGIN/六次 SET/两组目录和 ROLLBACK、正常关闭及真实宿主记录接线。旧 initial 报告及严格集群候选登记器未改。
+
+协作 Linux Node 22.16.0 取得原 psql 实现 Blob `6c35d0d6cf7fa2da7c83937581bebe12de4837ef` 与原测试 Blob `5c72d8fed8ca2c18512877f6b6061651704b5277`，本地原件 Git hash-object 完全一致。实际联合 `node --test scripts/gateway-trust-db-psql.cases.mjs scripts/gateway-trust-db-retained-connection-boundary.cases.mjs` 22/22（原 7、新 15，1351.313419ms，零失败、取消、跳过），含真实本地 Node 模拟 psql 子进程、两次串行、第三次及并发拒绝、启动后预算耗尽、迟到帧、挂起、清理不足及四元身份边界。新增身份查询在同一真实本地模拟管道双读，不是实际 PG19 SQL 或 SCRAM 认证；部分截止测试采用确定性时钟。四份变更 MJS 原生 node --check 与 TypeScript 5.8.3 strict checkJs/noUnusedLocals/noUnusedParameters 通过（本地 Node 类型，不是仓库 Vite+）。首轮 strict 发现原 psql 7 处隐式 any/闭包类型诊断；已用原始 Blob 独立复现相同诊断，仅补三处中文 JSDoc 类型，非新引入错误。使用与远端 Blob `3b0b0a862ca3b15018d8fbd04cbb8f1eceb99cd9` 一致的原中文检查器，在五份代码（含旧 psql 测试）与六个空配置占位的隔离夹具实际通过 11 文件，不是全仓中文检查。
+
+实测四份 Blob：psql `1c637fc0d1a1c8e9a1542f766bf68af770006bdc`、deadline `47650b8eab8e519117cfd7118bd6d562505a119a`、identity `6a17af0fa7fe0628f64ebd8d81c097f17f17991e`、connection-boundary.cases `4eeca54048677d78a5f0d4b244e269890fcdf89b`，候选上传均已比较相同摘要。测试纳入 test:gateway:trust:boundary，与共享配置固定入口一致，不增加实际 CLI 或依赖。
+
+本轮重新取得 2645 行 AI_MISTAKES.md 原文，对全体条目做逐段程序化筛查、核对全部与本次超时、身份、子进程及类型相关的重点规则；并非逐段人工通读。协作无 pnpm/Vite+，GitHub 直连 DNS 失败，正式 Windows 工具链/配置/全仓中文/114 份文档检查待验收。实际初始事务四元身份接线、凭据原子使用、主与观察后端回收及完整宿主截止仍未实现或实测；候选不授权打开凭据、连接 PostgreSQL、DDL/DML、ACL、初始化或生产操作。原两容器、网络、卷、镜像及回执保持不变；不创建第三个容器，不重试、不清理。所有实际准入保持 false。PR #308 保持 Draft、Assignee adui-dev，不合并。
