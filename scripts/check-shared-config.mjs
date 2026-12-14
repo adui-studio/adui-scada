@@ -1191,6 +1191,19 @@ assert.ok(
   "真实双容器探针必须独立显式执行",
 );
 assert.equal(
+  scripts["db:prisma8:gateway:lab:dual:observe"],
+  "node scripts/e296-hostconfig-observe.mjs",
+);
+assert.equal(
+  scripts["test:gateway:trust:host:observe"],
+  "node --test scripts/e296-hostconfig-observe.cases.mjs",
+);
+assert.ok(
+  !scripts.ready?.includes("db:prisma8:gateway:lab:dual:observe") &&
+    !scripts.ready?.includes("test:gateway:trust:host:observe"),
+  "E-296 临时取证及独立回归必须在默认质量链之外显式执行",
+);
+assert.equal(
   scripts["db:prisma8:gateway:lab:dual:stop:plan"],
   "node scripts/gateway-trust-db-dual-retirement-cli.mjs --plan-stop",
 );

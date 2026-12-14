@@ -5731,3 +5731,11 @@ clientScramRequired、nativeConnectionVerified、planningConnectionVerified、da
 优先保留现有新代次，仅复用原 createLocalDockerRunner Windows 本机只读端口：核对当前 Engine/API/GitCommit、固定两容器及网络卷身份、项目/创建名册及唯一卷引用，确认并保持本次代次与生命周期；对同一实际工具固定 ID 采样 24 次 HostConfig。仅输出固定 Moby 字段名、存在/类型/空值及集合大小形态、不同读数、未知字段变化布尔值，不输出动态未知键或 HostConfig 原值。对 Ulimits 仅在 Name 唯一且 Soft/Hard 为安全整数的严格三字段记录集合中比较完整内容与原数组顺序，区分仅顺序变化与其他变化；不得以排序直接替代正式比较。前后复核身份、名册、网络卷与引擎。若同一稳定现场仅 Ulimits 顺序变化，可作为下一步定向兼容修正的重要证据，但仍不重构历史运行前后快照；若无法复现，不猜测变化，优先评审独立无业务数据库的最小受控复现方案，而不是反复退役及创建整套实验。
 
 协作一次性只读取证脚本作为单独交付，未写入仓库或接入默认质量链；Node 22.16.0 实际 node --check 通过，五组合成端口用例（稳定、Ulimits 仅顺序、数值变化、未知键脱敏、生命周期漂移拒绝）全部通过；使用本地 runner 替身，不是真实 Docker 或完整宿主测试。重新取得 AI_MISTAKES 全文 2587 行并核对 E-294、E-296、E-297 相关条目，未逐段重新通读，故本轮不开始仓库代码修改。未访问维护者 Docker 或执行资源创建、启动、停止、删除、SQL、认证及实验重跑；新增文档正式 Vite+ 与 docs:check 待本机验证。E-296 实际根因、原生 SCRAM、空库预览、业务十二表、目录 ACL 和事务仍未验收，PR #308 保持 Draft、Assignee adui-dev，不合并。
+
+#### 2026-12-14 · E-296 只读取证仓库交付候选
+
+维护者因 JS/MJS 附件无法下载，要求将只读取证脚本直接纳入原 Draft PR #308。上轮仅创建两个 Git Blob，未将提交写入分支，维护者快进至 0c72d29b 后实际执行拟定入口返回 ERR_PNPM_NO_SCRIPT。此次恢复原候选 Blob，在原分支原子加入脚本、独立测试、根入口和共享配置断言，交付后必须读回分支、文件及脚本入口再提供命令。保留原现场，不改变正式 HostConfig 比较器或任何安全门禁。
+
+固定实机入口 `pnpm run db:prisma8:gateway:lab:dual:observe`，独立离线回归 `pnpm run test:gateway:trust:host:observe`。复用 Windows 本机 Runner，仅固定 version、inspect 和 ls 查询，24 次 HostConfig 采样，前后复核代次、生命周期、引擎、名册和专用卷，输出固定字段形态与脱敏差异。两入口均独立于默认 ready；不新增依赖，不连接数据库，不创建、启动、停止或删除资源。
+
+协作 V8 使用已恢复的两个候选 Blob，替换 Node util/assert/test 且不运行 CLI，六项合成回归 6/6（1411 次适配断言），不是 Node 原生测试或真实 Docker 验收。协作容器无法解析 GitHub 主机，未取得仓库原生运行环境；完整错误复盘已重新取得并核对相关条目，未逐段重新通读，本次限定为已有候选的交付接线，不修改生产代码。Windows 独立 Node 回归、正式 Vite+、共享配置、文档及实机只读取证待执行。E-296 实际根因及原生 SCRAM 仍未关闭；所有准入保持 false，禁止重复创建、清理和合并。
