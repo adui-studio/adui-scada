@@ -81,6 +81,13 @@ function stableSnapshot(raw, running) {
         (object(networks[endpoints[0]]).NetworkID === network.id ||
           (!running && object(networks[endpoints[0]]).NetworkID === ""))),
   );
+  // Docker 在网络端点建立时可补充固定 EXPOSE 端口的空映射，并未发布宿主端口。
+  // 仅规范化已知三种无发布形状，其他端口、绑定和缺失字段仍拒绝。
+  requireMatch(
+    container.ports === null ||
+      isDeepStrictEqual(container.ports, {}) ||
+      isDeepStrictEqual(container.ports, { "5432/tcp": null }),
+  );
   if (!Array.isArray(container.mounts)) throw new Error(failure);
   const mounts = container.mounts.map(object);
   const volumes = mounts.filter((mount) => mount.Type === "volume");
@@ -99,7 +106,7 @@ function stableSnapshot(raw, running) {
       ...db,
       network: omit(network, ["members"]),
       container: {
-        ...omit(container, ["status", "running", "startedAt", "networks", "mounts"]),
+        ...omit(container, ["status", "running", "startedAt", "networks", "mounts", "ports"]),
         mounts: volumes,
       },
     },
@@ -109,7 +116,7 @@ function stableSnapshot(raw, running) {
 
 /**
  * 比较已经分别通过宿主门禁的停止态及数据库交接态；工具必须从未启动。
- * 仅允许数据库生命周期、独占网络端点和固定 tmpfs 展示形态变化。
+ * 仅允许数据库生命周期、独占网络端点、固定未发布端口及 tmpfs 展示形态变化。
  * 不执行命令、不签发审批、不证明实际网络命名空间或数据库认证。
  * @param {unknown} before 已审核的双停止态快照。
  * @param {unknown} after 已审核的数据库交接态快照。

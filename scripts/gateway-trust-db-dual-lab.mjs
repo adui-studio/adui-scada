@@ -4,6 +4,18 @@ const imagePattern = /^sha256:[0-9a-f]{64}$/u;
 // 仅固定编排阶段及本地回收错误允许实际入口公开。
 export class GatewayTrustDualLabError extends Error {}
 
+const databaseStartupStages = Object.freeze([
+  "工具创建来源核验",
+  "启动前停止态复核",
+  "镜像风险及数据库初始化操作审批",
+  "固定数据库引导交接",
+  "双容器数据库运行态目录核验",
+  "双容器数据库启动前后过渡比较",
+  "双容器数据库运行态再次复核",
+  "数据库附着及租约复核",
+  "数据库审批交接登记",
+]);
+
 /** @typedef {{imageId: string}} ImageProof 原工具镜像证据。 */
 /** @typedef {{release: () => void}} Lease 本次独立凭据租约。 */
 /** @typedef {{containerId: string, creationId: string}} Database 本次停止态数据库登记。 */
@@ -36,7 +48,7 @@ function requireMatch(matched) {
  * @template {Running} U 本次数据库交接登记。
  * @param {R} runner 原宿主端口。
  * @param {I} image 原镜像证据。
- * @param {{preflight: (runner: R, image: I) => unknown, assertApproved: (runner: R, image: I) => unknown, createLease: () => Promise<L>, reserve: (runner: R) => S, createDatabase: (runner: R, reserved: S) => D, prepareTool: (runner: R, database: D, image: I) => P, discardPlan: (runner: R, plan: P) => void, createTool: (runner: R, plan: P) => C, discardStopped: (runner: R, stopped: C) => void, startDatabase: (runner: R, stopped: C, lease: L) => Promise<U>, verifyRunning: (runner: R, running: U) => U, startProbe: (runner: R, running: U) => Promise<Probe>}} operations 内部固定接线及测试端口。
+ * @param {{preflight: (runner: R, image: I) => unknown, assertApproved: (runner: R, image: I) => unknown, createLease: () => Promise<L>, reserve: (runner: R) => S, createDatabase: (runner: R, reserved: S) => D, prepareTool: (runner: R, database: D, image: I) => P, discardPlan: (runner: R, plan: P) => void, createTool: (runner: R, plan: P) => C, discardStopped: (runner: R, stopped: C) => void, startDatabase: (runner: R, stopped: C, lease: L) => Promise<U>, classifyDatabaseStartupFailure?: (error: unknown) => {stage: string, attachmentReclaimFailed: boolean} | undefined, verifyRunning: (runner: R, running: U) => U, startProbe: (runner: R, running: U) => Promise<Probe>}} operations 内部固定接线及测试端口。
  */
 export async function executeGatewayTrustDualLabCandidate(runner, image, operations) {
   let stage = "固定双镜像及空资源预检";
@@ -136,8 +148,25 @@ export async function executeGatewayTrustDualLabCandidate(runner, image, operati
         probe.productionAdmitted === false,
     );
     completed = true;
-  } catch {
+  } catch (error) {
     failures.push(stage);
+    if (stage === "数据库引导与交接") {
+      try {
+        const detail = operations.classifyDatabaseStartupFailure?.(error);
+        const childStage = detail?.stage;
+        const attachmentReclaimFailed = detail?.attachmentReclaimFailed;
+        if (
+          typeof childStage === "string" &&
+          databaseStartupStages.includes(childStage) &&
+          typeof attachmentReclaimFailed === "boolean"
+        ) {
+          failures.push("数据库子阶段：" + childStage);
+          if (attachmentReclaimFailed) failures.push("数据库本地附着回收未确认");
+        }
+      } catch {
+        // 分类失败不得覆盖原始固定阶段或阻止本地回收。
+      }
+    }
   }
 
   // 本地登记撤销与本地资源回收独立执行，均不代表远端资源已删除。

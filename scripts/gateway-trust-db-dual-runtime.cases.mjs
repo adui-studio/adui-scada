@@ -27,6 +27,8 @@ function fixture() {
         dead: false,
         restartCount: 0,
         networks: { [network]: { NetworkID: "" } },
+        ports: /** @type {unknown} 固定数据库端口映射投影。 */ ({}),
+        bindings: /** @type {unknown} 宿主端口绑定配置。 */ (null),
         mounts: [{ Type: "volume", Destination: "/var/lib/postgresql", RW: true }],
         privileged: false,
         user: "0:0",
@@ -192,5 +194,40 @@ void test("双容器交接不得漂移数据库的实际镜像描述符或索引
   Object.assign(after.db.container, structuredClone(identity), {
     image: identity.imageManifestDescriptor.digest,
   });
+  assert.throws(() => reviewGatewayTrustDualDatabaseTransition(before, after), reject);
+});
+
+void test("固定未发布数据库端口的三种展示形态可以在交接时变化", () => {
+  for (const initial of [null, {}, { "5432/tcp": null }]) {
+    for (const current of [null, {}, { "5432/tcp": null }]) {
+      const { before, after } = fixture();
+      before.db.container.ports = initial;
+      after.db.container.ports = current;
+      assert.equal(reviewGatewayTrustDualDatabaseTransition(before, after), undefined);
+    }
+  }
+});
+
+void test("实际端口发布、未知端口或不合法映射即使前后一致也拒绝", () => {
+  for (const ports of [
+    { "5432/tcp": [{ HostIp: "127.0.0.1", HostPort: "15432" }] },
+    { "5432/tcp": [] },
+    { "5433/tcp": null },
+    { "5432/tcp": null, "5433/tcp": null },
+    [],
+    false,
+    undefined,
+  ]) {
+    const { before, after } = fixture();
+    before.db.container.ports = ports;
+    after.db.container.ports = ports;
+    assert.throws(() => reviewGatewayTrustDualDatabaseTransition(before, after), reject);
+  }
+});
+
+void test("未发布端口展示兼容不放宽实际宿主端口配置比较", () => {
+  const { before, after } = fixture();
+  after.db.container.ports = { "5432/tcp": null };
+  after.db.container.bindings = { "5432/tcp": [{ HostIp: "127.0.0.1", HostPort: "15432" }] };
   assert.throws(() => reviewGatewayTrustDualDatabaseTransition(before, after), reject);
 });

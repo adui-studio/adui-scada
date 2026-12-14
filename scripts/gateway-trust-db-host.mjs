@@ -998,6 +998,16 @@ export function discardGatewayTrustDbDualStopped(run, record) {
 /** @type {WeakMap<Readonly<DualDatabaseRunningRecord>, {context: DualStoppedContext, runner: Runner, lease: SecretLease, attachment: Attachment, closing: boolean}>} 独立双容器交接登记。 */
 const dualDatabaseRunningRecords = new WeakMap();
 
+/** @type {WeakMap<object, Readonly<{stage: string, attachmentReclaimFailed: boolean}>>} 仅本模块签发的数据库引导失败诊断。 */
+const dualDatabaseStartupFailures = new WeakMap();
+
+/** @param {unknown} error 原失败对象，不接受外部自报诊断文本。 */
+export function classifyGatewayTrustDualDatabaseStartupFailure(error) {
+  return error !== null && typeof error === "object"
+    ? dualDatabaseStartupFailures.get(error)
+    : undefined;
+}
+
 /**
  * 仅消费本次真实双停止态登记的专用空库引导审批，不接受调用方覆盖。
  * @param {DualStoppedContext} context 原双容器上下文。
@@ -1059,16 +1069,20 @@ export async function startGatewayTrustDbDualDatabase(runner, record, lease) {
         record.databaseId,
       ]);
     }, lease);
-    stage = "双容器数据库交接态核验";
+    stage = "双容器数据库运行态目录核验";
     const after = dualHostSnapshot(context, record.toolId, true);
+    stage = "双容器数据库启动前后过渡比较";
     reviewGatewayTrustDualDatabaseTransition(before, after);
+    stage = "双容器数据库运行态再次复核";
     requireMatch(
       isDeepStrictEqual(dualHostSnapshot(context, record.toolId, true), after) &&
         runner.run === run,
       "可信采集双容器数据库交接态漂移",
     );
+    stage = "数据库附着及租约复核";
     attachment.assertCurrent();
     lease.assertCurrent();
+    stage = "数据库审批交接登记";
     const registration = { context, runner, lease, attachment, closing: false };
     /** @type {Readonly<DualDatabaseRunningRecord>} 本次数据库交接记录。 */
     const running = Object.freeze({
@@ -1099,18 +1113,23 @@ export async function startGatewayTrustDbDualDatabase(runner, record, lease) {
     dualDatabaseRunningRecords.set(running, registration);
     return running;
   } catch {
+    let attachmentReclaimFailed = false;
     if (attachment) {
       try {
         await attachment.closeLocalAttachment();
       } catch {
-        throw new GatewayTrustHostError(
-          "可信采集双容器数据库启动失败且本地附着回收未确认；禁止重试或自动删除",
-        );
+        attachmentReclaimFailed = true;
       }
     }
-    throw new GatewayTrustHostError(
-      "可信采集双容器数据库启动失败：" + stage + "；附着及远端状态需独立确认；禁止重试或自动删除",
+    const error = new GatewayTrustHostError(
+      attachmentReclaimFailed
+        ? "可信采集双容器数据库启动失败且本地附着回收未确认；禁止重试或自动删除"
+        : "可信采集双容器数据库启动失败：" +
+          stage +
+          "；附着及远端状态需独立确认；禁止重试或自动删除",
     );
+    dualDatabaseStartupFailures.set(error, Object.freeze({ stage, attachmentReclaimFailed }));
+    throw error;
   }
 }
 
@@ -1359,6 +1378,7 @@ async function runGatewayTrustDbDualLabInternal(runner, image, approval) {
       createTool: (_runner, plan) => requestGatewayTrustDbDualStoppedCreation(currentRun(), plan),
       discardStopped: (_runner, stopped) => discardGatewayTrustDbDualStopped(run, stopped),
       startDatabase: (r, stopped, lease) => startGatewayTrustDbDualDatabase(r, stopped, lease),
+      classifyDatabaseStartupFailure: classifyGatewayTrustDualDatabaseStartupFailure,
       verifyRunning: verifyGatewayTrustDbDualDatabaseRunning,
       startProbe: startGatewayTrustDbDualNativeProbe,
     });

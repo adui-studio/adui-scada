@@ -34,6 +34,7 @@ import {
   discardGatewayTrustDbDualStoppedPlan,
   discardGatewayTrustDbDualStopped,
   startGatewayTrustDbDualDatabase,
+  classifyGatewayTrustDualDatabaseStartupFailure,
   verifyGatewayTrustDbDualDatabaseRunning,
   startGatewayTrustDbDualNativeProbe,
   runGatewayTrustDbDualLab,
@@ -1480,7 +1481,19 @@ void test("只读双容器登记不能启动数据库、读取凭据或恢复旧
   );
   await assert.rejects(
     () => Reflect.apply(startGatewayTrustDbDualDatabase, undefined, [runner, record, lease]),
-    /工具创建来源核验/u,
+    (error) => {
+      assert.ok(error instanceof Error);
+      assert.match(error.message, /工具创建来源核验/u);
+      assert.deepEqual(classifyGatewayTrustDualDatabaseStartupFailure(error), {
+        stage: "工具创建来源核验",
+        attachmentReclaimFailed: false,
+      });
+      assert.equal(
+        classifyGatewayTrustDualDatabaseStartupFailure(new Error(error.message)),
+        undefined,
+      );
+      return true;
+    },
   );
   await assert.rejects(
     () => Reflect.apply(startGatewayTrustDbDualDatabase, undefined, [runner, record, lease]),

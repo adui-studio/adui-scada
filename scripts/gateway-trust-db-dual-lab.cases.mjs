@@ -158,6 +158,7 @@ function fixture() {
         ? Object.freeze({ ...running, toolId: "0".repeat(64) })
         : running;
     },
+    classifyDatabaseStartupFailure: /** @type {((error: unknown) => {stage: string, attachmentReclaimFailed: boolean} | undefined) | undefined} 固定宿主失败分类。 */ (undefined),
     /** @param {object} r 原宿主端口。 @param {typeof running} u 原运行态登记。 */
     verifyRunning(r, u) {
       assert.equal(r, runner);
@@ -332,4 +333,55 @@ void test("候选撤销失败不能阻止独立凭据回收", async () => {
       "可信采集双容器候选失败：同进程工具候选准备；本地工具候选撤销未确认；本地凭据回收未确认；保留远端现场，禁止重试或自动删除",
   });
   assert.deepEqual(f.calls.slice(-2), ["discardPlan", "release"]);
+});
+
+void test("数据库引导失败保留固定宿主子阶段和独立回收失败", async () => {
+  const f = fixture();
+  f.settings.fail = "start";
+  f.settings.releaseFail = true;
+  f.operations.classifyDatabaseStartupFailure = (error) => {
+    assert.ok(error instanceof Error);
+    return { stage: "双容器数据库启动前后过渡比较", attachmentReclaimFailed: true };
+  };
+  await assert.rejects(f.run(), {
+    message:
+      "可信采集双容器候选失败：数据库引导与交接；数据库子阶段：双容器数据库启动前后过渡比较；数据库本地附着回收未确认；本地凭据回收未确认；保留远端现场，禁止重试或自动删除",
+  });
+  assert.deepEqual(f.calls.slice(-2), ["start", "release"]);
+});
+
+void test("未知分类、分类器异常及其他阶段不允许覆盖原固定错误或阻止回收", async () => {
+  for (const mode of ["未知分类", "分类异常", "其他阶段"]) {
+    const f = fixture();
+    f.settings.fail = mode === "其他阶段" ? "verify" : "start";
+    let called = false;
+    f.operations.classifyDatabaseStartupFailure = () => {
+      called = true;
+      if (mode === "分类异常") throw new Error("禁止回显的模拟秘密");
+      return { stage: "禁止回显的模拟秘密", attachmentReclaimFailed: true };
+    };
+    const stage = mode === "其他阶段" ? "数据库交接态复核" : "数据库引导与交接";
+    await assert.rejects(f.run(), {
+      message: "可信采集双容器候选失败：" + stage + "；保留远端现场，禁止重试或自动删除",
+    });
+    assert.equal(called, mode !== "其他阶段");
+    assert.equal(f.calls.at(-1), "release");
+  }
+
+  const f = fixture();
+  f.settings.fail = "start";
+  let reads = 0;
+  f.operations.classifyDatabaseStartupFailure = () => ({
+    get stage() {
+      reads += 1;
+      return reads === 1 ? "固定数据库引导交接" : "禁止回显的模拟秘密";
+    },
+    attachmentReclaimFailed: false,
+  });
+  await assert.rejects(f.run(), {
+    message:
+      "可信采集双容器候选失败：数据库引导与交接；数据库子阶段：固定数据库引导交接；保留远端现场，禁止重试或自动删除",
+  });
+  assert.equal(reads, 1);
+  assert.equal(f.calls.at(-1), "release");
 });
