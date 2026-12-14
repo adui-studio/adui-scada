@@ -7739,3 +7739,68 @@ try {
     Write-Host "本代只读停止计划退出码：0"
 }
 ```
+
+#### 2026-12-14 · A9-07c3b2 E-300 Windows 标准输入及本代只读停止计划验收通过
+
+维护者 Windows 实际快进 `1726da34` 至 `8ceea4c5b9ca412040afc97dffb18c95e8fc66c2`，`docs:check` 114 份 Markdown 通过。原报告磁盘 SHA-256 `4629a4f7a8b5b3e478f06d0de65ef1ea0b9909c3a13b13ebf209a8c20127812e`，PowerShell 输出编码 utf-8；实际 Node 标准输入 1361 字节、SHA-256 `95cb540c79ee34ff43128b5d9d390fce9db9dbeb7b4bcc0a73e6e2ddc502611f`、expectedMatched=true。经原 Buffer 转交，正式固定 CLI 返回 GATEWAY_TRUST_DUAL_RETAINED_STOP_PLAN，最终退出 0。证实两种摘要不同，关闭 E-300 验收方法问题；未比较具体差异字节，不推定磁盘报告曾被修改或确定换行差异原因。不再重复已经通过的宿主 247/248（1 既有平台跳过）专项。
+
+计划对应创建代次 `0b5c1577b9e24bbf852462c166380c09`、数据库 ID `ee41cfeb22786ec532af3e3119bdf5a1285b35e3d4ed15c6f31da6e4ecca7cb9`、工具 ID `d88652e6cdc23dbc1dd58893de35873b62c190e23a30d6376d0b26fdffbf1544`、网络 ID `15130eec8382106e1875713b96a248fba86ae84368b4280d26f67af5e6e5cb2c`、卷 adui-scada-gateway-trust-data、数据库启动 UTC 2026-12-14T03:15:00.441736873Z、工具起止 UTC 2026-12-14T03:15:22.425370535Z / 2026-12-14T03:15:24.728086839Z；与 §11.8.126 固定选择器一致。报告数据库镜像 sha256:3fb624f672a1cb628d0bdc0f533cffad31345421eedf16ab1f85ed1ea0d07d2e、工具镜像 sha256:09e3758be961e89b9109b7fcceffc62ff47b871db8fb7130fff4da0f5532429e、构建元数据 sha256:4aafb9c060c0a3ca5f7f317c5cacb721dda40da9e6b031db5c269dfe75761f60、原报告输入摘要均留档。toolDisposition=FAILED_PROBE_EXITED、toolNeverStarted=false、toolExitCode=1、diagnosticOnly=true、resourcesRetained=true、resourcesRemoved=false，数据库访问、写入、认证、集群登记与全部准入仍为 false。实际 stopFingerprint 为 `27f9647c3688246b660b8cbac6b98b4d7d0c2b917bf07138e510453204e9817f`，仅用于本代停止，不能用于退役。
+
+维护者同意继续直接修改仓库。下一步仅准备本代独立实际停止：在原 Windows 仓库根目录独占本机 Docker，以 §11.8.127 已实测的输入包装器再次校验同一 Buffer，仅调用固定 CLI 的 `--failed-probe-hostconfig --stop --confirm-stop-retained-failed-probe-lab 27f9647c3688246b660b8cbac6b98b4d7d0c2b917bf07138e510453204e9817f`。正式入口再次审核原回执、镜像、完整现场，重算并核对本代停止摘要，匹配后仅对固定数据库发送一次 SIGINT，等待零退出并复核全部保留资源；预期 GATEWAY_TRUST_DUAL_RETAINED_LAB_STOPPED、containerStopped=true、containerExitCode=0、toolExitCode=1、toolNeverStarted=false、postgresMayFlushData=true、resourcesRetained=true、resourcesRemoved=false、最终退出 0。PostgreSQL 快速正常关闭可能刷写本代专用卷，databaseWritten=false 仅表示处置入口未执行 SQL 写入。任一拒绝、超时或身份漂移保留现场，禁止重试、升级信号、强制删除、重建或接管。实际停止成功并取得完整结果后，才可生成独立只读永久退役计划；须以新 retirementFingerprint 另行确认，按工具容器、数据库容器、专用卷、专用内部网络四阶段精确退役。保留镜像、原构建证据、独立 OOM 复现容器、其他资源及根 .env。
+
+仅在明确同意本代实际停止后执行以下命令一次。不得执行退役或重复停止；失败立即保留现场。
+
+```powershell
+& {
+    $ErrorActionPreference = "Stop"
+    $report = ".artifacts/gateway-trust-native-tool/build-report-b2813a6a71b94d908f8fe92de7e31e72.json"
+    if (-not (Test-Path -LiteralPath $report -PathType Leaf)) {
+        throw "原构建报告不存在"
+    }
+    $size = (Get-Item -LiteralPath $report).Length
+    if ($size -le 0 -or $size -gt 2MB) {
+        throw "原构建报告文件长度异常"
+    }
+    Write-Host "磁盘文件 SHA-256：$((Get-FileHash -LiteralPath $report -Algorithm SHA256).Hash.ToLowerInvariant())"
+    Write-Host "PowerShell 输出编码：$($OutputEncoding.WebName)"
+    $probe = @'
+const { readSync } = require('node:fs');
+const { createHash } = require('node:crypto');
+const { spawnSync } = require('node:child_process');
+const expected = '95cb540c79ee34ff43128b5d9d390fce9db9dbeb7b4bcc0a73e6e2ddc502611f';
+const limit = 2 * 1024 * 1024;
+try {
+  const buffer = Buffer.alloc(limit + 1);
+  let size = 0;
+  while (size < buffer.length) {
+    const count = readSync(0, buffer, size, buffer.length - size, null);
+    if (count === 0) break;
+    size += count;
+  }
+  const bytes = buffer.subarray(0, size);
+  const actual = createHash('sha256').update(bytes).digest('hex');
+  const matched = size > 0 && size <= limit && actual === expected;
+  console.log(JSON.stringify({ stdinBytes: size, stdinSha256: actual, expectedMatched: matched }));
+  if (!matched) {
+    process.exitCode = 1;
+  } else {
+    const result = spawnSync(process.execPath, [
+      'scripts/gateway-trust-db-dual-retirement-cli.mjs',
+      '--failed-probe-hostconfig',
+      '--stop',
+      '--confirm-stop-retained-failed-probe-lab',
+      '27f9647c3688246b660b8cbac6b98b4d7d0c2b917bf07138e510453204e9817f',
+    ], { input: bytes, stdio: ['pipe', 'inherit', 'inherit'], windowsHide: true, shell: false });
+    if (result.error || result.signal || result.status !== 0) process.exitCode = 1;
+  }
+} catch { process.exitCode = 1; }
+'@
+    Get-Content -Raw -LiteralPath $report | node --input-type=commonjs -e $probe
+    if ($LASTEXITCODE -ne 0) {
+        throw "标准输入摘要或独立停止未通过，保留现场，禁止重试"
+    }
+    Write-Host "本代独立停止退出码：0"
+}
+```
+
+本轮只补录维护者实际日志和审查现有 package.json、固定选择器、确认解析、CLI 与编排器，不修改正式代码、依赖、锁、Schema、镜像、摘要或审批门禁。错误复盘全文已取得并筛查相关条目，未逐段通读；本轮不编写正式代码，不执行新的宿主回归、Vite+ 或全仓文档检查，不访问维护者本机 Docker，不执行停止、删除、数据库访问、认证或写入。E-296 修正后双容器实机、原生 SCRAM、空库预览、业务十二表与生产准入仍未验收。保持 PR #308 Draft、Assignee adui-dev，不合并、不改变路线。
