@@ -212,7 +212,7 @@ function readSite(run) {
 function normalizedUlimits(value) {
   if (!Array.isArray(value)) return null;
   const names = new Set();
-  /** @type {Projection[]} */
+  /** @type {Projection[]} 规范化后的资源限制集合。 */
   const result = [];
   for (const entry of value) {
     if (entry === null || typeof entry !== "object" || Array.isArray(entry)) return null;
@@ -240,14 +240,14 @@ function shape(item, key) {
 /** @param {DockerRun} run 已核验端口；仅调用固定只读命令。 */
 export function observeE296HostConfig(run) {
   const before = readSite(run);
-  /** @type {Projection | undefined} */
+  /** @type {Projection | undefined} 首次采样的配置基准。 */
   let baseline;
   let hostConfigDifferentReads = 0;
   let unknownChanged = false;
   let orderOnlyReads = 0;
   let otherChangedReads = 0;
   const changedFields = new Set();
-  /** @type {Map<string, Set<string>>} */
+  /** @type {Map<string, Set<string>>} 固定字段的观测形态集合。 */
   const shapes = new Map();
   for (const field of fields) shapes.set(field, new Set());
   for (let index = 0; index < reads; index++) {
