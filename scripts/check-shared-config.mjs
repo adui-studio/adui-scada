@@ -1223,6 +1223,23 @@ assert.ok(
   "真实双容器独立处置必须在默认质量链之外显式执行",
 );
 
+for (const [operation, mode] of Object.entries({
+  "stop:plan": "--plan-stop",
+  stop: "--stop",
+  "retire:plan": "--plan-retirement",
+  retire: "--retire",
+})) {
+  const name = "db:prisma8:gateway:lab:dual:failed:recheck:" + operation;
+  assert.equal(
+    scripts[name],
+    "node scripts/gateway-trust-db-dual-retirement-cli.mjs --failed-probe-recheck " + mode,
+  );
+  assert.ok(
+    !scripts.ready?.includes(name),
+    "复验失败现场的实际独立处置必须在默认质量链之外显式执行",
+  );
+}
+
 assert.equal(scripts["db:prisma8:gateway:lab:empty"], "node scripts/gateway-trust-db-lab-run.mjs");
 assert.ok(
   !scripts.ready?.includes("db:prisma8:gateway:lab:empty"),
