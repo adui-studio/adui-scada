@@ -295,7 +295,10 @@ function assertTransitionDiagnostic(run, expected) {
     assert.match(error.message, invalid);
     assert.equal(classifyGatewayTrustNativeProbeTransitionFailure(error), expected);
     assert.equal(isGatewayTrustNativeProbeTransitionDiagnostic(expected), true);
-    assert.equal(classifyGatewayTrustNativeProbeTransitionFailure(new Error(error.message)), undefined);
+    assert.equal(
+      classifyGatewayTrustNativeProbeTransitionFailure(new Error(error.message)),
+      undefined,
+    );
     return true;
   });
 }
@@ -315,10 +318,11 @@ void test("过渡拒绝区分前后固定约束及共享网络身份", () => {
   );
   const third = fixture();
   assertTransitionDiagnostic(
-    () => reviewGatewayTrustNativeProbeTransition(third.before, third.running, "running", {
-      ...databaseNetwork,
-      Id: "c".repeat(64),
-    }),
+    () =>
+      reviewGatewayTrustNativeProbeTransition(third.before, third.running, "running", {
+        ...databaseNetwork,
+        Id: "c".repeat(64),
+      }),
     "创建态约束：共享网络身份",
   );
   const fourth = fixture();
@@ -334,7 +338,7 @@ void test("深比较拒绝空值形态、字段缺失、类型与权限漂移且
     { before: null, after: {}, expected: "空值形态不同（null→空对象）" },
     { before: {}, after: [], expected: "空值形态不同（空对象→空数组）" },
     { before: {}, after: "不应回显的值", expected: "类型不同" },
-    { before: {}, after: { "不应回显的键": true }, expected: "值不同" },
+    { before: {}, after: { 不应回显的键: true }, expected: "值不同" },
   ];
   for (const entry of cases) {
     const { before, running } = fixture();
@@ -361,34 +365,35 @@ void test("深比较拒绝空值形态、字段缺失、类型与权限漂移且
 
 void test("未知动态键只报告固定父级或兜底且同代次门禁不变", () => {
   const { before, running, exited } = fixture();
-  const a = { ...before, tool: { ...before.tool, "不应回显的键": 1 } };
-  const b = { ...running, tool: { ...running.tool, "不应回显的键": 2 } };
+  const a = { ...before, tool: { ...before.tool, 不应回显的键: 1 } };
+  const b = { ...running, tool: { ...running.tool, 不应回显的键: 2 } };
+  assertTransitionDiagnostic(() => reviewTransition(a, b, "running"), "深比较：tool，值不同");
   assertTransitionDiagnostic(
-    () => reviewTransition(a, b, "running"),
-    "深比较：tool，值不同",
-  );
-  assertTransitionDiagnostic(
-    () => reviewTransition({ ...before, "不应回显的键": 1 }, { ...running, "不应回显的键": 2 }, "running"),
+    () =>
+      reviewTransition({ ...before, 不应回显的键: 1 }, { ...running, 不应回显的键: 2 }, "running"),
     "深比较：其他投影字段不同",
   );
   exited.tool.State.StartedAt = "2026-12-11T00:00:01Z";
-  assertTransitionDiagnostic(
-    () => reviewTransition(running, exited, "exited"),
-    "工具启动代次变化",
+  assertTransitionDiagnostic(() => reviewTransition(running, exited, "exited"), "工具启动代次变化");
+  assert.equal(
+    isGatewayTrustNativeProbeTransitionDiagnostic("深比较：tool.不应回显的键，值不同"),
+    false,
   );
-  assert.equal(isGatewayTrustNativeProbeTransitionDiagnostic("深比较：tool.不应回显的键，值不同"), false);
-  assert.equal(classifyGatewayTrustNativeProbeTransitionFailure({ message: "工具启动代次变化" }), undefined);
+  assert.equal(
+    classifyGatewayTrustNativeProbeTransitionFailure({ message: "工具启动代次变化" }),
+    undefined,
+  );
 });
 
 void test("同次深比较报告全部固定差异并折叠未知子键", () => {
   const { before, running } = fixture();
   const a = {
     ...before,
-    tool: { ...before.tool, NetworkSettings: { Ports: null, "不应回显的键": 1 } },
+    tool: { ...before.tool, NetworkSettings: { Ports: null, 不应回显的键: 1 } },
   };
   const b = {
     ...running,
-    tool: { ...running.tool, NetworkSettings: { Ports: {}, "不应回显的键": 2 } },
+    tool: { ...running.tool, NetworkSettings: { Ports: {}, 不应回显的键: 2 } },
   };
   b.tool.HostConfig.ReadonlyRootfs = false;
   const expected =
@@ -396,7 +401,10 @@ void test("同次深比较报告全部固定差异并折叠未知子键", () => 
     "深比较：tool.NetworkSettings，值不同；深比较：tool.HostConfig.ReadonlyRootfs，值不同";
   assertTransitionDiagnostic(() => reviewTransition(a, b, "running"), expected);
   assert.equal(isGatewayTrustNativeProbeTransitionDiagnostic(expected + "；禁止回显"), false);
-  assert.equal(isGatewayTrustNativeProbeTransitionDiagnostic(expected + "；创建态约束：HostsPath"), false);
+  assert.equal(
+    isGatewayTrustNativeProbeTransitionDiagnostic(expected + "；创建态约束：HostsPath"),
+    false,
+  );
   assert.equal(
     isGatewayTrustNativeProbeTransitionDiagnostic("创建态约束：HostsPath；创建态约束：HostsPath"),
     false,

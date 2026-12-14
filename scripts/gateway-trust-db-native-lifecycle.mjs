@@ -221,8 +221,7 @@ function rejectTransition(diagnostic) {
 function readComparisonPath(root, path) {
   let value = root;
   for (const key of path.split(".")) {
-    if (value === null || typeof value !== "object")
-      return { present: false, value: undefined };
+    if (value === null || typeof value !== "object") return { present: false, value: undefined };
     const descriptor = Object.getOwnPropertyDescriptor(value, key);
     if (!descriptor) return { present: false, value: undefined };
     value = descriptor.value;
