@@ -8798,3 +8798,15 @@ verifyGatewayTrustRetainedCredentialMetadataCandidate 先消费原宿主一次�
 协作 Linux Node 22.16.0 以三份已核对原 Git Blob 的父依赖执行新增原生 Node 回归 7/7（257.156087ms，零失败、取消、跳过）；覆盖精确确认/平台、原报告负向字节边界、固定读取次数/参数/预算、非零/超时替身/诊断/超限、宿主六读及末次漂移、实际 CLI 子进程缺少确认或额外参数及非 Windows 拒绝。实际三份新文件 node --check 通过；核心及测试使用本地 TypeScript 5.8.3 与本地 Node 类型声明执行 strict checkJs/noUnusedLocals/noUnusedParameters 通过。三份实测文件 Git Blob 分别为 d6158df1db67e18d4ea360f93de37bc59ceed80e（核心）、9ecf6d987684be9112bb3e558e3a702ef181dc3f（CLI）、7b80c0e2f428465a3e666ddc1175a12815dd58e4（测试），远端候选一致。未取得维护者原构建报告字节，正向原报告与真实 CLI 的镜像导出、宿主登记及容器观察未执行；未运行整仓 CLI 类型检查或正式 Vite+。新增用例进入 test:gateway:trust:host，独立真实脚本 db:prisma8:gateway:lab:retained:credential:observe 与共享配置精确断言同步，真实 CLI 不进入 ready 或默认宿主测试的直接执行入口；默认测试仅启动拒绝请求子进程。
 
 本轮重新取得 2645 行错误复盘全文、仓库规则、路线、相关上下文与 ADR，程序化逐节筛查相关条目，未完成逐段通读，不能声称完整前置阅读门禁通过。协作环境缺少 pnpm/Vite+；未执行真实 Docker、PostgreSQL、凭据内容读取、容器启停或清理，未创建第三个容器。PR #308 保持 Draft、Assignee adui-dev，不合并。正式增量质量验收通过并经维护者另行明确同意后，才允许对固定成功代次执行一次实际元数据观察；不允许依据本次代码研发授权执行真实入口。实际集群身份、原子文件使用边界、统一连接预算和后端回收仍待按 §11.8.137 开发。
+
+#### 2026-12-14 · A9-07c3b2 实际凭据元数据观察入口正式验收
+
+维护者 Windows 已快进 `3fd31733c9feb70e1758c6db367c08f056a39cf4`，完成实际凭据元数据观察入口新增专项 7/7（176.9416ms，零失败、取消、跳过），Vite+ 953 个文件格式正确、764 个受检文件零警告/Lint/类型错误、共享配置 11 个 TSConfig 消费端、中文文案 800 个自有文件及 Markdown 114 份通过。命令链已到达 git status --short，git diff --check 未报告错误，未单独打印退出码。维护者随后提交并推送 `675517c0dea41864ca2eecda2f0d098d7fc330e6`；已通过 GitHub 核对其父提交及两份 MJS 完整差异，均为换行排版调整，未发现执行逻辑、固定确认或断言变化。PR #308 远端为该提交、Draft、Assignee adui-dev。关闭实际观察入口正式代码质量验收，不重复原 25 项及本次 7 项已验收专项。
+
+下一步仅限维护者本人独立确认后，在原 Windows 仓库根目录、独占本机 Docker Desktop Linux 环境，对成功代次 69f7cf837d51a25cf627bbfa91a452eb 执行一次 `db:prisma8:gateway:lab:retained:credential:observe` 对应固定实际 CLI，两个确认参数必须按原顺序完整传入。普通研发同意不是实际操作授权。保持原数据库容器运行及原工具容器零退出状态，不启动、停止、删除、重建、接管或自动清理现场；仅允许固定镜像身份复验、本地临时归档回收、宿主只读取证及两次固定文件元数据读取，不访问 PostgreSQL、不读取、导出、改写或重新生成凭据，不创建第三个容器。
+
+沿用 ADR-0080 §11.8.127、§11.8.131 已实机验证的 E-300 标准输入字节边界：原报告 `.artifacts/gateway-trust-native-tool/build-report-b2813a6a71b94d908f8fe92de7e31e72.json`，历史磁盘 SHA-256 为 `4629a4f7a8b5b3e478f06d0de65ef1ea0b9909c3a13b13ebf209a8c20127812e`；实际 Node 标准输入 1361 字节、SHA-256 为 `95cb540c79ee34ff43128b5d9d390fce9db9dbeb7b4bcc0a73e6e2ddc502611f`。二者已知不同，不以磁盘摘要代替标准输入摘要，不修复、重建或直接重定向原文件；由既有 PowerShell Get-Content -Raw 管道送入有界 Node Buffer，核对实际输入，再以同一 Buffer 直接传入固定子进程。仅打印输入长度、摘要及匹配状态，不打印报告原文。实际命令见 HARNESS 对应节。
+
+成功须实际返回 GATEWAY_TRUST_RETAINED_CREDENTIAL_METADATA_OBSERVED，diagnosticOnly、credentialMetadataMatched、registrationConsumed、actualCredentialMetadataVerified、metadataObservationAuthorized 为 true，进程退出 0；credentialContentsRead、credentialContentVerified、credentialAccessAdmitted、atomicOpenVerified、clusterIdentityVerified、databaseAccessed、databaseAuthenticated、databaseWritten、databaseBackendsReclaimed、reusableSession、startupAdmitted、databaseAdmissionPassed、planAdmitted、databaseWriteAdmitted、productionAdmitted 仍为 false。失败仅提交固定脱敏阶段及退出码，保留现场、禁止自动重试或清理。实际元数据双读不证明凭据内容、原子打开、认证或远端 exec 超时回收。
+
+本轮仅据维护者已提供的 Windows 记录补录文档并复核当前入口、固定代次、回执字节边界及格式提交；不修改实现、依赖、锁、Schema、SQL、镜像、操作门禁或既定路线，不连接维护者 Docker/PostgreSQL，未取得真实观察报告，未执行新的正式 Vite+ 或 docs:check。当前真实观察仍待独立操作及现场证据，后续实际集群登记、同连接认证、原生预览和生产准入不提前通过。PR #308 保持 Draft，不合并。

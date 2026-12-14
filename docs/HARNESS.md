@@ -8277,3 +8277,68 @@ verifyGatewayTrustRetainedCredentialMetadataCandidate 先消费原宿主一次�
 本批仅离线定向验收：同步原 Draft 分支后执行 `vp check --fix`、`node --test scripts/gateway-trust-db-retained-credential-observation.cases.mjs`（预期 7 项）、`vp check`（须实际零警告、零错误）、`pnpm run config:check`、`pnpm run messages:check`、`pnpm run docs:check`、`git diff --check` 和 `git status --short`。原 25 项正式验收无需重复。禁止执行新真实观察 CLI、真实 Docker/数据库、读取口令、处置或重新引导。
 
 本轮重新取得 2645 行错误复盘全文、仓库规则、路线、相关上下文与 ADR，程序化逐节筛查相关条目，未完成逐段通读，不能声称完整前置阅读门禁通过。协作环境缺少 pnpm/Vite+；未执行真实 Docker、PostgreSQL、凭据内容读取、容器启停或清理，未创建第三个容器。PR #308 保持 Draft、Assignee adui-dev，不合并。正式增量质量验收通过并经维护者另行明确同意后，才允许对固定成功代次执行一次实际元数据观察；不允许依据本次代码研发授权执行真实入口。实际集群身份、原子文件使用边界、统一连接预算和后端回收仍待按 §11.8.137 开发。
+
+#### 2026-12-14 · A9-07c3b2 实际凭据元数据观察入口正式验收
+
+维护者 Windows 已快进 `3fd31733c9feb70e1758c6db367c08f056a39cf4`，完成实际凭据元数据观察入口新增专项 7/7（176.9416ms，零失败、取消、跳过），Vite+ 953 个文件格式正确、764 个受检文件零警告/Lint/类型错误、共享配置 11 个 TSConfig 消费端、中文文案 800 个自有文件及 Markdown 114 份通过。命令链已到达 git status --short，git diff --check 未报告错误，未单独打印退出码。维护者随后提交并推送 `675517c0dea41864ca2eecda2f0d098d7fc330e6`；已通过 GitHub 核对其父提交及两份 MJS 完整差异，均为换行排版调整，未发现执行逻辑、固定确认或断言变化。PR #308 远端为该提交、Draft、Assignee adui-dev。关闭实际观察入口正式代码质量验收，不重复原 25 项及本次 7 项已验收专项。
+
+下一步仅限维护者本人独立确认后，在原 Windows 仓库根目录、独占本机 Docker Desktop Linux 环境，对成功代次 69f7cf837d51a25cf627bbfa91a452eb 执行一次 `db:prisma8:gateway:lab:retained:credential:observe` 对应固定实际 CLI，两个确认参数必须按原顺序完整传入。普通研发同意不是实际操作授权。保持原数据库容器运行及原工具容器零退出状态，不启动、停止、删除、重建、接管或自动清理现场；仅允许固定镜像身份复验、本地临时归档回收、宿主只读取证及两次固定文件元数据读取，不访问 PostgreSQL、不读取、导出、改写或重新生成凭据，不创建第三个容器。
+
+沿用 ADR-0080 §11.8.127、§11.8.131 已实机验证的 E-300 标准输入字节边界：原报告 `.artifacts/gateway-trust-native-tool/build-report-b2813a6a71b94d908f8fe92de7e31e72.json`，历史磁盘 SHA-256 为 `4629a4f7a8b5b3e478f06d0de65ef1ea0b9909c3a13b13ebf209a8c20127812e`；实际 Node 标准输入 1361 字节、SHA-256 为 `95cb540c79ee34ff43128b5d9d390fce9db9dbeb7b4bcc0a73e6e2ddc502611f`。二者已知不同，不以磁盘摘要代替标准输入摘要，不修复、重建或直接重定向原文件；由既有 PowerShell Get-Content -Raw 管道送入有界 Node Buffer，核对实际输入，再以同一 Buffer 直接传入固定子进程。仅打印输入长度、摘要及匹配状态，不打印报告原文。实际命令见 HARNESS 对应节。
+
+成功须实际返回 GATEWAY_TRUST_RETAINED_CREDENTIAL_METADATA_OBSERVED，diagnosticOnly、credentialMetadataMatched、registrationConsumed、actualCredentialMetadataVerified、metadataObservationAuthorized 为 true，进程退出 0；credentialContentsRead、credentialContentVerified、credentialAccessAdmitted、atomicOpenVerified、clusterIdentityVerified、databaseAccessed、databaseAuthenticated、databaseWritten、databaseBackendsReclaimed、reusableSession、startupAdmitted、databaseAdmissionPassed、planAdmitted、databaseWriteAdmitted、productionAdmitted 仍为 false。失败仅提交固定脱敏阶段及退出码，保留现场、禁止自动重试或清理。实际元数据双读不证明凭据内容、原子打开、认证或远端 exec 超时回收。
+
+以下命令仅在独立明确确认元数据观察范围后执行一次。不得改用直接磁盘文件重定向、原始容器命令或历史启动、停止、退役入口。
+
+```powershell
+& {
+    $ErrorActionPreference = "Stop"
+    $report = ".artifacts/gateway-trust-native-tool/build-report-b2813a6a71b94d908f8fe92de7e31e72.json"
+    if (-not (Test-Path -LiteralPath $report -PathType Leaf)) {
+        throw "原构建报告不存在"
+    }
+    $size = (Get-Item -LiteralPath $report).Length
+    if ($size -le 0 -or $size -gt 2MB) {
+        throw "原构建报告文件长度异常"
+    }
+    Write-Host "磁盘文件 SHA-256：$((Get-FileHash -LiteralPath $report -Algorithm SHA256).Hash.ToLowerInvariant())"
+    Write-Host "PowerShell 输出编码：$($OutputEncoding.WebName)"
+    $probe = @'
+const { readSync } = require('node:fs');
+const { createHash } = require('node:crypto');
+const { spawnSync } = require('node:child_process');
+const expected = '95cb540c79ee34ff43128b5d9d390fce9db9dbeb7b4bcc0a73e6e2ddc502611f';
+const limit = 2 * 1024 * 1024;
+try {
+  const buffer = Buffer.alloc(limit + 1);
+  let size = 0;
+  while (size < buffer.length) {
+    const count = readSync(0, buffer, size, buffer.length - size, null);
+    if (count === 0) break;
+    size += count;
+  }
+  const bytes = buffer.subarray(0, size);
+  const actual = createHash('sha256').update(bytes).digest('hex');
+  const matched = size > 0 && size <= limit && actual === expected;
+  console.log(JSON.stringify({ stdinBytes: size, stdinSha256: actual, expectedMatched: matched }));
+  if (!matched) {
+    process.exitCode = 1;
+  } else {
+    const result = spawnSync(process.execPath, [
+      'scripts/gateway-trust-db-retained-credential-observation-cli.mjs',
+      '--observe-retained-credential-metadata',
+      '--confirm-metadata-only-no-database-access',
+    ], { input: bytes, stdio: ['pipe', 'inherit', 'inherit'], windowsHide: true, shell: false });
+    if (result.error || result.signal || result.status !== 0) process.exitCode = 1;
+  }
+} catch { process.exitCode = 1; }
+'@
+    Get-Content -Raw -LiteralPath $report | node --input-type=commonjs -e $probe
+    if ($LASTEXITCODE -ne 0) {
+        throw "原报告标准输入或实际元数据观察未通过，保留现场，禁止重试"
+    }
+    Write-Host "实际凭据元数据观察退出码：0"
+}
+```
+
+本轮仅据维护者已提供的 Windows 记录补录文档并复核当前入口、固定代次、回执字节边界及格式提交；不修改实现、依赖、锁、Schema、SQL、镜像、操作门禁或既定路线，不连接维护者 Docker/PostgreSQL，未取得真实观察报告，未执行新的正式 Vite+ 或 docs:check。当前真实观察仍待独立操作及现场证据，后续实际集群登记、同连接认证、原生预览和生产准入不提前通过。PR #308 保持 Draft，不合并。
