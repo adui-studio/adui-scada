@@ -22,7 +22,9 @@ export function createGatewayTrustRetainedClusterCandidate(consumeHost, openFixt
   if (typeof consumeHost !== "function" || typeof openFixture !== "function")
     throw new Error("可信采集集群离线装配端口无效");
   return createGatewayTrustRetainedClusterRegistry(consumeHost, async () => {
-    const args = Object.freeze(buildGatewayTrustPsqlArgs(target, retained.databaseId, target.owner));
+    const args = Object.freeze(
+      buildGatewayTrustPsqlArgs(target, retained.databaseId, target.owner),
+    );
     const statements = Object.freeze(
       listGatewayTrustInitialStatements().map((statement) => Object.freeze(statement)),
     );

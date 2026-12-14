@@ -131,8 +131,7 @@ export function createGatewayTrustRetainedClusterRegistry(consumeHost, verifyIni
         throw new Error("可信采集集群候选缺失、已消费或来源不一致");
       const saved = registered.get(record);
       registered.delete(record);
-      if (!saved || saved.run !== run)
-        throw new Error("可信采集集群候选缺失、已消费或来源不一致");
+      if (!saved || saved.run !== run) throw new Error("可信采集集群候选缺失、已消费或来源不一致");
       // 仅返回历史候选，不恢复宿主范围；后续真实连接必须独立重新取证。
       return evidence(saved.systemIdentifier, saved.hostFingerprint, true);
     },

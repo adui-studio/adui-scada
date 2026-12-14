@@ -211,9 +211,7 @@ void test("宿主复核范围一次结束，失败后也不能恢复或重复消
     const host = createGatewayTrustRetainedAuthRegistry();
     const run = makeRun();
     let reads = 0;
-    const record = host.register(run, () =>
-      ++reads > 4 && drift ? "b".repeat(64) : fingerprint,
-    );
+    const record = host.register(run, () => (++reads > 4 && drift ? "b".repeat(64) : fingerprint));
     const scope = host.beginCluster(run, record);
     assert.equal(Object.isFrozen(scope), true);
     assert.equal(scope.evidence.registrationConsumed, true);

@@ -287,8 +287,7 @@ void test("保留集群离线接线拒绝真实审核器发现的身份漂移及
     let reads = 0;
     f.state.closeFails = fault === "close";
     f.state.modify = (sql, result) => {
-      if (fault === "rollback" && sql === "ROLLBACK")
-        throw new Error("模拟敏感诊断");
+      if (fault === "rollback" && sql === "ROLLBACK") throw new Error("模拟敏感诊断");
       if (fault === "identity" && sql === selects[0]?.sql && ++reads === 2)
         return { ...result, rows: [{ ...identity(), backendPid: 102 }] };
       return result;
