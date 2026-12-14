@@ -21,8 +21,10 @@ async function main() {
       await import("./gateway-trust-db-native-export.mjs");
     const { assertGatewayTrustDualReviewedImage } =
       await import("./gateway-trust-db-dual-approval.mjs");
-    const { registerGatewayTrustRetainedAuthHost, verifyGatewayTrustRetainedCredentialHostCandidate } =
-      await import("./gateway-trust-db-host.mjs");
+    const {
+      registerGatewayTrustRetainedAuthHost,
+      verifyGatewayTrustRetainedCredentialHostCandidate,
+    } = await import("./gateway-trust-db-host.mjs");
     /** @type {{runner?: ReturnType<typeof createLocalDockerRunner>}} 本次唯一固定本机端口。 */
     const session = {};
     const { image, report } = await runGatewayTrustNativeToolIdentityExport(root, original, {
@@ -82,9 +84,7 @@ async function main() {
     });
     process.stdout.write(JSON.stringify(result) + "\n");
   } catch {
-    process.stderr.write(
-      "可信采集实际凭据元数据观察未完成：" + stage + "；保留现场，禁止重试\n",
-    );
+    process.stderr.write("可信采集实际凭据元数据观察未完成：" + stage + "；保留现场，禁止重试\n");
     process.exitCode = 1;
   }
 }

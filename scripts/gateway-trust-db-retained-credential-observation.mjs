@@ -45,12 +45,7 @@ export function createGatewayTrustRetainedCredentialObservationReader(run) {
   let closed = false;
   return (args, timeoutMs) => {
     try {
-      if (
-        closed ||
-        attempts >= 2 ||
-        timeoutMs !== 5000 ||
-        !isDeepStrictEqual(args, expected)
-      ) {
+      if (closed || attempts >= 2 || timeoutMs !== 5000 || !isDeepStrictEqual(args, expected)) {
         throw new Error("可信采集实际凭据元数据观察参数不一致");
       }
       attempts++;
