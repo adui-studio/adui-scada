@@ -10,6 +10,20 @@ const never = "0001-01-01T00:00:00Z";
 const start = "2026-12-11T00:00:01.123456789Z";
 const end = "2026-12-11T00:00:02.123456789Z";
 const invalid = /固定工具生命周期证据不一致/u;
+const databaseNetwork = Object.freeze({
+  Id: "b".repeat(64),
+  StartedAt: "2026-12-11T00:00:00Z",
+  Hostname: "b".repeat(12),
+  Domainname: "",
+  HostnamePath: "/var/lib/docker/containers/" + "b".repeat(64) + "/hostname",
+  HostsPath: "/var/lib/docker/containers/" + "b".repeat(64) + "/hosts",
+  ResolvConfPath: "/var/lib/docker/containers/" + "b".repeat(64) + "/resolv.conf",
+});
+
+/** @param {unknown} before 已审核前置快照。 @param {unknown} after 已审核后置快照。 @param {"running" | "exited"} next 预期下一状态。 */
+function reviewTransition(before, after, next) {
+  reviewGatewayTrustNativeProbeTransition(before, after, next, databaseNetwork);
+}
 
 function fixture() {
   const { executable, script } = gatewayTrustNativeProbeCommand;
@@ -18,7 +32,12 @@ function fixture() {
     Path: executable,
     Args: [script],
     RestartCount: 0,
+    HostnamePath: "",
+    HostsPath: "",
+    ResolvConfPath: "",
     Config: {
+      Hostname: "a".repeat(12),
+      Domainname: "",
       Entrypoint: [executable],
       Cmd: [script],
       OpenStdin: true,
@@ -48,6 +67,7 @@ function fixture() {
   const before = {
     db: {
       container: {
+        id: databaseNetwork.Id,
         status: "running",
         running: true,
         paused: false,
@@ -69,6 +89,13 @@ function fixture() {
     Pid: 42,
     StartedAt: start,
   });
+  Object.assign(running.tool, {
+    HostnamePath: databaseNetwork.HostnamePath,
+    HostsPath: databaseNetwork.HostsPath,
+    ResolvConfPath: databaseNetwork.ResolvConfPath,
+  });
+  running.tool.Config.Hostname = databaseNetwork.Hostname;
+  running.tool.Config.Domainname = databaseNetwork.Domainname;
   running.tool.Mounts.push({ Type: "tmpfs", Destination: "/tmp", RW: true });
   running.proof.status = "运行态候选";
   const exited = structuredClone(running);
@@ -83,8 +110,8 @@ void test("固定一次性命令与单次附着支持三个独立生命周期", 
   reviewGatewayTrustNativeProbeLifecycle(before.tool, "created");
   reviewGatewayTrustNativeProbeLifecycle(running.tool, "running");
   reviewGatewayTrustNativeProbeLifecycle(exited.tool, "exited");
-  reviewGatewayTrustNativeProbeTransition(before, running, "running");
-  reviewGatewayTrustNativeProbeTransition(running, exited, "exited");
+  reviewTransition(before, running, "running");
+  reviewTransition(running, exited, "exited");
   assert.equal(Object.isFrozen(gatewayTrustNativeProbeCommand), true);
 });
 
@@ -143,7 +170,7 @@ void test("远端退出必须零退出码、零 PID、同次起止时间", () =>
   }
   const { running, exited } = fixture();
   exited.tool.State.StartedAt = "2026-12-11T00:00:01Z";
-  assert.throws(() => reviewGatewayTrustNativeProbeTransition(running, exited, "exited"), invalid);
+  assert.throws(() => reviewTransition(running, exited, "exited"), invalid);
 });
 
 void test("拒绝数据库、卷、网络、权限或启动准入变化", () => {
@@ -171,7 +198,7 @@ void test("拒绝数据库、卷、网络、权限或启动准入变化", () => 
     const { before, running } = fixture();
     mutate(running);
     assert.throws(
-      () => reviewGatewayTrustNativeProbeTransition(before, running, "running"),
+      () => reviewTransition(before, running, "running"),
       invalid,
     );
   }
@@ -180,7 +207,49 @@ void test("拒绝数据库、卷、网络、权限或启动准入变化", () => 
 void test("仅允许固定 tmpfs 展示变化且不接受越序生命周期", () => {
   const { before, running, exited } = fixture();
   running.tool.Mounts.push({ Type: "volume", Destination: "/data", RW: true });
-  assert.throws(() => reviewGatewayTrustNativeProbeTransition(before, running, "running"), invalid);
-  assert.throws(() => reviewGatewayTrustNativeProbeTransition(before, exited, "exited"), invalid);
-  assert.throws(() => reviewGatewayTrustNativeProbeTransition(exited, before, "running"), invalid);
+  assert.throws(() => reviewTransition(before, running, "running"), invalid);
+  assert.throws(() => reviewTransition(before, exited, "exited"), invalid);
+  assert.throws(() => reviewTransition(exited, before, "running"), invalid);
+});
+
+void test("共享网络五项仅接受本次数据库精确继承且拒绝错代次", () => {
+  const { before, running, exited } = fixture();
+  reviewTransition(before, running, "running");
+  reviewTransition(running, exited, "exited");
+  for (const network of [
+    undefined,
+    { ...databaseNetwork, Id: "c".repeat(64) },
+    { ...databaseNetwork, StartedAt: start },
+    { ...databaseNetwork, Hostname: "" },
+    { ...databaseNetwork, HostsPath: "" },
+  ]) {
+    assert.throws(
+      () => reviewGatewayTrustNativeProbeTransition(before, running, "running", network),
+      invalid,
+    );
+  }
+  const mutations = [
+    (/** @type {ReturnType<typeof fixture>["running"]} 运行态夹具。 */ f) => { f.tool.Config.Hostname = "其他主机"; },
+    (/** @type {ReturnType<typeof fixture>["running"]} 运行态夹具。 */ f) => { f.tool.Config.Domainname = "其他域"; },
+    (/** @type {ReturnType<typeof fixture>["running"]} 运行态夹具。 */ f) => { f.tool.HostnamePath = "/其他/hostname"; },
+    (/** @type {ReturnType<typeof fixture>["running"]} 运行态夹具。 */ f) => { f.tool.HostsPath = "/其他/hosts"; },
+    (/** @type {ReturnType<typeof fixture>["running"]} 运行态夹具。 */ f) => { f.tool.ResolvConfPath = "/其他/resolv.conf"; },
+    (/** @type {ReturnType<typeof fixture>["running"]} 运行态夹具。 */ f) => { f.tool.HostConfig.NetworkMode = "container:" + "c".repeat(64); },
+  ];
+  for (const mutate of mutations) {
+    const next = fixture();
+    mutate(next.running);
+    assert.throws(() => reviewTransition(next.before, next.running, "running"), invalid);
+  }
+});
+
+void test("创建态只允许空字段、自身默认主机名或已继承值", () => {
+  const { before, running } = fixture();
+  before.tool.Config.Hostname = "";
+  reviewTransition(before, running, "running");
+  before.tool.Config.Hostname = databaseNetwork.Hostname;
+  before.tool.HostsPath = databaseNetwork.HostsPath;
+  reviewTransition(before, running, "running");
+  before.tool.HostsPath = "/不受信任/hosts";
+  assert.throws(() => reviewTransition(before, running, "running"), invalid);
 });

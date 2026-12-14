@@ -16,6 +16,41 @@ const databaseStartupStages = Object.freeze([
   "数据库审批交接登记",
 ]);
 
+const nativeProbeHostStages = Object.freeze([
+  "工具启动前双容器复验",
+  "工具镜像风险及启动审批",
+  "审批后固定启动前复验",
+  "工具共享网络来源复验",
+  "固定工具附着及双运行态观察",
+  "工具双运行态目录核验",
+  "工具运行态共享网络过渡比较",
+  "工具运行态再次复核",
+  "工具完成输入及本地附着退出",
+  "工具远端退出态目录核验",
+  "工具退出态共享网络过渡比较",
+  "工具退出态再次复核",
+  "最终工具退出证据",
+]);
+
+const nativeProbePipeStages = Object.freeze([
+  "预算无效",
+  "启动附着未确认",
+  "附着退出或完成帧不一致",
+  "观察窗口已失效",
+  "附着进程异常",
+  "输入管道异常",
+  "输出管道异常",
+  "诊断管道异常",
+  "收到外部诊断",
+  "固定输出帧不一致",
+  "固定观察预算耗尽",
+  "就绪帧未确认",
+  "双容器运行态复验",
+  "固定完成帧及附着退出",
+  "固定输入写入失败",
+  "远端工具退出复验",
+]);
+
 /** @typedef {{imageId: string}} ImageProof 原工具镜像证据。 */
 /** @typedef {{release: () => void}} Lease 本次独立凭据租约。 */
 /** @typedef {{containerId: string, creationId: string}} Database 本次停止态数据库登记。 */
@@ -48,7 +83,7 @@ function requireMatch(matched) {
  * @template {Running} U 本次数据库交接登记。
  * @param {R} runner 原宿主端口。
  * @param {I} image 原镜像证据。
- * @param {{preflight: (runner: R, image: I) => unknown, assertApproved: (runner: R, image: I) => unknown, createLease: () => Promise<L>, reserve: (runner: R) => S, createDatabase: (runner: R, reserved: S) => D, prepareTool: (runner: R, database: D, image: I) => P, discardPlan: (runner: R, plan: P) => void, createTool: (runner: R, plan: P) => C, discardStopped: (runner: R, stopped: C) => void, startDatabase: (runner: R, stopped: C, lease: L) => Promise<U>, classifyDatabaseStartupFailure?: (error: unknown) => {stage: string, attachmentReclaimFailed: boolean} | undefined, verifyRunning: (runner: R, running: U) => U, startProbe: (runner: R, running: U) => Promise<Probe>}} operations 内部固定接线及测试端口。
+ * @param {{preflight: (runner: R, image: I) => unknown, assertApproved: (runner: R, image: I) => unknown, createLease: () => Promise<L>, reserve: (runner: R) => S, createDatabase: (runner: R, reserved: S) => D, prepareTool: (runner: R, database: D, image: I) => P, discardPlan: (runner: R, plan: P) => void, createTool: (runner: R, plan: P) => C, discardStopped: (runner: R, stopped: C) => void, startDatabase: (runner: R, stopped: C, lease: L) => Promise<U>, classifyDatabaseStartupFailure?: (error: unknown) => {stage: string, attachmentReclaimFailed: boolean} | undefined, verifyRunning: (runner: R, running: U) => U, startProbe: (runner: R, running: U) => Promise<Probe>, classifyNativeProbeFailure?: (error: unknown) => {stage: string, probeStage: string | undefined, attachmentReclaimFailed: boolean} | undefined}} operations 内部固定接线及测试端口。
  */
 export async function executeGatewayTrustDualLabCandidate(runner, image, operations) {
   let stage = "固定双镜像及空资源预检";
@@ -165,6 +200,27 @@ export async function executeGatewayTrustDualLabCandidate(runner, image, operati
         }
       } catch {
         // 分类失败不得覆盖原始固定阶段或阻止本地回收。
+      }
+    }
+    if (stage === "固定工具探针及退出核验") {
+      try {
+        const detail = operations.classifyNativeProbeFailure?.(error);
+        const hostStage = detail?.stage;
+        const probeStage = detail?.probeStage;
+        const attachmentReclaimFailed = detail?.attachmentReclaimFailed;
+        if (
+          typeof hostStage === "string" &&
+          nativeProbeHostStages.includes(hostStage) &&
+          (probeStage === undefined ||
+            (typeof probeStage === "string" && nativeProbePipeStages.includes(probeStage))) &&
+          typeof attachmentReclaimFailed === "boolean"
+        ) {
+          failures.push("工具子阶段：" + hostStage);
+          if (probeStage !== undefined) failures.push("工具管道阶段：" + probeStage);
+          if (attachmentReclaimFailed) failures.push("工具本地附着回收未确认");
+        }
+      } catch {
+        // 不信任外部异常或分类失败，始终继续独立本地回收。
       }
     }
   }

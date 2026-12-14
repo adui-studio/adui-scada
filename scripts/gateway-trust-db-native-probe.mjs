@@ -5,9 +5,24 @@ const finishFrame = Buffer.from("GATEWAY_TRUST_NATIVE_TOOL_FINISH\n", "ascii");
 const doneFrame = Buffer.from("GATEWAY_TRUST_NATIVE_TOOL_DONE\n", "ascii");
 const defaults = Object.freeze({ runMs: 15000, closeMs: 3000 });
 
-/** @param {string} stage 固定脱敏诊断阶段。 */
-function failure(stage) {
-  return new Error("可信采集固定工具附着失败：" + stage + "；禁止重试或自动删除");
+/** @type {WeakMap<object, Readonly<{stage: string, attachmentReclaimFailed: boolean}>>} 仅本模块签发的固定失败诊断。 */
+const probeFailures = new WeakMap();
+
+/** @param {unknown} error 原失败对象，不信任外部异常文本。 */
+export function classifyGatewayTrustNativeProbeFailure(error) {
+  return error !== null && typeof error === "object" ? probeFailures.get(error) : undefined;
+}
+
+/** @param {string} stage 固定脱敏诊断阶段。 @param {boolean} [attachmentReclaimFailed] 本地附着回收未确认。 */
+function failure(stage, attachmentReclaimFailed = false) {
+  const error = new Error(
+    "可信采集固定工具附着失败：" +
+      stage +
+      (attachmentReclaimFailed ? "；本地附着回收未确认" : "") +
+      "；禁止重试或自动删除",
+  );
+  probeFailures.set(error, Object.freeze({ stage, attachmentReclaimFailed }));
+  return error;
 }
 
 /**
@@ -174,7 +189,7 @@ export async function executeGatewayTrustNativeProbe(
             deadline = setTimeout(() => resolve(false), limits.closeMs);
           }),
         ]);
-        if (!reclaimed) throw failure("本地附着回收未确认");
+        if (!reclaimed) throw failure(failedStage, true);
       } finally {
         clearTimeout(deadline);
       }

@@ -169,6 +169,10 @@ function fixture() {
       step("verify");
       return settings.copiedRunning ? Object.freeze({ ...u }) : u;
     },
+    classifyNativeProbeFailure:
+      /** @type {((error: unknown) => {stage: string, probeStage: string | undefined, attachmentReclaimFailed: boolean} | undefined) | undefined} 固定工具失败分类。 */ (
+        undefined
+      ),
     /** @param {object} r 原宿主端口。 @param {typeof running} u 原运行态登记。 */
     async startProbe(r, u) {
       assert.equal(r, runner);
@@ -387,4 +391,66 @@ void test("未知分类、分类器异常及其他阶段不允许覆盖原固定
   });
   assert.equal(reads, 1);
   assert.equal(f.calls.at(-1), "release");
+});
+
+void test("工具探针失败保留宿主与管道子阶段及独立回收失败", async () => {
+  const f = fixture();
+  f.settings.fail = "probe";
+  f.settings.releaseFail = true;
+  f.operations.classifyNativeProbeFailure = (error) => {
+    assert.ok(error instanceof Error);
+    return {
+      stage: "工具运行态共享网络过渡比较",
+      probeStage: "双容器运行态复验",
+      attachmentReclaimFailed: true,
+    };
+  };
+  await assert.rejects(f.run(), {
+    message:
+      "可信采集双容器候选失败：固定工具探针及退出核验；工具子阶段：工具运行态共享网络过渡比较；工具管道阶段：双容器运行态复验；工具本地附着回收未确认；本地凭据回收未确认；保留远端现场，禁止重试或自动删除",
+  });
+  assert.deepEqual(f.calls.slice(-3), ["probe", "close", "release"]);
+});
+
+void test("工具分类仅接受固定阶段且错误分类不能阻止本地回收", async () => {
+  for (const mode of ["未知宿主阶段", "未知管道阶段", "分类异常", "其他阶段"]) {
+    const f = fixture();
+    f.settings.fail = mode === "其他阶段" ? "verify" : "probe";
+    let called = false;
+    f.operations.classifyNativeProbeFailure = () => {
+      called = true;
+      if (mode === "分类异常") throw new Error("禁止回显");
+      return {
+        stage: mode === "未知宿主阶段" ? "禁止回显" : "工具运行态再次复核",
+        probeStage: mode === "未知管道阶段" ? "禁止回显" : "双容器运行态复验",
+        attachmentReclaimFailed: true,
+      };
+    };
+    await assert.rejects(f.run(), {
+      message:
+        "可信采集双容器候选失败：" +
+        (mode === "其他阶段" ? "数据库交接态复核" : "固定工具探针及退出核验") +
+        "；保留远端现场，禁止重试或自动删除",
+    });
+    assert.equal(called, mode !== "其他阶段");
+    assert.deepEqual(f.calls.slice(-2), ["close", "release"]);
+  }
+
+  const f = fixture();
+  f.settings.fail = "probe";
+  let reads = 0;
+  f.operations.classifyNativeProbeFailure = () => ({
+    get stage() {
+      reads += 1;
+      return reads === 1 ? "工具共享网络来源复验" : "禁止回显";
+    },
+    probeStage: undefined,
+    attachmentReclaimFailed: false,
+  });
+  await assert.rejects(f.run(), {
+    message:
+      "可信采集双容器候选失败：固定工具探针及退出核验；工具子阶段：工具共享网络来源复验；保留远端现场，禁止重试或自动删除",
+  });
+  assert.equal(reads, 1);
+  assert.deepEqual(f.calls.slice(-2), ["close", "release"]);
 });

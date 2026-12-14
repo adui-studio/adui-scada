@@ -2,7 +2,10 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
-import { executeGatewayTrustNativeProbe } from "./gateway-trust-db-native-probe.mjs";
+import {
+  classifyGatewayTrustNativeProbeFailure,
+  executeGatewayTrustNativeProbe,
+} from "./gateway-trust-db-native-probe.mjs";
 
 const entry = fileURLToPath(new URL("./gateway-trust-db-native-entry.mjs", import.meta.url));
 const ready = "GATEWAY_TRUST_NATIVE_TOOL_READY\n";
@@ -206,4 +209,31 @@ void test("超出固定预算在启动前拒绝", async () => {
     /预算无效/u,
   );
   assert.equal(started, false);
+});
+
+void test("固定探针分类只承认原失败对象并保留运行态错误与回收结果", async () => {
+  const child = processFor(
+    `process.stdout.write(${JSON.stringify(ready)}); setInterval(() => {}, 1000);`,
+  );
+  await assert.rejects(
+    executeGatewayTrustNativeProbe(
+      () => child,
+      () => {
+        throw new Error("禁止回显的外部异常");
+      },
+      noOperation,
+    ),
+    (error) => {
+      assert.ok(error instanceof Error);
+      assert.deepEqual(classifyGatewayTrustNativeProbeFailure(error), {
+        stage: "双容器运行态复验",
+        attachmentReclaimFailed: false,
+      });
+      assert.equal(classifyGatewayTrustNativeProbeFailure(new Error(error.message)), undefined);
+      assert.equal(classifyGatewayTrustNativeProbeFailure({ ...error }), undefined);
+      assert.doesNotMatch(error.message, /禁止回显的外部异常/u);
+      return true;
+    },
+  );
+  assert.equal(child.signalCode, "SIGKILL");
 });

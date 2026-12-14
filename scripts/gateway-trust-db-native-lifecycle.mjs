@@ -95,8 +95,59 @@ function omit(value, fields) {
   return Object.fromEntries(Object.entries(value).filter(([key]) => !fields.includes(key)));
 }
 
-/** @param {unknown} raw 已独立严格审核的双容器快照。 @param {Phase} phase 当前预期工具状态。 */
-function stable(raw, phase) {
+const sharedPathFields = ["HostnamePath", "HostsPath", "ResolvConfPath"];
+
+/**
+ * 仅规范化 Docker 共享网络启动时继承的五个字段；值必须来自同一数据库代次。
+ * 创建态只接受空值、默认自身主机名或已经继承的值，运行与退出态必须精确匹配。
+ * @param {Record<string, unknown>} tool 已审核工具投影。
+ * @param {Record<string, unknown>} container 已审核数据库投影。
+ * @param {Phase} phase 当前工具状态。
+ * @param {unknown} rawNetwork 本次固定数据库网络派生字段投影。
+ */
+function sharedNetwork(tool, container, phase, rawNetwork) {
+  const network = object(rawNetwork);
+  const config = object(tool.Config);
+  requireMatch(
+    typeof container.id === "string" &&
+      /^[0-9a-f]{64}$/u.test(container.id) &&
+      typeof tool.Id === "string" &&
+      /^[0-9a-f]{64}$/u.test(tool.Id) &&
+      tool.Id !== container.id &&
+      network.Id === container.id &&
+      network.StartedAt === container.startedAt &&
+      object(tool.HostConfig).NetworkMode === "container:" + container.id &&
+      typeof network.Hostname === "string" &&
+      network.Hostname.length > 0 &&
+      typeof network.Domainname === "string",
+  );
+  for (const field of ["Hostname", "Domainname"]) {
+    const value = config[field];
+    requireMatch(
+      typeof value === "string" &&
+        (value === network[field] ||
+          (phase === "created" &&
+            (value === "" || (field === "Hostname" && value === String(tool.Id).slice(0, 12))))),
+    );
+  }
+  for (const field of sharedPathFields) {
+    const value = tool[field];
+    const expected = network[field];
+    requireMatch(
+      typeof expected === "string" &&
+        expected.startsWith("/") &&
+        typeof value === "string" &&
+        (value === expected || (phase === "created" && value === "")),
+    );
+  }
+  return {
+    ...omit(tool, sharedPathFields),
+    Config: omit(config, ["Hostname", "Domainname"]),
+  };
+}
+
+/** @param {unknown} raw 已独立严格审核的双容器快照。 @param {Phase} phase 当前预期工具状态。 @param {unknown} network 同代次数据库网络派生字段。 */
+function stable(raw, phase, network) {
   const snapshot = object(raw);
   const tool = object(snapshot.tool);
   const state = object(tool.State);
@@ -132,11 +183,11 @@ function stable(raw, phase) {
         );
       }),
   );
-  // 只有生命周期字段和固定内存挂载的展示可变化；其余宿主证据严格比较。
+  // 仅允许已核验的共享网络派生字段、生命周期及固定内存挂载展示变化。
   return {
     ...snapshot,
     tool: {
-      ...omit(tool, ["State", "Mounts"]),
+      ...omit(sharedNetwork(tool, container, phase, network), ["State", "Mounts"]),
       State: omit(state, ["Status", "Running", "Pid", "StartedAt", "FinishedAt"]),
     },
     proof: omit(proof, ["status"]),
@@ -145,17 +196,18 @@ function stable(raw, phase) {
 
 /**
  * 比较已经分别通过宿主审核的数据库交接、双运行或工具退出快照。
- * 不允许数据库状态、启动时刻、网络、名册、配置或持久挂载变化。
+ * 不允许数据库状态、启动时刻、网络、名册、其他配置或持久挂载变化。
  * @param {unknown} before 已审核前置快照。
  * @param {unknown} after 已审核后置快照。
  * @param {"running" | "exited"} next 工具唯一允许的下一状态。
+ * @param {unknown} network 经同进程反复核验的数据库网络派生字段。
  */
-export function reviewGatewayTrustNativeProbeTransition(before, after, next) {
+export function reviewGatewayTrustNativeProbeTransition(before, after, next, network) {
   requireMatch(next === "running" || next === "exited");
   requireMatch(
     isDeepStrictEqual(
-      stable(before, next === "running" ? "created" : "running"),
-      stable(after, next),
+      stable(before, next === "running" ? "created" : "running", network),
+      stable(after, next, network),
     ),
   );
   if (next === "exited") {

@@ -17,7 +17,10 @@ import {
   verifyGatewayTrustNativeToolLocalImage,
 } from "./gateway-trust-db-native-tool.mjs";
 import { reviewGatewayTrustNativeProbeTransition } from "./gateway-trust-db-native-lifecycle.mjs";
-import { executeGatewayTrustNativeProbe } from "./gateway-trust-db-native-probe.mjs";
+import {
+  classifyGatewayTrustNativeProbeFailure,
+  executeGatewayTrustNativeProbe,
+} from "./gateway-trust-db-native-probe.mjs";
 import {
   executeGatewayTrustDualLabCandidate,
   GatewayTrustDualLabError,
@@ -1181,6 +1184,52 @@ function requireDualNativeProbeApproval(context, runner, record) {
   ).consumeProbeStartup(context.run, context.image, context.database, record);
 }
 
+/** @type {WeakMap<object, Readonly<{stage: string, probeStage: string | undefined, attachmentReclaimFailed: boolean}>>} 仅本模块签发的工具启动失败诊断。 */
+const dualNativeProbeFailures = new WeakMap();
+
+/** @param {unknown} error 原失败对象，不接受外部自报诊断文本。 */
+export function classifyGatewayTrustDualNativeProbeFailure(error) {
+  return error !== null && typeof error === "object" ? dualNativeProbeFailures.get(error) : undefined;
+}
+
+const dualProbeDatabaseNetworkFormat = [
+  '{"Id":{{json .Id}},"StartedAt":{{json .State.StartedAt}},',
+  '"Running":{{json .State.Running}},"Status":{{json .State.Status}},',
+  '"Hostname":{{json .Config.Hostname}},"Domainname":{{json .Config.Domainname}},',
+  '"HostnamePath":{{json .HostnamePath}},"HostsPath":{{json .HostsPath}},',
+  '"ResolvConfPath":{{json .ResolvConfPath}}}',
+].join("");
+
+/**
+ * 仅查询已登记数据库完整 ID 的共享网络派生字段，不读取环境、凭据或文件内容。
+ * @param {DockerRun} run 同一固定本机端口。
+ * @param {string} databaseId 已登记数据库完整 ID。
+ * @param {string} startedAt 已审核数据库启动代次。
+ */
+function readDualProbeDatabaseNetwork(run, databaseId, startedAt) {
+  const network = inspect(
+    run,
+    "container",
+    databaseId,
+    dualProbeDatabaseNetworkFormat,
+    "固定数据库共享网络来源",
+  );
+  requireMatch(
+    network?.Id === databaseId &&
+      network.StartedAt === startedAt &&
+      network.Running === true &&
+      network.Status === "running" &&
+      typeof network.Hostname === "string" &&
+      network.Hostname.length > 0 &&
+      typeof network.Domainname === "string" &&
+      ["HostnamePath", "HostsPath", "ResolvConfPath"].every(
+        (field) => typeof network[field] === "string" && network[field].startsWith("/"),
+      ),
+    "可信采集数据库共享网络来源不一致",
+  );
+  return network;
+}
+
 /**
  * 消费原同进程数据库交接记录，未来仅启动本次固定工具 ID 并等待唯一退出。
  * 不接受命令或审批器；缺少私有审批即拒绝。失败后不恢复旧记录，数据库附着仍归原调用方。
@@ -1222,6 +1271,24 @@ export async function startGatewayTrustDbDualNativeProbe(runner, record) {
       "可信采集工具启动前证据漂移",
     );
     assertCurrent();
+    stage = "工具共享网络来源复验";
+    const databaseNetwork = readDualProbeDatabaseNetwork(
+      context.run,
+      record.databaseId,
+      before.db.container.startedAt,
+    );
+    /** @param {DockerRun} run 本次固定本机端口。 */
+    function assertNetworkCurrent(run) {
+      requireMatch(
+        isDeepStrictEqual(
+          readDualProbeDatabaseNetwork(run, record.databaseId, before.db.container.startedAt),
+          databaseNetwork,
+        ),
+        "可信采集数据库共享网络来源漂移",
+      );
+    }
+    assertNetworkCurrent(context.run);
+    assertCurrent();
     stage = "固定工具附着及双运行态观察";
     const deadline = performance.now() + 15000;
     /** @type {DualStoppedContext} 只在固定观察期间限制每个宿主查询的剩余预算。 */
@@ -1249,25 +1316,36 @@ export async function startGatewayTrustDbDualNativeProbe(runner, record) {
         ]);
       },
       () => {
+        stage = "工具双运行态目录核验";
         assertCurrent();
         const current = dualHostSnapshot(bounded, record.toolId, true, "running");
-        reviewGatewayTrustNativeProbeTransition(before, current, "running");
+        stage = "工具运行态共享网络过渡比较";
+        assertNetworkCurrent(bounded.run);
+        reviewGatewayTrustNativeProbeTransition(before, current, "running", databaseNetwork);
+        stage = "工具运行态再次复核";
         requireMatch(
           isDeepStrictEqual(dualHostSnapshot(bounded, record.toolId, true, "running"), current),
           "可信采集双运行态证据漂移",
         );
+        assertNetworkCurrent(bounded.run);
         assertCurrent();
         observed = current;
+        stage = "工具完成输入及本地附着退出";
       },
       () => {
+        stage = "工具远端退出态目录核验";
         assertCurrent();
         if (!observed) throw new GatewayTrustHostError("可信采集缺少本次双运行态证据");
         const current = dualHostSnapshot(context, record.toolId, true, "exited");
-        reviewGatewayTrustNativeProbeTransition(observed, current, "exited");
+        stage = "工具退出态共享网络过渡比较";
+        assertNetworkCurrent(context.run);
+        reviewGatewayTrustNativeProbeTransition(observed, current, "exited", databaseNetwork);
+        stage = "工具退出态再次复核";
         requireMatch(
           isDeepStrictEqual(dualHostSnapshot(context, record.toolId, true, "exited"), current),
           "可信采集工具退出态证据漂移",
         );
+        assertNetworkCurrent(context.run);
         assertCurrent();
         exited = current;
       },
@@ -1290,10 +1368,20 @@ export async function startGatewayTrustDbDualNativeProbe(runner, record) {
       planAdmitted: false,
       closeLocalAttachment: () => record.closeLocalAttachment(),
     });
-  } catch {
-    throw new GatewayTrustHostError(
+  } catch (cause) {
+    const detail = classifyGatewayTrustNativeProbeFailure(cause);
+    const error = new GatewayTrustHostError(
       "可信采集固定工具启动失败：" + stage + "；禁止重试或自动删除，远端状态需独立确认",
     );
+    dualNativeProbeFailures.set(
+      error,
+      Object.freeze({
+        stage,
+        probeStage: detail?.stage,
+        attachmentReclaimFailed: detail?.attachmentReclaimFailed === true,
+      }),
+    );
+    throw error;
   }
 }
 
@@ -1381,6 +1469,7 @@ async function runGatewayTrustDbDualLabInternal(runner, image, approval) {
       classifyDatabaseStartupFailure: classifyGatewayTrustDualDatabaseStartupFailure,
       verifyRunning: verifyGatewayTrustDbDualDatabaseRunning,
       startProbe: startGatewayTrustDbDualNativeProbe,
+      classifyNativeProbeFailure: classifyGatewayTrustDualNativeProbeFailure,
     });
   } finally {
     // 只撤销本地审批，不改变原编排的附着、租约或远端现场所有权。
