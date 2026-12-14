@@ -5693,3 +5693,15 @@ clientScramRequired、nativeConnectionVerified、planningConnectionVerified、da
 取得并核对新退役计划及独立永久删除确认后，才按固定四阶段非强制删除本代工具、数据库、专用卷及专用网络，并逐步复核剩余资源及最终无残留；保留两镜像、原构建证据、其他项目及根 .env。任一步失败或漂移保留剩余现场，不重试、不升级、不扩大范围；未验证卷内容或备份，不推定安全擦除。成功退役后再另行评审全新精确诊断实机复验，不复用旧代次。
 
 本轮仅同步实际停止证据与只读计划执行边界，未修改代码、依赖、锁、Schema、镜像、路线或安全门禁，未连接维护者 Docker、执行真实停止、删除、SQL、认证或实验重跑。新增文档正式 Vite+ 与 docs:check 待本机验证。E-296 实际根因及实机回归、原生同连接 SCRAM、45 项空库新增对象预览、十二张业务表及中文注释、完整目录 ACL 与事务仍待验收。PR #308 保持 Draft、Assignee adui-dev，不合并。
+
+#### 2026-12-14 · A9-07c3b2 复验失败现场真实永久退役计划验收及四阶段精确退役边界
+
+维护者 Windows 快进至 `4b6f017814b2126726d94ff28a0853117ede7ae3`，实际 Vite+ 941 个格式文件、752 个受检文件零警告、Lint 或类型错误，114 份 Markdown、Git 差异检查及增量验收退出码 0。沿用 §11.8.117 已验收的 237 项宿主专项（236 通过、1 既有平台跳过、0 失败），本轮仅文档变更，不重复宿主专项；未取得最终工作区状态，不宣称本地工作区干净。
+
+维护者以原构建报告 `.artifacts/gateway-trust-native-tool/build-report-b2813a6a71b94d908f8fe92de7e31e72.json` 标准输入执行 `pnpm run db:prisma8:gateway:lab:dual:failed:recheck:retire:plan`，实际返回 GATEWAY_TRUST_DUAL_RETAINED_RETIREMENT_PLAN、退出码 0、diagnosticOnly=true、resourcesRetained=true、resourcesRemoved=false。完整数据库 ID d460c2ada0547a9c072568440d660fd1c6b8a294cfdf39686600a7cdc5802b79、工具 ID 4f1510de5393c0d73b7746b4b2312c5b47e5463ebbd4bca37450466ce4c55fee、网络 ID cb28d04533793997c520af52b220480ebab13418cd28277638659ddc2167a937、卷 adui-scada-gateway-trust-data、创建代次 760f6b1a45312ec4ba831ea2ac9e2441、数据库原启动时刻、工具实际起止时刻及四项镜像/构建摘要与 §11.8.117–118 实际计划、停止报告及固定代次一致。工具仍为 FAILED_PROBE_EXITED、toolNeverStarted=false、toolExitCode=1；数据库零退出由现有退役计划入口重新核验，不补造未返回的独立生命周期字段。数据库访问/写入、资源创建、集群核验、数据库认证、登记恢复、可复用会话及全部准入标志仍 false。实际独立退役摘要为 `a7e285f2601a6d848d3af96b5f3331260aa311b4b44decc9d13dfa2cd8366753`，与本代停止摘要不同，不复用上一代摘要。按实际报告关闭本代真实只读永久退役计划专项；尚未执行任何删除。
+
+维护者提交实际计划并同意继续。已核对固定 package.json 入口、代次选择器、退役编排与确认规则。本轮仅推进本代此前明确可丢弃的专用实验数据卷及关联两容器、专用内部网络的独立永久退役，其他资源、镜像、根 .env 与原构建证据保留。维护者在独占本机 Docker 环境下，以同一原构建报告标准输入，单独执行 `pnpm run db:prisma8:gateway:lab:dual:failed:recheck:retire --confirm-delete-disposable-retained-failed-probe-lab a7e285f2601a6d848d3af96b5f3331260aa311b4b44decc9d13dfa2cd8366753`。该显式确认仅对应本代、上述四项资源及 retire 用途；实际入口重新审核原回执、镜像、完整现场及摘要，在任何变更或漂移时拒绝，不接受旧停止摘要、其他代次或外部构造投影。
+
+固定顺序仅为非强制删除原生工具容器、零退出 PostgreSQL 容器、专用已初始化数据卷、专用内部网络。每步执行前后双读稳定证据并复核完整剩余名册、引用与身份，最后复核无残留。成功预期 GATEWAY_TRUST_DUAL_RETAINED_LAB_REMOVED，resourcesRemoved=true、resourcesAbsent=true、toolRemoved=true、databaseRemoved=true、volumeRemoved=true、networkRemoved=true、imagesRetained=true、originalBuildEvidenceRetained=true、dataVolumeContentVerified=false，退出码 0，全部准入 false。任何一步失败或结果不明即保留剩余现场，不重试、不强制删除、不追加自动补偿或扩大范围；删除不可逆，不视为已备份、已核验卷内容或安全擦除。取得实际成功报告后才关闭本代真实永久退役，并另行评审 E-296 新一代真实精确诊断复验；不自动重新创建资源或运行探针。
+
+本轮仅同步实际计划与独立永久退役执行边界，不修改代码、依赖、锁、Schema、镜像、路线或安全门禁，未连接维护者 Docker、执行真实停止、删除、SQL、认证或实验重跑。新增文档正式 Vite+ 与 docs:check 待本机验证。E-296 实际根因及实机回归、原生同连接 SCRAM、45 项空库新增对象预览、十二张业务表及中文注释、完整目录 ACL 与事务仍待验收。PR #308 保持 Draft、Assignee adui-dev，不合并。

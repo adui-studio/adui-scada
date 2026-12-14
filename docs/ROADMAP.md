@@ -451,3 +451,5 @@ A9-17 及开放 PR 中的 A9-18～A9-20 等扩展标记亦不得被重新分配�
 - PR #308 2026-12-14 · A9-07c3b2 本代独立退役正式 Windows 质量及真实只读停止计划通过：94c20218 宿主 237 项（236 通过、1 既有跳过、0 失败），新增四项全部通过；941/752 Vite+ 零警告错误、共享配置 11、中文 788、Markdown 114、Git 差异及退出 0。实际 GATEWAY_TRUST_DUAL_RETAINED_STOP_PLAN、原本代身份匹配、独立停止摘要及退出 0；依 [ADR-0080 第 11.8.117 节](adr/0080-gateway-trust-postgresql-transaction.md) 进入原本代摘要绑定的单次 SIGINT 停止实机验收，全部资源保留。零退出后另生成永久退役计划和独立审批，禁止自动重试、强制或扩大清理；E-296 实机和 SCRAM 未关闭，原 Draft。
 
 - PR #308 2026-12-14 · A9-07c3b2 复验失败现场真实独立停止验收通过：e5f27386 增量 Vite+ 941/752 零警告错误、114 份 Markdown、Git 差异及退出 0；实际 GATEWAY_TRUST_DUAL_RETAINED_LAB_STOPPED、数据库零退出、工具退出 1、原代次与全部资源保留，退出 0。依 [ADR-0080 第 11.8.118 节](adr/0080-gateway-trust-postgresql-transaction.md) 关闭本代真实独立停止，仅进入独立只读永久退役计划，尚无新退役摘要，不删除、不重试、不重跑；E-296 实机和 SCRAM 未关闭，原 Draft。
+
+- PR #308 2026-12-14 · A9-07c3b2 复验失败现场真实永久退役计划通过：4b6f0178 增量 Vite+ 941/752 零警告错误、114 份 Markdown、Git 差异及退出 0；实际 GATEWAY_TRUST_DUAL_RETAINED_RETIREMENT_PLAN、原代次与全部资源身份一致、独立新退役摘要及退出 0。依 [ADR-0080 第 11.8.119 节](adr/0080-gateway-trust-postgresql-transaction.md) 关闭本代只读退役计划，进入实际新摘要绑定的四阶段精确永久退役；仅删除本代专用四项资源，保留原镜像及构建证据，不强制、不重试、不扩大范围、不自动重跑。E-296 实机和 SCRAM 未关闭，原 Draft。
