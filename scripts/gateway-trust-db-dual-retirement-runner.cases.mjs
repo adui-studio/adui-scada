@@ -73,11 +73,13 @@ function lab(running, failedProbe = false) {
   /** @param {boolean} active 数据库状态。 */
   function snapshot(active) {
     const value = fixture(active);
-    if (failedProbe) Object.assign(value.tool, {
-      state: "exited", exitCode: 1,
-      startedAt: "2026-12-13T23:53:00Z",
-      finishedAt: "2026-12-13T23:53:02.6Z",
-    });
+    if (failedProbe)
+      Object.assign(value.tool, {
+        state: "exited",
+        exitCode: 1,
+        startedAt: "2026-12-13T23:53:00Z",
+        finishedAt: "2026-12-13T23:53:02.6Z",
+      });
     return value;
   }
   let current = snapshot(running);
@@ -147,12 +149,18 @@ function lab(running, failedProbe = false) {
     stopArgs: [
       "--stop",
       failedProbe ? "--confirm-stop-retained-failed-probe-lab" : "--confirm-stop-retained-dual-lab",
-      running ? gatewayTrustDualRetirementFingerprint(current, "stop", disposition) : "0".repeat(64),
+      running
+        ? gatewayTrustDualRetirementFingerprint(current, "stop", disposition)
+        : "0".repeat(64),
     ],
     retireArgs: [
       "--retire",
-      failedProbe ? "--confirm-delete-disposable-retained-failed-probe-lab" : "--confirm-delete-disposable-retained-dual-lab",
-      running ? "0".repeat(64) : gatewayTrustDualRetirementFingerprint(current, "retire", disposition),
+      failedProbe
+        ? "--confirm-delete-disposable-retained-failed-probe-lab"
+        : "--confirm-delete-disposable-retained-dual-lab",
+      running
+        ? "0".repeat(64)
+        : gatewayTrustDualRetirementFingerprint(current, "retire", disposition),
     ],
     /** @param {((value: Snapshot, reads: number) => void) | undefined} hook 读取差异。 */
     changeRead(hook) {
@@ -327,7 +335,8 @@ void test("失败探针停止及退役使用独立审批并保留真实非零退
   assert.equal(stopped.status, "GATEWAY_TRUST_DUAL_RETAINED_LAB_STOPPED");
   assert.equal(stopped.toolNeverStarted, false);
   assert.deepEqual(a.commands, [
-    ["container", "kill", "--signal", "SIGINT", db], ["container", "wait", db],
+    ["container", "kill", "--signal", "SIGINT", db],
+    ["container", "wait", db],
   ]);
   const retire = executeGatewayTrustDualRetirement(["--plan-retirement"], b.ports, mode);
   assert.ok("retirementFingerprint" in retire);
@@ -338,7 +347,10 @@ void test("失败探针停止及退役使用独立审批并保留真实非零退
   assert.equal(removed.status, "GATEWAY_TRUST_DUAL_RETAINED_LAB_REMOVED");
   assert.equal(removed.toolExitCode, 1);
   assert.deepEqual(b.commands, [
-    ["container", "rm", tool], ["container", "rm", db], ["volume", "rm", vol], ["network", "rm", net],
+    ["container", "rm", tool],
+    ["container", "rm", db],
+    ["volume", "rm", vol],
+    ["network", "rm", net],
   ]);
   assert.equal(removed.productionAdmitted, false);
 });
@@ -346,17 +358,32 @@ void test("失败探针停止及退役使用独立审批并保留真实非零退
 void test("失败探针拒绝旧确认、错误摘要及停止后工具代次漂移", () => {
   const mode = "failed-probe";
   const f = lab(true, true);
-  assert.throws(() => executeGatewayTrustDualRetirement(
-    ["--stop", "--confirm-stop-retained-dual-lab", f.stopArgs[2]], f.ports, mode,
-  ), /固定独立操作/u);
-  assert.throws(() => executeGatewayTrustDualRetirement(
-    [f.stopArgs[0], f.stopArgs[1], "0".repeat(64)], f.ports, mode,
-  ), /独立确认与现场摘要复核/u);
+  assert.throws(
+    () =>
+      executeGatewayTrustDualRetirement(
+        ["--stop", "--confirm-stop-retained-dual-lab", f.stopArgs[2]],
+        f.ports,
+        mode,
+      ),
+    /固定独立操作/u,
+  );
+  assert.throws(
+    () =>
+      executeGatewayTrustDualRetirement(
+        [f.stopArgs[0], f.stopArgs[1], "0".repeat(64)],
+        f.ports,
+        mode,
+      ),
+    /独立确认与现场摘要复核/u,
+  );
   assert.deepEqual(f.commands, []);
   const drift = lab(true, true);
   drift.changeRead((value, reads) => {
     if (reads >= 5 && value.tool) value.tool.finishedAt = finished;
   });
-  assert.throws(() => executeGatewayTrustDualRetirement(drift.stopArgs, drift.ports, mode), /零退出及原启动代次/u);
+  assert.throws(
+    () => executeGatewayTrustDualRetirement(drift.stopArgs, drift.ports, mode),
+    /零退出及原启动代次/u,
+  );
   assert.equal(drift.commands.length, 2);
 });

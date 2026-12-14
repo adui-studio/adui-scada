@@ -2367,9 +2367,7 @@ export function createGatewayTrustDualRetirementReader(
   buildReportDigest,
   recheckBuildEvidence,
 ) {
-  const failedProbe = expected.failedProbe
-    ? Object.freeze({ ...expected.failedProbe })
-    : undefined;
+  const failedProbe = expected.failedProbe ? Object.freeze({ ...expected.failedProbe }) : undefined;
   const fixed = Object.freeze({ ...expected, failedProbe });
   requireMatch(
     [fixed.databaseId, fixed.toolId, fixed.networkId].every(isId) &&

@@ -20,10 +20,11 @@ export function parseGatewayTrustDualRetirementRequest(args, disposition = "neve
   if (
     (mode === "--stop" || mode === "--retire") &&
     args.length === 3 &&
-    args[1] === gatewayTrustDualRetirementConfirmationFlag(
-      mode === "--stop" ? "stop" : "retire",
-      disposition,
-    ) &&
+    args[1] ===
+      gatewayTrustDualRetirementConfirmationFlag(
+        mode === "--stop" ? "stop" : "retire",
+        disposition,
+      ) &&
     typeof args[2] === "string" &&
     /^[0-9a-f]{64}$/u.test(args[2])
   )

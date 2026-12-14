@@ -274,8 +274,11 @@ void test("失败探针处置仅接受退出一且不能冒充正常生命周期
   assert.throws(() => reviewGatewayTrustNativeProbeLifecycle(exited.tool, "exited"), invalid);
   assert.throws(() => reviewTransition(running, exited, "exited"), invalid);
   for (const change of [
-    { ExitCode: 137 }, { OOMKilled: true }, { Error: "外部错误" },
-    { Pid: 3 }, { FinishedAt: never },
+    { ExitCode: 137 },
+    { OOMKilled: true },
+    { Error: "外部错误" },
+    { Pid: 3 },
+    { FinishedAt: never },
   ]) {
     const candidate = structuredClone(exited.tool);
     Object.assign(candidate.State, change);

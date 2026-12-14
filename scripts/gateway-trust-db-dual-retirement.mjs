@@ -136,7 +136,8 @@ function requireFull(snapshot, state, disposition) {
           isTime(tool.finishedAt) &&
           Date.parse(tool.startedAt) >= Date.parse(database.startedAt) &&
           Date.parse(tool.finishedAt) >= Date.parse(tool.startedAt) &&
-          (state === "running" || Date.parse(database.finishedAt) >= Date.parse(tool.finishedAt))) &&
+          (state === "running" ||
+            Date.parse(database.finishedAt) >= Date.parse(tool.finishedAt))) &&
       tool.oomKilled === false &&
       tool.errorFree === true &&
       isDeepStrictEqual(snapshot.roster, expectedRoster(snapshot)),
@@ -150,16 +151,21 @@ function requireFull(snapshot, state, disposition) {
  * @param {"stop" | "retire"} operation 互不通用的审批范围。
  * @param {ToolDisposition} [disposition] 默认仍仅允许从未启动工具。
  */
-export function gatewayTrustDualRetirementFingerprint(snapshot, operation, disposition = "never-started") {
+export function gatewayTrustDualRetirementFingerprint(
+  snapshot,
+  operation,
+  disposition = "never-started",
+) {
   requireMatch(operation === "stop" || operation === "retire");
   requireFull(snapshot, operation === "stop" ? "running" : "exited", disposition);
   return createHash("sha256")
     .update(
       JSON.stringify(
         canonical({
-          purpose: disposition === "failed-probe"
-            ? "GATEWAY_TRUST_FAILED_PROBE_RETIREMENT_V1"
-            : "GATEWAY_TRUST_DUAL_RETIREMENT_V1",
+          purpose:
+            disposition === "failed-probe"
+              ? "GATEWAY_TRUST_FAILED_PROBE_RETIREMENT_V1"
+              : "GATEWAY_TRUST_DUAL_RETIREMENT_V1",
           operation,
           snapshot,
         }),
@@ -169,7 +175,12 @@ export function gatewayTrustDualRetirementFingerprint(snapshot, operation, dispo
 }
 
 /** @param {Snapshot} snapshot 本次重新审核的真实投影。 @param {"stop" | "retire"} operation 固定操作。 @param {readonly string[]} args 独立确认及当次摘要。 @param {ToolDisposition} [disposition] 默认从未启动工具。 */
-export function assertGatewayTrustDualRetirementConfirmation(snapshot, operation, args, disposition = "never-started") {
+export function assertGatewayTrustDualRetirementConfirmation(
+  snapshot,
+  operation,
+  args,
+  disposition = "never-started",
+) {
   requireMatch(
     args.length === 2 &&
       args[0] === gatewayTrustDualRetirementConfirmationFlag(operation, disposition) &&
@@ -211,7 +222,12 @@ export function reviewGatewayTrustDualRetainedStop(before, after, disposition = 
  * @param {number} completed 已完成的固定删除步数。
  * @param {ToolDisposition} [disposition] 独立工具处置范围。
  */
-export function reviewGatewayTrustDualRetirementRemainder(before, after, completed, disposition = "never-started") {
+export function reviewGatewayTrustDualRetirementRemainder(
+  before,
+  after,
+  completed,
+  disposition = "never-started",
+) {
   requireFull(before, "exited", disposition);
   requireMatch(Number.isInteger(completed) && completed >= 1 && completed <= 4);
   const expected = {
@@ -232,7 +248,11 @@ export function reviewGatewayTrustDualRetirementRemainder(before, after, complet
  * @param {readonly string[]} args 独立永久删除确认及本次摘要。
  * @param {ToolDisposition} [disposition] 独立工具处置范围。
  */
-export function createGatewayTrustDualRetirementReview(snapshot, args, disposition = "never-started") {
+export function createGatewayTrustDualRetirementReview(
+  snapshot,
+  args,
+  disposition = "never-started",
+) {
   assertGatewayTrustDualRetirementConfirmation(snapshot, "retire", args, disposition);
   const before = structuredClone(snapshot);
   let completed = 0;

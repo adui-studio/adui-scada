@@ -3291,7 +3291,8 @@ void test("本代失败探针宿主替身独立停止及四阶段退役不恢复
   assert.doesNotMatch(JSON.stringify(plan), /固定数据库|模拟秘密/u);
   const stopped = executeGatewayTrustDualRetirement(
     ["--stop", "--confirm-stop-retained-failed-probe-lab", plan.stopFingerprint],
-    f.newPorts(), mode,
+    f.newPorts(),
+    mode,
   );
   assert.equal(stopped.toolNeverStarted, false);
   assert.ok(f.f.state.tool && f.f.f.state.container && f.f.f.state.volume && f.f.f.state.network);
@@ -3299,8 +3300,13 @@ void test("本代失败探针宿主替身独立停止及四阶段退役不恢复
   assert.ok("retirementFingerprint" in retirement);
   assert.notEqual(plan.stopFingerprint, retirement.retirementFingerprint);
   const removed = executeGatewayTrustDualRetirement(
-    ["--retire", "--confirm-delete-disposable-retained-failed-probe-lab", retirement.retirementFingerprint],
-    f.newPorts(), mode,
+    [
+      "--retire",
+      "--confirm-delete-disposable-retained-failed-probe-lab",
+      retirement.retirementFingerprint,
+    ],
+    f.newPorts(),
+    mode,
   );
   assert.deepEqual(f.mutations, [
     ["container", "kill", "--signal", "SIGINT", containerId],
@@ -3350,14 +3356,19 @@ void test("失败探针实际退役入口拒绝旧确认、任意身份参数及
     ["--failed-probe", "--plan-stop"],
   ]) {
     const result = spawnSync(process.execPath, [entry, ...args], {
-      input: "", encoding: "utf8", timeout: 10000, windowsHide: true, shell: false,
+      input: "",
+      encoding: "utf8",
+      timeout: 10000,
+      windowsHide: true,
+      shell: false,
     });
     assert.equal(result.error, undefined);
     assert.equal(result.signal, null);
     assert.equal(result.status, 1);
     assert.equal(result.stdout, "");
     const validWindowsPlan = process.platform === "win32" && args.length === 2;
-    assert.equal(result.stderr.trim(),
+    assert.equal(
+      result.stderr.trim(),
       validWindowsPlan
         ? "可信采集双容器独立处置未完成：独立原构建报告；保留现场，禁止重试或自动删除"
         : "可信采集双容器独立处置未执行：需要固定操作、独立确认及 Windows 本机环境",

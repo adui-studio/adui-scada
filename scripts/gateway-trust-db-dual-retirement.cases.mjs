@@ -366,18 +366,41 @@ void test("非零退出工具仅允许独立退役用途且旧审批拒绝", () 
   const b = gatewayTrustDualRetirementFingerprint(exited, "retire", mode);
   assert.notEqual(a, b);
   assertGatewayTrustDualRetirementConfirmation(
-    running, "stop", ["--confirm-stop-retained-failed-probe-lab", a], mode,
+    running,
+    "stop",
+    ["--confirm-stop-retained-failed-probe-lab", a],
+    mode,
   );
   assertGatewayTrustDualRetirementConfirmation(
-    exited, "retire", ["--confirm-delete-disposable-retained-failed-probe-lab", b], mode,
+    exited,
+    "retire",
+    ["--confirm-delete-disposable-retained-failed-probe-lab", b],
+    mode,
   );
   assert.throws(() => gatewayTrustDualRetirementFingerprint(running, "stop"), reject);
-  assert.throws(() => gatewayTrustDualRetirementFingerprint(fixture().running, "stop", mode), reject);
-  assert.throws(() => assertGatewayTrustDualRetirementConfirmation(running, "stop", [stop, a], mode), reject);
-  assert.throws(() => assertGatewayTrustDualRetirementConfirmation(exited, "retire", ["--confirm-delete-disposable-retained-failed-probe-lab", a], mode), reject);
+  assert.throws(
+    () => gatewayTrustDualRetirementFingerprint(fixture().running, "stop", mode),
+    reject,
+  );
+  assert.throws(
+    () => assertGatewayTrustDualRetirementConfirmation(running, "stop", [stop, a], mode),
+    reject,
+  );
+  assert.throws(
+    () =>
+      assertGatewayTrustDualRetirementConfirmation(
+        exited,
+        "retire",
+        ["--confirm-delete-disposable-retained-failed-probe-lab", a],
+        mode,
+      ),
+    reject,
+  );
   reviewGatewayTrustDualRetainedStop(running, exited, mode);
   const review = createGatewayTrustDualRetirementReview(
-    exited, ["--confirm-delete-disposable-retained-failed-probe-lab", b], mode,
+    exited,
+    ["--confirm-delete-disposable-retained-failed-probe-lab", b],
+    mode,
   );
   for (let step = 1; step <= 4; step += 1) {
     assert.equal(review.reviewNext(remainder(exited, step), step).reviewComplete, step === 4);
@@ -400,11 +423,17 @@ void test("失败工具必须保持原非零退出代次并拒绝故障漂移与
   ]) {
     const { running } = failedProbe(fixture());
     Object.assign(running.tool, change);
-    assert.throws(() => gatewayTrustDualRetirementFingerprint(running, "stop", "failed-probe"), reject);
+    assert.throws(
+      () => gatewayTrustDualRetirementFingerprint(running, "stop", "failed-probe"),
+      reject,
+    );
   }
   const { running, exited } = failedProbe(fixture());
   exited.tool.finishedAt = "2026-12-13T23:53:03Z";
   assert.throws(() => reviewGatewayTrustDualRetainedStop(running, exited, "failed-probe"), reject);
   running.roster.volumeReferenceIds.push(toolId);
-  assert.throws(() => gatewayTrustDualRetirementFingerprint(running, "stop", "failed-probe"), reject);
+  assert.throws(
+    () => gatewayTrustDualRetirementFingerprint(running, "stop", "failed-probe"),
+    reject,
+  );
 });
