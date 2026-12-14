@@ -3055,3 +3055,11 @@ Windows 增量验收：`pnpm run build:core && pnpm run test:gateway:fins && nod
 - `scripts/gateway-trust-db-retained-identity.mjs`：固定自身事务四元身份 SQL、两次结果审核与一次性私有投影；不签发实际集群登记。
 
 - `scripts/gateway-trust-db-retained-connection-boundary.cases.mjs`：15 项离线候选及实际本地模拟管道回归，加入 boundary 集中测试。
+
+## A9-07c3b2 完整初始事务与后端回收离线候选
+
+- `scripts/gateway-trust-db-retained-identity.mjs`：导出原严格单行审核器，原配对及一次性报告契约不变。
+
+- `scripts/gateway-trust-db-retained-recovery.mjs`：原宿主范围、同一截止下两次串行初始只读事务、七次进程投影审核及脱敏回收候选；不装配真实端口。
+
+- `scripts/gateway-trust-db-retained-recovery.cases.mjs`：12 项本地模拟管道与宿主/进程替身回归，纳入 boundary 集中测试。

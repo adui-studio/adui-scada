@@ -45,7 +45,7 @@ function failure() {
  * 仅为离线候选，不能证明真实认证、后端回收或签发准入。
  * @param {unknown} result 固定传输结果。
  */
-function review(result) {
+export function reviewGatewayTrustRetainedIdentityResult(result) {
   if (
     !result ||
     typeof result !== "object" ||
@@ -96,7 +96,7 @@ function review(result) {
   });
 }
 
-/** @typedef {ReturnType<typeof review>} Identity 内部已核验四元身份。 */
+/** @typedef {ReturnType<typeof reviewGatewayTrustRetainedIdentityResult>} Identity 内部已核验四元身份。 */
 /** @type {WeakMap<object, Identity>} 候选报告绑定的原始内部身份，不能从 JSON 恢复。 */
 const registered = new WeakMap();
 
@@ -104,8 +104,8 @@ const registered = new WeakMap();
 export function reviewGatewayTrustRetainedIdentityPair(before, after) {
   let identity;
   try {
-    identity = review(before);
-    if (!isDeepStrictEqual(identity, review(after))) throw failure();
+    identity = reviewGatewayTrustRetainedIdentityResult(before);
+    if (!isDeepStrictEqual(identity, reviewGatewayTrustRetainedIdentityResult(after))) throw failure();
   } catch {
     throw failure();
   }

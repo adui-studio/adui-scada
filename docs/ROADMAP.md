@@ -573,3 +573,17 @@ verifyGatewayTrustRetainedCredentialMetadataCandidate 先消费原宿主一次�
 实测四份 Blob：psql `1c637fc0d1a1c8e9a1542f766bf68af770006bdc`、deadline `47650b8eab8e519117cfd7118bd6d562505a119a`、identity `6a17af0fa7fe0628f64ebd8d81c097f17f17991e`、connection-boundary.cases `4eeca54048677d78a5f0d4b244e269890fcdf89b`，候选上传均已比较相同摘要。测试纳入 test:gateway:trust:boundary，与共享配置固定入口一致，不增加实际 CLI 或依赖。
 
 本轮重新取得 2645 行 AI_MISTAKES.md 原文，对全体条目做逐段程序化筛查、核对全部与本次超时、身份、子进程及类型相关的重点规则；并非逐段人工通读。协作无 pnpm/Vite+，GitHub 直连 DNS 失败，正式 Windows 工具链/配置/全仓中文/114 份文档检查待验收。实际初始事务四元身份接线、凭据原子使用、主与观察后端回收及完整宿主截止仍未实现或实测；候选不授权打开凭据、连接 PostgreSQL、DDL/DML、ACL、初始化或生产操作。原两容器、网络、卷、镜像及回执保持不变；不创建第三个容器，不重试、不清理。所有实际准入保持 false。PR #308 保持 Draft、Assignee adui-dev，不合并。
+
+### 2026-12-14 · A9-07c3b2 完整初始事务及后端回收离线候选
+
+维护者 Windows 已从 `13ddf9e8` 快进至 `ea2b1ce46615ea75438c3e8cf242c9a669e7e3ec`，正式连接阶段联合专项 22/22（原 7、新 15，1450.8141ms，零失败、取消、跳过），Vite+ 956 个格式文件、767 个受检文件零警告/Lint/类型错误，11 个 TSConfig 消费端、803 个自有代码或配置文件、114 份 Markdown 检查通过；命令链到达 git status --short，差异检查未报告错误，未单独打印退出码。维护者随后提交并推送 `05d25b1c6afa611b091279d1faef9001fe58883a`，远端父提交及四份 MJS 完整格式差异已核对，未发现执行逻辑、参数或断言变化。关闭 §11.8.142 统一截止及四元身份候选正式质量验收，不重复未改变的原 psql 七项或实际元数据观察。
+
+依 §11.8.141、§11.8.142 继续完整初始事务与后端回收离线契约。`gateway-trust-db-retained-identity.mjs` 仅命名并导出原严格单行审核器 `reviewGatewayTrustRetainedIdentityResult`，两次审核及一次性消费沿用原实现和输出形状，旧 initial/cluster 登记器、原 psql 传输和 deadline 模块不变。新增 `gateway-trust-db-retained-recovery.mjs`，通过原宿主一次性范围消费端口和本地 StartFixture/ReadProcessFixture 装配候选，固定目标、角色与 SQL 名册，拒绝伪造、并发和失败后重复尝试，不接入真实 Docker 执行器、不增加 CLI。
+
+主、观察连接依次共享同一 60000ms 候选截止（工作 48000ms、清理预留 12000ms），通过已验收的 `openGatewayTrustPsql` 可选 deadline 传输。每次完整只读事务 16 次 SQL：BEGIN、六次 SET、首次四元身份及存活进程、两轮既有集群/HBA/23 类空库目录审核、末次四元身份及存活进程、ROLLBACK；两次合计 32 次固定 SQL。只替换原名册的首个身份 SELECT，不复制或放宽原目录审核 SQL。首次与末次身份严格相等；每次成功须确认回滚和本地正常关闭，错误诊断仅保留模块自身固定阶段及清理失败类别，拒绝原始异常及 SQL/进程投影输出。
+
+采用同一原初始目录审核的 noOtherClientSessions 作为观察事务内的更严格候选条件（不引入含操作者 PID 或时间的动态 SQL）；只有主传输正常关闭且独立进程证据明确为不存在，才开启至多一次观察连接。观察连接须同 systemIdentifier、新 backendPid、backendStartMicros 不早于主 transactionStartMicros，并复核同一命名空间和主进程标识。七次独立进程替身投影：主存活两读、主关闭后不存在、观察者存活两读、观察者关闭后主及观察者分别不存在。固定投影绑定 creationId、databaseId、hostFingerprint、容器内 PID、namespaceInode、postmasterPid/startTicks/name；存活仅接受父进程匹配、postgres 名称及合法启动刻度，前后全等；不存在须严格 ENOENT 投影，权限异常、PID 重用、额外字段、命名空间或主进程漂移均拒绝。内核刻度不与 PG 微秒直接比较；进程读每次从总工作截止收紧至最多 5000ms 并复核实际完成时间，不能硬中断同步替身。任何失败仍完成宿主末次复核；公开报告不含 PID、进程刻度、SQL 行或凭据。
+
+最终候选 V8 适配实际执行 12/12 组原候选断言（840 次适配断言，32 个模拟子进程启动及关闭、489 个模拟结果帧），使用远端实际 initial、identity、deadline、psql、host registry 及固定目录源码，模拟 Node 事件、管道、进程、时钟、Buffer/断言环境；这不是实际原生 Node 子进程或真实 PostgreSQL/SCRAM 验收。新增 cases 源码本身使用 node:test 与真实本地 Node 子进程模拟 psql，待维护者实际执行。按原中文检查器 `3b0b0a862ca3b15018d8fbd04cbb8f1eceb99cd9` 提取未修改的扫描循环，对三份候选全文运行 3 文件、零缺少中文；非正式全仓文案检查。核对三份候选 LF 结尾及测试入口同步。实际候选 Blob：identity `22e6e61cf593de7104fccb3de9eb88f25ff8bc74`、recovery `62ff1e1b3f98d2a81f52364fcf1b0965292d25b9`、recovery.cases `11b7790442f189a7ad90c932baad22b88531af8e`。
+
+本轮重新取得 2645 行错误复盘完整原件并逐节筛查相关规则，未逐段人工通读。协作 Linux Node 22.16.0，GitHub 直连 DNS 失败，无 pnpm/Vite+；一次原初始源码本地恢复字节 SHA 不匹配（E-269 同类传输问题），已拒绝且未写入错误原件。故未声称本轮原生 Node、完整 ESM 链接、TypeScript strict checkJs、正式 Vite+、共享配置、全仓中文或文档通过；须执行 Windows 集中增量验收。候选不证明真实进程映射、原子打开凭据、同 UID 原地修改防护、真实后端消失或同刻度 PID 重用防护；实际 /proc 读取器、独立实际授权、文件描述符使用及宿主全流程截止仍待完成。所有实际访问、认证、写入、回收、准入均 false，不触碰原两容器、卷、网络、镜像及回执，不创建第三个容器，不执行数据库操作或清理。PR #308 保持 Draft、Assignee adui-dev，不合并。
