@@ -480,7 +480,14 @@ void test("仅经同端口两次实证能力核验允许创建到运行 OOM 配�
   const { before, running, exited, first, second, count } = oomFixture();
   const originalBefore = structuredClone(before);
   const originalRunning = structuredClone(running);
-  reviewGatewayTrustNativeProbeTransition(before, running, "running", databaseNetwork, first, second);
+  reviewGatewayTrustNativeProbeTransition(
+    before,
+    running,
+    "running",
+    databaseNetwork,
+    first,
+    second,
+  );
   reviewTransition(running, exited, "exited");
   assert.equal(count(), 4);
   assert.deepEqual(before, originalBefore);
@@ -504,7 +511,14 @@ void test("缺失、复制、同一对象、异端口及错工具能力证据均
   ]) {
     assertTransitionDiagnostic(
       () =>
-        reviewGatewayTrustNativeProbeTransition(before, running, "running", databaseNetwork, pair[0], pair[1]),
+        reviewGatewayTrustNativeProbeTransition(
+          before,
+          running,
+          "running",
+          databaseNetwork,
+          pair[0],
+          pair[1],
+        ),
       "深比较：tool.HostConfig.OomKillDisable，类型不同",
     );
   }
@@ -529,8 +543,14 @@ void test("其他引擎、能力、错误查询与过期预算不能签发 OOM �
   ]) {
     assert.equal(captureGatewayTrustNativeOomCapability(oomReadPort({}, patch).run, id), undefined);
   }
-  assert.equal(captureGatewayTrustNativeOomCapability(() => ({ status: 1, stdout: "" }), id), undefined);
-  assert.equal(captureGatewayTrustNativeOomCapability(() => ({ status: 0, stdout: "{" }), id), undefined);
+  assert.equal(
+    captureGatewayTrustNativeOomCapability(() => ({ status: 1, stdout: "" }), id),
+    undefined,
+  );
+  assert.equal(
+    captureGatewayTrustNativeOomCapability(() => ({ status: 0, stdout: "{" }), id),
+    undefined,
+  );
   assert.equal(
     captureGatewayTrustNativeOomCapability(() => {
       throw new Error("不应回显");
@@ -551,14 +571,28 @@ void test("OOM 字段缺失、非法启用及逆向转换始终拒绝", () => {
     before.tool.HostConfig.OomKillDisable = value;
     assertTransitionDiagnostic(
       () =>
-        reviewGatewayTrustNativeProbeTransition(before, f.running, "running", databaseNetwork, f.first, f.second),
+        reviewGatewayTrustNativeProbeTransition(
+          before,
+          f.running,
+          "running",
+          databaseNetwork,
+          f.first,
+          f.second,
+        ),
       "创建态约束：HostConfig.OomKillDisable",
     );
     const running = structuredClone(f.running);
     running.tool.HostConfig.OomKillDisable = value;
     assertTransitionDiagnostic(
       () =>
-        reviewGatewayTrustNativeProbeTransition(f.before, running, "running", databaseNetwork, f.first, f.second),
+        reviewGatewayTrustNativeProbeTransition(
+          f.before,
+          running,
+          "running",
+          databaseNetwork,
+          f.first,
+          f.second,
+        ),
       "运行态约束：HostConfig.OomKillDisable",
     );
   }
@@ -566,14 +600,28 @@ void test("OOM 字段缺失、非法启用及逆向转换始终拒绝", () => {
   delete missing.tool.HostConfig.OomKillDisable;
   assertTransitionDiagnostic(
     () =>
-      reviewGatewayTrustNativeProbeTransition(f.before, missing, "running", databaseNetwork, f.first, f.second),
+      reviewGatewayTrustNativeProbeTransition(
+        f.before,
+        missing,
+        "running",
+        databaseNetwork,
+        f.first,
+        f.second,
+      ),
     "运行态约束：HostConfig.OomKillDisable",
   );
   f.before.tool.HostConfig.OomKillDisable = null;
   f.running.tool.HostConfig.OomKillDisable = false;
   assertTransitionDiagnostic(
     () =>
-      reviewGatewayTrustNativeProbeTransition(f.before, f.running, "running", databaseNetwork, f.first, f.second),
+      reviewGatewayTrustNativeProbeTransition(
+        f.before,
+        f.running,
+        "running",
+        databaseNetwork,
+        f.first,
+        f.second,
+      ),
     "深比较：tool.HostConfig.OomKillDisable，类型不同",
   );
 });
@@ -583,7 +631,14 @@ void test("运行到退出不允许 OOM 配置变化即使具备有效能力证�
   running.tool.HostConfig.OomKillDisable = false;
   assertTransitionDiagnostic(
     () =>
-      reviewGatewayTrustNativeProbeTransition(running, exited, "exited", databaseNetwork, first, second),
+      reviewGatewayTrustNativeProbeTransition(
+        running,
+        exited,
+        "exited",
+        databaseNetwork,
+        first,
+        second,
+      ),
     "深比较：tool.HostConfig.OomKillDisable，类型不同",
   );
 });
@@ -593,7 +648,14 @@ void test("合法 OOM 转换不能掩盖权限、其他字段或未知键漂移"
   running.tool.HostConfig.ReadonlyRootfs = false;
   assertTransitionDiagnostic(
     () =>
-      reviewGatewayTrustNativeProbeTransition(before, running, "running", databaseNetwork, first, second),
+      reviewGatewayTrustNativeProbeTransition(
+        before,
+        running,
+        "running",
+        databaseNetwork,
+        first,
+        second,
+      ),
     "深比较：tool.HostConfig.ReadonlyRootfs，值不同",
   );
   running.tool.HostConfig.ReadonlyRootfs = true;
@@ -606,8 +668,7 @@ void test("合法 OOM 转换不能掩盖权限、其他字段或未知键漂移"
     tool: { ...running.tool, HostConfig: { ...running.tool.HostConfig, 不应回显的键: "后置" } },
   };
   assertTransitionDiagnostic(
-    () =>
-      reviewGatewayTrustNativeProbeTransition(a, b, "running", databaseNetwork, first, second),
+    () => reviewGatewayTrustNativeProbeTransition(a, b, "running", databaseNetwork, first, second),
     "深比较：tool.HostConfig，值不同",
   );
 });

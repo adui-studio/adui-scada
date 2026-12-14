@@ -26,16 +26,42 @@ function stableHost(index) {
 /** @param {(index: number) => Record<string, unknown>} host 采样内容。 @param {number} driftAt 工具 PID 漂移的采样序号，默认无漂移。 */
 function fixture(host = stableHost, driftAt = -1) {
   const common = {
-    project, creation, image: "sha256:" + "e".repeat(64), createdAt: time,
-    startedAt: time, restartCount: 0, paused: false, restarting: false,
-    dead: false, oomKilled: false, error: "",
+    project,
+    creation,
+    image: "sha256:" + "e".repeat(64),
+    createdAt: time,
+    startedAt: time,
+    restartCount: 0,
+    paused: false,
+    restarting: false,
+    dead: false,
+    oomKilled: false,
+    error: "",
   };
-  const database = { ...common, id: databaseId, name: "/" + databaseName,
-    service: "postgres", networkMode: networkName, running: true, status: "running",
-    exitCode: 0, pid: 123, finishedAt: "0001-01-01T00:00:00Z" };
-  const tool = { ...common, id: toolId, name: "/" + toolName, service: "native-tool",
-    networkMode: "container:" + databaseId, running: false, status: "exited", exitCode: 1,
-    pid: 0, finishedAt: time };
+  const database = {
+    ...common,
+    id: databaseId,
+    name: "/" + databaseName,
+    service: "postgres",
+    networkMode: networkName,
+    running: true,
+    status: "running",
+    exitCode: 0,
+    pid: 123,
+    finishedAt: "0001-01-01T00:00:00Z",
+  };
+  const tool = {
+    ...common,
+    id: toolId,
+    name: "/" + toolName,
+    service: "native-tool",
+    networkMode: "container:" + databaseId,
+    running: false,
+    status: "exited",
+    exitCode: 1,
+    pid: 0,
+    finishedAt: time,
+  };
   let samples = 0;
   /** @param {string[]} args 固定查询参数。 @param {boolean} showOutput 是否输出原始数据。 @param {number} timeout 单次预算。 */
   const run = (args, showOutput, timeout) => {
@@ -47,7 +73,13 @@ function fixture(host = stableHost, driftAt = -1) {
     let value;
     if (kind === "version") {
       assert.deepEqual(args, ["version", "--format", "{{json .Server}}"]);
-      value = { Version: "29.10.1", ApiVersion: "1.54", GitCommit: "54cd494", Os: "linux", Arch: "amd64" };
+      value = {
+        Version: "29.10.1",
+        ApiVersion: "1.54",
+        GitCommit: "54cd494",
+        Os: "linux",
+        Arch: "amd64",
+      };
     } else if (operation === "inspect") {
       assert.equal(args[2], "--format");
       if (kind === "container" && target === databaseName) value = database;
@@ -57,18 +89,38 @@ function fixture(host = stableHost, driftAt = -1) {
         const index = samples++;
         value = { ...tool, pid: index === driftAt ? 42 : 0, hostConfig: host(index) };
       } else if (kind === "network" && target === networkName) {
-        value = { id: networkId, name: networkName, project, creation, driver: "bridge",
-          scope: "local", internal: true, members: { [databaseId]: { Name: databaseName } } };
+        value = {
+          id: networkId,
+          name: networkName,
+          project,
+          creation,
+          driver: "bridge",
+          scope: "local",
+          internal: true,
+          members: { [databaseId]: { Name: databaseName } },
+        };
       } else if (kind === "volume" && target === volumeName) {
-        value = { name: volumeName, project, creation, driver: "local", scope: "local", createdAt: time, options: null };
+        value = {
+          name: volumeName,
+          project,
+          creation,
+          driver: "local",
+          scope: "local",
+          createdAt: time,
+          options: null,
+        };
       } else assert.fail("不允许其他资源查询");
     } else if (operation === "ls") {
       assert.equal(args.at(-2), "--filter");
       assert.ok(target);
       if (kind === "container") {
-        value = target.startsWith("label=") ? [databaseId, toolId] :
-          target === "name=" + toolName ? [toolId] :
-            target === "name=" + databaseName || target === "volume=" + volumeName ? [databaseId] : null;
+        value = target.startsWith("label=")
+          ? [databaseId, toolId]
+          : target === "name=" + toolName
+            ? [toolId]
+            : target === "name=" + databaseName || target === "volume=" + volumeName
+              ? [databaseId]
+              : null;
       } else if (kind === "network") value = [networkId];
       else if (kind === "volume") value = [volumeName];
       assert.ok(Array.isArray(value), "名册查询必须固定");
@@ -91,7 +143,10 @@ void test("稳定现场采集二十四次且不误报变化", () => {
 });
 
 void test("仅 Ulimits 顺序变化与实际数值差异分开统计", () => {
-  const { run } = fixture((index) => ({ ...stableHost(index), Ulimits: index % 2 ? [...limits].reverse() : limits }));
+  const { run } = fixture((index) => ({
+    ...stableHost(index),
+    Ulimits: index % 2 ? [...limits].reverse() : limits,
+  }));
   const report = observeE296HostConfig(run);
   assert.equal(report.hostConfigDifferentReads, 12);
   assert.equal(report.onlyUlimitOrderDifference, true);
@@ -100,7 +155,10 @@ void test("仅 Ulimits 顺序变化与实际数值差异分开统计", () => {
 });
 
 void test("Ulimits 数值变化不能当成顺序变化", () => {
-  const { run } = fixture((index) => ({ ...stableHost(index), Ulimits: index ? [{ ...limits[0], Hard: 4096 }, limits[1]] : limits }));
+  const { run } = fixture((index) => ({
+    ...stableHost(index),
+    Ulimits: index ? [{ ...limits[0], Hard: 4096 }, limits[1]] : limits,
+  }));
   const report = observeE296HostConfig(run);
   assert.equal(report.onlyUlimitOrderDifference, false);
   assert.equal(report.ulimits.otherChangedReads, 23);
@@ -108,7 +166,10 @@ void test("Ulimits 数值变化不能当成顺序变化", () => {
 
 void test("重复名称和额外字段的 Ulimits 不允许归为顺序变化", () => {
   const invalid = [{ ...limits[0], Secret: "不应回显" }, limits[0]];
-  const { run } = fixture((index) => ({ ...stableHost(index), Ulimits: index ? [...invalid].reverse() : invalid }));
+  const { run } = fixture((index) => ({
+    ...stableHost(index),
+    Ulimits: index ? [...invalid].reverse() : invalid,
+  }));
   const report = observeE296HostConfig(run);
   assert.equal(report.onlyUlimitOrderDifference, false);
   assert.equal(report.ulimits.otherChangedReads, 23);
@@ -116,8 +177,12 @@ void test("重复名称和额外字段的 Ulimits 不允许归为顺序变化", 
 });
 
 void test("未知字段脱敏且其他字段变化不冒充 Ulimits 顺序变化", () => {
-  const { run } = fixture((index) => ({ ...stableHost(index), Ulimits: index ? [...limits].reverse() : limits,
-    SecurityOpt: index ? [] : null, privateHostKey: index ? "不应回显" : "原始值" }));
+  const { run } = fixture((index) => ({
+    ...stableHost(index),
+    Ulimits: index ? [...limits].reverse() : limits,
+    SecurityOpt: index ? [] : null,
+    privateHostKey: index ? "不应回显" : "原始值",
+  }));
   const report = observeE296HostConfig(run);
   assert.equal(report.unknownChanged, true);
   assert.equal(report.onlyUlimitOrderDifference, false);

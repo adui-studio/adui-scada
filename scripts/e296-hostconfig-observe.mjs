@@ -15,7 +15,8 @@ const reads = 24;
 
 // 固定 Moby 54cd494 的 HostConfig 与内嵌 Resources 字段；未知键始终脱敏。
 const fields = new Set(
-  ("Binds ContainerIDFile LogConfig NetworkMode PortBindings RestartPolicy AutoRemove VolumeDriver " +
+  (
+    "Binds ContainerIDFile LogConfig NetworkMode PortBindings RestartPolicy AutoRemove VolumeDriver " +
     "VolumesFrom ConsoleSize Annotations CapAdd CapDrop CgroupnsMode Dns DnsOptions DnsSearch " +
     "ExtraHosts GroupAdd IpcMode Cgroup Links OomScoreAdj PidMode Privileged PublishAllPorts " +
     "ReadonlyRootfs SecurityOpt StorageOpt Tmpfs UTSMode UsernsMode ShmSize Sysctls Runtime Umask " +
@@ -24,7 +25,8 @@ const fields = new Set(
     "BlkioDeviceWriteIOps CpuPeriod CpuQuota CpuRealtimePeriod CpuRealtimeRuntime CpusetCpus " +
     "CpusetMems Devices DeviceCgroupRules DeviceRequests MemoryReservation MemorySwap " +
     "MemorySwappiness OomKillDisable PidsLimit Ulimits CpuCount CpuPercent IOMaximumIOps " +
-    "IOMaximumBandwidth").split(" "),
+    "IOMaximumBandwidth"
+  ).split(" "),
 );
 
 const identityFormat = [
@@ -125,7 +127,10 @@ function roster(run, kind, filter, expected) {
   if (kind === "network") args.push("--no-trunc");
   const output = checked(run, [...args, "--filter", filter]);
   const actual = output ? output.split(/\r?\n/u) : [];
-  requireMatch(isDeepStrictEqual(actual.sort(compareCodeUnits), [...expected].sort(compareCodeUnits)), "E-296 资源名册不一致");
+  requireMatch(
+    isDeepStrictEqual(actual.sort(compareCodeUnits), [...expected].sort(compareCodeUnits)),
+    "E-296 资源名册不一致",
+  );
 }
 
 /** @param {Projection} item 私有容器投影。 @param {boolean} database 是否为数据库。 */
@@ -161,12 +166,20 @@ function reviewIdentity(item, database) {
 /** @param {DockerRun} run 已核验端口。 */
 function readSite(run) {
   const server = json(run, ["version", "--format", "{{json .Server}}"]);
-  const engine = { version: server.Version, apiVersion: server.ApiVersion, gitCommit: server.GitCommit };
+  const engine = {
+    version: server.Version,
+    apiVersion: server.ApiVersion,
+    gitCommit: server.GitCommit,
+  };
   requireMatch(
-    typeof engine.version === "string" && /^\d+\.\d+\.\d+(?:[-+][a-zA-Z0-9.-]+)?$/u.test(engine.version) &&
-      typeof engine.apiVersion === "string" && /^\d+\.\d+$/u.test(engine.apiVersion) &&
-      typeof engine.gitCommit === "string" && /^[0-9a-f]{7,40}$/u.test(engine.gitCommit) &&
-      server.Os === "linux" && server.Arch === "amd64",
+    typeof engine.version === "string" &&
+      /^\d+\.\d+\.\d+(?:[-+][a-zA-Z0-9.-]+)?$/u.test(engine.version) &&
+      typeof engine.apiVersion === "string" &&
+      /^\d+\.\d+$/u.test(engine.apiVersion) &&
+      typeof engine.gitCommit === "string" &&
+      /^[0-9a-f]{7,40}$/u.test(engine.gitCommit) &&
+      server.Os === "linux" &&
+      server.Arch === "amd64",
     "E-296 本机引擎身份无效",
   );
   const database = inspect(run, "container", databaseName, identityFormat);
@@ -183,19 +196,30 @@ function readSite(run) {
   }
   requireMatch(
     new Set([databaseId, toolId, networkId]).size === 3 &&
-      tool.creation === creation && network.creation === creation && volume.creation === creation &&
+      tool.creation === creation &&
+      network.creation === creation &&
+      volume.creation === creation &&
       tool.networkMode === "container:" + databaseId &&
-      network.name === networkName && network.project === project &&
-      network.driver === "bridge" && network.scope === "local" && network.internal === true &&
+      network.name === networkName &&
+      network.project === project &&
+      network.driver === "bridge" &&
+      network.scope === "local" &&
+      network.internal === true &&
       isDeepStrictEqual(Object.keys(object(network.members)), [databaseId]) &&
       object(object(network.members)[databaseId]).Name === databaseName &&
-      volume.name === volumeName && volume.project === project && volume.driver === "local" &&
-      volume.scope === "local" && timestamp(volume.createdAt) &&
+      volume.name === volumeName &&
+      volume.project === project &&
+      volume.driver === "local" &&
+      volume.scope === "local" &&
+      timestamp(volume.createdAt) &&
       (volume.options === null || Object.keys(object(volume.options)).length === 0),
     "E-296 共享网络、创建标签或专用卷不一致",
   );
   const containers = [databaseId, toolId];
-  for (const label of ["label=" + projectLabel + "=" + project, "label=" + creationLabel + "=" + creation]) {
+  for (const label of [
+    "label=" + projectLabel + "=" + project,
+    "label=" + creationLabel + "=" + creation,
+  ]) {
     roster(run, "container", label, containers);
     roster(run, "network", label, [networkId]);
     roster(run, "volume", label, [volumeName]);
@@ -217,9 +241,17 @@ function normalizedUlimits(value) {
   for (const entry of value) {
     if (entry === null || typeof entry !== "object" || Array.isArray(entry)) return null;
     const row = object(entry);
-    if (Object.keys(row).length !== 3 || typeof row.Name !== "string" || row.Name.length === 0 ||
-      !Object.hasOwn(row, "Soft") || !Object.hasOwn(row, "Hard") ||
-      !Number.isSafeInteger(row.Soft) || !Number.isSafeInteger(row.Hard) || names.has(row.Name)) return null;
+    if (
+      Object.keys(row).length !== 3 ||
+      typeof row.Name !== "string" ||
+      row.Name.length === 0 ||
+      !Object.hasOwn(row, "Soft") ||
+      !Object.hasOwn(row, "Hard") ||
+      !Number.isSafeInteger(row.Soft) ||
+      !Number.isSafeInteger(row.Hard) ||
+      names.has(row.Name)
+    )
+      return null;
     names.add(row.Name);
     result.push(row);
   }
@@ -264,7 +296,9 @@ export function observeE296HostConfig(run) {
     hostConfigDifferentReads++;
     const first = baseline;
     const changed = [...new Set([...Object.keys(first), ...Object.keys(current)])].filter(
-      (key) => Object.hasOwn(first, key) !== Object.hasOwn(current, key) || !isDeepStrictEqual(first[key], current[key]),
+      (key) =>
+        Object.hasOwn(first, key) !== Object.hasOwn(current, key) ||
+        !isDeepStrictEqual(first[key], current[key]),
     );
     for (const key of changed) {
       if (fields.has(key)) changedFields.add(key);
@@ -283,17 +317,35 @@ export function observeE296HostConfig(run) {
     status: "GATEWAY_TRUST_E296_HOSTCONFIG_OBSERVED",
     creationId: before.creationId,
     engine: before.engine,
-    database: { id: before.database.id, image: before.database.image, pid: before.database.pid, startedAt: before.database.startedAt },
-    tool: { id: before.tool.id, image: before.tool.image, startedAt: before.tool.startedAt, finishedAt: before.tool.finishedAt, exitCode: before.tool.exitCode },
+    database: {
+      id: before.database.id,
+      image: before.database.image,
+      pid: before.database.pid,
+      startedAt: before.database.startedAt,
+    },
+    tool: {
+      id: before.tool.id,
+      image: before.tool.image,
+      startedAt: before.tool.startedAt,
+      finishedAt: before.tool.finishedAt,
+      exitCode: before.tool.exitCode,
+    },
     network: { id: before.network.id },
     volume: { createdAt: before.volume.createdAt },
     reads,
     hostConfigDifferentReads,
     changedFields: [...changedFields].sort(compareCodeUnits),
     unknownChanged,
-    onlyUlimitOrderDifference: hostConfigDifferentReads > 0 && orderOnlyReads === hostConfigDifferentReads && changedFields.size === 1 && changedFields.has("Ulimits") && !unknownChanged,
+    onlyUlimitOrderDifference:
+      hostConfigDifferentReads > 0 &&
+      orderOnlyReads === hostConfigDifferentReads &&
+      changedFields.size === 1 &&
+      changedFields.has("Ulimits") &&
+      !unknownChanged,
     ulimits: { orderOnlyReads, otherChangedReads },
-    fieldShapes: Object.fromEntries([...shapes].map(([field, values]) => [field, [...values].sort(compareCodeUnits)])),
+    fieldShapes: Object.fromEntries(
+      [...shapes].map(([field, values]) => [field, [...values].sort(compareCodeUnits)]),
+    ),
     readOnly: true,
     resourcesCreated: false,
     resourcesRemoved: false,

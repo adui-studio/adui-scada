@@ -7302,6 +7302,7 @@ pnpm run db:prisma8:gateway:lab:dual:observe
 以下固定命令供维护者在仓库根目录独占本机 Docker 时执行一次；必须核对上述 SHA-256，禁止自动清理或重试。
 
 <!-- E296-OOM-REPRO-BEGIN -->
+
 ```javascript
 import { randomBytes } from "node:crypto";
 import { resolve } from "node:path";
@@ -7317,12 +7318,18 @@ const creationId = randomBytes(16).toString("hex");
 const imageId = "sha256:09e3758be961e89b9109b7fcceffc62ff47b871db8fb7130fff4da0f5532429e";
 const command = ["-e", "process.exitCode = 0"];
 const never = "0001-01-01T00:00:00Z";
-const known = new Set(("Binds ContainerIDFile LogConfig NetworkMode PortBindings RestartPolicy AutoRemove VolumeDriver VolumesFrom ConsoleSize Annotations CapAdd CapDrop CgroupnsMode Dns DnsOptions DnsSearch ExtraHosts GroupAdd IpcMode Cgroup Links OomScoreAdj PidMode Privileged PublishAllPorts ReadonlyRootfs SecurityOpt StorageOpt Tmpfs UTSMode UsernsMode ShmSize Sysctls Runtime Umask Isolation Mounts MaskedPaths ReadonlyPaths Init CpuShares Memory NanoCpus CgroupParent BlkioWeight BlkioWeightDevice BlkioDeviceReadBps BlkioDeviceWriteBps BlkioDeviceReadIOps BlkioDeviceWriteIOps CpuPeriod CpuQuota CpuRealtimePeriod CpuRealtimeRuntime CpusetCpus CpusetMems Devices DeviceCgroupRules DeviceRequests MemoryReservation MemorySwap MemorySwappiness OomKillDisable PidsLimit Ulimits CpuCount CpuPercent IOMaximumIOps IOMaximumBandwidth").split(" "));
+const known = new Set(
+  "Binds ContainerIDFile LogConfig NetworkMode PortBindings RestartPolicy AutoRemove VolumeDriver VolumesFrom ConsoleSize Annotations CapAdd CapDrop CgroupnsMode Dns DnsOptions DnsSearch ExtraHosts GroupAdd IpcMode Cgroup Links OomScoreAdj PidMode Privileged PublishAllPorts ReadonlyRootfs SecurityOpt StorageOpt Tmpfs UTSMode UsernsMode ShmSize Sysctls Runtime Umask Isolation Mounts MaskedPaths ReadonlyPaths Init CpuShares Memory NanoCpus CgroupParent BlkioWeight BlkioWeightDevice BlkioDeviceReadBps BlkioDeviceWriteBps BlkioDeviceReadIOps BlkioDeviceWriteIOps CpuPeriod CpuQuota CpuRealtimePeriod CpuRealtimeRuntime CpusetCpus CpusetMems Devices DeviceCgroupRules DeviceRequests MemoryReservation MemorySwap MemorySwappiness OomKillDisable PidsLimit Ulimits CpuCount CpuPercent IOMaximumIOps IOMaximumBandwidth".split(
+    " ",
+  ),
+);
 let stage = "本机引擎与原镜像回执";
 let containerId;
 try {
   const { run } = createLocalDockerRunner();
-  const check = (condition) => { if (!condition) throw new Error("固定复现约束不一致"); };
+  const check = (condition) => {
+    if (!condition) throw new Error("固定复现约束不一致");
+  };
   const call = (args) => {
     const result = run(args, false, 30000);
     check(result.status === 0 && !result.error && typeof result.stdout === "string");
@@ -7330,31 +7337,78 @@ try {
   };
   const json = (args) => JSON.parse(call(args));
   const emptyList = (v) => v == null || (Array.isArray(v) && v.length === 0);
-  const emptyMap = (v) => v == null || (typeof v === "object" && !Array.isArray(v) && Object.keys(v).length === 0);
+  const emptyMap = (v) =>
+    v == null || (typeof v === "object" && !Array.isArray(v) && Object.keys(v).length === 0);
   const capabilities = () => {
     const server = json(["version", "--format", "{{json .Server}}"]);
-    const info = json(["info", "--format", '{"cgroupVersion":{{json .CgroupVersion}},"oomKillDisableSupported":{{json .OomKillDisable}}}']);
-    check(server.Version === "29.10.1" && server.ApiVersion === "1.57" && server.GitCommit === "54cd494" && server.Os === "linux" && server.Arch === "amd64" && info.cgroupVersion === "2" && info.oomKillDisableSupported === false);
-    return { version: server.Version, apiVersion: server.ApiVersion, gitCommit: server.GitCommit, ...info };
+    const info = json([
+      "info",
+      "--format",
+      '{"cgroupVersion":{{json .CgroupVersion}},"oomKillDisableSupported":{{json .OomKillDisable}}}',
+    ]);
+    check(
+      server.Version === "29.10.1" &&
+        server.ApiVersion === "1.57" &&
+        server.GitCommit === "54cd494" &&
+        server.Os === "linux" &&
+        server.Arch === "amd64" &&
+        info.cgroupVersion === "2" &&
+        info.oomKillDisableSupported === false,
+    );
+    return {
+      version: server.Version,
+      apiVersion: server.ApiVersion,
+      gitCommit: server.GitCommit,
+      ...info,
+    };
   };
   const engine = capabilities();
   const root = process.cwd();
-  const original = readBounded(resolve(root, ".artifacts/gateway-trust-native-tool/build-report-b2813a6a71b94d908f8fe92de7e31e72.json"), 2 * 1024 * 1024);
+  const original = readBounded(
+    resolve(
+      root,
+      ".artifacts/gateway-trust-native-tool/build-report-b2813a6a71b94d908f8fe92de7e31e72.json",
+    ),
+    2 * 1024 * 1024,
+  );
   const retained = reviewRetainedNativeToolBuildEvidence(root, original);
   const originalImage = JSON.parse(retained.inspect.toString("utf8"));
-  check(retained.iid === imageId && retained.report.retainedEvidenceMatched === true && retained.report.pinnedInputsMatched === true);
+  check(
+    retained.iid === imageId &&
+      retained.report.retainedEvidenceMatched === true &&
+      retained.report.pinnedInputsMatched === true,
+  );
   const verifyImage = () => {
     const image = json(["image", "inspect", "--format", "{{json .}}", imageId]);
-    check(equal(image, originalImage) && image.Id === imageId && image.Os === "linux" && image.Architecture === "amd64" && emptyMap(image.Config.Volumes) && emptyMap(image.Config.ExposedPorts) && emptyList(image.Config.OnBuild));
+    check(
+      equal(image, originalImage) &&
+        image.Id === imageId &&
+        image.Os === "linux" &&
+        image.Architecture === "amd64" &&
+        emptyMap(image.Config.Volumes) &&
+        emptyMap(image.Config.ExposedPorts) &&
+        emptyList(image.Config.OnBuild),
+    );
   };
   verifyImage();
   const roster = (id) => {
     const expected = id === undefined ? "" : id;
-    for (const filter of ["name=" + name, "label=" + projectLabel + "=" + name, "label=" + creationLabel + "=" + creationId]) {
-      check(call(["container", "ls", "--all", "--no-trunc", "--quiet", "--filter", filter]) === expected);
+    for (const filter of [
+      "name=" + name,
+      "label=" + projectLabel + "=" + name,
+      "label=" + creationLabel + "=" + creationId,
+    ]) {
+      check(
+        call(["container", "ls", "--all", "--no-trunc", "--quiet", "--filter", filter]) ===
+          expected,
+      );
     }
     for (const kind of ["network", "volume"]) {
-      for (const filter of ["name=" + name, "label=" + projectLabel + "=" + name, "label=" + creationLabel + "=" + creationId]) {
+      for (const filter of [
+        "name=" + name,
+        "label=" + projectLabel + "=" + name,
+        "label=" + creationLabel + "=" + creationId,
+      ]) {
         check(call([kind, "ls", "--quiet", "--filter", filter]) === "");
       }
     }
@@ -7362,16 +7416,131 @@ try {
   stage = "独立复现名册预检";
   roster();
   stage = "创建唯一独立容器";
-  const created = call(["container", "create", "--name", name, "--platform", "linux/amd64", "--pull", "never", "--network", "none", "--label", projectLabel + "=" + name, "--label", creationLabel + "=" + creationId, "--user", "10000:10000", "--workdir", "/workspace", "--read-only", "--cap-drop", "ALL", "--security-opt", "no-new-privileges=true", "--ipc", "private", "--cgroupns", "private", "--runtime", "runc", "--memory", "268435456", "--memory-swap", "268435456", "--cpus", "1", "--pids-limit", "64", "--shm-size", "16777216", "--restart", "no", "--log-driver", "none", "--no-healthcheck", "--entrypoint", "/usr/local/bin/node", imageId, ...command]);
+  const created = call([
+    "container",
+    "create",
+    "--name",
+    name,
+    "--platform",
+    "linux/amd64",
+    "--pull",
+    "never",
+    "--network",
+    "none",
+    "--label",
+    projectLabel + "=" + name,
+    "--label",
+    creationLabel + "=" + creationId,
+    "--user",
+    "10000:10000",
+    "--workdir",
+    "/workspace",
+    "--read-only",
+    "--cap-drop",
+    "ALL",
+    "--security-opt",
+    "no-new-privileges=true",
+    "--ipc",
+    "private",
+    "--cgroupns",
+    "private",
+    "--runtime",
+    "runc",
+    "--memory",
+    "268435456",
+    "--memory-swap",
+    "268435456",
+    "--cpus",
+    "1",
+    "--pids-limit",
+    "64",
+    "--shm-size",
+    "16777216",
+    "--restart",
+    "no",
+    "--log-driver",
+    "none",
+    "--no-healthcheck",
+    "--entrypoint",
+    "/usr/local/bin/node",
+    imageId,
+    ...command,
+  ]);
   check(/^[0-9a-f]{64}$/u.test(created));
   containerId = created;
   const snapshot = (phase) => {
     const item = json(["container", "inspect", "--format", "{{json .}}", containerId]);
     const { HostConfig: h, State: s, Config: c } = item;
-    check(item.Id === containerId && item.Name === "/" + name && item.Image === imageId && c.Labels[projectLabel] === name && c.Labels[creationLabel] === creationId && item.Path === "/usr/local/bin/node" && equal(item.Args, command) && equal(c.Entrypoint, [item.Path]) && equal(c.Cmd, command) && c.User === "10000:10000" && c.WorkingDir === "/workspace" && equal(c.Env, originalImage.Config.Env) && emptyMap(c.Volumes) && emptyMap(c.ExposedPorts));
-    check(h.NetworkMode === "none" && h.ReadonlyRootfs === true && h.Privileged === false && h.PublishAllPorts === false && h.AutoRemove === false && emptyMap(h.PortBindings) && emptyMap(item.NetworkSettings.Ports) && Object.keys(item.NetworkSettings.Networks ?? {}).every((key) => key === "none") && equal(h.CapDrop, ["ALL"]) && emptyList(h.CapAdd) && equal(h.SecurityOpt, ["no-new-privileges=true"]) && h.IpcMode === "private" && h.PidMode === "" && h.CgroupnsMode === "private" && h.Runtime === "runc" && h.Memory === 268435456 && h.MemorySwap === 268435456 && h.NanoCpus === 1000000000 && h.PidsLimit === 64 && h.ShmSize === 16777216 && (h.OomKillDisable === false || h.OomKillDisable === null) && h.RestartPolicy.Name === "no" && h.LogConfig.Type === "none" && emptyList(h.Binds) && emptyList(h.Mounts) && emptyList(h.VolumesFrom) && emptyMap(h.Tmpfs) && emptyList(h.Devices) && emptyList(h.DeviceRequests) && emptyList(h.DeviceCgroupRules) && Array.isArray(item.Mounts) && item.Mounts.length === 0);
-    check(s.Status === phase && s.Running === false && s.Paused === false && s.Restarting === false && s.Dead === false && s.OOMKilled === false && s.Error === "" && s.Pid === 0 && s.ExitCode === 0 && item.RestartCount === 0);
-    check(phase === "created" ? s.StartedAt === never && s.FinishedAt === never : s.StartedAt !== never && s.FinishedAt !== never && Number.isFinite(Date.parse(s.StartedAt)) && Date.parse(s.FinishedAt) >= Date.parse(s.StartedAt));
+    check(
+      item.Id === containerId &&
+        item.Name === "/" + name &&
+        item.Image === imageId &&
+        c.Labels[projectLabel] === name &&
+        c.Labels[creationLabel] === creationId &&
+        item.Path === "/usr/local/bin/node" &&
+        equal(item.Args, command) &&
+        equal(c.Entrypoint, [item.Path]) &&
+        equal(c.Cmd, command) &&
+        c.User === "10000:10000" &&
+        c.WorkingDir === "/workspace" &&
+        equal(c.Env, originalImage.Config.Env) &&
+        emptyMap(c.Volumes) &&
+        emptyMap(c.ExposedPorts),
+    );
+    check(
+      h.NetworkMode === "none" &&
+        h.ReadonlyRootfs === true &&
+        h.Privileged === false &&
+        h.PublishAllPorts === false &&
+        h.AutoRemove === false &&
+        emptyMap(h.PortBindings) &&
+        emptyMap(item.NetworkSettings.Ports) &&
+        Object.keys(item.NetworkSettings.Networks ?? {}).every((key) => key === "none") &&
+        equal(h.CapDrop, ["ALL"]) &&
+        emptyList(h.CapAdd) &&
+        equal(h.SecurityOpt, ["no-new-privileges=true"]) &&
+        h.IpcMode === "private" &&
+        h.PidMode === "" &&
+        h.CgroupnsMode === "private" &&
+        h.Runtime === "runc" &&
+        h.Memory === 268435456 &&
+        h.MemorySwap === 268435456 &&
+        h.NanoCpus === 1000000000 &&
+        h.PidsLimit === 64 &&
+        h.ShmSize === 16777216 &&
+        (h.OomKillDisable === false || h.OomKillDisable === null) &&
+        h.RestartPolicy.Name === "no" &&
+        h.LogConfig.Type === "none" &&
+        emptyList(h.Binds) &&
+        emptyList(h.Mounts) &&
+        emptyList(h.VolumesFrom) &&
+        emptyMap(h.Tmpfs) &&
+        emptyList(h.Devices) &&
+        emptyList(h.DeviceRequests) &&
+        emptyList(h.DeviceCgroupRules) &&
+        Array.isArray(item.Mounts) &&
+        item.Mounts.length === 0,
+    );
+    check(
+      s.Status === phase &&
+        s.Running === false &&
+        s.Paused === false &&
+        s.Restarting === false &&
+        s.Dead === false &&
+        s.OOMKilled === false &&
+        s.Error === "" &&
+        s.Pid === 0 &&
+        s.ExitCode === 0 &&
+        item.RestartCount === 0,
+    );
+    check(
+      phase === "created"
+        ? s.StartedAt === never && s.FinishedAt === never
+        : s.StartedAt !== never &&
+            s.FinishedAt !== never &&
+            Number.isFinite(Date.parse(s.StartedAt)) &&
+            Date.parse(s.FinishedAt) >= Date.parse(s.StartedAt),
+    );
     return item;
   };
   stage = "启动前独立容器复验";
@@ -7383,21 +7552,70 @@ try {
   call(["container", "start", "--attach", containerId]);
   stage = "退出态复验与脱敏比较";
   const after = snapshot("exited");
-  check(before.Created === after.Created && Date.parse(after.State.StartedAt) >= Date.parse(before.Created));
+  check(
+    before.Created === after.Created &&
+      Date.parse(after.State.StartedAt) >= Date.parse(before.Created),
+  );
   roster(containerId);
   verifyImage();
   check(equal(engine, capabilities()));
   const left = before.HostConfig;
   const right = after.HostConfig;
-  const changed = [...new Set([...Object.keys(left), ...Object.keys(right)])].filter((key) => Object.hasOwn(left, key) !== Object.hasOwn(right, key) || !equal(left[key], right[key])).sort();
+  const changed = [...new Set([...Object.keys(left), ...Object.keys(right)])]
+    .filter(
+      (key) =>
+        Object.hasOwn(left, key) !== Object.hasOwn(right, key) || !equal(left[key], right[key]),
+    )
+    .sort();
   const conversionReproduced = left.OomKillDisable === false && right.OomKillDisable === null;
   const onlyOomKillDisableChanged = conversionReproduced && equal(changed, ["OomKillDisable"]);
-  console.log(JSON.stringify({ status: "GATEWAY_TRUST_E296_OOM_REPRODUCTION_OBSERVED", engine, containerId, creationId, imageId, before: { status: before.State.Status, oomKillDisable: left.OomKillDisable }, after: { status: after.State.Status, oomKillDisable: right.OomKillDisable, startedAt: after.State.StartedAt, finishedAt: after.State.FinishedAt, exitCode: after.State.ExitCode }, conversionReproduced, onlyOomKillDisableChanged, hostConfigEqual: equal(left, right), changedFields: changed.filter((key) => known.has(key)), unknownChanged: changed.some((key) => !known.has(key)), resourcesCreated: true, resourcesStarted: true, resourcesRemoved: false, containerRetained: true, databaseAccessed: false, databaseWritten: false, databaseAdmissionPassed: false, planAdmitted: false, databaseWriteAdmitted: false, productionAdmitted: false }, null, 2));
+  console.log(
+    JSON.stringify(
+      {
+        status: "GATEWAY_TRUST_E296_OOM_REPRODUCTION_OBSERVED",
+        engine,
+        containerId,
+        creationId,
+        imageId,
+        before: { status: before.State.Status, oomKillDisable: left.OomKillDisable },
+        after: {
+          status: after.State.Status,
+          oomKillDisable: right.OomKillDisable,
+          startedAt: after.State.StartedAt,
+          finishedAt: after.State.FinishedAt,
+          exitCode: after.State.ExitCode,
+        },
+        conversionReproduced,
+        onlyOomKillDisableChanged,
+        hostConfigEqual: equal(left, right),
+        changedFields: changed.filter((key) => known.has(key)),
+        unknownChanged: changed.some((key) => !known.has(key)),
+        resourcesCreated: true,
+        resourcesStarted: true,
+        resourcesRemoved: false,
+        containerRetained: true,
+        databaseAccessed: false,
+        databaseWritten: false,
+        databaseAdmissionPassed: false,
+        planAdmitted: false,
+        databaseWriteAdmitted: false,
+        productionAdmitted: false,
+      },
+      null,
+      2,
+    ),
+  );
 } catch {
-  console.error("E-296 最小复现未完成：" + stage + "；保留现场，禁止重试或自动清理" + (containerId === undefined ? "" : "；容器 ID：" + containerId));
+  console.error(
+    "E-296 最小复现未完成：" +
+      stage +
+      "；保留现场，禁止重试或自动清理" +
+      (containerId === undefined ? "" : "；容器 ID：" + containerId),
+  );
   process.exitCode = 1;
 }
 ```
+
 <!-- E296-OOM-REPRO-END -->
 
 #### 2026-12-14 · A9-07c3b2 E-296 单容器实证及 OOM 启动转换精确修复候选
