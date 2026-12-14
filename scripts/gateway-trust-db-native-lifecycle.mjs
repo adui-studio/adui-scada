@@ -1,3 +1,4 @@
+import { performance } from "node:perf_hooks";
 import { isDeepStrictEqual } from "node:util";
 
 export const gatewayTrustNativeProbeCommand = Object.freeze({
@@ -115,6 +116,7 @@ const constraintFields = Object.freeze([
   "投影结构",
   "数据库状态及准入",
   "工具生命周期",
+  "HostConfig.OomKillDisable",
   "工具时间顺序",
   "固定内存挂载",
   "共享网络身份",
@@ -148,6 +150,7 @@ const comparisonPaths = Object.freeze([
   "tool.HostConfig.ReadonlyRootfs",
   "tool.HostConfig.SecurityOpt",
   "tool.HostConfig.CapDrop",
+  "tool.HostConfig.OomKillDisable",
   "tool.HostConfig",
   "tool.Config.Env",
   "tool.Config.Labels",
@@ -296,6 +299,77 @@ function rejectComparison(before, after) {
   rejectTransition(labels.join("；"));
 }
 
+/** @typedef {(args: string[], showOutput: boolean, timeout: number) => {status: number | null, stdout: string, error?: unknown}} OomReadPort 固定本机只读端口。 */
+/** @type {WeakMap<object, OomReadPort>} 仅保存本模块签发的同进程能力证据与原端口。 */
+const oomCapabilityReads = new WeakMap();
+
+/**
+ * 仅识别 E-296 已实机复现的固定引擎能力，不签发任何运行许可。
+ * 每次独立只读查询；失败或其他版本返回无证据，不允许兼容转换。
+ * @param {OomReadPort} run 同一固定本机端口。
+ * @param {string} toolId 本次已审核工具完整 ID。
+ * @param {number} [deadline] 原运行态观察的绝对单调时间预算。
+ */
+export function captureGatewayTrustNativeOomCapability(run, toolId, deadline) {
+  if (!/^[0-9a-f]{64}$/u.test(toolId)) return undefined;
+  /** @param {string[]} args 内部固定只读参数。 */
+  function read(args) {
+    const timeout =
+      deadline === undefined ? 30000 : Math.min(30000, Math.floor(deadline - performance.now()));
+    requireMatch(Number.isFinite(timeout) && timeout > 0);
+    const result = run(args, false, timeout);
+    requireMatch(
+      result?.status === 0 &&
+        !result.error &&
+        typeof result.stdout === "string" &&
+        (deadline === undefined || performance.now() < deadline),
+    );
+    return object(JSON.parse(result.stdout));
+  }
+  try {
+    const server = read(["version", "--format", "{{json .Server}}"]);
+    const info = read([
+      "info",
+      "--format",
+      '{"cgroupVersion":{{json .CgroupVersion}},"oomKillDisableSupported":{{json .OomKillDisable}}}',
+    ]);
+    requireMatch(
+      server.Version === "29.10.1" &&
+        server.ApiVersion === "1.57" &&
+        server.GitCommit === "54cd494" &&
+        server.Os === "linux" &&
+        server.Arch === "amd64" &&
+        info.cgroupVersion === "2" &&
+        info.oomKillDisableSupported === false,
+    );
+    const evidence = Object.freeze({ toolId });
+    oomCapabilityReads.set(evidence, run);
+    return evidence;
+  } catch {
+    // 不传播查询原值或异常；未取证时保留原严格比较。
+    return undefined;
+  }
+}
+
+/** @param {unknown} before 启动前能力证据。 @param {unknown} after 运行态能力证据。 @param {unknown} toolId 已审核工具完整 ID。 */
+function sameOomCapability(before, after, toolId) {
+  if (
+    before === null ||
+    typeof before !== "object" ||
+    after === null ||
+    typeof after !== "object" ||
+    before === after
+  )
+    return false;
+  const run = oomCapabilityReads.get(before);
+  return (
+    run !== undefined &&
+    oomCapabilityReads.get(after) === run &&
+    readComparisonPath(before, "toolId").value === toolId &&
+    readComparisonPath(after, "toolId").value === toolId
+  );
+}
+
 /**
  * 仅规范化 Docker 共享网络启动时继承的五个字段；值必须来自同一数据库代次。
  * 创建态只接受空值、默认自身主机名或已经继承的值，运行与退出态必须精确匹配。
@@ -372,6 +446,9 @@ function stable(raw, phase, network, mark) {
   );
   mark("工具生命周期");
   reviewGatewayTrustNativeProbeLifecycle(tool, phase);
+  mark("HostConfig.OomKillDisable");
+  const oom = readComparisonPath(tool, "HostConfig.OomKillDisable");
+  requireMatch(oom.present && (oom.value === false || oom.value === null));
   mark("工具时间顺序");
   if (phase !== "created")
     requireMatch(
@@ -421,8 +498,17 @@ function stableWithDiagnostic(raw, phase, network) {
  * @param {unknown} after 已审核后置快照。
  * @param {"running" | "exited"} next 工具唯一允许的下一状态。
  * @param {unknown} network 经同进程反复核验的数据库网络派生字段。
+ * @param {unknown} [oomBefore] 本次启动前固定引擎能力证据。
+ * @param {unknown} [oomAfter] 本次运行态固定引擎能力证据。
  */
-export function reviewGatewayTrustNativeProbeTransition(before, after, next, network) {
+export function reviewGatewayTrustNativeProbeTransition(
+  before,
+  after,
+  next,
+  network,
+  oomBefore,
+  oomAfter,
+) {
   if (next !== "running" && next !== "exited") rejectTransition("过渡顺序不一致");
   const previousStable = stableWithDiagnostic(
     before,
@@ -430,8 +516,29 @@ export function reviewGatewayTrustNativeProbeTransition(before, after, next, net
     network,
   );
   const currentStable = stableWithDiagnostic(after, next, network);
-  if (!isDeepStrictEqual(previousStable, currentStable))
-    rejectComparison(previousStable, currentStable);
+  const oomPath = "tool.HostConfig.OomKillDisable";
+  const toolId = readComparisonPath(previousStable, "tool.Id").value;
+  const compatibleOom =
+    next === "running" &&
+    readComparisonPath(currentStable, "tool.Id").value === toolId &&
+    readComparisonPath(previousStable, oomPath).value === false &&
+    readComparisonPath(currentStable, oomPath).value === null &&
+    sameOomCapability(oomBefore, oomAfter, toolId);
+  // 仅在比较副本中单向规范已实证字段，不修改原快照或指纹。
+  const comparableBefore = compatibleOom
+    ? {
+        ...previousStable,
+        tool: {
+          ...previousStable.tool,
+          HostConfig: {
+            ...object(object(previousStable.tool).HostConfig),
+            OomKillDisable: null,
+          },
+        },
+      }
+    : previousStable;
+  if (!isDeepStrictEqual(comparableBefore, currentStable))
+    rejectComparison(comparableBefore, currentStable);
   if (next === "exited") {
     const previous = object(object(object(before).tool).State);
     const current = object(object(object(after).tool).State);

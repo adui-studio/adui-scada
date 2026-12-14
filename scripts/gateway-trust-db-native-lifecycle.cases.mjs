@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  captureGatewayTrustNativeOomCapability,
   classifyGatewayTrustNativeProbeTransitionFailure,
   gatewayTrustNativeProbeCommand,
   isGatewayTrustNativeProbeTransitionDiagnostic,
@@ -63,7 +64,12 @@ function fixture() {
       StartedAt: never,
       FinishedAt: never,
     },
-    HostConfig: { NetworkMode: "container:" + "b".repeat(64), ReadonlyRootfs: true },
+    HostConfig:
+      /** @type {{NetworkMode: string, ReadonlyRootfs: boolean, OomKillDisable?: boolean | null}} 固定宿主配置夹具，允许负向缺失测试。 */ ({
+        NetworkMode: "container:" + "b".repeat(64),
+        ReadonlyRootfs: true,
+        OomKillDisable: false,
+      }),
     Mounts:
       /** @type {{Type: string, Destination: string, RW: boolean, Source?: string}[]} 固定内存挂载。 */ ([]),
   };
@@ -409,4 +415,208 @@ void test("同次深比较报告全部固定差异并折叠未知子键", () => 
     isGatewayTrustNativeProbeTransitionDiagnostic("创建态约束：HostsPath；创建态约束：HostsPath"),
     false,
   );
+});
+
+/** @param {Record<string, unknown>} serverPatch 固定引擎负向补丁。 @param {Record<string, unknown>} infoPatch 固定能力负向补丁。 */
+function oomReadPort(serverPatch = {}, infoPatch = {}) {
+  /** @type {string[]} 固定查询记录。 */
+  const calls = [];
+  /** @param {string[]} args 固定只读参数。 @param {boolean} showOutput 原始输出开关。 @param {number} timeout 单次预算。 */
+  const run = (args, showOutput, timeout) => {
+    assert.equal(showOutput, false);
+    assert.ok(timeout > 0 && timeout <= 30000);
+    calls.push(args.join(" "));
+    if (isVersionQuery(args))
+      return {
+        status: 0,
+        stdout: JSON.stringify({
+          Version: "29.10.1",
+          ApiVersion: "1.57",
+          GitCommit: "54cd494",
+          Os: "linux",
+          Arch: "amd64",
+          ...serverPatch,
+        }),
+      };
+    assert.deepEqual(args, [
+      "info",
+      "--format",
+      '{"cgroupVersion":{{json .CgroupVersion}},"oomKillDisableSupported":{{json .OomKillDisable}}}',
+    ]);
+    return {
+      status: 0,
+      stdout: JSON.stringify({
+        cgroupVersion: "2",
+        oomKillDisableSupported: false,
+        ...infoPatch,
+      }),
+    };
+  };
+  return { run, count: () => calls.length };
+}
+
+/** @param {string[]} args 待读取的固定参数。 */
+function isVersionQuery(args) {
+  return (
+    args.length === 3 &&
+    args[0] === "version" &&
+    args[1] === "--format" &&
+    args[2] === "{{json .Server}}"
+  );
+}
+
+function oomFixture() {
+  const { before, running, exited } = fixture();
+  running.tool.HostConfig.OomKillDisable = null;
+  exited.tool.HostConfig.OomKillDisable = null;
+  const { run, count } = oomReadPort();
+  const first = captureGatewayTrustNativeOomCapability(run, before.tool.Id);
+  const second = captureGatewayTrustNativeOomCapability(run, before.tool.Id);
+  assert.ok(first && second);
+  return { before, running, exited, run, first, second, count };
+}
+
+void test("仅经同端口两次实证能力核验允许创建到运行 OOM 配置单向转换", () => {
+  const { before, running, exited, first, second, count } = oomFixture();
+  const originalBefore = structuredClone(before);
+  const originalRunning = structuredClone(running);
+  reviewGatewayTrustNativeProbeTransition(before, running, "running", databaseNetwork, first, second);
+  reviewTransition(running, exited, "exited");
+  assert.equal(count(), 4);
+  assert.deepEqual(before, originalBefore);
+  assert.deepEqual(running, originalRunning);
+});
+
+void test("缺失、复制、同一对象、异端口及错工具能力证据均不能放宽 OOM 比较", () => {
+  const { before, running, first, second, run } = oomFixture();
+  const otherPort = oomReadPort().run;
+  const other = captureGatewayTrustNativeOomCapability(otherPort, before.tool.Id);
+  const wrongId = captureGatewayTrustNativeOomCapability(run, "c".repeat(64));
+  for (const pair of [
+    [undefined, undefined],
+    [first, undefined],
+    [undefined, second],
+    [{ ...first }, second],
+    [first, { ...second }],
+    [first, first],
+    [first, other],
+    [first, wrongId],
+  ]) {
+    assertTransitionDiagnostic(
+      () =>
+        reviewGatewayTrustNativeProbeTransition(before, running, "running", databaseNetwork, pair[0], pair[1]),
+      "深比较：tool.HostConfig.OomKillDisable，类型不同",
+    );
+  }
+});
+
+void test("其他引擎、能力、错误查询与过期预算不能签发 OOM 兼容证据", () => {
+  const id = "a".repeat(64);
+  for (const patch of [
+    { Version: "29.10.2" },
+    { ApiVersion: "1.56" },
+    { GitCommit: "0000000" },
+    { Os: "windows" },
+    { Arch: "arm64" },
+  ]) {
+    assert.equal(captureGatewayTrustNativeOomCapability(oomReadPort(patch).run, id), undefined);
+  }
+  for (const patch of [
+    { cgroupVersion: "1" },
+    { oomKillDisableSupported: true },
+    { oomKillDisableSupported: "false" },
+    { oomKillDisableSupported: undefined },
+  ]) {
+    assert.equal(captureGatewayTrustNativeOomCapability(oomReadPort({}, patch).run, id), undefined);
+  }
+  assert.equal(captureGatewayTrustNativeOomCapability(() => ({ status: 1, stdout: "" }), id), undefined);
+  assert.equal(captureGatewayTrustNativeOomCapability(() => ({ status: 0, stdout: "{" }), id), undefined);
+  assert.equal(
+    captureGatewayTrustNativeOomCapability(() => {
+      throw new Error("不应回显");
+    }, id),
+    undefined,
+  );
+  const expired = oomReadPort();
+  assert.equal(captureGatewayTrustNativeOomCapability(expired.run, id, 0), undefined);
+  assert.equal(expired.count(), 0);
+  assert.equal(captureGatewayTrustNativeOomCapability(expired.run, "错误容器"), undefined);
+  assert.equal(expired.count(), 0);
+});
+
+void test("OOM 字段缺失、非法启用及逆向转换始终拒绝", () => {
+  const f = oomFixture();
+  for (const value of [true, undefined]) {
+    const before = structuredClone(f.before);
+    before.tool.HostConfig.OomKillDisable = value;
+    assertTransitionDiagnostic(
+      () =>
+        reviewGatewayTrustNativeProbeTransition(before, f.running, "running", databaseNetwork, f.first, f.second),
+      "创建态约束：HostConfig.OomKillDisable",
+    );
+    const running = structuredClone(f.running);
+    running.tool.HostConfig.OomKillDisable = value;
+    assertTransitionDiagnostic(
+      () =>
+        reviewGatewayTrustNativeProbeTransition(f.before, running, "running", databaseNetwork, f.first, f.second),
+      "运行态约束：HostConfig.OomKillDisable",
+    );
+  }
+  const missing = structuredClone(f.running);
+  delete missing.tool.HostConfig.OomKillDisable;
+  assertTransitionDiagnostic(
+    () =>
+      reviewGatewayTrustNativeProbeTransition(f.before, missing, "running", databaseNetwork, f.first, f.second),
+    "运行态约束：HostConfig.OomKillDisable",
+  );
+  f.before.tool.HostConfig.OomKillDisable = null;
+  f.running.tool.HostConfig.OomKillDisable = false;
+  assertTransitionDiagnostic(
+    () =>
+      reviewGatewayTrustNativeProbeTransition(f.before, f.running, "running", databaseNetwork, f.first, f.second),
+    "深比较：tool.HostConfig.OomKillDisable，类型不同",
+  );
+});
+
+void test("运行到退出不允许 OOM 配置变化即使具备有效能力证据", () => {
+  const { running, exited, first, second } = oomFixture();
+  running.tool.HostConfig.OomKillDisable = false;
+  assertTransitionDiagnostic(
+    () =>
+      reviewGatewayTrustNativeProbeTransition(running, exited, "exited", databaseNetwork, first, second),
+    "深比较：tool.HostConfig.OomKillDisable，类型不同",
+  );
+});
+
+void test("合法 OOM 转换不能掩盖权限、其他字段或未知键漂移", () => {
+  const { before, running, first, second } = oomFixture();
+  running.tool.HostConfig.ReadonlyRootfs = false;
+  assertTransitionDiagnostic(
+    () =>
+      reviewGatewayTrustNativeProbeTransition(before, running, "running", databaseNetwork, first, second),
+    "深比较：tool.HostConfig.ReadonlyRootfs，值不同",
+  );
+  running.tool.HostConfig.ReadonlyRootfs = true;
+  const a = {
+    ...before,
+    tool: { ...before.tool, HostConfig: { ...before.tool.HostConfig, 不应回显的键: "前置" } },
+  };
+  const b = {
+    ...running,
+    tool: { ...running.tool, HostConfig: { ...running.tool.HostConfig, 不应回显的键: "后置" } },
+  };
+  assertTransitionDiagnostic(
+    () =>
+      reviewGatewayTrustNativeProbeTransition(a, b, "running", databaseNetwork, first, second),
+    "深比较：tool.HostConfig，值不同",
+  );
+});
+
+void test("相等的 OOM 安全值仍按原严格比较处理而不要求额外能力", () => {
+  const { before, running, exited } = fixture();
+  reviewTransition(before, running, "running");
+  reviewTransition(running, exited, "exited");
+  for (const item of [before, running, exited]) item.tool.HostConfig.OomKillDisable = null;
+  reviewTransition(before, running, "running");
+  reviewTransition(running, exited, "exited");
 });

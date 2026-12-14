@@ -17,6 +17,7 @@ import {
   verifyGatewayTrustNativeToolLocalImage,
 } from "./gateway-trust-db-native-tool.mjs";
 import {
+  captureGatewayTrustNativeOomCapability,
   classifyGatewayTrustNativeProbeTransitionFailure,
   reviewGatewayTrustNativeProbeTransition,
 } from "./gateway-trust-db-native-lifecycle.mjs";
@@ -1252,10 +1253,10 @@ export async function startGatewayTrustDbDualNativeProbe(runner, record) {
   let stage = "工具启动前双容器复验";
   /** @type {{transitionDiagnostic?: string}} 本次失败过渡的固定诊断，不保留原始值或异常文本。 */
   const transitionEvidence = {};
-  /** @param {unknown} before 前置快照。 @param {unknown} after 后置快照。 @param {"running" | "exited"} next 固定下一状态。 @param {unknown} network 同代次共享网络来源。 */
-  function reviewTransition(before, after, next, network) {
+  /** @param {unknown} before 前置快照。 @param {unknown} after 后置快照。 @param {"running" | "exited"} next 固定下一状态。 @param {unknown} network 同代次共享网络来源。 @param {unknown} [oomBefore] 启动前引擎能力。 @param {unknown} [oomAfter] 运行态引擎能力。 */
+  function reviewTransition(before, after, next, network, oomBefore, oomAfter) {
     try {
-      reviewGatewayTrustNativeProbeTransition(before, after, next, network);
+      reviewGatewayTrustNativeProbeTransition(before, after, next, network, oomBefore, oomAfter);
     } catch (error) {
       const diagnostic = classifyGatewayTrustNativeProbeTransitionFailure(error);
       if (diagnostic !== undefined) transitionEvidence.transitionDiagnostic = diagnostic;
@@ -1273,6 +1274,12 @@ export async function startGatewayTrustDbDualNativeProbe(runner, record) {
   try {
     assertCurrent();
     const before = dualHostSnapshot(context, record.toolId, true);
+    requireMatch(
+      Object.hasOwn(before.tool.HostConfig, "OomKillDisable") &&
+        (before.tool.HostConfig.OomKillDisable === false ||
+          before.tool.HostConfig.OomKillDisable === null),
+      "可信采集工具启动前 OomKillDisable 证据无效",
+    );
     requireMatch(
       reservationFingerprint(before) === record.runtimeHostFingerprint &&
         isDeepStrictEqual(dualHostSnapshot(context, record.toolId, true), before),
@@ -1305,6 +1312,10 @@ export async function startGatewayTrustDbDualNativeProbe(runner, record) {
       );
     }
     assertNetworkCurrent(context.run);
+    const oomBefore =
+      before.tool.HostConfig.OomKillDisable === false
+        ? captureGatewayTrustNativeOomCapability(context.run, record.toolId)
+        : undefined;
     assertCurrent();
     stage = "固定工具附着及双运行态观察";
     const deadline = performance.now() + 15000;
@@ -1339,7 +1350,11 @@ export async function startGatewayTrustDbDualNativeProbe(runner, record) {
         stage = "工具运行态共享网络来源复验";
         assertNetworkCurrent(bounded.run);
         stage = "工具运行态共享网络过渡比较";
-        reviewTransition(before, current, "running", databaseNetwork);
+        const oomAfter =
+          oomBefore !== undefined && current.tool.HostConfig.OomKillDisable === null
+            ? captureGatewayTrustNativeOomCapability(context.run, record.toolId, deadline)
+            : undefined;
+        reviewTransition(before, current, "running", databaseNetwork, oomBefore, oomAfter);
         stage = "工具运行态再次复核";
         requireMatch(
           isDeepStrictEqual(dualHostSnapshot(bounded, record.toolId, true, "running"), current),

@@ -463,3 +463,5 @@ A9-17 及开放 PR 中的 A9-18～A9-20 等扩展标记亦不得被重新分配�
 - PR #308 2026-12-14 · A9-07c3b2 E-296 固定只读观察实机通过：d34870ac 原生 Node 独立六项全过、真实 24 次 HostConfig 无变化、Ulimits 和 OomKillDisable 均为 null，退出 0；E-298 实际交付关闭。依 [ADR-0080 第 11.8.122 节](adr/0080-gateway-trust-postgresql-transaction.md) 优先核验实际 cgroup 与 OomKillDisable 能力及创建 false→启动 null 源码候选；独立无数据库最小复现另行授权，E-296 根因及 SCRAM 未关闭，保留现场、原 Draft，不改门禁。
 
 - PR #308 2026-12-14 · A9-07c3b2 E-296 引擎能力只读验收通过：890ce184、29.10.1/54cd494、cgroup v2、OomKillDisable 支持=false、退出 0；维护者明确同意固定独立单容器复现，依 ADR-0080 §11.8.123 及 HARNESS 一次性命令执行，九组协作 Node 替身通过，真实转换未验收，保留原现场，不修改门禁、不合并。
+
+- PR #308 2026-12-14 · A9-07c3b2 E-296 独立单容器实机复现通过：5335f7bb 固定摘要、真实 false→null、仅 OomKillDisable 一项变化、未知=false、零退出。依 [ADR-0080 第 11.8.124 节](adr/0080-gateway-trust-postgresql-transaction.md) 完成精确转换候选及七项负向回归，协作原生 20/20、宿主适配 8/8；正式 Windows 质量及完整双容器实机待验收。保留现有现场、独立复现容器，不放宽其他安全门禁，不合并。
