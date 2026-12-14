@@ -475,3 +475,5 @@ A9-17 及开放 PR 中的 A9-18～A9-20 等扩展标记亦不得被重新分配�
 - PR #308 2026-12-14 · A9-07c3b2 E-300 Windows 实机关闭：8ceea4c5、Markdown 114、原固定输入摘要匹配（1361 字节）、真实只读停止计划退出 0，原代次资源完整保留。依 [ADR-0080 第 11.8.128 节](adr/0080-gateway-trust-postgresql-transaction.md) 仅进入本代独立停止，实际零退出后再生成新的只读永久退役计划并单独确认删除；保留原镜像、构建证据及独立复现容器。E-296 真实双容器及 SCRAM 未关闭，原 Draft，不重复宿主专项。
 
 - PR #308 2026-12-14 · A9-07c3b2 本代真实独立停止通过：299d4392、114 份 Markdown、原固定输入摘要匹配；实际 GATEWAY_TRUST_DUAL_RETAINED_LAB_STOPPED、数据库零退出、工具退出 1、原代次及全部资源保留。末行退出码数字粘贴不全，成功分支已进入。依 [ADR-0080 第 11.8.129 节](adr/0080-gateway-trust-postgresql-transaction.md) 仅推进独立只读永久退役计划，尚无新退役摘要、不删除、不重复停止、不重跑；E-296 实机及 SCRAM 未关闭，原 Draft。
+
+- PR #308 2026-12-14 · A9-07c3b2 本代真实永久退役计划通过：f19b6c89、114 份 Markdown、原固定输入摘要匹配；实际 GATEWAY_TRUST_DUAL_RETAINED_RETIREMENT_PLAN、独立新退役摘要及退出 0、原代次全部资源保留。依 [ADR-0080 第 11.8.130 节](adr/0080-gateway-trust-postgresql-transaction.md) 仅推进实际新摘要绑定的四阶段精确永久退役，由维护者显式确认执行；保留两镜像、原构建证据、独立复现容器及其他资源，不强制、不重试、不自动重跑。E-296 实机及 SCRAM 未关闭，原 Draft。

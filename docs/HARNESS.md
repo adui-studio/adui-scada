@@ -7867,3 +7867,68 @@ try {
 ```
 
 本轮只补录维护者实际停止证据并复核现有固定选择器、CLI、宿主 Reader、退出态比较、分用途指纹、编排器与 package.json，不修改正式代码、依赖、锁、Schema、镜像、固定摘要或审批门禁。错误复盘全文已重新取得并筛查相关条目，未逐段通读；不开始代码修改。未执行新的宿主专项、正式 Vite+ 或全仓文档检查，不访问维护者本机 Docker，不实际停止、删除或访问数据库。不重复已通过的 248 项宿主专项（247 通过、1 既有平台跳过），E-300 继续关闭。E-296 修正后真实双容器复验、原生 SCRAM、空库预览、业务十二表、完整 ACL 与生产准入仍未验收。PR #308 保持 Draft、Assignee adui-dev，不合并、不改变路线。
+
+#### 2026-12-14 · A9-07c3b2 本代 HostConfig 失败现场真实永久退役计划通过
+
+维护者 Windows 实际执行 §11.8.129 独立只读永久退役计划，快进 `299d4392` 至 `f19b6c896f4150d18b301351763736878812b6d7`，`docs:check` 114 份 Markdown 通过。原报告磁盘 SHA-256 `4629a4f7a8b5b3e478f06d0de65ef1ea0b9909c3a13b13ebf209a8c20127812e`、PowerShell 输出编码 utf-8；Node 实际标准输入 1361 字节、SHA-256 `95cb540c79ee34ff43128b5d9d390fce9db9dbeb7b4bcc0a73e6e2ddc502611f`、expectedMatched=true。正式 CLI 返回 GATEWAY_TRUST_DUAL_RETAINED_RETIREMENT_PLAN、diagnosticOnly=true、toolDisposition=FAILED_PROBE_EXITED、toolNeverStarted=false、toolExitCode=1、resourcesRetained=true、resourcesRemoved=false，最终退出码 0。本代新 retirementFingerprint 为 `a91aefb8bc6846e8d2bad3cda5cbcc0d200f9776b50ba2969f75434b826dd3ca`，与已使用的 stopFingerprint `27f9647c3688246b660b8cbac6b98b4d7d0c2b917bf07138e510453204e9817f` 分属不同用途；本轮仅关闭真实只读退役计划，不将摘要生成视为永久删除完成。
+
+实际报告创建代次 `0b5c1577b9e24bbf852462c166380c09`、数据库 ID `ee41cfeb22786ec532af3e3119bdf5a1285b35e3d4ed15c6f31da6e4ecca7cb9`、工具 ID `d88652e6cdc23dbc1dd58893de35873b62c190e23a30d6376d0b26fdffbf1544`、网络 ID `15130eec8382106e1875713b96a248fba86ae84368b4280d26f67af5e6e5cb2c`、卷 adui-scada-gateway-trust-data、数据库启动 UTC 2026-12-14T03:15:00.441736873Z、工具起止 UTC 2026-12-14T03:15:22.425370535Z / 2026-12-14T03:15:24.728086839Z，及数据库镜像 sha256:3fb624f672a1cb628d0bdc0f533cffad31345421eedf16ab1f85ed1ea0d07d2e、工具镜像 sha256:09e3758be961e89b9109b7fcceffc62ff47b871db8fb7130fff4da0f5532429e、构建元数据 sha256:4aafb9c060c0a3ca5f7f317c5cacb721dda40da9e6b031db5c269dfe75761f60、原构建报告输入摘要，均与 §11.8.128～129 已审查报告及固定选择器的相应字段一致。实际 databaseAccessed、databaseWritten、resourcesCreated、clusterIdentityVerified、databaseAuthenticated、recordRecreated、reusableSession、startupAdmitted、databaseAdmissionPassed、planAdmitted、databaseWriteAdmitted、productionAdmitted 均为 false。计划成功由正式 requireFull 门禁核验数据库零退出、PID 为 0、工具固定退出 1、无 OOM/错误及精确名册；计划 JSON 不单列数据库退出码，不将未输出字段伪作本次日志。
+
+维护者在收到本代实际只读永久退役计划后同意继续。§11.8.126 已记录本代专用实验数据卷可永久丢弃且无需备份的范围；本轮仅准备由维护者本人在原 Windows 仓库根目录、独占本机 Docker 时显式执行的独立确认命令 `--failed-probe-hostconfig --retire --confirm-delete-disposable-retained-failed-probe-lab a91aefb8bc6846e8d2bad3cda5cbcc0d200f9776b50ba2969f75434b826dd3ca`，不代为执行，不扩大授权。沿用 §11.8.127 已实机验证的同一有界标准输入 Buffer 门禁及原 CLI，不修改原报告或其固定摘要。正式入口在任何删除前重新审核原回执、镜像、完整退出态和实际名册，双次稳定读取并重算独立 retire 用途摘要；仅完全匹配时按固定工具容器、零退出数据库容器、专用数据卷、专用内部网络顺序执行四次非强制删除，每步前后双次复核且严格核验剩余资源。第三步将永久丢弃该专用实验卷数据，不涉及任何其他卷、正式数据库、两镜像、原构建证据、独立 OOM 复现容器或根 .env；若当前不再同意丢弃该卷，不得执行。任何拒绝、超时、漂移或部分删除保留剩余现场，不重试、不跳步、不强制、不另行手工清理、不重建或接管。成功预期 GATEWAY_TRUST_DUAL_RETAINED_LAB_REMOVED、resourcesRemoved=true、resourcesAbsent=true、toolRemoved=true、databaseRemoved=true、volumeRemoved=true、networkRemoved=true、imagesRetained=true、originalBuildEvidenceRetained=true、dataVolumeContentVerified=false、最终退出 0。该结果仅证明本代固定退役完成，不构成业务数据验证、数据库认证或生产准入。只有取得并审核实际成功报告后，方可独立评审下一代 OOM 修正后真实双容器复验，不自动重跑。
+
+以下命令是实际永久退役，不是只读计划。仅在维护者明确接受本代专用实验卷永久丢弃、独占本机 Docker 的条件下执行一次；不使用其他代次的入口或摘要。
+
+```powershell
+& {
+    $ErrorActionPreference = "Stop"
+    $report = ".artifacts/gateway-trust-native-tool/build-report-b2813a6a71b94d908f8fe92de7e31e72.json"
+    if (-not (Test-Path -LiteralPath $report -PathType Leaf)) {
+        throw "原构建报告不存在"
+    }
+    $size = (Get-Item -LiteralPath $report).Length
+    if ($size -le 0 -or $size -gt 2MB) {
+        throw "原构建报告文件长度异常"
+    }
+    Write-Host "磁盘文件 SHA-256：$((Get-FileHash -LiteralPath $report -Algorithm SHA256).Hash.ToLowerInvariant())"
+    Write-Host "PowerShell 输出编码：$($OutputEncoding.WebName)"
+    $probe = @'
+const { readSync } = require('node:fs');
+const { createHash } = require('node:crypto');
+const { spawnSync } = require('node:child_process');
+const expected = '95cb540c79ee34ff43128b5d9d390fce9db9dbeb7b4bcc0a73e6e2ddc502611f';
+const limit = 2 * 1024 * 1024;
+try {
+  const buffer = Buffer.alloc(limit + 1);
+  let size = 0;
+  while (size < buffer.length) {
+    const count = readSync(0, buffer, size, buffer.length - size, null);
+    if (count === 0) break;
+    size += count;
+  }
+  const bytes = buffer.subarray(0, size);
+  const actual = createHash('sha256').update(bytes).digest('hex');
+  const matched = size > 0 && size <= limit && actual === expected;
+  console.log(JSON.stringify({ stdinBytes: size, stdinSha256: actual, expectedMatched: matched }));
+  if (!matched) {
+    process.exitCode = 1;
+  } else {
+    const result = spawnSync(process.execPath, [
+      'scripts/gateway-trust-db-dual-retirement-cli.mjs',
+      '--failed-probe-hostconfig',
+      '--retire',
+      '--confirm-delete-disposable-retained-failed-probe-lab',
+      'a91aefb8bc6846e8d2bad3cda5cbcc0d200f9776b50ba2969f75434b826dd3ca',
+    ], { input: bytes, stdio: ['pipe', 'inherit', 'inherit'], windowsHide: true, shell: false });
+    if (result.error || result.signal || result.status !== 0) process.exitCode = 1;
+  }
+} catch { process.exitCode = 1; }
+'@
+    Get-Content -Raw -LiteralPath $report | node --input-type=commonjs -e $probe
+    if ($LASTEXITCODE -ne 0) {
+        throw "标准输入摘要或本代永久退役未通过，保留剩余现场，禁止重试"
+    }
+    Write-Host "本代永久退役退出码：0"
+}
+```
+
+本轮只补录维护者实际只读计划证据并核对现有固定选择器、CLI、宿主 Reader、退出态审核、分用途指纹、四阶段编排与 package.json，不修改正式代码、依赖、锁、Schema、镜像、固定摘要或审批门禁。错误复盘全文已重新取得并筛查相关条目，未逐段通读；不开始正式代码修改。未执行新的宿主专项、正式 Vite+ 或全仓文档检查，不访问维护者本机 Docker，不实际删除、停止或访问数据库。不重复已通过的 248 项宿主专项（247 通过、1 既有平台跳过），E-300 继续关闭。E-296 修正后真实双容器复验、原生 SCRAM、空库预览、业务十二表、完整 ACL 与生产准入仍未验收。PR #308 保持 Draft、Assignee adui-dev，不合并、不改变路线。
