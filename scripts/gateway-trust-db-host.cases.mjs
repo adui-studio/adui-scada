@@ -7,6 +7,7 @@ import {
   preflightGatewayTrustDbHost,
   verifyPreparedGatewayTrustDbHost,
   createGatewayTrustRetainedClusterHostCandidate,
+  verifyGatewayTrustRetainedCredentialHostCandidate,
 } from "./gateway-trust-db-host.mjs";
 
 import { verifyPreparedGatewayTrustDbReadBoundaries } from "./gateway-trust-db-boundary.mjs";
@@ -547,4 +548,23 @@ void test("保留集群正式宿主接线拒绝伪造登记且不调用任何执
   await assert.rejects(registry.register(run, {}), /已使用/u);
   assert.equal(opens, 0);
   assert.equal(reads, 0);
+});
+
+void test("保留凭据元数据宿主接线拒绝伪造登记且不执行观察", () => {
+  let reads = 0;
+  let observations = 0;
+  const run = () => {
+    reads++;
+    return { status: 0, stdout: "" };
+  };
+  const readFixture = () => {
+    observations++;
+    throw new Error("不应执行离线观察替身");
+  };
+  assert.throws(
+    () => verifyGatewayTrustRetainedCredentialHostCandidate(run, {}, readFixture),
+    /宿主消费失败/u,
+  );
+  assert.equal(reads, 0);
+  assert.equal(observations, 0);
 });

@@ -41,6 +41,7 @@ import {
   gatewayTrustRetainedAuthTarget,
 } from "./gateway-trust-db-retained-auth-state.mjs";
 import { createGatewayTrustRetainedClusterCandidate } from "./gateway-trust-db-retained-cluster-session.mjs";
+import { verifyGatewayTrustRetainedCredentialMetadataCandidate } from "./gateway-trust-db-retained-credential-metadata.mjs";
 
 const indexDigest = "sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e";
 const manifestDigest = "sha256:3fb624f672a1cb628d0bdc0f533cffad31345421eedf16ab1f85ed1ea0d07d2e";
@@ -2528,6 +2529,21 @@ export function createGatewayTrustRetainedClusterHostCandidate(openFixture) {
   return createGatewayTrustRetainedClusterCandidate(
     (run, record) => retainedAuthRegistry.beginCluster(run, record),
     openFixture,
+  );
+}
+
+/**
+ * 绑定原成功代次宿主登记器，仅装配离线元数据观察替身，不提供 Docker 执行入口。
+ * @param {Parameters<typeof verifyGatewayTrustRetainedCredentialMetadataCandidate>[1]} run 原本机端口。
+ * @param {unknown} record 原始宿主登记。
+ * @param {import("./gateway-trust-db-retained-credential-metadata.mjs").ReadFixture} readFixture 离线观察替身。
+ */
+export function verifyGatewayTrustRetainedCredentialHostCandidate(run, record, readFixture) {
+  return verifyGatewayTrustRetainedCredentialMetadataCandidate(
+    (port, original) => retainedAuthRegistry.beginCluster(port, original),
+    run,
+    record,
+    readFixture,
   );
 }
 
