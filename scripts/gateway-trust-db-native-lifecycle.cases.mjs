@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  classifyGatewayTrustNativeProbeTransitionFailure,
   gatewayTrustNativeProbeCommand,
+  isGatewayTrustNativeProbeTransitionDiagnostic,
   reviewGatewayTrustNativeProbeLifecycle,
   reviewGatewayTrustNativeFailedProbeLifecycle,
   reviewGatewayTrustNativeProbeTransition,
@@ -284,4 +286,119 @@ void test("失败探针处置仅接受退出一且不能冒充正常生命周期
     Object.assign(candidate.State, change);
     assert.throws(() => reviewGatewayTrustNativeFailedProbeLifecycle(candidate), invalid);
   }
+});
+
+/** @param {() => void} run 固定拒绝操作。 @param {string} expected 预期脱敏分类。 */
+function assertTransitionDiagnostic(run, expected) {
+  assert.throws(run, (error) => {
+    assert.ok(error instanceof Error);
+    assert.match(error.message, invalid);
+    assert.equal(classifyGatewayTrustNativeProbeTransitionFailure(error), expected);
+    assert.equal(isGatewayTrustNativeProbeTransitionDiagnostic(expected), true);
+    assert.equal(classifyGatewayTrustNativeProbeTransitionFailure(new Error(error.message)), undefined);
+    return true;
+  });
+}
+
+void test("过渡拒绝区分前后固定约束及共享网络身份", () => {
+  const first = fixture();
+  first.before.tool.HostsPath = "/不应回显的前置路径";
+  assertTransitionDiagnostic(
+    () => reviewTransition(first.before, first.running, "running"),
+    "创建态约束：HostsPath",
+  );
+  const second = fixture();
+  second.running.tool.Config.Hostname = "不应回显的主机";
+  assertTransitionDiagnostic(
+    () => reviewTransition(second.before, second.running, "running"),
+    "运行态约束：Config.Hostname",
+  );
+  const third = fixture();
+  assertTransitionDiagnostic(
+    () => reviewGatewayTrustNativeProbeTransition(third.before, third.running, "running", {
+      ...databaseNetwork,
+      Id: "c".repeat(64),
+    }),
+    "创建态约束：共享网络身份",
+  );
+  const fourth = fixture();
+  fourth.exited.tool.State.ExitCode = 1;
+  assertTransitionDiagnostic(
+    () => reviewTransition(fourth.running, fourth.exited, "exited"),
+    "退出态约束：工具生命周期",
+  );
+});
+
+void test("深比较拒绝空值形态、字段缺失、类型与权限漂移且不输出原值", () => {
+  const cases = [
+    { before: null, after: {}, expected: "空值形态不同（null→空对象）" },
+    { before: {}, after: [], expected: "空值形态不同（空对象→空数组）" },
+    { before: {}, after: "不应回显的值", expected: "类型不同" },
+    { before: {}, after: { "不应回显的键": true }, expected: "值不同" },
+  ];
+  for (const entry of cases) {
+    const { before, running } = fixture();
+    const a = { ...before, tool: { ...before.tool, NetworkSettings: { Ports: entry.before } } };
+    const b = { ...running, tool: { ...running.tool, NetworkSettings: { Ports: entry.after } } };
+    assertTransitionDiagnostic(
+      () => reviewTransition(a, b, "running"),
+      "深比较：tool.NetworkSettings.Ports，" + entry.expected,
+    );
+  }
+  const { before, running } = fixture();
+  const a = { ...before, tool: { ...before.tool, NetworkSettings: { Ports: {} } } };
+  const b = { ...running, tool: { ...running.tool, NetworkSettings: {} } };
+  assertTransitionDiagnostic(
+    () => reviewTransition(a, b, "running"),
+    "深比较：tool.NetworkSettings.Ports，存在性不同",
+  );
+  running.tool.HostConfig.ReadonlyRootfs = false;
+  assertTransitionDiagnostic(
+    () => reviewTransition(before, running, "running"),
+    "深比较：tool.HostConfig.ReadonlyRootfs，值不同",
+  );
+});
+
+void test("未知动态键只报告固定父级或兜底且同代次门禁不变", () => {
+  const { before, running, exited } = fixture();
+  const a = { ...before, tool: { ...before.tool, "不应回显的键": 1 } };
+  const b = { ...running, tool: { ...running.tool, "不应回显的键": 2 } };
+  assertTransitionDiagnostic(
+    () => reviewTransition(a, b, "running"),
+    "深比较：tool，值不同",
+  );
+  assertTransitionDiagnostic(
+    () => reviewTransition({ ...before, "不应回显的键": 1 }, { ...running, "不应回显的键": 2 }, "running"),
+    "深比较：其他投影字段不同",
+  );
+  exited.tool.State.StartedAt = "2026-12-11T00:00:01Z";
+  assertTransitionDiagnostic(
+    () => reviewTransition(running, exited, "exited"),
+    "工具启动代次变化",
+  );
+  assert.equal(isGatewayTrustNativeProbeTransitionDiagnostic("深比较：tool.不应回显的键，值不同"), false);
+  assert.equal(classifyGatewayTrustNativeProbeTransitionFailure({ message: "工具启动代次变化" }), undefined);
+});
+
+void test("同次深比较报告全部固定差异并折叠未知子键", () => {
+  const { before, running } = fixture();
+  const a = {
+    ...before,
+    tool: { ...before.tool, NetworkSettings: { Ports: null, "不应回显的键": 1 } },
+  };
+  const b = {
+    ...running,
+    tool: { ...running.tool, NetworkSettings: { Ports: {}, "不应回显的键": 2 } },
+  };
+  b.tool.HostConfig.ReadonlyRootfs = false;
+  const expected =
+    "深比较：tool.NetworkSettings.Ports，空值形态不同（null→空对象）；" +
+    "深比较：tool.NetworkSettings，值不同；深比较：tool.HostConfig.ReadonlyRootfs，值不同";
+  assertTransitionDiagnostic(() => reviewTransition(a, b, "running"), expected);
+  assert.equal(isGatewayTrustNativeProbeTransitionDiagnostic(expected + "；禁止回显"), false);
+  assert.equal(isGatewayTrustNativeProbeTransitionDiagnostic(expected + "；创建态约束：HostsPath"), false);
+  assert.equal(
+    isGatewayTrustNativeProbeTransitionDiagnostic("创建态约束：HostsPath；创建态约束：HostsPath"),
+    false,
+  );
 });

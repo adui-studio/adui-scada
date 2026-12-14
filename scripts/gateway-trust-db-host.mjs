@@ -16,7 +16,10 @@ import {
   reviewGatewayTrustNativeToolSnapshot,
   verifyGatewayTrustNativeToolLocalImage,
 } from "./gateway-trust-db-native-tool.mjs";
-import { reviewGatewayTrustNativeProbeTransition } from "./gateway-trust-db-native-lifecycle.mjs";
+import {
+  classifyGatewayTrustNativeProbeTransitionFailure,
+  reviewGatewayTrustNativeProbeTransition,
+} from "./gateway-trust-db-native-lifecycle.mjs";
 import {
   classifyGatewayTrustNativeProbeFailure,
   executeGatewayTrustNativeProbe,
@@ -1184,7 +1187,7 @@ function requireDualNativeProbeApproval(context, runner, record) {
   ).consumeProbeStartup(context.run, context.image, context.database, record);
 }
 
-/** @type {WeakMap<object, Readonly<{stage: string, probeStage: string | undefined, attachmentReclaimFailed: boolean}>>} 仅本模块签发的工具启动失败诊断。 */
+/** @type {WeakMap<object, Readonly<{stage: string, probeStage: string | undefined, attachmentReclaimFailed: boolean, transitionDiagnostic?: string}>>} 仅本模块签发的工具启动失败诊断。 */
 const dualNativeProbeFailures = new WeakMap();
 
 /** @param {unknown} error 原失败对象，不接受外部自报诊断文本。 */
@@ -1247,6 +1250,18 @@ export async function startGatewayTrustDbDualNativeProbe(runner, record) {
   dualDatabaseRunningRecords.delete(record);
   const { context, lease, attachment } = registration;
   let stage = "工具启动前双容器复验";
+  /** @type {{transitionDiagnostic?: string}} 本次失败过渡的固定诊断，不保留原始值或异常文本。 */
+  const transitionEvidence = {};
+  /** @param {unknown} before 前置快照。 @param {unknown} after 后置快照。 @param {"running" | "exited"} next 固定下一状态。 @param {unknown} network 同代次共享网络来源。 */
+  function reviewTransition(before, after, next, network) {
+    try {
+      reviewGatewayTrustNativeProbeTransition(before, after, next, network);
+    } catch (error) {
+      const diagnostic = classifyGatewayTrustNativeProbeTransitionFailure(error);
+      if (diagnostic !== undefined) transitionEvidence.transitionDiagnostic = diagnostic;
+      throw error;
+    }
+  }
   function assertCurrent() {
     requireMatch(
       !registration.closing && registration.runner === runner && context.run === runner.run,
@@ -1321,9 +1336,10 @@ export async function startGatewayTrustDbDualNativeProbe(runner, record) {
         stage = "工具双运行态目录核验";
         assertCurrent();
         const current = dualHostSnapshot(bounded, record.toolId, true, "running");
-        stage = "工具运行态共享网络过渡比较";
+        stage = "工具运行态共享网络来源复验";
         assertNetworkCurrent(bounded.run);
-        reviewGatewayTrustNativeProbeTransition(before, current, "running", databaseNetwork);
+        stage = "工具运行态共享网络过渡比较";
+        reviewTransition(before, current, "running", databaseNetwork);
         stage = "工具运行态再次复核";
         requireMatch(
           isDeepStrictEqual(dualHostSnapshot(bounded, record.toolId, true, "running"), current),
@@ -1339,9 +1355,10 @@ export async function startGatewayTrustDbDualNativeProbe(runner, record) {
         assertCurrent();
         if (!observed) throw new GatewayTrustHostError("可信采集缺少本次双运行态证据");
         const current = dualHostSnapshot(context, record.toolId, true, "exited");
-        stage = "工具退出态共享网络过渡比较";
+        stage = "工具退出态共享网络来源复验";
         assertNetworkCurrent(context.run);
-        reviewGatewayTrustNativeProbeTransition(observed, current, "exited", databaseNetwork);
+        stage = "工具退出态共享网络过渡比较";
+        reviewTransition(observed, current, "exited", databaseNetwork);
         stage = "工具退出态再次复核";
         requireMatch(
           isDeepStrictEqual(dualHostSnapshot(context, record.toolId, true, "exited"), current),
@@ -1381,6 +1398,7 @@ export async function startGatewayTrustDbDualNativeProbe(runner, record) {
         stage,
         probeStage: detail?.stage,
         attachmentReclaimFailed: detail?.attachmentReclaimFailed === true,
+        ...transitionEvidence,
       }),
     );
     throw error;

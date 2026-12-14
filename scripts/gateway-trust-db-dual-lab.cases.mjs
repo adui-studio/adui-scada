@@ -454,3 +454,63 @@ void test("工具分类仅接受固定阶段且错误分类不能阻止本地回
   assert.equal(reads, 1);
   assert.deepEqual(f.calls.slice(-2), ["close", "release"]);
 });
+
+void test("工具过渡拒绝仅透传固定诊断且不影响独立回收", async () => {
+  for (const entry of [
+    {
+      diagnostic:
+        "深比较：tool.NetworkSettings.Ports，空值形态不同（null→空对象）；" +
+        "深比较：tool.HostConfig.ReadonlyRootfs，值不同",
+      expected: true,
+    },
+    { diagnostic: "创建态约束：HostsPath", expected: true },
+    { diagnostic: "禁止回显的模拟秘密", expected: false },
+    { diagnostic: "深比较：tool.禁止回显的键，值不同", expected: false },
+  ]) {
+    const f = fixture();
+    f.settings.fail = "probe";
+    let reads = 0;
+    f.operations.classifyNativeProbeFailure = () => ({
+      stage: "工具运行态共享网络过渡比较",
+      probeStage: "双容器运行态复验",
+      attachmentReclaimFailed: true,
+      get transitionDiagnostic() {
+        reads += 1;
+        return reads === 1 ? entry.diagnostic : "禁止回显的模拟秘密";
+      },
+    });
+    await assert.rejects(f.run(), {
+      message:
+        "可信采集双容器候选失败：固定工具探针及退出核验；工具子阶段：工具运行态共享网络过渡比较；工具管道阶段：双容器运行态复验；工具本地附着回收未确认" +
+        (entry.expected ? "；工具过渡拒绝：" + entry.diagnostic : "") +
+        "；保留远端现场，禁止重试或自动删除",
+    });
+    assert.equal(reads, 1);
+    assert.deepEqual(f.calls.slice(-2), ["close", "release"]);
+  }
+});
+
+void test("工具来源复验独立于过渡比较且拒绝该阶段附带过渡诊断", async () => {
+  for (const stage of ["工具运行态共享网络来源复验", "工具退出态共享网络来源复验"]) {
+    const f = fixture();
+    f.settings.fail = "probe";
+    let reads = 0;
+    f.operations.classifyNativeProbeFailure = () => ({
+      stage,
+      probeStage: "双容器运行态复验",
+      attachmentReclaimFailed: false,
+      get transitionDiagnostic() {
+        reads += 1;
+        return "创建态约束：HostsPath";
+      },
+    });
+    await assert.rejects(f.run(), {
+      message:
+        "可信采集双容器候选失败：固定工具探针及退出核验；工具子阶段：" +
+        stage +
+        "；工具管道阶段：双容器运行态复验；保留远端现场，禁止重试或自动删除",
+    });
+    assert.equal(reads, 0);
+    assert.deepEqual(f.calls.slice(-2), ["close", "release"]);
+  }
+});
