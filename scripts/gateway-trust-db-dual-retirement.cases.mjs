@@ -114,43 +114,80 @@ void test("停止和永久退役使用互不通用的独立审批摘要", () => 
   assert.notEqual(a, b);
   assertGatewayTrustDualRetirementConfirmation(running, "stop", [stop, a]);
   assertGatewayTrustDualRetirementConfirmation(exited, "retire", [remove, b]);
-  assert.throws(() => assertGatewayTrustDualRetirementConfirmation(exited, "retire", [remove, a]), reject);
-  assert.throws(() => assertGatewayTrustDualRetirementConfirmation(running, "stop", [remove, a]), reject);
-  assert.throws(() => assertGatewayTrustDualRetirementConfirmation(running, "stop", [stop, a, "额外参数"]), reject);
+  assert.throws(
+    () => assertGatewayTrustDualRetirementConfirmation(exited, "retire", [remove, a]),
+    reject,
+  );
+  assert.throws(
+    () => assertGatewayTrustDualRetirementConfirmation(running, "stop", [remove, a]),
+    reject,
+  );
+  assert.throws(
+    () => assertGatewayTrustDualRetirementConfirmation(running, "stop", [stop, a, "额外参数"]),
+    reject,
+  );
   assert.throws(() => gatewayTrustDualRetirementFingerprint(running, "retire"), reject);
   assert.throws(() => gatewayTrustDualRetirementFingerprint(exited, "stop"), reject);
 });
 
 void test("同一证据对象键序不同不改变审批摘要", () => {
   const { running } = fixture();
-  const reordered = { ...running, images: {
-    buildReport: running.images.buildReport,
-    buildMetadata: running.images.buildMetadata,
-    tool: running.images.tool,
-    database: running.images.database,
-  } };
-  assert.equal(gatewayTrustDualRetirementFingerprint(reordered, "stop"), gatewayTrustDualRetirementFingerprint(running, "stop"));
+  const reordered = {
+    ...running,
+    images: {
+      buildReport: running.images.buildReport,
+      buildMetadata: running.images.buildMetadata,
+      tool: running.images.tool,
+      database: running.images.database,
+    },
+  };
+  assert.equal(
+    gatewayTrustDualRetirementFingerprint(reordered, "stop"),
+    gatewayTrustDualRetirementFingerprint(running, "stop"),
+  );
 });
 
 void test("审批摘要绑定原构建证据、创建代次和实际稳定资源身份", () => {
   const { running } = fixture();
   const a = gatewayTrustDualRetirementFingerprint(running, "stop");
   for (const change of [
-    (/** @type {typeof running} 投影。 */ s) => { s.images.buildReport = "sha256:" + "9".repeat(64); },
-    (/** @type {typeof running} 投影。 */ s) => { s.images.buildMetadata = "sha256:" + "9".repeat(64); },
-    (/** @type {typeof running} 投影。 */ s) => { s.creationId = "9".repeat(32); },
-    (/** @type {typeof running} 投影。 */ s) => { s.database.pid += 1; },
-    (/** @type {typeof running} 投影。 */ s) => { s.volume.createdAt = finishedAt; },
-    (/** @type {typeof running} 投影。 */ s) => { s.tool.fingerprint = "9".repeat(64); },
+    (/** @type {typeof running} 投影。 */ s) => {
+      s.images.buildReport = "sha256:" + "9".repeat(64);
+    },
+    (/** @type {typeof running} 投影。 */ s) => {
+      s.images.buildMetadata = "sha256:" + "9".repeat(64);
+    },
+    (/** @type {typeof running} 投影。 */ s) => {
+      s.creationId = "9".repeat(32);
+    },
+    (/** @type {typeof running} 投影。 */ s) => {
+      s.database.pid += 1;
+    },
+    (/** @type {typeof running} 投影。 */ s) => {
+      s.volume.createdAt = finishedAt;
+    },
+    (/** @type {typeof running} 投影。 */ s) => {
+      s.tool.fingerprint = "9".repeat(64);
+    },
   ]) {
     const changed = structuredClone(running);
     change(changed);
-    assert.throws(() => assertGatewayTrustDualRetirementConfirmation(changed, "stop", [stop, a]), reject);
+    assert.throws(
+      () => assertGatewayTrustDualRetirementConfirmation(changed, "stop", [stop, a]),
+      reject,
+    );
   }
 });
 
 void test("停止必须确认原数据库主进程而非任意运行态容器", () => {
-  for (const change of [{ process: "sh" }, { pid: 0 }, { finishedAt }, { exitCode: 1 }, { oomKilled: true }, { errorFree: false }]) {
+  for (const change of [
+    { process: "sh" },
+    { pid: 0 },
+    { finishedAt },
+    { exitCode: 1 },
+    { oomKilled: true },
+    { errorFree: false },
+  ]) {
     const { running } = fixture();
     Object.assign(running.database, change);
     assert.throws(() => gatewayTrustDualRetirementFingerprint(running, "stop"), reject);
@@ -158,7 +195,15 @@ void test("停止必须确认原数据库主进程而非任意运行态容器", 
 });
 
 void test("工具必须从未启动且不得存在额外引用", () => {
-  for (const change of [{ state: "exited" }, { startedAt }, { finishedAt }, { pid: 2 }, { exitCode: 1 }, { oomKilled: true }, { errorFree: false }]) {
+  for (const change of [
+    { state: "exited" },
+    { startedAt },
+    { finishedAt },
+    { pid: 2 },
+    { exitCode: 1 },
+    { oomKilled: true },
+    { errorFree: false },
+  ]) {
     const { running } = fixture();
     Object.assign(running.tool, change);
     assert.throws(() => gatewayTrustDualRetirementFingerprint(running, "stop"), reject);
@@ -188,13 +233,23 @@ void test("数据库零退出后仍须保持原代次及全部资源", () => {
   reviewGatewayTrustDualRetainedStop(running, exited);
   assert.equal(running.database.state, "running");
   assert.equal(exited.tool.state, "created");
-  assert.throws(() => reviewGatewayTrustDualRetainedStop(running, { ...exited, tool: null }), reject);
+  assert.throws(
+    () => reviewGatewayTrustDualRetainedStop(running, { ...exited, tool: null }),
+    reject,
+  );
   exited.database.startedAt = "2026-12-14T00:00:00Z";
   assert.throws(() => reviewGatewayTrustDualRetainedStop(running, exited), reject);
 });
 
 void test("退出非零、结束时间异常或进程仍存在均拒绝", () => {
-  for (const change of [{ exitCode: 137 }, { oomKilled: true }, { finishedAt: neverStarted }, { finishedAt: "2026-12-13T23:00:00Z" }, { pid: 1 }, { process: "postgres" }]) {
+  for (const change of [
+    { exitCode: 137 },
+    { oomKilled: true },
+    { finishedAt: neverStarted },
+    { finishedAt: "2026-12-13T23:00:00Z" },
+    { pid: 1 },
+    { process: "postgres" },
+  ]) {
     const { running, exited } = fixture();
     Object.assign(exited.database, change);
     assert.throws(() => reviewGatewayTrustDualRetainedStop(running, exited), reject);
@@ -204,7 +259,14 @@ void test("退出非零、结束时间异常或进程仍存在均拒绝", () => 
 void test("停止后任一稳定资源、镜像或构建证据漂移均拒绝", () => {
   for (const key of ["database", "tool", "network", "volume"]) {
     const { running, exited } = fixture();
-    const resource = key === "database" ? exited.database : key === "tool" ? exited.tool : key === "network" ? exited.network : exited.volume;
+    const resource =
+      key === "database"
+        ? exited.database
+        : key === "tool"
+          ? exited.tool
+          : key === "network"
+            ? exited.network
+            : exited.volume;
     resource.fingerprint = "9".repeat(64);
     assert.throws(() => reviewGatewayTrustDualRetainedStop(running, exited), reject);
   }
@@ -227,15 +289,32 @@ void test("精确退役逐步验证工具、数据库、专用卷和网络", () 
 void test("退役拒绝跳步、残留、外部引用、替换卷和镜像证据漂移", () => {
   const { exited } = fixture();
   for (const step of [0, 5, 1.5]) {
-    assert.throws(() => reviewGatewayTrustDualRetirementRemainder(exited, remainder(exited, 1), step), reject);
+    assert.throws(
+      () => reviewGatewayTrustDualRetirementRemainder(exited, remainder(exited, 1), step),
+      reject,
+    );
   }
-  assert.throws(() => reviewGatewayTrustDualRetirementRemainder(exited, remainder(exited, 2), 1), reject);
+  assert.throws(
+    () => reviewGatewayTrustDualRetirementRemainder(exited, remainder(exited, 2), 1),
+    reject,
+  );
   const first = remainder(exited, 1);
-  assert.throws(() => reviewGatewayTrustDualRetirementRemainder(exited, { ...first, tool: exited.tool }, 1), reject);
+  assert.throws(
+    () => reviewGatewayTrustDualRetirementRemainder(exited, { ...first, tool: exited.tool }, 1),
+    reject,
+  );
   first.roster.volumeReferenceIds.push(toolId);
   assert.throws(() => reviewGatewayTrustDualRetirementRemainder(exited, first, 1), reject);
   const second = remainder(exited, 2);
-  assert.throws(() => reviewGatewayTrustDualRetirementRemainder(exited, { ...second, volume: { ...exited.volume, createdAt: finishedAt } }, 2), reject);
+  assert.throws(
+    () =>
+      reviewGatewayTrustDualRetirementRemainder(
+        exited,
+        { ...second, volume: { ...exited.volume, createdAt: finishedAt } },
+        2,
+      ),
+    reject,
+  );
   const last = remainder(exited, 4);
   last.images.buildReport = "sha256:" + "9".repeat(64);
   assert.throws(() => reviewGatewayTrustDualRetirementRemainder(exited, last, 4), reject);
@@ -246,7 +325,10 @@ void test("退役复核器只允许顺序单次消费并在失败后关闭", () 
   const args = [remove, gatewayTrustDualRetirementFingerprint(exited, "retire")];
   const review = createGatewayTrustDualRetirementReview(exited, args);
   for (let step = 1; step <= 4; step += 1) {
-    assert.deepEqual(review.reviewNext(remainder(exited, step), step), { completed: step, reviewComplete: step === 4 });
+    assert.deepEqual(review.reviewNext(remainder(exited, step), step), {
+      completed: step,
+      reviewComplete: step === 4,
+    });
   }
   assert.throws(() => review.reviewNext(remainder(exited, 4), 4), reject);
   const skipped = createGatewayTrustDualRetirementReview(exited, args);

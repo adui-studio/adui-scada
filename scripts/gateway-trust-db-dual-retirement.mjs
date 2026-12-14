@@ -88,7 +88,9 @@ function requireFull(snapshot, state) {
       images.database !== images.tool &&
       isDigest(images.buildMetadata) &&
       isDigest(images.buildReport) &&
-      [database, tool, network].every((resource) => isId(resource.id) && isId(resource.fingerprint)) &&
+      [database, tool, network].every(
+        (resource) => isId(resource.id) && isId(resource.fingerprint),
+      ) &&
       new Set([database.id, tool.id, network.id]).size === 3 &&
       network.name === networkName &&
       volume.name === volumeName &&
@@ -100,13 +102,21 @@ function requireFull(snapshot, state) {
       database.oomKilled === false &&
       database.errorFree === true &&
       (state === "running"
-        ? Number.isSafeInteger(database.pid) && database.pid > 0 &&
-          database.finishedAt === neverStarted && database.process === "postgres"
-        : database.pid === 0 && isTime(database.finishedAt) &&
-          Date.parse(database.finishedAt) >= Date.parse(database.startedAt) && database.process === null) &&
-      tool.state === "created" && tool.pid === 0 && tool.exitCode === 0 &&
-      tool.startedAt === neverStarted && tool.finishedAt === neverStarted &&
-      tool.oomKilled === false && tool.errorFree === true &&
+        ? Number.isSafeInteger(database.pid) &&
+          database.pid > 0 &&
+          database.finishedAt === neverStarted &&
+          database.process === "postgres"
+        : database.pid === 0 &&
+          isTime(database.finishedAt) &&
+          Date.parse(database.finishedAt) >= Date.parse(database.startedAt) &&
+          database.process === null) &&
+      tool.state === "created" &&
+      tool.pid === 0 &&
+      tool.exitCode === 0 &&
+      tool.startedAt === neverStarted &&
+      tool.finishedAt === neverStarted &&
+      tool.oomKilled === false &&
+      tool.errorFree === true &&
       isDeepStrictEqual(snapshot.roster, expectedRoster(snapshot)),
   );
 }
@@ -121,7 +131,11 @@ export function gatewayTrustDualRetirementFingerprint(snapshot, operation) {
   requireMatch(operation === "stop" || operation === "retire");
   requireFull(snapshot, operation === "stop" ? "running" : "exited");
   return createHash("sha256")
-    .update(JSON.stringify(canonical({ purpose: "GATEWAY_TRUST_DUAL_RETIREMENT_V1", operation, snapshot })))
+    .update(
+      JSON.stringify(
+        canonical({ purpose: "GATEWAY_TRUST_DUAL_RETIREMENT_V1", operation, snapshot }),
+      ),
+    )
     .digest("hex");
 }
 
@@ -130,7 +144,8 @@ export function assertGatewayTrustDualRetirementConfirmation(snapshot, operation
   requireMatch(
     args.length === 2 &&
       args[0] === (operation === "stop" ? stopConfirmation : removeConfirmation) &&
-      isId(args[1]) && args[1] === gatewayTrustDualRetirementFingerprint(snapshot, operation),
+      isId(args[1]) &&
+      args[1] === gatewayTrustDualRetirementFingerprint(snapshot, operation),
   );
 }
 

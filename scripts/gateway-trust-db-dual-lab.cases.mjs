@@ -158,7 +158,10 @@ function fixture() {
         ? Object.freeze({ ...running, toolId: "0".repeat(64) })
         : running;
     },
-    classifyDatabaseStartupFailure: /** @type {((error: unknown) => {stage: string, attachmentReclaimFailed: boolean} | undefined) | undefined} 固定宿主失败分类。 */ (undefined),
+    classifyDatabaseStartupFailure:
+      /** @type {((error: unknown) => {stage: string, attachmentReclaimFailed: boolean} | undefined) | undefined} 固定宿主失败分类。 */ (
+        undefined
+      ),
     /** @param {object} r 原宿主端口。 @param {typeof running} u 原运行态登记。 */
     verifyRunning(r, u) {
       assert.equal(r, runner);

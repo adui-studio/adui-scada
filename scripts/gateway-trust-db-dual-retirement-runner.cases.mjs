@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { executeGatewayTrustDualRetirement, parseGatewayTrustDualRetirementRequest } from "./gateway-trust-db-dual-retirement-runner.mjs";
+import {
+  executeGatewayTrustDualRetirement,
+  parseGatewayTrustDualRetirementRequest,
+} from "./gateway-trust-db-dual-retirement-runner.mjs";
 import { gatewayTrustDualRetirementFingerprint } from "./gateway-trust-db-dual-retirement.mjs";
 
 const db = "a".repeat(64);
@@ -16,12 +19,51 @@ const finished = "2026-12-14T01:20:00Z";
 function fixture(running) {
   return {
     creationId: "d".repeat(32),
-    images: { database: "sha256:" + "1".repeat(64), tool: "sha256:" + "2".repeat(64), buildMetadata: "sha256:" + "3".repeat(64), buildReport: "sha256:" + "4".repeat(64) },
-    database: { id: db, fingerprint: "5".repeat(64), state: running ? "running" : "exited", pid: running ? 12449 : 0, startedAt: started, finishedAt: running ? never : finished, exitCode: 0, oomKilled: false, errorFree: true, process: running ? "postgres" : null },
-    tool: { id: tool, fingerprint: "6".repeat(64), state: "created", pid: 0, startedAt: never, finishedAt: never, exitCode: 0, oomKilled: false, errorFree: true },
+    images: {
+      database: "sha256:" + "1".repeat(64),
+      tool: "sha256:" + "2".repeat(64),
+      buildMetadata: "sha256:" + "3".repeat(64),
+      buildReport: "sha256:" + "4".repeat(64),
+    },
+    database: {
+      id: db,
+      fingerprint: "5".repeat(64),
+      state: running ? "running" : "exited",
+      pid: running ? 12449 : 0,
+      startedAt: started,
+      finishedAt: running ? never : finished,
+      exitCode: 0,
+      oomKilled: false,
+      errorFree: true,
+      process: running ? "postgres" : null,
+    },
+    tool: {
+      id: tool,
+      fingerprint: "6".repeat(64),
+      state: "created",
+      pid: 0,
+      startedAt: never,
+      finishedAt: never,
+      exitCode: 0,
+      oomKilled: false,
+      errorFree: true,
+    },
     network: { id: net, fingerprint: "7".repeat(64), name: "adui-scada-gateway-trust-net" },
     volume: { name: vol, createdAt: "2026-12-13T23:51:00Z", fingerprint: "8".repeat(64) },
-    roster: { projectContainerIds: [db, tool], creationContainerIds: [db, tool], databaseNameIds: [db], toolNameIds: [tool], networkNameIds: [net], networkProjectIds: [net], networkCreationIds: [net], volumeNameIds: [vol], volumeProjectIds: [vol], volumeCreationIds: [vol], volumeReferenceIds: [db], networkMemberIds: running ? [db] : [] },
+    roster: {
+      projectContainerIds: [db, tool],
+      creationContainerIds: [db, tool],
+      databaseNameIds: [db],
+      toolNameIds: [tool],
+      networkNameIds: [net],
+      networkProjectIds: [net],
+      networkCreationIds: [net],
+      volumeNameIds: [vol],
+      volumeProjectIds: [vol],
+      volumeCreationIds: [vol],
+      volumeReferenceIds: [db],
+      networkMemberIds: running ? [db] : [],
+    },
   };
 }
 
@@ -87,13 +129,28 @@ function lab(running) {
       return args.at(-1) ?? "";
     },
   };
-  return { ports, commands, reads: () => reads,
-    stopArgs: ["--stop", "--confirm-stop-retained-dual-lab", running ? gatewayTrustDualRetirementFingerprint(current, "stop") : "0".repeat(64)],
-    retireArgs: ["--retire", "--confirm-delete-disposable-retained-dual-lab", running ? "0".repeat(64) : gatewayTrustDualRetirementFingerprint(current, "retire")],
+  return {
+    ports,
+    commands,
+    reads: () => reads,
+    stopArgs: [
+      "--stop",
+      "--confirm-stop-retained-dual-lab",
+      running ? gatewayTrustDualRetirementFingerprint(current, "stop") : "0".repeat(64),
+    ],
+    retireArgs: [
+      "--retire",
+      "--confirm-delete-disposable-retained-dual-lab",
+      running ? "0".repeat(64) : gatewayTrustDualRetirementFingerprint(current, "retire"),
+    ],
     /** @param {((value: Snapshot, reads: number) => void) | undefined} hook 读取差异。 */
-    changeRead(hook) { onRead = hook; },
+    changeRead(hook) {
+      onRead = hook;
+    },
     /** @param {((args: string[]) => string | undefined) | undefined} hook 命令差异。 */
-    changeCommand(hook) { onCommand = hook; },
+    changeCommand(hook) {
+      onCommand = hook;
+    },
   };
 }
 
@@ -113,7 +170,15 @@ void test("两个只读计划分别绑定现场摘要且不调用命令", () => 
 });
 
 void test("入口拒绝旧单库参数、缺失确认、额外参数及未知操作", () => {
-  for (const args of [[], ["--plan-stop", "额外"], ["--stop"], ["--retire", "--confirm-stop-retained-dual-lab", "a".repeat(64)], ["--stop", "--confirm-stop-retained-lab", "a".repeat(64)], ["--cleanup"], ["--stop", "--confirm-stop-retained-dual-lab", "A".repeat(64)]]) {
+  for (const args of [
+    [],
+    ["--plan-stop", "额外"],
+    ["--stop"],
+    ["--retire", "--confirm-stop-retained-dual-lab", "a".repeat(64)],
+    ["--stop", "--confirm-stop-retained-lab", "a".repeat(64)],
+    ["--cleanup"],
+    ["--stop", "--confirm-stop-retained-dual-lab", "A".repeat(64)],
+  ]) {
     const f = lab(true);
     assert.throws(() => parseGatewayTrustDualRetirementRequest(args), /固定独立操作/u);
     assert.throws(() => executeGatewayTrustDualRetirement(args, f.ports));
@@ -128,7 +193,9 @@ void test("错误摘要与计划后现场漂移均在命令之前拒绝", () => 
   assert.throws(() => executeGatewayTrustDualRetirement(a.stopArgs, a.ports), /独立确认/u);
   assert.deepEqual(a.commands, []);
   const b = lab(true);
-  b.changeRead((snapshot, reads) => { if (reads >= 3 && snapshot.database) snapshot.database.pid++; });
+  b.changeRead((snapshot, reads) => {
+    if (reads >= 3 && snapshot.database) snapshot.database.pid++;
+  });
   assert.throws(() => executeGatewayTrustDualRetirement(b.stopArgs, b.ports), /独立确认/u);
   assert.deepEqual(b.commands, []);
 });
@@ -136,7 +203,10 @@ void test("错误摘要与计划后现场漂移均在命令之前拒绝", () => 
 void test("独立停止仅发送一次快速关闭信号并等待零退出", () => {
   const f = lab(true);
   const report = executeGatewayTrustDualRetirement(f.stopArgs, f.ports);
-  assert.deepEqual(f.commands, [["container", "kill", "--signal", "SIGINT", db], ["container", "wait", db]]);
+  assert.deepEqual(f.commands, [
+    ["container", "kill", "--signal", "SIGINT", db],
+    ["container", "wait", db],
+  ]);
   assert.equal(report.status, "GATEWAY_TRUST_DUAL_RETAINED_LAB_STOPPED");
   assert.equal(report.resourcesRemoved, false);
   assert.equal(report.databaseAuthenticated, false);
@@ -146,7 +216,10 @@ void test("独立停止仅发送一次快速关闭信号并等待零退出", () 
 void test("停止信号结果未知不等待、不追加信号或删除", () => {
   const f = lab(true);
   f.changeCommand(() => "未知");
-  assert.throws(() => executeGatewayTrustDualRetirement(f.stopArgs, f.ports), /单次 PostgreSQL 快速关闭信号/u);
+  assert.throws(
+    () => executeGatewayTrustDualRetirement(f.stopArgs, f.ports),
+    /单次 PostgreSQL 快速关闭信号/u,
+  );
   assert.equal(f.commands.length, 1);
 });
 
@@ -158,22 +231,34 @@ void test("等待非零退出或异常不追加命令且脱敏", () => {
       if (failure === "外部秘密") throw new Error(failure);
       return failure;
     });
-    assert.throws(() => executeGatewayTrustDualRetirement(f.stopArgs, f.ports), { message: "可信采集双容器独立处置失败：等待固定数据库零退出；保留剩余现场，禁止重试或自动删除" });
+    assert.throws(() => executeGatewayTrustDualRetirement(f.stopArgs, f.ports), {
+      message: "可信采集双容器独立处置失败：等待固定数据库零退出；保留剩余现场，禁止重试或自动删除",
+    });
     assert.equal(f.commands.length, 2);
   }
 });
 
 void test("停止后工具或原启动代次变化拒绝成功报告", () => {
   const f = lab(true);
-  f.changeRead((snapshot, reads) => { if (reads >= 5 && snapshot.database) snapshot.database.startedAt = "2026-12-13T23:53:00Z"; });
-  assert.throws(() => executeGatewayTrustDualRetirement(f.stopArgs, f.ports), /零退出及原启动代次/u);
+  f.changeRead((snapshot, reads) => {
+    if (reads >= 5 && snapshot.database) snapshot.database.startedAt = "2026-12-13T23:53:00Z";
+  });
+  assert.throws(
+    () => executeGatewayTrustDualRetirement(f.stopArgs, f.ports),
+    /零退出及原启动代次/u,
+  );
   assert.equal(f.commands.length, 2);
 });
 
 void test("退役只按四步精确删除并验证完整剩余名册", () => {
   const f = lab(false);
   const report = executeGatewayTrustDualRetirement(f.retireArgs, f.ports);
-  assert.deepEqual(f.commands, [["container", "rm", tool], ["container", "rm", db], ["volume", "rm", vol], ["network", "rm", net]]);
+  assert.deepEqual(f.commands, [
+    ["container", "rm", tool],
+    ["container", "rm", db],
+    ["volume", "rm", vol],
+    ["network", "rm", net],
+  ]);
   assert.equal(report.status, "GATEWAY_TRUST_DUAL_RETAINED_LAB_REMOVED");
   assert.equal(report.resourcesRemoved, true);
   assert.equal(report.productionAdmitted, false);
@@ -183,7 +268,10 @@ void test("退役只按四步精确删除并验证完整剩余名册", () => {
 void test("任一步删除命令失败立即终止且不回显原始异常", () => {
   for (const index of [1, 2, 3, 4]) {
     const f = lab(false);
-    f.changeCommand(() => { if (f.commands.length === index) throw new Error("外部秘密"); return undefined; });
+    f.changeCommand(() => {
+      if (f.commands.length === index) throw new Error("外部秘密");
+      return undefined;
+    });
     assert.throws(() => executeGatewayTrustDualRetirement(f.retireArgs, f.ports), /保留剩余现场/u);
     assert.equal(f.commands.length, index);
   }
@@ -192,7 +280,9 @@ void test("任一步删除命令失败立即终止且不回显原始异常", () 
 void test("每步删除后的额外引用或证据漂移阻断后续操作", () => {
   for (const index of [1, 2, 3, 4]) {
     const f = lab(false);
-    f.changeRead((snapshot) => { if (f.commands.length === index) snapshot.roster.volumeReferenceIds.push("外部容器"); });
+    f.changeRead((snapshot) => {
+      if (f.commands.length === index) snapshot.roster.volumeReferenceIds.push("外部容器");
+    });
     assert.throws(() => executeGatewayTrustDualRetirement(f.retireArgs, f.ports), /后复核/u);
     assert.equal(f.commands.length, index);
   }
@@ -200,7 +290,12 @@ void test("每步删除后的额外引用或证据漂移阻断后续操作", () 
 
 void test("后置复核通过但下一步前漂移仍停止删除", () => {
   const f = lab(false);
-  f.changeRead((snapshot, reads) => { if (reads === 9 || reads === 10) snapshot.images.buildReport = "sha256:" + "9".repeat(64); });
-  assert.throws(() => executeGatewayTrustDualRetirement(f.retireArgs, f.ports), /数据库删除前复核/u);
+  f.changeRead((snapshot, reads) => {
+    if (reads === 9 || reads === 10) snapshot.images.buildReport = "sha256:" + "9".repeat(64);
+  });
+  assert.throws(
+    () => executeGatewayTrustDualRetirement(f.retireArgs, f.ports),
+    /数据库删除前复核/u,
+  );
   assert.equal(f.commands.length, 1);
 });

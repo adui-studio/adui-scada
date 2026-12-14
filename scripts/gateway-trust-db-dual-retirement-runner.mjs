@@ -15,10 +15,16 @@ export function parseGatewayTrustDualRetirementRequest(args) {
   const mode = args[0];
   if ((mode === "--plan-stop" || mode === "--plan-retirement") && args.length === 1) return mode;
   if (
-    (mode === "--stop" || mode === "--retire") && args.length === 3 &&
-    args[1] === (mode === "--stop" ? "--confirm-stop-retained-dual-lab" : "--confirm-delete-disposable-retained-dual-lab") &&
-    typeof args[2] === "string" && /^[0-9a-f]{64}$/u.test(args[2])
-  ) return mode;
+    (mode === "--stop" || mode === "--retire") &&
+    args.length === 3 &&
+    args[1] ===
+      (mode === "--stop"
+        ? "--confirm-stop-retained-dual-lab"
+        : "--confirm-delete-disposable-retained-dual-lab") &&
+    typeof args[2] === "string" &&
+    /^[0-9a-f]{64}$/u.test(args[2])
+  )
+    return mode;
   throw new Error("可信采集双容器退役需要固定独立操作及对应确认摘要");
 }
 
@@ -79,27 +85,43 @@ export function executeGatewayTrustDualRetirement(args, ports) {
       productionAdmitted: false,
     };
     if (mode === "--plan-stop" || mode === "--plan-retirement") {
-      return Object.freeze({ ...report,
-        status: mode === "--plan-stop" ? "GATEWAY_TRUST_DUAL_RETAINED_STOP_PLAN" : "GATEWAY_TRUST_DUAL_RETAINED_RETIREMENT_PLAN",
+      return Object.freeze({
+        ...report,
+        status:
+          mode === "--plan-stop"
+            ? "GATEWAY_TRUST_DUAL_RETAINED_STOP_PLAN"
+            : "GATEWAY_TRUST_DUAL_RETAINED_RETIREMENT_PLAN",
         diagnosticOnly: true,
-        ...(mode === "--plan-stop" ? { stopFingerprint: fingerprint } : { retirementFingerprint: fingerprint }),
+        ...(mode === "--plan-stop"
+          ? { stopFingerprint: fingerprint }
+          : { retirementFingerprint: fingerprint }),
         resourcesRetained: true,
       });
     }
     stage = "独立确认与现场摘要复核";
     assertGatewayTrustDualRetirementConfirmation(before, operation, args.slice(1));
-    if (!before.database || !before.tool || !before.network || !before.volume) throw new Error("可信采集双容器完整资源缺失");
+    if (!before.database || !before.tool || !before.network || !before.volume)
+      throw new Error("可信采集双容器完整资源缺失");
     requireMatch(isDeepStrictEqual(readStable(state, 0), before));
     const databaseId = before.database.id;
     if (mode === "--stop") {
       stage = "单次 PostgreSQL 快速关闭信号";
-      requireMatch(ports.command(["container", "kill", "--signal", "SIGINT", databaseId]) === databaseId);
+      requireMatch(
+        ports.command(["container", "kill", "--signal", "SIGINT", databaseId]) === databaseId,
+      );
       stage = "等待固定数据库零退出";
       requireMatch(ports.command(["container", "wait", databaseId]) === "0");
       stage = "零退出及原启动代次复核";
       reviewGatewayTrustDualRetainedStop(before, readStable("exited", 0));
-      return Object.freeze({ ...report, status: "GATEWAY_TRUST_DUAL_RETAINED_LAB_STOPPED", containerStopped: true,
-        containerExitCode: 0, toolNeverStarted: true, postgresMayFlushData: true, resourcesRetained: true });
+      return Object.freeze({
+        ...report,
+        status: "GATEWAY_TRUST_DUAL_RETAINED_LAB_STOPPED",
+        containerStopped: true,
+        containerExitCode: 0,
+        toolNeverStarted: true,
+        postgresMayFlushData: true,
+        resourcesRetained: true,
+      });
     }
     const review = createGatewayTrustDualRetirementReview(before, args.slice(1));
     const steps = [
@@ -119,9 +141,19 @@ export function executeGatewayTrustDualRetirement(args, ports) {
       const result = review.reviewNext(previous, index + 1);
       requireMatch(result.reviewComplete === (index === steps.length - 1));
     }
-    return Object.freeze({ ...report, status: "GATEWAY_TRUST_DUAL_RETAINED_LAB_REMOVED", resourcesRemoved: true,
-      resourcesAbsent: true, toolRemoved: true, databaseRemoved: true, volumeRemoved: true,
-      networkRemoved: true, imagesRetained: true, originalBuildEvidenceRetained: true, dataVolumeContentVerified: false });
+    return Object.freeze({
+      ...report,
+      status: "GATEWAY_TRUST_DUAL_RETAINED_LAB_REMOVED",
+      resourcesRemoved: true,
+      resourcesAbsent: true,
+      toolRemoved: true,
+      databaseRemoved: true,
+      volumeRemoved: true,
+      networkRemoved: true,
+      imagesRetained: true,
+      originalBuildEvidenceRetained: true,
+      dataVolumeContentVerified: false,
+    });
   } catch {
     throw new Error("可信采集双容器独立处置失败：" + stage + "；保留剩余现场，禁止重试或自动删除");
   }

@@ -2917,17 +2917,35 @@ function retainedDualReaderFixture(state = "running") {
   const life = {
     pid: state === "running" ? 123 : 0,
     finishedAt: state === "running" ? "0001-01-01T00:00:00Z" : "2026-12-12T00:00:00Z",
-    exitCode: 0, oomKilled: false, errorFree: true, autoRemove: false, exposedPorts: { "5432/tcp": {} },
+    exitCode: 0,
+    oomKilled: false,
+    errorFree: true,
+    autoRemove: false,
+    exposedPorts: { "5432/tcp": {} },
   };
   const externalId = "f".repeat(64);
   const external = {
-    id: externalId, networkMode: "bridge", networks: { bridge: { NetworkID: "9".repeat(64) } },
-    pidMode: "", ipcMode: "private",
+    id: externalId,
+    networkMode: "bridge",
+    networks: { bridge: { NetworkID: "9".repeat(64) } },
+    pidMode: "",
+    ipcMode: "private",
     volumesFrom: /** @type {string[] | null} 外部卷来源。 */ (null),
     links: /** @type {string[] | null} 外部链接。 */ (null),
   };
-  const expected = { databaseId: containerId, toolId: nativeId, networkId, startedAt: createdAt, pid: 123 };
-  const options = { process: "postgres", evidenceDrift: false, externalPresent: true, volumeDriftAfterTool: false };
+  const expected = {
+    databaseId: containerId,
+    toolId: nativeId,
+    networkId,
+    startedAt: createdAt,
+    pid: 123,
+  };
+  const options = {
+    process: "postgres",
+    evidenceDrift: false,
+    externalPresent: true,
+    volumeDriftAfterTool: false,
+  };
   /** @type {string[][]} 实际编排调用记录。 */
   const calls = [];
   /** @type {string[][]} 仅实际变更命令记录。 */
@@ -2940,27 +2958,48 @@ function retainedDualReaderFixture(state = "running") {
     assert.equal(timeout, 30000);
     const [kind, action] = args;
     if (kind === "container" && action === "ls" && args.length === 5) {
-      return { status: 0, stdout: [
-        ...(f.f.state.container ? [containerId] : []),
-        ...(f.state.tool ? [nativeId] : []),
-        ...(options.externalPresent ? [externalId] : []),
-      ].join("\n") };
+      return {
+        status: 0,
+        stdout: [
+          ...(f.f.state.container ? [containerId] : []),
+          ...(f.state.tool ? [nativeId] : []),
+          ...(options.externalPresent ? [externalId] : []),
+        ].join("\n"),
+      };
     }
-    if (kind === "container" && action === "inspect" && args[3].includes(".HostConfig.VolumesFrom")) {
+    if (
+      kind === "container" &&
+      action === "inspect" &&
+      args[3].includes(".HostConfig.VolumesFrom")
+    ) {
       assert.deepEqual(args.slice(4), [externalId]);
       assert.doesNotMatch(args[3], /Config.Env|Config.Cmd|Args|LogPath/u);
       return { status: 0, stdout: JSON.stringify(external) };
     }
-    if (kind === "container" && action === "inspect" && args[3].includes(".State.Pid") && args.at(-1) === containerId) {
+    if (
+      kind === "container" &&
+      action === "inspect" &&
+      args[3].includes(".State.Pid") &&
+      args.at(-1) === containerId
+    ) {
       assert.ok(f.f.state.container);
-      return { status: 0, stdout: JSON.stringify({
-        id: containerId, status: f.f.state.container.status, running: f.f.state.container.running,
-        startedAt: f.f.state.container.startedAt, ...life,
-      }) };
+      return {
+        status: 0,
+        stdout: JSON.stringify({
+          id: containerId,
+          status: f.f.state.container.status,
+          running: f.f.state.container.running,
+          startedAt: f.f.state.container.startedAt,
+          ...life,
+        }),
+      };
     }
     if (kind === "container" && action === "top") {
       assert.deepEqual(args, ["container", "top", containerId, "-eo", "pid,comm"]);
-      return { status: 0, stdout: "PID   COMMAND\n123   " + options.process + "\n456   postgres\n" };
+      return {
+        status: 0,
+        stdout: "PID   COMMAND\n123   " + options.process + "\n456   postgres\n",
+      };
     }
     if (["kill", "wait", "rm"].includes(action)) {
       mutations.push(args);
@@ -2999,10 +3038,16 @@ function retainedDualReaderFixture(state = "running") {
     return f.run(args, show, timeout);
   };
   const newPorts = () => ({
-    read: createGatewayTrustDualRetirementReader(run, f.image, expected, "sha256:" + "8".repeat(64), () => {
-      evidenceReads++;
-      if (options.evidenceDrift) throw new Error("模拟秘密");
-    }),
+    read: createGatewayTrustDualRetirementReader(
+      run,
+      f.image,
+      expected,
+      "sha256:" + "8".repeat(64),
+      () => {
+        evidenceReads++;
+        if (options.evidenceDrift) throw new Error("模拟秘密");
+      },
+    ),
     /** @param {string[]} args 固定编排命令。 */
     command: (args) => {
       const result = run(args, false, 30000);
@@ -3010,7 +3055,17 @@ function retainedDualReaderFixture(state = "running") {
       return result.stdout.trim();
     },
   });
-  return { f, life, external, expected, options, calls, mutations, newPorts, evidenceReads: () => evidenceReads };
+  return {
+    f,
+    life,
+    external,
+    expected,
+    options,
+    calls,
+    mutations,
+    newPorts,
+    evidenceReads: () => evidenceReads,
+  };
 }
 
 void test("双容器实际宿主替身只读计划及独立停止再退役保留固定镜像和原构建证据", () => {
@@ -3022,17 +3077,26 @@ void test("双容器实际宿主替身只读计划及独立停止再退役保留
   assert.equal(plan.networkId, networkId);
   assert.deepEqual(f.mutations, []);
   assert.doesNotMatch(JSON.stringify(plan), /模拟秘密|\/var\/lib\/docker/u);
-  const stopped = executeGatewayTrustDualRetirement(["--stop", "--confirm-stop-retained-dual-lab", plan.stopFingerprint], f.newPorts());
+  const stopped = executeGatewayTrustDualRetirement(
+    ["--stop", "--confirm-stop-retained-dual-lab", plan.stopFingerprint],
+    f.newPorts(),
+  );
   assert.equal(stopped.status, "GATEWAY_TRUST_DUAL_RETAINED_LAB_STOPPED");
   assert.ok(f.f.state.tool && f.f.f.state.container && f.f.f.state.volume && f.f.f.state.network);
   const retirement = executeGatewayTrustDualRetirement(["--plan-retirement"], f.newPorts());
   assert.ok("retirementFingerprint" in retirement);
-  const removed = executeGatewayTrustDualRetirement(["--retire", "--confirm-delete-disposable-retained-dual-lab", retirement.retirementFingerprint], f.newPorts());
+  const removed = executeGatewayTrustDualRetirement(
+    ["--retire", "--confirm-delete-disposable-retained-dual-lab", retirement.retirementFingerprint],
+    f.newPorts(),
+  );
   assert.equal(removed.status, "GATEWAY_TRUST_DUAL_RETAINED_LAB_REMOVED");
   assert.deepEqual(f.mutations, [
-    ["container", "kill", "--signal", "SIGINT", containerId], ["container", "wait", containerId],
-    ["container", "rm", nativeId], ["container", "rm", containerId],
-    ["volume", "rm", target.volume], ["network", "rm", networkId],
+    ["container", "kill", "--signal", "SIGINT", containerId],
+    ["container", "wait", containerId],
+    ["container", "rm", nativeId],
+    ["container", "rm", containerId],
+    ["volume", "rm", target.volume],
+    ["network", "rm", networkId],
   ]);
   assert.equal(f.f.state.tool, null);
   assert.equal(f.f.f.state.container, null);
@@ -3045,17 +3109,26 @@ void test("双容器实际宿主替身只读计划及独立停止再退役保留
 
 void test("双容器退役宿主读取器拒绝原完整容器或网络标识及主进程代次变化", () => {
   for (const change of [
-    { databaseId: "1".repeat(64) }, { toolId: "2".repeat(64) },
-    { networkId: "3".repeat(64) }, { startedAt: "2026-12-10T00:00:00Z" }, { pid: 124 },
+    { databaseId: "1".repeat(64) },
+    { toolId: "2".repeat(64) },
+    { networkId: "3".repeat(64) },
+    { startedAt: "2026-12-10T00:00:00Z" },
+    { pid: 124 },
   ]) {
     const f = retainedDualReaderFixture();
     Object.assign(f.expected, change);
-    assert.throws(() => executeGatewayTrustDualRetirement(["--plan-stop"], f.newPorts()), /固定现场复核/u);
+    assert.throws(
+      () => executeGatewayTrustDualRetirement(["--plan-stop"], f.newPorts()),
+      /固定现场复核/u,
+    );
     assert.deepEqual(f.mutations, []);
   }
   const f = retainedDualReaderFixture();
   f.options.process = "bash";
-  assert.throws(() => executeGatewayTrustDualRetirement(["--plan-stop"], f.newPorts()), /固定现场复核/u);
+  assert.throws(
+    () => executeGatewayTrustDualRetirement(["--plan-stop"], f.newPorts()),
+    /固定现场复核/u,
+  );
   assert.deepEqual(f.mutations, []);
 });
 
@@ -3072,7 +3145,10 @@ void test("外部容器网络、共享命名空间、链接或卷来源引用全
   ]) {
     const f = retainedDualReaderFixture();
     Object.assign(f.external, change);
-    assert.throws(() => executeGatewayTrustDualRetirement(["--plan-stop"], f.newPorts()), /固定现场复核/u);
+    assert.throws(
+      () => executeGatewayTrustDualRetirement(["--plan-stop"], f.newPorts()),
+      /固定现场复核/u,
+    );
     assert.deepEqual(f.mutations, []);
   }
 });
@@ -3080,17 +3156,29 @@ void test("外部容器网络、共享命名空间、链接或卷来源引用全
 void test("双容器宿主退役拒绝原构建回执、工具实际镜像和停止态或端口漂移", () => {
   const a = retainedDualReaderFixture();
   a.options.evidenceDrift = true;
-  assert.throws(() => executeGatewayTrustDualRetirement(["--plan-stop"], a.newPorts()), /固定现场复核/u);
+  assert.throws(
+    () => executeGatewayTrustDualRetirement(["--plan-stop"], a.newPorts()),
+    /固定现场复核/u,
+  );
   const b = retainedDualReaderFixture();
   b.f.state.changedImage = true;
-  assert.throws(() => executeGatewayTrustDualRetirement(["--plan-stop"], b.newPorts()), /固定现场复核/u);
+  assert.throws(
+    () => executeGatewayTrustDualRetirement(["--plan-stop"], b.newPorts()),
+    /固定现场复核/u,
+  );
   const c = retainedDualReaderFixture();
   assert.ok(c.f.state.tool);
   c.f.state.tool.State.StartedAt = createdAt;
-  assert.throws(() => executeGatewayTrustDualRetirement(["--plan-stop"], c.newPorts()), /固定现场复核/u);
+  assert.throws(
+    () => executeGatewayTrustDualRetirement(["--plan-stop"], c.newPorts()),
+    /固定现场复核/u,
+  );
   const d = retainedDualReaderFixture();
   d.f.f.state.container.ports = { "5433/tcp": null };
-  assert.throws(() => executeGatewayTrustDualRetirement(["--plan-stop"], d.newPorts()), /固定现场复核/u);
+  assert.throws(
+    () => executeGatewayTrustDualRetirement(["--plan-stop"], d.newPorts()),
+    /固定现场复核/u,
+  );
   for (const f of [a, b, c, d]) assert.deepEqual(f.mutations, []);
 });
 
@@ -3099,24 +3187,41 @@ void test("实际宿主退役删除工具后若专用卷创建代次变化则保
   const plan = executeGatewayTrustDualRetirement(["--plan-retirement"], f.newPorts());
   assert.ok("retirementFingerprint" in plan);
   f.options.volumeDriftAfterTool = true;
-  assert.throws(() => executeGatewayTrustDualRetirement(["--retire", "--confirm-delete-disposable-retained-dual-lab", plan.retirementFingerprint], f.newPorts()), /专用未启动工具删除后复核/u);
+  assert.throws(
+    () =>
+      executeGatewayTrustDualRetirement(
+        ["--retire", "--confirm-delete-disposable-retained-dual-lab", plan.retirementFingerprint],
+        f.newPorts(),
+      ),
+    /专用未启动工具删除后复核/u,
+  );
   assert.deepEqual(f.mutations, [["container", "rm", nativeId]]);
   assert.ok(f.f.f.state.container && f.f.f.state.volume && f.f.f.state.network);
 });
 
 void test("真实双容器退役 CLI 拒绝缺失确认且正确计划空报告不触及 Docker", () => {
-  const entry = fileURLToPath(new URL("./gateway-trust-db-dual-retirement-cli.mjs", import.meta.url));
+  const entry = fileURLToPath(
+    new URL("./gateway-trust-db-dual-retirement-cli.mjs", import.meta.url),
+  );
   for (const args of [["--stop"], ["--plan-stop", "额外参数"], ["--plan-stop"]]) {
     const result = spawnSync(process.execPath, [entry, ...args], {
-      input: "", encoding: "utf8", timeout: 10000, windowsHide: true, shell: false,
+      input: "",
+      encoding: "utf8",
+      timeout: 10000,
+      windowsHide: true,
+      shell: false,
     });
     assert.equal(result.error, undefined);
     assert.equal(result.signal, null);
     assert.equal(result.status, 1);
     assert.equal(result.stdout, "");
-    const validWindowsPlan = process.platform === "win32" && args.length === 1 && args[0] === "--plan-stop";
-    assert.equal(result.stderr.trim(), validWindowsPlan
-      ? "可信采集双容器独立处置未完成：独立原构建报告；保留现场，禁止重试或自动删除"
-      : "可信采集双容器独立处置未执行：需要固定操作、独立确认及 Windows 本机环境");
+    const validWindowsPlan =
+      process.platform === "win32" && args.length === 1 && args[0] === "--plan-stop";
+    assert.equal(
+      result.stderr.trim(),
+      validWindowsPlan
+        ? "可信采集双容器独立处置未完成：独立原构建报告；保留现场，禁止重试或自动删除"
+        : "可信采集双容器独立处置未执行：需要固定操作、独立确认及 Windows 本机环境",
+    );
   }
 });
