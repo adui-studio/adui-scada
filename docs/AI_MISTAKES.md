@@ -2616,3 +2616,5 @@ E-294 后续实机观察（2026-12-14）：维护者 Windows 第二次固定只�
 - 本轮仅更新验收文档，未修改正式代码、依赖、锁文件或审批规则；错误复盘全文重新取得并筛查相关条目，未逐段通读。原 Draft #308、Assignee adui-dev 保持。E-300 实际输入及本代只读停止计划待验收；独立停止、永久退役仍需各自确认。未执行真实 Docker、数据库访问、写入或资源处置；独立 OOM 复现容器继续保留，不合并，不重复已通过的宿主专项。
 
 > **2026-12-14 · A9-07c3b2 E-300 Windows 标准输入及本代只读停止计划验收通过**：维护者 Windows 在 `8ceea4c5` 实际 docs:check 114 份通过，磁盘摘要 `4629a4f7a8b5b3e478f06d0de65ef1ea0b9909c3a13b13ebf209a8c20127812e`、输入 1361 字节及固定摘要 `95cb540c79ee34ff43128b5d9d390fce9db9dbeb7b4bcc0a73e6e2ddc502611f` 完全匹配；正式 CLI 只读停止计划退出 0，资源保留。E-300 关闭，具体字节差异未取证；保持原固定摘要及同一 Buffer 传递方式，后续独立停止及退役分别确认，不复用旧代次摘要。见 ADR-0080 §11.8.128。
+
+> **2026-12-14 · E-296 修正后真实双容器运行及退出路径验收通过**：维护者 Windows 在 `756a49b4` 实际 Markdown 114 份通过，原标准输入 1361 字节及固定摘要匹配；正式入口返回 GATEWAY_TRUST_DUAL_LAB_PROBE_COMPLETE，databaseBootstrapHandoff、toolCreationVerified、toolProbeCompleted、toolExitSnapshotMatched、databaseLocalAttachmentClosed、hostSecretLeaseReleased 均 true，退出码 0。关闭修正后完整双容器实机阻塞，不宣称本次单独命中 OOM 兼容分支或历史唯一根因已取证；新一代资源保留、远端附着后状态未知，原生 SCRAM、业务十二表及全部准入尚未验收。按 ADR-0080 §11.8.132 仅执行成功现场有限目录观察，旧非零退出观察和退役入口不适用，不恢复凭据、不重跑或删除。

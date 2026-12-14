@@ -8000,3 +8000,188 @@ try {
 ```
 
 本轮只补录维护者实际退役证据，复核现有 package.json、双容器固定入口、三项确认解析、有限镜像评审、宿主 OOM 定向比较、原报告读取和编排结果契约；不修改正式代码、依赖、锁、Schema、镜像、固定摘要或审批门禁。错误复盘全文已重新取得并筛查相关条目，未逐段通读；不开始正式代码修改。未执行新的宿主专项、正式 Vite+ 或全仓文档检查，不访问维护者本机 Docker，不实际创建、引导、停止、删除、访问或写入数据库。E-300 继续关闭；E-296 修正后真实双容器、原生 SCRAM、45 项空库新增对象预览、业务十二表、完整 ACL、事务及生产准入仍待验收。PR #308 保持 Draft、Assignee adui-dev，不合并、不改变路线。
+
+#### 2026-12-14 · A9-07c3b2 E-296 修正后真实双容器复验通过及成功现场只读取证
+
+维护者 Windows 实际执行 §11.8.131 原构建报告标准输入及三项独立确认，快进 `2de43529` 至 `756a49b41ea991a1eca89ae7a4553cd829c7d59b`，`docs:check` 114 份 Markdown 通过；磁盘 SHA-256 `4629a4f7a8b5b3e478f06d0de65ef1ea0b9909c3a13b13ebf209a8c20127812e`、PowerShell 输出编码 utf-8、实际标准输入 1361 字节及固定 SHA-256 `95cb540c79ee34ff43128b5d9d390fce9db9dbeb7b4bcc0a73e6e2ddc502611f`、expectedMatched=true。正式入口返回 GATEWAY_TRUST_DUAL_LAB_PROBE_COMPLETE、databaseBootstrapHandoff=true、toolCreationVerified=true、toolProbeCompleted=true、toolExitSnapshotMatched=true、databaseLocalAttachmentClosed=true、hostSecretLeaseReleased=true、limitedNonProductionOperationsConfirmed=true、resourcesCreated=true、resourcesRemoved=false、experimentDatabaseInitialized=true、databaseAccessed=true、databaseWritten=true、最终退出码 0。按实际成功契约关闭 E-296 修正后真实双容器运行及退出路径阻塞，保留 §11.8.124 独立单容器真实 OOM 证据和正式宿主 247/248（1 既有平台跳过）质量；不重复启动或重建镜像。成功报告不单列本次 OOM 兼容分支命中标志及新资源 ID，不追认历史原始前后快照或唯一根因。
+
+实际原生工具 nativeImageId 和 nativeTargetDigest 均为 sha256:09e3758be961e89b9109b7fcceffc62ff47b871db8fb7130fff4da0f5532429e，nativeManifestDigest=sha256:e9947f0a7b20efad7b43c0f4434aa8b067f393f26685247b84eadc811182139e，nativeConfigDigest=sha256:d68d5886e2ad2cd9ed76fd3441b4748c987a0c5d4de168388473ed55d1398498，buildMetadataDigest=sha256:4aafb9c060c0a3ca5f7f317c5cacb721dda40da9e6b031db5c269dfe75761f60；buildMetadataBound、retainedEvidenceRechecked、localImageIdentityBound、archiveReclaimed 均 true，与固定评审身份一致。layerDigestsVerified、imageContentVerified、imageSecurityVerified、toolImageApproved、remoteRuntimeAfterDetachVerified、reusableSession、databaseAuthenticated、databaseBackendsReclaimed、businessSchemaWritten、runtimeIsolationVerified、baselineCatalogVerified、baselineAclVerified、startupAdmitted、databaseAdmissionPassed、planAdmitted、databaseWriteAdmitted、productionAdmitted 均 false。实际引导写入仅为专用实验库，不属于业务十二表初始化。
+
+维护者同意继续。依 §11.8.131 成功后独立观察边界，本轮仅准备一次新代次有限 Docker 目录观察。现有 `db:prisma8:gateway:lab:dual:observe` 的 reviewIdentity 明确要求数据库 running 且工具退出 1，不适用于本次成功工具退出 0；单容器 diagnose-retained、空资源预检和旧固定退役入口均不适用于当前成功双容器。不修改这些门禁。复用仓库现有 createLocalDockerRunner 的 Windows 本机命名管道校验，查询固定两容器、网络、卷及引擎的有限字段；同一进程两次稳定读取，核对新创建标签、原容器镜像引用、项目和创建标签名册、唯一卷引用、网络成员及未发布端口；数据库正常运行与正常退出均可如实观察，工具应为零退出。仅回显固定安全字段、完整资源 ID、时间和检查布尔值，不输出原始 inspect、环境、凭据、路径或日志，不调用 exec、top、SQL、start、stop、rm、pull 或 build。本次目录观察不需要原构建报告再次输入，也不签发任何操作授权或恢复原 WeakMap、附着及已回收的凭据租约。新代次及其卷未获得永久丢弃授权；保留独立 OOM 复现容器、两镜像、构建证据、根 .env 及其他资源。
+
+预期 GATEWAY_TRUST_DUAL_POST_PROBE_OBSERVATION、stable=true、matched=true、rosterMatched=true、databaseLifecycleMatched=true、toolLifecycleMatched=true、networkMatched=true、portsMatched=true、readOnly=true、diagnosticOnly=true，数据库当前状态可为 running 或正常 exited，工具 exited/exitCode=0，输出新创建代次、完整 ID、实际起止时间、卷创建时间与退出码 0。matched 仅指本命令列明的有限目录条件，不等同于完整宿主安全门禁、镜像内容验证、远端 PostgreSQL 主进程就绪、集群认证、后端回收或准入；container Image 引用不是独立平台镜像复验。不匹配、异常状态、漂移或查询失败保留现场及脱敏结果，不重复执行、不接管、不重新引导、不重跑固定探针。取得新身份与实际状态后，另行评审原生同连接 SCRAM 的同进程新租约、真实身份与回收闭环；原租约不可复用。
+
+在原 Windows 仓库根目录且独占本机 Docker 时一次执行以下只读命令，返回完整脱敏 JSON 与退出码。无需原构建报告输入或重新运行此前 248 项宿主专项。
+
+```powershell
+& {
+    $ErrorActionPreference = "Stop"
+    $observe = @'
+import { createLocalDockerRunner } from "./scripts/docker-opcua-lab.mjs";
+import { isDeepStrictEqual } from "node:util";
+
+const project = "adui-scada-gateway-trust-lab";
+const databaseName = "adui-scada-gateway-trust-postgres";
+const toolName = "adui-scada-gateway-trust-native-tool";
+const networkName = "adui-scada-gateway-trust-net";
+const volumeName = "adui-scada-gateway-trust-data";
+const projectLabel = "com.docker.compose.project";
+const creationLabel = "com.adui-studio.gateway-trust.creation";
+const idPattern = /^[0-9a-f]{64}$/u;
+const creationPattern = /^[0-9a-f]{32}$/u;
+const dbImages = [
+  "sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e",
+  "sha256:3fb624f672a1cb628d0bdc0f533cffad31345421eedf16ab1f85ed1ea0d07d2e",
+  "sha256:d4bc84774caeb69f85d1453368c340824392d6ca9bca20ba8594b7f47ffa39e2",
+];
+const toolImage = "sha256:09e3758be961e89b9109b7fcceffc62ff47b871db8fb7130fff4da0f5532429e";
+let stage = "本机 Docker 预检";
+const requireMatch = (condition) => { if (!condition) throw new Error(); };
+const format = (fields) => "{" + Object.entries(fields).map(([key, value]) =>
+  JSON.stringify(key) + ":{{json " + value + "}}").join(",") + "}";
+const containerFields = {
+  id: ".Id", name: ".Name", image: ".Image", createdAt: ".Created",
+  project: '(index .Config.Labels "' + projectLabel + '")',
+  creation: '(index .Config.Labels "' + creationLabel + '")',
+  service: '(index .Config.Labels "com.docker.compose.service")',
+  status: ".State.Status", running: ".State.Running", pid: ".State.Pid",
+  exitCode: ".State.ExitCode", startedAt: ".State.StartedAt", finishedAt: ".State.FinishedAt",
+  oomKilled: ".State.OOMKilled", errorFree: '(eq .State.Error "")',
+  paused: ".State.Paused", restarting: ".State.Restarting", dead: ".State.Dead",
+  restartCount: ".RestartCount", networkMode: ".HostConfig.NetworkMode",
+  publishAll: ".HostConfig.PublishAllPorts", bindingCount: "(len .HostConfig.PortBindings)",
+  ports: ".NetworkSettings.Ports",
+};
+try {
+  const { run } = createLocalDockerRunner();
+  function query(args) {
+    const r = run(args, false, 30000);
+    requireMatch(r?.status === 0 && !r.error && typeof r.stdout === "string");
+    return r.stdout.trim();
+  }
+  const inspect = (kind, name, fields) =>
+    JSON.parse(query([kind, "inspect", "--format", format(fields), name]));
+  function roster(kind, filter) {
+    const args = [kind, "ls", "--quiet"];
+    if (kind === "container") args.push("--all", "--no-trunc");
+    if (kind === "network") args.push("--no-trunc");
+    const value = query([...args, "--filter", filter]);
+    return value ? value.split(/\r?\n/u).sort() : [];
+  }
+  function readSite() {
+    stage = "引擎只读查询";
+    const engine = JSON.parse(query(["version", "--format", format({
+      version: ".Server.Version", apiVersion: ".Server.ApiVersion",
+      gitCommit: ".Server.GitCommit", os: ".Server.Os", arch: ".Server.Arch",
+    })]));
+    const capability = JSON.parse(query(["info", "--format", format({
+      cgroupVersion: ".CgroupVersion", oomKillDisableSupported: ".OomKillDisable",
+    })]));
+    stage = "固定两容器及网络卷目录";
+    const database = inspect("container", databaseName, containerFields);
+    const tool = inspect("container", toolName, containerFields);
+    const network = inspect("network", networkName, {
+      id: ".Id", name: ".Name", driver: ".Driver", scope: ".Scope",
+      internal: ".Internal", members: ".Containers",
+      project: '(index .Labels "' + projectLabel + '")',
+      creation: '(index .Labels "' + creationLabel + '")',
+    });
+    const volume = inspect("volume", volumeName, {
+      name: ".Name", createdAt: ".CreatedAt", driver: ".Driver", scope: ".Scope",
+      project: '(index .Labels "' + projectLabel + '")',
+      creation: '(index .Labels "' + creationLabel + '")',
+    });
+    stage = "新代次身份与镜像引用";
+    const creation = database.creation;
+    requireMatch(engine.os === "linux" && engine.arch === "amd64" &&
+      /^\d+\.\d+\.\d+(?:[-+][a-zA-Z0-9.-]+)?$/u.test(engine.version) &&
+      /^\d+\.\d+$/u.test(engine.apiVersion) && /^[0-9a-f]{7,40}$/u.test(engine.gitCommit) &&
+      ["1", "2"].includes(capability.cgroupVersion) &&
+      typeof capability.oomKillDisableSupported === "boolean");
+    requireMatch([database.id, tool.id, network.id].every(id => idPattern.test(id)) &&
+      new Set([database.id, tool.id, network.id]).size === 3 &&
+      creationPattern.test(creation) && creation !== "0b5c1577b9e24bbf852462c166380c09" &&
+      database.id !== "ee41cfeb22786ec532af3e3119bdf5a1285b35e3d4ed15c6f31da6e4ecca7cb9" &&
+      tool.id !== "d88652e6cdc23dbc1dd58893de35873b62c190e23a30d6376d0b26fdffbf1544" &&
+      network.id !== "15130eec8382106e1875713b96a248fba86ae84368b4280d26f67af5e6e5cb2c" &&
+      [database, tool, network, volume].every(x => x.project === project && x.creation === creation) &&
+      database.name === "/" + databaseName && database.service === "postgres" &&
+      tool.name === "/" + toolName && tool.service === "native-tool" &&
+      dbImages.includes(database.image) && tool.image === toolImage &&
+      network.name === networkName && volume.name === volumeName);
+    stage = "项目及创建代次名册";
+    const catalogs = [];
+    for (const label of ["label=" + projectLabel + "=" + project, "label=" + creationLabel + "=" + creation]) {
+      catalogs.push({ containers: roster("container", label), networks: roster("network", label), volumes: roster("volume", label) });
+    }
+    const volumeRefs = roster("container", "volume=" + volumeName);
+    return { engine, capability, database, tool, network, volume, catalogs, volumeRefs };
+  }
+  const first = readSite();
+  const second = readSite();
+  stage = "两次目录稳定性复核";
+  requireMatch(isDeepStrictEqual(first, second));
+  const { engine, capability, database: db, tool, network, volume, catalogs, volumeRefs } = first;
+  const memberIds = Object.keys(network.members ?? {}).sort();
+  requireMatch(memberIds.every(id => idPattern.test(id)));
+  const rosterMatched = catalogs.every(x =>
+    isDeepStrictEqual(x.containers, [db.id, tool.id].sort()) &&
+    isDeepStrictEqual(x.networks, [network.id]) && isDeepStrictEqual(x.volumes, [volumeName])) &&
+    isDeepStrictEqual(volumeRefs, [db.id]);
+  const noPublishedPorts = x => x.publishAll === false && x.bindingCount === 0 &&
+    Object.values(x.ports ?? {}).every(v => v === null || (Array.isArray(v) && v.length === 0));
+  const healthy = x => x.oomKilled === false && x.errorFree === true &&
+    x.paused === false && x.restarting === false && x.dead === false && x.restartCount === 0;
+  const timestamp = x => typeof x === "string" && Number.isFinite(Date.parse(x)) && Date.parse(x) > 0;
+  const states = ["created", "running", "paused", "restarting", "removing", "exited", "dead"];
+  requireMatch([db, tool].every(x => states.includes(x.status) &&
+    typeof x.running === "boolean" && Number.isSafeInteger(x.pid) && x.pid >= 0 &&
+    Number.isSafeInteger(x.exitCode) && Number.isSafeInteger(x.restartCount) &&
+    timestamp(x.createdAt) && timestamp(x.startedAt) &&
+    (x.finishedAt === "0001-01-01T00:00:00Z" || timestamp(x.finishedAt))) &&
+    timestamp(volume.createdAt));
+  const databaseLifecycleMatched = healthy(db) && db.exitCode === 0 &&
+    (db.status === "running" && db.running && db.pid > 0 && db.finishedAt === "0001-01-01T00:00:00Z" ||
+      db.status === "exited" && !db.running && db.pid === 0 && timestamp(db.finishedAt) &&
+      Date.parse(db.finishedAt) >= Date.parse(db.startedAt));
+  const toolLifecycleMatched = healthy(tool) && tool.status === "exited" && !tool.running &&
+    tool.pid === 0 && tool.exitCode === 0 && timestamp(tool.finishedAt) &&
+    Date.parse(tool.startedAt) >= Date.parse(db.startedAt) &&
+    Date.parse(tool.finishedAt) >= Date.parse(tool.startedAt);
+  const networkMatched = network.driver === "bridge" && network.scope === "local" &&
+    network.internal === true && volume.driver === "local" && volume.scope === "local" &&
+    [networkName, network.id].includes(db.networkMode) && tool.networkMode === "container:" + db.id &&
+    isDeepStrictEqual(memberIds, db.running ? [db.id] : []);
+  const portsMatched = noPublishedPorts(db) && noPublishedPorts(tool);
+  const matched = rosterMatched && databaseLifecycleMatched && toolLifecycleMatched && networkMatched && portsMatched;
+  const publicContainer = x => ({
+    id: x.id, image: x.image, status: x.status, running: x.running, pid: x.pid,
+    createdAt: x.createdAt, startedAt: x.startedAt, finishedAt: x.finishedAt,
+    exitCode: x.exitCode, oomKilled: x.oomKilled, errorFree: x.errorFree, restartCount: x.restartCount,
+  });
+  console.log(JSON.stringify({
+    status: "GATEWAY_TRUST_DUAL_POST_PROBE_OBSERVATION", stable: true, matched,
+    engine, capability, creationId: db.creation,
+    database: publicContainer(db), tool: publicContainer(tool),
+    network: { id: network.id, internal: network.internal, memberIds },
+    volume: { name: volume.name, createdAt: volume.createdAt },
+    rosterMatched, databaseLifecycleMatched, toolLifecycleMatched, networkMatched, portsMatched,
+    readOnly: true, diagnosticOnly: true, resourcesCreated: false, resourcesRemoved: false,
+    resourcesStarted: false, resourcesStopped: false, databaseAccessed: false, databaseWritten: false,
+    reusableSession: false, databaseAuthenticated: false, productionAdmitted: false,
+  }));
+  if (!matched) process.exitCode = 1;
+} catch {
+  console.error("双容器成功现场只读取证未完成：" + stage + "；保留现场，禁止重试或自动清理");
+  process.exitCode = 1;
+}
+'@
+    node --input-type=module -e $observe
+    if ($LASTEXITCODE -ne 0) {
+        throw "成功现场只读取证未通过，保留现场，禁止重试"
+    }
+    Write-Host "成功现场只读取证退出码：0"
+}
+```
+
+本轮仅文档更新并复核当前正式源码，错误复盘全文重新取得、程序化分节筛查并核对相关 E-294～300 条目，未逐段通读，不修改仓库正式代码、依赖、锁、Schema、镜像或审批门禁。HARNESS 的一次性只读命令以同一程序正文在协作 V8 中去除两个 import 后使用固定端口与深比较替身验证七种场景（正常运行、正常退出、两读漂移、已退役代次拒绝、工具非零退出、额外项目容器、查询失败脱敏），7/7；不代表原生 Node ESM、真实 Docker 模板解析、Windows 或完整宿主验证。未访问维护者本机 Docker，未运行新正式宿主回归、Vite+ 或全仓 docs:check，未创建、启动、停止、删除资源或访问数据库。E-296 实机路径已通过，实际新代次远端状态、原生 SCRAM、45 项空库新增对象预览、业务十二表、完整目录 ACL、事务与生产准入仍待验收。PR #308 保持 Draft、Assignee adui-dev，不合并、不改变路线。
