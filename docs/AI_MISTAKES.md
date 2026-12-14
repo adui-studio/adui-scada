@@ -2549,3 +2549,9 @@ E-293 正式复验补充（2026-12-12）：维护者在 207b0038 格式化工作
 E-294 后续实机观察（2026-12-14）：维护者 Windows 第二次固定只读观察返回 GATEWAY_TRUST_DUAL_HANDOFF_OBSERVATION，退出码 0。数据库 running、PID 12449，Docker top 的 pid/comm 投影确认同一 PID 主进程为 postgres；NetworkSettings.Ports={"5432/tcp":null}，HostConfig.PortBindings={}，Config.ExposedPorts={"5432/tcp":{}}，PublishAllPorts=false。原生工具仍为 created、Ports={}、PortBindings={}；同次创建标签及工具共享数据库网络模式配置匹配。本次观察 databaseAccessed、databaseWritten、resourcesModified、productionAdmitted 均 false。结合 §11.8.98～99 的真实失败和首次只读报告，确认 PostgreSQL 主进程已切换、工具未启动、无宿主端口发布；固定引导源码表明到达引导末段，不等于原附着已收到交接帧、数据库就绪或认证成功。
 
 当前本机运行态端口形态与 E-294 已复现的未发布映射一致，支持 5188a418 的限定兼容修正；原失败时的停止态原快照及具体子阶段未保存，仍不能认定唯一根因或关闭真实回归。原执行进程已经结束，不能从只读结果恢复原附着、秘密租约及私有审批登记；不再重复同类诊断，不启动保留工具或接管已初始化集群。 5188a418 的完整 Windows 质量及实际回归尚未执行。
+
+### E-295 · 双容器退役编排夹具可选调用计数及自引用类型推导（候选局部修复）
+
+- 实际现象：协作 Node 22.16.0 首次两组联合 21/23，两项读取计数断言实际 0。可选调用 onRead?.(snapshot, ++reads) 在钩子不存在时不会求值参数，故普通读取不计数；TypeScript 5.8.3 strict checkJs 同时报两处 TS2502（夹具 typeof 回调自引用）、计划报告联合字段未收窄及一个回调 void 返回不匹配。是测试夹具及类型断言问题，不是真实 Docker 或数据库故障。
+- 最小修复：每次 read 先独立递增 reads，再调用可选观察钩子；回调使用直接 JSDoc 函数形状、计划报告用 in 明确收窄、命令失败钩子显式返回 undefined。保留精确读取次数、错误审批、每阶段失败及所有实际命令断言，不改生产编排逻辑。
+- 防复发：可选调用的参数不得承载必需副作用；夹具闭包避免 typeof 自引用，联合报告应先验证字段存在再读取。最终两组实际 23/23（89.932294ms），四份语法与局部 strict checkJs 通过，实测两份新增文件 Blob 与远端一致。正式 Windows、真实 Docker 及全仓质量待验收，详见 VALIDATION。

@@ -2139,6 +2139,194 @@ export function stopGatewayTrustDbRetainedLab(run, args) {
   }
 }
 
+/** @typedef {{databaseId: string, toolId: string, networkId: string, startedAt: string, pid: number}} RetainedDualIdentity 已经独立取证的保留现场标识。 */
+/** @typedef {Parameters<typeof import("./gateway-trust-db-dual-retirement.mjs").gatewayTrustDualRetirementFingerprint>[0]} RetainedDualProjection 独立退役证据投影。 */
+
+const retainedDualLifecycleFormat =
+  retainedLifecycleFormat.slice(0, -1) +
+  ',"exposedPorts":{{json .Config.ExposedPorts}},"autoRemove":{{json .HostConfig.AutoRemove}}}';
+const retainedDualReferenceFormat = [
+  '{"id":{{json .Id}},"networkMode":{{json .HostConfig.NetworkMode}},',
+  '"networks":{{json .NetworkSettings.Networks}},"pidMode":{{json .HostConfig.PidMode}},',
+  '"ipcMode":{{json .HostConfig.IpcMode}},"volumesFrom":{{json .HostConfig.VolumesFrom}},',
+  '"links":{{json .HostConfig.Links}}}',
+].join("");
+
+/** @param {unknown} value 容器或网络的固定引用。 @param {string} id 完整标识。 @param {string} name 固定名称。 */
+function matchesRetainedDualReference(value, id, name) {
+  if (typeof value !== "string") return false;
+  const reference = value.startsWith("/") ? value.slice(1) : value;
+  return reference === name || (/^[0-9a-f]{1,64}$/u.test(reference) && id.startsWith(reference));
+}
+
+/**
+ * 仅观察其他容器对固定实验资源的引用，不读取环境、命令、日志或业务内容。
+ * 不允许外部容器引用本次网络、容器命名空间或卷；不能提供对抗外部并发的原子锁。
+ * @param {DockerRun} run 固定本机端口。
+ * @param {RetainedDualIdentity} expected 独立取证的固定资源身份。
+ */
+function verifyRetainedDualExternalReferences(run, expected) {
+  const output = checked(run, ["container", "ls", "--all", "--no-trunc", "--quiet"], "固定资源外部引用名册");
+  const ids = output ? output.split(/\r?\n/u) : [];
+  requireMatch(ids.length <= 128 && ids.every(isId) && new Set(ids).size === ids.length, "可信采集外部引用名册无效");
+  const foreign = ids.filter((id) => id !== expected.databaseId && id !== expected.toolId);
+  if (foreign.length === 0) return;
+  const raw = checked(run, ["container", "inspect", "--format", retainedDualReferenceFormat, ...foreign], "固定资源外部引用");
+  const rows = raw.split(/\r?\n/u).map((line) => JSON.parse(line));
+  requireMatch(isDeepStrictEqual(rows.map((row) => row?.id).sort(compareCodeUnits), [...foreign].sort(compareCodeUnits)), "可信采集外部引用查询不完整");
+  /** @param {unknown} value 待比较的容器引用。 */
+  const pointsToContainer = (value) =>
+    matchesRetainedDualReference(value, expected.databaseId, target.container) ||
+    matchesRetainedDualReference(value, expected.toolId, nativeToolName);
+  for (const row of rows) {
+    requireMatch(
+      typeof row.networkMode === "string" &&
+        typeof row.pidMode === "string" &&
+        typeof row.ipcMode === "string" &&
+        (row.networks === null || (row.networks && typeof row.networks === "object" && !Array.isArray(row.networks) && Object.values(row.networks).every((endpoint) => endpoint !== null && typeof endpoint === "object" && !Array.isArray(endpoint) && "NetworkID" in endpoint && typeof endpoint.NetworkID === "string"))) &&
+        [row.volumesFrom, row.links].every((items) => items === null || (Array.isArray(items) && items.every((item) => typeof item === "string"))),
+      "可信采集外部引用目录格式无效",
+    );
+    requireMatch(
+      ![row.networkMode, row.pidMode, row.ipcMode].some((mode) => mode.startsWith("container:") && pointsToContainer(mode.slice(10))) &&
+        !matchesRetainedDualReference(row.networkMode, expected.networkId, target.network) &&
+        !Object.entries(row.networks ?? {}).some(([name, endpoint]) =>
+          matchesRetainedDualReference(name, expected.networkId, target.network) ||
+          (endpoint !== null && typeof endpoint === "object" && "NetworkID" in endpoint && endpoint.NetworkID === expected.networkId),
+        ) &&
+        ![...(row.volumesFrom ?? []), ...(row.links ?? [])].some((item) => pointsToContainer(item.split(":")[0])),
+      "可信采集存在外部实验资源引用",
+    );
+  }
+}
+
+/** @param {DockerRun} run 固定本机端口。 @param {string} id 原数据库完整标识。 @param {number} pid 已独立核验的原主进程。 */
+function requireRetainedDualPostgresProcess(run, id, pid) {
+  const lines = checked(run, ["container", "top", id, "-eo", "pid,comm"], "数据库主进程").split(/\r?\n/u);
+  requireMatch(lines.length >= 2 && /^PID\s+COMMAND$/u.test(lines[0].trim()), "可信采集主进程目录格式无效");
+  const matches = lines.slice(1).map((line) => line.trim().split(/\s+/u)).filter((fields) => fields[0] === String(pid));
+  requireMatch(isDeepStrictEqual(matches, [[String(pid), "postgres"]]), "可信采集保留数据库尚未确认 PostgreSQL 主进程");
+}
+
+/**
+ * 只构造独立退役读取器，不恢复任何原创建/启动登记，不操作 Docker。
+ * 真正的 Windows CLI 只绑定 §11.8.100 已取得的完整容器和网络 ID；本函数的参数便于离线测试。
+ * @param {DockerRun} run 固定本机端口。
+ * @param {NativeImageProof} image 原构建元数据审核对象。
+ * @param {Readonly<RetainedDualIdentity>} expected 独立取证的原容器及网络身份。
+ * @param {string} buildReportDigest 独立原构建报告字节摘要。
+ * @param {() => void} recheckBuildEvidence 原始回执及固定构建材料复验，不接受普通自报结果。
+ */
+export function createGatewayTrustDualRetirementReader(run, image, expected, buildReportDigest, recheckBuildEvidence) {
+  const fixed = Object.freeze({ ...expected });
+  requireMatch(
+    [fixed.databaseId, fixed.toolId, fixed.networkId].every(isId) &&
+      new Set([fixed.databaseId, fixed.toolId, fixed.networkId]).size === 3 &&
+      typeof fixed.startedAt === "string" && Date.parse(fixed.startedAt) > Date.parse(neverStartedAt) &&
+      Number.isSafeInteger(fixed.pid) && fixed.pid > 0 &&
+      /^sha256:[0-9a-f]{64}$/u.test(buildReportDigest),
+    "可信采集保留双容器固定身份无效",
+  );
+  /** @type {{containerId: string, networkId: string, creationId: string, imageId: string, volumeCreatedAt: string, imageIdentity: ReturnType<typeof readImage>} | undefined} 本次只读比较记录，绝不加入原进程登记。 */
+  let record;
+  /** @param {"running" | "exited"} state 当前预期数据库状态。 @param {number} completed 已完成的精确删除步骤数。 @returns {RetainedDualProjection} 实际独立审核投影。 */
+  return (state, completed) => {
+    requireMatch(
+      (state === "running" || state === "exited") && Number.isInteger(completed) &&
+        completed >= 0 && completed <= 4 && (completed === 0 || (record && state === "exited")),
+      "可信采集保留双容器复核阶段无效",
+    );
+    recheckBuildEvidence();
+    requireArchitecture(run);
+    verifyNativeImageOnHost({ run, image });
+    if (record === undefined) {
+      requireResources(run, { containerId: fixed.databaseId, toolId: fixed.toolId, networkId: fixed.networkId }, true);
+      const network = inspect(run, "network", fixed.networkId, reservedNetworkFormat, "双容器保留网络");
+      const volume = inspect(run, "volume", target.volume, reservedVolumeFormat, "双容器保留卷");
+      requireMatch(
+        typeof network?.creation === "string" && /^[0-9a-f]{32}$/u.test(network.creation) &&
+          network.creation === volume?.creation && typeof volume.createdAt === "string" && Number.isFinite(Date.parse(volume.createdAt)),
+        "可信采集保留双容器创建标签或数据卷无效",
+      );
+      const imageIdentity = readImage(run);
+      record = {
+        containerId: fixed.databaseId, networkId: fixed.networkId, creationId: network.creation,
+        imageId: imageIdentity.imageId, volumeCreatedAt: volume.createdAt, imageIdentity,
+      };
+    }
+    const resources = completed < 2
+      ? registeredSnapshot(run, record, state, completed === 0 ? fixed.toolId : undefined)
+      : completed < 4
+        ? { ...reserveSnapshot(run, record, completed < 3), container: null }
+        : { image: readImage(run), network: null, volume: null, container: null };
+    requireMatch(isDeepStrictEqual(resources.image, record.imageIdentity), "可信采集退役数据库镜像漂移");
+    if (completed === 4) requireResources(run);
+    const filter = "label=" + creationLabel + "=" + record.creationId;
+    const roster = {
+      projectContainerIds: list(run, "container", projectLabel).sort(compareCodeUnits),
+      creationContainerIds: list(run, "container", filter).sort(compareCodeUnits),
+      databaseNameIds: list(run, "container", "name=" + target.container),
+      toolNameIds: list(run, "container", "name=" + nativeToolName),
+      networkNameIds: list(run, "network", "name=" + target.network),
+      networkProjectIds: list(run, "network", projectLabel),
+      networkCreationIds: list(run, "network", filter),
+      volumeNameIds: list(run, "volume", "name=" + target.volume),
+      volumeProjectIds: list(run, "volume", projectLabel),
+      volumeCreationIds: list(run, "volume", filter),
+      volumeReferenceIds: list(run, "container", "volume=" + target.volume),
+      networkMemberIds: Object.keys(resources.network?.members ?? {}).sort(compareCodeUnits),
+    };
+    /** @type {RetainedDualProjection["database"]} 数据库实际状态。 */
+    let database = null;
+    if (resources.container !== null) {
+      const container = resources.container;
+      const readLifecycle = () => inspect(run, "container", fixed.databaseId, retainedDualLifecycleFormat, "双容器保留数据库生命周期");
+      const lifecycle = readLifecycle();
+      requireMatch(
+        lifecycle?.id === fixed.databaseId && lifecycle.status === state && lifecycle.running === (state === "running") &&
+          lifecycle.startedAt === fixed.startedAt && lifecycle.startedAt === container.startedAt &&
+          lifecycle.pid === (state === "running" ? fixed.pid : 0) &&
+          lifecycle.autoRemove === false &&
+          isDeepStrictEqual(lifecycle.exposedPorts, { "5432/tcp": {} }) &&
+          (container.ports === null || isDeepStrictEqual(container.ports, {}) || isDeepStrictEqual(container.ports, { "5432/tcp": null })),
+        "可信采集保留数据库生命周期或端口证据不一致",
+      );
+      if (state === "running") requireRetainedDualPostgresProcess(run, fixed.databaseId, fixed.pid);
+      requireMatch(isDeepStrictEqual(readLifecycle(), lifecycle), "可信采集保留数据库生命周期漂移");
+      database = {
+        id: fixed.databaseId,
+        fingerprint: reservationFingerprint({ identity: retainedContainerIdentity(container), exposedPorts: lifecycle.exposedPorts, autoRemove: lifecycle.autoRemove }),
+        state: lifecycle.status, startedAt: lifecycle.startedAt, finishedAt: lifecycle.finishedAt, pid: lifecycle.pid,
+        exitCode: lifecycle.exitCode, oomKilled: lifecycle.oomKilled, errorFree: lifecycle.errorFree,
+        process: state === "running" ? "postgres" : null,
+      };
+    }
+    /** @type {RetainedDualProjection["tool"]} 原工具实际状态。 */
+    let tool = null;
+    if (completed === 0) {
+      const raw = checked(run, ["container", "inspect", "--format", "{{json .}}", fixed.toolId], "双容器保留工具");
+      reviewGatewayTrustNativeToolSnapshot(image, { databaseId: fixed.databaseId, toolId: fixed.toolId, creationId: record.creationId }, roster, Buffer.from(raw, "utf8"), "created");
+      const value = JSON.parse(raw);
+      tool = {
+        id: fixed.toolId, fingerprint: reservationFingerprint(value),
+        state: value.State.Status, startedAt: value.State.StartedAt, finishedAt: value.State.FinishedAt, pid: value.State.Pid,
+        exitCode: value.State.ExitCode, oomKilled: value.State.OOMKilled, errorFree: value.State.Error === "",
+      };
+    }
+    verifyRetainedDualExternalReferences(run, fixed);
+    verifyNativeImageOnHost({ run, image });
+    recheckBuildEvidence();
+    return {
+      creationId: record.creationId,
+      images: { database: resources.image.imageId, tool: image.imageId, buildMetadata: image.buildMetadataDigest, buildReport: buildReportDigest },
+      database, tool,
+      network: resources.network ? { id: resources.network.id, name: resources.network.name, fingerprint: reservationFingerprint(retainedNetworkIdentity(resources.network)) } : null,
+      volume: resources.volume ? { name: resources.volume.name, createdAt: resources.volume.createdAt, fingerprint: reservationFingerprint(resources.volume) } : null,
+      roster,
+    };
+  };
+}
+
 /** @param {ReturnType<typeof readRetainedRetirementSnapshot>} current 已核验的本次退出现场。 */
 function retainedRetirementFingerprint(current) {
   return reservationFingerprint({

@@ -30,16 +30,8 @@ export function assertGatewayTrustDualOperationRequest(args, platform) {
 /** @typedef {Stopped & {bootstrapHandoff: boolean, toolStarted: boolean, databaseAuthenticated: boolean}} Running 数据库交接记录。 */
 const idPattern = /^[0-9a-f]{64}$/u;
 
-/**
- * 纯进程内审批状态机，不加载 Docker、不签发宿主信任或生产准入。
- * 宿主必须私下绑定由真实镜像审核及创建来源登记取得的原对象。
- * @param {readonly string[]} args 本次独立确认。
- * @param {string} platform 实际平台。
- * @param {{run: unknown}} runner 本次原宿主端口。
- * @param {Image} image 原镜像对象。
- */
-export function createGatewayTrustDualOperationApproval(args, platform, runner, image) {
-  assertGatewayTrustDualOperationRequest(args, platform);
+/** @param {Image} image 原独立构建元数据身份；本检查不签发任何操作审批。 */
+export function assertGatewayTrustDualReviewedImage(image) {
   if (
     !Object.isFrozen(image) ||
     image.imageId !== reviewed.imageId ||
@@ -51,9 +43,24 @@ export function createGatewayTrustDualOperationApproval(args, platform, runner, 
     image.toolImageApproved !== false ||
     image.startupAdmitted !== false ||
     image.imageContentVerified !== false ||
-    image.imageSecurityVerified !== false ||
-    typeof runner.run !== "function"
+    image.imageSecurityVerified !== false
   ) {
+    throw new Error("可信采集双容器镜像不属于本次已评审的有限操作范围");
+  }
+}
+
+/**
+ * 纯进程内审批状态机，不加载 Docker、不签发宿主信任或生产准入。
+ * 宿主必须私下绑定由真实镜像审核及创建来源登记取得的原对象。
+ * @param {readonly string[]} args 本次独立确认。
+ * @param {string} platform 实际平台。
+ * @param {{run: unknown}} runner 本次原宿主端口。
+ * @param {Image} image 原镜像对象。
+ */
+export function createGatewayTrustDualOperationApproval(args, platform, runner, image) {
+  assertGatewayTrustDualOperationRequest(args, platform);
+  assertGatewayTrustDualReviewedImage(image);
+  if (typeof runner.run !== "function") {
     throw new Error("可信采集双容器镜像不属于本次已评审的有限操作范围");
   }
   const run = runner.run;
