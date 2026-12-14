@@ -3063,3 +3063,9 @@ Windows 增量验收：`pnpm run build:core && pnpm run test:gateway:fins && nod
 - `scripts/gateway-trust-db-retained-recovery.mjs`：原宿主范围、同一截止下两次串行初始只读事务、七次进程投影审核及脱敏回收候选；不装配真实端口。
 
 - `scripts/gateway-trust-db-retained-recovery.cases.mjs`：12 项本地模拟管道与宿主/进程替身回归，纳入 boundary 集中测试。
+
+## A9-07c3b2 原子描述符及封印副本离线契约
+
+- `scripts/gateway-trust-db-retained-credential-boundary.mjs`：固定宿主范围与合成四阶段证据审核，目录/文件描述符对象身份、封印副本和重新打开/释放名册；复用原截止，仅离线，不打开真实文件或返回凭据。
+
+- `scripts/gateway-trust-db-retained-credential-boundary.cases.mjs`：18 项 Node 原生合成投影回归，覆盖身份、严格形状、描述符/封印漂移、重入、迟到、释放失败及末次宿主复核；纳入 boundary 集中测试。

@@ -8386,3 +8386,25 @@ Windows 增量验收：`git pull --ff-only`、`vp check --fix`、`node --test sc
 本轮重新取得 2645 行错误复盘完整原件并逐节筛查相关规则，未逐段人工通读。协作 Linux Node 22.16.0，GitHub 直连 DNS 失败，无 pnpm/Vite+；一次原初始源码本地恢复字节 SHA 不匹配（E-269 同类传输问题），已拒绝且未写入错误原件。故未声称本轮原生 Node、完整 ESM 链接、TypeScript strict checkJs、正式 Vite+、共享配置、全仓中文或文档通过；须执行 Windows 集中增量验收。候选不证明真实进程映射、原子打开凭据、同 UID 原地修改防护、真实后端消失或同刻度 PID 重用防护；实际 /proc 读取器、独立实际授权、文件描述符使用及宿主全流程截止仍待完成。所有实际访问、认证、写入、回收、准入均 false，不触碰原两容器、卷、网络、镜像及回执，不创建第三个容器，不执行数据库操作或清理。PR #308 保持 Draft、Assignee adui-dev，不合并。
 
 Windows 集中增量验收：`git pull --ff-only`、`vp check --fix`、`node --test scripts/gateway-trust-db-retained-connection-boundary.cases.mjs scripts/gateway-trust-db-retained-recovery.cases.mjs`（预期原受身份导出影响的 15 项及新增 12 项，共 27 项）、`vp check`、`pnpm run config:check`、`pnpm run messages:check`、`pnpm run docs:check`、`git diff --check`。不执行真实 Docker 或 PostgreSQL，不重复已关闭实际元数据观察。
+
+## 2026-12-15 · A9-07c3b2 原子描述符及封印副本离线契约
+
+维护者 Windows 已在 `20efe645` 通过 Vite+ 958 格式/769 受检零警告错误、114 份文档及未报告错误的 Git 差异检查，关闭 §11.8.144～145 文档质量验收。原实际凭据元数据观察、27 项事务联合测试及独立 Linux 探针不重复。
+
+本次新增固定 owner 的合成四阶段描述符契约，复用原一次性宿主登记和 deadline，仅审核投影而不实际打开或读取文件。Linux Node 22.16.0 实际新增 18/18（89.316004ms，零失败、取消、跳过、todo）、两份 MJS 语法及 TypeScript 5.8.3 strict checkJs/noUnusedLocals/noUnusedParameters 局部通过；实测实现及测试 Git Blob 分别为 `94e614ceb5f99702656e9f33e726cfb830fa2a99`、`f9edabce0b3f8d8d78d98818f318a44c7af2e697`，三份导入依赖与远端 Blob 一致。原中文检查器独立目录 11 文件通过。E-304 局部类型修正；非全仓正式 Vite+、配置、中文或文档验收。详见 ADR-0080 §11.8.146。
+
+Windows 集中增量验收（仅新增 18 项及正式质量门禁）：
+
+```powershell
+git pull --ff-only &&
+vp check --fix &&
+node --test scripts/gateway-trust-db-retained-credential-boundary.cases.mjs &&
+vp check &&
+pnpm run config:check &&
+pnpm run messages:check &&
+pnpm run docs:check &&
+git diff --check &&
+git status --short
+```
+
+不提供真实凭据或数据库操作命令；全部实际准入仍 false。原保留现场不动，PR #308 保持 Draft、Assignee adui-dev，不合并。

@@ -2217,3 +2217,15 @@ verifyGatewayTrustRetainedCredentialMetadataCandidate 先消费原宿主一次�
 独立临时 Python 程序 SHA-256（仅绑定本次实验字节，不是仓库 Blob、固定镜像或验收命令）：基础 `0d7c114b5cc2f71a3d8c4eedd058e121c2b8c6c9bfe24e883fcac459951aead9`，进程复验 `d6d88b08db54bb5ba24f72c69dd927a77353d6cec8221095ae9091c813262625`，非 root `3cf41dfaa0b3ee75faf6c9c83561fdcce7496dfcbbbe17f8c97e46469768f225`。临时合成文件和自建子进程均已回收，未触碰外部进程。
 
 验证限制：三份临时独立探针未纳入仓库、未执行仓库正式 Node/Vite+/类型/配置/中文/Markdown 检查；不是固定 PostgreSQL 镜像、目标 tmpfs、实际 PID 命名空间、libpq、SCRAM、权限隔离或同刻度 PID 复用实测。未完成 AI_MISTAKES.md 2645 行逐段通读，不修改仓库可执行代码或测试入口。下一步仍须按 §11.8.144 在原路线内实现受控目录/不可变使用及原进程身份持有接口；实际访问、认证、写入、回收、启动和生产等准入保持 false。原保留现场不动，PR #308 保持 Draft、Assignee adui-dev，不合并。
+
+#### 11.8.146 原子描述符及封印副本离线契约候选（2026-12-15）
+
+维护者 Windows 已从 `cce7b7d2` 快进至 `20efe6459daf96bd02c179f05a2bdb98ad57bf53`（两笔文档提交、四文件 74 insertions），实际 Vite+ 958 个文件格式正确、769 个受检文件零警告/Lint/TypeScript 错误，114 份 Markdown 检查通过。命令链未报告 Git 差异错误或工作区修改，未单独打印其退出码。远端原 Draft HEAD、父提交及 Assignee 已重新核对，关闭 §11.8.144～145 文档质量验收，不重复原 27 项专项及实际元数据观察。
+
+按 §11.8.144 新增 `gateway-trust-db-retained-credential-boundary.mjs`，使用原宿主登记 beginCluster、固定 owner/容器/代次及独立合成四阶段 open→seal→reopen→release；不接入真实 Docker、文件读取或 psql。WeakSet 拒绝同一端口重复及重入，冻结原请求按对象身份绑定阶段。严格普通数据字段、拒绝访问器/代理/额外字段；固定 999:999、无附加组、目录解析掩码 12（BENEATH|NO_SYMLINKS）与文件解析 13（另 NO_XDEV）、64 KiB tmpfs、挂载根、必需及允许标志、父目录非组/其他用户可写、受控目录 0700、普通源文件 0600/单硬链接、原引导派生长度 117 字节、uint64 inode/挂载和时间投影。
+
+打开阶段三份合成句柄对象唯一，封印阶段要求原父/目录/源句柄与全部投影一致（含纳秒 mtime/ctime），独立 memfd 副本候选固定 0600/999:999/117 字节、与原源设备不同及精确四项 seal mask=15；重新打开只接受继承描述符来源、只读访问、新句柄及同副本元数据。成功必须按固定名册确认五个合成句柄释放、剩余为零；复制、稀疏数组、访问器、附加字段、原投影漂移、错误标志或未释放均拒绝。独立候选复用原 deadline 60000/12000ms（工作 48000ms、每次最多 5000ms），迟到拒绝、工作失败后尽力使用剩余清理预算，末次宿主复核必执行；未来真实装配必须共用原连接阶段截止，不能将独立候选的预算重置为额外许可。同步替身无法硬中断。公开报告仅固定脱敏诊断和候选匹配字段，不输出源/副本内容、摘要、inode、时间或句柄。
+
+协作 Linux Node 22.16.0 本地实际执行 `node --test scripts/gateway-trust-db-retained-credential-boundary.cases.mjs` 18/18（89.316004ms，零失败、取消、跳过、todo），两份 MJS node --check、TypeScript 5.8.3 strict checkJs/noUnusedLocals/noUnusedParameters（本地 Node 类型）通过；原 bootstrap、auth-state、deadline 本地 Git Blob 分别为 `c3f9c2c945796e7f96f2ed5a8a815e08cbcd4baa`、`6cc067977558fd33a3122ee48b312cb14657c268`、`c4b4fbc8edf2f99dbda1c083febe167018756783`，与远端完全一致。首次局部类型检查发现 E-304 的测试错误断言类型过窄及随后重入回调 never 推导，修正后完整局部类型及 18 项通过。原中文检查器 `3b0b0a862ca3b15018d8fbd04cbb8f1eceb99cd9` 在五份 MJS 与六个空配置占位的隔离目录实际通过 11 文件。实测候选 Blob：实现 `94e614ceb5f99702656e9f33e726cfb830fa2a99`，cases `f9edabce0b3f8d8d78d98818f318a44c7af2e697`。新增测试接入原 test:gateway:trust:boundary 与共享配置精确入口，ready 原脚本不变，无新依赖。
+
+本次证据为实际 Node 执行合成投影测试，不是真实文件打开、memfd 数据复制、系统调用、固定镜像、libpq 或真实凭据验收；普通对象的引用身份不是内核 FD，封印证据匹配也不证明源内容真实、复制字节一致或同 UID 原地修改已排除。实际元数据、原子打开、凭据读/验证/使用、集群、数据库访问/认证/写入/后端回收及全部实际准入保持 false。协作环境 GitHub 直连 DNS 失败、无 pnpm/Vite+，完整全仓检查未执行；已重新取得并按 Blob 校验 2645 行错误复盘原文，对全文 1079 个段落机器筛查、核对本次相关规则，并非逐段人工审阅。下一步仍需真实进程身份持有的离线契约及原生取证工具评审；不改旧传输和恢复编排，不安装工具、不创建第三个容器、不打开实际凭据、不访问数据库、不执行 DDL/DML/ACL、停止、重启、清理或生产操作。原保留现场不动，PR #308 保持 Draft、Assignee adui-dev，不合并。
