@@ -2655,3 +2655,10 @@ E-294 后续实机观察（2026-12-14）：维护者 Windows 第二次固定只�
 - 实际现象：新增 Node 合成回归首轮 26/26 通过；随后 TypeScript 5.8.3 strict checkJs/noUncheckedIndexedAccess 检查报告两个 TS2532，事务夹具的 result.rows[0] 可能不存在。非 Windows 正式检查失败。
 - 根因及最小修正：测试构造的行数组静态类型不能保证首行存在，先将首行赋予局部变量，再使用 assert.ok 明确其存在，之后修改故障字段。保留原行形状和负向断言，不使用 any 或非空断言。
 - 验证：补充释放名册负向回归后 Node 27/27（138.591437ms，零失败、取消、跳过、todo），两份 MJS node --check 及 TypeScript 5.8.3 strict checkJs/noUncheckedIndexedAccess/noUnusedLocals/noUnusedParameters 通过。实际 cases Blob `d89fd198dacd67e11eb127e42438fdc74825cad4`；正式 Windows 质量链待验收。详见 ADR-0080 §11.8.147。
+
+### E-306 · 原子描述符候选工作失败后释放名册漏核验（PR #308，已复现待修正）
+
+- 现象：在 `26f80a9b` 使用原 credential-boundary 实现和原测试夹具的 V8 有限适配，正常路径成功；分别在 seal 和 reopen 注入错误阶段、release 返回 closed=true、remaining=0、released=[]，两次工作均拒绝但错误未附加“释放未确认”。原宿主首尾复核完成六次。不是实际文件泄露、成功准入或原生 Node 实测。
+- 根因：handles 直到 reopen 成功后才一次性建立，前序已验证的句柄在后续失败时未进入释放名册核验；与 process-boundary 已有的逐阶段跟踪和失败名册覆盖检查不同。
+- 下一最小修正：open 成功后登记三原句柄、seal 后登记副本、reopen 后登记新句柄，释放名册在工作失败时仍须密集、唯一并覆盖全部已登记句柄，正常路径保留精确原顺序或经明确评审的释放顺序；未知/未确认句柄不作成功判断。增加 seal/reopen 失败加空/复制释放名册及真实释放成功但工作拒绝的独立回归；保留末次宿主复核和一次性失败封闭，不引入真实执行器。
+- 验证边界：V8 正常路径 1/1、定向缺口 2/2；实际远端实现 Blob `94e614ceb5f99702656e9f33e726cfb830fa2a99`、cases `f9edabce0b3f8d8d78d98818f318a44c7af2e697`。未修改可执行代码，未执行原生 Node 或正式工具链。详见 ADR-0080 §11.8.148，不关闭 E-306。
