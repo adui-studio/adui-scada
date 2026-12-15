@@ -2649,3 +2649,9 @@ E-294 后续实机观察（2026-12-14）：维护者 Windows 第二次固定只�
 - 根因及最小修正：测试辅助函数的 JSDoc 只允许 RegExp，未包含 Node assert.throws 已接受的精确 message 对象；重入测试回调初始为抛错占位，后续真实测试回调无返回值。将前者标注 RegExp | {message: string}，后者明确标注 () => void 并补中文同行说明，保留精确脱敏消息、重入拒绝、原阶段继续及原句柄释放断言，不使用 any、不放宽生产代码或门禁。
 - 验证：最终新增 18/18（89.316004ms，零失败、取消、跳过、todo），两份语法与 TypeScript 5.8.3 strict checkJs/noUnusedLocals/noUnusedParameters 实际通过，原中文检查器局部 11 文件通过；最终 cases Git Blob `f9edabce0b3f8d8d78d98818f318a44c7af2e697`。三份真实导入依赖字节与远端一致。初次 auth-state 传输恢复有一处 JSDoc 文本差异，按逐行指纹定位后重算原 Blob 完全一致，属于 E-269 同类协作传输问题，未将不一致副本作为验证依据。
 - 防复发：测试辅助断言类型从真实断言形式派生；始终抛错的占位函数用于后续替换时明确真实函数签名。新增负向断言同时执行真实 Node 与局部严格类型检查，正式 Windows Vite+、全仓中文、配置及文档仍待验收。详见 ADR-0080 §11.8.146。
+
+### E-305 · 持续进程身份回归直接索引事务行触发严格类型检查（PR #308，局部修复）
+
+- 实际现象：新增 Node 合成回归首轮 26/26 通过；随后 TypeScript 5.8.3 strict checkJs/noUncheckedIndexedAccess 检查报告两个 TS2532，事务夹具的 result.rows[0] 可能不存在。非 Windows 正式检查失败。
+- 根因及最小修正：测试构造的行数组静态类型不能保证首行存在，先将首行赋予局部变量，再使用 assert.ok 明确其存在，之后修改故障字段。保留原行形状和负向断言，不使用 any 或非空断言。
+- 验证：补充释放名册负向回归后 Node 27/27（138.591437ms，零失败、取消、跳过、todo），两份 MJS node --check 及 TypeScript 5.8.3 strict checkJs/noUncheckedIndexedAccess/noUnusedLocals/noUnusedParameters 通过。实际 cases Blob `d89fd198dacd67e11eb127e42438fdc74825cad4`；正式 Windows 质量链待验收。详见 ADR-0080 §11.8.147。

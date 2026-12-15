@@ -8408,3 +8408,21 @@ git status --short
 ```
 
 不提供真实凭据或数据库操作命令；全部实际准入仍 false。原保留现场不动，PR #308 保持 Draft、Assignee adui-dev，不合并。
+
+### 2026-12-15 · A9-07c3b2 持续进程身份持有及回收离线契约
+
+本次新增 27 项合成回归，先前 §11.8.146 原子描述符候选的 18 项正式 Windows 验收亦尚待执行；合并一次增量验收，共 45 项，不重复原 27 项已验收的连接与 recovery 用例。
+
+```powershell
+git pull --ff-only &&
+vp check --fix &&
+node --test scripts/gateway-trust-db-retained-credential-boundary.cases.mjs scripts/gateway-trust-db-retained-process-boundary.cases.mjs &&
+vp check &&
+pnpm run config:check &&
+pnpm run messages:check &&
+pnpm run docs:check &&
+git diff --check &&
+git status --short
+```
+
+目标：45/45、零失败/取消/跳过、Vite+ 零警告/错误。新增候选本地 Node 27/27、语法及局部严格类型检查已通过，正式全仓验证仍未执行。所有实际操作与准入继续拒绝；不触碰原保留现场、不读取实际凭据、不访问数据库；PR #308 保持 Draft、Assignee adui-dev，不合并。
