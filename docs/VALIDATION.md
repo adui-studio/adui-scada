@@ -9091,3 +9091,89 @@ Write-Host "独立原生能力镜像构建退出码：$LASTEXITCODE"
 ```
 
 成功预期 GATEWAY_TRUST_NATIVE_CAPABILITY_BUILD_RECORDED，contextReclaimed/candidateImageRetained 为 true，其余实际归档、容器、固定镜像、凭据、数据库及启动/生产准入仍为 false。若退出非零或回执缺失，保留固定证据目录及镜像，不继续归档，返回完整固定诊断。
+
+### 2026-12-15 · A9-07c3b2 E-308 正式质量验收与实际构建回执拒绝
+
+维护者 Windows 在 `5f7d17e7` 格式化工作区执行原生能力镜像专项 14/14（197.0073ms，零失败、取消、跳过、todo），Vite+ 966 个格式文件、777 个受检文件零警告/Lint/类型错误、共享配置 11 个 TSConfig 消费端、中文 814 文件、Markdown 114 份及 Git 差异检查通过。维护者提交并推送 `5dc54ef104520fa66785879225e332a5b3096b18`，远端核实为原提交直接后继，两份 MJS 差异仅折行格式，无业务或断言变更。E-308 外层阶段诊断及四项新增回归正式质量验收通过，既有 75 项无需重复。
+
+首次新构建调用因复制命令将确认参数与 `mWrite-Host` 拼接，被唯一固定确认参数门禁拒绝；不是 Docker 构建失败。维护者随后以正确独立确认参数执行，实际返回“可信采集原生能力镜像编排失败：构建回执及本地身份；外部诊断已脱敏；保留证据，禁止自动重试”，退出码 1。按当前编排源码，固定构建命令已返回 status=0、原材料后置复核、metadata/IID 有界读取和同 IID 本地 image inspect 调用已通过；在 receipt 内审核拒绝或异常，未到 inspect.json 写入及最终成功回执签发。未取得实际原始 metadata/IID 或当次 inspect 正文，不能断言具体子校验根因、候选镜像当前状态或整个构建已验收。原临时上下文回收未报额外失败不等于另有独立回收证明。
+
+本批只读诊断复用现有固定目录、有界文件、本机 Docker Runner 及原 receipt 审核器；仅读 metadata.json、iid.txt 与当前原 IID 的两次 image inspect，输出原始证据摘要、已知审核阶段、描述符/摘要/平台/层及固定配置比较布尔值，不输出任意环境值、标签值、入口正文、路径、外部错误或完整配置。当前 inspect 不是此前未写入的原始 inspect，不能追认原成功回执，不能作为归档或运行授权。若名册、文件或镜像在观察期间变化即停止，不修改原证据。下一步依据实际投影修正确切拒绝项，并独立评审原镜像复核/留证方案；不重新构建、删除/覆盖/重命名目录、导出镜像、启动容器、操作原双容器/网络/卷、读取实际凭据、访问数据库、执行 DDL/DML/ACL 或生产操作。
+
+在仓库根目录执行以下一次性只读诊断；只返回脱敏 JSON，不执行 build/save/run 或生成回执。若 observationFailedStage 存在则只报告观察失败，不推定实际构建根因。firstRejectedCheck 仅代表当前复验的第一项拒绝；runtimeAttributes 中 true 表示原审核条件匹配，不表示该运行属性实际为 true。stable=true 仅表示本次观察的两次原件读取和 inspect 原始字节、名册匹配，不证明此前的 inspect 或外部来源真实性。
+
+```powershell
+@'
+import { readdirSync } from "node:fs";
+import { join } from "node:path";
+import { createHash } from "node:crypto";
+import { isDeepStrictEqual as eq } from "node:util";
+const r = { status: "GATEWAY_TRUST_NATIVE_CAPABILITY_RECEIPT_OBSERVATION", stable: false };
+let stage = "加载固定审核模块";
+try {
+  const { fixedDirectory, readBounded } = await import("./scripts/gateway-trust-db-native-build-run.mjs");
+  const { createLocalDockerRunner } = await import("./scripts/docker-opcua-lab.mjs");
+  const { reviewGatewayTrustCapabilityReceipt, capabilitySourceSha256 } = await import("./scripts/gateway-trust-db-native-capability-image.mjs");
+  stage = "原证据名册";
+  const dir = fixedDirectory(join(fixedDirectory(join(process.cwd(), ".artifacts")), "gateway-trust-native-capability"));
+  const names = readdirSync(dir);
+  r.evidence = { count: names.length, metadata: names.includes("metadata.json"), iid: names.includes("iid.txt"), inspect: names.includes("inspect.json"), receipt: names.includes("build-receipt.json") };
+  if (names.length !== 2 || !r.evidence.metadata || !r.evidence.iid) throw new Error("名册异常");
+  stage = "原始证据读取";
+  const meta = readBounded(join(dir, "metadata.json"), 1048576);
+  const iidBytes = readBounded(join(dir, "iid.txt"), 128);
+  const iid = iidBytes.toString("utf8").trim();
+  const valid = v => typeof v === "string" && /^sha256:[0-9a-f]{64}$/u.test(v);
+  const hash = b => "sha256:" + createHash("sha256").update(b).digest("hex");
+  if (!valid(iid)) throw new Error("标识异常");
+  r.original = { iid, metadataSha256: hash(meta), iidFileSha256: hash(iidBytes) };
+  stage = "本机 Docker 预检";
+  const runner = createLocalDockerRunner();
+  const inspect = () => {
+    const x = runner.run(["image", "inspect", "--format", "{{json .}}", iid], false, 30000);
+    if (x.error || x.status !== 0 || typeof x.stdout !== "string") throw new Error("镜像读取失败");
+    const b = Buffer.from(x.stdout);
+    if (!b.length || b.length > 1048576) throw new Error("镜像证据长度异常");
+    return b;
+  };
+  stage = "当前镜像只读查询";
+  const raw = inspect();
+  r.currentInspectSha256 = hash(raw);
+  const checks = ["元数据字节范围", "元数据编码", "元数据格式", "构建目标描述符", "本机镜像身份", "构建配置摘要", "固定平台及双层身份", "固定非执行配置", "环境白名单", "入口运行属性"];
+  try {
+    reviewGatewayTrustCapabilityReceipt(meta, raw, iid);
+    r.firstRejectedCheck = null;
+    r.currentReviewPassed = true;
+  } catch (e) {
+    r.currentReviewPassed = false;
+    r.firstRejectedCheck = checks.find(k => e instanceof Error && e.message === "可信采集原生能力镜像审核失败：" + k) ?? "未知内部拒绝";
+  }
+  stage = "固定字段投影";
+  const m = JSON.parse(meta.toString("utf8"));
+  const i = JSON.parse(raw.toString("utf8"));
+  const t = m?.["containerimage.descriptor"];
+  const d = i?.Descriptor;
+  const c = i?.Config;
+  const cfg = m?.["containerimage.config.digest"];
+  const mt = ["application/vnd.oci.image.manifest.v1+json", "application/vnd.docker.distribution.manifest.v2+json", "application/vnd.oci.image.index.v1+json", "application/vnd.docker.distribution.manifest.list.v2+json"];
+  const descriptor = x => x && typeof x === "object" ? { mediaType: mt.includes(x.mediaType) ? x.mediaType : "其他或缺失", digest: valid(x.digest) ? x.digest : null, size: Number.isSafeInteger(x.size) && x.size > 0 ? x.size : null, hasUrls: Object.hasOwn(x, "urls"), hasData: Object.hasOwn(x, "data") } : null;
+  const layers = i?.RootFS?.Layers;
+  r.identity = { metadataTarget: descriptor(t), inspectDescriptor: descriptor(d), metadataDigest: valid(m?.["containerimage.digest"]) ? m["containerimage.digest"] : null, configDigestPresent: cfg !== undefined, configDigest: valid(cfg) ? cfg : null, inspectId: valid(i?.Id) ? i.Id : null, iidMatchesInspect: iid === i?.Id, iidMatchesTarget: iid === t?.digest, iidMatchesConfig: iid === cfg, targetMatchesMetadata: t?.digest === m?.["containerimage.digest"], descriptorsMatch: !!t && !!d && t.digest === d.digest && t.mediaType === d.mediaType && t.size === d.size };
+  r.platform = { linux: i?.Os === "linux", amd64: i?.Architecture === "amd64", variantEmpty: !i?.Variant, rootfsLayers: i?.RootFS?.Type === "layers", layerCount: Array.isArray(layers) ? layers.length : null, layerDigestsValid: Array.isArray(layers) && layers.every(valid), layerDigestsUnique: Array.isArray(layers) && new Set(layers).size === layers.length };
+  const emptyList = v => v == null || (Array.isArray(v) && v.length === 0);
+  const emptyMap = v => v == null || (typeof v === "object" && !Array.isArray(v) && Object.keys(v).length === 0);
+  r.config = { present: !!c, userMatches: c?.User === "999:999", entrypointMatches: eq(c?.Entrypoint, ["/capability-selftest"]), cmdEmpty: emptyList(c?.Cmd), onBuildEmpty: emptyList(c?.OnBuild), volumesEmpty: emptyMap(c?.Volumes), exposedPortsEmpty: emptyMap(c?.ExposedPorts), shellEmpty: emptyList(c?.Shell), healthcheckAllowed: c?.Healthcheck == null || eq(c.Healthcheck, { Test: ["NONE"] }), workingDirAllowed: c?.WorkingDir == null || c.WorkingDir === "" || c.WorkingDir === "/", stopSignalAllowed: c?.StopSignal == null || c.StopSignal === "", labelsMatch: eq(c?.Labels, { "org.adui.scada.scope": "gateway-trust-native-capability", "org.adui.scada.source.sha256": capabilitySourceSha256 }), envAllowed: emptyList(c?.Env) || eq(c?.Env, ["PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"]), envCount: Array.isArray(c?.Env) ? c.Env.length : null };
+  r.runtimeAttributes = Object.fromEntries(["Tty", "OpenStdin", "StdinOnce", "ArgsEscaped", "AttachStdin", "AttachStdout", "AttachStderr"].map(k => [k, c?.[k] == null || c[k] === false]));
+  stage = "末次只读复核";
+  fixedDirectory(dir);
+  r.stable = meta.equals(readBounded(join(dir, "metadata.json"), 1048576)) && iidBytes.equals(readBounded(join(dir, "iid.txt"), 128)) && raw.equals(inspect()) && eq(readdirSync(dir).sort((a,b) => a.localeCompare(b)), ["iid.txt", "metadata.json"]);
+  if (!r.stable) throw new Error("观察期间变化");
+} catch {
+  r.observationFailedStage = stage;
+  process.exitCode = 1;
+}
+console.log(JSON.stringify(r, null, 2));
+'@ | node --input-type=module -
+```
+
+本轮只追加文档及临时诊断说明，不修改仓库可执行源码或任何审核条件；当前诊断尚未在维护者本机执行，新增文档正式检查待验证。PR #308 保持 Draft、Assignee adui-dev，不合并。
