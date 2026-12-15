@@ -2569,3 +2569,28 @@ V2 运行编排仅提供合成测试及未来固定实机装配候选 `runCapabi
 node scripts/gateway-trust-db-native-capability-build-v3.mjs --confirm-build-gateway-trust-native-capability-v3
 Write-Host "V3 镜像构建退出码：$LASTEXITCODE"
 ```
+
+#### 11.8.174 V3 实际镜像构建与独立归档审核确认（2026-12-15）
+
+维护者在 `ef2eb7a6b261e5a50ec92a31724b7d02117726ee` 对应工作区实际执行固定 V3 构建入口，返回 `GATEWAY_TRUST_NATIVE_CAPABILITY_V3_BUILD_RECORDED`，PowerShell 记录退出码 0。新镜像 ID 与 targetDigest 均为 `sha256:f12ceb8bc1226fce0d352c5ab08e2214bfb8f77e525923649be2d0ed432bc331`，类型 TARGET_DESCRIPTOR，reportedConfigDigest=null。双层 DiffID 依序为 `sha256:69925eba5e75457ec6d147738e929c5fe8aa30853c3241a9c85351fb5fc9c7a2`、`sha256:27daa55fef3db0b559ef9577d555001c748d134c2223b70f0e93956d06874a09`；原始构建元数据摘要 `sha256:45c4957a0676d6f92a31d0912a9a7214d1df7b7e1b9e5ecdedb2b0eb6bb89e04`、原始镜像检查摘要 `sha256:c2e482521d7a3e6ca18a7bd3cdb9d7cebecbfc8279b42d47909a326fb7f7c0a7`。新旧镜像 ID 不同、固定 C/配方的 SHA-256 与 Git Blob 均符合既定 V3 材料，原 V2 容器、附着、退出及完整失败投影摘要均与既定冻结绑定一致。根据固定入口控制流及成功回执，构建前、操作前、构建后三次历史复验、新镜像身份复验、专用资源名册与证据独占检查已通过。
+
+回执 contextReclaimed=true、candidateImageRetained=true；archivePayloadVerified=false、sourceAuthenticated=false、fixedImageVerified=false、productionAdmitted=false、containersCreated=false、actualCredentialAccessed=false、databaseAccessed=false、startupAdmitted=false。依据维护者实际提供的 27 字段 JSON 原文，协作 Python 实际校验紧凑 JSON 序列化相等、摘要格式、不同镜像 ID、两个不重复 DiffID 及真假标志；对该 JSON 加 LF（1676 字节）计算 SHA-256 `b82f976a96c4c44bd5b64143f850d666d9bc8d36f83f8c3ddc1919ef4c07c6d7`。该摘要是维护者提供的回执投影计算值，不是协作环境直接读取本机文件取得的摘要；下一阶段先核对实际 `build-receipt.json` 文件字节。原 C、配方及 V1/V2 原件保持冻结。
+
+本轮仅依赖维护者 Windows 实际构建与既有 38/38 日志、GitHub 仓库固定源码及回执文本复算。此前协作 Linux 11/11 的原始执行记录目前无法独立复核，不作为本轮已核实证据；未重新执行原生程序、Docker 或全仓质量门禁，未改变任何执行源码及固定材料。
+
+维护者同意继续，下一项仅执行既有 `--confirm-review-gateway-trust-native-capability-v3` 固定独立归档审核。仅在原本机 Docker 独占条件下运行一次；先匹配已验收构建回执的文件 SHA-256，再复验四份原始构建证据、固定材料、历史 V1/V2 及新镜像身份，使用固定本地镜像导出并审核 OCI 描述符、平台配置、双层 DiffID、唯一两份载荷及静态 ELF。预期返回 `GATEWAY_TRUST_NATIVE_CAPABILITY_V3_ARCHIVE_REVIEWED`，相同 imageId、metadataSha256、inspectSha256，并补充实际 archiveSha256、manifestDigest、configDigest、layerDigests、elfSha256；archivePayloadVerified、staticElfStructureVerified、localImageIdentityBound、retainedEvidenceRechecked、archiveRetained 均为 true，fixedImageVerified、sourceAuthenticated、imageSecurityVerified、runtimeIsolationVerified、startupAdmitted、productionAdmitted 仍为 false。不重建、不修改证据、不创建或启动容器，不访问真实凭据、数据库或设备。失败停止并保留证据，不直接重试、清理或绕开门禁。尚无实际新归档、ELF 摘要、隔离计划或停止态容器；不得据此签发运行准入，E-314 尚未关闭。
+
+```powershell
+& {
+    $ErrorActionPreference = 'Stop'
+    $receipt = '.artifacts/gateway-trust-native-capability-v3/build-receipt.json'
+    $expected = 'b82f976a96c4c44bd5b64143f850d666d9bc8d36f83f8c3ddc1919ef4c07c6d7'
+    if ((Get-FileHash -LiteralPath $receipt -Algorithm SHA256).Hash -ine $expected) {
+        throw 'V3 已验收构建回执摘要不一致，停止归档审核'
+    }
+    node scripts/gateway-trust-db-native-capability-build-v3.mjs --confirm-review-gateway-trust-native-capability-v3
+    $code = $LASTEXITCODE
+    Write-Host "V3 镜像归档审核退出码：$code"
+    if ($code -ne 0) { throw 'V3 归档审核失败，保留现场，禁止重试' }
+}
+```
