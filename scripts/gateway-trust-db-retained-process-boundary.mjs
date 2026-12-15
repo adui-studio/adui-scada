@@ -242,3 +242,6 @@ export function createGatewayTrustRetainedProcessBoundaryCandidate(consumeHost, 
     },
   });
 }
+
+// 统一离线范围复用原身份和释放审核器，不获取实际进程句柄。
+export const gatewayTrustRetainedProcessReview = Object.freeze({ data, identity, live, same, boundary, reaped, released });

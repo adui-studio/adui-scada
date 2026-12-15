@@ -3079,3 +3079,9 @@ Windows 增量验收：`pnpm run build:core && pnpm run test:gateway:fins && nod
 
 - `scripts/gateway-trust-db-retained-credential-boundary.mjs`：各阶段立即登记已验证句柄，失败路径释放名册仍须覆盖原句柄，成功保持原五项精确顺序。
 - `scripts/gateway-trust-db-retained-credential-boundary.cases.mjs`：增加六组 E-306 回归，当前总计 24 项，V8 适配通过，原生 Node 与 Windows 正式质量验收待执行。无新增真实执行器或依赖。
+
+## A9-07c3b2 统一离线取证装配候选
+
+- `scripts/gateway-trust-db-retained-assembly.mjs`：单一原宿主消费与 60 秒截止，五个凭据描述符合成对象贯穿两个串行固定只读事务；同管道四元身份与六个持续进程句柄匹配，独立回收、逆序进程释放、凭据释放和末次宿主复核。无真实执行器或可转交授权。
+- `scripts/gateway-trust-db-retained-credential-boundary.mjs`、`scripts/gateway-trust-db-retained-process-boundary.mjs`、`scripts/gateway-trust-db-retained-recovery.mjs`：追加统一离线范围内部审核复用出口，保留原独立候选及固定 SQL。
+- `scripts/gateway-trust-db-retained-recovery.cases.mjs`：原 12 项加联合 12 项，共 24 项，原 boundary 入口不变；实际候选 V8 适配 24/24，原生 Node、类型、Windows 正式验收待执行。

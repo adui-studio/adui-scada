@@ -373,3 +373,33 @@ export function createGatewayTrustRetainedRecoveryCandidate(
     },
   });
 }
+
+// 仅供统一离线范围复用原固定事务审核，不提供实际连接入口。
+export const gatewayTrustRetainedTransactionReview = Object.freeze({
+  review: reviewTransaction,
+  /** @param {unknown} error 仅投影本模块固定事务诊断，禁止回显外部值。 */
+  diagnostic(error) {
+    try {
+      if (!(error instanceof RecoveryCandidateError)) return "";
+      const descriptor = Object.getOwnPropertyDescriptor(error, "stage");
+      const value = descriptor?.value;
+      if (typeof value !== "string") return "";
+      const stages = [
+        "开启初始只读事务",
+        "固定事务设置",
+        "首次四元身份及存活后端",
+        "首次初始目录、HBA 及二十三类空库",
+        "末次初始目录、HBA 及二十三类空库",
+        "末次四元身份及存活后端",
+      ];
+      const matched = stages.find((stage) => value === stage || value.startsWith(stage + "：") || value.startsWith(stage + "、"));
+      return [
+        matched,
+        value.includes("回滚未确认") ? "回滚未确认" : "",
+        value.includes("本地传输关闭未确认") ? "本地传输关闭未确认" : "",
+      ].filter(Boolean).join("、");
+    } catch {
+      return "";
+    }
+  },
+});

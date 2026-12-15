@@ -309,3 +309,12 @@ export function createGatewayTrustRetainedCredentialBoundaryCandidate(
     },
   });
 }
+
+// 统一离线范围复用原精确审核器，不签发描述符或真实访问许可。
+export const gatewayTrustRetainedCredentialReview = Object.freeze({
+  frame,
+  open: reviewOpen,
+  seal: reviewSeal,
+  reopen: reviewReopen,
+  released: reviewReleased,
+});

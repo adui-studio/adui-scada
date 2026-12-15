@@ -9,6 +9,7 @@ import {
   createGatewayTrustRetainedAuthRegistry,
   gatewayTrustRetainedAuthTarget as target,
 } from "./gateway-trust-db-retained-auth-state.mjs";
+import { createGatewayTrustRetainedAssemblyCandidate } from "./gateway-trust-db-retained-assembly.mjs";
 import { gatewayTrustRetainedIdentitySql } from "./gateway-trust-db-retained-identity.mjs";
 import {
   createGatewayTrustRetainedRecoveryCandidate,
@@ -427,4 +428,312 @@ void test("同一宿主并发登记立即拒绝且只有原两次串行本地连
   assert.deepEqual(f.starts, ["primary", "observer"]);
   assert.deepEqual(f.closes, ["primary", "observer"]);
   assert.equal(f.getReads(), 6);
+});
+
+/** @typedef {Parameters<typeof createGatewayTrustRetainedAssemblyCandidate>[1]} AssemblyCredential 合成凭据阶段端口。 */
+/** @typedef {Parameters<typeof createGatewayTrustRetainedAssemblyCandidate>[2]} AssemblyStart 合成连接端口。 */
+/** @typedef {Parameters<typeof createGatewayTrustRetainedAssemblyCandidate>[3]} AssemblyProcess 合成进程阶段端口。 */
+/** @typedef {Parameters<AssemblyCredential>[1]} AssemblyRequest 原凭据请求。 */
+/** @typedef {Parameters<AssemblyStart>[0]} AssemblyBinding 原封印交接对象。 */
+
+function assemblyHandle() {
+  return Object.freeze({});
+}
+
+/** @param {AssemblyRequest} request 原凭据阶段请求。 */
+function assemblyCredentials(request) {
+  const size = Buffer.byteLength("127.0.0.1:5432:" + bootstrap.database + ":" + bootstrap.owner + ":") + 44;
+  const parent = { handle: assemblyHandle(), mountId: "10", device: "0:25", inode: "12", mode: 0o040755, uid: 0, gid: 0 };
+  const directory = { handle: assemblyHandle(), mountId: "57", device: "0:26", inode: "1", mode: 0o040700, uid: 999, gid: 999 };
+  const source = { ...directory, handle: assemblyHandle(), inode: "3", mode: 0o100600, links: 1, size,
+    modifiedNs: "1797240001000000000", changedNs: "1797240001000000001" };
+  const sealed = { handle: assemblyHandle(), device: "0:1", inode: "12345", mode: 0o100600, uid: 999, gid: 999, size, seals: 15 };
+  const reopened = { ...sealed, handle: assemblyHandle() };
+  return {
+    open: { request, phase: "open", uid: 999, gid: 999, supplementaryGroupCount: 0, directoryResolve: 12, fileResolve: 13,
+      mount: { id: "57", device: "0:26", filesystem: "tmpfs", capacity: 65536, options: "rw,nosuid,nodev,noexec,relatime", root: "/" },
+      parent, directory, source },
+    seal: { request, phase: "seal", parent: { ...parent }, directory: { ...directory }, source: { ...source }, sealed },
+    reopen: { request, phase: "reopen", sealed: { ...sealed }, reopened, origin: "inherited-descriptor", access: "read-only" },
+    release: { request, phase: "release", closed: true, remaining: 0,
+      released: [parent.handle, directory.handle, source.handle, sealed.handle, reopened.handle] },
+  };
+}
+
+/** @param {number} pid 容器内合成进程。 @param {number} parentPid 固定父进程。 */
+function assemblyProcess(pid, parentPid) {
+  const pidfd = assemblyHandle();
+  const directory = assemblyHandle();
+  return { pid, parentPid, namespaceInode: "4026533000", startTicks: String(10000 + pid),
+    name: "postgres", pidfd, directory, lookupBefore: directory, lookupAfter: directory, events: 0, state: "S" };
+}
+
+/** @param {string} mode 固定故障夹具。 */
+function assemblyFixture(mode = "normal") {
+  const host = createGatewayTrustRetainedAuthRegistry();
+  const run = () => { throw new Error("合成测试禁止宿主命令"); };
+  let reads = 0;
+  let time = 0;
+  const record = host.register(run, () => ++reads > 4 && mode === "host-drift" ? "b".repeat(64) : fingerprint);
+  /** @type {string[]} 所有固定步骤及实际本地关闭顺序。 */
+  const calls = [];
+  /** @type {Phase[]} 实际本地连接顺序。 */
+  const starts = [];
+  /** @type {Phase[]} 实际本地关闭顺序。 */
+  const closes = [];
+  /** @type {{child: import("node:child_process").ChildProcessWithoutNullStreams, done: Promise<unknown[]>}[]} 本地替身子进程台账。 */
+  const children = [];
+  /** @type {ReturnType<typeof assemblyCredentials> | undefined} 本次原凭据投影。 */
+  let frames;
+  /** @type {AssemblyBinding | undefined} 两次合成连接共用同一原绑定。 */
+  let binding;
+  /** @type {Parameters<AssemblyProcess>[1] | undefined} 本次原进程请求。 */
+  let processRequest;
+  const main = assemblyProcess(1, 0);
+  const primary = assemblyProcess(101, 1);
+  const observer = assemblyProcess(102, 1);
+  /** @type {AssemblyCredential} 固定凭据取证替身。 */
+  const credential = (phase, request, budget) => {
+    assert.equal(reads, 4);
+    assert.ok(Object.isFrozen(request) && budget > 0 && budget <= 5000);
+    frames ??= assemblyCredentials(request);
+    assert.equal(request, frames.open.request);
+    calls.push("凭据:" + phase);
+    if (phase === "seal" && (mode === "seal-failed" || mode === "seal-release-missing")) throw new Error("模拟敏感诊断 secret");
+    if (phase === "seal" && mode === "seal-late") time += budget;
+    if (phase === "release" && (mode === "credential-release" || mode === "both-release" || mode === "seal-release-missing"))
+      return { ...frames.release, released: [] };
+    if (phase === "release" && mode === "cleanup-budget") {
+      assert.equal(budget, 3000);
+      time += budget;
+    }
+    return frames[phase];
+  };
+  /** @type {AssemblyStart} 仅模拟原固定 SQL 管道，不使用原路径参数或实际描述符。 */
+  const start = (nextBinding, phase) => {
+    assert.ok(frames && Object.isFrozen(nextBinding));
+    assert.deepEqual(nextBinding, { request: frames.open.request, credentialHandle: frames.reopen.reopened.handle, syntheticOnly: true });
+    assert.equal(nextBinding.request, frames.open.request);
+    assert.equal(nextBinding.credentialHandle, frames.reopen.reopened.handle);
+    binding ??= nextBinding;
+    assert.equal(nextBinding, binding);
+    assert.equal(reads, 4);
+    assert.equal(calls.includes("凭据:release"), false);
+    if (phase === "observer") {
+      assert.deepEqual(closes, ["primary"]);
+      assert.equal(calls.at(-1), "进程:primary-reaped");
+      if (mode === "observer-open-failed") throw new Error("模拟敏感诊断 secret");
+    }
+    calls.push("启动:" + phase);
+    starts.push(phase);
+    const child = spawn(process.execPath, ["-e", program, JSON.stringify({
+      steps: plan(phase, mode),
+      allowEarlyRollback: mode !== "normal" && mode !== "host-drift",
+      badClose: mode === phase + "-close-failed",
+    })], { stdio: ["pipe", "pipe", "pipe"], shell: false, windowsHide: true });
+    child.once("close", () => { calls.push("关闭:" + phase); closes.push(phase); });
+    children.push({ child, done: once(child, "close") });
+    if (mode === "work-budget" && phase === "primary") time = 48000;
+    if (mode === "cleanup-budget" && phase === "observer") time = 47000;
+    return child;
+  };
+  /** @type {AssemblyProcess} 固定持续身份取证替身。 */
+  const readProcess = (phase, request, budget) => {
+    processRequest ??= request;
+    assert.equal(request, processRequest);
+    assert.ok(Object.isFrozen(request) && budget > 0 && budget <= 5000);
+    assert.equal(calls.includes("凭据:release"), false);
+    calls.push("进程:" + phase);
+    if (phase === "release") {
+      const released = [observer.directory, observer.pidfd, primary.directory, primary.pidfd, main.directory, main.pidfd];
+      if (mode === "process-release" || mode === "both-release" || mode === "process-release-missing") released[2] = assemblyHandle();
+      if (mode === "cleanup-budget") time = 57000;
+      return { phase, request, closed: true, remaining: 0, released };
+    }
+    const boundary = { filesystem: "proc", mountId: "123", namespaceInode: main.namespaceInode,
+      readerNamespaceInode: main.namespaceInode, postmaster: { ...main } };
+    const base = { phase, request, boundary };
+    if (phase === "primary-reaped" || phase === "primary-final" || phase === "observer-reaped") {
+      assert.deepEqual(closes, phase === "primary-reaped" ? ["primary"] : ["primary", "observer"]);
+      const original = phase === "observer-reaped" ? observer : primary;
+      return { ...base, backend: { pid: original.pid, pidfd: original.pidfd, directory: original.directory,
+        events: phase === "primary-reaped" && mode === "not-reaped" ? 1 : 17, lookupBefore: "ENOENT", lookupAfter: "ENOENT" } };
+    }
+    const role = phase.startsWith("primary") ? "primary" : "observer";
+    assert.deepEqual(closes, role === "primary" ? [] : ["primary"]);
+    const backend = { ...(role === "primary" ? primary : observer) };
+    const row = identity(role);
+    if (phase === "primary-bind" && mode === "transaction-mismatch") row.transactionStartMicros = "1797240001000001";
+    if (phase === "primary-check" && (mode === "pidfd-copy" || mode === "process-release-missing")) backend.pidfd = assemblyHandle();
+    if (phase === "primary-bind" && mode === "cross-handle") {
+      assert.ok(frames);
+      backend.pidfd = frames.reopen.reopened.handle;
+    }
+    return { ...base, backend, transaction: { command: "SELECT", rows: [row] } };
+  };
+  const candidate = createGatewayTrustRetainedAssemblyCandidate(host.beginCluster, credential, start, readProcess, () => time);
+  return { candidate, run, record, calls, starts, closes, reads: () => reads,
+    async cleanup() {
+      for (const { child, done } of children) {
+        if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
+        await done;
+      }
+    },
+  };
+}
+
+const assemblyOrder = ["凭据:open", "凭据:seal", "凭据:reopen", "启动:primary",
+  "进程:primary-bind", "进程:primary-check", "关闭:primary", "进程:primary-reaped",
+  "启动:observer", "进程:observer-bind", "进程:observer-check", "关闭:observer",
+  "进程:primary-final", "进程:observer-reaped", "进程:release", "凭据:release"];
+
+void test("统一取证使用一次原宿主范围、同一封印绑定及两个真实本地合成管道", async (t) => {
+  const f = assemblyFixture();
+  t.after(() => f.cleanup());
+  const pending = f.candidate.verify(f.run, f.record);
+  await assert.rejects(f.candidate.verify(f.run, f.record), /已使用/u);
+  const report = await pending;
+  assert.deepEqual(f.calls, assemblyOrder);
+  assert.equal(f.reads(), 6);
+  assert.equal(report.status, "GATEWAY_TRUST_RETAINED_ASSEMBLY_CANDIDATE_CHECKED");
+  assert.equal(report.checkedEmptyCategories, 23);
+  assert.equal(report.sharedDeadlineCandidateMatched, true);
+  assert.equal(report.releaseEvidenceCandidateMatched, true);
+  assert.equal(report.databaseAccessed, false);
+  assert.equal(report.databaseAuthenticated, false);
+  assert.equal(report.databaseBackendsReclaimed, false);
+  assert.equal(report.credentialAccessAdmitted, false);
+  assert.equal(report.databaseWriteAdmitted, false);
+  assert.equal(report.productionAdmitted, false);
+  assert.ok(Object.isFrozen(report));
+  assert.equal(Object.hasOwn(report, "credentialHandle"), false);
+});
+
+void test("统一范围复制宿主登记拒绝且不调用凭据或连接替身", async () => {
+  const f = assemblyFixture();
+  await assert.rejects(f.candidate.verify(f.run, { ...f.record }), /宿主登记消费失败/u);
+  await assert.rejects(f.candidate.verify(f.run, f.record), /已使用/u);
+  assert.deepEqual(f.calls, []);
+  assert.equal(f.reads(), 2);
+});
+
+void test("封印失败或阶段超时仍释放已登记凭据且不进入连接", async (t) => {
+  for (const mode of ["seal-failed", "seal-late"]) {
+    const f = assemblyFixture(mode);
+    t.after(() => f.cleanup());
+    await assert.rejects(f.candidate.verify(f.run, f.record), { message: "可信采集统一取证候选失败：封印副本；保留现场，禁止重试" });
+    assert.deepEqual(f.calls, ["凭据:open", "凭据:seal", "凭据:release"]);
+    assert.equal(f.reads(), 6);
+  }
+});
+
+void test("主事务认证、目录、回滚或关闭失败阻断观察连接且尝试两类适用释放", async (t) => {
+  for (const mode of ["invalid-first", "identity-drift", "catalog-drift", "rollback-failed", "primary-close-failed"]) {
+    const f = assemblyFixture(mode);
+    t.after(() => f.cleanup());
+    await assert.rejects(f.candidate.verify(f.run, f.record), /主连接初始只读事务及关闭/u);
+    assert.deepEqual(f.starts, ["primary"]);
+    assert.deepEqual(f.closes, ["primary"]);
+    assert.equal(f.calls.at(-1), "凭据:release");
+    assert.equal(f.calls.includes("进程:release"), mode !== "invalid-first");
+    assert.equal(f.reads(), 6);
+  }
+});
+
+void test("持续进程事务错配、同刻度句柄替换及两类句柄复用拒绝", async (t) => {
+  for (const mode of ["transaction-mismatch", "pidfd-copy", "cross-handle"]) {
+    const f = assemblyFixture(mode);
+    t.after(() => f.cleanup());
+    await assert.rejects(f.candidate.verify(f.run, f.record), /主连接初始只读事务及关闭/u);
+    assert.deepEqual(f.starts, ["primary"]);
+    assert.deepEqual(f.calls.slice(-2), ["进程:release", "凭据:release"]);
+    assert.equal(f.reads(), 6);
+  }
+});
+
+void test("主后端未独立回收则禁止打开观察连接", async (t) => {
+  const f = assemblyFixture("not-reaped");
+  t.after(() => f.cleanup());
+  await assert.rejects(f.candidate.verify(f.run, f.record), /主后端独立回收/u);
+  assert.deepEqual(f.starts, ["primary"]);
+  assert.deepEqual(f.calls.slice(-3), ["进程:primary-reaped", "进程:release", "凭据:release"]);
+  assert.equal(f.reads(), 6);
+});
+
+void test("观察连接错集群、PID 复用或打开及关闭失败拒绝最终候选", async (t) => {
+  for (const mode of ["other-cluster", "reused-pid", "observer-open-failed", "observer-close-failed"]) {
+    const f = assemblyFixture(mode);
+    t.after(() => f.cleanup());
+    await assert.rejects(f.candidate.verify(f.run, f.record), /观察连接初始只读事务及关闭/u);
+    assert.equal(f.calls.includes("进程:primary-final"), false);
+    assert.deepEqual(f.calls.slice(-2), ["进程:release", "凭据:release"]);
+    assert.equal(f.reads(), 6);
+  }
+});
+
+void test("任一释放失败仍独立尝试另一类释放并复核宿主", async (t) => {
+  for (const [mode, reason] of [
+    ["process-release", "进程句柄释放未确认"],
+    ["credential-release", "凭据描述符释放未确认"],
+    ["both-release", "进程句柄释放未确认、凭据描述符释放未确认"],
+  ]) {
+    const f = assemblyFixture(mode);
+    t.after(() => f.cleanup());
+    await assert.rejects(f.candidate.verify(f.run, f.record), {
+      message: "可信采集统一取证候选失败：" + reason + "；保留现场，禁止重试",
+    });
+    assert.deepEqual(f.calls, assemblyOrder);
+    assert.equal(f.reads(), 6);
+  }
+});
+
+void test("统一工作截止和清理耗尽均失败且不重置时间预算", async (t) => {
+  const work = assemblyFixture("work-budget");
+  t.after(() => work.cleanup());
+  await assert.rejects(work.candidate.verify(work.run, work.record), /主连接初始只读事务及关闭/u);
+  assert.deepEqual(work.starts, ["primary"]);
+  assert.equal(work.calls.at(-1), "凭据:release");
+  assert.equal(work.reads(), 6);
+  const cleanup = assemblyFixture("cleanup-budget");
+  t.after(() => cleanup.cleanup());
+  await assert.rejects(cleanup.candidate.verify(cleanup.run, cleanup.record), /进程句柄释放未确认、凭据描述符释放未确认/u);
+  assert.deepEqual(cleanup.calls, assemblyOrder);
+  assert.equal(cleanup.reads(), 6);
+});
+
+void test("统一取证末次宿主漂移拒绝全部合成候选且不恢复登记", async (t) => {
+  const f = assemblyFixture("host-drift");
+  t.after(() => f.cleanup());
+  await assert.rejects(f.candidate.verify(f.run, f.record), /末次宿主复核失败/u);
+  assert.deepEqual(f.calls, assemblyOrder);
+  assert.equal(f.reads(), 6);
+  await assert.rejects(f.candidate.verify(f.run, f.record), /已使用/u);
+});
+
+void test("统一工作失败时仍校验已登记描述符与持续进程释放名册", async (t) => {
+  const credential = assemblyFixture("seal-release-missing");
+  t.after(() => credential.cleanup());
+  await assert.rejects(credential.candidate.verify(credential.run, credential.record), {
+    message: "可信采集统一取证候选失败：封印副本、凭据描述符释放未确认；保留现场，禁止重试",
+  });
+  assert.deepEqual(credential.calls, ["凭据:open", "凭据:seal", "凭据:release"]);
+  assert.equal(credential.reads(), 6);
+  const process = assemblyFixture("process-release-missing");
+  t.after(() => process.cleanup());
+  await assert.rejects(process.candidate.verify(process.run, process.record), /主连接初始只读事务及关闭：末次四元身份及存活后端、进程句柄释放未确认/u);
+  assert.deepEqual(process.starts, ["primary"]);
+  assert.deepEqual(process.calls.slice(-2), ["进程:release", "凭据:release"]);
+  assert.equal(process.reads(), 6);
+});
+
+void test("统一事务保留固定回滚和本地关闭诊断而不泄露外部异常", async (t) => {
+  for (const mode of ["rollback-failed", "primary-close-failed"]) {
+    const expected = mode === "rollback-failed" ? /回滚未确认/u : /本地传输关闭未确认/u;
+    const f = assemblyFixture(mode);
+    t.after(() => f.cleanup());
+    await assert.rejects(f.candidate.verify(f.run, f.record), expected);
+    assert.deepEqual(f.starts, ["primary"]);
+    assert.deepEqual(f.calls.slice(-2), ["进程:release", "凭据:release"]);
+    assert.equal(f.reads(), 6);
+  }
 });
