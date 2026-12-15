@@ -175,15 +175,15 @@ export function reviewStoppedV3(raw, id) {
 function reviewStoppedGeneration(raw, id, generation) {
   const expectedImage = generation === 3 ? v3ImageId : imageId;
   const expectedSize = generation === 3 ? v3ManifestSize : 668;
-  const expectedMediaType = generation === 3
-    ? v3ManifestMediaType
-    : "application/vnd.oci.image.manifest.v1+json";
+  const expectedMediaType =
+    generation === 3 ? v3ManifestMediaType : "application/vnd.oci.image.manifest.v1+json";
   const expectedName = name + (generation === 1 ? "" : "-" + "v" + generation);
-  const expectedLabels = generation === 3
-    ? v3Labels
-    : generation === 2
-      ? { ...labels, "org.adui.scada.lab": "gateway-trust-native-capability-selftest-v2" }
-      : labels;
+  const expectedLabels =
+    generation === 3
+      ? v3Labels
+      : generation === 2
+        ? { ...labels, "org.adui.scada.lab": "gateway-trust-native-capability-selftest-v2" }
+        : labels;
   if (!idPattern.test(id) || Buffer.byteLength(raw, "utf8") > 1024 * 1024) fail("容器观察边界");
   const item = step("容器观察格式", () => JSON.parse(raw));
   if (!item || typeof item !== "object" || Array.isArray(item)) fail("容器观察格式");
@@ -277,9 +277,10 @@ function reviewStoppedGeneration(raw, id, generation) {
     !isDeepStrictEqual(h.RestartPolicy, { Name: "no", MaximumRetryCount: 0 }) ||
     !isDeepStrictEqual(h.LogConfig, {
       Type: "local",
-      Config: generation !== 1
-        ? { "max-size": "1m", "max-file": "1", compress: "false" }
-        : { "max-size": "1m", "max-file": "1" },
+      Config:
+        generation !== 1
+          ? { "max-size": "1m", "max-file": "1", compress: "false" }
+          : { "max-size": "1m", "max-file": "1" },
     })
   )
     fail("固定资源预算或退出策略");

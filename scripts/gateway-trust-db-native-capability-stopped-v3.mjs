@@ -7,7 +7,10 @@ import {
   planCapabilityV3,
   recheckCapabilityV3,
 } from "./gateway-trust-db-native-capability-plan-v3.mjs";
-import { reviewStoppedV3, stoppedCreateArgsV3 } from "./gateway-trust-db-native-capability-stopped.mjs";
+import {
+  reviewStoppedV3,
+  stoppedCreateArgsV3,
+} from "./gateway-trust-db-native-capability-stopped.mjs";
 
 const confirmation = "--confirm-create-stopped-gateway-trust-native-capability-v3";
 const limit = 1024 * 1024;
@@ -72,8 +75,14 @@ function verifyBinding(binding) {
 /** @param {DockerRun} run 固定命令端口 @param {string[]} args 固定参数 @param {string} stage 固定阶段 */
 function query(run, args, stage) {
   const r = step(stage, () => run(args, false, 30000));
-  if (r.error || r.status !== 0 || typeof r.stdout !== "string" || r.stderr !== "" ||
-      Buffer.byteLength(r.stdout) > limit) fail(stage);
+  if (
+    r.error ||
+    r.status !== 0 ||
+    typeof r.stdout !== "string" ||
+    r.stderr !== "" ||
+    Buffer.byteLength(r.stdout) > limit
+  )
+    fail(stage);
   return r.stdout;
 }
 
@@ -133,7 +142,9 @@ function absent(path) {
 
 /** @param {ReturnType<typeof lstatSync>} a 原目录身份 @param {ReturnType<typeof lstatSync>} b 当前目录身份 */
 function sameDirectory(a, b) {
-  return a !== undefined && b !== undefined && b.isDirectory() && a.dev === b.dev && a.ino === b.ino;
+  return (
+    a !== undefined && b !== undefined && b.isDirectory() && a.dev === b.dev && a.ino === b.ino
+  );
 }
 
 /**
@@ -167,11 +178,17 @@ export function createV3StoppedEvidence(root, ports) {
     if (names.length !== expected.length || !expected.every((name) => names.includes(name)))
       fail("V3 独占证据名册漂移");
     const current = lstatSync(intent);
-    if (!intentIdentity || !current.isFile() || current.nlink !== 1 ||
-        current.dev !== intentIdentity.dev || current.ino !== intentIdentity.ino ||
-        current.size !== intentIdentity.size || current.mtimeMs !== intentIdentity.mtimeMs ||
-        current.ctimeMs !== intentIdentity.ctimeMs ||
-        !ports.readBounded(intent, limit).equals(Buffer.from(intentText)))
+    if (
+      !intentIdentity ||
+      !current.isFile() ||
+      current.nlink !== 1 ||
+      current.dev !== intentIdentity.dev ||
+      current.ino !== intentIdentity.ino ||
+      current.size !== intentIdentity.size ||
+      current.mtimeMs !== intentIdentity.mtimeMs ||
+      current.ctimeMs !== intentIdentity.ctimeMs ||
+      !ports.readBounded(intent, limit).equals(Buffer.from(intentText))
+    )
       fail("V3 创建意图漂移");
     if (!sameDirectory(reserved, lstatSync(ports.fixedDirectory(directory))))
       fail("V3 独占证据目录身份漂移");
@@ -223,7 +240,9 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
     process.stdout.write(JSON.stringify(report) + "\n");
   } catch (error) {
     process.stderr.write(
-      (error instanceof V3StoppedError ? error.message : "可信采集原生能力 V3 停止态创建失败：" + stage) +
+      (error instanceof V3StoppedError
+        ? error.message
+        : "可信采集原生能力 V3 停止态创建失败：" + stage) +
         "；外部诊断已脱敏；保留现场，禁止重试、删除或启动\n",
     );
     process.exitCode = 1;
