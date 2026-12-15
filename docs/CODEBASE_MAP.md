@@ -3130,3 +3130,8 @@ Windows 增量验收：`pnpm run build:core && pnpm run test:gateway:fins && nod
 - [固定 V2 实机自检入口](../scripts/gateway-trust-db-native-capability-runtime-v2.mjs)：绑定已实测新停止态回执，独占运行证据及唯一一次附着启动，复用原运行门禁。
 - [独立运行接线专项](../scripts/gateway-trust-db-native-capability-runtime-v2.cases.mjs)：8 项，接入原 boundary 入口及共享配置，正式集中 21 项待验收，实际自检待独立确认。
 - 旧 V1 及 V2 计划/创建入口保留，不重复创建或恢复 V1 执行授权。
+
+### 2026-12-15 · A9-07c3b2 V2 实机附着自检拒绝及独立只读诊断（E-314）
+
+- [V2 独立失败现场观察](../scripts/gateway-trust-db-native-capability-failure-v2.mjs)：只读固定附着失败原件、容器状态及适用日志摘要；不签发运行成功回执。
+- [只读诊断专项](../scripts/gateway-trust-db-native-capability-failure-v2.cases.mjs)：7 组，接入原 boundary 及共享配置；真实只读现场取证待维护者执行。

@@ -9481,3 +9481,38 @@ Write-Host "V2 独立原生能力自检退出码：$LASTEXITCODE"
 ```
 
 预期 `GATEWAY_TRUST_NATIVE_CAPABILITY_RUNTIME_V2_REVIEWED`、`containersStarted=true`、`syntheticKernelCapabilitiesVerified=true`、`exitVerified=true`、`resourcesRetained=true`、退出码 0；`runtimeIsolationVerified`、`executionAuthorized`、`fixedImageVerified`、`sourceAuthenticated`、`imageSecurityVerified`、`actualCredentialAccessed`、`databaseAccessed`、`databaseAuthenticated`、`databaseBackendsReclaimed`、`startupAdmitted`、`productionAdmitted` 仍为 false。实际状态与回执待核验。
+
+### 2026-12-15 · A9-07c3b2 V2 实机附着自检拒绝及独立只读诊断（E-314）
+
+维护者 Windows 从 `6b5ddaa2e729b1719a7b1b2da3f92d238d8daed8` 快进至 `350ff96a6306c0e7d3b404083a31d7ecfca2b03e`，格式化后实际原运行 6 项、V2 7 项、新运行 8 项联合 21/21（440.5315ms，零失败、取消、跳过、todo），中文 824 个文件、Vite+ 976 个格式文件/787 个受检文件零警告、Lint 或类型错误、共享配置 11 个 TSConfig 消费端、114 份 Markdown、Git 差异检查均通过。新增共享异常类导入测试实际通过，E-313 正式质量阻塞关闭。维护者格式提交 `465c2bc2637d603d55829a496ecc3ec22187d9e4` 已推送，远端核实唯一直接后继及两份 MJS 变更范围。随后独立实际 V2 自检返回“可信采集原生能力运行核验失败：附着自检失败或超时，远端退出状态未确认；外部诊断已脱敏；保留现场，禁止重试、删除或直接启动”，退出码 1。正式质量通过不等于真实自检通过。
+
+按实际 `gateway-trust-db-native-capability-runtime.mjs` 控制流，此阶段位于前置门禁、独占运行意图及附着观察留存之后；失败谓词为子进程错误、CLI 非零退出、超过 10000ms 或固定 stdout/stderr 协议不匹配，尚未进入实际退出态审核。不能据此认定远端已正常退出、实际 C 失败阶段或具体 syscall/seccomp/内核原因。当前 `attach-observation.json` 实际内容未提供，不能假定退出码、耗时或摘要。既有 C `scripts/gateway-trust-db-native-capabilities.c` 固定入口返回 2 参数、3 identity、4 synthetic_open、5 synthetic_seal、6 synthetic_process；只有实际容器退出状态和错误/OOM 证据符合时才将对应代码解释为阶段候选，不将阶段等同具体根因。
+
+新增 `scripts/gateway-trust-db-native-capability-failure-v2.mjs`，只接受唯一 `--confirm-observe-failed-gateway-trust-native-capability-v2`，从原固定 V2 实际绑定读取两代停止态原件、唯一运行意图与附着观察原字节，拒绝运行成功回执、额外文件或旧运行目录存在。复用原 Windows 本机 Runner、原宿主/镜像/归档/ELF 原件审核、原 V1 停止态完整摘要和两代名册；只对固定 V2 完整 ID 执行有界 inspect 及适用的 logs，运行中不查询日志。前后复验宿主、原件和完整 inspect 原字节，不稳定即拒绝。只投影绑定、附着回执摘要、CLI 退出/错误/耗时、成功帧摘要匹配、容器状态/退出码/起止时间/OOM/错误摘要、可获取日志退出码/字节数/摘要与匹配结果及原生阶段候选；不回显原始日志、inspect 或错误正文，不写入任何文件或回执，不执行 start/run/exec/stop/rm 等资源命令。`stable=true` 与诊断退出 0 只表示本次有限只读观察成功，不证明运行自检通过或全部隔离/来源/镜像安全。日志命令可能初始化 Docker 内部日志存储；不将其视为完全无底层副作用。
+
+协作 Linux Node.js 22.16.0 实际完成新增实现和测试两份 `node --check`，原生 `node --test` 七组 7/7、零失败、取消、跳过（1983.381599ms），包括真实非法 CLI、固定意图/观察绑定、稳定退出、运行中跳过日志、守护进程错误/OOM、日志失败脱敏、原件/状态/宿主漂移拒绝。使用合成 Docker 及证据端口，不是真实 Docker 或合法确认后的完整仓库接线实测。实际源码 Git Blob `51eddc22355738672382dc75ff3bba255ea27a52`、测试 Blob `5db9098daae95a0b1da03f1df893721b39a90226` 与上传对象一致，新增七项接入原 boundary 及共享配置。GitHub Git 直连本轮实际 DNS 失败，协作端无 pnpm、Vite+ 或 Docker，未执行正式类型、全仓中文、文档或共享配置门禁；错误复盘 2758 行已取得并程序化筛查相关条目，未完成逐段人工通读。
+
+仅补充失败只读取证，不改变正式自检、原 C、固定镜像、日志成功帧、超时、隔离、回执或准入门禁；E-314 根因待实机。维护者集中执行新增 7 项和常规增量检查，不重复原 21/35 项、计划、创建、归档或实际自检。质量通过且无并发 Docker 操作后，在同一固定 Windows 本机单独执行一次新只读观察，提供完整诊断 JSON 及退出码；若拒绝或发现仍运行，保持现场，不重试原自检、不直接启动/停止/删除/重建、不补证。原 V1、V2、双容器、网络、卷与证据保留。不读取实际凭据或访问 PostgreSQL，不执行 DDL/DML/ACL。PR #308 保持 Draft、Assignee `adui-dev`，不合并。
+
+Windows 本轮仅新增诊断专项：
+
+```powershell
+git pull --ff-only &&
+vp check --fix &&
+node --test scripts/gateway-trust-db-native-capability-failure-v2.cases.mjs &&
+pnpm run messages:check &&
+vp check &&
+pnpm run config:check &&
+pnpm run docs:check &&
+git diff --check &&
+git status --short
+```
+
+预期七项全部通过，零警告、零错误。质量通过且无并发 Docker 现场操作时单独执行：
+
+```powershell
+node scripts/gateway-trust-db-native-capability-failure-v2.mjs --confirm-observe-failed-gateway-trust-native-capability-v2
+Write-Host "V2 失败现场只读观察退出码：$LASTEXITCODE"
+```
+
+预期仅诊断成功状态 `GATEWAY_TRUST_NATIVE_CAPABILITY_FAILURE_V2_OBSERVED`、`stable=true`、`diagnosticOnly=true`、`runtimeReceiptPresent=false`、`syntheticKernelCapabilitiesVerified=false`、`containerStartedByDiagnostic=false`、`executionAuthorized=false`、`databaseAccessed=false`、`productionAdmitted=false`。实际附着与远端容器状态以本机输出为准，诊断退出码 0 不关闭真实自检阻塞。
