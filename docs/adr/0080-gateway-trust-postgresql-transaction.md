@@ -2667,3 +2667,34 @@ Write-Host "V3 固定停止态创建退出码：$LASTEXITCODE"
 ```
 
 返回完整 JSON 和退出码。失败保留意图与现场，不重试、删除或启动；成功后仍需另行绑定实际新容器及停止态回执才进入独立运行候选。
+
+#### 11.8.178 V3 实际停止态验收与独立自检设计（2026-12-15）
+
+维护者 Windows 从 `84bafd67` 快进至 `6d2753de`，格式化后实际四组停止态联合专项 40/40（275.5972ms，零失败、取消、跳过、todo），中文文案 833 个自有文件、Vite+ 984 个格式文件及 795 个受检文件零警告、Lint 或类型错误、共享配置 11 个 TSConfig 消费端、Markdown 114 份及 Git 差异检查全部通过。维护者格式提交 `8200d57eddfed92c615daa40c9a0902ba39cfe8c` 已推送；GitHub 比较核实其为 `6d2753de2c3a8f9228de2e117cddde97a14e2992` 的唯一直接后继，仅涉及三份停止态 MJS（360 新增、71 删除）。实际 V3 固定停止态创建返回 `GATEWAY_TRUST_NATIVE_CAPABILITY_STOPPED_V3_CREATED`、退出码 0，容器已创建且未启动，独立日志可读性和创建后宿主复验均通过。
+
+| 固定字段 | 维护者实际值 |
+| --- | --- |
+| imageId | `sha256:f12ceb8bc1226fce0d352c5ab08e2214bfb8f77e525923649be2d0ed432bc331` |
+| planSha256 | `sha256:5443e20a2347f145cf9e1db96faca74b9c32ae61e0048eb005300d040494de9f` |
+| containerId | `709daeed641aa768a91bb7543f6311d7f54f9dcf921ebd24e4692625e3b8c9d6` |
+| inspectSha256 | `sha256:93a226d27d9e0a600597bc773a36ba41630a5c897a8b1d7bdcaaa6afd86a21ed` |
+| stoppedReceiptSha256 | `sha256:5697f64209fb807f028ac2249712cc457c8aeaaf77a27e2a6202dfa4c613121b` |
+
+协作 Linux Node.js 22.16.0 实际以维护者粘贴的 23 字段回执按原字段顺序复算：四元绑定 JSON.stringify（无 LF）的 SHA-256 等于 stoppedReceiptSha256；完整回执 JSON.stringify 加 LF 为 995 字节，SHA-256 `6f84b162e4f189be73d7070a4573626cdd504bab63fce705512136785e21fb00`；创建意图（imageId、planSha256，按该顺序紧凑 JSON 加 LF）为 173 字节，SHA-256 `eceae6b28d0144f2e56bda5b1a17207ae31a55199a4ccb5d72af8377e9e4e255`。上述两个文件摘要来自报告及确定性序列化复算，并非直接读取 Windows 原始文件。后续必须逐字节读取固定本机原件、匹配摘要、精确字段和名册，不以外部自报绑定替代。
+
+实际回执 stoppedConfigurationVerified、containersCreated、resourcesRetained、postHostReverified、logReadabilityVerified 为 true；containersStarted、executionAuthorized、historicalBuildReceiptRestored、fixedImageVerified、startupAdmitted、runtimeIsolationVerified、actualCredentialAccessed、databaseAccessed、databaseAuthenticated、sourceAuthenticated、imageSecurityVerified、productionAdmitted 均为 false。E-315 的 Windows 正式增量质量阻塞关闭；E-314 仍待实际 V3 内核能力自检，不把停止态创建成功视为运行准入。
+
+**下一阶段固定运行候选设计（未实现）**：
+
+- 新增独立 V3 运行入口及专项（候选文件 `scripts/gateway-trust-db-native-capability-runtime-v3.mjs`、`scripts/gateway-trust-db-native-capability-runtime-v3.cases.mjs`），只接受唯一确认 `--confirm-run-gateway-trust-native-capability-selftest-v3`，不接受外部身份、镜像、文件路径、命令、超时或替换配置。非法确认须在本机 Docker 端口加载前拒绝。真实首次启动仍须在代码与质量验收后由维护者独立确认。
+- 当前 `observeCapabilityV3` 在边界核验中无条件要求 V3 运行目录不存在，且既有 `createV3StoppedEvidence` 的验证只认可创建意图单文件。不能直接复用其创建阶段或 V2 运行端口。候选仅提取共同的原件、冻结历史、宿主、镜像与名册复验内核，保留原 build/plan/create CLI 对后续目录不存在的要求；运行专用入口需固定上述完整 ID、复验已经签发的两文件停止态原件，并采用阶段化运行目录校验。不得以空回调、可配置跳过标志、任意目录名、删除运行目录或通用执行端口规避边界。每次复验重算完整原计划绑定（包含 38 字段契约），须匹配已验收 planSha256；V1/V2 冻结观察必须继续使用已有固定失败投影验证，不恢复旧启动授权。
+- 运行前核验固定 .artifacts 父目录和 V3 停止态目录身份、独占两文件名册、普通文件/单硬链接/非重解析路径及原始字节，V3 运行目录必须不存在；复验历史、六原件、宿主和两项固定容器名册（仅该完整 ID）、标签网络及卷为空。固定容器完整 inspect 原文必须匹配 inspectSha256 并通过 reviewStoppedV3；独立 logs 必须退出 0、无错误及 stdout/stderr 均空。实际日志可读性不证明内核已执行。
+- 在 .artifacts/gateway-trust-native-capability-runtime-review-v3 独占登记 run-intent.json（固定四元绑定和 stoppedReceiptSha256，LF 序列化），禁止覆盖。登记后只认可本次目录及其精确阶段名册；记录目录和文件身份，复读原件及意图，复验宿主/历史/名册，末次 inspect 必须与原停止态原字节相同。运行端口必须在调用前消费唯一启动机会，只允许固定 container start --attach 完整 ID、无输入凭据、无额外参数，沿用 10000ms CLI 预算及 1 MiB 观察上限；其他命令仅限现有审核所需固定只读查询。外部命令抛错、超时或未知结果均保留现场，禁止再次启动、自动停止、重试、删除、拉取或重建。CLI 超时不证明远端容器退出。
+- 附着返回后先独占留存脱敏 attach-observation.json，绑定意图、CLI 状态、错误标志、耗时、stdout/stderr 有界长度或摘要及协议是否匹配；未知状态不得补造。实际 V3 C 的成功帧为唯一紧凑 JSON 行，status 为 GATEWAY_TRUST_NATIVE_CAPABILITY_SELF_TEST_V3，其他字段顺序和值须与当前固定 C 的 puts 完全相同。协作 Node 按该 C 文本重构并实际计算成功帧 387 字节（含 LF），SHA-256 `46aed227de13d93f2d909423a197d22b7c6edf8e19761523c43b9d51f869b117`。不能接受 V1/V2 成功帧、额外正文或 stderr。V3 原生失败码 2 为固定参数，31 为四个身份 ID，32 为组查询，33 为组策略，34 为 No New Privileges，35 为 capget 查询，36 为能力位，4 为受限打开，5 为封印/继承，6 为自有子进程；附着 CLI 非零本身不能证明对应远端原生失败阶段，须另行独立退出证据，非零不得签发成功回执。
+- 只有附着退出 0、无子进程错误、时长未超预算且协议逐字节匹配后才审核首次退出 inspect：exited、非运行/暂停/重启/OOM/dead、PID 0、退出 0、State.Error 空、有效非零起止 UTC 及有界运行时长；复用 V3 静态审核并逐字段对比启动前后配置和宿主。E-296 的 OomKillDisable false 到 null 只在既有固定引擎 29.10.1/API 1.57/GitCommit 54cd494、linux/amd64、cgroup v2、禁用 OOM Kill 能力不支持且前后均复验时允许，不泛化接受其他变化。独立 logs 须与固定成功帧原字节一致，原件/历史/宿主/名册/意图及附着观察复验后，末次退出 inspect 必须与首次原文一致。
+- 只有全部通过才独占写入并复读 runtime-receipt.json，拟定状态 GATEWAY_TRUST_NATIVE_CAPABILITY_RUNTIME_V3_REVIEWED，绑定实际起止时间、附着与退出观察摘要，containersStarted、syntheticKernelCapabilitiesVerified、exitVerified、resourcesRetained 为 true；executionAuthorized、runtimeIsolationVerified、fixedImageVerified、sourceAuthenticated、imageSecurityVerified、actualCredentialAccessed、databaseAccessed、databaseAuthenticated、databaseBackendsReclaimed、startupAdmitted、productionAdmitted 仍为 false。该回执只证明固定合成探针在同一受限容器的有限能力及退出审核，不是实际秘密、真实 SCRAM、数据库后端回收或生产准入证明。
+- 专项须覆盖实际 V3 绑定及完整回执原字节（顺序、LF、额外字段和改写均拒绝）、合法/非法 CLI、V1/V2 历史不变、原计划/创建目录拒绝回归、阶段化目录名册及普通文件身份、首次启动调用至多一次、启动前漂移零调用、错误/超时/31～36 非零及错代次帧保留证据、日志和退出态漂移拒绝、固定 E-296 双次条件、真实模块导出和共享测试入口一致性。正式 Windows 仅集中复验受影响的既有专项和新增专项；实际启动前须得到零警告零错误及显式独立确认，不重复构建、归档、计划或创建。
+
+保留全部 V1/V2、V3 镜像、容器、原始证据及原双容器网络卷。禁止访问 PostgreSQL、真实凭据、DDL/DML/ACL、生产或设备写入。后续仍依既定路线独立开展集群身份登记、一次性内存凭据交接、真实 SCRAM 同连接认证、45 项对象预览及十二表基准核验。
+
+协作环境 Git 直连实际 DNS 失败，Node.js 22.16.0 可执行，未找到 pnpm、vp 或 Docker。当前父提交的 AI_MISTAKES.md 全文已获取（2811 行、410609 字符），相关 E-296、E-298、E-311～315 约束已结合目标代码核对，但未完成全文逐段阅读。依 AGENTS.md 本轮仅同步实机证据与运行设计，不修改代码、测试、配置、依赖或镜像材料，不执行正式质量链、Docker 创建/启动或数据库操作。以下是候选设计而非已实现入口，正式实现前须完成编码前必读。PR #308 保持 Draft、Assignee `adui-dev`，不合并、不改变路线。

@@ -2808,3 +2808,5 @@ E-294 后续实机观察（2026-12-14）：维护者 Windows 第二次固定只�
 - 实际现象：协作 Node 22.16.0 新增 13 项停止态回归通过后，TypeScript 5.8.3 strict checkJs 对新 sameDirectory 的 ReturnType<typeof lstatSync> 参数报告 5 处 TS18048，Node 类型存在允许缺失返回 undefined 的重载；不是 Windows Vite+ 实测失败。
 - 最小修正：读取 a/b 属性前显式检查 a、b 均非 undefined，保留目录、设备和 inode 精确比较；测试 run 端口提取改用 bind，防止 E-293 同类未绑定方法警告。不降低原件或授权门禁。
 - 验证与防复发：最终协作 Node 联合 23/23（150.623685ms），四份候选语法通过；局部 strict checkJs 不再报告 TS18048，仅剩未恢复动态模块的 10 个 TS2307，不能宣称正式类型通过。Windows Vite+ 及实际停止态创建待验收，详见 VALIDATION。
+
+> **2026-12-15 · E-315 正式 Windows 增量质量关闭**：维护者 Windows 从 `84bafd67` 快进至 `6d2753de`，格式化后实际四组停止态联合专项 40/40（275.5972ms，零失败、取消、跳过、todo），中文文案 833 个自有文件、Vite+ 984 个格式文件及 795 个受检文件零警告、Lint 或类型错误、共享配置 11 个 TSConfig 消费端、Markdown 114 份及 Git 差异检查全部通过。维护者格式提交 `8200d57eddfed92c615daa40c9a0902ba39cfe8c` 已推送；GitHub 比较核实其为 `6d2753de2c3a8f9228de2e117cddde97a14e2992` 的唯一直接后继，仅涉及三份停止态 MJS（360 新增、71 删除）。实际 V3 固定停止态创建返回 `GATEWAY_TRUST_NATIVE_CAPABILITY_STOPPED_V3_CREATED`、退出码 0，容器已创建且未启动，独立日志可读性和创建后宿主复验均通过。 此次是维护者实际完整质量日志及远端提交核对，不是协作端重新执行正式检查。停止态回执复算及后续独立运行设计见 ADR-0080 §11.8.178；E-314 不关闭，运行及数据库准入仍为 false。

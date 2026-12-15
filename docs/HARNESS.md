@@ -8624,3 +8624,11 @@ Windows 新候选验收命令与局部验证边界见 [VALIDATION](VALIDATION.md
 协作 Linux Node 22.16.0 实际新增 13 项及原 V3 计划 10 项联合 23/23（150.623685ms），零失败/取消/跳过/todo。原计划 cases 使用 b8d6b5d6 未格式化原 Blob d92bb6ffa5ac531daf01c4fa679f2ef9c3e6cf40，并非 84bafd67 格式化 Blob。四份候选 node --check 通过，实测 Blob：计划 3b033e47fac8caa6edcdaeb2ada9f07702809572、共享停止态 4a1424741e9b2ca1a94542cbd0b89d7ab496177c、新停止态 9310158715d8bca9a35feaf5be8c89470573b407、新 cases fd23c7404af032c314f149d4f5240eb44ef9f38c。局部 TypeScript 5.8.3 strict checkJs 实际发现 lstatSync 类型可含 undefined（E-315），修正后复验 23/23；最终局部类型检查仍因未恢复的六个动态导入模块报告 10 个 TS2307，不宣称完整类型通过。未运行原停止态/V2 历史专项、正式全仓质量、实际 Docker；Git 直连 DNS 不通。错误复盘全文已获取并程序化筛查，未逐段通读，本次推进候选但不视为满足全文通读前置门禁。
 
 实际停止态创建及首次启动均未执行，E-314 尚未关闭，真实数据库、凭据、生产上行、设备写入全部拒绝。未重建或导出镜像，原 V1/V2 和双容器证据保持。PR #308 保持 Draft、Assignee adui-dev，不合并，不改变研发路线。
+
+### 2026-12-15 · A9-07c3b2 V3 实际停止态验收与独立自检设计
+
+维护者 Windows 从 `84bafd67` 快进至 `6d2753de`，格式化后实际四组停止态联合专项 40/40（275.5972ms，零失败、取消、跳过、todo），中文文案 833 个自有文件、Vite+ 984 个格式文件及 795 个受检文件零警告、Lint 或类型错误、共享配置 11 个 TSConfig 消费端、Markdown 114 份及 Git 差异检查全部通过。维护者格式提交 `8200d57eddfed92c615daa40c9a0902ba39cfe8c` 已推送；GitHub 比较核实其为 `6d2753de2c3a8f9228de2e117cddde97a14e2992` 的唯一直接后继，仅涉及三份停止态 MJS（360 新增、71 删除）。实际 V3 固定停止态创建返回 `GATEWAY_TRUST_NATIVE_CAPABILITY_STOPPED_V3_CREATED`、退出码 0，容器已创建且未启动，独立日志可读性和创建后宿主复验均通过。
+
+协作 Linux Node.js 22.16.0 实际以维护者粘贴的 23 字段回执按原字段顺序复算：四元绑定 JSON.stringify（无 LF）的 SHA-256 等于 stoppedReceiptSha256；完整回执 JSON.stringify 加 LF 为 995 字节，SHA-256 `6f84b162e4f189be73d7070a4573626cdd504bab63fce705512136785e21fb00`；创建意图（imageId、planSha256，按该顺序紧凑 JSON 加 LF）为 173 字节，SHA-256 `eceae6b28d0144f2e56bda5b1a17207ae31a55199a4ccb5d72af8377e9e4e255`。上述两个文件摘要来自报告及确定性序列化复算，并非直接读取 Windows 原始文件。后续必须逐字节读取固定本机原件、匹配摘要、精确字段和名册，不以外部自报绑定替代。
+
+自检候选必须在同一固定本机上以阶段化运行目录复验替代运行阶段的目录缺失检查，不修改原 build/plan/create 的拒绝边界；固定实际 V3 完整 ID、停止态原件及完整计划摘要，一次 attach、独立日志和双退出观察、独占三阶段运行证据。准确协议、退出码、负向回归范围及准入边界见 ADR-0080 §11.8.178。协作环境 Git 直连实际 DNS 失败，Node.js 22.16.0 可执行，未找到 pnpm、vp 或 Docker。当前父提交的 AI_MISTAKES.md 全文已获取（2811 行、410609 字符），相关 E-296、E-298、E-311～315 约束已结合目标代码核对，但未完成全文逐段阅读。依 AGENTS.md 本轮仅同步实机证据与运行设计，不修改代码、测试、配置、依赖或镜像材料，不执行正式质量链、Docker 创建/启动或数据库操作。以下是候选设计而非已实现入口，正式实现前须完成编码前必读。PR #308 保持 Draft、Assignee `adui-dev`，不合并、不改变路线。
