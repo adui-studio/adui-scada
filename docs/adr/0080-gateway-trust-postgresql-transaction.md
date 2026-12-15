@@ -2750,3 +2750,21 @@ Write-Host "V3 单次恢复调用退出码：$LASTEXITCODE"
 预期退出 0，状态 `GATEWAY_TRUST_NATIVE_CAPABILITY_RUNTIME_V3_REVIEWED`，`stdoutSha256` 为 `sha256:46aed227de13d93f2d909423a197d22b7c6edf8e19761523c43b9d51f869b117`，四项 containersStarted、syntheticKernelCapabilitiesVerified、exitVerified、resourcesRetained 均 true，其余运行隔离、执行、镜像来源/安全、实际凭据、数据库与生产准入字段继续 false，详见 §11.8.180。返回完整实际 JSON 或脱敏错误及退出码，不补造成功回执。
 
 本轮仅核对维护者实际日志与远端源码、追加文档并提出恢复边界；不修改运行代码、测试、配置、依赖、镜像、固定摘要或安全门禁。错误复盘全文已获取但未完成逐段审阅，不进行代码修改；未在协作环境执行正式 Vite+、中文、共享配置、Markdown 检查或真实 Docker/数据库，不重复要求已通过的 52 项专项。PR #308 保持 Draft、Assignee adui-dev，不合并，不改变既定路线。
+
+#### 11.8.183 V3 实际附着后退出静态配置拒绝与保全取证（2026-12-15）
+
+维护者 Windows 从 `a6159901` 快进至 `ef830602` 后，按 §11.8.182 实际执行唯一一次恢复调用，返回“可信采集原生能力 V3 运行核验失败：退出静态配置漂移；外部诊断已脱敏；保留现场，禁止重试、删除或直接启动”，退出码 1，未输出成功 JSON。
+
+实际 runtime-v3 Blob `4ec87f02622496cf38b1a6134369624301a52ffa` 中，只有通过前置原件/历史/宿主/停止态复验、独占意图、唯一附着、附着观察留存、CLI 退出 0、10000ms 门禁、精确 stdout 成功帧及空 stderr，且首次退出态的 exited/ExitCode=0/无 OOM 或其他状态异常、纳秒时长与停止态固定策略审核后，才进入该错误分支。它在独立退出日志、退出 HostConfig 完整比较、末次宿主及原件复验与运行回执留存之前拒绝。上述为源码控制流推断，不是直接读取 Windows 留存原件。原运行意图已消费，禁止再执行原入口。
+
+本次 E-317：reviewExit 将 Id、Name、Image、ImageManifestDescriptor、Created、Path、Args、RestartCount、Config、Mounts、NetworkSettings 整体严格比较，未报告首个差异键；原启动前完整 inspect 只在进程内保留，停止态与运行意图仅保留其锁定 SHA-256，无法直接恢复逐字段原件。E-314、E-316 保持开放；不能把附着协议通过当作运行成功回执。
+
+核对固定实机引擎的 Moby 源码提交 `54cd494d0b39abfc7a958fcc876f706271f8b909`：[container_operations.go](https://github.com/moby/moby/blob/54cd494d0b39abfc7a958fcc876f706271f8b909/daemon/container_operations.go#L362-L425) 创建默认空 EndpointSettings；[network.go](https://github.com/moby/moby/blob/54cd494d0b39abfc7a958fcc876f706271f8b909/daemon/network.go#L1140-L1163) 建立端点时填充 NetworkID；[cleanOperationalData](https://github.com/moby/moby/blob/54cd494d0b39abfc7a958fcc876f706271f8b909/daemon/container_operations.go#L643-L656) 与 [releaseNetwork](https://github.com/moby/moby/blob/54cd494d0b39abfc7a958fcc876f706271f8b909/daemon/container_operations.go#L1000-L1040) 清理运行端点和地址但不清空 NetworkID；[inspect.go](https://github.com/moby/moby/blob/54cd494d0b39abfc7a958fcc876f706271f8b909/daemon/inspect.go#L149-L169) 输出该网络投影。该生命周期变化是有源码依据的具体候选，不是本机差异已证实。启动还会建立固定容器网络路径（[container_operations_unix.go](https://github.com/moby/moby/blob/54cd494d0b39abfc7a958fcc876f706271f8b909/daemon/container_operations_unix.go#L578-L591)、[BuildHostnameFile](https://github.com/moby/moby/blob/54cd494d0b39abfc7a958fcc876f706271f8b909/daemon/container/container_unix.go#L47-L55)）；cgroup v2 的 OomKillDisable false→null 是原入口已存在的有条件兼容，不是本次静态配置失败分支。
+
+下一项仅限同一独占 Windows Docker Desktop 的固定有限只读观察：核验停止态原件、运行意图与附着观察精确字节，确认无运行成功回执，读取固定 V3 退出状态与独立日志，复核固定策略，观察固定引擎及 none 网络。仅在固定引擎与唯一空 none 端点等谓词满足时，在内存枚举至多 32 个由已知生命周期字段组成的启动前候选（NetworkID 清空、三项与固定容器 ID 绑定的生成路径清空、OOM null→false，以及已审核的 State 时间/状态复位）；候选必须精确命中原锁定完整 inspect SHA-256 且原停止态审核通过，才报告命中的字段。禁止写出候选或将其称为直接保存的启动前原件；不匹配则保持未知，不能放宽 Config/Mounts/网络/宿主门禁。末次复读目录、证据和退出 inspect，任何漂移拒绝。当前仅有限诊断，不重复原末次完整历史/宿主审核，不生成运行回执或准入。独立日志读取可能涉及 Docker 日志驱动内部行为，不是绝对零内部副作用。
+
+诊断见 HARNESS。即使退出 0、stable=true、preStartDigestMatched=true、staticDriftExplainedByNetworkId=true，也只是本机留证与候选摘要证据，须另行审核原完整门禁与失败后处置；不得自动恢复执行、不写成功回执、不进入 PostgreSQL。若不匹配或诊断拒绝，继续冻结现场，禁止重试原 V3 入口。
+
+协作 Linux Node.js 22.16.0 已对文档中 132 行诊断 MJS（8610 字节，SHA-256 `6814d89a5164c9c9f1ad0d684a64319b7358e3485d3eab352734595f21ce594d`）实际执行 node --check；使用独立临时合成文件与模块/Docker 替身，经标准输入实际验证四种情况：完整摘要匹配且定位 NetworkID（退出 0），额外未知 Config 变化不匹配（退出 0、仅有限观察），日志错帧拒绝（退出 1），末次 inspect 漂移拒绝（退出 1）。四种预期均满足；替身不等于实际仓库导入、固定 Windows Docker 或完整安全验收。诊断原文长度与 FNV-1a 转录核对一致。
+
+本轮只追加文档与独立临时诊断验证，不修改运行源码、测试入口、配置、依赖、镜像及既有绑定，不操作真实 Docker/数据库，不放宽原门禁。错误复盘全文已获取但未完成逐段审阅，不进行仓库运行代码修改；正式 Vite+、中文、共享配置、Markdown 门禁未重跑。E-314、E-316、E-317 均开放。PR #308 保持 Draft、Assignee adui-dev，不合并、不改变路线。
