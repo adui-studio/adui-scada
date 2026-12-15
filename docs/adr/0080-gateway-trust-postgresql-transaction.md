@@ -2612,3 +2612,29 @@ Write-Host "V3 镜像构建退出码：$LASTEXITCODE"
 回归设计覆盖固定确认及真实模块导入、六文件名册和 LF 回执字节、原件/历史/本机引擎漂移、Manifest 尺寸和标签错误、新旧 ID 混用、V3 名册冲突、计划摘要错配、创建意图独占、至多一次创建、停止态/日志/末次复验拒绝、无任意操作入口及所有准入标志。实施后接入现有 boundary 与共享配置断言，运行直接受影响的 Node 专项、中文、Vite+、共享配置、文档和 Git 差异检查，不无故重跑已通过的 38 项或实机构建/归档。
 
 本轮已读取固定父提交的 AGENTS 相关规范、路线、上下文、实际验收及相关 V2/V3 源码；错误复盘全文已获取（2805 行）但未逐段通读，依编码前强制规则不修改执行代码。本批只同步五份文档及下一阶段设计，不新增可执行入口或测试，不操作实际 Docker、数据库或凭据，不宣告正式 Vite+、文档检查或本机计划已通过。协作环境 Node.js 22.16.0 可用，无 vp、pnpm、Docker 命令。原 38 项为维护者此前 Windows 已验收证据。PR #308 保持 Draft、Assignee `adui-dev`，不合并。
+
+#### 11.8.176 V3 固定只读隔离计划候选（2026-12-15）
+
+维护者在 `b0a4cf452bd95de523c6c33f4022e7fbec65a601` 对应工作区实际完成 114 份 Markdown 检查，Git 差异检查未报告异常，随后明确同意继续。恢复上轮未关联分支的 `scripts/gateway-trust-db-native-capability-plan-v3.mjs`，只接受唯一 `--confirm-plan-gateway-trust-native-capability-v3`。锁定原两份回执字节、六文件名册、目录和普通单链接文件身份、固定 C/配方、原 OCI 归档及 ELF 复验、V1/V2 冻结失败观察、既定引擎及安全选项和新镜像实时 inspect 原字节。计划两次宿主/历史观察并复读原件，拒绝任何漂移。实际 Manifest 大小和媒体类型取自重新审核的原始目标描述符，不复制旧 668 常量；继承原隔离契约与 V2 禁压缩日志，明确 runc、init=false、禁健康检查。输出固定 `GATEWAY_TRUST_NATIVE_CAPABILITY_ISOLATION_V3_PLAN`、真实绑定的 planSha256 和全部运行/业务/生产拒绝标志。无容器创建、启动、重新构建、导出、凭据或数据库入口。
+
+协作 Linux Node.js 22.16.0 实际恢复候选源码，Git Blob `dbed38435e124d9612fc6a4c86ade65ada277ce6` 与远端候选完全一致；新增 cases Blob `d92bb6ffa5ac531daf01c4fa679f2ef9c3e6cf40`，两份 node --check 均通过。实际 node --test 10/10、零失败/取消/跳过/todo（205.568563ms），包括固定确认、真实非法 CLI 子进程、实际回执文本正向及篡改拒绝、旧身份和资源名册、宿主漂移、实际临时目录名册和合成材料拒绝。原归档投影 39 字段/2412 字节及构建投影 27 字段/1676 字节，实际 Node SHA-256 复算均与固定值一致；未取得 Windows 原始 OCI 文件或 Docker，未运行完整成功计划。真实 CLI 六个依赖模块的八个导出名称已从固定父提交静态核对。新增专项接入 boundary 及共享配置精确断言，不改依赖、锁文件或原 V1/V2/V3 构建归档实现。
+
+错误复盘全文 2805 行已重新取得并程序化筛查，相关 E-258、263、265、285、288～314 条目已核对，未完成逐段人工通读。本次恢复上轮候选、增加离线回归和文档；协作环境 Git 直连 DNS 失败，无 pnpm、vp、Docker，未执行正式全仓类型、Lint、中文、共享配置和文档检查。未获得实际 V3 计划摘要，停止态创建候选及实际创建入口不在本次提交，须在只读计划验收后绑定实际摘要继续；不伪造计划或容器 ID。E-314 仍待真实内核自检，不合并 PR #308，不改变 Assignee `adui-dev`。
+
+```powershell
+node --test scripts/gateway-trust-db-native-capability-plan-v3.cases.mjs
+pnpm run messages:check
+vp check
+pnpm run config:check
+pnpm run docs:check
+git diff --check
+```
+
+质量门禁通过后，独占原 Windows Docker 环境且仅执行一次只读计划：
+
+```powershell
+node scripts/gateway-trust-db-native-capability-plan-v3.mjs --confirm-plan-gateway-trust-native-capability-v3
+Write-Host "V3 固定隔离计划退出码：$LASTEXITCODE"
+```
+
+请返回完整 JSON 与退出码；失败保留现场，不直接创建、重试或启动，不重复已通过的 38 项、镜像构建或归档。

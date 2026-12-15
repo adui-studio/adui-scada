@@ -3148,3 +3148,8 @@ Windows 增量验收：`pnpm run build:core && pnpm run test:gateway:fins && nod
 - [V3 构建及归档入口](../scripts/gateway-trust-db-native-capability-build-v3.mjs)：复用固定原件观察，绑定完整 V2 失败投影，前后核验新代次专用资源名册；仅构建或归档，无创建/启动命令。
 - [共享镜像审核](../scripts/gateway-trust-db-native-capability-image.mjs)、[共享编排](../scripts/gateway-trust-db-native-capability-run.mjs) 及 [V2 固定只读观察](../scripts/gateway-trust-db-native-capability-failure-v2.mjs)：复用原门禁并严格区分代次。
 - [新增 V3 固定入口专项](../scripts/gateway-trust-db-native-capability-build-v3.cases.mjs) 7 项及 [共享镜像专项](../scripts/gateway-trust-db-native-capability-image.cases.mjs) 新增 4 项。正式集中 38 项待 Windows 验收，详见 ADR-0080 §11.8.172。
+
+### 2026-12-15 · A9-07c3b2 V3 固定只读隔离计划候选
+
+- `scripts/gateway-trust-db-native-capability-plan-v3.mjs`：固定本机 V3 只读隔离计划，复验六文件原件、V1/V2 历史、宿主及镜像身份，输出绑定摘要，无创建或运行入口。
+- `scripts/gateway-trust-db-native-capability-plan-v3.cases.mjs`：独立离线计划回归，接入 `test:gateway:trust:boundary`，不使用真实 Docker 或数据库。
