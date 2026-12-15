@@ -12,7 +12,7 @@ const scope = "org.adui.scada.lab=gateway-trust-native-capability-selftest";
 const archiveLimit = 24 * 1024 * 1024;
 const metadataLimit = 1024 * 1024;
 
-/** @typedef {{imageId: string, metadataSha256: string, iidSha256: string, inspectSha256: string, archiveSha256: string, configDigest: string, elfSha256: string, sourceSha256: string, recipeSha256: string}} AcceptedObservation */
+/** @typedef {{imageId: string, metadataSha256: string, iidSha256: string, inspectSha256: string, archiveSha256: string, configDigest: string, elfSha256: string, sourceSha256: string, recipeSha256: string}} AcceptedObservation 已验收归档及固定材料摘要。 */
 /** @type {AcceptedObservation} 固定维护者实际通过的保留归档身份。 */
 const accepted = Object.freeze({
   imageId: "sha256:aa590d3524bd337ad3bb527ea14df6c34ed565cf320c6929507ccf9d67b39a57",
@@ -27,13 +27,12 @@ const accepted = Object.freeze({
 });
 
 /**
- * @typedef {{
- * fixedDirectory: (path: string) => string,
- * readBounded: (path: string, limit: number) => Buffer,
- * run: (args: string[], showOutput: boolean, timeout: number) => {status: number | null, stdout: string, error?: unknown},
- * reviewMaterials: (source: Buffer, recipe: Buffer) => Record<string, unknown>,
- * reviewArchive: (archive: Buffer, metadata: Buffer, inspect: Buffer, iid: string) => Record<string, unknown>
- * }} IsolationPorts
+ * @typedef {object} IsolationPorts 独立隔离计划只读端口。
+ * @property {(path: string) => string} fixedDirectory 核验固定目录。
+ * @property {(path: string, limit: number) => Buffer} readBounded 有界读取原始字节。
+ * @property {(args: string[], showOutput: boolean, timeout: number) => {status: number | null, stdout: string, error?: unknown}} run 执行固定只读查询。
+ * @property {(source: Buffer, recipe: Buffer) => Record<string, unknown>} reviewMaterials 复验固定源码与构建配方。
+ * @property {(archive: Buffer, metadata: Buffer, inspect: Buffer, iid: string) => Record<string, unknown>} reviewArchive 复验固定镜像归档及原始身份。
  */
 
 class IsolationPlanError extends Error {}

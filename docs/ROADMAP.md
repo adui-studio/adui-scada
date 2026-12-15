@@ -739,3 +739,9 @@ E-308 最小诊断候选仅修改 `scripts/gateway-trust-db-native-capability-ru
 原失败及独立归档证据目录保持不动，不重复构建/导出、重试、清理或覆盖原镜像/证据，不创建、启动或删除任何容器、网络、卷，不读取真实凭据，不访问或认证数据库，不执行 DDL/DML/ACL。planOnly 为 true；executionAuthorized、historicalBuildReceiptRestored、fixedImageVerified、sourceAuthenticated、runtimeIsolationVerified、imageSecurityVerified、containersCreated、containersStarted、actualCredentialAccessed、databaseAccessed、databaseAuthenticated、startupAdmitted、productionAdmitted 均为 false。PR #308 保持 Draft，Assignee adui-dev，不合并。
 
 下一步完成本批 Windows 新增 9 项和真实只读计划，然后按现有路线申请独立合成停止态创建/核验和启动授权；不重复已验收 75/20 项。详见 ADR-0080 §11.8.158。
+
+### 2026-12-15 · A9-07c3b2 独立合成隔离计划实机通过及 E-310 中文门禁修正
+
+维护者 Windows 从 `c5c5bac1` 快进至 `e5aa252e199a459f69cad388d282ec0fd7bc0136`，格式化后独立隔离计划专项 9/9（404.712ms，零失败、取消、跳过、todo），Vite+ 968 个文件格式正确、779 个受检文件零警告/Lint/类型错误，共享配置 11 个 TSConfig 消费端通过；中文检查报告隔离计划实现的 7 处 JSDoc 缺少中文，退出 1，后续文档、Git 差异及工作区状态检查未执行。正式整体质量验收未关闭，尚未取得格式化工作区与远端树一致性的证据。
+
+实际独立只读计划已返回成功及退出 0，固定 planSha256 为 `sha256:25acbaed73a1b4d2d78426e42c76b3b943083c81d3df78171ca2afcb16ef1c9b`，原件、保留回执、本机镜像及资源空基线复验通过；不构成执行授权。E-310 仅调整两段 JSDoc 中文说明及等价类型表达。下一步仅完成中文、格式/Lint/类型、共享配置、Markdown 及 Git 差异复验；已通过的 75、20、9 项专项与实际只读计划不因注释修正而要求重复。若格式化产生未提交差异，审阅并保留，不强制覆盖。正式质量关闭后依既定路线独立审批停止态容器创建及核验，之后再独立审批启动；不将旧计划摘要用作授权，实际资源操作前须重新复验固定身份和空基线。不重复构建/导出，不删除或覆盖证据，不操作原双容器、网络、卷或实际凭据，不访问或认证数据库，不执行 DDL/DML/ACL 或生产操作。PR #308 保持 Draft，Assignee adui-dev，不合并。 详见 ADR-0080 §11.8.159。

@@ -2392,3 +2392,15 @@ E-308 最小诊断候选仅修改 `scripts/gateway-trust-db-native-capability-ru
 原失败及独立归档证据目录保持不动，不重复构建/导出、重试、清理或覆盖原镜像/证据，不创建、启动或删除任何容器、网络、卷，不读取真实凭据，不访问或认证数据库，不执行 DDL/DML/ACL。planOnly 为 true；executionAuthorized、historicalBuildReceiptRestored、fixedImageVerified、sourceAuthenticated、runtimeIsolationVerified、imageSecurityVerified、containersCreated、containersStarted、actualCredentialAccessed、databaseAccessed、databaseAuthenticated、startupAdmitted、productionAdmitted 均为 false。PR #308 保持 Draft，Assignee adui-dev，不合并。
 
 本批只实现独立只读计划。实际运行计划、停止态创建及启动操作分别留待维护者独立核准，详见 VALIDATION。
+
+#### 11.8.159 独立隔离计划实机通过及中文门禁候选修正（2026-12-15）
+
+维护者 Windows 从 `c5c5bac1` 快进至 `e5aa252e199a459f69cad388d282ec0fd7bc0136`，格式化后独立隔离计划专项 9/9（404.712ms，零失败、取消、跳过、todo），Vite+ 968 个文件格式正确、779 个受检文件零警告/Lint/类型错误，共享配置 11 个 TSConfig 消费端通过；中文检查报告隔离计划实现的 7 处 JSDoc 缺少中文，退出 1，后续文档、Git 差异及工作区状态检查未执行。正式整体质量验收未关闭，尚未取得格式化工作区与远端树一致性的证据。
+
+维护者随后独立执行固定只读计划，实际返回 `GATEWAY_TRUST_NATIVE_CAPABILITY_ISOLATION_PLAN`，退出码 0。imageId `sha256:aa590d3524bd337ad3bb527ea14df6c34ed565cf320c6929507ccf9d67b39a57`、archiveSha256 `sha256:8c15db9682b8bafe613099d2d6b8af3eba1e77eb5df9e22c74ad6d3415ff817d`、elfSha256 `sha256:2daaf5fb7e8b2013af733f557e56ab363d72bccb1251bb7dd0688d36a74d01bb`、observedInspectSha256 `sha256:4146bbb051563f63f0c7ed2262bf8dc3c0cd2e7136bb9ee8cc32c3f27e97dba5`，与已验收固定身份一致；retainedReceiptSha256 `sha256:5db90215f6ae020edc505cdb498146c1c4cfffb14803aa969cb90d584b617824`、engineIdSha256 `sha256:ad2dbc4ed8903183d86703dcc6a911d5c423e8e35102a0157b7f68cd09f21480`、securityOptionsSha256 `sha256:4ee116007ae00bf2c86ad040e719a37b68c0dd08160d5667bf9458b7a5678566`、planSha256 `sha256:25acbaed73a1b4d2d78426e42c76b3b943083c81d3df78171ca2afcb16ef1c9b`。archiveReverified、retainedReceiptReverified、localImageIdentityBound、dedicatedResourcesAbsent、planOnly 均为 true；executionAuthorized、historicalBuildReceiptRestored、fixedImageVerified、sourceAuthenticated、runtimeIsolationVerified、imageSecurityVerified、containersCreated、containersStarted、actualCredentialAccessed、databaseAccessed、databaseAuthenticated、startupAdmitted、productionAdmitted 均为 false。实际只读计划验收证据单独保留，不将其视为执行授权或整体质量通过。
+
+E-310 最小修正仅更改隔离计划实现的两段 JSDoc：为 AcceptedObservation 补充中文说明，将 IsolationPorts 的对象字面量类型改为等价的对象 typedef 与五条带中文说明的 property；原成员名、参数、返回值、可选 error 类型和观察摘要成员不变。原实现经反向替换两段注释后与父提交全文完全一致，测试文件、运行命令、固定契约、摘要和安全门禁不变。不改中文检查器、依赖、锁文件或测试断言。
+
+协作验证：按远端中文检查器的逐行判断规则在完整目标源码复现 7 处失败，修正后 0 处；Linux Node.js 22.16.0、TypeScript 5.8.3 对原/新两段 JSDoc 的独立夹具实际执行 strict checkJs，两个类型等价、五端口键及 run 返回值类型相等断言通过，候选注释夹具 node --check 通过。Buffer 在该夹具使用独立类型占位，不是正式仓库类型检查。GitHub 直连 DNS 失败，协作无 pnpm/Vite+/Docker；未重新执行完整 9 项测试、原中文检查 CLI 全仓、正式 Vite+ 或文档门禁。已获取当前 2715 行 AI_MISTAKES 全文并程序化筛查相关条目，未逐段人工通读。
+
+下一步仅完成中文、格式/Lint/类型、共享配置、Markdown 及 Git 差异复验；已通过的 75、20、9 项专项与实际只读计划不因注释修正而要求重复。若格式化产生未提交差异，审阅并保留，不强制覆盖。正式质量关闭后依既定路线独立审批停止态容器创建及核验，之后再独立审批启动；不将旧计划摘要用作授权，实际资源操作前须重新复验固定身份和空基线。不重复构建/导出，不删除或覆盖证据，不操作原双容器、网络、卷或实际凭据，不访问或认证数据库，不执行 DDL/DML/ACL 或生产操作。PR #308 保持 Draft，Assignee adui-dev，不合并。

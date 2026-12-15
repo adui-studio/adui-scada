@@ -8520,3 +8520,7 @@ Windows 新候选验收命令与局部验证边界见 [VALIDATION](VALIDATION.md
 原失败及独立归档证据目录保持不动，不重复构建/导出、重试、清理或覆盖原镜像/证据，不创建、启动或删除任何容器、网络、卷，不读取真实凭据，不访问或认证数据库，不执行 DDL/DML/ACL。planOnly 为 true；executionAuthorized、historicalBuildReceiptRestored、fixedImageVerified、sourceAuthenticated、runtimeIsolationVerified、imageSecurityVerified、containersCreated、containersStarted、actualCredentialAccessed、databaseAccessed、databaseAuthenticated、startupAdmitted、productionAdmitted 均为 false。PR #308 保持 Draft，Assignee adui-dev，不合并。
 
 新增专项与实际计划命令见 [VALIDATION](VALIDATION.md) 与 ADR-0080 §11.8.158。
+
+### 2026-12-15 · A9-07c3b2 独立合成隔离计划实机通过及 E-310 中文门禁修正
+
+维护者实际通过独立计划 9/9、只读计划退出 0；中文门禁 7 处失败，整体质量尚未关闭。E-310 仅调整两段 JSDoc，不变更执行路径、固定隔离契约或准入。后续质量复验命令见 [VALIDATION](VALIDATION.md) 与 ADR-0080 §11.8.159；停止态创建及启动仍分别独立审批，不重复实际只读计划或原镜像归档。
