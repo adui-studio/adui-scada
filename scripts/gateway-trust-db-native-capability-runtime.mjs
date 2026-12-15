@@ -26,21 +26,22 @@ const hostIdentity = Object.freeze({
   engineIdSha256: "sha256:ad2dbc4ed8903183d86703dcc6a911d5c423e8e35102a0157b7f68cd09f21480",
   securityOptionsSha256: "sha256:4ee116007ae00bf2c86ad040e719a37b68c0dd08160d5667bf9458b7a5678566",
 });
-const frame = JSON.stringify({
-  status: "GATEWAY_TRUST_NATIVE_CAPABILITY_SELF_TEST",
-  syntheticOnly: true,
-  identityMatched: true,
-  restrictedOpenMatched: true,
-  sealMatched: true,
-  forkInheritanceMatched: true,
-  ownChildRecoveryMatched: true,
-  fixedImageVerified: false,
-  actualCredentialAccessed: false,
-  databaseAccessed: false,
-  databaseAuthenticated: false,
-  databaseBackendsReclaimed: false,
-  productionAdmitted: false,
-}) + "\n";
+const frame =
+  JSON.stringify({
+    status: "GATEWAY_TRUST_NATIVE_CAPABILITY_SELF_TEST",
+    syntheticOnly: true,
+    identityMatched: true,
+    restrictedOpenMatched: true,
+    sealMatched: true,
+    forkInheritanceMatched: true,
+    ownChildRecoveryMatched: true,
+    fixedImageVerified: false,
+    actualCredentialAccessed: false,
+    databaseAccessed: false,
+    databaseAuthenticated: false,
+    databaseBackendsReclaimed: false,
+    productionAdmitted: false,
+  }) + "\n";
 class RuntimeError extends Error {}
 
 /** @param {string} stage 固定内部拒绝阶段 @returns {never} 拒绝继续。 */
@@ -50,7 +51,9 @@ function fail(stage) {
 
 /** @template T @param {string} stage 固定阶段 @param {() => T} action 当前操作 @returns {T} 操作结果 */
 function step(stage, action) {
-  try { return action(); } catch (error) {
+  try {
+    return action();
+  } catch (error) {
     if (error instanceof RuntimeError) throw error;
     fail(stage);
   }
@@ -98,15 +101,40 @@ function reviewExit(raw, exited, review, id, oomCompatible) {
   const s = after?.State;
   const started = Date.parse(s?.StartedAt);
   const finished = Date.parse(s?.FinishedAt);
-  if (s?.Status !== "exited" || s.Running !== false || s.Paused !== false ||
-      s.Restarting !== false || s.OOMKilled !== false || s.Dead !== false ||
-      s.Pid !== 0 || s.ExitCode !== 0 || s.Error !== "" ||
-      typeof s.StartedAt !== "string" || typeof s.FinishedAt !== "string" ||
-      !Number.isFinite(started) || !Number.isFinite(finished) || started <= 0 ||
-      finished < started || finished - started > deadlineMs) fail("真实退出状态或运行时间");
+  if (
+    s?.Status !== "exited" ||
+    s.Running !== false ||
+    s.Paused !== false ||
+    s.Restarting !== false ||
+    s.OOMKilled !== false ||
+    s.Dead !== false ||
+    s.Pid !== 0 ||
+    s.ExitCode !== 0 ||
+    s.Error !== "" ||
+    typeof s.StartedAt !== "string" ||
+    typeof s.FinishedAt !== "string" ||
+    !Number.isFinite(started) ||
+    !Number.isFinite(finished) ||
+    started <= 0 ||
+    finished < started ||
+    finished - started > deadlineMs
+  )
+    fail("真实退出状态或运行时间");
   // 生命周期独立验证后，复用原审核器核对退出对象的静态隔离字段。
   review(JSON.stringify({ ...after, State: before.State }), id);
-  for (const key of ["Id", "Name", "Image", "ImageManifestDescriptor", "Created", "Path", "Args", "RestartCount", "Config", "Mounts", "NetworkSettings"]) {
+  for (const key of [
+    "Id",
+    "Name",
+    "Image",
+    "ImageManifestDescriptor",
+    "Created",
+    "Path",
+    "Args",
+    "RestartCount",
+    "Config",
+    "Mounts",
+    "NetworkSettings",
+  ]) {
     if (!isDeepStrictEqual(before[key], after[key])) fail("退出静态配置漂移");
   }
   const host = { ...before.HostConfig };
@@ -130,38 +158,78 @@ function reviewExit(raw, exited, review, id, oomCompatible) {
 /** @param {RuntimePorts} ports 固定运行端口 @param {typeof accepted} [binding] 合成回归可注入绑定 @param {typeof hostIdentity} [expectedHost] 合成回归可注入宿主 */
 export function runCapabilityCandidate(ports, binding = accepted, expectedHost = hostIdentity) {
   const id = binding.containerId;
-  if (!/^[0-9a-f]{64}$/u.test(id) ||
-      ![binding.imageId, binding.planSha256, binding.inspectSha256].every((value) => /^sha256:[0-9a-f]{64}$/u.test(value))) fail("固定停止态绑定格式");
+  if (
+    !/^[0-9a-f]{64}$/u.test(id) ||
+    ![binding.imageId, binding.planSha256, binding.inspectSha256].every((value) =>
+      /^sha256:[0-9a-f]{64}$/u.test(value),
+    )
+  )
+    fail("固定停止态绑定格式");
   const receipt = stoppedReceipt(binding);
-  const intent = JSON.stringify({ imageId: binding.imageId, planSha256: binding.planSha256 }) + "\n";
+  const intent =
+    JSON.stringify({ imageId: binding.imageId, planSha256: binding.planSha256 }) + "\n";
   function originals() {
     const saved = step("停止态原件读取", () => ports.readStopped());
-    if (!saved.intent.equals(Buffer.from(intent)) || !saved.receipt.equals(Buffer.from(JSON.stringify(receipt) + "\n")))
+    if (
+      !saved.intent.equals(Buffer.from(intent)) ||
+      !saved.receipt.equals(Buffer.from(JSON.stringify(receipt) + "\n"))
+    )
       fail("停止态原件字节或回执身份");
   }
   function host() {
-    if (!isDeepStrictEqual(step("固定宿主及原件复验", () => ports.recheck()), expectedHost)) fail("固定宿主身份漂移");
+    if (
+      !isDeepStrictEqual(
+        step("固定宿主及原件复验", () => ports.recheck()),
+        expectedHost,
+      )
+    )
+      fail("固定宿主身份漂移");
   }
   /** @param {string[]} args 固定只读命令 @param {string} stage 固定阶段 */
   function query(args, stage) {
     const r = step(stage, () => ports.run(args, false, 30000));
-    if (r.error || r.status !== 0 || typeof r.stdout !== "string" || r.stderr !== "" || Buffer.byteLength(r.stdout) > limit) fail(stage);
+    if (
+      r.error ||
+      r.status !== 0 ||
+      typeof r.stdout !== "string" ||
+      r.stderr !== "" ||
+      Buffer.byteLength(r.stdout) > limit
+    )
+      fail(stage);
     return r.stdout;
   }
   const inspect = ["container", "inspect", "--format", "{{json .}}", id];
   function stopped() {
     const raw = query(inspect, "固定停止态观察");
-    if (sha(raw) !== binding.inspectSha256 || step("原停止态配置审核", () => ports.reviewStopped(raw, id)) !== binding.inspectSha256)
+    if (
+      sha(raw) !== binding.inspectSha256 ||
+      step("原停止态配置审核", () => ports.reviewStopped(raw, id)) !== binding.inspectSha256
+    )
       fail("原停止态观察摘要漂移");
     return raw;
   }
   function oomCapability() {
     // 仅沿用 E-296 实际验证的引擎版本及能力，不泛化接受宿主变化。
     const server = JSON.parse(query(["version", "--format", "{{json .Server}}"], "引擎版本观察"));
-    const info = JSON.parse(query(["info", "--format", '{"cgroupVersion":{{json .CgroupVersion}},"oomKillDisableSupported":{{json .OomKillDisable}}}'], "引擎能力观察"));
-    return server.Version === "29.10.1" && server.ApiVersion === "1.57" &&
-      server.GitCommit === "54cd494" && server.Os === "linux" && server.Arch === "amd64" &&
-      info.cgroupVersion === "2" && info.oomKillDisableSupported === false;
+    const info = JSON.parse(
+      query(
+        [
+          "info",
+          "--format",
+          '{"cgroupVersion":{{json .CgroupVersion}},"oomKillDisableSupported":{{json .OomKillDisable}}}',
+        ],
+        "引擎能力观察",
+      ),
+    );
+    return (
+      server.Version === "29.10.1" &&
+      server.ApiVersion === "1.57" &&
+      server.GitCommit === "54cd494" &&
+      server.Os === "linux" &&
+      server.Arch === "amd64" &&
+      info.cgroupVersion === "2" &&
+      info.oomKillDisableSupported === false
+    );
   }
   originals();
   const before = stopped();
@@ -169,38 +237,74 @@ export function runCapabilityCandidate(ports, binding = accepted, expectedHost =
   const oomBefore = JSON.parse(before).HostConfig.OomKillDisable === false && oomCapability();
   const logs = ["container", "logs", id];
   if (query(logs, "运行前日志观察") !== "") fail("运行前日志非空");
-  const runIntent = Object.freeze({ ...binding, stoppedReceiptSha256: receipt.stoppedReceiptSha256 });
+  const runIntent = Object.freeze({
+    ...binding,
+    stoppedReceiptSha256: receipt.stoppedReceiptSha256,
+  });
   step("独占运行意图留存", () => ports.reserve(runIntent));
   originals();
   stopped();
   const begin = performance.now();
-  const attached = step("附着启动结果未知", () => ports.run(["container", "start", "--attach", id], false, deadlineMs));
+  const attached = step("附着启动结果未知", () =>
+    ports.run(["container", "start", "--attach", id], false, deadlineMs),
+  );
   const elapsedMs = Math.ceil(performance.now() - begin);
   const protocolMatched = attached.stdout === frame && attached.stderr === "";
   const observation = Object.freeze({
     ...runIntent,
-    cliExitCode: attached.status === 0 || (typeof attached.status === "number" && [2, 3, 4, 5, 6].includes(attached.status)) ? attached.status : null,
-    cliError: Boolean(attached.error), elapsedMs, protocolMatched,
-    stdoutSha256: typeof attached.stdout === "string" && Buffer.byteLength(attached.stdout) <= limit ? sha(attached.stdout) : null,
+    cliExitCode:
+      attached.status === 0 ||
+      (typeof attached.status === "number" && [2, 3, 4, 5, 6].includes(attached.status))
+        ? attached.status
+        : null,
+    cliError: Boolean(attached.error),
+    elapsedMs,
+    protocolMatched,
+    stdoutSha256:
+      typeof attached.stdout === "string" && Buffer.byteLength(attached.stdout) <= limit
+        ? sha(attached.stdout)
+        : null,
   });
   step("独占附着观察留存", () => ports.observe(observation));
   if (attached.error || attached.status !== 0 || elapsedMs > deadlineMs || !protocolMatched)
     fail("附着自检失败或超时，远端退出状态未确认");
   const exited = query(inspect, "首次退出态观察");
   const oomAfter = oomBefore && oomCapability();
-  const lifecycle = step("退出态核验", () => reviewExit(before, exited, (raw, actualId) => ports.reviewStopped(raw, actualId), id, oomBefore && oomAfter));
+  const lifecycle = step("退出态核验", () =>
+    reviewExit(
+      before,
+      exited,
+      (raw, actualId) => ports.reviewStopped(raw, actualId),
+      id,
+      oomBefore && oomAfter,
+    ),
+  );
   if (query(logs, "退出日志观察") !== frame) fail("独立日志与附着协议不一致");
   host();
   originals();
   if (query(inspect, "末次退出态观察") !== exited) fail("退出态观察期间漂移");
   const report = Object.freeze({
     status: "GATEWAY_TRUST_NATIVE_CAPABILITY_RUNTIME_REVIEWED",
-    ...runIntent, ...lifecycle, elapsedMs, stdoutSha256: sha(frame), exitedInspectSha256: sha(exited),
-    containersStarted: true, syntheticKernelCapabilitiesVerified: true, exitVerified: true,
-    resourcesRetained: true, runtimeIsolationVerified: false, executionAuthorized: false,
-    fixedImageVerified: false, sourceAuthenticated: false, imageSecurityVerified: false,
-    actualCredentialAccessed: false, databaseAccessed: false, databaseAuthenticated: false,
-    databaseBackendsReclaimed: false, startupAdmitted: false, productionAdmitted: false,
+    ...runIntent,
+    ...lifecycle,
+    elapsedMs,
+    stdoutSha256: sha(frame),
+    exitedInspectSha256: sha(exited),
+    containersStarted: true,
+    syntheticKernelCapabilitiesVerified: true,
+    exitVerified: true,
+    resourcesRetained: true,
+    runtimeIsolationVerified: false,
+    executionAuthorized: false,
+    fixedImageVerified: false,
+    sourceAuthenticated: false,
+    imageSecurityVerified: false,
+    actualCredentialAccessed: false,
+    databaseAccessed: false,
+    databaseAuthenticated: false,
+    databaseBackendsReclaimed: false,
+    startupAdmitted: false,
+    productionAdmitted: false,
   });
   step("独占运行回执留存", () => ports.retain(report));
   return report;
@@ -212,8 +316,10 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
     requireRuntimeConfirmation(process.argv.slice(2));
     stage = "加载固定端口";
     const { reviewStopped } = await import("./gateway-trust-db-native-capability-stopped.mjs");
-    const { recheckGatewayTrustCapabilityStoppedHost } = await import("./gateway-trust-db-native-capability-isolation.mjs");
-    const { reviewGatewayTrustCapabilityArchive, reviewGatewayTrustCapabilityMaterials } = await import("./gateway-trust-db-native-capability-image.mjs");
+    const { recheckGatewayTrustCapabilityStoppedHost } =
+      await import("./gateway-trust-db-native-capability-isolation.mjs");
+    const { reviewGatewayTrustCapabilityArchive, reviewGatewayTrustCapabilityMaterials } =
+      await import("./gateway-trust-db-native-capability-image.mjs");
     const { fixedDirectory, readBounded } = await import("./gateway-trust-db-native-build-run.mjs");
     const { createLocalDockerRunner } = await import("./docker-opcua-lab.mjs");
     stage = "本机连接及证据目录";
@@ -222,7 +328,13 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
     const parent = fixedDirectory(join(root, ".artifacts"));
     const previous = join(parent, "gateway-trust-native-capability-stopped-review");
     const directory = join(parent, "gateway-trust-native-capability-runtime-review");
-    const isolation = { run, fixedDirectory, readBounded, reviewArchive: reviewGatewayTrustCapabilityArchive, reviewMaterials: reviewGatewayTrustCapabilityMaterials };
+    const isolation = {
+      run,
+      fixedDirectory,
+      readBounded,
+      reviewArchive: reviewGatewayTrustCapabilityArchive,
+      reviewMaterials: reviewGatewayTrustCapabilityMaterials,
+    };
     /** @type {ReturnType<typeof lstatSync> | undefined} 新目录独占身份。 */
     let reserved;
     let intentText = "";
@@ -231,20 +343,36 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
       fixedDirectory(parent);
       fixedDirectory(directory);
       const current = lstatSync(directory);
-      if (!reserved || current.dev !== reserved.dev || current.ino !== reserved.ino ||
-          !readBounded(join(directory, "run-intent.json"), limit).equals(Buffer.from(intentText))) fail("运行意图或目录漂移");
+      if (
+        !reserved ||
+        current.dev !== reserved.dev ||
+        current.ino !== reserved.ino ||
+        !readBounded(join(directory, "run-intent.json"), limit).equals(Buffer.from(intentText))
+      )
+        fail("运行意图或目录漂移");
       writeFileSync(join(directory, name), JSON.stringify(report) + "\n", { flag: "wx" });
     }
     stage = "独立自检编排";
     const report = runCapabilityCandidate({
-      run, reviewStopped,
+      run,
+      reviewStopped,
       readStopped() {
         fixedDirectory(parent);
         fixedDirectory(previous);
-        if (!isDeepStrictEqual(readdirSync(previous).sort(), ["create-intent.json", "stopped-receipt.json"])) fail("停止态原件名册");
-        return { intent: readBounded(join(previous, "create-intent.json"), limit), receipt: readBounded(join(previous, "stopped-receipt.json"), limit) };
+        if (
+          !isDeepStrictEqual(readdirSync(previous).sort(), [
+            "create-intent.json",
+            "stopped-receipt.json",
+          ])
+        )
+          fail("停止态原件名册");
+        return {
+          intent: readBounded(join(previous, "create-intent.json"), limit),
+          receipt: readBounded(join(previous, "stopped-receipt.json"), limit),
+        };
       },
-      recheck: () => recheckGatewayTrustCapabilityStoppedHost(root, isolation, accepted.containerId),
+      recheck: () =>
+        recheckGatewayTrustCapabilityStoppedHost(root, isolation, accepted.containerId),
       reserve(value) {
         fixedDirectory(parent);
         mkdirSync(directory);
@@ -258,7 +386,10 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
     });
     process.stdout.write(JSON.stringify(report) + "\n");
   } catch (error) {
-    process.stderr.write((error instanceof RuntimeError ? error.message : "可信采集原生能力运行核验失败：" + stage) + "；外部诊断已脱敏；保留现场，禁止重试、删除或直接启动\n");
+    process.stderr.write(
+      (error instanceof RuntimeError ? error.message : "可信采集原生能力运行核验失败：" + stage) +
+        "；外部诊断已脱敏；保留现场，禁止重试、删除或直接启动\n",
+    );
     process.exitCode = 1;
   }
 }

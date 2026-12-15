@@ -3,7 +3,10 @@ import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
-import { requireRuntimeConfirmation, runCapabilityCandidate } from "./gateway-trust-db-native-capability-runtime.mjs";
+import {
+  requireRuntimeConfirmation,
+  runCapabilityCandidate,
+} from "./gateway-trust-db-native-capability-runtime.mjs";
 
 /** @param {string} value 合成文本摘要 */
 function sha(value) {
@@ -12,17 +15,67 @@ function sha(value) {
 const id = "a".repeat(64);
 const imageId = sha("镜像");
 const planSha256 = sha("计划");
-const frame = '{"status":"GATEWAY_TRUST_NATIVE_CAPABILITY_SELF_TEST","syntheticOnly":true,"identityMatched":true,"restrictedOpenMatched":true,"sealMatched":true,"forkInheritanceMatched":true,"ownChildRecoveryMatched":true,"fixedImageVerified":false,"actualCredentialAccessed":false,"databaseAccessed":false,"databaseAuthenticated":false,"databaseBackendsReclaimed":false,"productionAdmitted":false}\n';
-const hostIdentity = { imageId, archiveSha256: sha("归档"), elfSha256: sha("载荷"), observedInspectSha256: sha("镜像观察"), retainedReceiptSha256: sha("回执"), engineIdSha256: sha("引擎"), securityOptionsSha256: sha("安全") };
+const frame =
+  '{"status":"GATEWAY_TRUST_NATIVE_CAPABILITY_SELF_TEST","syntheticOnly":true,"identityMatched":true,"restrictedOpenMatched":true,"sealMatched":true,"forkInheritanceMatched":true,"ownChildRecoveryMatched":true,"fixedImageVerified":false,"actualCredentialAccessed":false,"databaseAccessed":false,"databaseAuthenticated":false,"databaseBackendsReclaimed":false,"productionAdmitted":false}\n';
+const hostIdentity = {
+  imageId,
+  archiveSha256: sha("归档"),
+  elfSha256: sha("载荷"),
+  observedInspectSha256: sha("镜像观察"),
+  retainedReceiptSha256: sha("回执"),
+  engineIdSha256: sha("引擎"),
+  securityOptionsSha256: sha("安全"),
+};
 const stopped = {
-  Id: id, Name: "/固定合成容器", Image: imageId, Created: "2026-12-15T00:00:00Z", RestartCount: 0,
-  Path: "/capability-selftest", Args: ["--self-test"], ImageManifestDescriptor: { digest: imageId },
-  Config: { User: "999:999" }, HostConfig: { OomKillDisable: false, Privileged: false }, Mounts: [], NetworkSettings: { Ports: {} },
-  State: { Status: "created", Running: false, Paused: false, Restarting: false, OOMKilled: false, Dead: false, Pid: 0, ExitCode: 0, Error: "", StartedAt: "0001-01-01T00:00:00Z", FinishedAt: "0001-01-01T00:00:00Z" },
+  Id: id,
+  Name: "/固定合成容器",
+  Image: imageId,
+  Created: "2026-12-15T00:00:00Z",
+  RestartCount: 0,
+  Path: "/capability-selftest",
+  Args: ["--self-test"],
+  ImageManifestDescriptor: { digest: imageId },
+  Config: { User: "999:999" },
+  HostConfig: { OomKillDisable: false, Privileged: false },
+  Mounts: [],
+  NetworkSettings: { Ports: {} },
+  State: {
+    Status: "created",
+    Running: false,
+    Paused: false,
+    Restarting: false,
+    OOMKilled: false,
+    Dead: false,
+    Pid: 0,
+    ExitCode: 0,
+    Error: "",
+    StartedAt: "0001-01-01T00:00:00Z",
+    FinishedAt: "0001-01-01T00:00:00Z",
+  },
 };
 const raw = JSON.stringify(stopped) + "\n";
 const binding = { imageId, planSha256, containerId: id, inspectSha256: sha(raw) };
-const receipt = { status: "GATEWAY_TRUST_NATIVE_CAPABILITY_STOPPED_CREATED", ...binding, stoppedReceiptSha256: sha(JSON.stringify(binding)), stoppedConfigurationVerified: true, containersCreated: true, containersStarted: false, resourcesRetained: true, postHostReverified: true, executionAuthorized: false, historicalBuildReceiptRestored: false, fixedImageVerified: false, startupAdmitted: false, runtimeIsolationVerified: false, actualCredentialAccessed: false, databaseAccessed: false, databaseAuthenticated: false, sourceAuthenticated: false, imageSecurityVerified: false, productionAdmitted: false };
+const receipt = {
+  status: "GATEWAY_TRUST_NATIVE_CAPABILITY_STOPPED_CREATED",
+  ...binding,
+  stoppedReceiptSha256: sha(JSON.stringify(binding)),
+  stoppedConfigurationVerified: true,
+  containersCreated: true,
+  containersStarted: false,
+  resourcesRetained: true,
+  postHostReverified: true,
+  executionAuthorized: false,
+  historicalBuildReceiptRestored: false,
+  fixedImageVerified: false,
+  startupAdmitted: false,
+  runtimeIsolationVerified: false,
+  actualCredentialAccessed: false,
+  databaseAccessed: false,
+  databaseAuthenticated: false,
+  sourceAuthenticated: false,
+  imageSecurityVerified: false,
+  productionAdmitted: false,
+};
 
 /** @param {string} fault 固定合成故障 */
 function fixture(fault = "") {
@@ -41,17 +94,26 @@ function fixture(fault = "") {
   exited.State.StartedAt = "2026-12-15T00:01:00Z";
   exited.State.FinishedAt = fault === "duration" ? "2026-12-15T00:01:11Z" : "2026-12-15T00:01:01Z";
   if (fault === "exit-code") exited.State.ExitCode = 5;
-  if (fault === "oom-transition" || fault === "oom-unknown") Object.assign(exited.HostConfig, { OomKillDisable: null });
+  if (fault === "oom-transition" || fault === "oom-unknown")
+    Object.assign(exited.HostConfig, { OomKillDisable: null });
   if (fault === "config") exited.Config.User = "0:0";
   if (fault === "host-config") exited.HostConfig.Privileged = true;
   const ports = {
     readStopped() {
       reads++;
-      return { intent: Buffer.from(JSON.stringify({ imageId, planSha256 }) + "\n"), receipt: Buffer.from(JSON.stringify(receipt) + (fault === "receipt" || (fault === "receipt-drift" && reads === 3) ? "\n\n" : "\n")) };
+      return {
+        intent: Buffer.from(JSON.stringify({ imageId, planSha256 }) + "\n"),
+        receipt: Buffer.from(
+          JSON.stringify(receipt) +
+            (fault === "receipt" || (fault === "receipt-drift" && reads === 3) ? "\n\n" : "\n"),
+        ),
+      };
     },
     recheck() {
       hostReads++;
-      return fault === "host-before" || (fault === "host-after" && hostReads === 2) ? { ...hostIdentity, engineIdSha256: sha("其他引擎") } : hostIdentity;
+      return fault === "host-before" || (fault === "host-after" && hostReads === 2)
+        ? { ...hostIdentity, engineIdSha256: sha("其他引擎") }
+        : hostIdentity;
     },
     /** @param {string} text 合成观察 @param {string} actualId 固定容器 */
     reviewStopped(text, actualId) {
@@ -59,35 +121,78 @@ function fixture(fault = "") {
       assert.equal(JSON.parse(text).State.Status, "created");
       return sha(text);
     },
-    reserve() { calls.push("意图"); if (fault === "reserve") throw new Error("不可公开诊断"); },
+    reserve() {
+      calls.push("意图");
+      if (fault === "reserve") throw new Error("不可公开诊断");
+    },
     /** @param {Record<string, unknown>} value 合成观察 */
-    observe(value) { calls.push("附着观察"); observations.push(value); },
+    observe(value) {
+      calls.push("附着观察");
+      observations.push(value);
+    },
     /** @param {Record<string, unknown>} value 合成回执 */
-    retain(value) { calls.push("回执"); receipts.push(value); },
+    retain(value) {
+      calls.push("回执");
+      receipts.push(value);
+    },
     /** @param {string[]} args 固定 Docker 参数 @param {boolean} show 是否回显 @param {number} timeout 超时 */
     run(args, show, timeout) {
       assert.equal(show, false);
       assert.equal(timeout, args[1] === "start" ? 10000 : 30000);
       const result = { status: 0, stdout: "", stderr: "" };
-      if (args[0] === "version") return { ...result, stdout: JSON.stringify({ Version: fault === "oom-unknown" ? "其他版本" : "29.10.1", ApiVersion: "1.57", GitCommit: "54cd494", Os: "linux", Arch: "amd64" }) };
-      if (args[0] === "info") return { ...result, stdout: '{"cgroupVersion":"2","oomKillDisableSupported":false}' };
+      if (args[0] === "version")
+        return {
+          ...result,
+          stdout: JSON.stringify({
+            Version: fault === "oom-unknown" ? "其他版本" : "29.10.1",
+            ApiVersion: "1.57",
+            GitCommit: "54cd494",
+            Os: "linux",
+            Arch: "amd64",
+          }),
+        };
+      if (args[0] === "info")
+        return { ...result, stdout: '{"cgroupVersion":"2","oomKillDisableSupported":false}' };
       assert.equal(args[0], "container");
       assert.equal(args.at(-1), id);
       if (args[1] === "inspect") {
         if (!started) return { ...result, stdout: raw + (fault === "before" ? "\n" : "") };
         exitReads++;
-        return { ...result, stdout: JSON.stringify(exited) + (fault === "exit-drift" && exitReads === 2 ? "\n" : "") };
+        return {
+          ...result,
+          stdout: JSON.stringify(exited) + (fault === "exit-drift" && exitReads === 2 ? "\n" : ""),
+        };
       }
-      if (args[1] === "logs") return { ...result, stdout: started ? (fault === "logs" ? "其他输出" : frame) : (fault === "old-logs" ? "旧日志" : "") };
+      if (args[1] === "logs")
+        return {
+          ...result,
+          stdout: started
+            ? fault === "logs"
+              ? "其他输出"
+              : frame
+            : fault === "old-logs"
+              ? "旧日志"
+              : "",
+        };
       assert.deepEqual(args, ["container", "start", "--attach", id]);
       assert.equal(started, false);
       started = true;
       calls.push("启动");
       if (fault === "timeout") return { ...result, status: null, error: new Error("超时") };
-      return { ...result, status: fault === "attach-exit" ? 4 : 0, stdout: fault === "frame" ? frame + "\n" : frame, stderr: fault === "stderr" ? "不可公开诊断" : "" };
+      return {
+        ...result,
+        status: fault === "attach-exit" ? 4 : 0,
+        stdout: fault === "frame" ? frame + "\n" : frame,
+        stderr: fault === "stderr" ? "不可公开诊断" : "",
+      };
     },
   };
-  return { run: () => runCapabilityCandidate(ports, binding, hostIdentity), calls, observations, receipts };
+  return {
+    run: () => runCapabilityCandidate(ports, binding, hostIdentity),
+    calls,
+    observations,
+    receipts,
+  };
 }
 
 void test("固定自检确认拒绝额外参数及真实非法 CLI", () => {
@@ -95,7 +200,14 @@ void test("固定自检确认拒绝额外参数及真实非法 CLI", () => {
   requireRuntimeConfirmation([confirm]);
   for (const args of [[], ["--confirm-start"], [confirm, id]]) {
     assert.throws(() => requireRuntimeConfirmation(args), /唯一固定自检/u);
-    const result = spawnSync(process.execPath, [fileURLToPath(new URL("./gateway-trust-db-native-capability-runtime.mjs", import.meta.url)), ...args], { encoding: "utf8", timeout: 10000 });
+    const result = spawnSync(
+      process.execPath,
+      [
+        fileURLToPath(new URL("./gateway-trust-db-native-capability-runtime.mjs", import.meta.url)),
+        ...args,
+      ],
+      { encoding: "utf8", timeout: 10000 },
+    );
     assert.equal(result.status, 1);
     assert.equal(result.stdout, "");
     assert.match(result.stderr, /唯一固定自检/u);
@@ -136,7 +248,17 @@ void test("附着失败、超时、非法成功帧和额外错误输出不签发
 });
 
 void test("退出态生命周期、配置、日志和末次证据漂移均拒绝", () => {
-  for (const fault of ["running", "duration", "exit-code", "config", "host-config", "logs", "host-after", "receipt-drift", "exit-drift"]) {
+  for (const fault of [
+    "running",
+    "duration",
+    "exit-code",
+    "config",
+    "host-config",
+    "logs",
+    "host-after",
+    "receipt-drift",
+    "exit-drift",
+  ]) {
     const f = fixture(fault);
     assert.throws(f.run, /运行核验失败/u);
     assert.equal(f.observations.length, 1);
