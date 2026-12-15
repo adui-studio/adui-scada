@@ -374,7 +374,10 @@ function orchestration(t, fault = "") {
         inspections++;
         if (fault === "inspect-conflict" || fault === "receipt-conflict") {
           const name = fault === "inspect-conflict" ? "inspect.json" : "build-receipt.json";
-          writeFileSync(join(root, ".artifacts/gateway-trust-native-capability", name), "保留合成证据");
+          writeFileSync(
+            join(root, ".artifacts/gateway-trust-native-capability", name),
+            "保留合成证据",
+          );
         }
         const value = JSON.parse(f.inspectRaw.toString("utf8"));
         if (

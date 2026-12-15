@@ -314,8 +314,7 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
     process.stderr.write(
       (error instanceof CapabilityRunError
         ? error.message
-        : "可信采集原生能力镜像编排失败：" + stage) +
-        "；外部诊断已脱敏；保留证据，禁止自动重试\n",
+        : "可信采集原生能力镜像编排失败：" + stage) + "；外部诊断已脱敏；保留证据，禁止自动重试\n",
     );
     process.exitCode = 1;
   }
