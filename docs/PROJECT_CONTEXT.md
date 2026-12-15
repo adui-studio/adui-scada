@@ -6203,3 +6203,17 @@ E-310 的历史协作机独立 TypeScript 类型等价及 Node 语法通过描�
 协作复核固定 Engine `54cd494` 的 daemon 日志 API、local 日志驱动和相关错误定义；对照源中已知错误及候选未启动错误文本实际计算摘要，未匹配已观察的 83 字节 stderr SHA-256。分类 false 仅代表既有正则未匹配，不能排除对应底层根因；原诊断未保留错误正文，故不能以摘要或 daemonError=true 推断确切语义，更不能按摘要直接接受失败。
 
 下一步只为定位原错误，在同一维护者 Windows 本机受控 Runner、无并发 Docker 操作时，复核固定引擎、容器完整停止态摘要和运行意图目录不存在后，独立一次固定日志查询；观察前后保持一致，且状态 1、无子进程错误、stdout 为空、stderr 83 字节及摘要与上述实际观察完全一致时，仅在本机显示单行已绑定 Daemon 错误理由，供维护者检查并按需脱敏后提供。不采集其他容器日志、环境值或私有日志文件，不写项目证据。若证据不匹配或漂移，保留拒绝，不继续。禁止重试原自检、跳过日志门禁、直接 start/run/exec、停止、删除、重新创建、补造或覆盖证据，不访问真实凭据或数据库；修正及首次启动须根据实际错误再评审。PR #308 保持 Draft、Assignee adui-dev，不合并。
+
+### 2026-12-15 · A9-07c3b2 日志压缩冲突根因及新一代隔离修正候选
+
+维护者 Windows 执行 §11.8.165 固定错误理由提取，实际返回 GATEWAY_TRUST_NATIVE_CAPABILITY_LOG_REASON，stable=true、errorMatched=true、containerStarted=false、databaseAccessed=false。实际错误正文为 `Error response from daemon: compression cannot be enabled when max file count is 1`。输出中未附最后一行诊断退出码，不补记退出码。协作机实际 Python SHA-256 复算该 ASCII 正文加 LF 为 83 字节、`sha256:73cd41bda8d98d78c6c4122d7b314135fc53d000c8fd060b86ccb721efb31ec6`，与维护者前次证据完全匹配。原容器仍未启动，运行目录仍不存在；原停止态创建事实保留，实际内核能力未通过。
+
+根因已定位：原固定隔离计划 `logDriver=local`、`logMaxSize=1m`、`logMaxFiles=1`，创建参数显式 max-file=1，但没有显式 compress。实际引擎 GitCommit `54cd494` 的 [local/local.go](https://github.com/moby/moby/blob/54cd494/daemon/logger/local/local.go) 定义 defaultCompressLogs=true，ValidateLogOpt 仅检查选项键；[local/config.go](https://github.com/moby/moby/blob/54cd494/daemon/logger/local/config.go) 的 newConfig 从默认值装配并调用 validateConfig，当压缩开启且 MaxFileCount<=1 时返回上述完全一致的错误。停止态创建及 inspect 校验通过不能证明日志驱动可初始化。原 C 程序未执行，此次不归因于内核、seccomp 或 C 实现。
+
+同一固定引擎的 [UpdateConfig](https://github.com/moby/moby/blob/54cd494/api/types/container/hostconfig.go) 仅包含 Resources 与 RestartPolicy，不包含 LogConfig；受支持的容器更新入口无法原地更改该日志配置。不得修改 Docker Desktop 守护进程全局默认设置、私有 hostconfig.json 或内部存储，不得通过跳过日志门禁、日志驱动 none、直接启动、重命名或删除原容器规避。本轮停止使用原执行入口，保留旧固定容器 b00efba55aad60ac8c16d49c52683696ac3c77d88e6656676748914fac48a5ef 及全部原意图、回执、镜像与归档。
+
+最小修正候选（待维护者明确批准新一代独立容器方案）：复用原固定镜像、归档、ELF、宿主身份与其余隔离参数，保持 local、max-size=1m、max-file=1，新增显式 `compress=false`，inspect 的 LogConfig 精确包含该字符串属性，隔离契约同时绑定 logCompress=false。不能原地修改旧容器；建议新一代独立名称 `adui-scada-gateway-trust-native-capability-selftest-v2`、独立 lab 标签 `org.adui.scada.lab=gateway-trust-native-capability-selftest-v2`、新证据目录（建议 gateway-trust-native-capability-stopped-review-v2 与 gateway-trust-native-capability-runtime-review-v2）。仅候选名称和目录，不视为已批准或已存在。旧名称及旧 lab 名册精确只含旧完整 ID，新名册创建前为空、创建后只含新完整 ID，两代标签网络及卷均为空；旧停止态完整 inspect、回执字节与原运行目录缺失状态在新操作前后复验。新计划绑定旧容器身份、旧计划/观察/回执、实际拒绝摘要及新完整配置，独立计算新摘要，不复用旧授权、计划摘要或伪造新容器 ID。
+
+新一代批准后集中实现计划、停止态创建和后续运行审核候选、相应正负向回归及文档。创建阶段须在独占登记后至多一次创建新停止态容器，实际独立 `container logs` 必须退出 0、无子进程错误、stdout 与 stderr 均为空，完整停止态及配置、宿主和两代名册保持稳定，才签发新停止态成功回执；任何失败保留现场，不自动重试或删除。需覆盖漏配 compress、显式 true、类型/额外字段、非零日志结果、日志非空、旧容器/原件漂移及新旧名册冲突的拒绝。新实际容器创建与首次启动仍分别独立确认，后续运行绑定实际新完整 ID 和观察摘要，不能从外部任意参数接管。复用已验收镜像，不重新构建或导出，不操作原双容器、网络、卷、真实凭据、数据库或 DDL/DML/ACL。全量运行隔离及生产准入继续 false，PR #308 保持 Draft、Assignee adui-dev，不合并。
+
+本轮只完成根因核实及新一代候选设计，未修改执行源码或实际创建新容器。
