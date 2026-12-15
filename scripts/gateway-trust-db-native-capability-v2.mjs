@@ -29,7 +29,7 @@ const oldStopped = capabilityStoppedReceipt(original);
 const idPattern = /^[0-9a-f]{64}$/u;
 const digestPattern = /^sha256:[0-9a-f]{64}$/u;
 
-class V2Error extends Error {}
+export class V2Error extends Error {}
 
 /** @param {string} stage 固定拒绝阶段 @returns {never} 不继续。 */
 function fail(stage) {

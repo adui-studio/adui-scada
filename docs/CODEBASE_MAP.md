@@ -3124,3 +3124,9 @@ Windows 增量验收：`pnpm run build:core && pnpm run test:gateway:fins && nod
 - [V2 独立计划与停止态候选](../scripts/gateway-trust-db-native-capability-v2.mjs)：仅固定计划、创建确认；原证据及两代名册复验，显式禁用单文件日志压缩、独立空日志核验、独占新意图及回执。无真实运行 CLI。
 - [原隔离契约](../scripts/gateway-trust-db-native-capability-isolation.mjs)、[停止态审核](../scripts/gateway-trust-db-native-capability-stopped.mjs)、[运行审核](../scripts/gateway-trust-db-native-capability-runtime.mjs)：复用既有门禁，新增固定 V2 配置及回执审核，V1 历史语义保留。
 - [V2 专项](../scripts/gateway-trust-db-native-capability-v2.cases.mjs)：新增 7 项，接入原 boundary 测试及共享配置断言。真实 V2 计划、创建和运行仍分别待验收。
+
+### 2026-12-15 · A9-07c3b2 E-312 V2 实机停止态通过及固定自检运行入口候选
+
+- [固定 V2 实机自检入口](../scripts/gateway-trust-db-native-capability-runtime-v2.mjs)：绑定已实测新停止态回执，独占运行证据及唯一一次附着启动，复用原运行门禁。
+- [独立运行接线专项](../scripts/gateway-trust-db-native-capability-runtime-v2.cases.mjs)：8 项，接入原 boundary 入口及共享配置，正式集中 21 项待验收，实际自检待独立确认。
+- 旧 V1 及 V2 计划/创建入口保留，不重复创建或恢复 V1 执行授权。

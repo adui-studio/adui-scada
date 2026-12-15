@@ -47,7 +47,7 @@ const frame =
     databaseBackendsReclaimed: false,
     productionAdmitted: false,
   }) + "\n";
-class RuntimeError extends Error {}
+export class RuntimeError extends Error {}
 
 /** @param {string} stage 固定内部拒绝阶段 @returns {never} 拒绝继续。 */
 function fail(stage) {

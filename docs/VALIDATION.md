@@ -9448,3 +9448,36 @@ Write-Host "V2 停止态创建退出码：$LASTEXITCODE"
 ```
 
 预期退出码 0、`GATEWAY_TRUST_NATIVE_CAPABILITY_STOPPED_V2_CREATED`、`stoppedConfigurationVerified=true`、`logReadabilityVerified=true`、`containersCreated=true`、`containersStarted=false`、`postHostReverified=true`、`executionAuthorized=false`；核对实际新完整 `containerId`、`inspectSha256`、`stoppedReceiptSha256` 及上述固定 `planSha256`，保留 `.artifacts/gateway-trust-native-capability-stopped-review-v2` 中的原始意图和回执。此处仅列预期，不是实际成功记录。
+
+### 2026-12-15 · A9-07c3b2 E-312 V2 实机停止态通过及固定自检运行入口候选
+
+维护者 Windows 在 `6b5ddaa2e729b1719a7b1b2da3f92d238d8daed8` 实际完成 Markdown 114 份及 Git 差异检查，随后独立执行 V2 停止态创建，返回 `GATEWAY_TRUST_NATIVE_CAPABILITY_STOPPED_V2_CREATED`，退出码 0。`stoppedConfigurationVerified`、`logReadabilityVerified`、`containersCreated`、`resourcesRetained`、`postHostReverified` 均 true；`containersStarted`、`executionAuthorized`、`actualCredentialAccessed`、`databaseAccessed`、`databaseAuthenticated`、`runtimeIsolationVerified`、`startupAdmitted`、`productionAdmitted` 均 false。V2 单文件禁压缩修正通过实机停止态日志查询，E-312 原日志可读性阻塞按此范围关闭，不宣称已实际启动或内核自检通过。实际 `imageId=sha256:aa590d3524bd337ad3bb527ea14df6c34ed565cf320c6929507ccf9d67b39a57`、`planSha256=sha256:cbcbcc9aa3f4d56aa5b55ce4913633cc49ff5e402417bec54d831515ec514c49`、`containerId=f161c21c4e2bf23da5fea61a0f63bb64f45b0be6d45baf2ff3a8c20e8ae3e8c7`、`inspectSha256=sha256:1e038b235a3616517aa48d13cba905ecb465cfdf21c730a49e958f1e194efa55`、`stoppedReceiptSha256=sha256:8a60770eb457634cc770c7c9543db44a917e221cf8e0920d2fdb7fcf355ec74c`。协作 Node.js 实际 SHA-256 复算停止态绑定与回执摘要一致。
+
+新增 `scripts/gateway-trust-db-native-capability-runtime-v2.mjs`，独立固定确认 `--confirm-run-gateway-trust-native-capability-selftest-v2`，不接受任意 ID、镜像、命令或附加参数。绑定已实测身份，核对 V1/V2 停止态原始意图与回执字节、目录身份与精确名册，要求两代运行目录均不存在；前后复验原 V1 容器完整停止态、两代资源名册、固定镜像、归档、ELF 和宿主。独占 `.artifacts/gateway-trust-native-capability-runtime-review-v2`，仅留存 `run-intent.json`、`attach-observation.json`、`runtime-receipt.json`，登记后再次复验，固定唯一一次 `container start --attach` 及 10 秒预算。复用原运行编排的合成成功帧、零退出、独立退出日志、退出配置与末次宿主复验；异常、意图冲突、原件及附着记录漂移均拒绝，不重试、不清理。原计划/创建入口语义不变，原 V1 不恢复执行授权。两共享模块仅导出既有异常类，保留固定拒绝阶段，修正候选引用未导出类的问题（E-313），名册比较采用长度和成员核验，不依赖排序。
+
+新增独立运行接线专项 8 项，接入 `test:gateway:trust:boundary` 和共享配置精确断言。协作 Linux Node.js 22.16.0 实际恢复并核对上一轮两个原始候选 Blob，原七项 7/7（1443.652185ms）。修正后两份新增 MJS `node --check` 通过，最终隔离目录全八项首轮 7 通过、1 因原仓库运行模块未恢复报 ERR_MODULE_NOT_FOUND；按七项明确名称筛选复验实际 7/7、0 失败取消跳过（2483.725941ms），最终实现 Blob `a362170ad95100e5f38e22ee70461c6c5ba09f7c`、测试 Blob `c45a7cd05c8f533f1d9e2309b4fb1e6c4ba2eb81` 与实测文件一致。第八项实际共享异常类导入待完整仓库验证；已静态核对两个原模块导出及测试入口一致，不计为实测通过。GitHub Git 直连 DNS 失败，协作端无 pnpm、Vite+、Docker，未执行正式类型、中文、共享配置、文档或真实 Docker 检查。错误复盘 2749 行已取得并程序化筛查相关条目，未完成逐段通读。
+
+正式 Windows 集中增量运行直接受影响的原运行 6 项、V2 7 项、新运行 8 项，预计 21 项，执行中文、零警告 Vite+、共享配置、文档与 Git 差异检查，不重复已经通过的隔离 12/停止态 10 项、真实计划、创建、构建或归档。质量通过、格式差异审查提交且工作区干净后，仅由维护者在同一独占本机 Docker 环境独立显式确认一次固定 V2 合成自检。CLI 超时不保证远端进程已退出，异常保留现场，不自动停止、删除、重试、直接启动或补证。原 V1 容器、原双容器、网络、卷及证据保持不动，不访问真实凭据或 PostgreSQL，不执行 DDL/DML/ACL，不开放实际业务启动和生产准入。PR #308 保持 Draft、Assignee `adui-dev`，不合并。
+
+Windows 集中增量验收（预计 21/21，零警告、零错误）：
+
+```powershell
+git pull --ff-only &&
+vp check --fix &&
+node --test scripts/gateway-trust-db-native-capability-runtime.cases.mjs scripts/gateway-trust-db-native-capability-v2.cases.mjs scripts/gateway-trust-db-native-capability-runtime-v2.cases.mjs &&
+pnpm run messages:check &&
+vp check &&
+pnpm run config:check &&
+pnpm run docs:check &&
+git diff --check &&
+git status --short
+```
+
+质量通过、格式变更审查提交、工作区干净、同一独占 Docker 本机且维护者独立确认后，仅执行一次实际合成自检：
+
+```powershell
+node scripts/gateway-trust-db-native-capability-runtime-v2.mjs --confirm-run-gateway-trust-native-capability-selftest-v2
+Write-Host "V2 独立原生能力自检退出码：$LASTEXITCODE"
+```
+
+预期 `GATEWAY_TRUST_NATIVE_CAPABILITY_RUNTIME_V2_REVIEWED`、`containersStarted=true`、`syntheticKernelCapabilitiesVerified=true`、`exitVerified=true`、`resourcesRetained=true`、退出码 0；`runtimeIsolationVerified`、`executionAuthorized`、`fixedImageVerified`、`sourceAuthenticated`、`imageSecurityVerified`、`actualCredentialAccessed`、`databaseAccessed`、`databaseAuthenticated`、`databaseBackendsReclaimed`、`startupAdmitted`、`productionAdmitted` 仍为 false。实际状态与回执待核验。
