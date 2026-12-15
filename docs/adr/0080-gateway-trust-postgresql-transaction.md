@@ -2723,3 +2723,13 @@ Write-Host "V3 实际内核自检退出码：$LASTEXITCODE"
 预期进程退出 0，状态 `GATEWAY_TRUST_NATIVE_CAPABILITY_RUNTIME_V3_REVIEWED`，`stdoutSha256` 为 `sha256:46aed227de13d93f2d909423a197d22b7c6edf8e19761523c43b9d51f869b117`，`containersStarted`、`syntheticKernelCapabilitiesVerified`、`exitVerified`、`resourcesRetained` 均为 true；`runtimeIsolationVerified`、`executionAuthorized`、`fixedImageVerified`、`sourceAuthenticated`、`imageSecurityVerified`、`actualCredentialAccessed`、`databaseAccessed`、`databaseAuthenticated`、`databaseBackendsReclaimed`、`startupAdmitted`、`productionAdmitted` 均为 false。须返回完整实际 JSON 或脱敏错误与进程退出码；仅实际成功回执可进入下一阶段评审。若失败、超时或状态未知，保留所有现场和证据，不再次调用、不直接 start/stop/rm、不补造回执，另行评审只读取证。CLI 超时不证明容器已经退出。
 
 本轮维护者确认继续原路线，只同步验收文档，不修改代码、测试、配置、依赖、镜像或已验收固定绑定。此前本地协作环境及错误复盘逐段审阅不足的历史披露保留；本轮不新增代码，不声称重新执行正式质量链或完成实机自检。PR #308 保持 Draft、Assignee `adui-dev`，不合并。E-314 保持开放，未访问真实凭据、PostgreSQL、设备或生产环境。
+
+#### 11.8.181 V3 首次实机自检前置端口装配失败与只读取证（2026-12-15）
+
+维护者在 `ddd4dc9b0f592bee9dbefd195024467ab8210122` 实际执行 §11.8.180 唯一确认自检，返回“可信采集原生能力 V3 运行核验失败：加载固定本机端口；外部诊断已脱敏；保留现场，禁止重试、删除或直接启动”，退出码 1，无成功 JSON。之前 52/52 质量证据不撤销，但不能视为实际内核能力或运行隔离验收。
+
+按当前实际 runtime-v3 CLI 控制流，该固定阶段包含两个直接动态导入与 loadV3PlanPorts(root)，后者依次加载固定 Docker、文件、镜像、V2 失败观察、V3 构建历史和隔离契约模块，再创建严格本机 Docker Runner（Context/端点、Linux 引擎、Compose 和 Engine 版本检查），装配 V2 历史观察器及固定 .artifacts 根目录。历史观察闭包尚未执行。外层对非 V3RuntimeError 的异常只输出当前阶段，不保留可区分的子阶段或有界错误分类；具体模块、连接、目录或其他异常仍未知，不能判断为 TCP 端口占用。按源码本次调用未进入 assembleV3RuntimePorts、runCapabilityV3、独占运行意图或附着启动；未直接读取 Windows 容器、引擎及运行目录现场，不能据此替代实际状态证据。
+
+下一项仅限同一原独占 Windows Docker Desktop 的只读诊断：核对固定导入和导出、复用原本机 Runner 连接预检、装配原 V2 观察器但不调用其观察闭包，观察固定 V3 运行证据目录是否存在且不写入，通过原 Runner 对固定完整 V3 容器 ID 执行有界 inspect 并与已锁定停止态摘要和审核比较。不输出原始 inspect、错误正文、环境、凭据或未知路径，返回固定阶段、允许的错误类别、有限状态及布尔摘要匹配；不执行日志读取、运行编排、计划/创建入口、任何资源变更或数据库命令。若当前诊断恢复正常，也只能说明当前观察，不能倒推首次错误原因或重新授权启动。若状态未知或漂移，保持现场，另行评审。诊断运行方法见 HARNESS。
+
+本轮只同步证据和诊断边界，不改变已验收 C、镜像、MJS、测试、配置、依赖、回执摘要或安全门禁；未重新执行正式质量链，不操作 Docker 或数据库。错误复盘全文已取得但未完成逐段审阅，代码修改暂缓。E-314 与本次诊断缺口 E-316 均开放，原 Draft PR #308、Assignee adui-dev 保持不变，不合并、不重试、不启动/停止/删除、不补造回执，不改变路线。

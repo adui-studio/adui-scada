@@ -8655,3 +8655,110 @@ Write-Host "V3 实际内核自检退出码：$LASTEXITCODE"
 本轮仅执行首次实际自检，不重复已通过的 52 项或无关专项。预期进程退出 0，状态 `GATEWAY_TRUST_NATIVE_CAPABILITY_RUNTIME_V3_REVIEWED`，`stdoutSha256` 为 `sha256:46aed227de13d93f2d909423a197d22b7c6edf8e19761523c43b9d51f869b117`，`containersStarted`、`syntheticKernelCapabilitiesVerified`、`exitVerified`、`resourcesRetained` 均为 true；`runtimeIsolationVerified`、`executionAuthorized`、`fixedImageVerified`、`sourceAuthenticated`、`imageSecurityVerified`、`actualCredentialAccessed`、`databaseAccessed`、`databaseAuthenticated`、`databaseBackendsReclaimed`、`startupAdmitted`、`productionAdmitted` 均为 false。须返回完整实际 JSON 或脱敏错误与进程退出码；仅实际成功回执可进入下一阶段评审。若失败、超时或状态未知，保留所有现场和证据，不再次调用、不直接 start/stop/rm、不补造回执，另行评审只读取证。CLI 超时不证明容器已经退出。
 
 本轮维护者确认继续原路线，只同步验收文档，不修改代码、测试、配置、依赖、镜像或已验收固定绑定。此前本地协作环境及错误复盘逐段审阅不足的历史披露保留；本轮不新增代码，不声称重新执行正式质量链或完成实机自检。PR #308 保持 Draft、Assignee `adui-dev`，不合并。E-314 保持开放，未访问真实凭据、PostgreSQL、设备或生产环境。
+
+### 2026-12-15 · A9-07c3b2 V3 首次实机自检失败后的只读前置诊断
+
+维护者实际在 `ddd4dc9b` 执行唯一自检入口，报“加载固定本机端口”，退出码 1，无成功 JSON。原 52/52 不撤销，E-314 与 E-316 开放。不得再次执行 §11.8.180 的自检命令。以下仅在原独占 Windows Docker Desktop、仓库根目录及无并发操作的条件下使用固定现有导出进行一次独立只读诊断；不调用运行、计划/创建入口或 V2 观察闭包，不读取日志，不写证据，不输出原始 inspect、路径、环境或错误正文。固定 Docker Runner 预检仅进行本机 Context/端点、Linux 引擎及 Compose/Engine 版本查询；后续仅固定容器 inspect。脚本没有启动、停止、删除、凭据或数据库操作。
+
+```powershell
+@'
+import { lstatSync } from "node:fs";
+import { join } from "node:path";
+
+const root = process.cwd();
+const report = {
+  diagnosticOnly: true,
+  portsLoaded: false,
+  runtimeDirectory: "未核验",
+  containerState: null,
+  stoppedDigestMatches: false,
+  stoppedReviewMatches: false,
+  runtimeSelftestPassed: false,
+  executionAuthorized: false,
+  databaseAccessed: false,
+  productionAdmitted: false,
+};
+let stage = "V3 运行证据目录观察";
+const fixedMessages = new Set([
+  "平台预检失败：OPC UA Docker 实验仅允许 Windows 本机 Docker Desktop",
+  "Docker Context 名称无效",
+  "DOCKER_HOST 仅允许本机 Docker Desktop Linux 命名管道",
+  "Docker 连接选择无效",
+  "Docker 连接预检失败：当前连接不是允许的 Windows 本机 Docker Desktop Linux 命名管道",
+  "Docker 引擎检查失败：必须使用 Linux 容器引擎",
+  "Docker Compose 版本检查失败：仅支持 Docker Compose V2 或兼容的 V5",
+  "可信采集原生工具构建失败：固定目录身份",
+  "固定导出缺失",
+  "固定容器观察失败",
+  "固定停止态或运行目录不符合预期",
+]);
+try {
+  const dir = lstatSync(
+    join(root, ".artifacts", "gateway-trust-native-capability-runtime-review-v3"),
+    { throwIfNoEntry: false },
+  );
+  report.runtimeDirectory = !dir ? "不存在" : dir.isDirectory() ? "存在" : "异常";
+  stage = "V3 计划模块导入";
+  const plan = await import("./scripts/gateway-trust-db-native-capability-plan-v3.mjs");
+  stage = "V3 停止态模块导入";
+  const stopped = await import("./scripts/gateway-trust-db-native-capability-stopped.mjs");
+  stage = "本机 Docker 模块导入";
+  const docker = await import("./scripts/docker-opcua-lab.mjs");
+  stage = "固定文件模块导入";
+  const files = await import("./scripts/gateway-trust-db-native-build-run.mjs");
+  stage = "固定镜像模块导入";
+  const image = await import("./scripts/gateway-trust-db-native-capability-image.mjs");
+  stage = "V2 失败观察模块导入";
+  const history = await import("./scripts/gateway-trust-db-native-capability-failure-v2.mjs");
+  stage = "V3 构建历史模块导入";
+  const build = await import("./scripts/gateway-trust-db-native-capability-build-v3.mjs");
+  stage = "固定隔离契约模块导入";
+  const isolation = await import("./scripts/gateway-trust-db-native-capability-isolation.mjs");
+  stage = "固定导出核对";
+  if (![
+    plan.loadV3PlanPorts, plan.recheckCapabilityRuntimeV3, stopped.reviewStoppedV3,
+    docker.createLocalDockerRunner, files.fixedDirectory, files.readBounded,
+    image.reviewGatewayTrustCapabilityV3Materials, image.reviewGatewayTrustCapabilityV3Archive,
+    history.createAcceptedV2FailureObserver, build.verifyFrozenV2Failure,
+    isolation.capabilityIsolationContract,
+  ].every((value) => typeof value === "function")) throw new Error("固定导出缺失");
+  stage = "本机 Docker 连接预检";
+  const { run } = docker.createLocalDockerRunner();
+  stage = "V2 历史观察器装配";
+  await history.createAcceptedV2FailureObserver(root, run);
+  report.portsLoaded = true;
+  stage = "固定 V3 停止态观察";
+  const { acceptedV3Binding: binding, sha } =
+    await import("./scripts/gateway-trust-db-native-capability-runtime-evidence-v3.mjs");
+  const observed = run(["container", "inspect", "--format", "{{json .}}", binding.containerId], false, 30000);
+  if (observed.error || observed.status !== 0 || observed.stderr !== "" ||
+      typeof observed.stdout !== "string" || Buffer.byteLength(observed.stdout) > 1024 * 1024)
+    throw new Error("固定容器观察失败");
+  const item = JSON.parse(observed.stdout);
+  report.containerState = ["created", "running", "exited", "paused", "restarting", "dead", "removing"]
+    .includes(item.State?.Status) ? item.State.Status : "未知";
+  report.running = item.State?.Running === true;
+  report.stoppedDigestMatches = sha(observed.stdout) === binding.inspectSha256;
+  report.stoppedReviewMatches = stopped.reviewStoppedV3(observed.stdout, binding.containerId) === binding.inspectSha256;
+  if (!report.stoppedDigestMatches || !report.stoppedReviewMatches || report.runtimeDirectory !== "不存在")
+    throw new Error("固定停止态或运行目录不符合预期");
+  report.status = "固定本机端口及停止态只读观察通过";
+} catch (error) {
+  report.status = "只读观察拒绝";
+  report.failedStage = stage;
+  const message = error instanceof Error ? error.message : "";
+  report.reason = fixedMessages.has(message) ||
+    /^Docker (Context 选择查询|Context 端点查询|引擎类型查询|Compose 版本查询|Engine 版本查询)失败（退出码 (未取得|-?\d+)(；系统错误 [A-Z0-9_]{1,40})?）$/u.test(message)
+    ? message : "外部诊断已脱敏";
+  const code = error?.code;
+  report.errorCode = typeof code === "string" &&
+    /^(ERR_[A-Z0-9_]{1,40}|ENOENT|EACCES|EPERM|ENOTDIR|EISDIR|EBUSY|ETIMEDOUT|ENOBUFS)$/u.test(code)
+    ? code : null;
+  process.exitCode = 1;
+}
+console.log(JSON.stringify(report));
+'@ | node --input-type=module -
+Write-Host "V3 只读前置诊断退出码：$LASTEXITCODE"
+```
+
+提供完整诊断 JSON 与退出码。退出 0 只表示当前导入、端口装配、固定停止态与运行目录不存在的有限观察通过，不是实际内核能力成功，也不是对原失败唯一原因的证明；退出 1 保留现场，按固定失败阶段另行调查。若有运行目录、状态不符或摘要漂移，不补造、不接管、不删除。该一次性文档命令尚未在维护者环境执行，不修改已验收源码或放宽任何门禁；不重复已验收 52 项、构建、归档、计划或创建，不提前推进 PostgreSQL。详见 ADR-0080 §11.8.181。

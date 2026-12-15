@@ -9706,3 +9706,11 @@ Write-Host "V3 实际内核自检退出码：$LASTEXITCODE"
 预期进程退出 0，状态 `GATEWAY_TRUST_NATIVE_CAPABILITY_RUNTIME_V3_REVIEWED`，`stdoutSha256` 为 `sha256:46aed227de13d93f2d909423a197d22b7c6edf8e19761523c43b9d51f869b117`，`containersStarted`、`syntheticKernelCapabilitiesVerified`、`exitVerified`、`resourcesRetained` 均为 true；`runtimeIsolationVerified`、`executionAuthorized`、`fixedImageVerified`、`sourceAuthenticated`、`imageSecurityVerified`、`actualCredentialAccessed`、`databaseAccessed`、`databaseAuthenticated`、`databaseBackendsReclaimed`、`startupAdmitted`、`productionAdmitted` 均为 false。须返回完整实际 JSON 或脱敏错误与进程退出码；仅实际成功回执可进入下一阶段评审。若失败、超时或状态未知，保留所有现场和证据，不再次调用、不直接 start/stop/rm、不补造回执，另行评审只读取证。CLI 超时不证明容器已经退出。
 
 本轮维护者确认继续原路线，只同步验收文档，不修改代码、测试、配置、依赖、镜像或已验收固定绑定。此前本地协作环境及错误复盘逐段审阅不足的历史披露保留；本轮不新增代码，不声称重新执行正式质量链或完成实机自检。PR #308 保持 Draft、Assignee `adui-dev`，不合并。E-314 保持开放，未访问真实凭据、PostgreSQL、设备或生产环境。
+
+### 2026-12-15 · A9-07c3b2 V3 首次实机自检前置端口装配失败
+
+维护者实际快进至 `ddd4dc9b0f592bee9dbefd195024467ab8210122`，运行已确认的 V3 自检命令；实机返回“可信采集原生能力 V3 运行核验失败：加载固定本机端口；外部诊断已脱敏；保留现场，禁止重试、删除或直接启动”，进程退出码 1。无成功 JSON，不签发运行或内核能力回执；此前 52/52 与正式增量质量通过保留为该次源码质量证据。
+
+已读取实际运行、计划、停止态、Docker Runner 与历史观察器相关源码。报错发生在 CLI 装配阶段，早于本次运行证据编排、独占运行意图及附着启动。该阶段聚合多个异常，唯一根因未确认，实际 V3 容器和证据目录状态仍须本机只读复验。参见 ADR-0080 §11.8.181 和 HARNESS 的固定取证边界；诊断通过不等于自检通过。不重试、不直接启动/停止/删除、不覆盖或补造证据、不进入数据库阶段。E-314、E-316 未关闭。
+
+本轮仅追加文档、审查远端源码与维护者日志，未修改实际运行源码、测试、配置、依赖、镜像或固定绑定；未执行正式 Vite+、中文、共享配置、Markdown 检查或真实 Docker/数据库。错误复盘全文已获取但未完成逐段审阅，保留该前置规范不足的披露。PR #308 保持 Draft、Assignee adui-dev，不合并。
