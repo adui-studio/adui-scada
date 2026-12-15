@@ -9714,3 +9714,15 @@ Write-Host "V3 实际内核自检退出码：$LASTEXITCODE"
 已读取实际运行、计划、停止态、Docker Runner 与历史观察器相关源码。报错发生在 CLI 装配阶段，早于本次运行证据编排、独占运行意图及附着启动。该阶段聚合多个异常，唯一根因未确认，实际 V3 容器和证据目录状态仍须本机只读复验。参见 ADR-0080 §11.8.181 和 HARNESS 的固定取证边界；诊断通过不等于自检通过。不重试、不直接启动/停止/删除、不覆盖或补造证据、不进入数据库阶段。E-314、E-316 未关闭。
 
 本轮仅追加文档、审查远端源码与维护者日志，未修改实际运行源码、测试、配置、依赖、镜像或固定绑定；未执行正式 Vite+、中文、共享配置、Markdown 检查或真实 Docker/数据库。错误复盘全文已获取但未完成逐段审阅，保留该前置规范不足的披露。PR #308 保持 Draft、Assignee adui-dev，不合并。
+
+### 2026-12-15 · A9-07c3b2 V3 只读前置诊断通过与单次恢复审查
+
+维护者 Windows 从 `ddd4dc9b` 快进至 `a6159901` 后实际执行 §11.8.181 固定只读诊断，返回退出码 0、diagnosticOnly=true、portsLoaded=true、runtimeDirectory=不存在、containerState=created、running=false、stoppedDigestMatches=true、stoppedReviewMatches=true、runtimeSelftestPassed=false、executionAuthorized=false、databaseAccessed=false、productionAdmitted=false，状态为“固定本机端口及停止态只读观察通过”。
+
+该次诊断以 process.cwd() 手工分阶段装配同一组导出，并未直接调用 loadV3PlanPorts(root) 或真实运行入口，未调用冻结历史观察闭包，未核验全部运行原件或运行计划。结合原 CLI 失败发生在 assembleV3RuntimePorts/runCapabilityV3 之前，以及本次完整停止态摘要及审核匹配、运行证据目录不存在，支持原 V3 从未实际附着且未登记运行意图的判断；不能将当前观察外推为首次异常唯一根因或完整运行隔离通过。E-316 诊断缺口仍开放，E-314 实际自检仍待验收。
+
+本轮维护者同意继续，现提出经独立审查的单次恢复调用，仅限原独占 Windows Docker Desktop、相同固定 V3 容器及原始证据无变化、无并发 Docker 操作。须由维护者另行明确确认此次恢复（亲自执行原唯一确认参数即为独立操作确认），不得自动重试。保持原已验收运行入口及所有门禁，原件、冻结历史、宿主/镜像、完整名册/计划、停止态及空日志须由脚本同次复验，再独占留存运行意图、重复核验后才可能进行唯一一次实际附着。若任何门禁、附着或回执审核失败或超时，一律保留现场，不再次调用、不直接 start/stop/rm、不重建或重复创建、不补造或移除证据；另行只读评审。若成功，按原固定成功帧及全部准入字段审核，不提前进入 PostgreSQL。
+
+预期退出 0，状态 `GATEWAY_TRUST_NATIVE_CAPABILITY_RUNTIME_V3_REVIEWED`，`stdoutSha256` 为 `sha256:46aed227de13d93f2d909423a197d22b7c6edf8e19761523c43b9d51f869b117`，四项 containersStarted、syntheticKernelCapabilitiesVerified、exitVerified、resourcesRetained 均 true，其余运行隔离、执行、镜像来源/安全、实际凭据、数据库与生产准入字段继续 false，详见 §11.8.180。返回完整实际 JSON 或脱敏错误及退出码，不补造成功回执。
+
+本轮仅核对维护者实际日志与远端源码、追加文档并提出恢复边界；不修改运行代码、测试、配置、依赖、镜像、固定摘要或安全门禁。错误复盘全文已获取但未完成逐段审阅，不进行代码修改；未在协作环境执行正式 Vite+、中文、共享配置、Markdown 检查或真实 Docker/数据库，不重复要求已通过的 52 项专项。PR #308 保持 Draft、Assignee adui-dev，不合并，不改变既定路线。
