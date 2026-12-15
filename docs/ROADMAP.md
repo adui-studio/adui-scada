@@ -771,3 +771,9 @@ E-310 正式 Windows 质量验收关闭，格式化提交 `92360f52` 已核实�
 维护者 Windows 从 `d4c0503f` 快进至 `2ac854894bb9caff5aca59276e0003ec7c4f9bcc`，`vp check` 972 个格式文件、783 个受检文件零警告/Lint/类型错误，114 份 Markdown、Git 差异检查及空工作区输出通过。随后单独执行固定原生能力自检入口，得到“可信采集原生能力运行核验失败：运行前日志观察；外部诊断已脱敏；保留现场，禁止重试、删除或直接启动”，实际退出码 1。真实自检未通过，Windows 静态质量验收仍有效。
 
 暂时冻结原实际运行入口，保持原镜像、容器、停止态证据、双容器、网络和卷。只允许同一 Windows 本机受控 Runner 的固定容器观察：先核对固定完整 inspect 摘要、从未启动状态、同一引擎及运行意图目录不存在，再独立一次查询日志命令的退出码、异常分类、stdout/stderr 字节数及脱敏分类，复核观察前后状态；若前置漂移则不查询日志。该查询可能初始化 Docker 内部日志存储，但不启动容器、不写项目证据或签发回执。禁止重试原自检、直接 start/run/exec、停止、删除、覆盖、手工补证、放宽日志门禁或操作真实凭据及数据库。具体修复和首次启动的独立授权须依据实机诊断结果再评审；PR #308 保持 Draft、Assignee adui-dev，不合并。 详见 ADR-0080 §11.8.164。
+
+### 2026-12-15 · A9-07c3b2 固定容器日志拒绝实机诊断
+
+维护者 Windows 执行 §11.8.164 独立诊断，诊断程序退出码 0，engineMatched、stoppedInspectMatched、runtimeDirectoryAbsent、stable 均为 true，containerStarted、databaseAccessed、productionAdmitted 为 false。固定 `container logs` 命令实际退出码 1、logErrorCode=null、stdoutBytes=0、stderrBytes=83、stderrSha256=`sha256:73cd41bda8d98d78c6c4122d7b314135fc53d000c8fd060b86ccb721efb31ec6`；仅 daemonError=true，missingFile、permissionDenied、loggerError、localLogDirectoryError、invalidArgument、timeout、bufferExceeded 分类均为 false。此处诊断程序成功仅代表前后观察稳定，不代表日志查询或真实原生自检通过。原固定容器仍符合从未启动的完整 inspect 及停止态审核，运行意图目录不存在。
+
+下一步只为定位原错误，在同一维护者 Windows 本机受控 Runner、无并发 Docker 操作时，复核固定引擎、容器完整停止态摘要和运行意图目录不存在后，独立一次固定日志查询；观察前后保持一致，且状态 1、无子进程错误、stdout 为空、stderr 83 字节及摘要与上述实际观察完全一致时，仅在本机显示单行已绑定 Daemon 错误理由，供维护者检查并按需脱敏后提供。不采集其他容器日志、环境值或私有日志文件，不写项目证据。若证据不匹配或漂移，保留拒绝，不继续。禁止重试原自检、跳过日志门禁、直接 start/run/exec、停止、删除、重新创建、补造或覆盖证据，不访问真实凭据或数据库；修正及首次启动须根据实际错误再评审。PR #308 保持 Draft、Assignee adui-dev，不合并。 详见 ADR-0080 §11.8.165。

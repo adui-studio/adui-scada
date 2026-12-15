@@ -6195,3 +6195,11 @@ E-310 的历史协作机独立 TypeScript 类型等价及 Node 语法通过描�
 已读取固定引擎 GitCommit `54cd494` 的 [daemon/logs.go](https://github.com/moby/moby/blob/54cd494/daemon/logs.go)、[daemon/container/container.go](https://github.com/moby/moby/blob/54cd494/daemon/container/container.go) 和 [daemon/logger/local/local.go](https://github.com/moby/moby/blob/54cd494/daemon/logger/local/local.go)：未运行容器的日志读取可调用 StartLogger，local 驱动可初始化内部日志目录和文件。因此日志查询并非保证无守护进程内部存储副作用，不能用缺少日志文件或该源码推定本次实际错误；禁止直接读取、创建或改写 Docker 私有日志文件。
 
 暂时冻结原实际运行入口，保持原镜像、容器、停止态证据、双容器、网络和卷。只允许同一 Windows 本机受控 Runner 的固定容器观察：先核对固定完整 inspect 摘要、从未启动状态、同一引擎及运行意图目录不存在，再独立一次查询日志命令的退出码、异常分类、stdout/stderr 字节数及脱敏分类，复核观察前后状态；若前置漂移则不查询日志。该查询可能初始化 Docker 内部日志存储，但不启动容器、不写项目证据或签发回执。禁止重试原自检、直接 start/run/exec、停止、删除、覆盖、手工补证、放宽日志门禁或操作真实凭据及数据库。具体修复和首次启动的独立授权须依据实机诊断结果再评审；PR #308 保持 Draft、Assignee adui-dev，不合并。
+
+### 2026-12-15 · A9-07c3b2 固定容器日志拒绝实机诊断
+
+维护者 Windows 执行 §11.8.164 独立诊断，诊断程序退出码 0，engineMatched、stoppedInspectMatched、runtimeDirectoryAbsent、stable 均为 true，containerStarted、databaseAccessed、productionAdmitted 为 false。固定 `container logs` 命令实际退出码 1、logErrorCode=null、stdoutBytes=0、stderrBytes=83、stderrSha256=`sha256:73cd41bda8d98d78c6c4122d7b314135fc53d000c8fd060b86ccb721efb31ec6`；仅 daemonError=true，missingFile、permissionDenied、loggerError、localLogDirectoryError、invalidArgument、timeout、bufferExceeded 分类均为 false。此处诊断程序成功仅代表前后观察稳定，不代表日志查询或真实原生自检通过。原固定容器仍符合从未启动的完整 inspect 及停止态审核，运行意图目录不存在。
+
+协作复核固定 Engine `54cd494` 的 daemon 日志 API、local 日志驱动和相关错误定义；对照源中已知错误及候选未启动错误文本实际计算摘要，未匹配已观察的 83 字节 stderr SHA-256。分类 false 仅代表既有正则未匹配，不能排除对应底层根因；原诊断未保留错误正文，故不能以摘要或 daemonError=true 推断确切语义，更不能按摘要直接接受失败。
+
+下一步只为定位原错误，在同一维护者 Windows 本机受控 Runner、无并发 Docker 操作时，复核固定引擎、容器完整停止态摘要和运行意图目录不存在后，独立一次固定日志查询；观察前后保持一致，且状态 1、无子进程错误、stdout 为空、stderr 83 字节及摘要与上述实际观察完全一致时，仅在本机显示单行已绑定 Daemon 错误理由，供维护者检查并按需脱敏后提供。不采集其他容器日志、环境值或私有日志文件，不写项目证据。若证据不匹配或漂移，保留拒绝，不继续。禁止重试原自检、跳过日志门禁、直接 start/run/exec、停止、删除、重新创建、补造或覆盖证据，不访问真实凭据或数据库；修正及首次启动须根据实际错误再评审。PR #308 保持 Draft、Assignee adui-dev，不合并。
