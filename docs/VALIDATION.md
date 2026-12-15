@@ -9683,3 +9683,11 @@ Write-Host "V3 固定停止态创建退出码：$LASTEXITCODE"
 实际回执 stoppedConfigurationVerified、containersCreated、resourcesRetained、postHostReverified、logReadabilityVerified 为 true；containersStarted、executionAuthorized、historicalBuildReceiptRestored、fixedImageVerified、startupAdmitted、runtimeIsolationVerified、actualCredentialAccessed、databaseAccessed、databaseAuthenticated、sourceAuthenticated、imageSecurityVerified、productionAdmitted 均为 false。E-315 的 Windows 正式增量质量阻塞关闭；E-314 仍待实际 V3 内核能力自检，不把停止态创建成功视为运行准入。
 
 下一轮仅实现固定 V3 独立自检候选并集中验证 ADR-0080 §11.8.178 的正负向边界。未交付实际启动入口，本轮不要求执行任何 Docker start 或重跑停止态创建。协作环境 Git 直连实际 DNS 失败，Node.js 22.16.0 可执行，未找到 pnpm、vp 或 Docker。当前父提交的 AI_MISTAKES.md 全文已获取（2811 行、410609 字符），相关 E-296、E-298、E-311～315 约束已结合目标代码核对，但未完成全文逐段阅读。依 AGENTS.md 本轮仅同步实机证据与运行设计，不修改代码、测试、配置、依赖或镜像材料，不执行正式质量链、Docker 创建/启动或数据库操作。以下是候选设计而非已实现入口，正式实现前须完成编码前必读。PR #308 保持 Draft、Assignee `adui-dev`，不合并、不改变路线。
+
+### 2026-12-15 · A9-07c3b2 V3 独立内核能力自检接线候选
+
+新增专项 12 项为测试定义数，覆盖固定确认与非法实际 CLI、实际回执摘要/字节篡改、单次附着、启动前漂移、非零/异常/超时及错协议留证、退出时间及静态配置、固定引擎前后 OOM 兼容、独立日志和末次漂移、真实临时目录留证、硬链接及文件替换、真伪证据对象与原计划/创建拒绝边界、固定实际装配的命令拒绝。接入既有 test:gateway:trust:boundary 及共享配置精确入口断言，不另增生产执行命令。
+
+协作 Linux Node.js 22.16.0 已执行独立摘要复算，四元绑定 343 字节、创建意图 173 字节、完整停止态回执 995 字节、固定成功帧 387 字节，对应 §11.8.178 四项摘要全部一致；四份候选 MJS 按原中文检查规则局部扫描零问题并核对 LF。摘要复算是根据维护者报告及固定 C 协议文本进行，不是 Windows 原文件读取。此前上轮所述 10/10 属于未完成接线的历史候选；本轮不将其归为最终提交通过。当前 Git 直连 DNS 失败，尚未在协作机完整恢复全部仓库候选文件及执行最终 Node 联合专项、正式 Vite+、中文全仓、配置或文档检查。AI_MISTAKES.md 当前全文已由 GitHub 获取（2813 行、411203 字符），已核对相关复盘和实际目标代码，但未完成逐段全文审阅，仍保留此前前置规范不足的披露。正式 Windows 集中质量待验收，当前不执行实际自检启动。
+
+继续原 PR #308 Draft，Assignee adui-dev，不合并。E-314 保持未关闭；不重复构建/导出/计划/创建，不接管或清理 V1/V2/V3 资源，不执行真实 Docker、凭据、PostgreSQL、DDL/DML/ACL 或设备写入。维护者先集中复验受影响的停止态、V2、V3 计划、V3 停止态、V3 运行五份专项及中文、Vite+、共享配置、Markdown 和差异检查，取得零警告零错误后再另行确认首次实际自检；失败保持原容器和全部证据。

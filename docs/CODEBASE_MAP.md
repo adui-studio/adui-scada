@@ -3158,3 +3158,10 @@ Windows 增量验收：`pnpm run build:core && pnpm run test:gateway:fins && nod
 
 - `scripts/gateway-trust-db-native-capability-stopped-v3.mjs`：固定 V3 停止态独立创建、实际计划摘要绑定、独占意图、单次创建、两次 inspect、独立日志及原件复验；无运行入口。
 - `scripts/gateway-trust-db-native-capability-stopped-v3.cases.mjs`：新增 13 项合成编排、实际临时目录及确认回归，接入 boundary。
+
+### 2026-12-15 · A9-07c3b2 V3 独立内核能力自检接线候选
+
+- `scripts/gateway-trust-db-native-capability-runtime-evidence-v3.mjs`：固定实际绑定、协议、独占运行意图和附着/成功回执，真实证据对象登记与阶段化文件复验。
+- `scripts/gateway-trust-db-native-capability-runtime-v3.mjs`：独立 V3 运行候选及固定 CLI，仅允许已绑定新容器一次附着，独立日志和退出复验；不开放数据库访问。
+- `scripts/gateway-trust-db-native-capability-plan-v3.mjs`：保留原计划和停止态创建边界，增加仅接受本次登记证据的 V3 运行只读复验。
+- `scripts/gateway-trust-db-native-capability-runtime-v3.cases.mjs`：12 项专项定义，接入 boundary。真实启动与正式集中质量仍待验收。

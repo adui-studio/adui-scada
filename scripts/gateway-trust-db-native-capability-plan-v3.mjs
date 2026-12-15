@@ -3,6 +3,7 @@ import { lstatSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { isDeepStrictEqual } from "node:util";
+import { acceptedV3Binding, verifyV3RuntimeEvidence } from "./gateway-trust-db-native-capability-runtime-evidence-v3.mjs";
 
 const confirmation = "--confirm-plan-gateway-trust-native-capability-v3";
 const evidenceName = "gateway-trust-native-capability-v3";
@@ -285,14 +286,16 @@ export function reviewV3PlanHost(run, inspect) {
  * @param {string} id 创建前空名册或创建后完整身份
  * @param {(() => void) | null} verifyIntent 独占意图复验，计划阶段不得存在意图
  */
-function observeCapabilityV3(root, ports, id, verifyIntent) {
-  function boundary() {
-    ports.fixedDirectory(join(root, ".artifacts"));
-    absent(join(root, ".artifacts", "gateway-trust-native-capability-runtime-review-v3"));
-    if (verifyIntent) verifyIntent();
-    else absent(join(root, ".artifacts", "gateway-trust-native-capability-stopped-review-v3"));
-    reviewV3PlanRoster(ports.run, id);
-  }
+function creationBoundary(root, ports, id, verifyIntent) {
+  ports.fixedDirectory(join(root, ".artifacts"));
+  absent(join(root, ".artifacts", "gateway-trust-native-capability-runtime-review-v3"));
+  if (verifyIntent) verifyIntent();
+  else absent(join(root, ".artifacts", "gateway-trust-native-capability-stopped-review-v3"));
+  reviewV3PlanRoster(ports.run, id);
+}
+
+/** @param {string} root 固定仓库根目录 @param {PlanPorts} ports 固定只读观察端口 @param {() => void} boundary 本模块固定阶段边界 */
+function observeCapabilityV3(root, ports, boundary) {
   step("V3 计划前专用边界", boundary);
   const saved = step("V3 原件读取", () => evidence(root, ports));
   const proof = verifyEvidence(saved, ports);
@@ -326,7 +329,7 @@ function observeCapabilityV3(root, ports, id, verifyIntent) {
 
 /** @param {string} root 固定仓库根目录 @param {PlanPorts} ports 只读计划端口 */
 export function planCapabilityV3(root, ports) {
-  const binding = observeCapabilityV3(root, ports, "", null);
+  const binding = observeCapabilityV3(root, ports, () => creationBoundary(root, ports, "", null));
   return Object.freeze({
     status: "GATEWAY_TRUST_NATIVE_CAPABILITY_ISOLATION_V3_PLAN",
     ...binding,
@@ -349,7 +352,18 @@ export function planCapabilityV3(root, ports) {
  */
 export function recheckCapabilityV3(root, ports, id, verifyIntent) {
   if (typeof verifyIntent !== "function") fail("缺少 V3 独占意图复验");
-  return observeCapabilityV3(root, ports, id, verifyIntent);
+  return observeCapabilityV3(root, ports, () => creationBoundary(root, ports, id, verifyIntent));
+}
+
+/** @param {string} root 固定仓库根目录 @param {PlanPorts} ports 固定只读端口 @param {unknown} evidence 当前模块登记的 V3 运行证据 */
+export function recheckCapabilityRuntimeV3(root, ports, evidence) {
+  const binding = observeCapabilityV3(root, ports, () => {
+    verifyV3RuntimeEvidence(root, evidence);
+    reviewV3PlanRoster(ports.run, acceptedV3Binding.containerId);
+  });
+  if (sha(JSON.stringify(binding)) !== acceptedV3Binding.planSha256)
+    fail("V3 固定运行计划绑定漂移");
+  return binding;
 }
 
 /** @param {string} root 固定仓库根目录，复用原实际端口装配。 */

@@ -6355,3 +6355,11 @@ V2 运行编排仅提供合成测试及未来固定实机装配候选 `runCapabi
 实际回执 stoppedConfigurationVerified、containersCreated、resourcesRetained、postHostReverified、logReadabilityVerified 为 true；containersStarted、executionAuthorized、historicalBuildReceiptRestored、fixedImageVerified、startupAdmitted、runtimeIsolationVerified、actualCredentialAccessed、databaseAccessed、databaseAuthenticated、sourceAuthenticated、imageSecurityVerified、productionAdmitted 均为 false。E-315 的 Windows 正式增量质量阻塞关闭；E-314 仍待实际 V3 内核能力自检，不把停止态创建成功视为运行准入。
 
 当前计划/创建复验内核要求运行目录不存在，不能直接套用 V2 运行端口。下一项须独立设计实现阶段化 V3 运行证据门禁、固定实际绑定、一次附着、387 字节 V3 成功帧、双退出观察和独立日志，见 ADR-0080 §11.8.178。真实启动另行确认，不进入数据库阶段。协作环境 Git 直连实际 DNS 失败，Node.js 22.16.0 可执行，未找到 pnpm、vp 或 Docker。当前父提交的 AI_MISTAKES.md 全文已获取（2811 行、410609 字符），相关 E-296、E-298、E-311～315 约束已结合目标代码核对，但未完成全文逐段阅读。依 AGENTS.md 本轮仅同步实机证据与运行设计，不修改代码、测试、配置、依赖或镜像材料，不执行正式质量链、Docker 创建/启动或数据库操作。以下是候选设计而非已实现入口，正式实现前须完成编码前必读。PR #308 保持 Draft、Assignee `adui-dev`，不合并、不改变路线。
+
+### 2026-12-15 · A9-07c3b2 V3 独立内核能力自检接线候选
+
+按 ADR-0080 §11.8.178 继续原固定 V3 自检。恢复上轮已上传的实现 Blob `4f80ed63486183ed0eccb6e9f23348cfc41602c7`，新增 runtime-v3 独立运行编排、runtime-evidence-v3 共享运行证据模块和 12 项 runtime-v3 专项；计划模块提取内部固定阶段边界并新增专用 recheckCapabilityRuntimeV3。保留原 plan/create 对后续运行目录必须不存在的检查；运行专用入口只接受共享模块当前登记的证据对象（私有 WeakMap 绑定根目录及验证闭包），拒绝空回调、伪造对象或其他根目录，不修改 V1/V2 运行入口。运行前同次原件、冻结历史、宿主、镜像、名册、停止态及空日志复验；独占运行意图后再次复验，固定完整容器 ID 唯一一次 attach（10000ms），附着失败/抛错/超时均留证、不重试，精确 387 字节协议、纳秒 UTC 生命周期、两次独立退出观察及独立日志审核；成功回执仍拒绝真实凭据、数据库、运行隔离和生产准入。运行证据阶段的记录要求精确字段集合，不接受额外字段。未修改 C 源码、镜像配方、依赖、锁文件或旧资源。
+
+协作 Linux Node.js 22.16.0 已执行独立摘要复算，四元绑定 343 字节、创建意图 173 字节、完整停止态回执 995 字节、固定成功帧 387 字节，对应 §11.8.178 四项摘要全部一致；四份候选 MJS 按原中文检查规则局部扫描零问题并核对 LF。摘要复算是根据维护者报告及固定 C 协议文本进行，不是 Windows 原文件读取。此前上轮所述 10/10 属于未完成接线的历史候选；本轮不将其归为最终提交通过。当前 Git 直连 DNS 失败，尚未在协作机完整恢复全部仓库候选文件及执行最终 Node 联合专项、正式 Vite+、中文全仓、配置或文档检查。AI_MISTAKES.md 当前全文已由 GitHub 获取（2813 行、411203 字符），已核对相关复盘和实际目标代码，但未完成逐段全文审阅，仍保留此前前置规范不足的披露。正式 Windows 集中质量待验收，当前不执行实际自检启动。
+
+继续原 PR #308 Draft，Assignee adui-dev，不合并。E-314 保持未关闭；不重复构建/导出/计划/创建，不接管或清理 V1/V2/V3 资源，不执行真实 Docker、凭据、PostgreSQL、DDL/DML/ACL 或设备写入。维护者先集中复验受影响的停止态、V2、V3 计划、V3 停止态、V3 运行五份专项及中文、Vite+、共享配置、Markdown 和差异检查，取得零警告零错误后再另行确认首次实际自检；失败保持原容器和全部证据。 详见 ADR-0080 §11.8.179。
