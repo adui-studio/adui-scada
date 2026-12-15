@@ -3135,3 +3135,9 @@ Windows 增量验收：`pnpm run build:core && pnpm run test:gateway:fins && nod
 
 - [V2 独立失败现场观察](../scripts/gateway-trust-db-native-capability-failure-v2.mjs)：只读固定附着失败原件、容器状态及适用日志摘要；不签发运行成功回执。
 - [只读诊断专项](../scripts/gateway-trust-db-native-capability-failure-v2.cases.mjs)：7 组，接入原 boundary 及共享配置；真实只读现场取证待维护者执行。
+
+### 2026-12-15 · A9-07c3b2 E-314 V2 实际退出阶段与主组重复表示候选
+
+- [V2 独立失败现场观察](../scripts/gateway-trust-db-native-capability-failure-v2.mjs) 正式 Windows 专项 7/7 及实际只读观察通过，固定容器 exited/退出 3，未签发成功回执。
+- [固定原 C](../scripts/gateway-trust-db-native-capabilities.c) 的 identity() 拒绝阶段已定位；主 GID 重复表示为有上游源码及局部 Linux 实验证据支持的候选原因，原代码与镜像保持冻结。
+- 新代次源文件及执行入口尚未实施，详见 ADR-0080 §11.8.171。

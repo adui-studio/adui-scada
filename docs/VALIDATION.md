@@ -9516,3 +9516,13 @@ Write-Host "V2 失败现场只读观察退出码：$LASTEXITCODE"
 ```
 
 预期仅诊断成功状态 `GATEWAY_TRUST_NATIVE_CAPABILITY_FAILURE_V2_OBSERVED`、`stable=true`、`diagnosticOnly=true`、`runtimeReceiptPresent=false`、`syntheticKernelCapabilitiesVerified=false`、`containerStartedByDiagnostic=false`、`executionAuthorized=false`、`databaseAccessed=false`、`productionAdmitted=false`。实际附着与远端容器状态以本机输出为准，诊断退出码 0 不关闭真实自检阻塞。
+
+### 2026-12-15 · A9-07c3b2 E-314 V2 实际退出阶段与主组重复表示候选
+
+维护者 Windows 从 `465c2bc2` 快进至 `10333ecb` 后，新增失败观察专项 7/7（245.178ms，零失败、取消、跳过、todo），中文文案 826 个文件、Vite+ 978 个格式文件/789 个受检文件零警告、Lint 或类型错误、共享配置 11 个 TSConfig 消费端、114 份 Markdown 与 Git 差异检查通过。两份 MJS 格式提交 `52498984cebf8a9b33a66685d63f2687b5d9479b` 已推送，远端核实为直接后继，PR #308 仍 Draft、Assignee `adui-dev`。未另行重跑原 21/35 项。
+
+维护者随后执行固定失败观察，实际返回 `GATEWAY_TRUST_NATIVE_CAPABILITY_FAILURE_V2_OBSERVED`、诊断退出码 0。附着 CLI 退出 3、无子进程错误、1804ms；同一 V2 容器 `f161c21c4e2bf23da5fea61a0f63bb64f45b0be6d45baf2ff3a8c20e8ae3e8c7` 状态 exited、running=false、退出 3、oomKilled=false、dead=false、stateErrorPresent=false；原始起止 UTC 为 `2026-12-15T07:30:12.685181984Z` 至 `2026-12-15T07:30:13.217900029Z`。独立日志退出 0、stdout/stderr 各 0 字节，与附着空 stdout 一致，成功帧不匹配。附着观察摘要 `sha256:deec4ac6446638ebdabc28ca64f74d1d909ed2cf79d62d63aa9213d885e404c3`、退出观察摘要 `sha256:f06e716c019289dfecc8440ca4bc44534e7c4fe54e1a66d234d0273f3e51a182`；stable=true、diagnosticOnly=true、runtimeReceiptPresent=false、syntheticKernelCapabilitiesVerified=false、containerStartedByDiagnostic=false、executionAuthorized=false、databaseAccessed=false、productionAdmitted=false。按固定 C 的 main 控制流，退出 3 对应 identity()，未进入 synthetic_open、synthetic_seal、synthetic_process。诊断退出 0 不代表实际自检成功；原始本机进程凭据与系统调用逐项结果未留存，不能确认该次唯一失败谓词。
+
+协作 Linux 6.18.64、GCC 14.2.0 实际将固定 C identity 谓词摘录与候选谓词分别编译到独立临时测试程序，采用原 C17、严格警告及静态链接编译参数；使用 setpriv 为新建的合成子进程配置 UID/GID、补充组、零能力及 No New Privileges。实际 9/9：空组原/候选均接受；仅 999 原拒绝、候选接受；仅 0、仅 1000、999+1000、999+999、错误 UID、错误 GID、未设置 No New Privileges 均被两者拒绝。候选核心为 `gid_t group = 0; int count = getgroups(1, &group);`，仅 `count == 0 || (count == 1 && group == 999)` 接受，错误或多个组一律拒绝。固定四个身份 ID 及原 No New Privileges、capget 三组能力判定保持不变。测试不是原完整 C、原镜像、Windows Docker Desktop 或实际凭据验证；未注入 capget 故障或非零能力的候选专项，不能声称覆盖该部分。临时文件已回收，无 Docker 操作或数据库访问。
+
+本轮仅同步文档与上述独立临时进程实验，未改变仓库 C、Dockerfile、MJS、依赖或执行入口，未进行正式 Vite+、全仓中文/配置/文档检查或 Windows/Docker 复验；已取得完整错误复盘并程序化筛查相关条目，未逐段通读，故不在本轮修改代码。 文档增量验收仅需拉取、Vite+、docs:check 与 Git 差异检查，不重复既有失败观察或自检；实际新代次方案须另行明确批准。
