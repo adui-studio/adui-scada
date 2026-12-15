@@ -16,21 +16,22 @@ export const acceptedV3Binding = Object.freeze({
 const bindingSha = "sha256:5697f64209fb807f028ac2249712cc457c8aeaaf77a27e2a6202dfa4c613121b";
 const receiptSha = "sha256:6f84b162e4f189be73d7070a4573626cdd504bab63fce705512136785e21fb00";
 const intentSha = "sha256:eceae6b28d0144f2e56bda5b1a17207ae31a55199a4ccb5d72af8377e9e4e255";
-export const v3SuccessFrame = JSON.stringify({
-  status: "GATEWAY_TRUST_NATIVE_CAPABILITY_SELF_TEST_V3",
-  syntheticOnly: true,
-  identityMatched: true,
-  restrictedOpenMatched: true,
-  sealMatched: true,
-  forkInheritanceMatched: true,
-  ownChildRecoveryMatched: true,
-  fixedImageVerified: false,
-  actualCredentialAccessed: false,
-  databaseAccessed: false,
-  databaseAuthenticated: false,
-  databaseBackendsReclaimed: false,
-  productionAdmitted: false,
-}) + "\n";
+export const v3SuccessFrame =
+  JSON.stringify({
+    status: "GATEWAY_TRUST_NATIVE_CAPABILITY_SELF_TEST_V3",
+    syntheticOnly: true,
+    identityMatched: true,
+    restrictedOpenMatched: true,
+    sealMatched: true,
+    forkInheritanceMatched: true,
+    ownChildRecoveryMatched: true,
+    fixedImageVerified: false,
+    actualCredentialAccessed: false,
+    databaseAccessed: false,
+    databaseAuthenticated: false,
+    databaseBackendsReclaimed: false,
+    productionAdmitted: false,
+  }) + "\n";
 export const frameSha = "sha256:46aed227de13d93f2d909423a197d22b7c6edf8e19761523c43b9d51f869b117";
 export class V3RuntimeError extends Error {}
 
@@ -85,16 +86,20 @@ export function verifyAcceptedV3StoppedFiles(intent, receipt) {
   const expected = capabilityStoppedReceiptV3(acceptedV3Binding);
   if (
     expected.stoppedReceiptSha256 !== bindingSha ||
-    sha(intent) !== intentSha || sha(receipt) !== receiptSha ||
+    sha(intent) !== intentSha ||
+    sha(receipt) !== receiptSha ||
     !intent.equals(Buffer.from(creationIntent(acceptedV3Binding))) ||
     !receipt.equals(Buffer.from(JSON.stringify(expected) + "\n")) ||
     sha(v3SuccessFrame) !== frameSha
-  ) fail("已验收停止态原件或固定协议漂移");
+  )
+    fail("已验收停止态原件或固定协议漂移");
 }
 
 /** @param {string} path 固定后续目录必须不存在 */
 function absent(path) {
-  try { lstatSync(path); } catch (error) {
+  try {
+    lstatSync(path);
+  } catch (error) {
     if (error instanceof Error && "code" in error && error.code === "ENOENT") return;
     fail("运行证据路径观察");
   }
@@ -123,7 +128,9 @@ export function verifyV3RuntimeEvidence(root, candidate) {
 /** @param {string} root 仓库根目录 @param {FilePorts} ports 固定文件端口 */
 export function createV3RuntimeEvidence(root, ports) {
   const parent = ports.fixedDirectory(join(root, ".artifacts"));
-  const stoppedDir = ports.fixedDirectory(join(parent, "gateway-trust-native-capability-stopped-review-v3"));
+  const stoppedDir = ports.fixedDirectory(
+    join(parent, "gateway-trust-native-capability-stopped-review-v3"),
+  );
   const directory = join(parent, "gateway-trust-native-capability-runtime-review-v3");
   const parentKey = identity(parent, true);
   const stoppedKey = identity(stoppedDir, true);
@@ -140,7 +147,8 @@ export function createV3RuntimeEvidence(root, ports) {
     if (identity(ports.fixedDirectory(path), true) !== key) fail("证据目录身份漂移");
     if (names) {
       const actual = readdirSync(path);
-      if (actual.length !== names.length || !names.every((name) => actual.includes(name))) fail("证据目录名册漂移");
+      if (actual.length !== names.length || !names.every((name) => actual.includes(name)))
+        fail("证据目录名册漂移");
     }
   }
   /** @param {string} path 固定文件 @param {string} key 原身份 */
@@ -160,7 +168,8 @@ export function createV3RuntimeEvidence(root, ports) {
     else {
       checkDirectory(directory, reserved, [...files.keys()]);
       for (const [name, saved] of files) {
-        if (!read(join(directory, name), saved.key).equals(Buffer.from(saved.raw))) fail("运行原件字节漂移");
+        if (!read(join(directory, name), saved.key).equals(Buffer.from(saved.raw)))
+          fail("运行原件字节漂移");
       }
       checkDirectory(directory, reserved, [...files.keys()]);
     }
@@ -185,7 +194,9 @@ export function createV3RuntimeEvidence(root, ports) {
   /** @param {Record<string, unknown>} value 受控记录 @param {string[]} extra 固定附加字段 */
   function exactKeys(value, extra) {
     const keys = [...Object.keys(fixedIntent), ...extra];
-    return Object.keys(value).length === keys.length && keys.every((key) => Object.hasOwn(value, key));
+    return (
+      Object.keys(value).length === keys.length && keys.every((key) => Object.hasOwn(value, key))
+    );
   }
   verify();
   const evidence = Object.freeze({
@@ -198,30 +209,98 @@ export function createV3RuntimeEvidence(root, ports) {
       write("run-intent.json", value);
     },
     observe(/** @type {Record<string, unknown>} 独占附着观察 */ value) {
-      if (!reserved || files.size !== 1 || !matches(value) ||
-          !exactKeys(value, ["cliExitCode", "cliError", "elapsedMs", "protocolMatched", "stdoutBytes", "stdoutSha256", "stderrBytes", "stderrSha256"]))
+      if (
+        !reserved ||
+        files.size !== 1 ||
+        !matches(value) ||
+        !exactKeys(value, [
+          "cliExitCode",
+          "cliError",
+          "elapsedMs",
+          "protocolMatched",
+          "stdoutBytes",
+          "stdoutSha256",
+          "stderrBytes",
+          "stderrSha256",
+        ])
+      )
         fail("附着观察身份或阶段");
       write("attach-observation.json", value);
     },
     retain(/** @type {Record<string, unknown>} 独占运行回执 */ value) {
       const observed = files.get("attach-observation.json");
-      if (!reserved || files.size !== 2 || !observed || !matches(value) ||
+      if (
+        !reserved ||
+        files.size !== 2 ||
+        !observed ||
+        !matches(value) ||
         value.status !== "GATEWAY_TRUST_NATIVE_CAPABILITY_RUNTIME_V3_REVIEWED" ||
         value.attachObservationSha256 !== sha(observed.raw) ||
-        !exactKeys(value, ["status", "startedAt", "finishedAt", "durationMs", "elapsedMs", "stdoutSha256", "attachObservationSha256", "exitedInspectSha256", "containersStarted", "syntheticKernelCapabilitiesVerified", "exitVerified", "resourcesRetained", "runtimeIsolationVerified", "executionAuthorized", "fixedImageVerified", "sourceAuthenticated", "imageSecurityVerified", "actualCredentialAccessed", "databaseAccessed", "databaseAuthenticated", "databaseBackendsReclaimed", "startupAdmitted", "productionAdmitted"]) ||
-        value.stdoutSha256 !== frameSha || typeof value.exitedInspectSha256 !== "string" ||
-        !/^sha256:[0-9a-f]{64}$/u.test(value.exitedInspectSha256))
+        !exactKeys(value, [
+          "status",
+          "startedAt",
+          "finishedAt",
+          "durationMs",
+          "elapsedMs",
+          "stdoutSha256",
+          "attachObservationSha256",
+          "exitedInspectSha256",
+          "containersStarted",
+          "syntheticKernelCapabilitiesVerified",
+          "exitVerified",
+          "resourcesRetained",
+          "runtimeIsolationVerified",
+          "executionAuthorized",
+          "fixedImageVerified",
+          "sourceAuthenticated",
+          "imageSecurityVerified",
+          "actualCredentialAccessed",
+          "databaseAccessed",
+          "databaseAuthenticated",
+          "databaseBackendsReclaimed",
+          "startupAdmitted",
+          "productionAdmitted",
+        ]) ||
+        value.stdoutSha256 !== frameSha ||
+        typeof value.exitedInspectSha256 !== "string" ||
+        !/^sha256:[0-9a-f]{64}$/u.test(value.exitedInspectSha256)
+      )
         fail("运行回执身份或阶段");
       const attach = JSON.parse(observed.raw);
-      if (attach.cliExitCode !== 0 || attach.cliError !== false || attach.protocolMatched !== true ||
-        attach.stdoutSha256 !== frameSha || attach.stdoutBytes !== Buffer.byteLength(v3SuccessFrame) || attach.stderrBytes !== 0 || attach.stderrSha256 !== sha("") || value.elapsedMs !== attach.elapsedMs ||
-        !Number.isSafeInteger(attach.elapsedMs) || attach.elapsedMs < 0 || attach.elapsedMs > deadline ||
-        value.containersStarted !== true || value.syntheticKernelCapabilitiesVerified !== true || value.exitVerified !== true ||
-        value.resourcesRetained !== true || ["runtimeIsolationVerified", "executionAuthorized", "fixedImageVerified", "sourceAuthenticated", "imageSecurityVerified", "actualCredentialAccessed", "databaseAccessed", "databaseAuthenticated", "databaseBackendsReclaimed", "startupAdmitted", "productionAdmitted"].some((key) => value[key] !== false)) fail("运行回执成功或准入边界");
+      if (
+        attach.cliExitCode !== 0 ||
+        attach.cliError !== false ||
+        attach.protocolMatched !== true ||
+        attach.stdoutSha256 !== frameSha ||
+        attach.stdoutBytes !== Buffer.byteLength(v3SuccessFrame) ||
+        attach.stderrBytes !== 0 ||
+        attach.stderrSha256 !== sha("") ||
+        value.elapsedMs !== attach.elapsedMs ||
+        !Number.isSafeInteger(attach.elapsedMs) ||
+        attach.elapsedMs < 0 ||
+        attach.elapsedMs > deadline ||
+        value.containersStarted !== true ||
+        value.syntheticKernelCapabilitiesVerified !== true ||
+        value.exitVerified !== true ||
+        value.resourcesRetained !== true ||
+        [
+          "runtimeIsolationVerified",
+          "executionAuthorized",
+          "fixedImageVerified",
+          "sourceAuthenticated",
+          "imageSecurityVerified",
+          "actualCredentialAccessed",
+          "databaseAccessed",
+          "databaseAuthenticated",
+          "databaseBackendsReclaimed",
+          "startupAdmitted",
+          "productionAdmitted",
+        ].some((key) => value[key] !== false)
+      )
+        fail("运行回执成功或准入边界");
       write("runtime-receipt.json", value);
     },
   });
   issuedEvidence.set(evidence, { root, verify });
   return evidence;
 }
-

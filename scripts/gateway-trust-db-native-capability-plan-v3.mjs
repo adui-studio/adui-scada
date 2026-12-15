@@ -3,7 +3,10 @@ import { lstatSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { isDeepStrictEqual } from "node:util";
-import { acceptedV3Binding, verifyV3RuntimeEvidence } from "./gateway-trust-db-native-capability-runtime-evidence-v3.mjs";
+import {
+  acceptedV3Binding,
+  verifyV3RuntimeEvidence,
+} from "./gateway-trust-db-native-capability-runtime-evidence-v3.mjs";
 
 const confirmation = "--confirm-plan-gateway-trust-native-capability-v3";
 const evidenceName = "gateway-trust-native-capability-v3";

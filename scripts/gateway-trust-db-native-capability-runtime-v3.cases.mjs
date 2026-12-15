@@ -1,17 +1,39 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
-import { lstatSync, linkSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import {
+  lstatSync,
+  linkSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import {
-  acceptedV3Binding, v3SuccessFrame, capabilityStoppedReceiptV3, verifyAcceptedV3StoppedFiles,
-  requireV3RuntimeConfirmation, runCapabilityV3, assembleV3RuntimePorts,
+  acceptedV3Binding,
+  v3SuccessFrame,
+  capabilityStoppedReceiptV3,
+  verifyAcceptedV3StoppedFiles,
+  requireV3RuntimeConfirmation,
+  runCapabilityV3,
+  assembleV3RuntimePorts,
 } from "./gateway-trust-db-native-capability-runtime-v3.mjs";
-import { createV3RuntimeEvidence, verifyV3RuntimeEvidence } from "./gateway-trust-db-native-capability-runtime-evidence-v3.mjs";
-import { planCapabilityV3, recheckCapabilityV3, recheckCapabilityRuntimeV3 } from "./gateway-trust-db-native-capability-plan-v3.mjs";
+import {
+  createV3RuntimeEvidence,
+  verifyV3RuntimeEvidence,
+} from "./gateway-trust-db-native-capability-runtime-evidence-v3.mjs";
+import {
+  planCapabilityV3,
+  recheckCapabilityV3,
+  recheckCapabilityRuntimeV3,
+} from "./gateway-trust-db-native-capability-plan-v3.mjs";
 import { reviewStoppedV3 } from "./gateway-trust-db-native-capability-stopped.mjs";
 
 const id = "a".repeat(64);
@@ -23,13 +45,29 @@ const zero = "0001-01-01T00:00:00Z";
 const confirmation = "--confirm-run-gateway-trust-native-capability-selftest-v3";
 const start = "2026-12-15T00:00:01.000000001Z";
 const finish = "2026-12-15T00:00:01.001000001Z";
-const denied = ["runtimeIsolationVerified", "executionAuthorized", "fixedImageVerified", "sourceAuthenticated", "imageSecurityVerified", "actualCredentialAccessed", "databaseAccessed", "databaseAuthenticated", "databaseBackendsReclaimed", "startupAdmitted", "productionAdmitted"];
+const denied = [
+  "runtimeIsolationVerified",
+  "executionAuthorized",
+  "fixedImageVerified",
+  "sourceAuthenticated",
+  "imageSecurityVerified",
+  "actualCredentialAccessed",
+  "databaseAccessed",
+  "databaseAuthenticated",
+  "databaseBackendsReclaimed",
+  "startupAdmitted",
+  "productionAdmitted",
+];
 /** @param {string | Buffer} raw 原始文本或字节 */
-function sha(raw) { return "sha256:" + createHash("sha256").update(raw).digest("hex"); }
+function sha(raw) {
+  return "sha256:" + createHash("sha256").update(raw).digest("hex");
+}
 /** @param {typeof acceptedV3Binding} binding 固定或合成身份 */
 function pair(binding) {
   return {
-    intent: Buffer.from(JSON.stringify({ imageId: binding.imageId, planSha256: binding.planSha256 }) + "\n"),
+    intent: Buffer.from(
+      JSON.stringify({ imageId: binding.imageId, planSha256: binding.planSha256 }) + "\n",
+    ),
     receipt: Buffer.from(JSON.stringify(capabilityStoppedReceiptV3(binding)) + "\n"),
   };
 }
@@ -38,7 +76,9 @@ function intent(binding) {
   return { ...binding, stoppedReceiptSha256: sha(JSON.stringify(binding)) };
 }
 /** @param {string} [stdout] 合成命令输出 */
-function ok(stdout = "") { return { status: 0, stdout, stderr: "" }; }
+function ok(stdout = "") {
+  return { status: 0, stdout, stderr: "" };
+}
 
 /** @param {1 | 2 | 3} generation 合成代次，非实际容器观察。 */
 function snapshot(generation = 3) {
@@ -148,7 +188,6 @@ function snapshot(generation = 3) {
   };
 }
 
-
 /** @typedef {Parameters<typeof runCapabilityV3>[0]} RuntimePorts 合成运行端口。 */
 /** @typedef {ReturnType<RuntimePorts["run"]>} DockerResult 合成命令结果。 */
 /** @typedef {ReturnType<typeof snapshot>} Snapshot 合成容器观察。 */
@@ -160,7 +199,12 @@ function fixture() {
   after.State.FinishedAt = finish;
   const raw = JSON.stringify(before) + "\n";
   const proof = { synthetic: true };
-  const binding = { imageId: image, planSha256: sha(JSON.stringify(proof)), containerId: id, inspectSha256: sha(raw) };
+  const binding = {
+    imageId: image,
+    planSha256: sha(JSON.stringify(proof)),
+    containerId: id,
+    inspectSha256: sha(raw),
+  };
   /** @type {string[][]} 全部命令名册。 */
   const calls = [];
   /** @type {string[]} 编排阶段名册。 */
@@ -173,7 +217,16 @@ function fixture() {
   let inspectCount = 0;
   let hostCount = 0;
   /** @type {{attach: DockerResult, after: Snapshot, beforeLog: string, afterLog: string, driftHost: number, driftInspect: number, compatibleAfter: boolean, throwAttach: boolean}} 可独立修改的故障夹具。 */
-  const state = { attach: ok(v3SuccessFrame), after, beforeLog: "", afterLog: v3SuccessFrame, driftHost: 0, driftInspect: 0, compatibleAfter: true, throwAttach: false };
+  const state = {
+    attach: ok(v3SuccessFrame),
+    after,
+    beforeLog: "",
+    afterLog: v3SuccessFrame,
+    driftHost: 0,
+    driftInspect: 0,
+    compatibleAfter: true,
+    throwAttach: false,
+  };
   /** @type {RuntimePorts} 固定合成编排端口。 */
   const ports = {
     readStopped: () => pair(binding),
@@ -182,15 +235,31 @@ function fixture() {
       return ++hostCount === state.driftHost ? { synthetic: false } : proof;
     },
     reviewStopped: reviewStoppedV3,
-    reserve: () => { events.push("登记"); },
-    observe: (value) => { events.push("观察"); observations.push(value); },
-    retain: (value) => { events.push("回执"); receipts.push(value); },
+    reserve: () => {
+      events.push("登记");
+    },
+    observe: (value) => {
+      events.push("观察");
+      observations.push(value);
+    },
+    retain: (value) => {
+      events.push("回执");
+      receipts.push(value);
+    },
     run: (args, show, timeout) => {
       calls.push(args);
       assert.equal(show, false);
       if (args[0] === "version") {
         assert.equal(timeout, 30000);
-        return ok(JSON.stringify({ Version: "29.10.1", ApiVersion: "1.57", GitCommit: !started || state.compatibleAfter ? "54cd494" : "other", Os: "linux", Arch: "amd64" }));
+        return ok(
+          JSON.stringify({
+            Version: "29.10.1",
+            ApiVersion: "1.57",
+            GitCommit: !started || state.compatibleAfter ? "54cd494" : "other",
+            Os: "linux",
+            Arch: "amd64",
+          }),
+        );
       }
       if (args[0] === "info") {
         assert.equal(timeout, 30000);
@@ -220,29 +289,59 @@ function fixture() {
 }
 
 /** @param {ReturnType<typeof fixture>} f 当前合成夹具 */
-function execute(f) { return runCapabilityV3(f.ports, f.binding); }
+function execute(f) {
+  return runCapabilityV3(f.ports, f.binding);
+}
 /** @param {ReturnType<typeof fixture>} f 当前合成夹具 */
-function starts(f) { return f.calls.filter((args) => args[1] === "start").length; }
+function starts(f) {
+  return f.calls.filter((args) => args[1] === "start").length;
+}
 
 void test("V3 实际停止态原件、四元绑定和原生协议精确摘要", () => {
   const actual = pair(acceptedV3Binding);
   verifyAcceptedV3StoppedFiles(actual.intent, actual.receipt);
-  assert.equal(sha(actual.intent), "sha256:eceae6b28d0144f2e56bda5b1a17207ae31a55199a4ccb5d72af8377e9e4e255");
-  assert.equal(sha(actual.receipt), "sha256:6f84b162e4f189be73d7070a4573626cdd504bab63fce705512136785e21fb00");
-  assert.equal(sha(JSON.stringify(acceptedV3Binding)), "sha256:5697f64209fb807f028ac2249712cc457c8aeaaf77a27e2a6202dfa4c613121b");
+  assert.equal(
+    sha(actual.intent),
+    "sha256:eceae6b28d0144f2e56bda5b1a17207ae31a55199a4ccb5d72af8377e9e4e255",
+  );
+  assert.equal(
+    sha(actual.receipt),
+    "sha256:6f84b162e4f189be73d7070a4573626cdd504bab63fce705512136785e21fb00",
+  );
+  assert.equal(
+    sha(JSON.stringify(acceptedV3Binding)),
+    "sha256:5697f64209fb807f028ac2249712cc457c8aeaaf77a27e2a6202dfa4c613121b",
+  );
   assert.equal(Buffer.byteLength(v3SuccessFrame), 387);
-  assert.equal(sha(v3SuccessFrame), "sha256:46aed227de13d93f2d909423a197d22b7c6edf8e19761523c43b9d51f869b117");
-  for (const raw of [Buffer.concat([actual.receipt, Buffer.from("\n")]), Buffer.from(actual.receipt.toString().replace("\n", "\r\n")), Buffer.from(JSON.stringify({ extra: false, ...capabilityStoppedReceiptV3(acceptedV3Binding) }) + "\n")])
+  assert.equal(
+    sha(v3SuccessFrame),
+    "sha256:46aed227de13d93f2d909423a197d22b7c6edf8e19761523c43b9d51f869b117",
+  );
+  for (const raw of [
+    Buffer.concat([actual.receipt, Buffer.from("\n")]),
+    Buffer.from(actual.receipt.toString().replace("\n", "\r\n")),
+    Buffer.from(
+      JSON.stringify({ extra: false, ...capabilityStoppedReceiptV3(acceptedV3Binding) }) + "\n",
+    ),
+  ])
     assert.throws(() => verifyAcceptedV3StoppedFiles(actual.intent, raw), /原件或固定协议漂移/u);
-  assert.throws(() => verifyAcceptedV3StoppedFiles(Buffer.from("{}\n"), actual.receipt), /原件或固定协议漂移/u);
+  assert.throws(
+    () => verifyAcceptedV3StoppedFiles(Buffer.from("{}\n"), actual.receipt),
+    /原件或固定协议漂移/u,
+  );
 });
 
 void test("V3 固定确认及真实非法 CLI 不触发 Docker 端口加载", () => {
   requireV3RuntimeConfirmation([confirmation]);
-  const file = fileURLToPath(new URL("./gateway-trust-db-native-capability-runtime-v3.mjs", import.meta.url));
+  const file = fileURLToPath(
+    new URL("./gateway-trust-db-native-capability-runtime-v3.mjs", import.meta.url),
+  );
   for (const args of [[], ["--run"], [confirmation, id]]) {
     assert.throws(() => requireV3RuntimeConfirmation(args), /唯一固定 V3 自检运行确认/u);
-    const result = spawnSync(process.execPath, [file, ...args], { encoding: "utf8", timeout: 5000 });
+    const result = spawnSync(process.execPath, [file, ...args], {
+      encoding: "utf8",
+      timeout: 5000,
+    });
     assert.equal(result.status, 1);
     assert.equal(result.stdout, "");
     assert.match(result.stderr, /唯一固定 V3 自检运行确认/u);
@@ -258,7 +357,21 @@ void test("V3 合成成功仅单次附着且执行真实静态审核、独立日
   assert.equal(result.durationMs, 1);
   assert.equal(result.attachObservationSha256, sha(JSON.stringify(f.observations[0]) + "\n"));
   assert.deepEqual(f.receipts, [result]);
-  assert.deepEqual(f.events, ["复验", "观察容器", "日志", "登记", "复验", "观察容器", "启动", "观察", "观察容器", "日志", "复验", "观察容器", "回执"]);
+  assert.deepEqual(f.events, [
+    "复验",
+    "观察容器",
+    "日志",
+    "登记",
+    "复验",
+    "观察容器",
+    "启动",
+    "观察",
+    "观察容器",
+    "日志",
+    "复验",
+    "观察容器",
+    "回执",
+  ]);
   assert.ok(denied.every((key) => Object.getOwnPropertyDescriptor(result, key)?.value === false));
 });
 
@@ -317,14 +430,30 @@ void test("V3 附着原生失败码、外部抛错及错误协议均只留证且
 void test("V3 退出态纳秒顺序、真实日期、退出码和静态配置严格拒绝", () => {
   /** @type {Array<(value: Snapshot) => void>} 单项退出漂移。 */
   const faults = [
-    (value) => { value.State.OOMKilled = true; },
-    (value) => { value.State.ExitCode = 1; },
-    (value) => { value.State.FinishedAt = "2026-12-15T00:00:01.000000000Z"; },
-    (value) => { value.State.FinishedAt = "2026-12-15T00:00:11.000000002Z"; },
-    (value) => { value.State.FinishedAt = "2026-02-30T00:00:01Z"; },
-    (value) => { value.State.FinishedAt = "2026-12-15T00:00:01.0000000010Z"; },
-    (value) => { value.HostConfig.Privileged = true; },
-    (value) => { value.Config.WorkingDir = "/"; },
+    (value) => {
+      value.State.OOMKilled = true;
+    },
+    (value) => {
+      value.State.ExitCode = 1;
+    },
+    (value) => {
+      value.State.FinishedAt = "2026-12-15T00:00:01.000000000Z";
+    },
+    (value) => {
+      value.State.FinishedAt = "2026-12-15T00:00:11.000000002Z";
+    },
+    (value) => {
+      value.State.FinishedAt = "2026-02-30T00:00:01Z";
+    },
+    (value) => {
+      value.State.FinishedAt = "2026-12-15T00:00:01.0000000010Z";
+    },
+    (value) => {
+      value.HostConfig.Privileged = true;
+    },
+    (value) => {
+      value.Config.WorkingDir = "/";
+    },
   ];
   for (const mutate of faults) {
     const f = fixture();
@@ -391,8 +520,17 @@ function temporary(t) {
 }
 
 function actualObservation() {
-  return { ...intent(acceptedV3Binding), cliExitCode: 0, cliError: false, elapsedMs: 1, protocolMatched: true,
-    stdoutBytes: 387, stdoutSha256: sha(v3SuccessFrame), stderrBytes: 0, stderrSha256: sha("") };
+  return {
+    ...intent(acceptedV3Binding),
+    cliExitCode: 0,
+    cliError: false,
+    elapsedMs: 1,
+    protocolMatched: true,
+    stdoutBytes: 387,
+    stdoutSha256: sha(v3SuccessFrame),
+    stderrBytes: 0,
+    stderrSha256: sha(""),
+  };
 }
 
 void test("V3 实际证据目录独占登记、精确名册和回执复读", (t) => {
@@ -407,11 +545,22 @@ void test("V3 实际证据目录独占登记、精确名册和回执复读", (t)
   assert.throws(() => evidence.observe({ ...observed, extra: true }), /观察身份或阶段/u);
   evidence.observe(observed);
   const report = execute(fixture());
-  const bound = { ...report, ...intent(acceptedV3Binding), elapsedMs: 1, attachObservationSha256: sha(JSON.stringify(observed) + "\n") };
+  const bound = {
+    ...report,
+    ...intent(acceptedV3Binding),
+    elapsedMs: 1,
+    attachObservationSha256: sha(JSON.stringify(observed) + "\n"),
+  };
   assert.throws(() => evidence.retain({ ...bound, productionAdmitted: true }), /成功或准入边界/u);
   evidence.retain(bound);
-  assert.deepEqual(readdirSync(f.runtime).sort((a, b) => a.localeCompare(b)), ["attach-observation.json", "run-intent.json", "runtime-receipt.json"]);
-  assert.equal(readFileSync(join(f.runtime, "runtime-receipt.json"), "utf8"), JSON.stringify(bound) + "\n");
+  assert.deepEqual(
+    readdirSync(f.runtime).sort((a, b) => a.localeCompare(b)),
+    ["attach-observation.json", "run-intent.json", "runtime-receipt.json"],
+  );
+  assert.equal(
+    readFileSync(join(f.runtime, "runtime-receipt.json"), "utf8"),
+    JSON.stringify(bound) + "\n",
+  );
   assert.throws(() => evidence.retain(bound), /回执身份或阶段/u);
 });
 
@@ -443,16 +592,30 @@ void test("V3 计划运行复验仅接受已登记证据且原创建入口仍拒
   /** @type {Parameters<typeof recheckCapabilityRuntimeV3>[1]} 只读替身，无真实六文件归档。 */
   const observer = {
     ...f.ports,
-    run: (args) => { calls.push(args); return ok(args[0] === "container" ? acceptedV3Binding.containerId + "\n" : ""); },
-    reviewMaterials: () => { throw new Error("不应审核合成原件"); },
-    reviewArchive: () => { throw new Error("不应审核合成归档"); },
-    verifyHistory: () => { throw new Error("不应复验合成历史"); },
-    contract: () => { throw new Error("不应签发合成计划"); },
+    run: (args) => {
+      calls.push(args);
+      return ok(args[0] === "container" ? acceptedV3Binding.containerId + "\n" : "");
+    },
+    reviewMaterials: () => {
+      throw new Error("不应审核合成原件");
+    },
+    reviewArchive: () => {
+      throw new Error("不应审核合成归档");
+    },
+    verifyHistory: () => {
+      throw new Error("不应复验合成历史");
+    },
+    contract: () => {
+      throw new Error("不应签发合成计划");
+    },
   };
   for (const forged of [() => {}, { verify: evidence.verify }, null]) {
     assert.throws(() => recheckCapabilityRuntimeV3(f.root, observer, forged), /计划前专用边界/u);
   }
-  assert.throws(() => recheckCapabilityRuntimeV3(join(f.root, "other"), observer, evidence), /计划前专用边界/u);
+  assert.throws(
+    () => recheckCapabilityRuntimeV3(join(f.root, "other"), observer, evidence),
+    /计划前专用边界/u,
+  );
   assert.equal(calls.length, 0);
   assert.throws(() => recheckCapabilityRuntimeV3(f.root, observer, evidence), /V3 原件读取/u);
   assert.equal(calls.length, 4);
@@ -463,7 +626,10 @@ void test("V3 计划运行复验仅接受已登记证据且原创建入口仍拒
   assert.throws(() => recheckCapabilityRuntimeV3(f.root, observer, evidence), /V3 原件读取/u);
   assert.equal(calls.length, 12);
   assert.throws(() => planCapabilityV3(f.root, observer), /后续证据目录已存在/u);
-  assert.throws(() => recheckCapabilityV3(f.root, observer, acceptedV3Binding.containerId, () => {}), /后续证据目录已存在/u);
+  assert.throws(
+    () => recheckCapabilityV3(f.root, observer, acceptedV3Binding.containerId, () => {}),
+    /后续证据目录已存在/u,
+  );
   assert.equal(calls.length, 12);
   assert.ok(calls.every((args) => args[1] === "ls"));
 });
@@ -475,11 +641,19 @@ void test("V3 实际装配在固定证据和末次停止态核验前拒绝一切
     ...f.ports,
     reviewStopped: reviewStoppedV3,
     recheck: () => ({}),
-    run: () => { calls++; return ok(); },
+    run: () => {
+      calls++;
+      return ok();
+    },
   });
   const command = ["container", "start", "--attach", acceptedV3Binding.containerId];
   assert.throws(() => runtime.run(command, false, 10000), /唯一固定附着启动边界/u);
-  for (const args of [["container", "create"], ["container", "start", "--attach", id], ["container", "rm", acceptedV3Binding.containerId], ["container", "exec", acceptedV3Binding.containerId]]) {
+  for (const args of [
+    ["container", "create"],
+    ["container", "start", "--attach", id],
+    ["container", "rm", acceptedV3Binding.containerId],
+    ["container", "exec", acceptedV3Binding.containerId],
+  ]) {
     assert.throws(() => runtime.run(args, false, 30000), /固定只读命令边界/u);
   }
   assert.throws(() => runtime.run(command, true, 10000), /固定命令输出边界/u);
