@@ -18,6 +18,9 @@ import {
   reviewGatewayTrustCapabilityArchive,
   reviewGatewayTrustCapabilityMaterials,
   reviewGatewayTrustCapabilityReceipt,
+  reviewGatewayTrustCapabilityV3Archive,
+  reviewGatewayTrustCapabilityV3Materials,
+  reviewGatewayTrustCapabilityV3Receipt,
 } from "./gateway-trust-db-native-capability-image.mjs";
 
 const buildConfirmation = "--confirm-build-gateway-trust-native-capability";
@@ -35,6 +38,34 @@ const retainedObservation = Object.freeze({
 const metadataLimit = 1024 * 1024;
 const sourcePath = "scripts/gateway-trust-db-native-capabilities.c";
 const recipePath = "deploy/docker/Dockerfile.gateway-trust-native-capability";
+const originalProfile = Object.freeze({
+  sourcePath,
+  recipePath,
+  evidenceName,
+  reviewMaterials: reviewGatewayTrustCapabilityMaterials,
+  reviewReceipt: reviewGatewayTrustCapabilityReceipt,
+  reviewArchive: reviewGatewayTrustCapabilityArchive,
+  buildStatus: "GATEWAY_TRUST_NATIVE_CAPABILITY_BUILD_RECORDED",
+  previousFailure: {},
+});
+const v3Profile = Object.freeze({
+  sourcePath: "scripts/gateway-trust-db-native-capabilities-v3.c",
+  recipePath: "deploy/docker/Dockerfile.gateway-trust-native-capability-v3",
+  evidenceName: "gateway-trust-native-capability-v3",
+  reviewMaterials: reviewGatewayTrustCapabilityV3Materials,
+  reviewReceipt: reviewGatewayTrustCapabilityV3Receipt,
+  reviewArchive: reviewGatewayTrustCapabilityV3Archive,
+  buildStatus: "GATEWAY_TRUST_NATIVE_CAPABILITY_V3_BUILD_RECORDED",
+  previousFailure: Object.freeze({
+    previousV2ContainerId: "f161c21c4e2bf23da5fea61a0f63bb64f45b0be6d45baf2ff3a8c20e8ae3e8c7",
+    previousV2AttachSha256:
+      "sha256:deec4ac6446638ebdabc28ca64f74d1d909ed2cf79d62d63aa9213d885e404c3",
+    previousV2ExitInspectSha256:
+      "sha256:f06e716c019289dfecc8440ca4bc44534e7c4fe54e1a66d234d0273f3e51a182",
+    previousV2FailureProjectionSha256:
+      "sha256:1579afab6bc025ebf8b378f123b528cd8f906055f66d3c67b9577b513dc0653d",
+  }),
+});
 const blocked = new Set([
   "BUILDX_BUILDER",
   "BUILDX_CONFIG",
@@ -49,7 +80,7 @@ const blocked = new Set([
   "EXPERIMENTAL_BUILDKIT_SOURCE_POLICY",
 ]);
 const buildFiles = ["metadata.json", "iid.txt", "inspect.json", "build-receipt.json"];
-class CapabilityRunError extends Error {}
+export class CapabilityRunError extends Error {}
 
 /** @returns {never} 固定拒绝，不返回。 */
 function fail(stage) {
@@ -89,15 +120,15 @@ function imageFailureDetail(stage, error) {
   return detail === undefined ? stage : stage + "：" + detail;
 }
 
-function materials(root, ports) {
+function materials(root, ports, profile = originalProfile) {
   const source = checkedStage("固定 C 源码读取", () =>
-    ports.readBounded(join(root, sourcePath), 65536),
+    ports.readBounded(join(root, profile.sourcePath), 65536),
   );
   const recipe = checkedStage("固定构建配方读取", () =>
-    ports.readBounded(join(root, recipePath), 16384),
+    ports.readBounded(join(root, profile.recipePath), 16384),
   );
   const proof = checkedStage("固定材料字节审核", () =>
-    reviewGatewayTrustCapabilityMaterials(source, recipe),
+    profile.reviewMaterials(source, recipe),
   );
   return { source, recipe, proof };
 }
@@ -115,12 +146,13 @@ function inspect(run, iid) {
   );
 }
 
-function receipt(material, metadata, image, iid) {
+function receipt(material, metadata, image, iid, profile = originalProfile) {
   return Object.freeze({
-    ...reviewGatewayTrustCapabilityReceipt(metadata, image, iid),
+    ...profile.reviewReceipt(metadata, image, iid),
     ...material,
-    status: "GATEWAY_TRUST_NATIVE_CAPABILITY_BUILD_RECORDED",
-    evidenceDirectory: ".artifacts/" + evidenceName,
+    ...profile.previousFailure,
+    status: profile.buildStatus,
+    evidenceDirectory: ".artifacts/" + profile.evidenceName,
     contextReclaimed: true,
     candidateImageRetained: true,
     containersCreated: false,
@@ -132,14 +164,25 @@ function receipt(material, metadata, image, iid) {
 
 /** 固定构建仅创建新镜像及独立回执，不导出、不创建运行容器。 */
 export function buildGatewayTrustCapability(root, ports) {
-  const input = materials(root, ports);
+  return buildCapability(root, ports, originalProfile, null);
+}
+
+/** 新代次固定构建端口必须提供历史证据复验，不接收任意代次或镜像。 */
+export function buildGatewayTrustCapabilityV3(root, ports, recheckHistory) {
+  if (typeof recheckHistory !== "function") fail("缺少 V3 历史证据复验");
+  return buildCapability(root, ports, v3Profile, recheckHistory);
+}
+
+function buildCapability(root, ports, profile, recheckHistory) {
+  const input = materials(root, ports, profile);
+  if (recheckHistory) checkedStage("V3 构建前历史复验", recheckHistory);
   checkedStage("默认内置构建器审核", () => ports.requireBuilder(ports.run));
   const parent = join(root, ".artifacts");
   checkedStage("证据父目录准备", () => {
     if (!existsSync(parent)) mkdirSync(parent, { mode: 0o700 });
   });
   checkedStage("证据父目录身份核验", () => ports.fixedDirectory(parent));
-  const directory = join(parent, evidenceName);
+  const directory = join(parent, profile.evidenceName);
   if (existsSync(directory)) fail("固定候选证据目录已存在，禁止覆盖或自动重试");
   checkedStage("候选证据目录独占创建", () => mkdirSync(directory, { mode: 0o700 }));
   checkedStage("候选证据目录身份核验", () => ports.fixedDirectory(directory));
@@ -156,10 +199,11 @@ export function buildGatewayTrustCapability(root, ports) {
     writeFileSync(recipe, input.recipe, { flag: "wx", mode: 0o600 });
     stage = "独立上下文材料复核";
     if (readdirSync(context).length !== 2) fail("固定上下文文件名册");
-    reviewGatewayTrustCapabilityMaterials(
+    profile.reviewMaterials(
       ports.readBounded(source, 65536),
       ports.readBounded(recipe, 16384),
     );
+    if (recheckHistory) checkedStage("V3 构建操作前历史复验", recheckHistory);
     stage = "固定镜像构建";
     const metadataPath = join(directory, "metadata.json");
     const iidPath = join(directory, "iid.txt");
@@ -192,7 +236,7 @@ export function buildGatewayTrustCapability(root, ports) {
       900000,
     );
     stage = "构建材料后置复核";
-    reviewGatewayTrustCapabilityMaterials(
+    profile.reviewMaterials(
       ports.readBounded(source, 65536),
       ports.readBounded(recipe, 16384),
     );
@@ -204,7 +248,7 @@ export function buildGatewayTrustCapability(root, ports) {
     stage = "固定镜像检查";
     const image = inspect(ports.run, iid);
     stage = "构建回执及本地身份";
-    report = receipt(input.proof, metadata, image, iid);
+    report = receipt(input.proof, metadata, image, iid, profile);
     stage = "原始镜像证据写入";
     ports.fixedDirectory(directory);
     writeFileSync(join(directory, "inspect.json"), image, { flag: "wx", mode: 0o600 });
@@ -226,6 +270,23 @@ export function buildGatewayTrustCapability(root, ports) {
     }
   }
   if (failures.length || report === undefined) fail(failures.join("；") || "构建回执缺失");
+  if (recheckHistory) {
+    checkedStage("V3 构建后历史复验", recheckHistory);
+    if (!isDeepStrictEqual(materials(root, ports, profile).proof, input.proof))
+      fail("V3 固定构建材料漂移");
+    const metadata = ports.readBounded(join(directory, "metadata.json"), metadataLimit);
+    const image = ports.readBounded(join(directory, "inspect.json"), metadataLimit);
+    const iid = ports.readBounded(join(directory, "iid.txt"), 128).toString("utf8").trim();
+    if (
+      iid === retainedObservation.imageId ||
+      !image.equals(inspect(ports.run, iid)) ||
+      !isDeepStrictEqual(receipt(input.proof, metadata, image, iid, profile), report)
+    )
+      fail("V3 构建后新镜像或原始回执漂移");
+    const names = readdirSync(ports.fixedDirectory(directory));
+    if (names.length !== 3 || !buildFiles.slice(0, 3).every((name) => names.includes(name)))
+      fail("V3 构建证据名册漂移");
+  }
   checkedStage("固定成功回执写入", () => {
     ports.fixedDirectory(parent);
     ports.fixedDirectory(directory);
@@ -239,9 +300,20 @@ export function buildGatewayTrustCapability(root, ports) {
 
 /** 仅复验本批固定候选的已有回执并读取镜像归档；不重新构建或运行容器。 */
 export async function reviewGatewayTrustCapability(root, ports) {
-  const input = materials(root, ports);
+  return reviewCapability(root, ports, originalProfile, null);
+}
+
+/** V3 独立归档审核必须再次复验冻结历史，不执行容器操作。 */
+export async function reviewGatewayTrustCapabilityV3(root, ports, recheckHistory) {
+  if (typeof recheckHistory !== "function") fail("缺少 V3 历史证据复验");
+  return reviewCapability(root, ports, v3Profile, recheckHistory);
+}
+
+async function reviewCapability(root, ports, profile, recheckHistory) {
+  const input = materials(root, ports, profile);
+  if (recheckHistory) checkedStage("V3 归档前历史复验", recheckHistory);
   const directory = ports.fixedDirectory(
-    join(ports.fixedDirectory(join(root, ".artifacts")), evidenceName),
+    join(ports.fixedDirectory(join(root, ".artifacts")), profile.evidenceName),
   );
   const names = readdirSync(directory);
   if (names.length !== buildFiles.length || !buildFiles.every((name) => names.includes(name)))
@@ -258,11 +330,17 @@ export async function reviewGatewayTrustCapability(root, ports) {
   const reportBytes = saved.get("build-receipt.json");
   if (!metadata || !image || !iidBytes || !reportBytes) fail("原构建证据缺失");
   const iid = iidBytes.toString("utf8").trim();
-  const original = receipt(input.proof, metadata, image, iid);
-  if (!isDeepStrictEqual(JSON.parse(reportBytes.toString("utf8")), original))
+  const original = receipt(input.proof, metadata, image, iid, profile);
+  if (
+    !isDeepStrictEqual(JSON.parse(reportBytes.toString("utf8")), original) ||
+    (recheckHistory && !reportBytes.equals(Buffer.from(JSON.stringify(original) + "\n")))
+  )
     fail("原构建回执复验");
   const before = inspect(ports.run, iid);
-  if (!isDeepStrictEqual(JSON.parse(before.toString("utf8")), JSON.parse(image.toString("utf8"))))
+  if (
+    !isDeepStrictEqual(JSON.parse(before.toString("utf8")), JSON.parse(image.toString("utf8"))) ||
+    (recheckHistory && (iid === retainedObservation.imageId || !before.equals(image)))
+  )
     fail("导出前镜像身份漂移");
   /** @type {Buffer[]} 同次有界归档原始分块。 */
   const chunks = [];
@@ -273,7 +351,7 @@ export async function reviewGatewayTrustCapability(root, ports) {
     (chunk) => chunks.push(chunk),
   );
   const archive = Buffer.concat(chunks, output.size);
-  const audited = reviewGatewayTrustCapabilityArchive(archive, metadata, before, iid);
+  const audited = profile.reviewArchive(archive, metadata, before, iid);
   if (archive.length !== output.size || audited.archiveSha256 !== "sha256:" + output.sha256)
     fail("归档管道原始字节不一致");
   const after = inspect(ports.run, iid);
@@ -287,7 +365,19 @@ export async function reviewGatewayTrustCapability(root, ports) {
         .equals(bytes)
     )
       fail("原构建证据复验期间变化");
-  if (!isDeepStrictEqual(materials(root, ports).proof, input.proof)) fail("原构建材料复验期间变化");
+  if (recheckHistory) {
+    checkedStage("V3 归档后历史复验", recheckHistory);
+    if (!after.equals(before) || !inspect(ports.run, iid).equals(before))
+      fail("V3 归档后新镜像身份漂移");
+    const names = readdirSync(ports.fixedDirectory(directory));
+    if (names.length !== buildFiles.length || !buildFiles.every((name) => names.includes(name)))
+      fail("V3 归档证据名册漂移");
+    for (const [name, bytes] of saved)
+      if (!ports.readBounded(join(directory, name), name === "iid.txt" ? 128 : metadataLimit).equals(bytes))
+        fail("V3 归档后原件漂移");
+  }
+  if (!isDeepStrictEqual(materials(root, ports, profile).proof, input.proof))
+    fail("原构建材料复验期间变化");
   const report = Object.freeze({
     ...original,
     ...audited,

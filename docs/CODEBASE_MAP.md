@@ -3141,3 +3141,10 @@ Windows 增量验收：`pnpm run build:core && pnpm run test:gateway:fins && nod
 - [V2 独立失败现场观察](../scripts/gateway-trust-db-native-capability-failure-v2.mjs) 正式 Windows 专项 7/7 及实际只读观察通过，固定容器 exited/退出 3，未签发成功回执。
 - [固定原 C](../scripts/gateway-trust-db-native-capabilities.c) 的 identity() 拒绝阶段已定位；主 GID 重复表示为有上游源码及局部 Linux 实验证据支持的候选原因，原代码与镜像保持冻结。
 - 新代次源文件及执行入口尚未实施，详见 ADR-0080 §11.8.171。
+
+### 2026-12-15 · A9-07c3b2 V3 独立原生材料与构建归档候选
+
+- [V3 原生自检源码](../scripts/gateway-trust-db-native-capabilities-v3.c) 及 [独立镜像配方](../deploy/docker/Dockerfile.gateway-trust-native-capability-v3)：独立固定材料及身份退出阶段，原 C 和原配方保持冻结。
+- [V3 构建及归档入口](../scripts/gateway-trust-db-native-capability-build-v3.mjs)：复用固定原件观察，绑定完整 V2 失败投影，前后核验新代次专用资源名册；仅构建或归档，无创建/启动命令。
+- [共享镜像审核](../scripts/gateway-trust-db-native-capability-image.mjs)、[共享编排](../scripts/gateway-trust-db-native-capability-run.mjs) 及 [V2 固定只读观察](../scripts/gateway-trust-db-native-capability-failure-v2.mjs)：复用原门禁并严格区分代次。
+- [新增 V3 固定入口专项](../scripts/gateway-trust-db-native-capability-build-v3.cases.mjs) 7 项及 [共享镜像专项](../scripts/gateway-trust-db-native-capability-image.cases.mjs) 新增 4 项。正式集中 38 项待 Windows 验收，详见 ADR-0080 §11.8.172。

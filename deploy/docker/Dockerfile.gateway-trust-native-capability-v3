@@ -1,0 +1,21 @@
+# syntax=docker/dockerfile:1
+# 独立 V3 合成自检镜像，仅接受专用材料目录，不修改 V1/V2 原件。
+FROM --platform=linux/amd64 node:24.18.0-bookworm@sha256:5711a0d445a1af54af9589066c646df387d1831a608226f4cd694fc59e745059 AS compiler
+WORKDIR /materials
+COPY --chown=0:0 --chmod=0444 probe.c /materials/probe.c
+# 固定源码字节与编译参数，不联网安装编译工具或依赖。
+RUN --network=none mkdir -p /out \
+    && printf '%s  /materials/probe.c\n' '12aac96f07c82a3dbeb9fd903f221c92521670c7d89dba9129b0627e80eb613b' | sha256sum -c - \
+    && cc -std=c17 -Wall -Wextra -Werror -Wpedantic -O2 -static -fno-ident -Wl,--build-id=none /materials/probe.c -o /out/capability-selftest \
+    && cd /out && sha256sum capability-selftest > capability.sha256
+
+# 不继承数据库镜像的卷、入口、环境或工具依赖；无 shell、包管理器或网络客户端。
+FROM scratch
+LABEL org.adui.scada.scope="gateway-trust-native-capability-v3"
+LABEL org.adui.scada.source.sha256="12aac96f07c82a3dbeb9fd903f221c92521670c7d89dba9129b0627e80eb613b"
+COPY --from=compiler --chown=0:0 --chmod=0555 /out/capability-selftest /capability-selftest
+COPY --from=compiler --chown=0:0 --chmod=0444 /out/capability.sha256 /capability.sha256
+USER 999:999
+# 默认无参数即退出 2；真实隔离运行仍需独立批准和取证。
+ENTRYPOINT ["/capability-selftest"]
+CMD []

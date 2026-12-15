@@ -6,6 +6,10 @@ export const capabilitySourceSha256 =
   "03891c38578423412323a0dbdda9ba07eb60fef696f17c332471509557fd1eda";
 export const capabilityRecipeBlob = "05b1e958d0d8c62c3c24f44beb2da76acf547c71";
 const sourceBlob = "e46f72e4e920b0ff3d44693ad3584ee47f8d1f60";
+export const capabilityV3SourceSha256 =
+  "12aac96f07c82a3dbeb9fd903f221c92521670c7d89dba9129b0627e80eb613b";
+const v3SourceBlob = "d4655322c7ed2f81b742ebb2afbb34225d4d7f69";
+const v3RecipeBlob = "cb7c088e7f9bff206003c567392d881b147e42e0";
 const maxLayer = 8 * 1024 * 1024;
 export const capabilityArchiveLimit = 24 * 1024 * 1024;
 const manifestType = "application/vnd.oci.image.manifest.v1+json";
@@ -22,6 +26,10 @@ const digestPattern = /^sha256:[0-9a-f]{64}$/u;
 const labels = {
   "org.adui.scada.scope": "gateway-trust-native-capability",
   "org.adui.scada.source.sha256": capabilitySourceSha256,
+};
+const v3Labels = {
+  "org.adui.scada.scope": "gateway-trust-native-capability-v3",
+  "org.adui.scada.source.sha256": capabilityV3SourceSha256,
 };
 
 /** @type {WeakMap<Error, string>} 仅登记审核器自身签发的固定拒绝阶段。 */
@@ -72,6 +80,30 @@ export function reviewGatewayTrustCapabilityMaterials(source, recipe) {
   });
 }
 
+/** 新代次单独绑定固定材料，不能采用旧版源码或配方。 */
+export function reviewGatewayTrustCapabilityV3Materials(source, recipe) {
+  requireMatch(
+    Buffer.isBuffer(source) &&
+      source.length <= 65536 &&
+      sha(source) === "sha256:" + capabilityV3SourceSha256 &&
+      gitBlob(source) === v3SourceBlob,
+    "V3 固定源码",
+  );
+  requireMatch(
+    Buffer.isBuffer(recipe) &&
+      recipe.length <= 16384 &&
+      gitBlob(recipe) === v3RecipeBlob &&
+      sha(recipe) === "sha256:a37d65d929c9192adb63602bde948be7805ab1a0510fa5fab9e8b016e173a828",
+    "V3 固定构建配方",
+  );
+  return Object.freeze({
+    sourceSha256: sha(source),
+    recipeSha256: sha(recipe),
+    sourceBlob: v3SourceBlob,
+    recipeBlob: v3RecipeBlob,
+  });
+}
+
 function json(bytes) {
   requireMatch(
     Buffer.isBuffer(bytes) && bytes.length > 0 && bytes.length <= 1024 * 1024,
@@ -110,7 +142,7 @@ const emptyMap = (value) =>
   value == null ||
   (typeof value === "object" && !Array.isArray(value) && Object.keys(value).length === 0);
 
-function configuration(config) {
+function configuration(config, expectedLabels) {
   requireMatch(
     config?.User === "999:999" &&
       isDeepStrictEqual(config.Entrypoint, ["/capability-selftest"]) &&
@@ -122,7 +154,7 @@ function configuration(config) {
       (config.Healthcheck == null || isDeepStrictEqual(config.Healthcheck, { Test: ["NONE"] })) &&
       (config.WorkingDir == null || config.WorkingDir === "" || config.WorkingDir === "/") &&
       (config.StopSignal == null || config.StopSignal === "") &&
-      isDeepStrictEqual(config.Labels, labels),
+      isDeepStrictEqual(config.Labels, expectedLabels),
     "固定非执行配置",
   );
   requireMatch(
@@ -151,6 +183,15 @@ function configuration(config) {
 
 /** 只审核构建回执，尚未取得实际归档或 ELF。 */
 export function reviewGatewayTrustCapabilityReceipt(metadataRaw, inspectRaw, iid) {
+  return reviewReceipt(metadataRaw, inspectRaw, iid, labels);
+}
+
+/** 仅接受 V3 固定标签和原始构建身份，不放宽旧版审核。 */
+export function reviewGatewayTrustCapabilityV3Receipt(metadataRaw, inspectRaw, iid) {
+  return reviewReceipt(metadataRaw, inspectRaw, iid, v3Labels);
+}
+
+function reviewReceipt(metadataRaw, inspectRaw, iid, expectedLabels) {
   const metadata = json(metadataRaw);
   const inspect = json(inspectRaw);
   const target = metadata?.["containerimage.descriptor"];
@@ -189,7 +230,7 @@ export function reviewGatewayTrustCapabilityReceipt(metadataRaw, inspectRaw, iid
       new Set(inspect.RootFS.Layers).size === 2,
     "固定平台及双层身份",
   );
-  configuration(inspect.Config);
+  configuration(inspect.Config, expectedLabels);
   return Object.freeze({
     imageId: iid,
     imageIdKind: legacy ? "CONFIG_DIGEST" : "TARGET_DESCRIPTOR",
@@ -359,7 +400,16 @@ export function reviewGatewayTrustCapabilityElf(bytes) {
 
 /** 同次绑定 OCI 原始描述符、双层 DiffID 与唯一两份静态载荷。 */
 export function reviewGatewayTrustCapabilityArchive(archive, metadataRaw, inspectRaw, iid) {
-  const receipt = reviewGatewayTrustCapabilityReceipt(metadataRaw, inspectRaw, iid);
+  return reviewArchive(archive, metadataRaw, inspectRaw, iid, labels);
+}
+
+/** 新代次归档仍使用相同的双层、原始描述符、ELF 和权限门禁。 */
+export function reviewGatewayTrustCapabilityV3Archive(archive, metadataRaw, inspectRaw, iid) {
+  return reviewArchive(archive, metadataRaw, inspectRaw, iid, v3Labels);
+}
+
+function reviewArchive(archive, metadataRaw, inspectRaw, iid, expectedLabels) {
+  const receipt = reviewReceipt(metadataRaw, inspectRaw, iid, expectedLabels);
   const metadata = json(metadataRaw);
   const outer = tar(archive, capabilityArchiveLimit);
   const used = new Set();
@@ -444,7 +494,10 @@ export function reviewGatewayTrustCapabilityArchive(archive, metadataRaw, inspec
     "配置摘要及 DiffID 绑定",
   );
   requireMatch(
-    isDeepStrictEqual(configuration(config.config), configuration(json(inspectRaw).Config)),
+    isDeepStrictEqual(
+      configuration(config.config, expectedLabels),
+      configuration(json(inspectRaw).Config, expectedLabels),
+    ),
     "镜像检查环境及参数转义属性漂移",
   );
   const annotation = target.annotations?.["containerimage.config.digest"];
@@ -523,7 +576,10 @@ export function reviewGatewayTrustCapabilityArchive(archive, metadataRaw, inspec
   );
   return Object.freeze({
     ...receipt,
-    status: "GATEWAY_TRUST_NATIVE_CAPABILITY_ARCHIVE_REVIEWED",
+    status:
+      expectedLabels === labels
+        ? "GATEWAY_TRUST_NATIVE_CAPABILITY_ARCHIVE_REVIEWED"
+        : "GATEWAY_TRUST_NATIVE_CAPABILITY_V3_ARCHIVE_REVIEWED",
     archiveSha256: sha(archive),
     manifestDigest: platform.digest,
     configDigest: manifest.config.digest,

@@ -21,6 +21,10 @@ import {
   reviewGatewayTrustCapabilityElf,
   reviewGatewayTrustCapabilityMaterials,
   reviewGatewayTrustCapabilityReceipt,
+  capabilityV3SourceSha256,
+  reviewGatewayTrustCapabilityV3Archive,
+  reviewGatewayTrustCapabilityV3Materials,
+  reviewGatewayTrustCapabilityV3Receipt,
 } from "./gateway-trust-db-native-capability-image.mjs";
 
 import {
@@ -28,11 +32,20 @@ import {
   requireGatewayTrustCapabilityConfirmation,
   reviewGatewayTrustCapability,
   reviewRetainedGatewayTrustCapability,
+  buildGatewayTrustCapabilityV3,
+  reviewGatewayTrustCapabilityV3,
 } from "./gateway-trust-db-native-capability-run.mjs";
+import { acceptedV2FailureProjectionSha256 } from "./gateway-trust-db-native-capability-build-v3.mjs";
 
 const source = readFileSync(new URL("./gateway-trust-db-native-capabilities.c", import.meta.url));
 const recipe = readFileSync(
   new URL("../deploy/docker/Dockerfile.gateway-trust-native-capability", import.meta.url),
+);
+const v3SourcePath = "scripts/gateway-trust-db-native-capabilities-v3.c";
+const v3RecipePath = "deploy/docker/Dockerfile.gateway-trust-native-capability-v3";
+const v3Source = readFileSync(new URL("./gateway-trust-db-native-capabilities-v3.c", import.meta.url));
+const v3Recipe = readFileSync(
+  new URL("../deploy/docker/Dockerfile.gateway-trust-native-capability-v3", import.meta.url),
 );
 const sha = (bytes) => "sha256:" + createHash("sha256").update(bytes).digest("hex");
 const encode = (value) => Buffer.from(JSON.stringify(value));
@@ -90,8 +103,8 @@ function elf() {
   return bytes;
 }
 
-/** @param {string} mode 本地存储形态 @param {string} fault 固定单一故障 */
-function fixture(mode = "manifest", fault = "") {
+/** @param {string} mode 本地存储形态 @param {string} fault 固定单一故障 @param {boolean} v3 新代次夹具 */
+function fixture(mode = "manifest", fault = "", v3 = false) {
   /** @type {Map<string, Buffer>} 同次合成 OCI Blob 名册 */
   const files = new Map();
   /** @param {string} mediaType 固定描述符类型 @param {Buffer} bytes 实际合成字节 */
@@ -143,8 +156,10 @@ function fixture(mode = "manifest", fault = "") {
       Entrypoint: ["/capability-selftest"],
       Cmd: fault === "cmd" ? ["--self-test"] : [],
       Labels: {
-        "org.adui.scada.scope": "gateway-trust-native-capability",
-        "org.adui.scada.source.sha256": capabilitySourceSha256,
+        "org.adui.scada.scope": v3
+          ? "gateway-trust-native-capability-v3"
+          : "gateway-trust-native-capability",
+        "org.adui.scada.source.sha256": v3 ? capabilityV3SourceSha256 : capabilitySourceSha256,
       },
       Env: fault === "env" ? ["PGPASSWORD=synthetic"] : [],
       ...(fault === "args-escaped" || fault === "args-escaped-drift" ? { ArgsEscaped: true } : {}),
@@ -198,7 +213,10 @@ function fixture(mode = "manifest", fault = "") {
     inspectRaw,
     iid,
     binary,
-    review: () => reviewGatewayTrustCapabilityArchive(archive, metadataRaw, inspectRaw, iid),
+    review: () =>
+      (v3 ? reviewGatewayTrustCapabilityV3Archive : reviewGatewayTrustCapabilityArchive)(
+        archive, metadataRaw, inspectRaw, iid,
+      ),
   };
 }
 
@@ -316,14 +334,21 @@ void test("真实入口只接受三种独立确认且拒绝外部构建器覆盖
   );
 });
 
-/** @param {import("node:test").TestContext} t 自动回收本次独立测试目录 @param {string} fault 固定合成故障 */
-function orchestration(t, fault = "") {
+/** @param {import("node:test").TestContext} t 自动回收本次独立测试目录 @param {string} fault 固定合成故障 @param {boolean} v3 新代次夹具 */
+function orchestration(t, fault = "", v3 = false) {
+  const currentSource = v3 ? v3Source : source;
+  const currentRecipe = v3 ? v3Recipe : recipe;
+  const currentSourcePath = v3 ? v3SourcePath : "scripts/gateway-trust-db-native-capabilities.c";
+  const currentRecipePath = v3 ? v3RecipePath : "deploy/docker/Dockerfile.gateway-trust-native-capability";
+  const directoryName = v3
+    ? ".artifacts/gateway-trust-native-capability-v3"
+    : ".artifacts/gateway-trust-native-capability";
   const root = mkdtempSync(join(tmpdir(), "adui-capability-cases-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   mkdirSync(join(root, "scripts"));
   mkdirSync(join(root, "deploy/docker"), { recursive: true });
-  writeFileSync(join(root, "scripts/gateway-trust-db-native-capabilities.c"), source);
-  writeFileSync(join(root, "deploy/docker/Dockerfile.gateway-trust-native-capability"), recipe);
+  writeFileSync(join(root, currentSourcePath), currentSource);
+  writeFileSync(join(root, currentRecipePath), currentRecipe);
   const f = fixture(
     "manifest",
     fault === "retained-archive-invalid"
@@ -331,6 +356,7 @@ function orchestration(t, fault = "") {
       : fault.startsWith("retained-")
         ? "args-escaped"
         : "",
+    v3,
   );
   /** @type {string[]} 固定 Docker 调用顺序 */
   const calls = [];
@@ -346,7 +372,7 @@ function orchestration(t, fault = "") {
     fixedDirectory(path) {
       if (
         fault === "candidate-identity-failed" &&
-        path === join(root, ".artifacts/gateway-trust-native-capability")
+        path === join(root, directoryName)
       )
         throw new Error("不可公开的合成诊断");
       assert.ok(lstatSync(path).isDirectory());
@@ -356,9 +382,9 @@ function orchestration(t, fault = "") {
     readBounded(path, limit) {
       if (
         (fault === "source-failed" &&
-          path === join(root, "scripts/gateway-trust-db-native-capabilities.c")) ||
+          path === join(root, currentSourcePath)) ||
         (fault === "recipe-failed" &&
-          path === join(root, "deploy/docker/Dockerfile.gateway-trust-native-capability"))
+          path === join(root, currentRecipePath))
       )
         throw new Error("不可公开的合成诊断");
       const bytes = readFileSync(path);
@@ -375,8 +401,8 @@ function orchestration(t, fault = "") {
           readdirSync(context).sort((left, right) => left.localeCompare(right)),
           ["Dockerfile", "probe.c"],
         );
-        assert.deepEqual(readFileSync(join(context, "probe.c")), source);
-        assert.deepEqual(readFileSync(join(context, "Dockerfile")), recipe);
+        assert.deepEqual(readFileSync(join(context, "probe.c")), currentSource);
+        assert.deepEqual(readFileSync(join(context, "Dockerfile")), currentRecipe);
         assert.ok(
           args.includes("--load") &&
             args.includes("--provenance=false") &&
@@ -396,7 +422,7 @@ function orchestration(t, fault = "") {
         if (fault === "inspect-conflict" || fault === "receipt-conflict") {
           const name = fault === "inspect-conflict" ? "inspect.json" : "build-receipt.json";
           writeFileSync(
-            join(root, ".artifacts/gateway-trust-native-capability", name),
+            join(root, directoryName, name),
             "保留合成证据",
           );
         }
@@ -424,7 +450,7 @@ function orchestration(t, fault = "") {
       consume(f.archive);
       if (fault === "retained-evidence-drift")
         writeFileSync(
-          join(root, ".artifacts/gateway-trust-native-capability", "metadata.json"),
+          join(root, directoryName, "metadata.json"),
           "{}",
         );
       return { size: f.archive.length, sha256: sha(f.archive).slice(7) };
@@ -435,7 +461,7 @@ function orchestration(t, fault = "") {
     ports,
     calls,
     context: () => context,
-    directory: join(root, ".artifacts/gateway-trust-native-capability"),
+    directory: join(root, directoryName),
     fixture: f,
   };
 }
@@ -688,4 +714,85 @@ void test("保留归档审核拒绝保留原始字节但不签发成功回执", 
   assert.deepEqual(readFileSync(join(f.destination, "image.tar")), f.fixture.archive);
   assert.equal(existsSync(join(f.destination, "retained-archive-receipt.json")), false);
   assert.equal(existsSync(join(f.directory, "build-receipt.json")), false);
+});
+
+void test("V3 独立固定材料双向拒绝旧版替换及字节漂移", () => {
+  const proof = reviewGatewayTrustCapabilityV3Materials(v3Source, v3Recipe);
+  assert.equal(proof.sourceSha256, "sha256:" + capabilityV3SourceSha256);
+  assert.equal(proof.recipeSha256, sha(v3Recipe));
+  assert.throws(() => reviewGatewayTrustCapabilityV3Materials(source, v3Recipe), /V3 固定源码/u);
+  assert.throws(() => reviewGatewayTrustCapabilityV3Materials(v3Source, recipe), /V3 固定构建配方/u);
+  assert.throws(() => reviewGatewayTrustCapabilityMaterials(v3Source, v3Recipe), /固定源码/u);
+  assert.throws(
+    () => reviewGatewayTrustCapabilityV3Materials(v3Source, Buffer.concat([v3Recipe, Buffer.from("\n")])),
+    /V3 固定构建配方/u,
+  );
+});
+
+void test("V3 三种存储形态保持旧门禁并双向拒绝代次混用", () => {
+  for (const mode of ["manifest", "legacy", "index"]) {
+    const f = fixture(mode, "", true);
+    assert.equal(reviewGatewayTrustCapabilityV3Receipt(f.metadataRaw, f.inspectRaw, f.iid).archivePayloadVerified, false);
+    const report = f.review();
+    assert.equal(report.status, "GATEWAY_TRUST_NATIVE_CAPABILITY_V3_ARCHIVE_REVIEWED");
+    assert.equal(report.elfSha256, sha(f.binary));
+    assert.equal(report.fixedImageVerified, false);
+    assert.equal(report.productionAdmitted, false);
+    assert.throws(
+      () => reviewGatewayTrustCapabilityArchive(f.archive, f.metadataRaw, f.inspectRaw, f.iid),
+      /固定非执行配置/u,
+    );
+    const old = fixture(mode);
+    assert.throws(
+      () => reviewGatewayTrustCapabilityV3Archive(old.archive, old.metadataRaw, old.inspectRaw, old.iid),
+      /固定非执行配置/u,
+    );
+  }
+  for (const fault of ["user", "cmd", "env", "diff", "blob", "unused", "trailing", "extra", "duplicate", "mode", "uid", "interp", "machine", "writable-exec", "checksum"])
+    assert.throws(fixture("manifest", fault, true).review, /可信采集原生能力镜像审核失败/u);
+});
+
+void test("V3 固定构建和归档复验历史并独立保留新镜像证据", async (t) => {
+  const f = orchestration(t, "", true);
+  let checks = 0;
+  const history = () => { checks++; };
+  const build = buildGatewayTrustCapabilityV3(f.root, f.ports, history);
+  assert.equal(checks, 3);
+  assert.equal(build.status, "GATEWAY_TRUST_NATIVE_CAPABILITY_V3_BUILD_RECORDED");
+  assert.equal(Reflect.get(build, "previousV2FailureProjectionSha256"), acceptedV2FailureProjectionSha256);
+  assert.equal(build.archivePayloadVerified, false);
+  const context = f.context();
+  assert.ok(context && !existsSync(context));
+  assert.equal(existsSync(join(f.root, ".artifacts/gateway-trust-native-capability")), false);
+  const report = await reviewGatewayTrustCapabilityV3(f.root, f.ports, history);
+  assert.equal(checks, 5);
+  assert.equal(report.status, "GATEWAY_TRUST_NATIVE_CAPABILITY_V3_ARCHIVE_REVIEWED");
+  assert.equal(Reflect.get(report, "previousV2FailureProjectionSha256"), acceptedV2FailureProjectionSha256);
+  assert.equal(report.containersCreated, false);
+  assert.equal(report.productionAdmitted, false);
+  assert.equal(sha(readFileSync(join(f.directory, "image.tar"))), report.archiveSha256);
+  assert.throws(() => buildGatewayTrustCapabilityV3(f.root, f.ports, history), /禁止覆盖/u);
+  await assert.rejects(reviewGatewayTrustCapabilityV3(f.root, f.ports, history), /已审核/u);
+});
+
+void test("V3 历史复验失败时拒绝构建、归档与成功回执", async (t) => {
+  for (const rejectedAt of [1, 2, 3]) {
+    const f = orchestration(t, "", true);
+    let checks = 0;
+    assert.throws(() => buildGatewayTrustCapabilityV3(f.root, f.ports, () => {
+      if (++checks === rejectedAt) throw new Error("不可公开的合成诊断");
+    }), /历史复验/u);
+    assert.equal(f.calls.includes("build"), rejectedAt === 3);
+    assert.equal(existsSync(join(f.directory, "build-receipt.json")), false);
+  }
+  for (const rejectedAt of [1, 2]) {
+    const f = orchestration(t, "", true);
+    buildGatewayTrustCapabilityV3(f.root, f.ports, () => {});
+    let checks = 0;
+    await assert.rejects(reviewGatewayTrustCapabilityV3(f.root, f.ports, () => {
+      if (++checks === rejectedAt) throw new Error("不可公开的合成诊断");
+    }), /历史复验/u);
+    assert.equal(f.calls.includes("save"), rejectedAt === 2);
+    assert.equal(existsSync(join(f.directory, "archive-receipt.json")), false);
+  }
 });

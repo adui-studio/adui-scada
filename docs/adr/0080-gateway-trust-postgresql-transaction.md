@@ -2536,3 +2536,19 @@ V2 运行编排仅提供合成测试及未来固定实机装配候选 `runCapabi
 原 C、Dockerfile、固定材料 SHA-256、原镜像/归档、V1/V2 原计划与回执均绑定原字节，禁止原地覆盖或把失败回执当作成功。保留 V1 从未启动及 V2 已退出的原件与名册、原双容器/网络/卷，不重试、不直接 start/run/exec/stop/rm，不改宿主权限、seccomp、No New Privileges、CapDrop、UID/GID、GroupAdd、资源限制或日志配置。建议由维护者明确批准独立新代次候选：新源码/配方/材料和独立证据目录，保留原入口及原摘要；身份仅兼容空补充组或唯一固定主组 999，拒绝其他组、重复/多个组及系统调用错误；另增有界固定身份子阶段诊断，不输出原始身份、凭据或环境。新代次镜像构建/审核、停止态创建及首次实际自检分别独立确认，固定新身份与前后原件复验。不得因该候选而提前恢复真实 SCRAM、实际数据库访问、DDL/DML/ACL 或生产准入。E-314 实机取证完成、根因候选强证据支持，实际修复尚未实施或验收。
 
 本轮仅同步文档与上述独立临时进程实验，未改变仓库 C、Dockerfile、MJS、依赖或执行入口，未进行正式 Vite+、全仓中文/配置/文档检查或 Windows/Docker 复验；已取得完整错误复盘并程序化筛查相关条目，未逐段通读，故不在本轮修改代码。
+
+#### 11.8.172 V3 独立原生材料与构建归档候选（E-314）（2026-12-15）
+
+维护者在 `fc746c51afe2cc14d0c13bdb0c7bfc5feea782de` 实际完成 `vp check`（978 个格式文件、789 个受检文件零警告、Lint 或类型错误）、114 份 Markdown 与 Git 差异检查命令，已明确批准 ADR-0080 §11.8.171 的 V3 独立方案并继续仓库开发。授权不等于实际构建、创建或启动授权。V1/V2 保持冻结。
+
+新增 `scripts/gateway-trust-db-native-capabilities-v3.c`、`deploy/docker/Dockerfile.gateway-trust-native-capability-v3`，固定源码 SHA-256 `12aac96f07c82a3dbeb9fd903f221c92521670c7d89dba9129b0627e80eb613b`（Git Blob `d4655322c7ed2f81b742ebb2afbb34225d4d7f69`）、配方 SHA-256 `a37d65d929c9192adb63602bde948be7805ab1a0510fa5fab9e8b016e173a828`（Blob `cb7c088e7f9bff206003c567392d881b147e42e0`）。仅改变 identity() 的补充组判定、固定身份失败子阶段及代次成功帧，原受限打开、memfd 封印/继承及自有子进程逻辑不变。先读组数量，只接受 0 或唯一 999，第二次读数必须为 1；其他或多组拒绝。退出码 31 固定四个 ID、32 组查询、33 组策略、34 No New Privileges、35 capget 查询、36 三组能力位，原参数 2、受限打开 4、封印 5、自有子进程 6 保留。无原始身份或错误正文输出，成功帧为 `GATEWAY_TRUST_NATIVE_CAPABILITY_SELF_TEST_V3`。原 C、Dockerfile、镜像及历史摘要不变。
+
+共享原镜像审核器增加固定 V3 材料、标签、Receipt 与 Archive 包装，私有审核仍按精确代次标签、AMD64 静态 ELF、双层 OCI 描述符/DiffID、仅两文件及其所有者权限验证，双向拒绝代次混用。复用原构建与归档编排，V3 独立目录 `.artifacts/gateway-trust-native-capability-v3`；固定 CLI `scripts/gateway-trust-db-native-capability-build-v3.mjs` 仅接受 `--confirm-build-gateway-trust-native-capability-v3` 或 `--confirm-review-gateway-trust-native-capability-v3`，拒绝额外参数和构建器环境覆盖。不新增依赖、锁文件、运行容器或任意镜像入口。构建沿用固定 default、linux/amd64、独立两文件上下文、network none、pull=false、load、无 provenance/SBOM，保留原预算；不声明缺失固定基础镜像时完全离线。构建前、构建操作前、构建后分别调用冻结历史复验；独立归档前后复验。读取 V1/V2 原件和已退出 V2 固定失败观察，严格绑定维护者完整投影 JSON.stringify 加 LF 的 SHA-256 `1579afab6bc025ebf8b378f123b528cd8f906055f66d3c67b9577b513dc0653d`（协作 Node.js 实际复算，非原始附着或 inspect 文件摘要），同时保留原附着和退出观察摘要。V3 专用名称、标签的容器/网络/卷名册必须为空，V3 停止态和运行证据目录不得存在；观察前后再核对。成功回执绑定新材料、镜像原始检查字节及旧失败身份，复读原件、复验新镜像、拒绝旧 ID/残留/目录冲突，不覆盖、重试或自动清理保留证据。原 V1/V2 独立失败观察逻辑复用，新增的历史复验会进行固定只读 inspect/logs，不启动旧容器。
+
+协作 Linux 6.18.64 / GCC 14.2.0 实际恢复完整 V3 C 原件，重算上述源码 SHA-256 一致，以原 C17、-Wall -Wextra -Werror -Wpedantic、-O2、静态链接、-fno-ident 及无 build-id 参数编译成功。真实独立合成子进程专项 11/11：空组与仅 999 均实际完成固定 V3 成功帧（退出 0、stderr 空），root 组、其他组、多组、重复组均退出 33，错 UID/GID 均 31，无 No New Privileges 为 34，缺少/额外入口参数均 2，拒绝输出均为空。另用独立临时 GNU 链接包装替身注入组数/组读取失败、capget 失败、effective/permitted/inheritable/高 32 位非零能力 7/7，分别退出 32/35/36 且无输出；未为此赋予真实能力。两组共 18 项为局部 Linux 验证，后七项为系统调用替身，不代表 Windows Docker Desktop 运行隔离或原 V2 唯一根因。临时包装程序不进入镜像或仓库。
+
+协作 Node.js 22.16.0 实际恢复 V3 固定入口与新 cases，Git Blob 分别为 `c0ead3ee550df6cc5c80ced7a32dadf9a46dd341`、`1a4aff9e62fdc253136a407eb889739f7524dd3c`，两份 node --check 通过，真实 node --test 新专项 7/7、0 失败/取消/跳过/todo（122.661407ms），含真实非法 CLI、唯一确认及环境覆盖拒绝、原失败投影精确匹配、固定名册与路径、前后漂移拒绝。原镜像 cases 新增 4 组（原 20 + 新 4），V2 失败观察 7 组受接线影响，连同新专项 7 组预计集中 38 项；已接入原 boundary 和共享配置精确断言。共享镜像/编排及 V2 观察回归尚未在完整工作树实际执行。
+
+上一轮仅创建五份未关联的 Git Blob，未更新分支（E-298 同类交付缺口）；本次恢复候选、补齐固定入口、回归及文档，使用原分支单次非强制提交，必须再核对远端 PR HEAD 与 Assignee，不能仅凭对象创建认定交付。协作 Git 直连实际 DNS 失败，无 pnpm、Vite+、Docker；错误复盘全文已获取并程序化筛查相关条目，未完成逐段人工通读，正式共享代码类型、全仓中文、配置及文档门禁待维护者。不得把 Linux 实验或只读诊断视为真实 Docker 验收。
+
+本批只交付 V3 材料、构建/归档候选及回归。尚无实际 V3 镜像、归档、ELF、计划摘要、停止态容器或回执，不实现可实际创建或启动 V3 的 CLI，不伪造新 ID。维护者先集中 38 项增量及质量检查；通过后仅在独占原本机 Docker 且另行明确授权时实施固定 V3 构建，再独立授权归档审核，依据实测新身份推进后续计划、创建和首次启动。原 V1/V2、双容器、网络、卷、原件全部保留，不重试 V2，不访问真实凭据、PostgreSQL，不执行 DDL/DML/ACL，固定生产准入拒绝。PR #308 保持 Draft、Assignee `adui-dev`，不合并。E-314 实际 Docker 修复尚未关闭。

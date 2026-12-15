@@ -204,118 +204,126 @@ export function observeFailureV2(ports, binding) {
   };
 }
 
+/** 装配既有固定只读观察端口，供新代次前后复验；不启动容器或写回执。
+ * @param {string} root 固定仓库根目录
+ * @param {DockerRun} run 固定本机只读命令端口
+ */
+export async function createAcceptedV2FailureObserver(root, run) {
+  const { acceptedV2Binding, acceptedV2ReceiptSha256 } =
+    await import("./gateway-trust-db-native-capability-runtime-v2.mjs");
+  const {
+    acceptedCapabilityStoppedBinding: original,
+    acceptedCapabilityHostIdentity: host,
+    capabilityStoppedReceipt,
+  } = await import("./gateway-trust-db-native-capability-runtime.mjs");
+  const { reviewStopped } = await import("./gateway-trust-db-native-capability-stopped.mjs");
+  const { reviewV2Roster } = await import("./gateway-trust-db-native-capability-v2.mjs");
+  const { recheckGatewayTrustCapabilityStoppedHost } =
+    await import("./gateway-trust-db-native-capability-isolation.mjs");
+  const { reviewGatewayTrustCapabilityArchive, reviewGatewayTrustCapabilityMaterials } =
+    await import("./gateway-trust-db-native-capability-image.mjs");
+  const { fixedDirectory, readBounded } = await import("./gateway-trust-db-native-build-run.mjs");
+  const binding = Object.freeze({
+    ...acceptedV2Binding,
+    stoppedReceiptSha256: acceptedV2ReceiptSha256,
+  });
+  const parent = fixedDirectory(join(root, ".artifacts"));
+  const oldStopped = join(parent, "gateway-trust-native-capability-stopped-review");
+  const newStopped = join(parent, "gateway-trust-native-capability-stopped-review-v2");
+  const directory = join(parent, "gateway-trust-native-capability-runtime-review-v2");
+  /** @param {string} path 固定目录 @param {string[]} expected 精确证据名册 */
+  function roster(path, expected) {
+    fixedDirectory(path);
+    const names = readdirSync(path);
+    if (names.length !== expected.length || !expected.every((name) => names.includes(name)))
+      fail("固定证据名册");
+  }
+  /** @param {string} path 固定停止态目录 @param {typeof original} value 已验收绑定 @param {boolean} v2 修正代次 */
+  function pair(path, value, v2) {
+    roster(path, ["create-intent.json", "stopped-receipt.json"]);
+    const intent =
+      JSON.stringify({ imageId: value.imageId, planSha256: value.planSha256 }) + "\n";
+    const receipt = JSON.stringify(capabilityStoppedReceipt(value, v2)) + "\n";
+    if (
+      !readBounded(join(path, "create-intent.json"), limit).equals(Buffer.from(intent)) ||
+      !readBounded(join(path, "stopped-receipt.json"), limit).equals(Buffer.from(receipt))
+    )
+      fail("停止态原件漂移");
+  }
+  return () => observeFailureV2(
+    {
+      run,
+      readEvidence() {
+        fixedDirectory(parent);
+        try {
+          lstatSync(join(parent, "gateway-trust-native-capability-runtime-review"));
+          fail("旧运行目录存在");
+        } catch (error) {
+          if (!(error instanceof Error && "code" in error && error.code === "ENOENT"))
+            throw error;
+        }
+        pair(oldStopped, original, false);
+        pair(newStopped, acceptedV2Binding, true);
+        roster(directory, ["run-intent.json", "attach-observation.json"]);
+        return {
+          intent: readBounded(join(directory, "run-intent.json"), limit),
+          observation: readBounded(join(directory, "attach-observation.json"), limit),
+        };
+      },
+      recheckHost() {
+        const r = run(
+          ["container", "inspect", "--format", "{{json .}}", original.containerId],
+          false,
+          30000,
+        );
+        if (
+          r.error ||
+          r.status !== 0 ||
+          r.stderr !== "" ||
+          reviewStopped(r.stdout, original.containerId) !== original.inspectSha256
+        )
+          fail("原 V1 停止态漂移");
+        reviewV2Roster(run, binding.containerId);
+        const observed = recheckGatewayTrustCapabilityStoppedHost(
+          root,
+          {
+            run(args, show, timeout) {
+              if (show || timeout !== 30000) fail("原宿主只读命令边界");
+              const result = run(args, false, timeout);
+              if (
+                result.error ||
+                result.status !== 0 ||
+                result.stderr !== "" ||
+                Buffer.byteLength(result.stdout) > limit
+              )
+                fail("原宿主只读观察");
+              return result;
+            },
+            fixedDirectory,
+            readBounded,
+            reviewArchive: reviewGatewayTrustCapabilityArchive,
+            reviewMaterials: reviewGatewayTrustCapabilityMaterials,
+          },
+          original.containerId,
+        );
+        if (!isDeepStrictEqual(observed, host)) fail("固定宿主身份漂移");
+        reviewV2Roster(run, binding.containerId);
+      },
+    },
+    binding,
+  );
+}
+
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
   let stage = "固定确认";
   try {
     requireFailureConfirmation(process.argv.slice(2));
     stage = "加载固定只读端口";
-    const { acceptedV2Binding, acceptedV2ReceiptSha256 } =
-      await import("./gateway-trust-db-native-capability-runtime-v2.mjs");
-    const {
-      acceptedCapabilityStoppedBinding: original,
-      acceptedCapabilityHostIdentity: host,
-      capabilityStoppedReceipt,
-    } = await import("./gateway-trust-db-native-capability-runtime.mjs");
-    const { reviewStopped } = await import("./gateway-trust-db-native-capability-stopped.mjs");
-    const { reviewV2Roster } = await import("./gateway-trust-db-native-capability-v2.mjs");
-    const { recheckGatewayTrustCapabilityStoppedHost } =
-      await import("./gateway-trust-db-native-capability-isolation.mjs");
-    const { reviewGatewayTrustCapabilityArchive, reviewGatewayTrustCapabilityMaterials } =
-      await import("./gateway-trust-db-native-capability-image.mjs");
-    const { fixedDirectory, readBounded } = await import("./gateway-trust-db-native-build-run.mjs");
     const { createLocalDockerRunner } = await import("./docker-opcua-lab.mjs");
-    const binding = Object.freeze({
-      ...acceptedV2Binding,
-      stoppedReceiptSha256: acceptedV2ReceiptSha256,
-    });
-    const root = resolve(import.meta.dirname, "..");
-    const parent = fixedDirectory(join(root, ".artifacts"));
-    const oldStopped = join(parent, "gateway-trust-native-capability-stopped-review");
-    const newStopped = join(parent, "gateway-trust-native-capability-stopped-review-v2");
-    const directory = join(parent, "gateway-trust-native-capability-runtime-review-v2");
     const { run } = createLocalDockerRunner();
-    /** @param {string} path 固定目录 @param {string[]} expected 精确证据名册 */
-    function roster(path, expected) {
-      fixedDirectory(path);
-      const names = readdirSync(path);
-      if (names.length !== expected.length || !expected.every((name) => names.includes(name)))
-        fail("固定证据名册");
-    }
-    /** @param {string} path 固定停止态目录 @param {typeof original} value 已验收绑定 @param {boolean} v2 修正代次 */
-    function pair(path, value, v2) {
-      roster(path, ["create-intent.json", "stopped-receipt.json"]);
-      const intent =
-        JSON.stringify({ imageId: value.imageId, planSha256: value.planSha256 }) + "\n";
-      const receipt = JSON.stringify(capabilityStoppedReceipt(value, v2)) + "\n";
-      if (
-        !readBounded(join(path, "create-intent.json"), limit).equals(Buffer.from(intent)) ||
-        !readBounded(join(path, "stopped-receipt.json"), limit).equals(Buffer.from(receipt))
-      )
-        fail("停止态原件漂移");
-    }
+    const observe = await createAcceptedV2FailureObserver(resolve(import.meta.dirname, ".."), run);
     stage = "固定失败现场只读观察";
-    const report = observeFailureV2(
-      {
-        run,
-        readEvidence() {
-          fixedDirectory(parent);
-          try {
-            lstatSync(join(parent, "gateway-trust-native-capability-runtime-review"));
-            fail("旧运行目录存在");
-          } catch (error) {
-            if (!(error instanceof Error && "code" in error && error.code === "ENOENT"))
-              throw error;
-          }
-          pair(oldStopped, original, false);
-          pair(newStopped, acceptedV2Binding, true);
-          roster(directory, ["run-intent.json", "attach-observation.json"]);
-          return {
-            intent: readBounded(join(directory, "run-intent.json"), limit),
-            observation: readBounded(join(directory, "attach-observation.json"), limit),
-          };
-        },
-        recheckHost() {
-          const r = run(
-            ["container", "inspect", "--format", "{{json .}}", original.containerId],
-            false,
-            30000,
-          );
-          if (
-            r.error ||
-            r.status !== 0 ||
-            r.stderr !== "" ||
-            reviewStopped(r.stdout, original.containerId) !== original.inspectSha256
-          )
-            fail("原 V1 停止态漂移");
-          reviewV2Roster(run, binding.containerId);
-          const observed = recheckGatewayTrustCapabilityStoppedHost(
-            root,
-            {
-              run(args, show, timeout) {
-                if (show || timeout !== 30000) fail("原宿主只读命令边界");
-                const result = run(args, false, timeout);
-                if (
-                  result.error ||
-                  result.status !== 0 ||
-                  result.stderr !== "" ||
-                  Buffer.byteLength(result.stdout) > limit
-                )
-                  fail("原宿主只读观察");
-                return result;
-              },
-              fixedDirectory,
-              readBounded,
-              reviewArchive: reviewGatewayTrustCapabilityArchive,
-              reviewMaterials: reviewGatewayTrustCapabilityMaterials,
-            },
-            original.containerId,
-          );
-          if (!isDeepStrictEqual(observed, host)) fail("固定宿主身份漂移");
-          reviewV2Roster(run, binding.containerId);
-        },
-      },
-      binding,
-    );
+    const report = observe();
     process.stdout.write(JSON.stringify(report) + "\n");
   } catch (error) {
     process.stderr.write(
