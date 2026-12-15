@@ -362,7 +362,11 @@ export async function reviewRetainedGatewayTrustCapability(
   } catch {
     fail("保留镜像归档读取");
   }
-  if (!Number.isSafeInteger(output.size) || output.size <= 0 || output.size > capabilityArchiveLimit)
+  if (
+    !Number.isSafeInteger(output.size) ||
+    output.size <= 0 ||
+    output.size > capabilityArchiveLimit
+  )
     fail("保留镜像归档字节范围");
   const size = chunks.reduce((total, chunk) => total + chunk.length, 0);
   if (size !== output.size) fail("保留镜像归档分块长度不一致");
@@ -408,10 +412,14 @@ export async function reviewRetainedGatewayTrustCapability(
   checkedStage("保留镜像审核回执写入", () => {
     ports.fixedDirectory(parent);
     ports.fixedDirectory(destination);
-    writeFileSync(join(destination, "retained-archive-receipt.json"), JSON.stringify(report) + "\n", {
-      flag: "wx",
-      mode: 0o600,
-    });
+    writeFileSync(
+      join(destination, "retained-archive-receipt.json"),
+      JSON.stringify(report) + "\n",
+      {
+        flag: "wx",
+        mode: 0o600,
+      },
+    );
   });
   return report;
 }

@@ -182,9 +182,7 @@ function fixture(mode = "manifest", fault = "") {
     Architecture: "amd64",
     RootFS: { Type: "layers", Layers: diffIds },
     Config:
-      fault === "args-escaped-drift"
-        ? { ...config.config, ArgsEscaped: false }
-        : config.config,
+      fault === "args-escaped-drift" ? { ...config.config, ArgsEscaped: false } : config.config,
   };
   files.set("oci-layout", encode({ imageLayoutVersion: "1.0.0" }));
   files.set("index.json", encode({ schemaVersion: 2, manifests: [target] }));
@@ -328,7 +326,11 @@ function orchestration(t, fault = "") {
   writeFileSync(join(root, "deploy/docker/Dockerfile.gateway-trust-native-capability"), recipe);
   const f = fixture(
     "manifest",
-    fault === "retained-archive-invalid" ? "extra" : fault.startsWith("retained-") ? "args-escaped" : "",
+    fault === "retained-archive-invalid"
+      ? "extra"
+      : fault.startsWith("retained-")
+        ? "args-escaped"
+        : "",
   );
   /** @type {string[]} 固定 Docker 调用顺序 */
   const calls = [];
@@ -421,7 +423,10 @@ function orchestration(t, fault = "") {
       assert.ok(f.archive.length <= limit && timeout === 900000);
       consume(f.archive);
       if (fault === "retained-evidence-drift")
-        writeFileSync(join(root, ".artifacts/gateway-trust-native-capability", "metadata.json"), "{}");
+        writeFileSync(
+          join(root, ".artifacts/gateway-trust-native-capability", "metadata.json"),
+          "{}",
+        );
       return { size: f.archive.length, sha256: sha(f.archive).slice(7) };
     },
   };
@@ -625,22 +630,37 @@ void test("保留镜像仅独立导出和审核且不恢复原构建回执", asy
   assert.equal(report.fixedImageVerified, false);
   assert.equal(report.sourceAuthenticated, false);
   assert.equal(report.productionAdmitted, false);
-  assert.deepEqual(readdirSync(f.directory).sort((a, b) => a.localeCompare(b)), ["iid.txt", "metadata.json"]);
-  assert.deepEqual(readFileSync(join(f.destination, "observed-inspect.json")), f.fixture.inspectRaw);
+  assert.deepEqual(
+    readdirSync(f.directory).sort((a, b) => a.localeCompare(b)),
+    ["iid.txt", "metadata.json"],
+  );
+  assert.deepEqual(
+    readFileSync(join(f.destination, "observed-inspect.json")),
+    f.fixture.inspectRaw,
+  );
   assert.equal(sha(readFileSync(join(f.destination, "image.tar"))), report.archiveSha256);
-  await assert.rejects(reviewRetainedGatewayTrustCapability(f.root, f.ports, f.expected), /禁止覆盖/u);
+  await assert.rejects(
+    reviewRetainedGatewayTrustCapability(f.root, f.ports, f.expected),
+    /禁止覆盖/u,
+  );
   assert.deepEqual(f.calls, ["inspect", "save", "inspect"]);
 });
 
 void test("保留镜像拒绝原件及观察摘要不匹配且不导出", async (t) => {
   const f = retainedFixture(t);
   await assert.rejects(
-    reviewRetainedGatewayTrustCapability(f.root, f.ports, { ...f.expected, metadataSha256: sha(Buffer.from("合成")) }),
+    reviewRetainedGatewayTrustCapability(f.root, f.ports, {
+      ...f.expected,
+      metadataSha256: sha(Buffer.from("合成")),
+    }),
     /原只读观察摘要不匹配/u,
   );
   assert.deepEqual(f.calls, []);
   await assert.rejects(
-    reviewRetainedGatewayTrustCapability(f.root, f.ports, { ...f.expected, inspectSha256: sha(Buffer.from("合成")) }),
+    reviewRetainedGatewayTrustCapability(f.root, f.ports, {
+      ...f.expected,
+      inspectSha256: sha(Buffer.from("合成")),
+    }),
     /原只读镜像观察摘要不匹配/u,
   );
   assert.deepEqual(f.calls, ["inspect"]);
