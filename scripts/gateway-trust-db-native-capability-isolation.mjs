@@ -183,8 +183,8 @@ function query(ports, args) {
   return result.stdout;
 }
 
-/** @param {IsolationPorts} ports 固定只读端口 @param {Buffer} inspect 已验收镜像检查字节 @param {string} iid 固定镜像 */
-function host(ports, inspect, iid) {
+/** @param {IsolationPorts} ports 固定只读端口 @param {Buffer} inspect 已验收镜像检查字节 @param {string} iid 固定镜像 @param {string} [containerId] 创建后唯一容器身份 */
+function host(ports, inspect, iid, containerId = "") {
   const engineId = query(ports, ["info", "--format", "{{.ID}}"]).trim();
   if (!/^[A-Za-z0-9:_-]{1,256}$/u.test(engineId)) fail("本机引擎身份");
   const options = query(ports, ["info", "--format", "{{json .SecurityOptions}}"]);
@@ -214,7 +214,8 @@ function host(ports, inspect, iid) {
     ["network", "ls", "--quiet", "--filter", "label=" + scope],
     ["volume", "ls", "--quiet", "--filter", "label=" + scope],
   ];
-  if (filters.some((args) => query(ports, args).trim() !== "")) fail("独立合成实验资源残留");
+  if (filters.some((args, index) => query(ports, args).trim() !== (index < 2 ? containerId : "")))
+    fail(containerId ? "独立合成实验资源名册漂移" : "独立合成实验资源残留");
   return {
     engineIdSha256: sha(Buffer.from(engineId)),
     securityOptionsSha256: sha(Buffer.from(options)),
@@ -306,6 +307,35 @@ export function planGatewayTrustCapabilityIsolation(root, ports, expected = acce
     databaseAuthenticated: false,
     startupAdmitted: false,
     productionAdmitted: false,
+  });
+}
+
+/**
+ * 创建后仍使用原固定原件、同一镜像及本机宿主双次复验。
+ * 不接受旧容器作为创建来源，不签发启动授权。
+ * @param {string} root 仓库固定根目录
+ * @param {IsolationPorts} ports 固定只读端口
+ * @param {string} containerId 本次创建返回完整身份
+ * @param {AcceptedObservation} [expected] 合成回归身份，真实入口使用固定值
+ */
+export function recheckGatewayTrustCapabilityStoppedHost(root, ports, containerId, expected = accepted) {
+  if (!/^[0-9a-f]{64}$/u.test(containerId)) fail("创建后完整容器身份");
+  const saved = step("创建后保留原件读取", () => evidence(root, ports));
+  verifyEvidence(saved, ports, expected);
+  const before = host(ports, saved.inspect, expected.imageId, containerId);
+  const after = host(ports, saved.inspect, expected.imageId, containerId);
+  if (!isDeepStrictEqual(before, after)) fail("本机引擎或安全选项漂移");
+  const again = step("创建后保留原件复读", () => evidence(root, ports));
+  const buffers = Object.values(again);
+  if (!Object.values(saved).every((bytes, index) => buffers[index]?.equals(bytes)))
+    fail("保留原件观察期间变化");
+  return Object.freeze({
+    imageId: expected.imageId,
+    archiveSha256: expected.archiveSha256,
+    elfSha256: expected.elfSha256,
+    observedInspectSha256: expected.inspectSha256,
+    retainedReceiptSha256: sha(saved.receipt),
+    ...before,
   });
 }
 

@@ -16,6 +16,7 @@ import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import {
   planGatewayTrustCapabilityIsolation,
+  recheckGatewayTrustCapabilityStoppedHost,
   requireGatewayTrustCapabilityIsolationConfirmation,
 } from "./gateway-trust-db-native-capability-isolation.mjs";
 
@@ -350,4 +351,62 @@ void test("真实 CLI 只接受固定只读确认，不接受启动或附加参�
     assert.equal(result.stdout, "");
     assert.match(result.stderr, /唯一固定只读计划确认参数/u);
   }
+});
+
+/** @param {ReturnType<typeof fixture>} f 原隔离计划夹具 @param {string} fault 固定创建后观察故障 */
+function stoppedHost(f, fault = "") {
+  const id = "a".repeat(64);
+  let volumes = 0;
+  const ports = {
+    ...f.ports,
+    /** @param {string[]} args 固定观察命令 @param {boolean} show 是否回显 @param {number} timeout 查询截止 */
+    run(args, show, timeout) {
+      const result = f.ports.run(args, show, timeout);
+      if (args[0] === "container") {
+        const isName = args.at(-1)?.startsWith("name=");
+        if (fault === "name" && isName) return { ...result, stdout: "" };
+        if (fault === "label" && !isName) return { ...result, stdout: id + "\n" + "b".repeat(64) };
+        return { ...result, stdout: id + "\n" };
+      }
+      if (fault === "network" && args[0] === "network") return { ...result, stdout: "残留" };
+      if (args[0] === "volume") {
+        volumes++;
+        if (fault === "volume") return { ...result, stdout: "残留" };
+        if (fault === "drift" && volumes === 2) writeFileSync(f.receiptPath, "变化");
+      }
+      return result;
+    },
+  };
+  return () => recheckGatewayTrustCapabilityStoppedHost(f.root, ports, id, f.expected);
+}
+
+void test("创建后原只读审核只接受唯一同次容器且双次复验原件与本机身份", (t) => {
+  const f = fixture(t);
+  const plan = f.plan();
+  const report = stoppedHost(f)();
+  assert.deepEqual(report, {
+    imageId: plan.imageId,
+    archiveSha256: plan.archiveSha256,
+    elfSha256: plan.elfSha256,
+    observedInspectSha256: plan.observedInspectSha256,
+    retainedReceiptSha256: plan.retainedReceiptSha256,
+    engineIdSha256: plan.engineIdSha256,
+    securityOptionsSha256: plan.securityOptionsSha256,
+  });
+  assert.equal(f.calls.length, 28);
+  assert.equal(f.reviews(), 2);
+});
+
+void test("创建后原只读审核拒绝容器名册不一致及专用网络卷残留", (t) => {
+  for (const fault of ["name", "label", "network", "volume"]) {
+    const f = fixture(t);
+    assert.throws(stoppedHost(f, fault), /资源名册漂移/u);
+  }
+});
+
+void test("创建后原只读审核拒绝末次原件漂移及不完整容器身份", (t) => {
+  const f = fixture(t);
+  assert.throws(() => recheckGatewayTrustCapabilityStoppedHost(f.root, f.ports, "invalid", f.expected), /完整容器身份/u);
+  assert.equal(f.calls.length, 0);
+  assert.throws(stoppedHost(f, "drift"), /保留原件观察期间变化/u);
 });

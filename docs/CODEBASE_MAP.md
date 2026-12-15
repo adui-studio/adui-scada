@@ -3107,3 +3107,9 @@ Windows 增量验收：`pnpm run build:core && pnpm run test:gateway:fins && nod
 - `scripts/gateway-trust-db-native-capability-isolation.cases.mjs`：9 组真实 Node/文件系统与合成 Docker/审核器回归；统一测试链 `test:gateway:trust:boundary`。
 
 原 20 项专项及实际归档验收完成；本批实际只读计划待 Windows 验收。详见 ADR-0080 §11.8.158。
+
+### 2026-12-15 · A9-07c3b2 E-310 正式关闭及独立停止态创建候选
+
+- [原隔离计划](../scripts/gateway-trust-db-native-capability-isolation.mjs)：保留原空基线，新增创建后固定完整 ID、双次专用资源名册及原件复读，不签发启动授权。
+- [停止态候选](../scripts/gateway-trust-db-native-capability-stopped.mjs)：固定单次创建、独占意图及回执、停止态配置审核和脱敏诊断；实际创建须单独批准。
+- [隔离专项](../scripts/gateway-trust-db-native-capability-isolation.cases.mjs) 增三项，[停止态专项](../scripts/gateway-trust-db-native-capability-stopped.cases.mjs) 新增十项；联合 22/22，接入原 boundary 测试及共享配置断言。实际 Docker 和正式全仓质量仍待验收。
