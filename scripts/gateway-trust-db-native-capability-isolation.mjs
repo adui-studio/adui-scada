@@ -198,12 +198,18 @@ function host(ports, inspect, iid) {
     )
   )
     fail("本机内置 seccomp 未确认");
-  const current = Buffer.from(
-    query(ports, ["image", "inspect", "--format", "{{json .}}", iid]),
-  );
+  const current = Buffer.from(query(ports, ["image", "inspect", "--format", "{{json .}}", iid]));
   if (!inspect.equals(current)) fail("当前候选镜像身份漂移");
   const filters = [
-    ["container", "ls", "--all", "--quiet", "--no-trunc", "--filter", "name=^/" + containerName + "$"],
+    [
+      "container",
+      "ls",
+      "--all",
+      "--quiet",
+      "--no-trunc",
+      "--filter",
+      "name=^/" + containerName + "$",
+    ],
     ["container", "ls", "--all", "--quiet", "--no-trunc", "--filter", "label=" + scope],
     ["network", "ls", "--quiet", "--filter", "label=" + scope],
     ["volume", "ls", "--quiet", "--filter", "label=" + scope],

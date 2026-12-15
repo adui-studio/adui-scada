@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import {
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
@@ -154,20 +162,52 @@ function fixture(t, fault = "") {
         assert.deepEqual(args, ["image", "inspect", "--format", "{{json .}}", iid]);
         inspections++;
         stdout =
-          fault === "image-drift" && inspections === 1 ||
-          fault === "image-after-drift" && inspections === 2
+          (fault === "image-drift" && inspections === 1) ||
+          (fault === "image-after-drift" && inspections === 2)
             ? "合成漂移"
             : inspect.toString("utf8");
       } else {
         const allowed = [
-          ["container", "ls", "--all", "--quiet", "--no-trunc", "--filter", "name=^/adui-scada-gateway-trust-native-capability-selftest$"],
-          ["container", "ls", "--all", "--quiet", "--no-trunc", "--filter", "label=org.adui.scada.lab=gateway-trust-native-capability-selftest"],
-          ["network", "ls", "--quiet", "--filter", "label=org.adui.scada.lab=gateway-trust-native-capability-selftest"],
-          ["volume", "ls", "--quiet", "--filter", "label=org.adui.scada.lab=gateway-trust-native-capability-selftest"],
+          [
+            "container",
+            "ls",
+            "--all",
+            "--quiet",
+            "--no-trunc",
+            "--filter",
+            "name=^/adui-scada-gateway-trust-native-capability-selftest$",
+          ],
+          [
+            "container",
+            "ls",
+            "--all",
+            "--quiet",
+            "--no-trunc",
+            "--filter",
+            "label=org.adui.scada.lab=gateway-trust-native-capability-selftest",
+          ],
+          [
+            "network",
+            "ls",
+            "--quiet",
+            "--filter",
+            "label=org.adui.scada.lab=gateway-trust-native-capability-selftest",
+          ],
+          [
+            "volume",
+            "ls",
+            "--quiet",
+            "--filter",
+            "label=org.adui.scada.lab=gateway-trust-native-capability-selftest",
+          ],
         ];
         assert.ok(allowed.some((value) => JSON.stringify(value) === JSON.stringify(args)));
         if (fault === "residual-name" && args.at(-1)?.startsWith("name=")) stdout = "合成残留";
-        if (fault === "residual-label" && args[0] === "container" && args.at(-1)?.startsWith("label="))
+        if (
+          fault === "residual-label" &&
+          args[0] === "container" &&
+          args.at(-1)?.startsWith("label=")
+        )
           stdout = "合成残留";
         if (fault === "residual-network" && args[0] === "network") stdout = "合成残留";
         if (fault === "residual-volume" && args[0] === "volume") stdout = "合成残留";
@@ -297,7 +337,12 @@ void test("真实 CLI 只接受固定只读确认，不接受启动或附加参�
     );
     const result = spawnSync(
       process.execPath,
-      [fileURLToPath(new URL("./gateway-trust-db-native-capability-isolation.mjs", import.meta.url)), ...args],
+      [
+        fileURLToPath(
+          new URL("./gateway-trust-db-native-capability-isolation.mjs", import.meta.url),
+        ),
+        ...args,
+      ],
       { encoding: "utf8", timeout: 10000 },
     );
     assert.equal(result.error, undefined);
