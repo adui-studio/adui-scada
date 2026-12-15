@@ -8966,3 +8966,95 @@ node scripts/gateway-trust-db-native-capability-run.mjs --confirm-build-gateway-
 预期状态 `GATEWAY_TRUST_NATIVE_CAPABILITY_BUILD_RECORDED`，contextReclaimed、candidateImageRetained 为 true，archivePayloadVerified、containersCreated、fixedImageVerified、actualCredentialAccessed、databaseAccessed、startupAdmitted、productionAdmitted 为 false。完整返回 JSON 与固定证据目录须保留。异常保留原始证据，禁止自动重试、覆盖或删除。审核入口为 `node scripts/gateway-trust-db-native-capability-run.mjs --confirm-review-gateway-trust-native-capability`，仅在审阅真实构建回执并另行明确确认后执行；审核不得启动容器。
 
 门禁：先完成本批 Windows 增量检查，再单独执行构建确认；审核须在审阅实际构建回执后另行确认；本轮不启动任何候选容器。不修改既有数据库/工具容器、镜像、网络、卷、真实凭据，不访问/认证数据库，不执行清理、DDL/DML、ACL 或生产操作。fixedImageVerified、sourceAuthenticated、startupAdmitted、productionAdmitted 等不得提前置真。PR #308 保持 Draft、Assignee adui-dev，不合并。
+
+### 2026-12-15 · A9-07c3b2 原生能力镜像 Windows 静态验收与实际构建失败
+
+维护者 Windows 从 `ea86cbb2` 快进至 `7dbcc1b9`，格式化工作区新增专项 10/10（151.4002ms，零失败、取消、跳过、todo），Vite+ 966 个文件格式正确、777 个受检文件零警告/Lint/类型错误，11 个 TSConfig 消费端、中文 814 文件、Markdown 114 份及 Git 差异检查通过。维护者提交并推送 `d25593be6a6d1f5b69f14c61e6fc0b6119847a0f`；GitHub 确认为原提交的唯一直接后继，变更仅三份能力镜像 MJS。此前 75 项正式离线回归仍有效，不重复要求验收。
+
+随后固定构建命令仅返回“可信采集原生能力镜像操作未完成，外部诊断已脱敏；保留证据，禁止自动重试”，未提供成功 JSON、实际退出码、证据目录名册或 Docker 构建阶段信息。源码显示外层仅保留 CapabilityRunError；动态导入、本机 Runner、固定材料/目录和共享构建器检查、最终回执写入等其他异常可能落入同一通用分支。构建阶段内部的受控失败通常另有固定阶段，故不能从该输出断言 Docker 已开始构建或推定具体根因。原拒绝保持，实际镜像构建、归档及隔离运行未验收。
+
+**下一次仅只读诊断，不执行构建。** 在仓库根目录使用 PowerShell 7 运行以下临时观察命令。它调用原固定确认的纯参数审核、固定本机 Docker Runner、原材料读取及原默认 builder 检查，不调用 build/review 编排、不启动构建器、不读证据正文、不读取凭据。仅输出固定阶段、布尔比较、名册计数和四个固定文件的大小；不回显原始异常、Docker stdout/stderr、环境值或未知文件名。该命令尚未在维护者 Windows 实际运行，结果只代表当前预检及文件名册观察。
+
+```powershell
+@'
+import { lstatSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+const root = process.cwd();
+const report = { currentPreflight: "未完成", rejectedStage: null, evidenceDirectory: "未核验" };
+let stage = "加载能力镜像模块";
+let fixedDirectory;
+try {
+  const entry = await import("./scripts/gateway-trust-db-native-capability-run.mjs");
+  const image = await import("./scripts/gateway-trust-db-native-capability-image.mjs");
+  stage = "确认参数及环境覆盖检查";
+  entry.requireGatewayTrustCapabilityConfirmation(["--confirm-build-gateway-trust-native-capability"], process.env);
+  stage = "加载本机 Docker Runner";
+  const { createLocalDockerRunner } = await import("./scripts/docker-opcua-lab.mjs");
+  stage = "加载固定文件及构建器审核模块";
+  const helpers = await import("./scripts/gateway-trust-db-native-build-run.mjs");
+  fixedDirectory = helpers.fixedDirectory;
+  stage = "加载归档管道模块";
+  await import("./scripts/gateway-trust-db-native-export.mjs");
+  stage = "本机 Docker 连接预检";
+  const runner = createLocalDockerRunner();
+  stage = "固定 C 源码读取";
+  const source = helpers.readBounded(join(root, "scripts/gateway-trust-db-native-capabilities.c"), 65536);
+  stage = "固定构建配方读取";
+  const recipe = helpers.readBounded(join(root, "deploy/docker/Dockerfile.gateway-trust-native-capability"), 16384);
+  stage = "固定材料字节审核";
+  image.reviewGatewayTrustCapabilityMaterials(source, recipe);
+  stage = "默认内置构建器审核";
+  helpers.requireBuiltinBuilder((args, showOutput, timeout) => {
+    const result = runner.run(args, showOutput, timeout);
+    report.builder = { commandSucceeded: !result.error && result.status === 0 };
+    if (report.builder.commandSucceeded && typeof result.stdout === "string") {
+      const field = (name) => result.stdout.split(/\r?\n/u).filter((line) => line.startsWith(name + ":")).map((line) => line.slice(name.length + 1).trim());
+      const names = field("Name");
+      const endpoints = field("Endpoint");
+      const drivers = field("Driver");
+      const states = field("Status");
+      Object.assign(report.builder, {
+        nameCount: names.length,
+        namesMatch: names.length === 2 && names.every((name) => name === "default"),
+        driverMatches: drivers.length === 1 && drivers[0] === "docker",
+        endpointMatches: endpoints.length === 1 && ["default", "npipe:////./pipe/docker_engine", "npipe:////./pipe/dockerDesktopLinuxEngine"].includes(endpoints[0]),
+        statusMatches: states.length === 1 && states[0] === "running",
+        errorFieldCount: field("Error").length,
+        driverOptionsFieldCount: field("Driver Options").length
+      });
+    }
+    return result;
+  });
+  report.currentPreflight = "通过";
+} catch {
+  report.currentPreflight = "拒绝";
+  report.rejectedStage = stage;
+}
+if (fixedDirectory) {
+  try {
+    const parent = fixedDirectory(join(root, ".artifacts"));
+    const directory = fixedDirectory(join(parent, "gateway-trust-native-capability"));
+    report.evidenceDirectory = "存在";
+    report.evidenceEntryCount = readdirSync(directory).length;
+    report.evidenceFiles = {};
+    for (const name of ["metadata.json", "iid.txt", "inspect.json", "build-receipt.json"]) {
+      try {
+        const stat = lstatSync(join(directory, name));
+        report.evidenceFiles[name] = { regularSingleLink: stat.isFile() && stat.nlink === 1, bytes: stat.size };
+      } catch (error) {
+        report.evidenceFiles[name] = error?.code === "ENOENT" ? "缺失" : "未核验";
+      }
+    }
+  } catch (error) {
+    report.evidenceDirectory = error?.code === "ENOENT" ? "缺失" : "未核验";
+  }
+}
+console.log(JSON.stringify(report, null, 2));
+'@ | node --input-type=module -
+```
+
+原目录缺失不证明从未尝试构建；目录存在且元数据缺失不证明镜像不存在；metadata/iid 存在但 inspect 缺失也不能单独认定某一审核条件失败；inspect 存在而正式回执缺失不得追认成功。原构建失败及本次观察分开记录。若预检通过仍需结合证据名册定位原阶段，不自动重试。
+
+下一步仅通过现有只读导出函数核对当前预检及固定证据目录名册，参见 VALIDATION 的本批追加说明；当前观察不追认此前的成功构建或恢复原授权。禁止重试、覆盖、删除/重命名失败证据或镜像、启动任何候选容器、操作原双容器/网络/卷、读取实际凭据、访问数据库、执行 DDL/DML/ACL 或生产操作。所有实际准入继续关闭。PR #308 保持 Draft、Assignee adui-dev，不合并。
+
+本批仅更新文档及只读观察操作说明，不修改仓库可执行源码、依赖或配置。已取得当前 2680 行 AI_MISTAKES.md 原文并核对 E-204、E-224、E-289、E-294 的同类诊断问题，未完成逐段通读，不开始代码修改。当前新文档正式 Vite+ / docs:check 未执行。
