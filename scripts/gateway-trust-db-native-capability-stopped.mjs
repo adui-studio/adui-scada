@@ -16,6 +16,20 @@ const labels = {
     "03891c38578423412323a0dbdda9ba07eb60fef696f17c332471509557fd1eda",
   "org.adui.scada.lab": "gateway-trust-native-capability-selftest",
 };
+// V3 身份来自维护者实际只读计划，不以旧描述符长度推导。
+const v3ImageId = "sha256:f12ceb8bc1226fce0d352c5ab08e2214bfb8f77e525923649be2d0ed432bc331";
+const v3ManifestSize = 668;
+const v3ManifestMediaType = "application/vnd.oci.image.manifest.v1+json";
+const v3Labels = {
+  "org.adui.scada.scope": "gateway-trust-native-capability-v3",
+  "org.adui.scada.source.sha256":
+    "12aac96f07c82a3dbeb9fd903f221c92521670c7d89dba9129b0627e80eb613b",
+  "org.adui.scada.lab": "gateway-trust-native-capability-selftest-v3",
+};
+const priorCapabilityIds = new Set([
+  "b00efba55aad60ac8c16d49c52683696ac3c77d88e6656676748914fac48a5ef",
+  "f161c21c4e2bf23da5fea61a0f63bb64f45b0be6d45baf2ff3a8c20e8ae3e8c7",
+]);
 const zeroTime = "0001-01-01T00:00:00Z";
 const digest = /^sha256:[0-9a-f]{64}$/u;
 const idPattern = /^[0-9a-f]{64}$/u;
@@ -132,25 +146,51 @@ export function stoppedCreateArgsV2() {
   });
 }
 
+/** V3 仅替换实际已审核的新镜像、专用名称及标签，保留禁压缩日志。 */
+export function stoppedCreateArgsV3() {
+  return stoppedCreateArgsV2().map((arg) => {
+    if (arg === name + "-v2") return name + "-v3";
+    if (arg === scope + "-v2") return scope + "-v3";
+    return arg === imageId ? v3ImageId : arg;
+  });
+}
+
 /** @param {string} raw 原停止态观察 @param {string} id 原完整容器身份 */
 export function reviewStopped(raw, id) {
-  return reviewStoppedGeneration(raw, id, false);
+  return reviewStoppedGeneration(raw, id, 1);
 }
 
 /** @param {string} raw 修正代次实际停止态观察 @param {string} id 新完整容器身份 */
 export function reviewStoppedV2(raw, id) {
-  return reviewStoppedGeneration(raw, id, true);
+  return reviewStoppedGeneration(raw, id, 2);
 }
 
-/** @param {string} raw 同次完整观察 @param {string} id 本次完整身份 @param {boolean} v2 修正代次 */
-function reviewStoppedGeneration(raw, id, v2) {
+/** @param {string} raw V3 完整停止态观察 @param {string} id 新完整容器身份 */
+export function reviewStoppedV3(raw, id) {
+  if (priorCapabilityIds.has(id)) fail("V3 禁止旧容器身份");
+  return reviewStoppedGeneration(raw, id, 3);
+}
+
+/** @param {string} raw 同次完整观察 @param {string} id 本次完整身份 @param {1 | 2 | 3} generation 固定代次 */
+function reviewStoppedGeneration(raw, id, generation) {
+  const expectedImage = generation === 3 ? v3ImageId : imageId;
+  const expectedSize = generation === 3 ? v3ManifestSize : 668;
+  const expectedMediaType = generation === 3
+    ? v3ManifestMediaType
+    : "application/vnd.oci.image.manifest.v1+json";
+  const expectedName = name + (generation === 1 ? "" : "-" + "v" + generation);
+  const expectedLabels = generation === 3
+    ? v3Labels
+    : generation === 2
+      ? { ...labels, "org.adui.scada.lab": "gateway-trust-native-capability-selftest-v2" }
+      : labels;
   if (!idPattern.test(id) || Buffer.byteLength(raw, "utf8") > 1024 * 1024) fail("容器观察边界");
   const item = step("容器观察格式", () => JSON.parse(raw));
   if (!item || typeof item !== "object" || Array.isArray(item)) fail("容器观察格式");
   const s = item.State;
   if (
     item.Id !== id ||
-    item.Name !== "/" + name + (v2 ? "-v2" : "") ||
+    item.Name !== "/" + expectedName ||
     item.RestartCount !== 0 ||
     s?.Status !== "created" ||
     s.Running !== false ||
@@ -167,10 +207,10 @@ function reviewStoppedGeneration(raw, id, v2) {
     fail("完整身份或从未启动状态");
   const d = item.ImageManifestDescriptor;
   if (
-    item.Image !== imageId ||
-    d?.digest !== imageId ||
-    d.mediaType !== "application/vnd.oci.image.manifest.v1+json" ||
-    d.size !== 668 ||
+    item.Image !== expectedImage ||
+    d?.digest !== expectedImage ||
+    d.mediaType !== expectedMediaType ||
+    d.size !== expectedSize ||
     (d.platform != null &&
       (d.platform.os !== "linux" ||
         d.platform.architecture !== "amd64" ||
@@ -182,17 +222,12 @@ function reviewStoppedGeneration(raw, id, v2) {
   const c = item.Config;
   if (
     c?.User !== "999:999" ||
-    c.Image !== imageId ||
+    c.Image !== expectedImage ||
     item.Path !== "/capability-selftest" ||
     !isDeepStrictEqual(item.Args, ["--self-test"]) ||
     !isDeepStrictEqual(c.Entrypoint, ["/capability-selftest"]) ||
     !isDeepStrictEqual(c.Cmd, ["--self-test"]) ||
-    !isDeepStrictEqual(
-      c.Labels,
-      v2
-        ? { ...labels, "org.adui.scada.lab": "gateway-trust-native-capability-selftest-v2" }
-        : labels,
-    ) ||
+    !isDeepStrictEqual(c.Labels, expectedLabels) ||
     c.OpenStdin !== false ||
     c.StdinOnce !== false ||
     c.AttachStdin !== false ||
@@ -242,7 +277,7 @@ function reviewStoppedGeneration(raw, id, v2) {
     !isDeepStrictEqual(h.RestartPolicy, { Name: "no", MaximumRetryCount: 0 }) ||
     !isDeepStrictEqual(h.LogConfig, {
       Type: "local",
-      Config: v2
+      Config: generation !== 1
         ? { "max-size": "1m", "max-file": "1", compress: "false" }
         : { "max-size": "1m", "max-file": "1" },
     })

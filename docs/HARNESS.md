@@ -8614,3 +8614,13 @@ Windows 新候选验收命令与局部验证边界见 [VALIDATION](VALIDATION.md
 协作 Linux Node.js 22.16.0 实际恢复候选源码，Git Blob `dbed38435e124d9612fc6a4c86ade65ada277ce6` 与远端候选完全一致；新增 cases Blob `d92bb6ffa5ac531daf01c4fa679f2ef9c3e6cf40`，两份 node --check 均通过。实际 node --test 10/10、零失败/取消/跳过/todo（205.568563ms），包括固定确认、真实非法 CLI 子进程、实际回执文本正向及篡改拒绝、旧身份和资源名册、宿主漂移、实际临时目录名册和合成材料拒绝。原归档投影 39 字段/2412 字节及构建投影 27 字段/1676 字节，实际 Node SHA-256 复算均与固定值一致；未取得 Windows 原始 OCI 文件或 Docker，未运行完整成功计划。真实 CLI 六个依赖模块的八个导出名称已从固定父提交静态核对。新增专项接入 boundary 及共享配置精确断言，不改依赖、锁文件或原 V1/V2/V3 构建归档实现。
 
 错误复盘全文 2805 行已重新取得并程序化筛查，相关 E-258、263、265、285、288～314 条目已核对，未完成逐段人工通读。本次恢复上轮候选、增加离线回归和文档；协作环境 Git 直连 DNS 失败，无 pnpm、vp、Docker，未执行正式全仓类型、Lint、中文、共享配置和文档检查。未获得实际 V3 计划摘要，停止态创建候选及实际创建入口不在本次提交，须在只读计划验收后绑定实际摘要继续；不伪造计划或容器 ID。E-314 仍待真实内核自检，不合并 PR #308，不改变 Assignee `adui-dev`。
+
+### 2026-12-15 · A9-07c3b2 V3 实际只读计划验收与停止态创建候选
+
+维护者 Windows 在 b8d6b5d6 格式化工作区通过计划专项 10/10（152.3496ms，零失败/取消/跳过/todo）、中文 831 文件、Vite+ 982 格式/793 受检零警告错误、共享配置 11、Markdown 114 和 Git 差异检查。格式化提交 84bafd67d8cb64b9f114fffb3a47bf3d667e77c7 已推送，远端比较仅两份 MJS 排版调整。实际 V3 固定只读计划返回 `GATEWAY_TRUST_NATIVE_CAPABILITY_ISOLATION_V3_PLAN`、退出 0、planSha256=`sha256:5443e20a2347f145cf9e1db96faca74b9c32ae61e0048eb005300d040494de9f`；新镜像及平台 Manifest 均为 `sha256:f12ceb8bc1226fce0d352c5ab08e2214bfb8f77e525923649be2d0ed432bc331`，实际 Manifest 大小 668、媒体类型 `application/vnd.oci.image.manifest.v1+json`，原 iid.txt SHA-256=`8c295a2964835741532d993684df12815f876409e86fa22592a31814423d415c`。协作 Node 实际复算 43 字段紧凑 JSON 加 LF 为 3539 字节、SHA-256 `1412c59415e4145ea493df9b9955a18e6123c04829e52c93127ae29343d5ebdb`，23 个绑定字段（含 38 字段契约）的摘要与 planSha256 一致，原归档身份逐项一致；所有创建/启动、运行、认证及准入标志仍为 false。
+
+新增固定 `gateway-trust-db-native-capability-stopped-v3.mjs`，独立确认后重新审核完整实际计划与摘要，独占登记新意图，复用原计划内核按阶段复验六原件、V1/V2 冻结历史、宿主与名册（创建前空、创建后唯一完整新 ID）。共享停止态审核按固定代次选择身份、实际 Manifest 和标签，V1/V2 的参数、审核及原字节摘要语义保留。V3 单次固定 create，禁止拉取、额外权限及旧 ID，保持 local 日志 compress=false。首次完整 inspect、独立 logs（退出 0、stdout/stderr 均空）、创建后绑定与名册复验、末次 inspect 原字节一致后才独占留存并复读回执。意图及父/子目录身份、精确名册复验；失败保留现场，不重试、删除、接管或启动。
+
+协作 Linux Node 22.16.0 实际新增 13 项及原 V3 计划 10 项联合 23/23（150.623685ms），零失败/取消/跳过/todo。原计划 cases 使用 b8d6b5d6 未格式化原 Blob d92bb6ffa5ac531daf01c4fa679f2ef9c3e6cf40，并非 84bafd67 格式化 Blob。四份候选 node --check 通过，实测 Blob：计划 3b033e47fac8caa6edcdaeb2ada9f07702809572、共享停止态 4a1424741e9b2ca1a94542cbd0b89d7ab496177c、新停止态 9310158715d8bca9a35feaf5be8c89470573b407、新 cases fd23c7404af032c314f149d4f5240eb44ef9f38c。局部 TypeScript 5.8.3 strict checkJs 实际发现 lstatSync 类型可含 undefined（E-315），修正后复验 23/23；最终局部类型检查仍因未恢复的六个动态导入模块报告 10 个 TS2307，不宣称完整类型通过。未运行原停止态/V2 历史专项、正式全仓质量、实际 Docker；Git 直连 DNS 不通。错误复盘全文已获取并程序化筛查，未逐段通读，本次推进候选但不视为满足全文通读前置门禁。
+
+实际停止态创建及首次启动均未执行，E-314 尚未关闭，真实数据库、凭据、生产上行、设备写入全部拒绝。未重建或导出镜像，原 V1/V2 和双容器证据保持。PR #308 保持 Draft、Assignee adui-dev，不合并，不改变研发路线。

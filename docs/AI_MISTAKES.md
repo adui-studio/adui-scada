@@ -2802,3 +2802,9 @@ E-294 后续实机观察（2026-12-14）：维护者 Windows 第二次固定只�
 > 本轮协作环境实际从该固定 HEAD 读取完整 V3 C 源码、恢复 12138 字节并复算 SHA-256 `12aac96f07c82a3dbeb9fd903f221c92521670c7d89dba9129b0627e80eb613b` 一致，Linux 6.18.64、GCC 14.2.0 使用原配方 C17、-Wall -Wextra -Werror -Wpedantic、-O2、静态链接、-fno-ident、无 build-id 编译成功。通过 setpriv 仅为独立合成子进程设置测试身份：空补充组、仅主组 999 均实际退出 0，精确匹配 387 字节 V3 成功帧且 stderr 为空；root 组、其他组、多组、重复主组均退出 33，错误 UID/GID 均退出 31，未设置 No New Privileges 退出 34，缺少/额外入口参数均退出 2；各拒绝项 stdout/stderr 均为 0 字节，实测 11/11。临时目录已回收，未操作实际 Docker、数据库或设备。
 >
 > 防复发：必须以当前可追溯执行记录或维护者提供的真实日志为依据，区分旧记录、真实进程、系统调用替身、容器隔离及生产准入；不能以源码阅读代替执行。保持 E-314 实机未关闭。
+
+### E-315 · 停止态独占目录 lstatSync 返回类型可能为 undefined（PR #308，候选局部修复）
+
+- 实际现象：协作 Node 22.16.0 新增 13 项停止态回归通过后，TypeScript 5.8.3 strict checkJs 对新 sameDirectory 的 ReturnType<typeof lstatSync> 参数报告 5 处 TS18048，Node 类型存在允许缺失返回 undefined 的重载；不是 Windows Vite+ 实测失败。
+- 最小修正：读取 a/b 属性前显式检查 a、b 均非 undefined，保留目录、设备和 inode 精确比较；测试 run 端口提取改用 bind，防止 E-293 同类未绑定方法警告。不降低原件或授权门禁。
+- 验证与防复发：最终协作 Node 联合 23/23（150.623685ms），四份候选语法通过；局部 strict checkJs 不再报告 TS18048，仅剩未恢复动态模块的 10 个 TS2307，不能宣称正式类型通过。Windows Vite+ 及实际停止态创建待验收，详见 VALIDATION。

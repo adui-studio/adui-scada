@@ -279,13 +279,19 @@ export function reviewV3PlanHost(run, inspect) {
   return { engineIdSha256: engineSha, securityOptionsSha256: securitySha };
 }
 
-/** @param {string} root 固定仓库根目录 @param {PlanPorts} ports 仅只读计划端口 */
-export function planCapabilityV3(root, ports) {
+/**
+ * @param {string} root 固定仓库根目录
+ * @param {PlanPorts} ports 固定只读观察端口
+ * @param {string} id 创建前空名册或创建后完整身份
+ * @param {(() => void) | null} verifyIntent 独占意图复验，计划阶段不得存在意图
+ */
+function observeCapabilityV3(root, ports, id, verifyIntent) {
   function boundary() {
     ports.fixedDirectory(join(root, ".artifacts"));
-    absent(join(root, ".artifacts", "gateway-trust-native-capability-stopped-review-v3"));
     absent(join(root, ".artifacts", "gateway-trust-native-capability-runtime-review-v3"));
-    reviewV3PlanRoster(ports.run);
+    if (verifyIntent) verifyIntent();
+    else absent(join(root, ".artifacts", "gateway-trust-native-capability-stopped-review-v3"));
+    reviewV3PlanRoster(ports.run, id);
   }
   step("V3 计划前专用边界", boundary);
   const saved = step("V3 原件读取", () => evidence(root, ports));
@@ -303,7 +309,7 @@ export function planCapabilityV3(root, ports) {
     )
   )
     fail("V3 计划观察期间漂移");
-  const binding = {
+  return {
     ...proof,
     ...host,
     contract: {
@@ -316,6 +322,11 @@ export function planCapabilityV3(root, ports) {
       healthcheckDisabled: true,
     },
   };
+}
+
+/** @param {string} root 固定仓库根目录 @param {PlanPorts} ports 只读计划端口 */
+export function planCapabilityV3(root, ports) {
+  const binding = observeCapabilityV3(root, ports, "", null);
   return Object.freeze({
     status: "GATEWAY_TRUST_NATIVE_CAPABILITY_ISOLATION_V3_PLAN",
     ...binding,
@@ -330,34 +341,51 @@ export function planCapabilityV3(root, ports) {
   });
 }
 
+/**
+ * @param {string} root 固定仓库根目录
+ * @param {PlanPorts} ports 固定只读端口
+ * @param {string} id 创建前空名册或创建后新完整身份
+ * @param {() => void} verifyIntent 独占创建意图复验
+ */
+export function recheckCapabilityV3(root, ports, id, verifyIntent) {
+  if (typeof verifyIntent !== "function") fail("缺少 V3 独占意图复验");
+  return observeCapabilityV3(root, ports, id, verifyIntent);
+}
+
+/** @param {string} root 固定仓库根目录，复用原实际端口装配。 */
+export async function loadV3PlanPorts(root) {
+  const { createLocalDockerRunner } = await import("./docker-opcua-lab.mjs");
+  const { fixedDirectory, readBounded } = await import("./gateway-trust-db-native-build-run.mjs");
+  const { reviewGatewayTrustCapabilityV3Materials, reviewGatewayTrustCapabilityV3Archive } =
+    await import("./gateway-trust-db-native-capability-image.mjs");
+  const { createAcceptedV2FailureObserver } =
+    await import("./gateway-trust-db-native-capability-failure-v2.mjs");
+  const { verifyFrozenV2Failure } =
+    await import("./gateway-trust-db-native-capability-build-v3.mjs");
+  const { capabilityIsolationContract } =
+    await import("./gateway-trust-db-native-capability-isolation.mjs");
+  const { run } = createLocalDockerRunner();
+  const observe = await createAcceptedV2FailureObserver(root, run);
+  return {
+    run,
+    fixedDirectory,
+    readBounded,
+    reviewMaterials: reviewGatewayTrustCapabilityV3Materials,
+    reviewArchive: reviewGatewayTrustCapabilityV3Archive,
+    verifyHistory: () => verifyFrozenV2Failure(observe()),
+    contract: capabilityIsolationContract,
+  };
+}
+
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
   let stage = "固定确认";
   try {
     requireV3PlanConfirmation(process.argv.slice(2));
     stage = "加载固定本机只读端口";
-    const { createLocalDockerRunner } = await import("./docker-opcua-lab.mjs");
-    const { fixedDirectory, readBounded } = await import("./gateway-trust-db-native-build-run.mjs");
-    const { reviewGatewayTrustCapabilityV3Materials, reviewGatewayTrustCapabilityV3Archive } =
-      await import("./gateway-trust-db-native-capability-image.mjs");
-    const { createAcceptedV2FailureObserver } =
-      await import("./gateway-trust-db-native-capability-failure-v2.mjs");
-    const { verifyFrozenV2Failure } =
-      await import("./gateway-trust-db-native-capability-build-v3.mjs");
-    const { capabilityIsolationContract } =
-      await import("./gateway-trust-db-native-capability-isolation.mjs");
     const root = resolve(import.meta.dirname, "..");
-    const { run } = createLocalDockerRunner();
-    const observe = await createAcceptedV2FailureObserver(root, run);
+    const ports = await loadV3PlanPorts(root);
     stage = "V3 固定只读计划";
-    const report = planCapabilityV3(root, {
-      run,
-      fixedDirectory,
-      readBounded,
-      reviewMaterials: reviewGatewayTrustCapabilityV3Materials,
-      reviewArchive: reviewGatewayTrustCapabilityV3Archive,
-      verifyHistory: () => verifyFrozenV2Failure(observe()),
-      contract: capabilityIsolationContract,
-    });
+    const report = planCapabilityV3(root, ports);
     process.stdout.write(JSON.stringify(report) + "\n");
   } catch (error) {
     process.stderr.write(

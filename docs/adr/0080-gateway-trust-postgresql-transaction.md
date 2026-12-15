@@ -2638,3 +2638,32 @@ Write-Host "V3 固定隔离计划退出码：$LASTEXITCODE"
 ```
 
 请返回完整 JSON 与退出码；失败保留现场，不直接创建、重试或启动，不重复已通过的 38 项、镜像构建或归档。
+
+#### 11.8.177 V3 实际只读计划与固定停止态创建候选（2026-12-15）
+
+维护者 Windows 在 b8d6b5d6 格式化工作区通过计划专项 10/10（152.3496ms，零失败/取消/跳过/todo）、中文 831 文件、Vite+ 982 格式/793 受检零警告错误、共享配置 11、Markdown 114 和 Git 差异检查。格式化提交 84bafd67d8cb64b9f114fffb3a47bf3d667e77c7 已推送，远端比较仅两份 MJS 排版调整。实际 V3 固定只读计划返回 `GATEWAY_TRUST_NATIVE_CAPABILITY_ISOLATION_V3_PLAN`、退出 0、planSha256=`sha256:5443e20a2347f145cf9e1db96faca74b9c32ae61e0048eb005300d040494de9f`；新镜像及平台 Manifest 均为 `sha256:f12ceb8bc1226fce0d352c5ab08e2214bfb8f77e525923649be2d0ed432bc331`，实际 Manifest 大小 668、媒体类型 `application/vnd.oci.image.manifest.v1+json`，原 iid.txt SHA-256=`8c295a2964835741532d993684df12815f876409e86fa22592a31814423d415c`。协作 Node 实际复算 43 字段紧凑 JSON 加 LF 为 3539 字节、SHA-256 `1412c59415e4145ea493df9b9955a18e6123c04829e52c93127ae29343d5ebdb`，23 个绑定字段（含 38 字段契约）的摘要与 planSha256 一致，原归档身份逐项一致；所有创建/启动、运行、认证及准入标志仍为 false。
+
+新增固定 `scripts/gateway-trust-db-native-capability-stopped-v3.mjs`，仅接受独立固定确认 `--confirm-create-stopped-gateway-trust-native-capability-v3`。同次重新核验完整实际计划与摘要，独占登记 `.artifacts/gateway-trust-native-capability-stopped-review-v3/create-intent.json`，复用原计划内核分阶段复验六原件、V1/V2 冻结历史、原宿主及专用名册（创建前空、创建后唯一完整新 ID）。共享审核器按固定代次选择镜像、实际 Manifest、名称、标签及日志选项，保持 V1/V2 原参数及原字节摘要。V3 仅一次固定 create，--pull never、无网络、无额外权限、只读根、固定预算及 local 日志 compress=false。首次完整 inspect、独立 logs（退出 0、stdout/stderr 均空）、创建后原件/宿主/独占意图/名册复验、末次 inspect 原字节一致后才独占写入并复读 stopped-receipt.json；意图普通单链接文件、父/子目录身份、精确名册前后检查。拒绝旧 ID、任意镜像/命令或外部计划，任何失败保留现场，禁止重试、删除、接管、启动。预期状态 `GATEWAY_TRUST_NATIVE_CAPABILITY_STOPPED_V3_CREATED`，containersCreated=true、logReadabilityVerified=true、containersStarted=false、executionAuthorized=false，运行、来源、镜像安全、业务及生产准入仍为 false。
+
+协作 Linux Node 22.16.0 实际执行新增 13 项及原 V3 计划 10 项联合 23/23（150.623685ms，零失败/取消/跳过/todo）。原计划 cases 使用 b8d6b5d6 未格式化原 Blob d92bb6ffa5ac531daf01c4fa679f2ef9c3e6cf40，并非 84bafd67 格式化 Blob。四份候选 node --check 通过，实际候选 Blob：计划 3b033e47fac8caa6edcdaeb2ada9f07702809572、共享停止态 4a1424741e9b2ca1a94542cbd0b89d7ab496177c、新停止态 9310158715d8bca9a35feaf5be8c89470573b407、新 cases fd23c7404af032c314f149d4f5240eb44ef9f38c。局部 TypeScript 5.8.3 strict checkJs/noUnusedLocals/noUnusedParameters 实际发现 lstatSync ReturnType 可含 undefined（E-315），增加非空判断后复验 23/23；最终局部类型检查仍因六个未恢复动态导入模块报告 10 个 TS2307，不宣称完整类型通过。新增 cases 接入 boundary 并同步共享配置精确断言。未运行原停止态/V2 完整历史专项、正式中文/共享配置/文档/Vite+；错误复盘全文已获取并程序化筛查，未逐段通读，本次推进候选但不视为满足全文通读前置门禁。协作环境 Git 直连 DNS 失败，无 pnpm、Vite+ 或真实 Docker。未执行实际创建、启动、数据库/凭据访问，不重建、不导出，不改原 V1/V2 或双容器证据、依赖、锁文件或生产准入。E-314 待 V3 实际内核自检，PR #308 保持 Draft、Assignee adui-dev，不合并。
+
+质量验收（共享审核器与计划内核已变更，故重跑直接受影响四组）：
+
+```powershell
+vp check --fix
+node --test scripts/gateway-trust-db-native-capability-stopped.cases.mjs scripts/gateway-trust-db-native-capability-v2.cases.mjs scripts/gateway-trust-db-native-capability-plan-v3.cases.mjs scripts/gateway-trust-db-native-capability-stopped-v3.cases.mjs
+pnpm run messages:check
+vp check
+pnpm run config:check
+pnpm run docs:check
+git diff --check
+```
+
+仅在所有质量门禁通过且 Vite+ 零警告、零错误后，由维护者在原独占 Docker Desktop 环境明确执行一次固定停止态创建：
+
+```powershell
+node scripts/gateway-trust-db-native-capability-stopped-v3.mjs --confirm-create-stopped-gateway-trust-native-capability-v3
+Write-Host "V3 固定停止态创建退出码：$LASTEXITCODE"
+```
+
+返回完整 JSON 和退出码。失败保留意图与现场，不重试、删除或启动；成功后仍需另行绑定实际新容器及停止态回执才进入独立运行候选。

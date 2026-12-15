@@ -3153,3 +3153,8 @@ Windows 增量验收：`pnpm run build:core && pnpm run test:gateway:fins && nod
 
 - `scripts/gateway-trust-db-native-capability-plan-v3.mjs`：固定本机 V3 只读隔离计划，复验六文件原件、V1/V2 历史、宿主及镜像身份，输出绑定摘要，无创建或运行入口。
 - `scripts/gateway-trust-db-native-capability-plan-v3.cases.mjs`：独立离线计划回归，接入 `test:gateway:trust:boundary`，不使用真实 Docker 或数据库。
+
+### 2026-12-15 · A9-07c3b2 V3 实际只读计划验收与停止态创建候选
+
+- `scripts/gateway-trust-db-native-capability-stopped-v3.mjs`：固定 V3 停止态独立创建、实际计划摘要绑定、独占意图、单次创建、两次 inspect、独立日志及原件复验；无运行入口。
+- `scripts/gateway-trust-db-native-capability-stopped-v3.cases.mjs`：新增 13 项合成编排、实际临时目录及确认回归，接入 boundary。
