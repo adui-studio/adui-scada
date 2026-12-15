@@ -24,8 +24,23 @@ const labels = {
   "org.adui.scada.source.sha256": capabilitySourceSha256,
 };
 
+/** @type {WeakMap<Error, string>} 仅登记审核器自身签发的固定拒绝阶段。 */
+const imageFailures = new WeakMap();
+
+/** @param {string} stage 固定内部审核阶段 @returns {never} 固定拒绝。 */
+function rejectImage(stage) {
+  const error = new Error("可信采集原生能力镜像审核失败：" + stage);
+  imageFailures.set(error, stage);
+  throw error;
+}
+
+/** 只读取本模块签发的阶段，不信任外部异常正文。 */
+export function gatewayTrustCapabilityImageFailure(error) {
+  return error instanceof Error ? imageFailures.get(error) : undefined;
+}
+
 function requireMatch(condition, stage) {
-  if (!condition) throw new Error("可信采集原生能力镜像审核失败：" + stage);
+  if (!condition) rejectImage(stage);
 }
 
 function sha(bytes) {
@@ -67,7 +82,7 @@ function json(bytes) {
   try {
     return JSON.parse(text);
   } catch {
-    throw new Error("可信采集原生能力镜像审核失败：元数据格式");
+    rejectImage("元数据格式");
   }
 }
 
@@ -117,17 +132,21 @@ function configuration(config) {
       ]),
     "环境白名单",
   );
+  // 两处调用均已核验 Linux AMD64；固定 exec 入口和空 CMD 不使用 Windows 命令行转义语义。
+  requireMatch(
+    config.ArgsEscaped === undefined || typeof config.ArgsEscaped === "boolean",
+    "参数转义属性类型",
+  );
   for (const key of [
     "Tty",
     "OpenStdin",
     "StdinOnce",
-    "ArgsEscaped",
     "AttachStdin",
     "AttachStdout",
     "AttachStderr",
   ])
     requireMatch(config[key] == null || config[key] === false, "入口运行属性");
-  return config.Env ?? [];
+  return { env: config.Env ?? [], argsEscaped: config.ArgsEscaped ?? false };
 }
 
 /** 只审核构建回执，尚未取得实际归档或 ELF。 */
@@ -283,7 +302,7 @@ function tar(bytes, limit) {
     );
     entries.set(name, { directory: type === 53, bytes: payload, mode, uid, gid });
   }
-  throw new Error("可信采集原生能力镜像审核失败：归档结束标记");
+  rejectImage("归档结束标记");
 }
 
 /** 仅核验 ELF64 AMD64 静态执行结构，不执行二进制或认证来源。 */
@@ -426,7 +445,7 @@ export function reviewGatewayTrustCapabilityArchive(archive, metadataRaw, inspec
   );
   requireMatch(
     isDeepStrictEqual(configuration(config.config), configuration(json(inspectRaw).Config)),
-    "镜像检查环境漂移",
+    "镜像检查环境及参数转义属性漂移",
   );
   const annotation = target.annotations?.["containerimage.config.digest"];
   requireMatch(
@@ -445,7 +464,7 @@ export function reviewGatewayTrustCapabilityArchive(archive, metadataRaw, inspec
       try {
         result = gunzipSync(raw, { info: true, maxOutputLength: maxLayer });
       } catch {
-        throw new Error("可信采集原生能力镜像审核失败：压缩层解压");
+        rejectImage("压缩层解压");
       }
       if (
         !result ||
@@ -458,7 +477,7 @@ export function reviewGatewayTrustCapabilityArchive(archive, metadataRaw, inspec
         !("bytesWritten" in result.engine) ||
         result.engine.bytesWritten !== raw.length
       )
-        throw new Error("可信采集原生能力镜像审核失败：压缩层完整输入");
+        rejectImage("压缩层完整输入");
       decoded = result.buffer;
     }
     requireMatch(

@@ -6107,3 +6107,15 @@ E-308 最小诊断候选仅修改 `scripts/gateway-trust-db-native-capability-ru
 本批只读诊断复用现有固定目录、有界文件、本机 Docker Runner 及原 receipt 审核器；仅读 metadata.json、iid.txt 与当前原 IID 的两次 image inspect，输出原始证据摘要、已知审核阶段、描述符/摘要/平台/层及固定配置比较布尔值，不输出任意环境值、标签值、入口正文、路径、外部错误或完整配置。当前 inspect 不是此前未写入的原始 inspect，不能追认原成功回执，不能作为归档或运行授权。若名册、文件或镜像在观察期间变化即停止，不修改原证据。下一步依据实际投影修正确切拒绝项，并独立评审原镜像复核/留证方案；不重新构建、删除/覆盖/重命名目录、导出镜像、启动容器、操作原双容器/网络/卷、读取实际凭据、访问数据库、执行 DDL/DML/ACL 或生产操作。
 
 本轮只追加文档及临时诊断说明，不修改仓库可执行源码或任何审核条件；当前诊断尚未在维护者本机执行，新增文档正式检查待验证。PR #308 保持 Draft、Assignee adui-dev，不合并。
+
+### 2026-12-15 · A9-07c3b2 E-309 参数转义属性与保留镜像独立审核
+
+维护者在 `cb4316ea` 完成 114 份 Markdown 检查及固定只读诊断，退出 0，`stable=true`。原失败目录恰有 metadata.json 和 iid.txt，未保存 inspect.json 或 build-receipt.json。本机 IID、目标描述符、Linux AMD64、双层 DiffID、固定用户/入口/标签/环境均匹配；目标 OCI manifest 长度 668，配置摘要缺省符合目标描述符模式。`firstRejectedCheck=入口运行属性`，仅 `runtimeAttributes.ArgsEscaped=false`，其余运行属性谓词均通过。此处 false 是原审核谓词结果，不是实际字段值；尚未直接取得实际字段类型或 OCI 配置原始字节。
+
+候选修正仅在已审核 Linux AMD64、固定 exec 入口和空 CMD 的配置路径中，将 ArgsEscaped 与 Tty/OpenStdin/StdinOnce/AttachStdin/AttachStdout/AttachStderr 分开。依据 OCI [配置规范](https://github.com/opencontainers/image-spec/blob/main/config.md) 的遗留 Windows 命令行转义属性定义及 BuildKit [Dockerfile 转换实现](https://github.com/moby/buildkit/blob/master/frontend/dockerfile/dockerfile2llb/convert.go) 的 CMD 兼容赋值，接受缺省或真正布尔值，拒绝 null、字符串、数字、数组和对象；缺省按 false 投影，归档与 inspect 的布尔投影仍须一致。其他运行属性、平台、用户、入口、环境、摘要、层、文件权限、ELF 及资源门禁不放宽。固定审核子阶段仅从审核器私有 WeakMap 读取，拒绝同消息冒充，不回显任意外部异常。
+
+增加独立唯一确认 `--confirm-review-retained-gateway-trust-native-capability`。CLI 固定本代观察四摘要，拒绝外部 IID、路径、摘要及构建器覆盖。原失败目录必须仍恰有两份原件；精确核对原件、导出前 inspect 原始字节、固定构建材料及修正后的配置审核后才执行一次有界 image save。归档长度、分块和摘要一致、导出前后 inspect 字节及原件复读一致、固定材料不变后，独占写入 `.artifacts/gateway-trust-native-capability-retained-review/observed-inspect.json` 和 `image.tar`。真实归档审核成功才独占签发 `retained-archive-receipt.json`，状态 GATEWAY_TRUST_NATIVE_CAPABILITY_RETAINED_ARCHIVE_REVIEWED；若结构审核失败，保留已写入的独立原始归档与观察，不签发成功回执。旧失败目录不写入、不改名、不删除；不生成或补造历史构建成功回执。
+
+协作 Linux Node.js 22.16.0 将最终三个 MJS 及两份固定构建材料逐份恢复并核对 Git Blob：image `87e4be73b197463bcf3030b655d0963dc33ee87b`、run `7a749d0684aab943087cbfee7ea68a2e4dd2d012`、cases `02b68675adb292407a05788b08e16dbac56c04bd`、C `e46f72e4e920b0ff3d44693ad3584ee47f8d1f60`、Dockerfile `05b1e958d0d8c62c3c24f44beb2da76acf547c71`。三个 MJS node --check 通过；完整专项实际 20/20（320.240964ms），零失败、取消、跳过、todo；包含原 14 项及新增 6 项。使用真实 Node、文件系统、加密摘要、合成 OCI/ELF 归档与 Docker 端口替身，不等于实际 Docker 归档验收。协作环境缺 pnpm、Vite+、Docker，正式 Windows 检查、实际导出及现有镜像配置复验仍待执行。
+
+后续仅在维护者明确选择并通过增量质量检查后执行本代独立归档确认；不得重建、重试、清理、改名或覆盖任一证据目录及原镜像，不运行容器、不操作原双容器/网络/卷、不读取实际凭据、不访问或认证数据库、不执行 DDL/DML/ACL 或生产操作。即使新审核成功，originalBuildReceiptPresent、originalBuildInspectPresent、historicalBuildReceiptRestored、originalContextReclaimVerified、fixedImageVerified、sourceAuthenticated、startupAdmitted、productionAdmitted 仍为 false，不可追认原构建成功或直接准入运行。PR #308 保持 Draft、Assignee adui-dev，不合并。

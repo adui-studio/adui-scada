@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import {
   existsSync,
   mkdirSync,
@@ -13,6 +14,7 @@ import { pathToFileURL } from "node:url";
 import { isDeepStrictEqual } from "node:util";
 import {
   capabilityArchiveLimit,
+  gatewayTrustCapabilityImageFailure,
   reviewGatewayTrustCapabilityArchive,
   reviewGatewayTrustCapabilityMaterials,
   reviewGatewayTrustCapabilityReceipt,
@@ -20,7 +22,16 @@ import {
 
 const buildConfirmation = "--confirm-build-gateway-trust-native-capability";
 const reviewConfirmation = "--confirm-review-gateway-trust-native-capability";
+const retainedConfirmation = "--confirm-review-retained-gateway-trust-native-capability";
 const evidenceName = "gateway-trust-native-capability";
+const retainedEvidenceName = evidenceName + "-retained-review";
+// 仅绑定维护者已完成的本次只读观察；不接受 CLI 自选镜像或替换摘要。
+const retainedObservation = Object.freeze({
+  imageId: "sha256:aa590d3524bd337ad3bb527ea14df6c34ed565cf320c6929507ccf9d67b39a57",
+  metadataSha256: "sha256:50fa916c6e0489acd23e8ea4c87b3ed568dfde08c2bf65a5e771a974244c856f",
+  iidSha256: "sha256:e38fa0b2412ea0660d15c2db3a5eb3845dfc81dc0b9caa37a1eb766ecff968fa",
+  inspectSha256: "sha256:4146bbb051563f63f0c7ed2262bf8dc3c0cd2e7136bb9ee8cc32c3f27e97dba5",
+});
 const metadataLimit = 1024 * 1024;
 const sourcePath = "scripts/gateway-trust-db-native-capabilities.c";
 const recipePath = "deploy/docker/Dockerfile.gateway-trust-native-capability";
@@ -56,17 +67,26 @@ function checkedStage(stage, action) {
     return action();
   } catch (error) {
     if (error instanceof CapabilityRunError) throw error;
-    fail(stage);
+    fail(imageFailureDetail(stage, error));
   }
 }
 
-/** 固定两个独立确认，不接受外部路径、镜像 ID、构建器或额外参数。 */
+/** 固定三个独立确认，不接受外部路径、镜像 ID、构建器或额外参数。 */
 export function requireGatewayTrustCapabilityConfirmation(args, env) {
-  if (args.length !== 1 || ![buildConfirmation, reviewConfirmation].includes(args[0]))
+  if (
+    args.length !== 1 ||
+    ![buildConfirmation, reviewConfirmation, retainedConfirmation].includes(args[0])
+  )
     fail("需要唯一固定确认参数");
   if (Object.entries(env).some(([key, value]) => value && blocked.has(key.toUpperCase())))
     fail("拒绝外部构建器或证据覆盖");
-  return args[0] === buildConfirmation ? "build" : "review";
+  if (args[0] === buildConfirmation) return "build";
+  return args[0] === reviewConfirmation ? "review" : "retained-review";
+}
+
+function imageFailureDetail(stage, error) {
+  const detail = gatewayTrustCapabilityImageFailure(error);
+  return detail === undefined ? stage : stage + "：" + detail;
 }
 
 function materials(root, ports) {
@@ -189,7 +209,9 @@ export function buildGatewayTrustCapability(root, ports) {
     ports.fixedDirectory(directory);
     writeFileSync(join(directory, "inspect.json"), image, { flag: "wx", mode: 0o600 });
   } catch (error) {
-    failures.push(error instanceof CapabilityRunError ? error.message : stage);
+    failures.push(
+      error instanceof CapabilityRunError ? error.message : imageFailureDetail(stage, error),
+    );
   }
   if (context !== undefined) {
     try {
@@ -281,6 +303,119 @@ export async function reviewGatewayTrustCapability(root, ports) {
   return report;
 }
 
+function evidenceSha256(bytes) {
+  return "sha256:" + createHash("sha256").update(bytes).digest("hex");
+}
+
+/** 原失败目录只允许两份真实保留材料，不允许补造历史回执。 */
+function retainedInputs(directory, ports) {
+  ports.fixedDirectory(directory);
+  const names = readdirSync(directory);
+  if (names.length !== 2 || !names.includes("metadata.json") || !names.includes("iid.txt"))
+    fail("保留构建证据名册");
+  return {
+    metadata: ports.readBounded(join(directory, "metadata.json"), metadataLimit),
+    iidBytes: ports.readBounded(join(directory, "iid.txt"), 128),
+  };
+}
+
+/**
+ * 对已失败但仍保留的固定镜像执行一次独立归档审核，不恢复原构建回执。
+ * CLI 仅使用内置观察摘要；第三个参数用于独立合成回归，不来自命令行。
+ * @param {{imageId: string, metadataSha256: string, iidSha256: string, inspectSha256: string}} [expected] 固定观察摘要
+ */
+export async function reviewRetainedGatewayTrustCapability(
+  root,
+  ports,
+  expected = retainedObservation,
+) {
+  const input = materials(root, ports);
+  const parent = checkedStage("保留证据父目录", () =>
+    ports.fixedDirectory(join(root, ".artifacts")),
+  );
+  const directory = join(parent, evidenceName);
+  const destination = join(parent, retainedEvidenceName);
+  if (existsSync(destination)) fail("保留镜像审核证据已存在，禁止覆盖或自动重试");
+  const saved = checkedStage("保留构建证据读取", () => retainedInputs(directory, ports));
+  const iid = saved.iidBytes.toString("utf8").trim();
+  if (
+    iid !== expected.imageId ||
+    evidenceSha256(saved.metadata) !== expected.metadataSha256 ||
+    evidenceSha256(saved.iidBytes) !== expected.iidSha256
+  )
+    fail("原只读观察摘要不匹配");
+  const before = checkedStage("保留镜像导出前检查", () => inspect(ports.run, iid));
+  if (evidenceSha256(before) !== expected.inspectSha256) fail("原只读镜像观察摘要不匹配");
+  checkedStage("保留镜像当前配置审核", () =>
+    reviewGatewayTrustCapabilityReceipt(saved.metadata, before, iid),
+  );
+  /** @type {Buffer[]} 同次有界归档分块。 */
+  const chunks = [];
+  let output;
+  try {
+    output = await ports.collect(
+      ports.startPiped(["image", "save", iid]),
+      capabilityArchiveLimit,
+      900000,
+      (chunk) => chunks.push(chunk),
+    );
+  } catch {
+    fail("保留镜像归档读取");
+  }
+  if (!Number.isSafeInteger(output.size) || output.size <= 0 || output.size > capabilityArchiveLimit)
+    fail("保留镜像归档字节范围");
+  const size = chunks.reduce((total, chunk) => total + chunk.length, 0);
+  if (size !== output.size) fail("保留镜像归档分块长度不一致");
+  const archive = Buffer.concat(chunks, size);
+  if (archive.length !== output.size || evidenceSha256(archive) !== "sha256:" + output.sha256)
+    fail("保留镜像归档管道原始字节不一致");
+  const after = checkedStage("保留镜像导出后检查", () => inspect(ports.run, iid));
+  if (!before.equals(after)) fail("保留镜像导出后身份漂移");
+  const again = checkedStage("保留构建证据复读", () => retainedInputs(directory, ports));
+  if (!saved.metadata.equals(again.metadata) || !saved.iidBytes.equals(again.iidBytes))
+    fail("保留构建证据复验期间变化");
+  if (!isDeepStrictEqual(materials(root, ports).proof, input.proof))
+    fail("保留构建材料复验期间变化");
+
+  // 已完成同次身份及原件复核，原始观察和归档写入不同目录；审核失败也保留原始字节。
+  checkedStage("保留镜像审核证据独占创建", () => {
+    ports.fixedDirectory(parent);
+    mkdirSync(destination, { mode: 0o700 });
+    ports.fixedDirectory(destination);
+    writeFileSync(join(destination, "observed-inspect.json"), before, { flag: "wx", mode: 0o600 });
+    writeFileSync(join(destination, "image.tar"), archive, { flag: "wx", mode: 0o600 });
+  });
+  const audited = checkedStage("保留镜像归档审核", () =>
+    reviewGatewayTrustCapabilityArchive(archive, saved.metadata, before, iid),
+  );
+  if (audited.archiveSha256 !== evidenceSha256(archive)) fail("保留镜像归档审核摘要不一致");
+  const report = Object.freeze({
+    ...input.proof,
+    ...audited,
+    status: "GATEWAY_TRUST_NATIVE_CAPABILITY_RETAINED_ARCHIVE_REVIEWED",
+    evidenceDirectory: ".artifacts/" + retainedEvidenceName,
+    originalMetadataSha256: expected.metadataSha256,
+    originalIidFileSha256: expected.iidSha256,
+    originalObservationInspectSha256: expected.inspectSha256,
+    originalBuildReceiptPresent: false,
+    originalBuildInspectPresent: false,
+    historicalBuildReceiptRestored: false,
+    originalContextReclaimVerified: false,
+    localImageIdentityBound: true,
+    retainedEvidenceRechecked: true,
+    archiveRetained: true,
+  });
+  checkedStage("保留镜像审核回执写入", () => {
+    ports.fixedDirectory(parent);
+    ports.fixedDirectory(destination);
+    writeFileSync(join(destination, "retained-archive-receipt.json"), JSON.stringify(report) + "\n", {
+      flag: "wx",
+      mode: 0o600,
+    });
+  });
+  return report;
+}
+
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
   let stage = "确认参数及环境覆盖检查";
   try {
@@ -303,18 +438,21 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
     };
     stage = "仓库固定根目录解析";
     const root = resolve(import.meta.dirname, "..");
-    stage = mode === "build" ? "固定构建编排" : "原构建回执及归档审核";
+    stage = mode === "build" ? "固定构建编排" : "固定镜像归档审核";
     const report =
       mode === "build"
         ? buildGatewayTrustCapability(root, ports)
-        : await reviewGatewayTrustCapability(root, ports);
+        : mode === "review"
+          ? await reviewGatewayTrustCapability(root, ports)
+          : await reviewRetainedGatewayTrustCapability(root, ports);
     stage = "结果输出";
     process.stdout.write(JSON.stringify(report) + "\n");
   } catch (error) {
     process.stderr.write(
       (error instanceof CapabilityRunError
         ? error.message
-        : "可信采集原生能力镜像编排失败：" + stage) + "；外部诊断已脱敏；保留证据，禁止自动重试\n",
+        : "可信采集原生能力镜像编排失败：" + imageFailureDetail(stage, error)) +
+        "；外部诊断已脱敏；保留证据，禁止自动重试\n",
     );
     process.exitCode = 1;
   }

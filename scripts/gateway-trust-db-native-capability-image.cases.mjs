@@ -16,6 +16,7 @@ import test from "node:test";
 import { gzipSync } from "node:zlib";
 import {
   capabilitySourceSha256,
+  gatewayTrustCapabilityImageFailure,
   reviewGatewayTrustCapabilityArchive,
   reviewGatewayTrustCapabilityElf,
   reviewGatewayTrustCapabilityMaterials,
@@ -26,6 +27,7 @@ import {
   buildGatewayTrustCapability,
   requireGatewayTrustCapabilityConfirmation,
   reviewGatewayTrustCapability,
+  reviewRetainedGatewayTrustCapability,
 } from "./gateway-trust-db-native-capability-run.mjs";
 
 const source = readFileSync(new URL("./gateway-trust-db-native-capabilities.c", import.meta.url));
@@ -145,6 +147,9 @@ function fixture(mode = "manifest", fault = "") {
         "org.adui.scada.source.sha256": capabilitySourceSha256,
       },
       Env: fault === "env" ? ["PGPASSWORD=synthetic"] : [],
+      ...(fault === "args-escaped" || fault === "args-escaped-drift" ? { ArgsEscaped: true } : {}),
+      ...(fault === "args-escaped-invalid" ? { ArgsEscaped: "true" } : {}),
+      ...(fault === "tty" ? { Tty: true } : {}),
     },
   };
   const configuration = add("application/vnd.oci.image.config.v1+json", encode(config));
@@ -176,7 +181,10 @@ function fixture(mode = "manifest", fault = "") {
     Os: "linux",
     Architecture: "amd64",
     RootFS: { Type: "layers", Layers: diffIds },
-    Config: config.config,
+    Config:
+      fault === "args-escaped-drift"
+        ? { ...config.config, ArgsEscaped: false }
+        : config.config,
   };
   files.set("oci-layout", encode({ imageLayoutVersion: "1.0.0" }));
   files.set("index.json", encode({ schemaVersion: 2, manifests: [target] }));
@@ -271,7 +279,7 @@ void test("真实仓库原始构建材料精确绑定且拒绝换行和配方篡
   );
 });
 
-void test("真实入口只接受两种独立确认且拒绝外部构建器覆盖", () => {
+void test("真实入口只接受三种独立确认且拒绝外部构建器覆盖", () => {
   assert.equal(
     requireGatewayTrustCapabilityConfirmation(
       ["--confirm-build-gateway-trust-native-capability"],
@@ -286,10 +294,18 @@ void test("真实入口只接受两种独立确认且拒绝外部构建器覆盖
     ),
     "review",
   );
+  assert.equal(
+    requireGatewayTrustCapabilityConfirmation(
+      ["--confirm-review-retained-gateway-trust-native-capability"],
+      {},
+    ),
+    "retained-review",
+  );
   for (const args of [
     [],
     ["--self-test"],
     ["--confirm-build-gateway-trust-native-capability", "额外"],
+    ["--confirm-review-retained-gateway-trust-native-capability", "额外"],
   ])
     assert.throws(() => requireGatewayTrustCapabilityConfirmation(args, {}), /唯一固定确认/u);
   assert.throws(
@@ -310,7 +326,10 @@ function orchestration(t, fault = "") {
   mkdirSync(join(root, "deploy/docker"), { recursive: true });
   writeFileSync(join(root, "scripts/gateway-trust-db-native-capabilities.c"), source);
   writeFileSync(join(root, "deploy/docker/Dockerfile.gateway-trust-native-capability"), recipe);
-  const f = fixture();
+  const f = fixture(
+    "manifest",
+    fault === "retained-archive-invalid" ? "extra" : fault.startsWith("retained-") ? "args-escaped" : "",
+  );
   /** @type {string[]} 固定 Docker 调用顺序 */
   const calls = [];
   /** @type {string | undefined} 独立构建上下文 */
@@ -382,7 +401,8 @@ function orchestration(t, fault = "") {
         const value = JSON.parse(f.inspectRaw.toString("utf8"));
         if (
           (fault === "before-drift" && inspections === 2) ||
-          (fault === "after-drift" && inspections === 3)
+          (fault === "after-drift" && inspections === 3) ||
+          (fault === "retained-after-drift" && inspections === 2)
         )
           value.Id = "sha256:" + "0".repeat(64);
         return { status: 0, stdout: JSON.stringify(value) };
@@ -400,6 +420,8 @@ function orchestration(t, fault = "") {
       assert.deepEqual(child, ["image", "save", f.iid]);
       assert.ok(f.archive.length <= limit && timeout === 900000);
       consume(f.archive);
+      if (fault === "retained-evidence-drift")
+        writeFileSync(join(root, ".artifacts/gateway-trust-native-capability", "metadata.json"), "{}");
       return { size: f.archive.length, sha256: sha(f.archive).slice(7) };
     },
   };
@@ -409,6 +431,7 @@ function orchestration(t, fault = "") {
     calls,
     context: () => context,
     directory: join(root, ".artifacts/gateway-trust-native-capability"),
+    fixture: f,
   };
 }
 
@@ -523,4 +546,126 @@ void test("镜像证据及最终回执写入冲突分别拒绝且绝不覆盖原
     assert.deepEqual(f.calls, ["builder", "build", "inspect"]);
     assert.throws(() => buildGatewayTrustCapability(f.root, f.ports), /禁止覆盖/u);
   }
+});
+
+void test("Linux 固定入口接受布尔参数转义属性但拒绝类型和投影漂移", () => {
+  const valid = fixture("manifest", "args-escaped");
+  assert.equal(valid.review().archivePayloadVerified, true);
+  const absent = fixture();
+  const falseValue = JSON.parse(absent.inspectRaw.toString("utf8"));
+  falseValue.Config.ArgsEscaped = false;
+  assert.equal(
+    reviewGatewayTrustCapabilityArchive(
+      absent.archive,
+      absent.metadataRaw,
+      encode(falseValue),
+      absent.iid,
+    ).archivePayloadVerified,
+    true,
+  );
+  assert.throws(fixture("manifest", "args-escaped-invalid").review, /参数转义属性类型/u);
+  assert.throws(fixture("manifest", "args-escaped-drift").review, /参数转义属性漂移/u);
+  assert.throws(fixture("manifest", "tty").review, /入口运行属性/u);
+  const value = JSON.parse(valid.inspectRaw.toString("utf8"));
+  for (const argsEscaped of [null, 1, [], {}]) {
+    value.Config.ArgsEscaped = argsEscaped;
+    assert.throws(
+      () => reviewGatewayTrustCapabilityReceipt(valid.metadataRaw, encode(value), valid.iid),
+      /参数转义属性类型/u,
+    );
+  }
+  value.Config.ArgsEscaped = true;
+  value.Os = "windows";
+  assert.throws(
+    () => reviewGatewayTrustCapabilityReceipt(valid.metadataRaw, encode(value), valid.iid),
+    /固定平台及双层身份/u,
+  );
+});
+
+void test("审核子阶段仅接受本模块签发错误且拒绝同消息冒充", () => {
+  assert.throws(fixture("manifest", "tty").review, (error) => {
+    assert.equal(gatewayTrustCapabilityImageFailure(error), "入口运行属性");
+    return true;
+  });
+  assert.equal(
+    gatewayTrustCapabilityImageFailure(new Error("可信采集原生能力镜像审核失败：入口运行属性")),
+    undefined,
+  );
+});
+
+/** @param {import("node:test").TestContext} t 合成保留现场 @param {string} fault 固定故障 */
+function retainedFixture(t, fault = "retained-valid") {
+  const f = orchestration(t, fault);
+  mkdirSync(f.directory, { recursive: true });
+  const iidBytes = Buffer.from(f.fixture.iid + "\n");
+  writeFileSync(join(f.directory, "metadata.json"), f.fixture.metadataRaw);
+  writeFileSync(join(f.directory, "iid.txt"), iidBytes);
+  const expected = {
+    imageId: f.fixture.iid,
+    metadataSha256: sha(f.fixture.metadataRaw),
+    iidSha256: sha(iidBytes),
+    inspectSha256: sha(f.fixture.inspectRaw),
+  };
+  return {
+    ...f,
+    expected,
+    destination: join(f.root, ".artifacts/gateway-trust-native-capability-retained-review"),
+  };
+}
+
+void test("保留镜像仅独立导出和审核且不恢复原构建回执", async (t) => {
+  const f = retainedFixture(t);
+  const report = await reviewRetainedGatewayTrustCapability(f.root, f.ports, f.expected);
+  assert.deepEqual(f.calls, ["inspect", "save", "inspect"]);
+  assert.equal(report.status, "GATEWAY_TRUST_NATIVE_CAPABILITY_RETAINED_ARCHIVE_REVIEWED");
+  assert.equal(report.archivePayloadVerified, true);
+  assert.equal(report.historicalBuildReceiptRestored, false);
+  assert.equal(report.originalBuildReceiptPresent, false);
+  assert.equal(report.originalContextReclaimVerified, false);
+  assert.equal(report.fixedImageVerified, false);
+  assert.equal(report.sourceAuthenticated, false);
+  assert.equal(report.productionAdmitted, false);
+  assert.deepEqual(readdirSync(f.directory).sort((a, b) => a.localeCompare(b)), ["iid.txt", "metadata.json"]);
+  assert.deepEqual(readFileSync(join(f.destination, "observed-inspect.json")), f.fixture.inspectRaw);
+  assert.equal(sha(readFileSync(join(f.destination, "image.tar"))), report.archiveSha256);
+  await assert.rejects(reviewRetainedGatewayTrustCapability(f.root, f.ports, f.expected), /禁止覆盖/u);
+  assert.deepEqual(f.calls, ["inspect", "save", "inspect"]);
+});
+
+void test("保留镜像拒绝原件及观察摘要不匹配且不导出", async (t) => {
+  const f = retainedFixture(t);
+  await assert.rejects(
+    reviewRetainedGatewayTrustCapability(f.root, f.ports, { ...f.expected, metadataSha256: sha(Buffer.from("合成")) }),
+    /原只读观察摘要不匹配/u,
+  );
+  assert.deepEqual(f.calls, []);
+  await assert.rejects(
+    reviewRetainedGatewayTrustCapability(f.root, f.ports, { ...f.expected, inspectSha256: sha(Buffer.from("合成")) }),
+    /原只读镜像观察摘要不匹配/u,
+  );
+  assert.deepEqual(f.calls, ["inspect"]);
+  assert.equal(existsSync(f.destination), false);
+});
+
+void test("保留镜像拒绝导出后身份和原始证据变化", async (t) => {
+  for (const fault of ["retained-after-drift", "retained-evidence-drift"]) {
+    const f = retainedFixture(t, fault);
+    await assert.rejects(
+      reviewRetainedGatewayTrustCapability(f.root, f.ports, f.expected),
+      /导出后身份漂移|证据复验期间变化/u,
+    );
+    assert.equal(existsSync(f.destination), false);
+    assert.deepEqual(f.calls, ["inspect", "save", "inspect"]);
+  }
+});
+
+void test("保留归档审核拒绝保留原始字节但不签发成功回执", async (t) => {
+  const f = retainedFixture(t, "retained-archive-invalid");
+  await assert.rejects(
+    reviewRetainedGatewayTrustCapability(f.root, f.ports, f.expected),
+    /保留镜像归档审核：固定双文件及权限/u,
+  );
+  assert.deepEqual(readFileSync(join(f.destination, "image.tar")), f.fixture.archive);
+  assert.equal(existsSync(join(f.destination, "retained-archive-receipt.json")), false);
+  assert.equal(existsSync(join(f.directory, "build-receipt.json")), false);
 });
