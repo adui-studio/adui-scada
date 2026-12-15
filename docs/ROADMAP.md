@@ -789,3 +789,13 @@ E-310 正式 Windows 质量验收关闭，格式化提交 `92360f52` 已核实�
 最小修正候选（待维护者明确批准新一代独立容器方案）：复用原固定镜像、归档、ELF、宿主身份与其余隔离参数，保持 local、max-size=1m、max-file=1，新增显式 `compress=false`，inspect 的 LogConfig 精确包含该字符串属性，隔离契约同时绑定 logCompress=false。不能原地修改旧容器；建议新一代独立名称 `adui-scada-gateway-trust-native-capability-selftest-v2`、独立 lab 标签 `org.adui.scada.lab=gateway-trust-native-capability-selftest-v2`、新证据目录（建议 gateway-trust-native-capability-stopped-review-v2 与 gateway-trust-native-capability-runtime-review-v2）。仅候选名称和目录，不视为已批准或已存在。旧名称及旧 lab 名册精确只含旧完整 ID，新名册创建前为空、创建后只含新完整 ID，两代标签网络及卷均为空；旧停止态完整 inspect、回执字节与原运行目录缺失状态在新操作前后复验。新计划绑定旧容器身份、旧计划/观察/回执、实际拒绝摘要及新完整配置，独立计算新摘要，不复用旧授权、计划摘要或伪造新容器 ID。
 
 新一代批准后集中实现计划、停止态创建和后续运行审核候选、相应正负向回归及文档。创建阶段须在独占登记后至多一次创建新停止态容器，实际独立 `container logs` 必须退出 0、无子进程错误、stdout 与 stderr 均为空，完整停止态及配置、宿主和两代名册保持稳定，才签发新停止态成功回执；任何失败保留现场，不自动重试或删除。需覆盖漏配 compress、显式 true、类型/额外字段、非零日志结果、日志非空、旧容器/原件漂移及新旧名册冲突的拒绝。新实际容器创建与首次启动仍分别独立确认，后续运行绑定实际新完整 ID 和观察摘要，不能从外部任意参数接管。复用已验收镜像，不重新构建或导出，不操作原双容器、网络、卷、真实凭据、数据库或 DDL/DML/ACL。全量运行隔离及生产准入继续 false，PR #308 保持 Draft、Assignee adui-dev，不合并。 详见 ADR-0080 §11.8.166 与 E-312。
+
+### 2026-12-15 · A9-07c3b2 E-312 V2 独立隔离修正实现候选
+
+维护者明确同意 §11.8.166 的 V2 方案：原 V1 容器及全部证据保留冻结，复用固定镜像，只修正日志压缩配置与新代次身份。此次授权限于开发及仓库交付，真实 V2 创建、真实启动仍分别独立确认，不恢复 V1 运行授权。
+
+代码提交 `c82d2459b919eb39522e087388f65042d8b8dfca`：提取原隔离契约副本构造器，复用原停止态和运行审核逻辑，V1 契约、命令及回执格式保持原语义。新增 `scripts/gateway-trust-db-native-capability-v2.mjs`，唯一固定计划及停止态创建确认分别为 `--confirm-plan-gateway-trust-native-capability-v2` 与 `--confirm-create-stopped-gateway-trust-native-capability-v2`，不提供真实启动 CLI。新独立名称及 lab 标签均以 `-v2` 结尾；保持 local、max-size=1m、max-file=1，显式 compress=false，审核精确 LogConfig 三字段，不接受缺失、true、布尔假值或额外选项。固定旧容器、旧停止态意图与回执原字节、旧运行目录缺失状态、原镜像和归档、宿主及两代专用名册前后复验。新计划绑定旧停止态四元身份、回执摘要、E-312 拒绝摘要和完整修正契约。新创建意图使用 `.artifacts/gateway-trust-native-capability-stopped-review-v2` 独占目录；创建前后复验宿主与两代名册，至多创建一次。新容器完整观察经静态审核后，独立固定日志查询必须退出 0、无子进程错误、stdout/stderr 均空，末次完整观察一致才独占写停止态回执，返回 GATEWAY_TRUST_NATIVE_CAPABILITY_STOPPED_V2_CREATED、logReadabilityVerified=true。异常保留现场，不清理、重试或启动。
+
+V2 运行编排仅提供合成测试及未来固定实机装配候选 `runCapabilityV2Candidate`，拒绝旧 ID、旧计划及旧回执，绑定新计划、实际新停止态完整 ID 与观察摘要，复用原成功帧、10 秒附着截止、独立日志和退出配置门禁。尚无真实 V2 容器、实际新完整 ID、实际新观察摘要或运行回执，不能从外部参数接管；后续实机入口需另行绑定维护者实际验收的新身份。V1 原 CLI 和纯审核保留历史实现，当前冻结边界继续禁止实际调用 V1 创建或运行入口。
+
+新增 V2 专项 7 项已接入原 `test:gateway:trust:boundary` 及共享配置精确断言。由于共享隔离/停止态/运行审核代码发生变化，正式 Windows 集中仅复验直接受影响的原 12+10+6 项及新增 7 项，共预计 35 项；不重跑此前无关 75/20 项，不重复镜像构建、归档导出或 V1 创建。质量通过后仅执行 V2 独立只读计划，取得真实计划摘要再确认实际 V2 停止态创建。原 V1 容器、原双容器、网络、卷、所有原件保留，不操作真实凭据或 PostgreSQL，不执行 DDL/DML/ACL、不扩大权限。实际日志可读性、内核能力和生产准入尚未验收；E-312 不关闭，PR #308 保持 Draft、Assignee adui-dev，不合并。 详见 ADR-0080 §11.8.167。

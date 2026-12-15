@@ -3118,3 +3118,9 @@ Windows 增量验收：`pnpm run build:core && pnpm run test:gateway:fins && nod
 
 - [运行核验](../scripts/gateway-trust-db-native-capability-runtime.mjs)：固定已验收停止态容器，原件回执与宿主复验、独占一次运行意图、附着成功帧、退出及日志双重核验，失败保留现场，不签发启动或生产准入。
 - [运行专项](../scripts/gateway-trust-db-native-capability-runtime.cases.mjs)：6 组实际原生 Node 合成端口回归，接入原 boundary 集中入口；真实 Docker 运行待单独授权。
+
+### 2026-12-15 · A9-07c3b2 E-312 V2 独立隔离修正实现候选
+
+- [V2 独立计划与停止态候选](../scripts/gateway-trust-db-native-capability-v2.mjs)：仅固定计划、创建确认；原证据及两代名册复验，显式禁用单文件日志压缩、独立空日志核验、独占新意图及回执。无真实运行 CLI。
+- [原隔离契约](../scripts/gateway-trust-db-native-capability-isolation.mjs)、[停止态审核](../scripts/gateway-trust-db-native-capability-stopped.mjs)、[运行审核](../scripts/gateway-trust-db-native-capability-runtime.mjs)：复用既有门禁，新增固定 V2 配置及回执审核，V1 历史语义保留。
+- [V2 专项](../scripts/gateway-trust-db-native-capability-v2.cases.mjs)：新增 7 项，接入原 boundary 测试及共享配置断言。真实 V2 计划、创建和运行仍分别待验收。

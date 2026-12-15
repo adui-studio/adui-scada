@@ -9398,3 +9398,36 @@ Write-Host "独立原生能力自检退出码：$LASTEXITCODE"
 新一代批准后集中实现计划、停止态创建和后续运行审核候选、相应正负向回归及文档。创建阶段须在独占登记后至多一次创建新停止态容器，实际独立 `container logs` 必须退出 0、无子进程错误、stdout 与 stderr 均为空，完整停止态及配置、宿主和两代名册保持稳定，才签发新停止态成功回执；任何失败保留现场，不自动重试或删除。需覆盖漏配 compress、显式 true、类型/额外字段、非零日志结果、日志非空、旧容器/原件漂移及新旧名册冲突的拒绝。新实际容器创建与首次启动仍分别独立确认，后续运行绑定实际新完整 ID 和观察摘要，不能从外部任意参数接管。复用已验收镜像，不重新构建或导出，不操作原双容器、网络、卷、真实凭据、数据库或 DDL/DML/ACL。全量运行隔离及生产准入继续 false，PR #308 保持 Draft、Assignee adui-dev，不合并。
 
 协作实际执行的验证仅为错误原文 SHA-256 与长度计算、远端源码读取；未执行 Docker、Node 专项、Vite+、Go 上游测试或新增文档后的正式检查。此前已通过的 75/20/22/6 项、镜像归档及旧停止态创建无需重复。待新一代方案批准并完成实际代码增量后集中验收，不再要求维护者重复日志诊断。
+
+### 2026-12-15 · A9-07c3b2 E-312 V2 独立隔离修正实现候选
+
+维护者明确同意 §11.8.166 的 V2 方案：原 V1 容器及全部证据保留冻结，复用固定镜像，只修正日志压缩配置与新代次身份。此次授权限于开发及仓库交付，真实 V2 创建、真实启动仍分别独立确认，不恢复 V1 运行授权。
+
+代码提交 `c82d2459b919eb39522e087388f65042d8b8dfca`：提取原隔离契约副本构造器，复用原停止态和运行审核逻辑，V1 契约、命令及回执格式保持原语义。新增 `scripts/gateway-trust-db-native-capability-v2.mjs`，唯一固定计划及停止态创建确认分别为 `--confirm-plan-gateway-trust-native-capability-v2` 与 `--confirm-create-stopped-gateway-trust-native-capability-v2`，不提供真实启动 CLI。新独立名称及 lab 标签均以 `-v2` 结尾；保持 local、max-size=1m、max-file=1，显式 compress=false，审核精确 LogConfig 三字段，不接受缺失、true、布尔假值或额外选项。固定旧容器、旧停止态意图与回执原字节、旧运行目录缺失状态、原镜像和归档、宿主及两代专用名册前后复验。新计划绑定旧停止态四元身份、回执摘要、E-312 拒绝摘要和完整修正契约。新创建意图使用 `.artifacts/gateway-trust-native-capability-stopped-review-v2` 独占目录；创建前后复验宿主与两代名册，至多创建一次。新容器完整观察经静态审核后，独立固定日志查询必须退出 0、无子进程错误、stdout/stderr 均空，末次完整观察一致才独占写停止态回执，返回 GATEWAY_TRUST_NATIVE_CAPABILITY_STOPPED_V2_CREATED、logReadabilityVerified=true。异常保留现场，不清理、重试或启动。
+
+协作验证：从候选提交重新获取实际源码，在 V8 适配器（自实现 SHA-256、Buffer、深比较、断言、时钟和 Docker/文件端口替身）执行 V2 6/6、V1 停止态 9/9、V1 运行 5/5，共 20 通过、0 失败，3 项包含真实 CLI 子进程的测试未执行；另对实际 V2 参数判定函数执行 5 个纯确认/拒绝断言通过。SHA-256 适配器与标准 abc 向量及实际 E-312 错误正文摘要匹配。原计划摘要复算仍为 `sha256:25acbaed73a1b4d2d78426e42c76b3b943083c81d3df78171ca2afcb16ef1c9b`，V2 静态候选计划摘要为 `sha256:cbcbcc9aa3f4d56aa5b55ce4913633cc49ff5e402417bec54d831515ec514c49`，并非真实本机计划回执。5 份原生能力 MJS 经去除 ESM 声明及适配 import.meta 的 V8 异步函数语法解析通过，6 份变更 MJS 按原中文检查器规则投影扫描 0 处，package.json 与共享配置的 boundary 入口一致。未完成完整 Node 原生源码恢复、真实 CLI 子进程、TypeScript/Vite+、全仓中文/文档/配置检查或 Docker。协作机 Node 22.16.0 可用，但 GitHub Git 直连 DNS 失败且无 pnpm、vp、Docker。完整错误复盘 2741 行已获取并逐行程序化筛查，相关条目已核对，未完成逐段人工通读；保留该限制，不宣称完全满足人工通读或正式质量。
+
+新增 V2 专项 7 项已接入原 `test:gateway:trust:boundary` 及共享配置精确断言。由于共享隔离/停止态/运行审核代码发生变化，正式 Windows 集中仅复验直接受影响的原 12+10+6 项及新增 7 项，共预计 35 项；不重跑此前无关 75/20 项，不重复镜像构建、归档导出或 V1 创建。质量通过后仅执行 V2 独立只读计划，取得真实计划摘要再确认实际 V2 停止态创建。原 V1 容器、原双容器、网络、卷、所有原件保留，不操作真实凭据或 PostgreSQL，不执行 DDL/DML/ACL、不扩大权限。实际日志可读性、内核能力和生产准入尚未验收；E-312 不关闭，PR #308 保持 Draft、Assignee adui-dev，不合并。
+
+Windows 正式增量质量命令：
+
+```powershell
+git pull --ff-only &&
+vp check --fix &&
+node --test scripts/gateway-trust-db-native-capability-isolation.cases.mjs scripts/gateway-trust-db-native-capability-stopped.cases.mjs scripts/gateway-trust-db-native-capability-runtime.cases.mjs scripts/gateway-trust-db-native-capability-v2.cases.mjs &&
+pnpm run messages:check &&
+vp check &&
+pnpm run config:check &&
+pnpm run docs:check &&
+git diff --check &&
+git status --short
+```
+
+质量通过且格式变更已提交推送、工作区干净后，单独执行以下 V2 只读计划，不执行创建或启动：
+
+```powershell
+node scripts/gateway-trust-db-native-capability-v2.mjs --confirm-plan-gateway-trust-native-capability-v2
+Write-Host "V2 独立只读计划退出码：$LASTEXITCODE"
+```
+
+预期 GATEWAY_TRUST_NATIVE_CAPABILITY_ISOLATION_V2_PLAN，退出码 0，原容器保留、专用 V2 名册为空；实际结果尚待维护者提供。静态候选计划摘要不是实机证据，不自动授权创建。
