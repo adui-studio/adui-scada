@@ -3113,3 +3113,8 @@ Windows 增量验收：`pnpm run build:core && pnpm run test:gateway:fins && nod
 - [原隔离计划](../scripts/gateway-trust-db-native-capability-isolation.mjs)：保留原空基线，新增创建后固定完整 ID、双次专用资源名册及原件复读，不签发启动授权。
 - [停止态候选](../scripts/gateway-trust-db-native-capability-stopped.mjs)：固定单次创建、独占意图及回执、停止态配置审核和脱敏诊断；实际创建须单独批准。
 - [隔离专项](../scripts/gateway-trust-db-native-capability-isolation.cases.mjs) 增三项，[停止态专项](../scripts/gateway-trust-db-native-capability-stopped.cases.mjs) 新增十项；联合 22/22，接入原 boundary 测试及共享配置断言。实际 Docker 和正式全仓质量仍待验收。
+
+### 2026-12-15 · A9-07c3b2 独立原生能力运行核验候选
+
+- [运行核验](../scripts/gateway-trust-db-native-capability-runtime.mjs)：固定已验收停止态容器，原件回执与宿主复验、独占一次运行意图、附着成功帧、退出及日志双重核验，失败保留现场，不签发启动或生产准入。
+- [运行专项](../scripts/gateway-trust-db-native-capability-runtime.cases.mjs)：6 组实际原生 Node 合成端口回归，接入原 boundary 集中入口；真实 Docker 运行待单独授权。
