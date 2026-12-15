@@ -9431,3 +9431,20 @@ Write-Host "V2 独立只读计划退出码：$LASTEXITCODE"
 ```
 
 预期 GATEWAY_TRUST_NATIVE_CAPABILITY_ISOLATION_V2_PLAN，退出码 0，原容器保留、专用 V2 名册为空；实际结果尚待维护者提供。静态候选计划摘要不是实机证据，不自动授权创建。
+
+### 2026-12-15 · A9-07c3b2 E-312 V2 Windows 增量质量及实际独立只读计划通过
+
+维护者 Windows 从 `2ac854894bb9caff5aca59276e0003ec7c4f9bcc` 快进至 `9b770869c5a3b912a7c8034c7b239fefb2d0b4bb`，执行 `vp check --fix` 后完成直接受影响的四组原生能力专项 35/35（隔离 12、停止态 10、运行 6、V2 7；零失败、取消或跳过，455.3972ms）；中文文案 822 个文件、Vite+ 974 个格式文件/785 个受检文件零警告、Lint 或类型错误、共享配置 11 个 TSConfig 消费端、Markdown 114 份及 Git 差异检查通过。维护者随后将四份格式化 MJS 提交并推送至 `736a19a5dae6c827a13e484b66f11da07bbe405d`，GitHub 已核对实际 HEAD 与该提交一致。上述验收基于维护者提供的本机命令输出，协作端未重复执行。
+
+维护者在该提交后单独执行 `--confirm-plan-gateway-trust-native-capability-v2`，实际返回 `GATEWAY_TRUST_NATIVE_CAPABILITY_ISOLATION_V2_PLAN`、退出码 0。实际 `planSha256=sha256:cbcbcc9aa3f4d56aa5b55ce4913633cc49ff5e402417bec54d831515ec514c49` 与 §11.8.167 的静态候选一致；固定 `imageId=sha256:aa590d3524bd337ad3bb527ea14df6c34ed565cf320c6929507ccf9d67b39a57`，原停止态绑定、日志拒绝摘要、宿主及新契约一致。实际计划报告 `planOnly=true`、`originalStoppedPreserved=true`、`dedicatedResourcesAbsent=true`，`contract.logCompress=false`；`executionAuthorized`、`containersCreated`、`containersStarted`、`runtimeIsolationVerified`、`actualCredentialAccessed`、`databaseAccessed`、`databaseAuthenticated`、`startupAdmitted`、`productionAdmitted` 均为 false。计划通过不等于真实创建、日志驱动初始化或内核能力通过。
+
+按既定路线，下一项仅限同一维护者 Windows 本机、独占 Docker 且无并发现场操作时，由维护者独立显式确认执行既有 V2 停止态创建入口 `--confirm-create-stopped-gateway-trust-native-capability-v2`。脚本重新复验原件、原容器、宿主及两代名册，独占登记意图，至多创建一个新固定停止态容器，独立日志查询成功且 stdout/stderr 为空、末次观察一致后才签发新停止态回执。真实新 ID、inspect 摘要及回执摘要必须来自该次实际结果；任何异常保留现场，不重试、不删除、不直接启动。原 V1 容器、原双容器、网络、卷、镜像及证据保持不动。不提前实现或执行真实 V2 启动入口，不访问真实凭据、PostgreSQL 或执行 DDL/DML/ACL；实际日志可读性、运行隔离及所有生产准入仍未通过，E-312 尚未关闭。PR #308 保持 Draft、Assignee `adui-dev`，不合并。本次仓库增量只更新研发/验收文档，不改变执行源码、授权或路线。
+
+实际 V2 停止态创建（仅在维护者独立确认后执行一次，先同步文档提交并确保无并发 Docker 操作）：
+
+```powershell
+node scripts/gateway-trust-db-native-capability-v2.mjs --confirm-create-stopped-gateway-trust-native-capability-v2
+Write-Host "V2 停止态创建退出码：$LASTEXITCODE"
+```
+
+预期退出码 0、`GATEWAY_TRUST_NATIVE_CAPABILITY_STOPPED_V2_CREATED`、`stoppedConfigurationVerified=true`、`logReadabilityVerified=true`、`containersCreated=true`、`containersStarted=false`、`postHostReverified=true`、`executionAuthorized=false`；核对实际新完整 `containerId`、`inspectSha256`、`stoppedReceiptSha256` 及上述固定 `planSha256`，保留 `.artifacts/gateway-trust-native-capability-stopped-review-v2` 中的原始意图和回执。此处仅列预期，不是实际成功记录。
