@@ -1,12 +1,26 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
-import { lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import {
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
-import { acceptedV2Binding as binding, acceptedV2ReceiptSha256, assembleV2RuntimePorts, requireV2RuntimeConfirmation } from "./gateway-trust-db-native-capability-runtime-v2.mjs";
+import {
+  acceptedV2Binding as binding,
+  acceptedV2ReceiptSha256,
+  assembleV2RuntimePorts,
+  requireV2RuntimeConfirmation,
+} from "./gateway-trust-db-native-capability-runtime-v2.mjs";
 
 const confirmation = "--confirm-run-gateway-trust-native-capability-selftest-v2";
 const intent = { ...binding, stoppedReceiptSha256: acceptedV2ReceiptSha256 };
@@ -31,7 +45,11 @@ function fixture(fault = "") {
   mkdirSync(parent);
   for (const { path, plan, receipt } of [
     { path: oldStopped, plan: originalBinding, receipt: originalReceipt },
-    { path: newStopped, plan: { imageId: binding.imageId, planSha256: binding.planSha256 }, receipt: stoppedReceipt },
+    {
+      path: newStopped,
+      plan: { imageId: binding.imageId, planSha256: binding.planSha256 },
+      receipt: stoppedReceipt,
+    },
   ]) {
     mkdirSync(path);
     writeFileSync(join(path, "create-intent.json"), JSON.stringify(plan) + "\n");
@@ -65,7 +83,9 @@ function fixture(fault = "") {
     recheckHost() {
       calls.push("宿主");
       hosts++;
-      return fault === "宿主" || (fault === "末次宿主" && hosts > 1) ? { ...host, engineIdSha256: "漂移" } : host;
+      return fault === "宿主" || (fault === "末次宿主" && hosts > 1)
+        ? { ...host, engineIdSha256: "漂移" }
+        : host;
     },
     expectedHost: host,
     originalBinding,
@@ -73,7 +93,13 @@ function fixture(fault = "") {
     stoppedReceipt,
   };
   return {
-    calls, parent, oldStopped, newStopped, oldRuntime, directory, ports,
+    calls,
+    parent,
+    oldStopped,
+    newStopped,
+    oldRuntime,
+    directory,
+    ports,
     assemble: () => assembleV2RuntimePorts(root, ports),
     close: () => rmSync(root, { recursive: true, force: true }),
   };
@@ -82,15 +108,36 @@ function fixture(fault = "") {
 /** @param {(f: ReturnType<typeof fixture>) => void} action 独立文件系统回归 @param {string} [fault] 固定故障 */
 function withFixture(action, fault) {
   const f = fixture(fault);
-  try { action(f); } finally { f.close(); }
+  try {
+    action(f);
+  } finally {
+    f.close();
+  }
 }
 
 void test("V2 固定实际回执摘要一致且运行入口拒绝任意附加确认", () => {
-  assert.equal("sha256:" + createHash("sha256").update(JSON.stringify(binding)).digest("hex"), acceptedV2ReceiptSha256);
+  assert.equal(
+    "sha256:" + createHash("sha256").update(JSON.stringify(binding)).digest("hex"),
+    acceptedV2ReceiptSha256,
+  );
   requireV2RuntimeConfirmation([confirmation]);
-  for (const args of [[], ["--confirm-run-gateway-trust-native-capability-selftest"], [confirmation, binding.containerId], ["--confirm-create-stopped-gateway-trust-native-capability-v2"]]) {
+  for (const args of [
+    [],
+    ["--confirm-run-gateway-trust-native-capability-selftest"],
+    [confirmation, binding.containerId],
+    ["--confirm-create-stopped-gateway-trust-native-capability-v2"],
+  ]) {
     assert.throws(() => requireV2RuntimeConfirmation(args), /唯一固定 V2/u);
-    const result = spawnSync(process.execPath, [fileURLToPath(new URL("./gateway-trust-db-native-capability-runtime-v2.mjs", import.meta.url)), ...args], { encoding: "utf8", timeout: 10000 });
+    const result = spawnSync(
+      process.execPath,
+      [
+        fileURLToPath(
+          new URL("./gateway-trust-db-native-capability-runtime-v2.mjs", import.meta.url),
+        ),
+        ...args,
+      ],
+      { encoding: "utf8", timeout: 10000 },
+    );
     assert.equal(result.status, 1);
     assert.equal(result.stdout, "");
     assert.match(result.stderr, /唯一固定 V2/u);
@@ -98,7 +145,15 @@ void test("V2 固定实际回执摘要一致且运行入口拒绝任意附加确
 });
 
 void test("V2 两代停止态原件和运行目录缺失状态是前置条件", () => {
-  for (const fault of ["旧回执", "新意图", "新回执", "旧运行目录", "新运行目录", "额外文件", "固定回执"]) {
+  for (const fault of [
+    "旧回执",
+    "新意图",
+    "新回执",
+    "旧运行目录",
+    "新运行目录",
+    "额外文件",
+    "固定回执",
+  ]) {
     withFixture((f) => {
       if (fault === "旧回执") writeFileSync(join(f.oldStopped, "stopped-receipt.json"), "漂移");
       if (fault === "新意图") writeFileSync(join(f.newStopped, "create-intent.json"), "漂移");
@@ -106,7 +161,8 @@ void test("V2 两代停止态原件和运行目录缺失状态是前置条件", 
       if (fault === "旧运行目录") mkdirSync(f.oldRuntime);
       if (fault === "新运行目录") mkdirSync(f.directory);
       if (fault === "额外文件") writeFileSync(join(f.newStopped, "extra.json"), "漂移");
-      if (fault === "固定回执") f.ports.stoppedReceipt = { ...intent, stoppedReceiptSha256: "漂移" };
+      if (fault === "固定回执")
+        f.ports.stoppedReceipt = { ...intent, stoppedReceiptSha256: "漂移" };
       assert.throws(f.assemble, /V2 运行核验失败/u);
       assert.deepEqual(f.calls, []);
     });
@@ -121,7 +177,10 @@ void test("V2 实际绑定独占运行意图且两代宿主名册前后复验", 
     assert.throws(() => p.reserve({ ...intent, containerId: "漂移" }), /独占运行意图/u);
     p.reserve(intent);
     assert.deepEqual(readdirSync(f.directory), ["run-intent.json"]);
-    assert.equal(readFileSync(join(f.directory, "run-intent.json"), "utf8"), JSON.stringify(intent) + "\n");
+    assert.equal(
+      readFileSync(join(f.directory, "run-intent.json"), "utf8"),
+      JSON.stringify(intent) + "\n",
+    );
     assert.throws(() => p.reserve(intent), /独占运行意图/u);
     assert.throws(() => f.assemble(), /运行证据目录已存在/u);
   });
@@ -131,7 +190,9 @@ void test("V2 宿主与原容器及名册拒绝，登记后漂移保留意图且
   for (const fault of ["原容器", "名册", "宿主"]) {
     withFixture((f) => {
       assert.throws(() => f.assemble().recheck(), /漂移/u);
-      assert.ok(!readdirSync(f.parent).includes("gateway-trust-native-capability-runtime-review-v2"));
+      assert.ok(
+        !readdirSync(f.parent).includes("gateway-trust-native-capability-runtime-review-v2"),
+      );
     }, fault);
   }
   withFixture((f) => {
@@ -149,7 +210,12 @@ void test("V2 仅固定附着启动一次，拒绝额外命令、参数和提前
     const p = f.assemble();
     assert.throws(() => p.run(started, false, 10000), /附着启动边界/u);
     p.reserve(intent);
-    for (const args of [["container", "start", "--attach", "其他"], [...started, "其他"], ["container", "exec", binding.containerId], ["container", "rm", binding.containerId]]) {
+    for (const args of [
+      ["container", "start", "--attach", "其他"],
+      [...started, "其他"],
+      ["container", "exec", binding.containerId],
+      ["container", "rm", binding.containerId],
+    ]) {
       assert.throws(() => p.run(args, false, 10000), /命令边界|附着启动边界/u);
     }
     assert.throws(() => p.run(started, true, 10000), /附着启动边界/u);
@@ -196,15 +262,20 @@ void test("V2 附着观察与最终回执独占写入且附着证据漂移禁止
         p.recheck();
         p.retain(intent);
         assert.throws(() => p.retain(intent), /运行回执身份或阶段/u);
-        assert.deepEqual(new Set(readdirSync(f.directory)), new Set(["attach-observation.json", "run-intent.json", "runtime-receipt.json"]));
+        assert.deepEqual(
+          new Set(readdirSync(f.directory)),
+          new Set(["attach-observation.json", "run-intent.json", "runtime-receipt.json"]),
+        );
       }
     });
   }
 });
 
 void test("V2 共享运行及隔离模块导出实际脱敏异常类", async () => {
-  const { RuntimeError, requireRuntimeConfirmation } = await import("./gateway-trust-db-native-capability-runtime.mjs");
-  const { V2Error, requireV2Confirmation } = await import("./gateway-trust-db-native-capability-v2.mjs");
+  const { RuntimeError, requireRuntimeConfirmation } =
+    await import("./gateway-trust-db-native-capability-runtime.mjs");
+  const { V2Error, requireV2Confirmation } =
+    await import("./gateway-trust-db-native-capability-v2.mjs");
   assert.equal(typeof RuntimeError, "function");
   assert.equal(typeof V2Error, "function");
   assert.throws(() => requireRuntimeConfirmation([]), RuntimeError);

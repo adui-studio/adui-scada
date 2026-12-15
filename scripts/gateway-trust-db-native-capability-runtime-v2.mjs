@@ -74,13 +74,21 @@ export function assembleV2RuntimePorts(root, ports) {
     "sha256:" + createHash("sha256").update(JSON.stringify(binding), "utf8").digest("hex") !==
       acceptedV2ReceiptSha256 ||
     !matchesBinding(ports.stoppedReceipt)
-  ) fail("实际新停止态回执绑定");
+  )
+    fail("实际新停止态回执绑定");
   const parent = ports.fixedDirectory(join(root, ".artifacts"));
-  const previous = ports.fixedDirectory(join(parent, "gateway-trust-native-capability-stopped-review"));
-  const stopped = ports.fixedDirectory(join(parent, "gateway-trust-native-capability-stopped-review-v2"));
+  const previous = ports.fixedDirectory(
+    join(parent, "gateway-trust-native-capability-stopped-review"),
+  );
+  const stopped = ports.fixedDirectory(
+    join(parent, "gateway-trust-native-capability-stopped-review-v2"),
+  );
   const oldRuntime = join(parent, "gateway-trust-native-capability-runtime-review");
   const directory = join(parent, "gateway-trust-native-capability-runtime-review-v2");
-  const identities = [parent, previous, stopped].map((path) => ({ path, identity: lstatSync(path) }));
+  const identities = [parent, previous, stopped].map((path) => ({
+    path,
+    identity: lstatSync(path),
+  }));
   /** @type {ReturnType<typeof lstatSync> | undefined} 独占运行目录身份。 */
   let reserved;
   let attachText = "";
@@ -98,8 +106,12 @@ export function assembleV2RuntimePorts(root, ports) {
     roster(path, ["create-intent.json", "stopped-receipt.json"]);
     const intent = ports.readBounded(join(path, "create-intent.json"), limit);
     const saved = ports.readBounded(join(path, "stopped-receipt.json"), limit);
-    const expected = JSON.stringify({ imageId: accepted.imageId, planSha256: accepted.planSha256 }) + "\n";
-    if (!intent.equals(Buffer.from(expected)) || !saved.equals(Buffer.from(JSON.stringify(receipt) + "\n")))
+    const expected =
+      JSON.stringify({ imageId: accepted.imageId, planSha256: accepted.planSha256 }) + "\n";
+    if (
+      !intent.equals(Buffer.from(expected)) ||
+      !saved.equals(Buffer.from(JSON.stringify(receipt) + "\n"))
+    )
       fail("停止态原件字节漂移");
     return { intent, receipt: saved };
   }
@@ -109,10 +121,22 @@ export function assembleV2RuntimePorts(root, ports) {
     if (!reserved) absent(directory);
     else {
       checkDirectory(directory, reserved);
-      roster(directory, attachText ? ["run-intent.json", "attach-observation.json"] : ["run-intent.json"]);
-      if (!ports.readBounded(join(directory, "run-intent.json"), limit).equals(Buffer.from(intentText)))
+      roster(
+        directory,
+        attachText ? ["run-intent.json", "attach-observation.json"] : ["run-intent.json"],
+      );
+      if (
+        !ports
+          .readBounded(join(directory, "run-intent.json"), limit)
+          .equals(Buffer.from(intentText))
+      )
         fail("运行意图漂移");
-      if (attachText && !ports.readBounded(join(directory, "attach-observation.json"), limit).equals(Buffer.from(attachText)))
+      if (
+        attachText &&
+        !ports
+          .readBounded(join(directory, "attach-observation.json"), limit)
+          .equals(Buffer.from(attachText))
+      )
         fail("附着观察漂移");
     }
     readPair(previous, ports.originalBinding, ports.originalReceipt);
@@ -147,33 +171,50 @@ export function assembleV2RuntimePorts(root, ports) {
     },
     run(args, show, timeout) {
       if (args[1] === "start") {
-        if (!ready || started || !reserved || attachText || show || timeout !== 10000 ||
-          !isDeepStrictEqual(args, ["container", "start", "--attach", binding.containerId]))
+        if (
+          !ready ||
+          started ||
+          !reserved ||
+          attachText ||
+          show ||
+          timeout !== 10000 ||
+          !isDeepStrictEqual(args, ["container", "start", "--attach", binding.containerId])
+        )
           fail("唯一固定附着启动边界");
         readStopped();
         started = true;
       } else if (
-        show || timeout !== 30000 ||
+        show ||
+        timeout !== 30000 ||
         ![
           ["container", "inspect", "--format", "{{json .}}", binding.containerId],
           ["container", "logs", binding.containerId],
           ["version", "--format", "{{json .Server}}"],
-          ["info", "--format", '{"cgroupVersion":{{json .CgroupVersion}},"oomKillDisableSupported":{{json .OomKillDisable}}}'],
+          [
+            "info",
+            "--format",
+            '{"cgroupVersion":{{json .CgroupVersion}},"oomKillDisableSupported":{{json .OomKillDisable}}}',
+          ],
         ].some((allowed) => isDeepStrictEqual(args, allowed))
-      ) fail("固定只读命令边界");
+      )
+        fail("固定只读命令边界");
       return ports.run(args, show, timeout);
     },
     observe(value) {
-      if (!started || !reserved || attachText || retained || !matchesBinding(value)) fail("附着观察身份或阶段");
+      if (!started || !reserved || attachText || retained || !matchesBinding(value))
+        fail("附着观察身份或阶段");
       readStopped();
       const text = JSON.stringify(value) + "\n";
       writeFileSync(join(directory, "attach-observation.json"), text, { flag: "wx" });
       attachText = text;
     },
     retain(value) {
-      if (!started || !reserved || !attachText || retained || !matchesBinding(value)) fail("运行回执身份或阶段");
+      if (!started || !reserved || !attachText || retained || !matchesBinding(value))
+        fail("运行回执身份或阶段");
       readStopped();
-      writeFileSync(join(directory, "runtime-receipt.json"), JSON.stringify(value) + "\n", { flag: "wx" });
+      writeFileSync(join(directory, "runtime-receipt.json"), JSON.stringify(value) + "\n", {
+        flag: "wx",
+      });
       retained = true;
     },
   };
@@ -184,54 +225,90 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
   try {
     requireV2RuntimeConfirmation(process.argv.slice(2));
     stage = "加载固定端口";
-    const { acceptedCapabilityStoppedBinding: original, acceptedCapabilityHostIdentity: host, capabilityStoppedReceipt, RuntimeError } =
-      await import("./gateway-trust-db-native-capability-runtime.mjs");
-    const { reviewV2Roster, runCapabilityV2Candidate, V2Error } = await import("./gateway-trust-db-native-capability-v2.mjs");
-    const { reviewStopped, reviewStoppedV2 } = await import("./gateway-trust-db-native-capability-stopped.mjs");
-    const { recheckGatewayTrustCapabilityStoppedHost } = await import("./gateway-trust-db-native-capability-isolation.mjs");
-    const { reviewGatewayTrustCapabilityArchive, reviewGatewayTrustCapabilityMaterials } = await import("./gateway-trust-db-native-capability-image.mjs");
+    const {
+      acceptedCapabilityStoppedBinding: original,
+      acceptedCapabilityHostIdentity: host,
+      capabilityStoppedReceipt,
+      RuntimeError,
+    } = await import("./gateway-trust-db-native-capability-runtime.mjs");
+    const { reviewV2Roster, runCapabilityV2Candidate, V2Error } =
+      await import("./gateway-trust-db-native-capability-v2.mjs");
+    const { reviewStopped, reviewStoppedV2 } =
+      await import("./gateway-trust-db-native-capability-stopped.mjs");
+    const { recheckGatewayTrustCapabilityStoppedHost } =
+      await import("./gateway-trust-db-native-capability-isolation.mjs");
+    const { reviewGatewayTrustCapabilityArchive, reviewGatewayTrustCapabilityMaterials } =
+      await import("./gateway-trust-db-native-capability-image.mjs");
     const { fixedDirectory, readBounded } = await import("./gateway-trust-db-native-build-run.mjs");
     const { createLocalDockerRunner } = await import("./docker-opcua-lab.mjs");
     stage = "本机连接及证据目录";
     const root = resolve(import.meta.dirname, "..");
     const { run } = createLocalDockerRunner();
     const ports = assembleV2RuntimePorts(root, {
-      run, fixedDirectory, readBounded,
+      run,
+      fixedDirectory,
+      readBounded,
       originalBinding: original,
       originalReceipt: capabilityStoppedReceipt(original),
       stoppedReceipt: capabilityStoppedReceipt(binding, true),
       expectedHost: host,
       reviewStopped: reviewStoppedV2,
       reviewOriginal() {
-        const r = run(["container", "inspect", "--format", "{{json .}}", original.containerId], false, 30000);
-        if (r.error || r.status !== 0 || r.stderr !== "" || typeof r.stdout !== "string" || Buffer.byteLength(r.stdout) > limit ||
-          reviewStopped(r.stdout, original.containerId) !== original.inspectSha256) fail("V1 固定停止态观察");
+        const r = run(
+          ["container", "inspect", "--format", "{{json .}}", original.containerId],
+          false,
+          30000,
+        );
+        if (
+          r.error ||
+          r.status !== 0 ||
+          r.stderr !== "" ||
+          typeof r.stdout !== "string" ||
+          Buffer.byteLength(r.stdout) > limit ||
+          reviewStopped(r.stdout, original.containerId) !== original.inspectSha256
+        )
+          fail("V1 固定停止态观察");
       },
       reviewRoster: () => reviewV2Roster(run, binding.containerId),
-      recheckHost: () => recheckGatewayTrustCapabilityStoppedHost(root, {
-        run(args, show, timeout) {
-          if (show || timeout !== 30000) fail("原宿主只读命令边界");
-          const r = run(args, false, timeout);
-          if (r.error || r.status !== 0 || r.stderr !== "" || typeof r.stdout !== "string" || Buffer.byteLength(r.stdout) > limit)
-            fail("原宿主只读观察");
-          return r;
-        },
-        fixedDirectory, readBounded,
-        reviewArchive: reviewGatewayTrustCapabilityArchive,
-        reviewMaterials: reviewGatewayTrustCapabilityMaterials,
-      }, original.containerId),
+      recheckHost: () =>
+        recheckGatewayTrustCapabilityStoppedHost(
+          root,
+          {
+            run(args, show, timeout) {
+              if (show || timeout !== 30000) fail("原宿主只读命令边界");
+              const r = run(args, false, timeout);
+              if (
+                r.error ||
+                r.status !== 0 ||
+                r.stderr !== "" ||
+                typeof r.stdout !== "string" ||
+                Buffer.byteLength(r.stdout) > limit
+              )
+                fail("原宿主只读观察");
+              return r;
+            },
+            fixedDirectory,
+            readBounded,
+            reviewArchive: reviewGatewayTrustCapabilityArchive,
+            reviewMaterials: reviewGatewayTrustCapabilityMaterials,
+          },
+          original.containerId,
+        ),
     });
     stage = "固定 V2 自检编排";
     try {
       const report = runCapabilityV2Candidate(ports, binding);
       process.stdout.write(JSON.stringify(report) + "\n");
     } catch (error) {
-      if (error instanceof RuntimeError || error instanceof V2Error) throw new V2RuntimeError(error.message);
+      if (error instanceof RuntimeError || error instanceof V2Error)
+        throw new V2RuntimeError(error.message);
       throw error;
     }
   } catch (error) {
     process.stderr.write(
-      (error instanceof V2RuntimeError ? error.message : "可信采集原生能力 V2 运行核验失败：" + stage) +
+      (error instanceof V2RuntimeError
+        ? error.message
+        : "可信采集原生能力 V2 运行核验失败：" + stage) +
         "；外部诊断已脱敏；保留现场，禁止重试、删除或直接启动\n",
     );
     process.exitCode = 1;
