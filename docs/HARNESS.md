@@ -8935,3 +8935,174 @@ Write-Host "V3 退出态只读诊断退出码：$LASTEXITCODE"
 协作 Linux Node.js 22.16.0 已对文档中 132 行诊断 MJS（8610 字节，SHA-256 `6814d89a5164c9c9f1ad0d684a64319b7358e3485d3eab352734595f21ce594d`）实际执行 node --check；使用独立临时合成文件与模块/Docker 替身，经标准输入实际验证四种情况：完整摘要匹配且定位 NetworkID（退出 0），额外未知 Config 变化不匹配（退出 0、仅有限观察），日志错帧拒绝（退出 1），末次 inspect 漂移拒绝（退出 1）。四种预期均满足；替身不等于实际仓库导入、固定 Windows Docker 或完整安全验收。诊断原文长度与 FNV-1a 转录核对一致。
 
 本轮只追加文档与独立临时诊断验证，不修改运行源码、测试入口、配置、依赖、镜像及既有绑定，不操作真实 Docker/数据库，不放宽原门禁。错误复盘全文已获取但未完成逐段审阅，不进行仓库运行代码修改；正式 Vite+、中文、共享配置、Markdown 门禁未重跑。E-314、E-316、E-317 均开放。PR #308 保持 Draft、Assignee adui-dev，不合并、不改变路线。
+
+### 2026-12-15 · A9-07c3b2 V3 实际内核成功证据与独立事后审核
+
+维护者 Windows 快进至 `f66fe670cc1b4469cacfc273059a49d502a82d21`，实际执行 §11.8.183 只读诊断，退出码 0。报告 diagnosticOnly=true、runtimeSelftestPassed=false、runtimeReceiptPresent=false、executionAuthorized=false、databaseAccessed=false、productionAdmitted=false；attach.cliExitCode=0、cliError=false、elapsedMs=1507、protocolMatched=true、stdoutBytes=387、stdoutSha256=`sha256:46aed227de13d93f2d909423a197d22b7c6edf8e19761523c43b9d51f869b117`、stderrBytes=0；attach.observationSha256=`sha256:a71c8d551503f18a8fb5eb886ba8f0ebd8c29fbdae5d2f9047f33231dad58212`。容器 exited、running=false、ExitCode=0、OOMKilled=false；startedAt=`2026-12-15T09:46:22.402666611Z`、finishedAt=`2026-12-15T09:46:22.896643639Z`、durationMs=494、exitedInspectSha256=`sha256:79fd0021908f125fc369160d0c468338c7083b1791fc5936980c8e857645f9bd`。fixedEngineMatched、exitPolicyMatched、independentLogMatched、noneOnly、networkIdPresent、networkIdMatchesNone、noActiveEndpoint、preStartDigestMatched、staticDriftExplainedByNetworkId、stable 均为 true，oomKillDisable=null，32 候选唯一命中。协作环境从维护者日志复算 726 字节附着记录 SHA-256（紧凑 JSON 加 LF），与实际摘要一致；时长 493977028ns，向上取整 494ms。完整诊断 JSON 加 LF 的复算 SHA-256=`sha256:e675c1217d14d1af0bea79c459fcf3d5ccc4ec2d53e9b58b90d73a54016a63cc`（1330 字节）。这些复算基于日志，不冒充直接读取 Windows 原件。
+
+实际唯一命中的启动前候选包含 NetworkSettings.Networks.none.NetworkID、HostsPath、HostnamePath、ResolvConfPath、HostConfig.OomKillDisable 五项逆向变化，连同已审核 State 生命周期变化精确匹配原启动前完整摘要 `sha256:93a226d27d9e0a600597bc773a36ba41630a5c897a8b1d7bdcaaa6afd86a21ed`，并通过原停止态策略。只有 NetworkID 位于原静态键列表并引起本次拒绝；三条生成路径不在该列表，OOM false→null 在原 HostConfig 比较之前尚未执行且已有固定引擎条件兼容。原生程序成功帧与独立日志实证已通过，E-317 根因确认但原比较源码尚未修正；E-314 内核能力实证取得但完整运行审核未结束，E-316 首次端口装配异常原因仍未知。
+
+现进入一次独立事后审核，不再次执行原自检。使用原只读端口与现有审核导出，绑定本次实际附着与退出摘要、原始四元组、原停止态回执和独占运行两文件名册；对固定退出态按本次唯一证实的五字段及 State 进行确定性内存逆向重建，匹配启动前完整 SHA-256 并执行原审核。检查固定引擎及 none 网络身份、无活动端点，独立日志精确匹配；再次审核 V3 六原件、C/配方、归档与 ELF、完整归档回执，复用原冻结 V1/V2 历史及宿主镜像安全选项、专用名册审核，重建并匹配原完整计划 SHA-256；前后原件身份、名册和字节、退出态及日志稳定性全部通过才输出独立事后证据审核状态。原 WeakMap 登记、一次性意图与保留回执接口不作接管、不绕过，原件不写入；不把本次独立复验冒称原同进程末次审核曾执行，不生成或补造原 runtime-receipt.json。
+
+仅在原本机独占环境、仓库根目录执行以下一次性只读命令。只调用已有本机只读查询与审核函数，不新增、修改、删除证据文件，不调用原启动编排；日志观察仍可能涉及 Docker 日志驱动内部行为。若失败，记录固定 failedStage 和退出码，保留现场。
+
+```powershell
+@'
+import { join } from "node:path";
+import { lstatSync, readdirSync } from "node:fs";
+import { isDeepStrictEqual } from "node:util";
+
+const report = { diagnosticOnly: true, originalRuntimeReceiptPresent: null,
+  runtimeSelftestPassed: false, executionAuthorized: false, runtimeIsolationVerified: false,
+  actualCredentialAccessed: false, databaseAccessed: false, databaseAuthenticated: false,
+  databaseBackendsReclaimed: false, startupAdmitted: false, productionAdmitted: false,
+  postExitEvidenceReviewed: false };
+let stage = "固定只读端口装配";
+try {
+  const root = process.cwd();
+  const { loadV3PlanPorts, reviewV3ReceiptBytes, reviewV3PlanHost, reviewV3PlanRoster } =
+    await import("./scripts/gateway-trust-db-native-capability-plan-v3.mjs");
+  const { acceptedV3Binding: b, verifyAcceptedV3StoppedFiles, runIntent, v3SuccessFrame, frameSha, sha, limit } =
+    await import("./scripts/gateway-trust-db-native-capability-runtime-evidence-v3.mjs");
+  const { reviewStoppedV3 } = await import("./scripts/gateway-trust-db-native-capability-stopped.mjs");
+  const { acceptedV2FailureProjectionSha256 } = await import("./scripts/gateway-trust-db-native-capability-build-v3.mjs");
+  const ports = await loadV3PlanPorts(root);
+  const { run, fixedDirectory, readBounded } = ports;
+  const require = (ok) => { if (!ok) throw new Error("固定证据或宿主复验不匹配"); };
+  const attachSha = "sha256:a71c8d551503f18a8fb5eb886ba8f0ebd8c29fbdae5d2f9047f33231dad58212";
+  const exitSha = "sha256:79fd0021908f125fc369160d0c468338c7083b1791fc5936980c8e857645f9bd";
+  const parent = join(root, ".artifacts");
+  const key = (path, directory) => {
+    const s = lstatSync(directory ? fixedDirectory(path) : path);
+    require(directory ? s.isDirectory() : s.isFile() && s.nlink === 1);
+    return [s.dev, s.ino, s.size, s.mtimeMs, s.ctimeMs];
+  };
+  function read(path, max) {
+    const identity = key(path, false);
+    const bytes = readBounded(path, max);
+    require(isDeepStrictEqual(identity, key(path, false)));
+    return { identity, bytes };
+  }
+  function folder(name, spec) {
+    const dir = join(parent, name);
+    const identity = key(dir, true);
+    const names = spec.map(([file]) => file).sort();
+    require(isDeepStrictEqual(readdirSync(dir).sort(), names));
+    const files = Object.fromEntries(spec.map(([file, max]) => [file, read(join(dir, file), max)]));
+    require(isDeepStrictEqual(identity, key(dir, true)) && isDeepStrictEqual(readdirSync(dir).sort(), names));
+    return { identity, files };
+  }
+  function snapshot() {
+    const identity = key(parent, true);
+    const value = {
+      identity,
+      source: read(join(root, "scripts/gateway-trust-db-native-capabilities-v3.c"), 65536),
+      recipe: read(join(root, "deploy/docker/Dockerfile.gateway-trust-native-capability-v3"), 16384),
+      archive: folder("gateway-trust-native-capability-v3", [["metadata.json", limit], ["iid.txt", 128], ["inspect.json", limit], ["build-receipt.json", limit], ["image.tar", 24 * limit], ["archive-receipt.json", limit]]),
+      stopped: folder("gateway-trust-native-capability-stopped-review-v3", [["create-intent.json", limit], ["stopped-receipt.json", limit]]),
+      runtime: folder("gateway-trust-native-capability-runtime-review-v3", [["run-intent.json", limit], ["attach-observation.json", limit]]),
+    };
+    require(isDeepStrictEqual(identity, key(parent, true)));
+    return value;
+  }
+  function query(args) {
+    const r = run(args, false, 30000);
+    require(!r.error && r.status === 0 && r.stderr === "" && typeof r.stdout === "string" && Buffer.byteLength(r.stdout) <= limit);
+    return r.stdout;
+  }
+  stage = "已验收原件与实际附着记录";
+  const saved = snapshot();
+  const stop = saved.stopped.files;
+  const actual = saved.runtime.files;
+  report.originalRuntimeReceiptPresent = false;
+  verifyAcceptedV3StoppedFiles(stop["create-intent.json"].bytes, stop["stopped-receipt.json"].bytes);
+  const intent = runIntent(b);
+  const observation = { ...intent, cliExitCode: 0, cliError: false, elapsedMs: 1507,
+    protocolMatched: true, stdoutBytes: 387, stdoutSha256: frameSha, stderrBytes: 0, stderrSha256: sha("") };
+  require(actual["run-intent.json"].bytes.equals(Buffer.from(JSON.stringify(intent) + "\n")) &&
+    actual["attach-observation.json"].bytes.equals(Buffer.from(JSON.stringify(observation) + "\n")) &&
+    sha(actual["attach-observation.json"].bytes) === attachSha && Buffer.byteLength(v3SuccessFrame) === 387 && sha(v3SuccessFrame) === frameSha);
+  const inspectArgs = ["container", "inspect", "--format", "{{json .}}", b.containerId];
+  function exitObservation() {
+    const server = JSON.parse(query(["version", "--format", "{{json .Server}}"]));
+    const info = JSON.parse(query(["info", "--format", '{"cgroupVersion":{{json .CgroupVersion}},"oomKillDisableSupported":{{json .OomKillDisable}}}']));
+    require(server.Version === "29.10.1" && server.ApiVersion === "1.57" && server.GitCommit === "54cd494" && server.Os === "linux" && server.Arch === "amd64" && info.cgroupVersion === "2" && info.oomKillDisableSupported === false);
+    const raw = query(inspectArgs);
+    require(sha(raw) === exitSha);
+    const item = JSON.parse(raw);
+    const s = item.State;
+    require(item.Id === b.containerId && s.Status === "exited" && s.Running === false && s.Paused === false && s.Restarting === false && s.OOMKilled === false && s.Dead === false && s.Pid === 0 && s.ExitCode === 0 && s.Error === "" && s.StartedAt === "2026-12-15T09:46:22.402666611Z" && s.FinishedAt === "2026-12-15T09:46:22.896643639Z");
+    const n = item.NetworkSettings;
+    const ep = n.Networks.none;
+    const none = JSON.parse(query(["network", "inspect", "--format", "{{json .}}", "none"]));
+    require(isDeepStrictEqual(Object.keys(n.Networks), ["none"]) && n.SandboxID === "" && n.SandboxKey === "" && Object.keys(n.Ports ?? {}).length === 0 && ep.EndpointID === "" && [ep.IPAddress, ep.GlobalIPv6Address, ep.Gateway, ep.IPv6Gateway, ep.MacAddress].every((v) => v === "") && ep.IPPrefixLen === 0 && ep.GlobalIPv6PrefixLen === 0 && /^[0-9a-f]{64}$/u.test(ep.NetworkID) && none.Id === ep.NetworkID && none.Name === "none" && none.Driver === "null" && none.Scope === "local" && !Object.hasOwn(none.Containers ?? {}, b.containerId));
+    require(item.HostConfig.OomKillDisable === null);
+    const base = structuredClone(item);
+    Object.assign(base.State, { Status: "created", StartedAt: "0001-01-01T00:00:00Z", FinishedAt: "0001-01-01T00:00:00Z" });
+    reviewStoppedV3(JSON.stringify(base), b.containerId);
+    base.NetworkSettings.Networks.none.NetworkID = "";
+    for (const [k, name] of [["HostsPath", "hosts"], ["HostnamePath", "hostname"], ["ResolvConfPath", "resolv.conf"]]) {
+      require(typeof item[k] === "string" && item[k].endsWith("/containers/" + b.containerId + "/" + name));
+      base[k] = "";
+    }
+    base.HostConfig.OomKillDisable = false;
+    const suffix = raw.endsWith("\r\n") ? "\r\n" : raw.endsWith("\n") ? "\n" : "";
+    const reconstructed = JSON.stringify(base) + suffix;
+    require(sha(reconstructed) === b.inspectSha256 && reviewStoppedV3(reconstructed, b.containerId) === b.inspectSha256);
+    require(query(["container", "logs", b.containerId]) === v3SuccessFrame);
+    return raw;
+  }
+  stage = "固定退出态及唯一生命周期解释";
+  const exited = exitObservation();
+  stage = "原 V3 归档、材料及计划绑定复验";
+  const f = saved.archive.files;
+  const bytes = (name) => f[name].bytes;
+  const receipts = reviewV3ReceiptBytes(bytes("build-receipt.json"), bytes("archive-receipt.json"));
+  const a = receipts.archive;
+  const iid = bytes("iid.txt").toString("utf8").trim();
+  require(iid === b.imageId && sha(saved.source.bytes) === a.sourceSha256 && sha(saved.recipe.bytes) === a.recipeSha256 && sha(bytes("metadata.json")) === a.metadataSha256 && sha(bytes("inspect.json")) === a.inspectSha256 && sha(bytes("image.tar")) === a.archiveSha256);
+  const material = ports.reviewMaterials(saved.source.bytes, saved.recipe.bytes);
+  require(Object.entries(material).every(([k, value]) => receipts.build[k] === value));
+  const audited = ports.reviewArchive(bytes("image.tar"), bytes("metadata.json"), bytes("inspect.json"), iid);
+  require(bytes("archive-receipt.json").equals(Buffer.from(JSON.stringify({ ...receipts.build, ...audited, localImageIdentityBound: true, retainedEvidenceRechecked: true, archiveRetained: true }) + "\n")));
+  const d = JSON.parse(bytes("metadata.json").toString("utf8"))["containerimage.descriptor"];
+  require(d?.digest === b.imageId && a.manifestDigest === b.imageId && a.imageIdKind === "TARGET_DESCRIPTOR" && d.size === 668 && d.mediaType === "application/vnd.oci.image.manifest.v1+json");
+  const proof = { imageId: b.imageId, imageIdKind: "TARGET_DESCRIPTOR", manifestDigest: a.manifestDigest, manifestSize: d.size, manifestMediaType: d.mediaType,
+    configDigest: a.configDigest, diffIds: a.diffIds, layerDigests: a.layerDigests, elfSha256: a.elfSha256,
+    sourceSha256: a.sourceSha256, recipeSha256: a.recipeSha256, sourceBlob: a.sourceBlob, recipeBlob: a.recipeBlob,
+    metadataSha256: a.metadataSha256, inspectSha256: a.inspectSha256, iidSha256: sha(bytes("iid.txt")),
+    buildReceiptSha256: sha(bytes("build-receipt.json")), archiveSha256: a.archiveSha256,
+    archiveReceiptSha256: sha(bytes("archive-receipt.json")), previousV2FailureProjectionSha256: acceptedV2FailureProjectionSha256 };
+  stage = "退出后冻结历史、宿主及名册复验";
+  reviewV3PlanRoster(run, b.containerId);
+  ports.verifyHistory();
+  const host = reviewV3PlanHost(run, bytes("inspect.json"));
+  ports.verifyHistory();
+  require(isDeepStrictEqual(host, reviewV3PlanHost(run, bytes("inspect.json"))));
+  reviewV3PlanRoster(run, b.containerId);
+  const plan = { ...proof, ...host, contract: { ...ports.contract(), containerName: "adui-scada-gateway-trust-native-capability-selftest-v3", scope: "org.adui.scada.lab=gateway-trust-native-capability-selftest-v3", logCompress: false, runtime: "runc", init: false, healthcheckDisabled: true } };
+  require(sha(JSON.stringify(plan)) === b.planSha256);
+  stage = "末次原件、退出态及名册观察";
+  require(isDeepStrictEqual(saved, snapshot()) && exitObservation() === exited);
+  reviewV3PlanRoster(run, b.containerId);
+  require(query(inspectArgs) === exited && isDeepStrictEqual(saved, snapshot()));
+  Object.assign(report, { status: "GATEWAY_TRUST_NATIVE_CAPABILITY_V3_POST_EXIT_EVIDENCE_REVIEWED", postExitEvidenceReviewed: true,
+    originalPlanReverified: true, frozenHistoryReverified: true, postExitHostReverified: true, archiveReverified: true,
+    stoppedInspectSha256: b.inspectSha256, planSha256: b.planSha256, attachObservationSha256: attachSha,
+    exitedInspectSha256: exitSha, stdoutSha256: frameSha, syntheticKernelCapabilitiesVerified: true,
+    exitVerified: true, resourcesRetained: true, stable: true });
+} catch {
+  report.status = "V3 独立事后审核拒绝";
+  report.failedStage = stage;
+  process.exitCode = 1;
+}
+console.log(JSON.stringify(report));
+'@ | node --input-type=module -
+Write-Host "V3 独立事后审核退出码：$LASTEXITCODE"
+```
+
+返回完整 JSON 与退出码。仅状态 GATEWAY_TRUST_NATIVE_CAPABILITY_V3_POST_EXIT_EVIDENCE_REVIEWED、退出 0 且全部复验字段成立时表示独立事后审核通过；并非原运行回执成功。不得据此自动执行数据库或生产操作。若拒绝，不再调用原自检、不改动资源与证据。详见 ADR-0080 §11.8.184。
+
+协作 Node.js 22.16.0 实际对 HARNESS 中的一次性 149 行 MJS 命令原文执行 node --check，通过；11058 字节、SHA-256 `19fad5aa47deb7fc09df12896c135fd56cb73b6b22d7beec68d16c7269d25c25`，FNV-1a `14bf3424`（10868 字符）。实际以独立临时合成文件、替身模块及替换的合成固定摘要运行七种场景：正常、第二次宿主漂移、历史拒绝、计划绑定漂移、独立日志不符、末次退出漂移、附着原件变化，7/7 满足预期（正常退出 0，其余退出 1）；未恢复实际仓库完整模块，不是 Windows Docker 或正式专项验收。
+
+本轮仅更新文档及一次性只读操作命令，不修改正式 MJS/C、测试入口、镜像、依赖、配置或既有绑定，不操作真实 Docker/数据库，不放宽门禁。AI_MISTAKES.md 全文已获取但未完成逐段审阅，正式运行源码修正仍待满足前置规范；全仓 Vite+、中文、配置及文档门禁未重新运行。即使独立审核通过，也必须保留原失败记录及原运行目录，原 runtimeSelftestPassed=false、originalRuntimeReceiptPresent=false、运行隔离/执行/数据库/生产准入为 false；先独立审查并获维护者接受恢复证据路径，再按既定路线进入下一阶段。E-314/E-316/E-317 未正式关闭；PR #308 保持 Draft、Assignee adui-dev，不合并，不改变路线。
