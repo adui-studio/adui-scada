@@ -406,7 +406,10 @@ void test("创建后原只读审核拒绝容器名册不一致及专用网络卷
 
 void test("创建后原只读审核拒绝末次原件漂移及不完整容器身份", (t) => {
   const f = fixture(t);
-  assert.throws(() => recheckGatewayTrustCapabilityStoppedHost(f.root, f.ports, "invalid", f.expected), /完整容器身份/u);
+  assert.throws(
+    () => recheckGatewayTrustCapabilityStoppedHost(f.root, f.ports, "invalid", f.expected),
+    /完整容器身份/u,
+  );
   assert.equal(f.calls.length, 0);
   assert.throws(stoppedHost(f, "drift"), /保留原件观察期间变化/u);
 });

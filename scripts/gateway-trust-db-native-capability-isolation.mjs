@@ -318,7 +318,12 @@ export function planGatewayTrustCapabilityIsolation(root, ports, expected = acce
  * @param {string} containerId 本次创建返回完整身份
  * @param {AcceptedObservation} [expected] 合成回归身份，真实入口使用固定值
  */
-export function recheckGatewayTrustCapabilityStoppedHost(root, ports, containerId, expected = accepted) {
+export function recheckGatewayTrustCapabilityStoppedHost(
+  root,
+  ports,
+  containerId,
+  expected = accepted,
+) {
   if (!/^[0-9a-f]{64}$/u.test(containerId)) fail("创建后完整容器身份");
   const saved = step("创建后保留原件读取", () => evidence(root, ports));
   verifyEvidence(saved, ports, expected);
