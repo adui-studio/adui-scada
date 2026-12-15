@@ -47,7 +47,10 @@ export function verifyFrozenV2Failure(report) {
   if (
     typeof value !== "string" ||
     Buffer.byteLength(value) > limit ||
-    "sha256:" + createHash("sha256").update(value + "\n").digest("hex") !==
+    "sha256:" +
+      createHash("sha256")
+        .update(value + "\n")
+        .digest("hex") !==
       acceptedV2FailureProjectionSha256
   )
     fail("V2 已验收失败投影漂移");
@@ -74,7 +77,15 @@ export function reviewV3Absence(root, run) {
   ])
     absent(join(root, ".artifacts", name));
   const filters = [
-    ["container", "ls", "--all", "--quiet", "--no-trunc", "--filter", "name=^/" + containerName + "$"],
+    [
+      "container",
+      "ls",
+      "--all",
+      "--quiet",
+      "--no-trunc",
+      "--filter",
+      "name=^/" + containerName + "$",
+    ],
     ["container", "ls", "--all", "--quiet", "--no-trunc", "--filter", "label=" + scope],
     ["network", "ls", "--quiet", "--filter", "label=" + scope],
     ["volume", "ls", "--quiet", "--filter", "label=" + scope],
@@ -109,11 +120,8 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
   try {
     const mode = requireV3BuildConfirmation(process.argv.slice(2), process.env);
     stage = "加载固定审核端口";
-    const {
-      CapabilityRunError,
-      buildGatewayTrustCapabilityV3,
-      reviewGatewayTrustCapabilityV3,
-    } = await import("./gateway-trust-db-native-capability-run.mjs");
+    const { CapabilityRunError, buildGatewayTrustCapabilityV3, reviewGatewayTrustCapabilityV3 } =
+      await import("./gateway-trust-db-native-capability-run.mjs");
     const { createAcceptedV2FailureObserver } =
       await import("./gateway-trust-db-native-capability-failure-v2.mjs");
     const { createLocalDockerRunner } = await import("./docker-opcua-lab.mjs");

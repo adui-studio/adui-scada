@@ -241,8 +241,7 @@ export async function createAcceptedV2FailureObserver(root, run) {
   /** @param {string} path 固定停止态目录 @param {typeof original} value 已验收绑定 @param {boolean} v2 修正代次 */
   function pair(path, value, v2) {
     roster(path, ["create-intent.json", "stopped-receipt.json"]);
-    const intent =
-      JSON.stringify({ imageId: value.imageId, planSha256: value.planSha256 }) + "\n";
+    const intent = JSON.stringify({ imageId: value.imageId, planSha256: value.planSha256 }) + "\n";
     const receipt = JSON.stringify(capabilityStoppedReceipt(value, v2)) + "\n";
     if (
       !readBounded(join(path, "create-intent.json"), limit).equals(Buffer.from(intent)) ||
@@ -250,68 +249,69 @@ export async function createAcceptedV2FailureObserver(root, run) {
     )
       fail("停止态原件漂移");
   }
-  return () => observeFailureV2(
-    {
-      run,
-      readEvidence() {
-        fixedDirectory(parent);
-        try {
-          lstatSync(join(parent, "gateway-trust-native-capability-runtime-review"));
-          fail("旧运行目录存在");
-        } catch (error) {
-          if (!(error instanceof Error && "code" in error && error.code === "ENOENT"))
-            throw error;
-        }
-        pair(oldStopped, original, false);
-        pair(newStopped, acceptedV2Binding, true);
-        roster(directory, ["run-intent.json", "attach-observation.json"]);
-        return {
-          intent: readBounded(join(directory, "run-intent.json"), limit),
-          observation: readBounded(join(directory, "attach-observation.json"), limit),
-        };
-      },
-      recheckHost() {
-        const r = run(
-          ["container", "inspect", "--format", "{{json .}}", original.containerId],
-          false,
-          30000,
-        );
-        if (
-          r.error ||
-          r.status !== 0 ||
-          r.stderr !== "" ||
-          reviewStopped(r.stdout, original.containerId) !== original.inspectSha256
-        )
-          fail("原 V1 停止态漂移");
-        reviewV2Roster(run, binding.containerId);
-        const observed = recheckGatewayTrustCapabilityStoppedHost(
-          root,
-          {
-            run(args, show, timeout) {
-              if (show || timeout !== 30000) fail("原宿主只读命令边界");
-              const result = run(args, false, timeout);
-              if (
-                result.error ||
-                result.status !== 0 ||
-                result.stderr !== "" ||
-                Buffer.byteLength(result.stdout) > limit
-              )
-                fail("原宿主只读观察");
-              return result;
+  return () =>
+    observeFailureV2(
+      {
+        run,
+        readEvidence() {
+          fixedDirectory(parent);
+          try {
+            lstatSync(join(parent, "gateway-trust-native-capability-runtime-review"));
+            fail("旧运行目录存在");
+          } catch (error) {
+            if (!(error instanceof Error && "code" in error && error.code === "ENOENT"))
+              throw error;
+          }
+          pair(oldStopped, original, false);
+          pair(newStopped, acceptedV2Binding, true);
+          roster(directory, ["run-intent.json", "attach-observation.json"]);
+          return {
+            intent: readBounded(join(directory, "run-intent.json"), limit),
+            observation: readBounded(join(directory, "attach-observation.json"), limit),
+          };
+        },
+        recheckHost() {
+          const r = run(
+            ["container", "inspect", "--format", "{{json .}}", original.containerId],
+            false,
+            30000,
+          );
+          if (
+            r.error ||
+            r.status !== 0 ||
+            r.stderr !== "" ||
+            reviewStopped(r.stdout, original.containerId) !== original.inspectSha256
+          )
+            fail("原 V1 停止态漂移");
+          reviewV2Roster(run, binding.containerId);
+          const observed = recheckGatewayTrustCapabilityStoppedHost(
+            root,
+            {
+              run(args, show, timeout) {
+                if (show || timeout !== 30000) fail("原宿主只读命令边界");
+                const result = run(args, false, timeout);
+                if (
+                  result.error ||
+                  result.status !== 0 ||
+                  result.stderr !== "" ||
+                  Buffer.byteLength(result.stdout) > limit
+                )
+                  fail("原宿主只读观察");
+                return result;
+              },
+              fixedDirectory,
+              readBounded,
+              reviewArchive: reviewGatewayTrustCapabilityArchive,
+              reviewMaterials: reviewGatewayTrustCapabilityMaterials,
             },
-            fixedDirectory,
-            readBounded,
-            reviewArchive: reviewGatewayTrustCapabilityArchive,
-            reviewMaterials: reviewGatewayTrustCapabilityMaterials,
-          },
-          original.containerId,
-        );
-        if (!isDeepStrictEqual(observed, host)) fail("固定宿主身份漂移");
-        reviewV2Roster(run, binding.containerId);
+            original.containerId,
+          );
+          if (!isDeepStrictEqual(observed, host)) fail("固定宿主身份漂移");
+          reviewV2Roster(run, binding.containerId);
+        },
       },
-    },
-    binding,
-  );
+      binding,
+    );
 }
 
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {

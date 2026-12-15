@@ -27,7 +27,8 @@ function observed() {
     containerId: "f161c21c4e2bf23da5fea61a0f63bb64f45b0be6d45baf2ff3a8c20e8ae3e8c7",
     inspectSha256: "sha256:1e038b235a3616517aa48d13cba905ecb465cfdf21c730a49e958f1e194efa55",
     stoppedReceiptSha256: "sha256:8a60770eb457634cc770c7c9543db44a917e221cf8e0920d2fdb7fcf355ec74c",
-    attachObservationSha256: "sha256:deec4ac6446638ebdabc28ca64f74d1d909ed2cf79d62d63aa9213d885e404c3",
+    attachObservationSha256:
+      "sha256:deec4ac6446638ebdabc28ca64f74d1d909ed2cf79d62d63aa9213d885e404c3",
     attach: {
       cliExitCode: 3,
       cliError: false,
@@ -88,15 +89,39 @@ const commands = [
 void test("V3 仅接受两个独立固定确认并拒绝构建器环境覆盖", () => {
   assert.equal(requireV3BuildConfirmation([build], {}), "build");
   assert.equal(requireV3BuildConfirmation([review], {}), "review");
-  for (const args of [[], [build, review], ["--self-test"], [build.slice(0, -3)], ["--confirm-run-gateway-trust-native-capability-selftest-v3"]])
+  for (const args of [
+    [],
+    [build, review],
+    ["--self-test"],
+    [build.slice(0, -3)],
+    ["--confirm-run-gateway-trust-native-capability-selftest-v3"],
+  ])
     assert.throws(() => requireV3BuildConfirmation(args, {}), /唯一固定/u);
-  for (const key of ["buildx_builder", "BUILDX_CONFIG", "BUILDKIT_HOST", "DOCKER_BUILDKIT", "BUILDX_METADATA_PROVENANCE", "BUILDX_NO_DEFAULT_ATTESTATIONS", "BUILDX_GIT_INFO", "BUILDX_GIT_LABELS", "BUILDX_GIT_CHECK_DIRTY", "BUILDKIT_SYNTAX", "EXPERIMENTAL_BUILDKIT_SOURCE_POLICY"])
+  for (const key of [
+    "buildx_builder",
+    "BUILDX_CONFIG",
+    "BUILDKIT_HOST",
+    "DOCKER_BUILDKIT",
+    "BUILDX_METADATA_PROVENANCE",
+    "BUILDX_NO_DEFAULT_ATTESTATIONS",
+    "BUILDX_GIT_INFO",
+    "BUILDX_GIT_LABELS",
+    "BUILDX_GIT_CHECK_DIRTY",
+    "BUILDKIT_SYNTAX",
+    "EXPERIMENTAL_BUILDKIT_SOURCE_POLICY",
+  ])
     assert.throws(() => requireV3BuildConfirmation([build], { [key]: "合成" }), /外部构建器/u);
 });
 
 void test("真实 V3 非法入口在加载 Docker 依赖之前拒绝", () => {
-  const path = fileURLToPath(new URL("./gateway-trust-db-native-capability-build-v3.mjs", import.meta.url));
-  const result = spawnSync(process.execPath, [path, "--self-test"], { encoding: "utf8", timeout: 10000, shell: false });
+  const path = fileURLToPath(
+    new URL("./gateway-trust-db-native-capability-build-v3.mjs", import.meta.url),
+  );
+  const result = spawnSync(process.execPath, [path, "--self-test"], {
+    encoding: "utf8",
+    timeout: 10000,
+    shell: false,
+  });
   assert.equal(result.error, undefined);
   assert.equal(result.status, 1);
   assert.equal(result.stdout, "");
@@ -135,9 +160,15 @@ void test("V3 名册任一残留、外部错误或超长结果均拒绝", (t) =>
   const root = temporary(t);
   for (const rejectedAt of [1, 2, 3, 4]) {
     let count = 0;
-    assert.throws(() => reviewV3Absence(root, () => ({
-      status: 0, stdout: ++count === rejectedAt ? "合成资源" : "", stderr: "",
-    })), /名册非空或观察失败/u);
+    assert.throws(
+      () =>
+        reviewV3Absence(root, () => ({
+          status: 0,
+          stdout: ++count === rejectedAt ? "合成资源" : "",
+          stderr: "",
+        })),
+      /名册非空或观察失败/u,
+    );
     assert.equal(count, rejectedAt);
   }
   for (const failure of [
@@ -150,35 +181,64 @@ void test("V3 名册任一残留、外部错误或超长结果均拒绝", (t) =>
 });
 
 void test("V3 后续证据路径存在时拒绝且不调用 Docker", (t) => {
-  for (const name of ["gateway-trust-native-capability-stopped-review-v3", "gateway-trust-native-capability-runtime-review-v3"]) {
+  for (const name of [
+    "gateway-trust-native-capability-stopped-review-v3",
+    "gateway-trust-native-capability-runtime-review-v3",
+  ]) {
     const root = temporary(t);
     writeFileSync(join(root, ".artifacts", name), "保留合成证据");
-    assert.throws(() => reviewV3Absence(root, () => {
-      assert.fail("禁止查询 Docker");
-    }), /后续证据目录已存在/u);
+    assert.throws(
+      () =>
+        reviewV3Absence(root, () => {
+          assert.fail("禁止查询 Docker");
+        }),
+      /后续证据目录已存在/u,
+    );
   }
 });
 
 void test("V3 历史原件复验前后都检查名册并拒绝中途漂移", (t) => {
   const root = temporary(t);
   let count = 0;
-  recheckV3History(root, (args) => {
-    assert.deepEqual(args, commands[count++ % commands.length]);
-    return { status: 0, stdout: "", stderr: "" };
-  }, () => {
-    assert.equal(count, 4);
-    return observed();
-  });
+  recheckV3History(
+    root,
+    (args) => {
+      assert.deepEqual(args, commands[count++ % commands.length]);
+      return { status: 0, stdout: "", stderr: "" };
+    },
+    () => {
+      assert.equal(count, 4);
+      return observed();
+    },
+  );
   assert.equal(count, 8);
   let calls = 0;
-  assert.throws(() => recheckV3History(root, () => {
-    calls++;
-    return { status: 0, stdout: "", stderr: "" };
-  }, () => ({ ...observed(), stable: false })), /失败投影漂移/u);
+  assert.throws(
+    () =>
+      recheckV3History(
+        root,
+        () => {
+          calls++;
+          return { status: 0, stdout: "", stderr: "" };
+        },
+        () => ({ ...observed(), stable: false }),
+      ),
+    /失败投影漂移/u,
+  );
   assert.equal(calls, 4);
   calls = 0;
-  assert.throws(() => recheckV3History(root, () => ({
-    status: 0, stdout: ++calls === 5 ? "合成资源" : "", stderr: "",
-  }), observed), /名册非空或观察失败/u);
+  assert.throws(
+    () =>
+      recheckV3History(
+        root,
+        () => ({
+          status: 0,
+          stdout: ++calls === 5 ? "合成资源" : "",
+          stderr: "",
+        }),
+        observed,
+      ),
+    /名册非空或观察失败/u,
+  );
   assert.equal(calls, 5);
 });

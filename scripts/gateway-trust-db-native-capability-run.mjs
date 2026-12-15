@@ -127,9 +127,7 @@ function materials(root, ports, profile = originalProfile) {
   const recipe = checkedStage("固定构建配方读取", () =>
     ports.readBounded(join(root, profile.recipePath), 16384),
   );
-  const proof = checkedStage("固定材料字节审核", () =>
-    profile.reviewMaterials(source, recipe),
-  );
+  const proof = checkedStage("固定材料字节审核", () => profile.reviewMaterials(source, recipe));
   return { source, recipe, proof };
 }
 
@@ -199,10 +197,7 @@ function buildCapability(root, ports, profile, recheckHistory) {
     writeFileSync(recipe, input.recipe, { flag: "wx", mode: 0o600 });
     stage = "独立上下文材料复核";
     if (readdirSync(context).length !== 2) fail("固定上下文文件名册");
-    profile.reviewMaterials(
-      ports.readBounded(source, 65536),
-      ports.readBounded(recipe, 16384),
-    );
+    profile.reviewMaterials(ports.readBounded(source, 65536), ports.readBounded(recipe, 16384));
     if (recheckHistory) checkedStage("V3 构建操作前历史复验", recheckHistory);
     stage = "固定镜像构建";
     const metadataPath = join(directory, "metadata.json");
@@ -236,10 +231,7 @@ function buildCapability(root, ports, profile, recheckHistory) {
       900000,
     );
     stage = "构建材料后置复核";
-    profile.reviewMaterials(
-      ports.readBounded(source, 65536),
-      ports.readBounded(recipe, 16384),
-    );
+    profile.reviewMaterials(ports.readBounded(source, 65536), ports.readBounded(recipe, 16384));
     if (readdirSync(context).length !== 2) fail("固定上下文名册漂移");
     stage = "原始构建元数据读取";
     const metadata = ports.readBounded(metadataPath, metadataLimit);
@@ -373,7 +365,11 @@ async function reviewCapability(root, ports, profile, recheckHistory) {
     if (names.length !== buildFiles.length || !buildFiles.every((name) => names.includes(name)))
       fail("V3 归档证据名册漂移");
     for (const [name, bytes] of saved)
-      if (!ports.readBounded(join(directory, name), name === "iid.txt" ? 128 : metadataLimit).equals(bytes))
+      if (
+        !ports
+          .readBounded(join(directory, name), name === "iid.txt" ? 128 : metadataLimit)
+          .equals(bytes)
+      )
         fail("V3 归档后原件漂移");
   }
   if (!isDeepStrictEqual(materials(root, ports, profile).proof, input.proof))
