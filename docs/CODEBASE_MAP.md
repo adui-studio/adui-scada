@@ -3100,3 +3100,10 @@ Windows 增量验收：`pnpm run build:core && pnpm run test:gateway:fins && nod
 - `scripts/gateway-trust-db-native-build-run.mjs`：仅导出既有默认构建器检查，供新独立编排复用。
 
 独立 scratch 镜像的实际构建、导出与运行隔离均未通过实机验收；详见 ADR-0080 §11.8.153。
+
+### 2026-12-15 · A9-07c3b2 保留归档实机验收及独立合成隔离计划候选
+
+- `scripts/gateway-trust-db-native-capability-isolation.mjs`：只读复验固定实机归档、原始证据、独立审核回执、本地镜像、内置 seccomp 及专用资源空基线；输出候选计划摘要，不创建或启动资源。
+- `scripts/gateway-trust-db-native-capability-isolation.cases.mjs`：9 组真实 Node/文件系统与合成 Docker/审核器回归；统一测试链 `test:gateway:trust:boundary`。
+
+原 20 项专项及实际归档验收完成；本批实际只读计划待 Windows 验收。详见 ADR-0080 §11.8.158。
