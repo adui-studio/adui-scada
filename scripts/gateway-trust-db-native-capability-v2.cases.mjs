@@ -8,9 +8,20 @@ import {
   acceptedCapabilityStoppedBinding as original,
   capabilityStoppedReceipt,
 } from "./gateway-trust-db-native-capability-runtime.mjs";
-import { reviewStopped, reviewStoppedV2, stoppedCreateArgs, stoppedCreateArgsV2 } from "./gateway-trust-db-native-capability-stopped.mjs";
+import {
+  reviewStopped,
+  reviewStoppedV2,
+  stoppedCreateArgs,
+  stoppedCreateArgsV2,
+} from "./gateway-trust-db-native-capability-stopped.mjs";
 import { capabilityIsolationContract } from "./gateway-trust-db-native-capability-isolation.mjs";
-import { createCapabilityStoppedV2, planCapabilityV2, requireV2Confirmation, reviewV2Roster, runCapabilityV2Candidate } from "./gateway-trust-db-native-capability-v2.mjs";
+import {
+  createCapabilityStoppedV2,
+  planCapabilityV2,
+  requireV2Confirmation,
+  reviewV2Roster,
+  runCapabilityV2Candidate,
+} from "./gateway-trust-db-native-capability-v2.mjs";
 
 const id = "a".repeat(64);
 const image = original.imageId;
@@ -100,7 +111,10 @@ function snapshot() {
       NanoCpus: 500000000,
       OomKillDisable: false,
       RestartPolicy: { Name: "no", MaximumRetryCount: 0 },
-      LogConfig: { Type: "local", Config: { "max-size": "1m", "max-file": "1", compress: "false" } },
+      LogConfig: {
+        Type: "local",
+        Config: { "max-size": "1m", "max-file": "1", compress: "false" },
+      },
       Tmpfs: { "/tmp": tmpfs },
       Binds: null,
       Mounts: null,
@@ -144,7 +158,9 @@ function fixture(fault = "") {
     /** @param {string} actualId 当前完整身份或空名册 */
     recheck(actualId) {
       calls.push("宿主:" + actualId);
-      return fault === "host-before" || (fault === "host-after" && actualId !== "") || (fault === "host-reserved" && calls.includes("意图"))
+      return fault === "host-before" ||
+        (fault === "host-after" && actualId !== "") ||
+        (fault === "host-reserved" && calls.includes("意图"))
         ? { ...host, engineIdSha256: sha("漂移") }
         : host;
     },
@@ -168,28 +184,65 @@ function fixture(fault = "") {
       if (args[1] === "create") {
         assert.deepEqual(args, stoppedCreateArgsV2());
         calls.push("创建");
-        return { ...result, stdout: fault === "old-id" ? original.containerId : fault === "bad-id" ? "不完整" : id + "\n", status: fault === "create" ? 1 : 0 };
+        return {
+          ...result,
+          stdout:
+            fault === "old-id" ? original.containerId : fault === "bad-id" ? "不完整" : id + "\n",
+          status: fault === "create" ? 1 : 0,
+        };
       }
       if (args[1] === "logs") {
         assert.deepEqual(args, ["container", "logs", id]);
         calls.push("日志");
-        return { ...result, status: fault === "log-exit" ? 1 : 0, stdout: fault === "log-output" ? "旧日志" : "", stderr: fault === "log-stderr" ? "外部诊断" : "", error: fault === "log-error" ? new Error("超时") : undefined };
+        return {
+          ...result,
+          status: fault === "log-exit" ? 1 : 0,
+          stdout: fault === "log-output" ? "旧日志" : "",
+          stderr: fault === "log-stderr" ? "外部诊断" : "",
+          error: fault === "log-error" ? new Error("超时") : undefined,
+        };
       }
       assert.deepEqual(args, ["container", "inspect", "--format", "{{json .}}", id]);
       calls.push("观察");
       inspections++;
-      return { ...result, stdout: fault === "inspect-drift" && inspections === 2 ? raw + "\n" : raw };
+      return {
+        ...result,
+        stdout: fault === "inspect-drift" && inspections === 2 ? raw + "\n" : raw,
+      };
     },
   };
-  return { calls, receipts, raw, plan: () => planCapabilityV2(ports), create: () => createCapabilityStoppedV2(ports) };
+  return {
+    calls,
+    receipts,
+    raw,
+    plan: () => planCapabilityV2(ports),
+    create: () => createCapabilityStoppedV2(ports),
+  };
 }
 
 void test("V2 只允许独立计划与停止态创建确认而无真实启动入口", () => {
-  assert.equal(requireV2Confirmation(["--confirm-plan-gateway-trust-native-capability-v2"]), "plan");
-  assert.equal(requireV2Confirmation(["--confirm-create-stopped-gateway-trust-native-capability-v2"]), "create");
-  for (const args of [[], ["--confirm-run-gateway-trust-native-capability-selftest-v2"], ["--confirm-create-stopped-gateway-trust-native-capability-v2", id]]) {
+  assert.equal(
+    requireV2Confirmation(["--confirm-plan-gateway-trust-native-capability-v2"]),
+    "plan",
+  );
+  assert.equal(
+    requireV2Confirmation(["--confirm-create-stopped-gateway-trust-native-capability-v2"]),
+    "create",
+  );
+  for (const args of [
+    [],
+    ["--confirm-run-gateway-trust-native-capability-selftest-v2"],
+    ["--confirm-create-stopped-gateway-trust-native-capability-v2", id],
+  ]) {
     assert.throws(() => requireV2Confirmation(args), /唯一固定 V2/u);
-    const result = spawnSync(process.execPath, [fileURLToPath(new URL("./gateway-trust-db-native-capability-v2.mjs", import.meta.url)), ...args], { encoding: "utf8", timeout: 10000 });
+    const result = spawnSync(
+      process.execPath,
+      [
+        fileURLToPath(new URL("./gateway-trust-db-native-capability-v2.mjs", import.meta.url)),
+        ...args,
+      ],
+      { encoding: "utf8", timeout: 10000 },
+    );
     assert.equal(result.status, 1);
     assert.equal(result.stdout, "");
     assert.match(result.stderr, /唯一固定 V2/u);
@@ -200,15 +253,35 @@ void test("V2 新计划绑定原回执和失败摘要并仅改变固定代次及
   const f = fixture();
   const plan = f.plan();
   assert.deepEqual(f.calls, ["宿主:"]);
-  assert.deepEqual(plan.contract, { ...capabilityIsolationContract(), containerName: name, scope, logCompress: false });
+  assert.deepEqual(plan.contract, {
+    ...capabilityIsolationContract(),
+    containerName: name,
+    scope,
+    logCompress: false,
+  });
   assert.equal(plan.originalStopped.containerId, original.containerId);
-  assert.equal(plan.originalStopped.stoppedReceiptSha256, capabilityStoppedReceipt(original).stoppedReceiptSha256);
-  assert.equal(plan.originalStopped.logRejectionSha256, "sha256:73cd41bda8d98d78c6c4122d7b314135fc53d000c8fd060b86ccb721efb31ec6");
+  assert.equal(
+    plan.originalStopped.stoppedReceiptSha256,
+    capabilityStoppedReceipt(original).stoppedReceiptSha256,
+  );
+  assert.equal(
+    plan.originalStopped.logRejectionSha256,
+    "sha256:73cd41bda8d98d78c6c4122d7b314135fc53d000c8fd060b86ccb721efb31ec6",
+  );
   assert.notEqual(plan.planSha256, original.planSha256);
   assert.equal(plan.planSha256, fixture().plan().planSha256);
   assert.equal(plan.executionAuthorized, false);
   assert.equal(plan.productionAdmitted, false);
-  assert.deepEqual(stoppedCreateArgsV2(), stoppedCreateArgs().flatMap((arg) => arg === name.slice(0, -3) || arg === scope.slice(0, -3) ? [arg + "-v2"] : arg === "max-file=1" ? [arg, "--log-opt", "compress=false"] : [arg]));
+  assert.deepEqual(
+    stoppedCreateArgsV2(),
+    stoppedCreateArgs().flatMap((arg) =>
+      arg === name.slice(0, -3) || arg === scope.slice(0, -3)
+        ? [arg + "-v2"]
+        : arg === "max-file=1"
+          ? [arg, "--log-opt", "compress=false"]
+          : [arg],
+    ),
+  );
 });
 
 void test("V2 停止态审核拒绝旧代次、缺失或非法压缩值和额外日志选项", () => {
@@ -237,19 +310,37 @@ void test("V2 专用名册仅接受新固定容器且拒绝旧容器和额外网
     /** @param {string[]} args 固定只读名册参数 */
     const run = (args) => {
       assert.equal(args[1], "ls");
-      const stdout = args[0] === "container" ? (fault === "容器" ? original.containerId : id) + "\n" : fault === (args[0] === "network" ? "网络" : "卷") ? "额外资源\n" : "";
+      const stdout =
+        args[0] === "container"
+          ? (fault === "容器" ? original.containerId : id) + "\n"
+          : fault === (args[0] === "network" ? "网络" : "卷")
+            ? "额外资源\n"
+            : "";
       return { status: 0, stdout, stderr: fault === "错误输出" ? "外部诊断" : "" };
     };
     if (fault === "") reviewV2Roster(run, id);
     else assert.throws(() => reviewV2Roster(run, id), /V2 核验失败/u);
   }
-  assert.throws(() => reviewV2Roster(() => ({ status: 0, stdout: "", stderr: "" }), original.containerId), /V2 容器身份/u);
+  assert.throws(
+    () => reviewV2Roster(() => ({ status: 0, stdout: "", stderr: "" }), original.containerId),
+    /V2 容器身份/u,
+  );
 });
 
 void test("V2 创建仅一次并在独立空日志及末次观察后保留回执", () => {
   const f = fixture();
   const report = f.create();
-  assert.deepEqual(f.calls, ["宿主:", "意图", "宿主:", "创建", "观察", "日志", "宿主:" + id, "观察", "回执"]);
+  assert.deepEqual(f.calls, [
+    "宿主:",
+    "意图",
+    "宿主:",
+    "创建",
+    "观察",
+    "日志",
+    "宿主:" + id,
+    "观察",
+    "回执",
+  ]);
   assert.deepEqual(f.receipts, [report]);
   assert.equal(report.status, "GATEWAY_TRUST_NATIVE_CAPABILITY_STOPPED_V2_CREATED");
   assert.equal(report.containerId, id);
@@ -261,10 +352,27 @@ void test("V2 创建仅一次并在独立空日志及末次观察后保留回执
 });
 
 void test("V2 前置漂移及独占失败拒绝创建，创建后失败不签发回执或重试", () => {
-  for (const fault of ["host-before", "reserve", "host-reserved", "create", "old-id", "bad-id", "log-exit", "log-output", "log-stderr", "log-error", "host-after", "inspect-drift", "retain"]) {
+  for (const fault of [
+    "host-before",
+    "reserve",
+    "host-reserved",
+    "create",
+    "old-id",
+    "bad-id",
+    "log-exit",
+    "log-output",
+    "log-stderr",
+    "log-error",
+    "host-after",
+    "inspect-drift",
+    "retain",
+  ]) {
     const f = fixture(fault);
     assert.throws(f.create, /V2 核验失败/u);
-    assert.equal(f.calls.filter((call) => call === "创建").length, ["host-before", "reserve", "host-reserved"].includes(fault) ? 0 : 1);
+    assert.equal(
+      f.calls.filter((call) => call === "创建").length,
+      ["host-before", "reserve", "host-reserved"].includes(fault) ? 0 : 1,
+    );
     assert.equal(f.receipts.length, 0);
   }
 });
@@ -285,30 +393,54 @@ function runtimeFixture(fault = "") {
   /** @type {Record<string, unknown>[]} 独立运行回执 */
   const receipts = [];
   const exited = snapshot();
-  Object.assign(exited.State, { Status: "exited", StartedAt: "2026-12-15T01:00:00Z", FinishedAt: "2026-12-15T01:00:01Z" });
+  Object.assign(exited.State, {
+    Status: "exited",
+    StartedAt: "2026-12-15T01:00:00Z",
+    FinishedAt: "2026-12-15T01:00:01Z",
+  });
   const ports = {
     readStopped() {
       return {
-        intent: Buffer.from(JSON.stringify({ imageId: binding.imageId, planSha256: binding.planSha256 }) + "\n"),
-        receipt: Buffer.from(JSON.stringify(fault === "old-receipt" ? capabilityStoppedReceipt(binding) : stoppedReceipt) + "\n"),
+        intent: Buffer.from(
+          JSON.stringify({ imageId: binding.imageId, planSha256: binding.planSha256 }) + "\n",
+        ),
+        receipt: Buffer.from(
+          JSON.stringify(
+            fault === "old-receipt" ? capabilityStoppedReceipt(binding) : stoppedReceipt,
+          ) + "\n",
+        ),
       };
     },
     recheck: () => host,
     reviewStopped: reviewStoppedV2,
-    reserve() { calls.push("意图"); },
-    observe() { calls.push("附着观察"); },
+    reserve() {
+      calls.push("意图");
+    },
+    observe() {
+      calls.push("附着观察");
+    },
     /** @param {Record<string, unknown>} report 独立运行回执 */
-    retain(report) { receipts.push(report); },
+    retain(report) {
+      receipts.push(report);
+    },
     /** @param {string[]} args 固定命令 @param {boolean} show 是否回显 @param {number} timeout 超时 */
     run(args, show, timeout) {
       assert.equal(show, false);
       assert.equal(timeout, args[1] === "start" ? 10000 : 30000);
       const result = { status: 0, stdout: "", stderr: "" };
-      if (args[0] === "version") return { ...result, stdout: '{"Version":"29.10.1","ApiVersion":"1.57","GitCommit":"54cd494","Os":"linux","Arch":"amd64"}' };
-      if (args[0] === "info") return { ...result, stdout: '{"cgroupVersion":"2","oomKillDisableSupported":false}' };
+      if (args[0] === "version")
+        return {
+          ...result,
+          stdout:
+            '{"Version":"29.10.1","ApiVersion":"1.57","GitCommit":"54cd494","Os":"linux","Arch":"amd64"}',
+        };
+      if (args[0] === "info")
+        return { ...result, stdout: '{"cgroupVersion":"2","oomKillDisableSupported":false}' };
       assert.equal(args.at(-1), id);
-      if (args[1] === "inspect") return { ...result, stdout: started ? JSON.stringify(exited) : f.raw };
-      if (args[1] === "logs") return { ...result, stdout: started ? frame : fault === "old-logs" ? "旧日志" : "" };
+      if (args[1] === "inspect")
+        return { ...result, stdout: started ? JSON.stringify(exited) : f.raw };
+      if (args[1] === "logs")
+        return { ...result, stdout: started ? frame : fault === "old-logs" ? "旧日志" : "" };
       assert.deepEqual(args, ["container", "start", "--attach", id]);
       assert.equal(started, false);
       started = true;
@@ -316,7 +448,11 @@ function runtimeFixture(fault = "") {
       return { ...result, stdout: frame };
     },
   };
-  return { calls, receipts, run: () => runCapabilityV2Candidate(ports, fault === "old-binding" ? original : binding) };
+  return {
+    calls,
+    receipts,
+    run: () => runCapabilityV2Candidate(ports, fault === "old-binding" ? original : binding),
+  };
 }
 
 void test("V2 合成运行候选绑定新回执并复用原退出及独立日志门禁", () => {

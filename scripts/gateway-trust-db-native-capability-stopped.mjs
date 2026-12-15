@@ -187,7 +187,12 @@ function reviewStoppedGeneration(raw, id, v2) {
     !isDeepStrictEqual(item.Args, ["--self-test"]) ||
     !isDeepStrictEqual(c.Entrypoint, ["/capability-selftest"]) ||
     !isDeepStrictEqual(c.Cmd, ["--self-test"]) ||
-    !isDeepStrictEqual(c.Labels, v2 ? { ...labels, "org.adui.scada.lab": "gateway-trust-native-capability-selftest-v2" } : labels) ||
+    !isDeepStrictEqual(
+      c.Labels,
+      v2
+        ? { ...labels, "org.adui.scada.lab": "gateway-trust-native-capability-selftest-v2" }
+        : labels,
+    ) ||
     c.OpenStdin !== false ||
     c.StdinOnce !== false ||
     c.AttachStdin !== false ||
@@ -237,7 +242,9 @@ function reviewStoppedGeneration(raw, id, v2) {
     !isDeepStrictEqual(h.RestartPolicy, { Name: "no", MaximumRetryCount: 0 }) ||
     !isDeepStrictEqual(h.LogConfig, {
       Type: "local",
-      Config: v2 ? { "max-size": "1m", "max-file": "1", compress: "false" } : { "max-size": "1m", "max-file": "1" },
+      Config: v2
+        ? { "max-size": "1m", "max-file": "1", compress: "false" }
+        : { "max-size": "1m", "max-file": "1" },
     })
   )
     fail("固定资源预算或退出策略");

@@ -3,8 +3,15 @@ import { lstatSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { isDeepStrictEqual } from "node:util";
-import { capabilityIsolationContract, recheckGatewayTrustCapabilityStoppedHost } from "./gateway-trust-db-native-capability-isolation.mjs";
-import { reviewStopped, reviewStoppedV2, stoppedCreateArgsV2 } from "./gateway-trust-db-native-capability-stopped.mjs";
+import {
+  capabilityIsolationContract,
+  recheckGatewayTrustCapabilityStoppedHost,
+} from "./gateway-trust-db-native-capability-isolation.mjs";
+import {
+  reviewStopped,
+  reviewStoppedV2,
+  stoppedCreateArgsV2,
+} from "./gateway-trust-db-native-capability-stopped.mjs";
 import {
   acceptedCapabilityHostIdentity as hostIdentity,
   acceptedCapabilityStoppedBinding as original,
@@ -70,7 +77,8 @@ function query(run, args, stage) {
     typeof result.stdout !== "string" ||
     result.stderr !== "" ||
     Buffer.byteLength(result.stdout, "utf8") > limit
-  ) fail(stage);
+  )
+    fail(stage);
   return result.stdout;
 }
 
@@ -174,7 +182,8 @@ export function runCapabilityV2Candidate(ports, binding) {
     !digestPattern.test(binding.inspectSha256) ||
     !idPattern.test(binding.containerId) ||
     binding.containerId === original.containerId
-  ) fail("V2 运行绑定不匹配");
+  )
+    fail("V2 运行绑定不匹配");
   return runCapabilityCandidateV2(
     { ...ports, reviewStopped: reviewStoppedV2 },
     binding,
@@ -234,7 +243,9 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
       const current = lstatSync(directory);
       if (current.dev !== reserved.dev || current.ino !== reserved.ino) fail("V2 独占目录身份漂移");
       roster(directory, ["create-intent.json"]);
-      if (!readBounded(join(directory, "create-intent.json"), limit).equals(Buffer.from(intentText))) {
+      if (
+        !readBounded(join(directory, "create-intent.json"), limit).equals(Buffer.from(intentText))
+      ) {
         fail("V2 创建意图漂移");
       }
     }
@@ -243,13 +254,22 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
       verifyDirectories();
       fixedDirectory(previous);
       roster(previous, ["create-intent.json", "stopped-receipt.json"]);
-      const expected = JSON.stringify({ imageId: original.imageId, planSha256: original.planSha256 }) + "\n";
+      const expected =
+        JSON.stringify({ imageId: original.imageId, planSha256: original.planSha256 }) + "\n";
       if (
         !readBounded(join(previous, "create-intent.json"), limit).equals(Buffer.from(expected)) ||
-        !readBounded(join(previous, "stopped-receipt.json"), limit).equals(Buffer.from(JSON.stringify(oldStopped) + "\n"))
-      ) fail("V1 原停止态证据漂移");
-      const raw = query(run, ["container", "inspect", "--format", "{{json .}}", original.containerId], "V1 固定停止态观察");
-      if (reviewStopped(raw, original.containerId) !== original.inspectSha256) fail("V1 停止态观察漂移");
+        !readBounded(join(previous, "stopped-receipt.json"), limit).equals(
+          Buffer.from(JSON.stringify(oldStopped) + "\n"),
+        )
+      )
+        fail("V1 原停止态证据漂移");
+      const raw = query(
+        run,
+        ["container", "inspect", "--format", "{{json .}}", original.containerId],
+        "V1 固定停止态观察",
+      );
+      if (reviewStopped(raw, original.containerId) !== original.inspectSha256)
+        fail("V1 停止态观察漂移");
     }
 
     /** @type {V2Ports} 本机固定代次装配。 */
@@ -258,17 +278,21 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
       recheck(id) {
         verifyOriginal();
         reviewV2Roster(run, id);
-        const observed = recheckGatewayTrustCapabilityStoppedHost(root, {
-          run(args, show, timeout) {
-            if (show || timeout !== 30000) fail("原宿主只读命令边界");
-            const stdout = query(run, args, "原宿主只读观察");
-            return { status: 0, stdout, stderr: "" };
+        const observed = recheckGatewayTrustCapabilityStoppedHost(
+          root,
+          {
+            run(args, show, timeout) {
+              if (show || timeout !== 30000) fail("原宿主只读命令边界");
+              const stdout = query(run, args, "原宿主只读观察");
+              return { status: 0, stdout, stderr: "" };
+            },
+            fixedDirectory,
+            readBounded,
+            reviewArchive: reviewGatewayTrustCapabilityArchive,
+            reviewMaterials: reviewGatewayTrustCapabilityMaterials,
           },
-          fixedDirectory,
-          readBounded,
-          reviewArchive: reviewGatewayTrustCapabilityArchive,
-          reviewMaterials: reviewGatewayTrustCapabilityMaterials,
-        }, original.containerId);
+          original.containerId,
+        );
         reviewV2Roster(run, id);
         verifyOriginal();
         return observed;
@@ -283,7 +307,9 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
       },
       retain(report) {
         verifyDirectories();
-        writeFileSync(join(directory, "stopped-receipt.json"), JSON.stringify(report) + "\n", { flag: "wx" });
+        writeFileSync(join(directory, "stopped-receipt.json"), JSON.stringify(report) + "\n", {
+          flag: "wx",
+        });
       },
     };
     stage = "固定 V2 计划或停止态编排";

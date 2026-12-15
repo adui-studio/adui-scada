@@ -77,7 +77,9 @@ export function requireRuntimeConfirmation(args) {
 /** @param {typeof accepted} binding 已验收停止态绑定 @param {boolean} [v2] 修正代次 */
 export function capabilityStoppedReceipt(binding, v2 = false) {
   return {
-    status: v2 ? "GATEWAY_TRUST_NATIVE_CAPABILITY_STOPPED_V2_CREATED" : "GATEWAY_TRUST_NATIVE_CAPABILITY_STOPPED_CREATED",
+    status: v2
+      ? "GATEWAY_TRUST_NATIVE_CAPABILITY_STOPPED_V2_CREATED"
+      : "GATEWAY_TRUST_NATIVE_CAPABILITY_STOPPED_CREATED",
     ...binding,
     stoppedReceiptSha256: sha(JSON.stringify(binding)),
     stoppedConfigurationVerified: true,
@@ -300,7 +302,9 @@ function runCapabilityGeneration(ports, binding, expectedHost, v2) {
   originals();
   if (query(inspect, "末次退出态观察") !== exited) fail("退出态观察期间漂移");
   const report = Object.freeze({
-    status: v2 ? "GATEWAY_TRUST_NATIVE_CAPABILITY_RUNTIME_V2_REVIEWED" : "GATEWAY_TRUST_NATIVE_CAPABILITY_RUNTIME_REVIEWED",
+    status: v2
+      ? "GATEWAY_TRUST_NATIVE_CAPABILITY_RUNTIME_V2_REVIEWED"
+      : "GATEWAY_TRUST_NATIVE_CAPABILITY_RUNTIME_REVIEWED",
     ...runIntent,
     ...lifecycle,
     elapsedMs,
