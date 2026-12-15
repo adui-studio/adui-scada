@@ -240,3 +240,82 @@ void test("末次宿主漂移拒绝已匹配的全部描述符证据", () => {
   assert.equal(f.hostReads(), 6);
   assert.throws(() => f.candidate.verify(f.run, f.record), /已使用/u);
 });
+
+void test("封印阶段失败仍须释放打开阶段三个原句柄且拒绝复制重复和缺失名册", () => {
+  /** @type {((e: ReturnType<typeof frames>) => unknown[])[]} 释放名册异常生成器。 */
+  const invalid = [
+    () => [],
+    (e) => e.release.released.map(() => token()),
+    (e) => e.release.released.slice(1),
+    (e) => [...e.release.released.slice(0, 3), e.open.parent.handle],
+  ];
+  for (const build of invalid) {
+    rejected((phase, e) => {
+      if (phase === "seal") return { ...e.seal, phase: "open" };
+      if (phase === "release") return { ...e.release, released: build(e) };
+      return e[phase];
+    }, ["open", "seal", "release"], /释放未确认/u);
+  }
+});
+
+void test("重新打开失败仍须释放封印副本及前三个原句柄", () => {
+  /** @type {((e: ReturnType<typeof frames>) => unknown[])[]} 缺失或复制封印句柄的名册。 */
+  const invalid = [
+    (e) => e.release.released.slice(0, 3),
+    (e) => [...e.release.released.slice(0, 3), token()],
+    () => [],
+  ];
+  for (const build of invalid) {
+    rejected((phase, e) => {
+      if (phase === "reopen") return { ...e.reopen, origin: "path" };
+      if (phase === "release") return { ...e.release, released: build(e) };
+      return e[phase];
+    }, ["open", "seal", "reopen", "release"], /释放未确认/u);
+  }
+});
+
+void test("封印失败释放三个原句柄或包含有限附加句柄时仍仅拒绝原工作阶段", () => {
+  for (const count of [3, 4]) {
+    rejected((phase, e) => {
+      if (phase === "seal") return { ...e.seal, phase: "open" };
+      if (phase === "release") return { ...e.release, released: e.release.released.slice(0, count).reverse() };
+      return e[phase];
+    }, ["open", "seal", "release"], { message: "可信采集原子描述符候选失败：原描述符及封印副本；保留现场，禁止重试" });
+  }
+});
+
+void test("重新打开失败释放四个原句柄或全部五个句柄不能恢复工作成功", () => {
+  for (const count of [4, 5]) {
+    rejected((phase, e) => {
+      if (phase === "reopen") return { ...e.reopen, origin: "path" };
+      if (phase === "release") return { ...e.release, released: e.release.released.slice(0, count).reverse() };
+      return e[phase];
+    }, ["open", "seal", "reopen", "release"], { message: "可信采集原子描述符候选失败：同一封印对象重新打开；保留现场，禁止重试" });
+  }
+});
+
+void test("失败路径释放名册也拒绝稀疏访问器代理附加字段及非法句柄", () => {
+  let reads = 0;
+  /** @type {((e: ReturnType<typeof frames>) => unknown)[]} 不可信释放名册构造器。 */
+  const invalid = [
+    (e) => { const released = e.release.released.slice(0, 3); Reflect.deleteProperty(released, "0"); return released; },
+    (e) => Object.defineProperty(e.release.released.slice(0, 3), "0", { get() { reads++; return e.open.parent.handle; } }),
+    (e) => new Proxy(e.release.released.slice(0, 3), { ownKeys() { reads++; throw new Error("模拟读取"); } }),
+    (e) => Object.assign(e.release.released.slice(0, 3), { extra: "模拟附加字段" }),
+    (e) => [...e.release.released.slice(0, 3), 42],
+    (e) => [...e.release.released, token()],
+  ];
+  for (const build of invalid) {
+    rejected((phase, e) => {
+      if (phase === "seal") return { ...e.seal, phase: "open" };
+      if (phase === "release") return { ...e.release, released: build(e) };
+      return e[phase];
+    }, ["open", "seal", "release"], /释放未确认/u);
+  }
+  assert.equal(reads, 0);
+});
+
+void test("成功路径仍要求原五个句柄精确顺序", () => {
+  rejected((phase, e) => phase === "release" ? { ...e.release, released: [...e.release.released].reverse() } : e[phase],
+    ["open", "seal", "reopen", "release"], /释放未确认/u);
+});

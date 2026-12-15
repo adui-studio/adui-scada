@@ -8426,3 +8426,21 @@ git status --short
 ```
 
 目标：45/45、零失败/取消/跳过、Vite+ 零警告/错误。新增候选本地 Node 27/27、语法及局部严格类型检查已通过，正式全仓验证仍未执行。所有实际操作与准入继续拒绝；不触碰原保留现场、不读取实际凭据、不访问数据库；PR #308 保持 Draft、Assignee adui-dev，不合并。
+
+### 2026-12-15 · A9-07c3b2 E-306 凭据描述符逐阶段登记及释放门禁修正
+
+本轮候选合成描述符专项由 18 项增至 24 项；持续进程专项 27 项尚未取得 Windows 正式验收证据，合并本次验收，不重复已验收的连接/事务回收 27 项及实际元数据观察。
+
+```powershell
+git pull --ff-only &&
+vp check --fix &&
+node --test scripts/gateway-trust-db-retained-credential-boundary.cases.mjs scripts/gateway-trust-db-retained-process-boundary.cases.mjs &&
+vp check &&
+pnpm run config:check &&
+pnpm run messages:check &&
+pnpm run docs:check &&
+git diff --check &&
+git status --short
+```
+
+目标：51/51、零失败/取消/跳过、Vite+ 零警告/错误。当前 24/24 仅 V8 有限适配，正式 Node、配置、中文、文档及类型检查待验收；不执行任何真实数据库或凭据命令。

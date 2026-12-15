@@ -166,6 +166,27 @@ function reviewReopen(value, request, original, copy) {
   return reopened;
 }
 
+/** @param {unknown} value 释放名册。 @param {unknown[]} expected 已登记的原始合成句柄。 @param {boolean} exact 成功路径要求原有精确顺序。 */
+function reviewReleased(value, expected, exact) {
+  requireMatch(
+    Array.isArray(value) && !types.isProxy(value) &&
+      Object.getPrototypeOf(value) === Array.prototype &&
+      value.length <= 5 && Reflect.ownKeys(value).length === value.length + 1,
+  );
+  if (!Array.isArray(value)) throw new Error("可信采集原子描述符候选释放名册不一致");
+  /** @type {unknown[]} 密集唯一且不经访问器读取的释放名册。 */
+  const actual = [];
+  for (let index = 0; index < value.length; index++) {
+    const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
+    requireMatch(descriptor?.enumerable === true && "value" in descriptor && handle(descriptor.value));
+    actual.push(descriptor?.value);
+  }
+  requireMatch(new Set(actual).size === actual.length && expected.every((entry) => actual.includes(entry)));
+  // 失败时后续阶段可能已产生尚未审核的句柄；只允许有限、唯一的合成句柄名册，必须覆盖已登记原句柄。
+  if (exact)
+    requireMatch(actual.length === expected.length && expected.every((entry, index) => actual[index] === entry));
+}
+
 /**
  * 仅审核合成阶段和私有句柄身份，不打开文件、不接入 Docker、不返回内容或可消费的凭据。
  * 固定描述符与封印副本不证明原文件来源及同 UID 修改风险已经排除。
@@ -201,8 +222,8 @@ export function createGatewayTrustRetainedCredentialBoundaryCandidate(
       let request;
       /** @type {ReturnType<typeof createGatewayTrustRetainedDeadline> | undefined} 独立离线候选预算。 */
       let deadline;
-      /** @type {unknown[] | undefined} 五个已核验合成句柄。 */
-      let handles;
+      /** @type {unknown[]} 各阶段即时登记的原始合成句柄。 */
+      const handles = [];
       let invoked = false;
       /** @param {Phase} phase 固定阶段。 @param {boolean} cleanup 是否清理。 */
       function read(phase, cleanup = false) {
@@ -229,12 +250,13 @@ export function createGatewayTrustRetainedCredentialBoundaryCandidate(
         deadline = createGatewayTrustRetainedDeadline(undefined, now);
         stage = "原子打开投影";
         const original = reviewOpen(read("open"), request);
+        handles.push(original.parent.handle, original.directory.handle, original.opened.handle);
         stage = "原描述符及封印副本";
         const copy = reviewSeal(read("seal"), request, original);
+        handles.push(copy.handle);
         stage = "同一封印对象重新打开";
         const reopened = reviewReopen(read("reopen"), request, original, copy);
-        handles = [original.parent.handle, original.directory.handle, original.opened.handle,
-          copy.handle, reopened.handle];
+        handles.push(reopened.handle);
       } catch {
         failed = stage;
       }
@@ -242,18 +264,7 @@ export function createGatewayTrustRetainedCredentialBoundaryCandidate(
         try {
           const released = frame(read("release", true), request, "release", ["closed", "remaining", "released"]);
           requireMatch(released.closed === true && released.remaining === 0);
-          if (handles) {
-            const actual = released.released;
-            requireMatch(
-              Array.isArray(actual) && !types.isProxy(actual) &&
-                Object.getPrototypeOf(actual) === Array.prototype &&
-                actual.length === handles.length && Reflect.ownKeys(actual).length === handles.length + 1 &&
-                handles.every((value, index) => {
-                  const descriptor = Object.getOwnPropertyDescriptor(actual, String(index));
-                  return descriptor?.enumerable === true && descriptor.value === value;
-                }),
-            );
-          }
+          reviewReleased(released.released, handles, !failed);
         } catch {
           cleanupFailed = true;
         }
@@ -263,7 +274,7 @@ export function createGatewayTrustRetainedCredentialBoundaryCandidate(
       } catch {
         throw new Error("可信采集原子描述符候选末次宿主复核失败；保留现场，禁止重试");
       }
-      if (failed || cleanupFailed || !handles) {
+      if (failed || cleanupFailed || handles.length !== 5) {
         const reason = failed || "描述符释放";
         const cleanup = cleanupFailed ? "；释放未确认" : "";
         throw new Error("可信采集原子描述符候选失败：" + reason + cleanup + "；保留现场，禁止重试");

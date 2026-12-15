@@ -3074,3 +3074,8 @@ Windows 增量验收：`pnpm run build:core && pnpm run test:gateway:fins && nod
 
 - `scripts/gateway-trust-db-retained-process-boundary.mjs`：同一原宿主范围下七次固定进程证据与释放名册审核，三个进程、六个合成句柄、命名空间/挂载/事务绑定、回收与末次宿主复核；不执行实际 pidfd、procfs 或数据库操作。
 - `scripts/gateway-trust-db-retained-process-boundary.cases.mjs`：27 项 Node 合成回归，接入原 boundary 集中测试。
+
+### 2026-12-15 · A9-07c3b2 E-306 凭据描述符逐阶段登记及释放门禁修正
+
+- `scripts/gateway-trust-db-retained-credential-boundary.mjs`：各阶段立即登记已验证句柄，失败路径释放名册仍须覆盖原句柄，成功保持原五项精确顺序。
+- `scripts/gateway-trust-db-retained-credential-boundary.cases.mjs`：增加六组 E-306 回归，当前总计 24 项，V8 适配通过，原生 Node 与 Windows 正式质量验收待执行。无新增真实执行器或依赖。
