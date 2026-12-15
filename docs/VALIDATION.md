@@ -9362,3 +9362,15 @@ Write-Host "独立原生能力自检退出码：$LASTEXITCODE"
 ```
 
 预期（非实际结果）：`GATEWAY_TRUST_NATIVE_CAPABILITY_RUNTIME_REVIEWED`、退出码 0，containersStarted、syntheticKernelCapabilitiesVerified、exitVerified、resourcesRetained 为 true；runtimeIsolationVerified、executionAuthorized、fixedImageVerified、sourceAuthenticated、imageSecurityVerified、actualCredentialAccessed、databaseAccessed、databaseAuthenticated、databaseBackendsReclaimed、startupAdmitted、productionAdmitted 为 false。留存目录为 `.artifacts/gateway-trust-native-capability-runtime-review`，其中 run-intent.json、attach-observation.json、runtime-receipt.json 须由既有独占门禁写入，不手工生成或覆盖。未运行本轮文档提交后的 Vite+ 或 docs:check，实际自检尚待执行。
+
+### 2026-12-15 · A9-07c3b2 独立原生能力运行前日志观察拒绝
+
+维护者 Windows 从 `d4c0503f` 快进至 `2ac854894bb9caff5aca59276e0003ec7c4f9bcc`，`vp check` 972 个格式文件、783 个受检文件零警告/Lint/类型错误，114 份 Markdown、Git 差异检查及空工作区输出通过。随后单独执行固定原生能力自检入口，得到“可信采集原生能力运行核验失败：运行前日志观察；外部诊断已脱敏；保留现场，禁止重试、删除或直接启动”，实际退出码 1。真实自检未通过，Windows 静态质量验收仍有效。
+
+远端 runtime Blob `708c4776d16c610aa16824a744dc6454cf3280ba` 中，`query(logs, "运行前日志观察")` 位于原件、停止态、宿主复验及 OOM 前置判断之后、独占 reserve 和附着 start 之前。该阶段拒绝覆盖命令异常、非零或空退出状态、非字符串 stdout、非空 stderr 和超限输出；若查询成功但日志非空则是另一个错误“运行前日志非空”。按控制流本次未调用 reserve、start、observe 或 retain，实际容器及目录状态仍需独立本机复验；没有运行成功回执。原始 Docker 退出码、stderr 和 error 类型未保留，不能认定具体根因或 C 程序失败。
+
+已读取固定引擎 GitCommit `54cd494` 的 [daemon/logs.go](https://github.com/moby/moby/blob/54cd494/daemon/logs.go)、[daemon/container/container.go](https://github.com/moby/moby/blob/54cd494/daemon/container/container.go) 和 [daemon/logger/local/local.go](https://github.com/moby/moby/blob/54cd494/daemon/logger/local/local.go)：未运行容器的日志读取可调用 StartLogger，local 驱动可初始化内部日志目录和文件。因此日志查询并非保证无守护进程内部存储副作用，不能用缺少日志文件或该源码推定本次实际错误；禁止直接读取、创建或改写 Docker 私有日志文件。
+
+暂时冻结原实际运行入口，保持原镜像、容器、停止态证据、双容器、网络和卷。只允许同一 Windows 本机受控 Runner 的固定容器观察：先核对固定完整 inspect 摘要、从未启动状态、同一引擎及运行意图目录不存在，再独立一次查询日志命令的退出码、异常分类、stdout/stderr 字节数及脱敏分类，复核观察前后状态；若前置漂移则不查询日志。该查询可能初始化 Docker 内部日志存储，但不启动容器、不写项目证据或签发回执。禁止重试原自检、直接 start/run/exec、停止、删除、覆盖、手工补证、放宽日志门禁或操作真实凭据及数据库。具体修复和首次启动的独立授权须依据实机诊断结果再评审；PR #308 保持 Draft、Assignee adui-dev，不合并。
+
+本轮协作仅取得实际远端源码和维护者终端证据，未连接维护者本机 Docker、执行日志观察、修改执行源码或完成新文档提交后的正式检查。下一步只提交脱敏诊断字段及实际退出状态，不回传原始任意日志、路径或环境值；未知错误保留拒绝，不用猜测值替代。此前 75/20/22/6 项测试、已完成的归档、只读计划及停止态创建不重复。

@@ -2444,3 +2444,15 @@ E-310 的历史协作机独立 TypeScript 类型等价及 Node 语法通过描�
 下一步仅允许维护者在原 Windows Docker Desktop 环境、确认无并发 Docker 操作后，独立执行一次既有固定合成自检入口。保留原固定容器、镜像、停止态回执、原双容器及网络和卷；不重新创建、不直接 Docker start/run/exec、不重试、不自动停止或删除、不改证据、不操作真实凭据或数据库，不执行 DDL/DML/ACL。仅通过唯一显式运行确认参数进行本机一次性操作，不将开发授权或质量通过视为实际执行证据。10 秒 CLI 截止不保证远端进程终止，任何失败均保留现场并停止后续流程。实际内核能力自检、数据库及生产准入仍未验收；PR #308 保持 Draft、Assignee adui-dev，不合并。
 
 沿用 §11.8.162 固定执行入口、镜像、停止态绑定及成功协议，本轮仅更新文档，不改执行源码或重新审批隔离参数。真实自检成功仅关闭固定合成内核能力和实际退出核验，不等于真实凭据、完整运行隔离、数据库或生产准入。
+
+#### 11.8.164 独立原生能力运行前日志观察拒绝（2026-12-15）
+
+维护者 Windows 从 `d4c0503f` 快进至 `2ac854894bb9caff5aca59276e0003ec7c4f9bcc`，`vp check` 972 个格式文件、783 个受检文件零警告/Lint/类型错误，114 份 Markdown、Git 差异检查及空工作区输出通过。随后单独执行固定原生能力自检入口，得到“可信采集原生能力运行核验失败：运行前日志观察；外部诊断已脱敏；保留现场，禁止重试、删除或直接启动”，实际退出码 1。真实自检未通过，Windows 静态质量验收仍有效。
+
+远端 runtime Blob `708c4776d16c610aa16824a744dc6454cf3280ba` 中，`query(logs, "运行前日志观察")` 位于原件、停止态、宿主复验及 OOM 前置判断之后、独占 reserve 和附着 start 之前。该阶段拒绝覆盖命令异常、非零或空退出状态、非字符串 stdout、非空 stderr 和超限输出；若查询成功但日志非空则是另一个错误“运行前日志非空”。按控制流本次未调用 reserve、start、observe 或 retain，实际容器及目录状态仍需独立本机复验；没有运行成功回执。原始 Docker 退出码、stderr 和 error 类型未保留，不能认定具体根因或 C 程序失败。
+
+已读取固定引擎 GitCommit `54cd494` 的 [daemon/logs.go](https://github.com/moby/moby/blob/54cd494/daemon/logs.go)、[daemon/container/container.go](https://github.com/moby/moby/blob/54cd494/daemon/container/container.go) 和 [daemon/logger/local/local.go](https://github.com/moby/moby/blob/54cd494/daemon/logger/local/local.go)：未运行容器的日志读取可调用 StartLogger，local 驱动可初始化内部日志目录和文件。因此日志查询并非保证无守护进程内部存储副作用，不能用缺少日志文件或该源码推定本次实际错误；禁止直接读取、创建或改写 Docker 私有日志文件。
+
+暂时冻结原实际运行入口，保持原镜像、容器、停止态证据、双容器、网络和卷。只允许同一 Windows 本机受控 Runner 的固定容器观察：先核对固定完整 inspect 摘要、从未启动状态、同一引擎及运行意图目录不存在，再独立一次查询日志命令的退出码、异常分类、stdout/stderr 字节数及脱敏分类，复核观察前后状态；若前置漂移则不查询日志。该查询可能初始化 Docker 内部日志存储，但不启动容器、不写项目证据或签发回执。禁止重试原自检、直接 start/run/exec、停止、删除、覆盖、手工补证、放宽日志门禁或操作真实凭据及数据库。具体修复和首次启动的独立授权须依据实机诊断结果再评审；PR #308 保持 Draft、Assignee adui-dev，不合并。
+
+本轮不改变 §11.8.162 固定执行契约和全部准入状态；无真实内核能力、凭据、数据库或生产准入证据。
