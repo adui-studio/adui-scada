@@ -3,21 +3,52 @@ import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { observeFailureV2, requireFailureConfirmation } from "./gateway-trust-db-native-capability-failure-v2.mjs";
+import {
+  observeFailureV2,
+  requireFailureConfirmation,
+} from "./gateway-trust-db-native-capability-failure-v2.mjs";
 
 /** @param {string} value 合成文本摘要 */
 function sha(value) {
   return "sha256:" + createHash("sha256").update(value).digest("hex");
 }
-const binding = { imageId: sha("镜像"), planSha256: sha("计划"), containerId: "a".repeat(64), inspectSha256: sha("停止态"), stoppedReceiptSha256: sha("回执") };
+const binding = {
+  imageId: sha("镜像"),
+  planSha256: sha("计划"),
+  containerId: "a".repeat(64),
+  inspectSha256: sha("停止态"),
+  stoppedReceiptSha256: sha("回执"),
+};
 const inspect = ["container", "inspect", "--format", "{{json .}}", binding.containerId];
 const logs = ["container", "logs", binding.containerId];
 const confirmation = "--confirm-observe-failed-gateway-trust-native-capability-v2";
 /** @param {string} fault 固定合成故障 */
 function fixture(fault = "") {
-  const attach = { ...binding, cliExitCode: 5, cliError: false, elapsedMs: 100, protocolMatched: false, stdoutSha256: sha("") };
-  const state = { Status: "exited", Running: false, OOMKilled: false, Dead: false, ExitCode: 5, Error: "", StartedAt: "2026-12-15T00:00:00.123456789Z", FinishedAt: "2026-12-15T00:00:01.123456789Z" };
-  if (fault === "运行中") Object.assign(state, { Status: "running", Running: true, ExitCode: 0, FinishedAt: "0001-01-01T00:00:00Z" });
+  const attach = {
+    ...binding,
+    cliExitCode: 5,
+    cliError: false,
+    elapsedMs: 100,
+    protocolMatched: false,
+    stdoutSha256: sha(""),
+  };
+  const state = {
+    Status: "exited",
+    Running: false,
+    OOMKilled: false,
+    Dead: false,
+    ExitCode: 5,
+    Error: "",
+    StartedAt: "2026-12-15T00:00:00.123456789Z",
+    FinishedAt: "2026-12-15T00:00:01.123456789Z",
+  };
+  if (fault === "运行中")
+    Object.assign(state, {
+      Status: "running",
+      Running: true,
+      ExitCode: 0,
+      FinishedAt: "0001-01-01T00:00:00Z",
+    });
   if (fault === "守护进程错误") state.Error = "不应回显的外部诊断";
   if (fault === "内存不足") state.OOMKilled = true;
   if (fault === "异常时间") state.StartedAt = "December 15 2026";
@@ -30,7 +61,21 @@ function fixture(fault = "") {
   const ports = {
     readEvidence() {
       reads++;
-      return { intent: Buffer.from(JSON.stringify(fault === "错误意图" ? { ...binding, containerId: "漂移" } : binding) + "\n"), observation: Buffer.from(JSON.stringify(fault === "错误观察" || (fault === "原件漂移" && reads > 1) ? { ...attach, cliExitCode: 4, containerId: "漂移" } : fault === "额外字段" ? { ...attach, extra: "外部内容" } : attach) + "\n") };
+      return {
+        intent: Buffer.from(
+          JSON.stringify(fault === "错误意图" ? { ...binding, containerId: "漂移" } : binding) +
+            "\n",
+        ),
+        observation: Buffer.from(
+          JSON.stringify(
+            fault === "错误观察" || (fault === "原件漂移" && reads > 1)
+              ? { ...attach, cliExitCode: 4, containerId: "漂移" }
+              : fault === "额外字段"
+                ? { ...attach, extra: "外部内容" }
+                : attach,
+          ) + "\n",
+        ),
+      };
     },
     recheckHost() {
       hosts++;
@@ -44,11 +89,24 @@ function fixture(fault = "") {
         assert.deepEqual(args, inspect);
         calls.push("观察");
         inspections++;
-        return { status: 0, stderr: "", stdout: JSON.stringify({ Id: fault === "身份漂移" ? "其他" : binding.containerId, Image: binding.imageId, Name: "/adui-scada-gateway-trust-native-capability-selftest-v2", State: fault === "状态漂移" && inspections > 1 ? { ...state, ExitCode: 6 } : state }) };
+        return {
+          status: 0,
+          stderr: "",
+          stdout: JSON.stringify({
+            Id: fault === "身份漂移" ? "其他" : binding.containerId,
+            Image: binding.imageId,
+            Name: "/adui-scada-gateway-trust-native-capability-selftest-v2",
+            State: fault === "状态漂移" && inspections > 1 ? { ...state, ExitCode: 6 } : state,
+          }),
+        };
       }
       assert.deepEqual(args, logs);
       calls.push("日志");
-      return { status: fault === "日志失败" ? 1 : 0, stdout: "", stderr: fault === "日志失败" ? "不应回显的外部诊断" : "" };
+      return {
+        status: fault === "日志失败" ? 1 : 0,
+        stdout: "",
+        stderr: fault === "日志失败" ? "不应回显的外部诊断" : "",
+      };
     },
   };
   return { attach, state, calls, observe: () => observeFailureV2(ports, binding) };
@@ -56,9 +114,22 @@ function fixture(fault = "") {
 
 void test("失败观察只接受唯一固定确认，真实非法 CLI 在加载依赖前拒绝", () => {
   requireFailureConfirmation([confirmation]);
-  for (const args of [[], [confirmation, binding.containerId], ["--confirm-run-gateway-trust-native-capability-selftest-v2"]]) {
+  for (const args of [
+    [],
+    [confirmation, binding.containerId],
+    ["--confirm-run-gateway-trust-native-capability-selftest-v2"],
+  ]) {
     assert.throws(() => requireFailureConfirmation(args), /唯一固定只读/u);
-    const result = spawnSync(process.execPath, [fileURLToPath(new URL("./gateway-trust-db-native-capability-failure-v2.mjs", import.meta.url)), ...args], { encoding: "utf8", timeout: 10000 });
+    const result = spawnSync(
+      process.execPath,
+      [
+        fileURLToPath(
+          new URL("./gateway-trust-db-native-capability-failure-v2.mjs", import.meta.url),
+        ),
+        ...args,
+      ],
+      { encoding: "utf8", timeout: 10000 },
+    );
     assert.equal(result.status, 1);
     assert.equal(result.stdout, "");
     assert.match(result.stderr, /唯一固定只读/u);
