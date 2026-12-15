@@ -123,15 +123,34 @@ export function stoppedCreateArgs() {
   ];
 }
 
-/** @param {string} raw 同次完整容器检查文本 @param {string} id 本次创建返回完整 ID */
+/** 修正代次仅变更固定名称、实验标签与日志压缩选项。 */
+export function stoppedCreateArgsV2() {
+  return stoppedCreateArgs().flatMap((arg) => {
+    if (arg === name || arg === scope) return [arg + "-v2"];
+    if (arg === "max-file=1") return [arg, "--log-opt", "compress=false"];
+    return [arg];
+  });
+}
+
+/** @param {string} raw 原停止态观察 @param {string} id 原完整容器身份 */
 export function reviewStopped(raw, id) {
+  return reviewStoppedGeneration(raw, id, false);
+}
+
+/** @param {string} raw 修正代次实际停止态观察 @param {string} id 新完整容器身份 */
+export function reviewStoppedV2(raw, id) {
+  return reviewStoppedGeneration(raw, id, true);
+}
+
+/** @param {string} raw 同次完整观察 @param {string} id 本次完整身份 @param {boolean} v2 修正代次 */
+function reviewStoppedGeneration(raw, id, v2) {
   if (!idPattern.test(id) || Buffer.byteLength(raw, "utf8") > 1024 * 1024) fail("容器观察边界");
   const item = step("容器观察格式", () => JSON.parse(raw));
   if (!item || typeof item !== "object" || Array.isArray(item)) fail("容器观察格式");
   const s = item.State;
   if (
     item.Id !== id ||
-    item.Name !== "/" + name ||
+    item.Name !== "/" + name + (v2 ? "-v2" : "") ||
     item.RestartCount !== 0 ||
     s?.Status !== "created" ||
     s.Running !== false ||
@@ -168,7 +187,7 @@ export function reviewStopped(raw, id) {
     !isDeepStrictEqual(item.Args, ["--self-test"]) ||
     !isDeepStrictEqual(c.Entrypoint, ["/capability-selftest"]) ||
     !isDeepStrictEqual(c.Cmd, ["--self-test"]) ||
-    !isDeepStrictEqual(c.Labels, labels) ||
+    !isDeepStrictEqual(c.Labels, v2 ? { ...labels, "org.adui.scada.lab": "gateway-trust-native-capability-selftest-v2" } : labels) ||
     c.OpenStdin !== false ||
     c.StdinOnce !== false ||
     c.AttachStdin !== false ||
@@ -218,7 +237,7 @@ export function reviewStopped(raw, id) {
     !isDeepStrictEqual(h.RestartPolicy, { Name: "no", MaximumRetryCount: 0 }) ||
     !isDeepStrictEqual(h.LogConfig, {
       Type: "local",
-      Config: { "max-size": "1m", "max-file": "1" },
+      Config: v2 ? { "max-size": "1m", "max-file": "1", compress: "false" } : { "max-size": "1m", "max-file": "1" },
     })
   )
     fail("固定资源预算或退出策略");

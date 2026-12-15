@@ -222,25 +222,9 @@ function host(ports, inspect, iid, containerId = "") {
   };
 }
 
-/**
- * 只构造候选隔离计划，不创建或启动任何容器，不恢复历史授权。
- * @param {string} root 仓库固定根目录
- * @param {IsolationPorts} ports 只读端口
- * @param {AcceptedObservation} [expected] 合成回归可注入身份，真实入口固定维护者证据
- */
-export function planGatewayTrustCapabilityIsolation(root, ports, expected = accepted) {
-  const saved = step("保留原件读取", () => evidence(root, ports));
-  verifyEvidence(saved, ports, expected);
-  const before = host(ports, saved.inspect, expected.imageId);
-  const after = host(ports, saved.inspect, expected.imageId);
-  if (!isDeepStrictEqual(before, after)) fail("本机引擎或安全选项漂移");
-  const again = step("保留原件复读", () => evidence(root, ports));
-  const buffers = Object.values(again);
-  if (!Object.values(saved).every((bytes, index) => buffers[index]?.equals(bytes)))
-    fail("保留原件观察期间变化");
-
-  // 仅供下一阶段独立审批；不是 Docker 命令，也不作为实际启动授权。
-  const contract = {
+/** 返回原已验收隔离契约的新副本，不进行宿主操作。 */
+export function capabilityIsolationContract() {
+  return {
     containerName,
     scope,
     platform: "linux/amd64",
@@ -276,6 +260,27 @@ export function planGatewayTrustCapabilityIsolation(root, ports, expected = acce
     autoRemove: false,
     automaticRetry: false,
   };
+}
+
+/**
+ * 只构造候选隔离计划，不创建或启动任何容器，不恢复历史授权。
+ * @param {string} root 仓库固定根目录
+ * @param {IsolationPorts} ports 只读端口
+ * @param {AcceptedObservation} [expected] 合成回归可注入身份，真实入口固定维护者证据
+ */
+export function planGatewayTrustCapabilityIsolation(root, ports, expected = accepted) {
+  const saved = step("保留原件读取", () => evidence(root, ports));
+  verifyEvidence(saved, ports, expected);
+  const before = host(ports, saved.inspect, expected.imageId);
+  const after = host(ports, saved.inspect, expected.imageId);
+  if (!isDeepStrictEqual(before, after)) fail("本机引擎或安全选项漂移");
+  const again = step("保留原件复读", () => evidence(root, ports));
+  const buffers = Object.values(again);
+  if (!Object.values(saved).every((bytes, index) => buffers[index]?.equals(bytes)))
+    fail("保留原件观察期间变化");
+
+  // 仅供下一阶段独立审批；不是 Docker 命令，也不作为实际启动授权。
+  const contract = capabilityIsolationContract();
   const binding = {
     imageId: expected.imageId,
     archiveSha256: expected.archiveSha256,

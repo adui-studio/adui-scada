@@ -26,6 +26,11 @@ const hostIdentity = Object.freeze({
   engineIdSha256: "sha256:ad2dbc4ed8903183d86703dcc6a911d5c423e8e35102a0157b7f68cd09f21480",
   securityOptionsSha256: "sha256:4ee116007ae00bf2c86ad040e719a37b68c0dd08160d5667bf9458b7a5678566",
 });
+export {
+  accepted as acceptedCapabilityStoppedBinding,
+  hostIdentity as acceptedCapabilityHostIdentity,
+};
+
 const frame =
   JSON.stringify({
     status: "GATEWAY_TRUST_NATIVE_CAPABILITY_SELF_TEST",
@@ -69,10 +74,10 @@ export function requireRuntimeConfirmation(args) {
   if (args.length !== 1 || args[0] !== confirmation) fail("需要唯一固定自检运行确认参数");
 }
 
-/** @param {typeof accepted} binding 已验收停止态绑定 */
-function stoppedReceipt(binding) {
+/** @param {typeof accepted} binding 已验收停止态绑定 @param {boolean} [v2] 修正代次 */
+export function capabilityStoppedReceipt(binding, v2 = false) {
   return {
-    status: "GATEWAY_TRUST_NATIVE_CAPABILITY_STOPPED_CREATED",
+    status: v2 ? "GATEWAY_TRUST_NATIVE_CAPABILITY_STOPPED_V2_CREATED" : "GATEWAY_TRUST_NATIVE_CAPABILITY_STOPPED_CREATED",
     ...binding,
     stoppedReceiptSha256: sha(JSON.stringify(binding)),
     stoppedConfigurationVerified: true,
@@ -91,6 +96,7 @@ function stoppedReceipt(binding) {
     sourceAuthenticated: false,
     imageSecurityVerified: false,
     productionAdmitted: false,
+    ...(v2 ? { logReadabilityVerified: true } : {}),
   };
 }
 
@@ -157,6 +163,16 @@ function reviewExit(raw, exited, review, id, oomCompatible) {
 
 /** @param {RuntimePorts} ports 固定运行端口 @param {typeof accepted} [binding] 合成回归可注入绑定 @param {typeof hostIdentity} [expectedHost] 合成回归可注入宿主 */
 export function runCapabilityCandidate(ports, binding = accepted, expectedHost = hostIdentity) {
+  return runCapabilityGeneration(ports, binding, expectedHost, false);
+}
+
+/** @param {RuntimePorts} ports 合成或未来固定修正代次端口 @param {typeof accepted} binding 新停止态绑定 @param {typeof hostIdentity} expectedHost 固定宿主身份 */
+export function runCapabilityCandidateV2(ports, binding, expectedHost) {
+  return runCapabilityGeneration(ports, binding, expectedHost, true);
+}
+
+/** @param {RuntimePorts} ports 固定运行端口 @param {typeof accepted} binding 停止态绑定 @param {typeof hostIdentity} expectedHost 固定宿主 @param {boolean} v2 修正代次 */
+function runCapabilityGeneration(ports, binding, expectedHost, v2) {
   const id = binding.containerId;
   if (
     !/^[0-9a-f]{64}$/u.test(id) ||
@@ -165,7 +181,7 @@ export function runCapabilityCandidate(ports, binding = accepted, expectedHost =
     )
   )
     fail("固定停止态绑定格式");
-  const receipt = stoppedReceipt(binding);
+  const receipt = capabilityStoppedReceipt(binding, v2);
   const intent =
     JSON.stringify({ imageId: binding.imageId, planSha256: binding.planSha256 }) + "\n";
   function originals() {
@@ -284,7 +300,7 @@ export function runCapabilityCandidate(ports, binding = accepted, expectedHost =
   originals();
   if (query(inspect, "末次退出态观察") !== exited) fail("退出态观察期间漂移");
   const report = Object.freeze({
-    status: "GATEWAY_TRUST_NATIVE_CAPABILITY_RUNTIME_REVIEWED",
+    status: v2 ? "GATEWAY_TRUST_NATIVE_CAPABILITY_RUNTIME_V2_REVIEWED" : "GATEWAY_TRUST_NATIVE_CAPABILITY_RUNTIME_REVIEWED",
     ...runIntent,
     ...lifecycle,
     elapsedMs,
