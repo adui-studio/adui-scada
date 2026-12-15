@@ -8444,3 +8444,23 @@ git status --short
 ```
 
 目标：51/51、零失败/取消/跳过、Vite+ 零警告/错误。当前 24/24 仅 V8 有限适配，正式 Node、配置、中文、文档及类型检查待验收；不执行任何真实数据库或凭据命令。
+
+## 2026-12-15 · A9-07c3b2 原生合成自检的独立 Linux 复验
+
+Windows 75 项原子描述符、持续进程及统一装配专项已取得正式通过日志，无须重复执行。以下仅用于独立、可丢弃的 Linux x86-64 实验环境，须已有 C 编译器、glibc 开发材料、Linux 内核头文件、setpriv 与 timeout，且允许测试进程降至 999:999。不要在保留数据库容器、生产主机或有实际凭据挂载的环境运行；不需要 Docker、PostgreSQL、实际数据库地址或秘密。先检验源字节，再编译独立临时 ELF，不安装工具或复制到旧容器。示例用 Bash，在仓库根运行；需要 root 仅用于 setpriv 降权及身份拒绝对照，实际正向自检严格拒绝 root。
+
+```bash
+set -eu
+source_file=scripts/gateway-trust-db-native-capabilities.c
+printf '%s  %s\n' 03891c38578423412323a0dbdda9ba07eb60fef696f17c332471509557fd1eda "$source_file" | sha256sum -c -
+work=$(mktemp -d)
+trap 'rm -f -- "$work/probe" "$work/probe-second"; rmdir -- "$work"' EXIT
+chmod 0755 "$work"
+cc -std=c17 -Wall -Wextra -Werror -Wpedantic -O2 -static -fno-ident -Wl,--build-id=none "$source_file" -o "$work/probe"
+cc -std=c17 -Wall -Wextra -Werror -Wpedantic -O2 -static -fno-ident -Wl,--build-id=none "$source_file" -o "$work/probe-second"
+cmp "$work/probe" "$work/probe-second"
+sha256sum "$work/probe" "$work/probe-second"
+timeout 10s setpriv --reuid 999 --regid 999 --clear-groups --no-new-privs "$work/probe" --self-test
+```
+
+正常输出必须为唯一 GATEWAY_TRUST_NATIVE_CAPABILITY_SELF_TEST JSON，syntheticOnly、identityMatched、restrictedOpenMatched、sealMatched、forkInheritanceMatched、ownChildRecoveryMatched 为 true，而 fixedImageVerified、actualCredentialAccessed、databaseAccessed、databaseAuthenticated、databaseBackendsReclaimed、productionAdmitted 为 false；退出 0。缺少、额外或错误参数应退出 2；root、错误 UID/GID、非空附加组或未启用 no-new-privileges（原父进程 NNP=0 时）应退出 3，不输出成功报告。局部失败保留固定退出码，禁止通过额外 capability、降低进程保护或真实凭据替代自检。不同编译器或 libc 的 ELF 摘要不要求等于协作机结果。独立构建配方尚未构建、未获得固定镜像实际身份；本节不提供 Docker 启动或保留现场操作命令。详见 ADR-0080 §11.8.152。

@@ -3085,3 +3085,9 @@ Windows 增量验收：`pnpm run build:core && pnpm run test:gateway:fins && nod
 - `scripts/gateway-trust-db-retained-assembly.mjs`：单一原宿主消费与 60 秒截止，五个凭据描述符合成对象贯穿两个串行固定只读事务；同管道四元身份与六个持续进程句柄匹配，独立回收、逆序进程释放、凭据释放和末次宿主复核。无真实执行器或可转交授权。
 - `scripts/gateway-trust-db-retained-credential-boundary.mjs`、`scripts/gateway-trust-db-retained-process-boundary.mjs`、`scripts/gateway-trust-db-retained-recovery.mjs`：追加统一离线范围内部审核复用出口，保留原独立候选及固定 SQL。
 - `scripts/gateway-trust-db-retained-recovery.cases.mjs`：原 12 项加联合 12 项，共 24 项，原 boundary 入口不变；实际候选 V8 适配 24/24，原生 Node、类型、Windows 正式验收待执行。
+
+## A9-07c3b2 原生合成能力自检候选
+
+- 原子描述符、持续进程及统一装配在 `05051020` 对应 Windows 格式化工作区正式 75/75，E-306 关闭；实际凭据及数据库门禁不变。
+- `scripts/gateway-trust-db-native-capabilities.c`：固定 Linux C17 合成自检，不接受实际凭据、任意路径或外部 PID；限定数值身份、权限、openat2/statx、memfd 封印及 fork 继承、pidfd 自建子进程回收；协作原生编译及 10 项进程回归通过，源 Blob 与实际测试字节一致。
+- `deploy/docker/Dockerfile.gateway-trust-native-capability`：独立固定编译基础、源码摘要与静态二进制配方；scratch 最终镜像、默认无参数拒绝、无数据库卷或入口；未构建或运行。详见 ADR-0080 §11.8.152。
