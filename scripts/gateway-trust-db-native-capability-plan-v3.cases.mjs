@@ -18,7 +18,14 @@ const name = "adui-scada-gateway-trust-native-capability-selftest-v3";
 const scope = "org.adui.scada.lab=gateway-trust-native-capability-selftest-v3";
 const imageId = "sha256:f12ceb8bc1226fce0d352c5ab08e2214bfb8f77e525923649be2d0ed432bc331";
 const newId = "a".repeat(64);
-const files = ["metadata.json", "iid.txt", "inspect.json", "build-receipt.json", "image.tar", "archive-receipt.json"];
+const files = [
+  "metadata.json",
+  "iid.txt",
+  "inspect.json",
+  "build-receipt.json",
+  "image.tar",
+  "archive-receipt.json",
+];
 
 /** 维护者提供的实际归档回执投影，仅供字节绑定回归，不替代现场原件。 */
 function receipts() {
@@ -42,9 +49,12 @@ function receipts() {
     sourceBlob: "d4655322c7ed2f81b742ebb2afbb34225d4d7f69",
     recipeBlob: "cb7c088e7f9bff206003c567392d881b147e42e0",
     previousV2ContainerId: "f161c21c4e2bf23da5fea61a0f63bb64f45b0be6d45baf2ff3a8c20e8ae3e8c7",
-    previousV2AttachSha256: "sha256:deec4ac6446638ebdabc28ca64f74d1d909ed2cf79d62d63aa9213d885e404c3",
-    previousV2ExitInspectSha256: "sha256:f06e716c019289dfecc8440ca4bc44534e7c4fe54e1a66d234d0273f3e51a182",
-    previousV2FailureProjectionSha256: "sha256:1579afab6bc025ebf8b378f123b528cd8f906055f66d3c67b9577b513dc0653d",
+    previousV2AttachSha256:
+      "sha256:deec4ac6446638ebdabc28ca64f74d1d909ed2cf79d62d63aa9213d885e404c3",
+    previousV2ExitInspectSha256:
+      "sha256:f06e716c019289dfecc8440ca4bc44534e7c4fe54e1a66d234d0273f3e51a182",
+    previousV2FailureProjectionSha256:
+      "sha256:1579afab6bc025ebf8b378f123b528cd8f906055f66d3c67b9577b513dc0653d",
     status: "GATEWAY_TRUST_NATIVE_CAPABILITY_V3_BUILD_RECORDED",
     evidenceDirectory: ".artifacts/gateway-trust-native-capability-v3",
     contextReclaimed: true,
@@ -95,7 +105,10 @@ function fixture(t) {
   mkdirSync(join(root, "scripts"));
   mkdirSync(join(root, "deploy/docker"), { recursive: true });
   writeFileSync(join(root, "scripts/gateway-trust-db-native-capabilities-v3.c"), "合成源码");
-  writeFileSync(join(root, "deploy/docker/Dockerfile.gateway-trust-native-capability-v3"), "合成配方");
+  writeFileSync(
+    join(root, "deploy/docker/Dockerfile.gateway-trust-native-capability-v3"),
+    "合成配方",
+  );
   for (const file of files) writeFileSync(join(directory, file), "合成原件");
   const value = receipts();
   writeFileSync(join(directory, "build-receipt.json"), value.build);
@@ -118,23 +131,43 @@ function fixture(t) {
       assert.ok(bytes.length <= limit);
       return bytes;
     },
-    reviewMaterials() { throw new Error("不应审核合成材料"); },
-    reviewArchive() { throw new Error("不应审核合成归档"); },
-    verifyHistory() { throw new Error("不应复验合成历史"); },
-    contract() { throw new Error("不应签发合成计划"); },
+    reviewMaterials() {
+      throw new Error("不应审核合成材料");
+    },
+    reviewArchive() {
+      throw new Error("不应审核合成归档");
+    },
+    verifyHistory() {
+      throw new Error("不应复验合成历史");
+    },
+    contract() {
+      throw new Error("不应签发合成计划");
+    },
   };
   return { root, parent, directory, calls, ports };
 }
 
 void test("V3 只读计划仅接受唯一固定确认且拒绝创建和启动参数", () => {
   requireV3PlanConfirmation([confirmation]);
-  for (const args of [[], [confirmation, confirmation], ["--confirm-create-stopped-gateway-trust-native-capability-v3"], ["--confirm-run-gateway-trust-native-capability-selftest-v3"], [confirmation, imageId]])
+  for (const args of [
+    [],
+    [confirmation, confirmation],
+    ["--confirm-create-stopped-gateway-trust-native-capability-v3"],
+    ["--confirm-run-gateway-trust-native-capability-selftest-v3"],
+    [confirmation, imageId],
+  ])
     assert.throws(() => requireV3PlanConfirmation(args), /唯一固定/u);
 });
 
 void test("真实 V3 非法 CLI 在加载宿主模块前退出并且不输出计划", () => {
-  const path = fileURLToPath(new URL("./gateway-trust-db-native-capability-plan-v3.mjs", import.meta.url));
-  const result = spawnSync(process.execPath, [path, "--self-test"], { encoding: "utf8", timeout: 10000, shell: false });
+  const path = fileURLToPath(
+    new URL("./gateway-trust-db-native-capability-plan-v3.mjs", import.meta.url),
+  );
+  const result = spawnSync(process.execPath, [path, "--self-test"], {
+    encoding: "utf8",
+    timeout: 10000,
+    shell: false,
+  });
   assert.equal(result.error, undefined);
   assert.equal(result.status, 1);
   assert.equal(result.stdout, "");
@@ -160,11 +193,17 @@ void test("V3 拒绝回执换行、字段、顺序、身份和准入篡改", () 
   for (const value of [
     archive.subarray(0, archive.length - 1),
     Buffer.from(archive.toString().replace("\n", "\r\n")),
-    Buffer.from(archive.toString().replace('"productionAdmitted":false', '"productionAdmitted":true')),
+    Buffer.from(
+      archive.toString().replace('"productionAdmitted":false', '"productionAdmitted":true'),
+    ),
     Buffer.from(archive.toString().replace(imageId, "sha256:" + "0".repeat(64))),
-    Buffer.from(JSON.stringify(Object.fromEntries(Object.entries(JSON.parse(archive.toString())).reverse())) + "\n"),
+    Buffer.from(
+      JSON.stringify(Object.fromEntries(Object.entries(JSON.parse(archive.toString())).reverse())) +
+        "\n",
+    ),
     build,
-  ]) assert.throws(() => reviewV3ReceiptBytes(build, value), /原始字节漂移/u);
+  ])
+    assert.throws(() => reviewV3ReceiptBytes(build, value), /原始字节漂移/u);
   assert.throws(() => reviewV3ReceiptBytes(archive, archive), /原始字节漂移/u);
 });
 
@@ -187,10 +226,23 @@ void test("V3 名册仅查询固定四项且创建后只认可唯一新完整身
 });
 
 void test("V3 名册拒绝旧身份、重复资源、非零退出及诊断正文", () => {
-  for (const id of ["a", "b00efba55aad60ac8c16d49c52683696ac3c77d88e6656676748914fac48a5ef", "f161c21c4e2bf23da5fea61a0f63bb64f45b0be6d45baf2ff3a8c20e8ae3e8c7"])
-    assert.throws(() => reviewV3PlanRoster(() => { throw new Error("不应查询"); }, id), /完整新容器身份/u);
+  for (const id of [
+    "a",
+    "b00efba55aad60ac8c16d49c52683696ac3c77d88e6656676748914fac48a5ef",
+    "f161c21c4e2bf23da5fea61a0f63bb64f45b0be6d45baf2ff3a8c20e8ae3e8c7",
+  ])
+    assert.throws(
+      () =>
+        reviewV3PlanRoster(() => {
+          throw new Error("不应查询");
+        }, id),
+      /完整新容器身份/u,
+    );
   assert.throws(() => reviewV3PlanRoster(() => ok(newId + "\n")), /名册漂移/u);
-  assert.throws(() => reviewV3PlanRoster(() => ok(newId + "\n" + newId + "\n"), newId), /名册漂移/u);
+  assert.throws(
+    () => reviewV3PlanRoster(() => ok(newId + "\n" + newId + "\n"), newId),
+    /名册漂移/u,
+  );
   assert.throws(() => reviewV3PlanRoster(() => ({ ...ok(), status: 1 })), /名册观察/u);
   assert.throws(() => reviewV3PlanRoster(() => ({ ...ok(), stderr: "外部诊断" })), /名册观察/u);
   assert.throws(() => reviewV3PlanRoster(() => ok("a".repeat(1024 * 1024 + 1))), /名册观察/u);
@@ -199,11 +251,18 @@ void test("V3 名册拒绝旧身份、重复资源、非零退出及诊断正文
 void test("V3 引擎或安全选项不匹配时不读取候选实时镜像", () => {
   /** @type {string[][]} 本次观察命令。 */
   const calls = [];
-  assert.throws(() => reviewV3PlanHost((args) => {
-    calls.push(args);
-    return ok("合成宿主");
-  }, Buffer.from("合成观察")), /引擎或安全选项漂移/u);
-  assert.deepEqual(calls, [["info", "--format", "{{.ID}}"], ["info", "--format", "{{json .SecurityOptions}}"]]);
+  assert.throws(
+    () =>
+      reviewV3PlanHost((args) => {
+        calls.push(args);
+        return ok("合成宿主");
+      }, Buffer.from("合成观察")),
+    /引擎或安全选项漂移/u,
+  );
+  assert.deepEqual(calls, [
+    ["info", "--format", "{{.ID}}"],
+    ["info", "--format", "{{json .SecurityOptions}}"],
+  ]);
 });
 
 void test("V3 后续证据目录存在则拒绝且不查询 Docker", (t) => {

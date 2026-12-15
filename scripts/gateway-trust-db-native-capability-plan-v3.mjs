@@ -264,10 +264,17 @@ export function reviewV3PlanHost(run, inspect) {
   if (
     !Array.isArray(parsed) ||
     !parsed.every((value) => typeof value === "string") ||
-    !isDeepStrictEqual(parsed.filter((value) => value.startsWith("name=seccomp")), ["name=seccomp,profile=builtin"])
+    !isDeepStrictEqual(
+      parsed.filter((value) => value.startsWith("name=seccomp")),
+      ["name=seccomp,profile=builtin"],
+    )
   )
     fail("内置 seccomp 未确认");
-  const current = query(run, ["image", "inspect", "--format", "{{json .}}", imageId], "V3 实时镜像身份");
+  const current = query(
+    run,
+    ["image", "inspect", "--format", "{{json .}}", imageId],
+    "V3 实时镜像身份",
+  );
   if (!inspect.equals(Buffer.from(current))) fail("V3 实时镜像观察漂移");
   return { engineIdSha256: engineSha, securityOptionsSha256: securitySha };
 }
@@ -290,7 +297,10 @@ export function planCapabilityV3(root, ports) {
   step("V3 计划后专用边界", boundary);
   if (
     !isDeepStrictEqual(host, after) ||
-    !isDeepStrictEqual(saved, step("V3 原件复读", () => evidence(root, ports)))
+    !isDeepStrictEqual(
+      saved,
+      step("V3 原件复读", () => evidence(root, ports)),
+    )
   )
     fail("V3 计划观察期间漂移");
   const binding = {
@@ -331,8 +341,10 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
       await import("./gateway-trust-db-native-capability-image.mjs");
     const { createAcceptedV2FailureObserver } =
       await import("./gateway-trust-db-native-capability-failure-v2.mjs");
-    const { verifyFrozenV2Failure } = await import("./gateway-trust-db-native-capability-build-v3.mjs");
-    const { capabilityIsolationContract } = await import("./gateway-trust-db-native-capability-isolation.mjs");
+    const { verifyFrozenV2Failure } =
+      await import("./gateway-trust-db-native-capability-build-v3.mjs");
+    const { capabilityIsolationContract } =
+      await import("./gateway-trust-db-native-capability-isolation.mjs");
     const root = resolve(import.meta.dirname, "..");
     const { run } = createLocalDockerRunner();
     const observe = await createAcceptedV2FailureObserver(root, run);
@@ -349,7 +361,9 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
     process.stdout.write(JSON.stringify(report) + "\n");
   } catch (error) {
     process.stderr.write(
-      (error instanceof V3PlanError ? error.message : "可信采集原生能力 V3 隔离计划失败：" + stage) +
+      (error instanceof V3PlanError
+        ? error.message
+        : "可信采集原生能力 V3 隔离计划失败：" + stage) +
         "；外部诊断已脱敏；不授权创建或启动，保留现场\n",
     );
     process.exitCode = 1;
