@@ -319,14 +319,27 @@ function orchestration(t, fault = "") {
   const ports = {
     requireBuilder() {
       calls.push("builder");
+      if (fault === "builder-failed") throw new Error("不可公开的合成诊断");
     },
     /** @param {string} path 测试目录 */
     fixedDirectory(path) {
+      if (
+        fault === "candidate-identity-failed" &&
+        path === join(root, ".artifacts/gateway-trust-native-capability")
+      )
+        throw new Error("不可公开的合成诊断");
       assert.ok(lstatSync(path).isDirectory());
       return path;
     },
     /** @param {string} path 测试文件 @param {number} limit 有界读取 */
     readBounded(path, limit) {
+      if (
+        (fault === "source-failed" &&
+          path === join(root, "scripts/gateway-trust-db-native-capabilities.c")) ||
+        (fault === "recipe-failed" &&
+          path === join(root, "deploy/docker/Dockerfile.gateway-trust-native-capability"))
+      )
+        throw new Error("不可公开的合成诊断");
       const bytes = readFileSync(path);
       assert.ok(bytes.length > 0 && bytes.length <= limit);
       return bytes;
@@ -353,12 +366,16 @@ function orchestration(t, fault = "") {
         const iidPath = args[args.indexOf("--iidfile") + 1];
         assert.ok(metadataPath && iidPath);
         if (fault === "build-failed") return { status: 1, stdout: "不可公开的合成诊断" };
-        writeFileSync(metadataPath, f.metadataRaw);
-        writeFileSync(iidPath, f.iid + "\n");
+        if (fault !== "metadata-missing") writeFileSync(metadataPath, f.metadataRaw);
+        if (fault !== "iid-missing") writeFileSync(iidPath, f.iid + "\n");
       } else {
         calls.push("inspect");
         assert.deepEqual(args, ["image", "inspect", "--format", "{{json .}}", f.iid]);
         inspections++;
+        if (fault === "inspect-conflict" || fault === "receipt-conflict") {
+          const name = fault === "inspect-conflict" ? "inspect.json" : "build-receipt.json";
+          writeFileSync(join(root, ".artifacts/gateway-trust-native-capability", name), "保留合成证据");
+        }
         const value = JSON.parse(f.inspectRaw.toString("utf8"));
         if (
           (fault === "before-drift" && inspections === 2) ||
@@ -431,5 +448,76 @@ void test("原回执篡改及导出前后镜像身份漂移均不签发归档报
     );
     assert.equal(existsSync(join(f.directory, "archive-receipt.json")), false);
     assert.equal(f.calls.includes("save"), fault === "after-drift");
+  }
+});
+
+void test("构建前固定材料和构建器失败仅保留内部阶段且不创建证据目录", (t) => {
+  for (const { fault, stage } of [
+    { fault: "source-failed", stage: "固定 C 源码读取" },
+    { fault: "recipe-failed", stage: "固定构建配方读取" },
+    { fault: "builder-failed", stage: "默认内置构建器审核" },
+  ]) {
+    const f = orchestration(t, fault);
+    assert.throws(() => buildGatewayTrustCapability(f.root, f.ports), {
+      message: "可信采集原生能力镜像编排失败：" + stage,
+    });
+    assert.deepEqual(f.calls, fault === "builder-failed" ? ["builder"] : []);
+    assert.equal(existsSync(join(f.root, ".artifacts")), false);
+  }
+});
+
+void test("证据父目录异常和候选目录身份拒绝保留现场且不调用构建", (t) => {
+  const parentFault = orchestration(t);
+  const parent = join(parentFault.root, ".artifacts");
+  writeFileSync(parent, "保留合成现场");
+  assert.throws(() => buildGatewayTrustCapability(parentFault.root, parentFault.ports), {
+    message: "可信采集原生能力镜像编排失败：证据父目录身份核验",
+  });
+  assert.equal(readFileSync(parent, "utf8"), "保留合成现场");
+  assert.deepEqual(parentFault.calls, ["builder"]);
+
+  const candidateFault = orchestration(t, "candidate-identity-failed");
+  assert.throws(() => buildGatewayTrustCapability(candidateFault.root, candidateFault.ports), {
+    message: "可信采集原生能力镜像编排失败：候选证据目录身份核验",
+  });
+  assert.ok(lstatSync(candidateFault.directory).isDirectory());
+  assert.deepEqual(candidateFault.calls, ["builder"]);
+  assert.throws(
+    () => buildGatewayTrustCapability(candidateFault.root, candidateFault.ports),
+    /禁止覆盖/u,
+  );
+  assert.deepEqual(candidateFault.calls, ["builder", "builder"]);
+});
+
+void test("原始构建元数据和镜像标识缺失分别拒绝且保留现有证据", (t) => {
+  for (const { fault, stage, retained } of [
+    { fault: "metadata-missing", stage: "原始构建元数据读取", retained: "iid.txt" },
+    { fault: "iid-missing", stage: "原始构建镜像标识读取", retained: "metadata.json" },
+  ]) {
+    const f = orchestration(t, fault);
+    assert.throws(() => buildGatewayTrustCapability(f.root, f.ports), {
+      message: "可信采集原生能力镜像编排失败：" + stage,
+    });
+    assert.deepEqual(f.calls, ["builder", "build"]);
+    const context = f.context();
+    assert.ok(context && !existsSync(context));
+    assert.deepEqual(readdirSync(f.directory), [retained]);
+  }
+});
+
+void test("镜像证据及最终回执写入冲突分别拒绝且绝不覆盖原文件", (t) => {
+  for (const { fault, stage, name } of [
+    { fault: "inspect-conflict", stage: "原始镜像证据写入", name: "inspect.json" },
+    { fault: "receipt-conflict", stage: "固定成功回执写入", name: "build-receipt.json" },
+  ]) {
+    const f = orchestration(t, fault);
+    assert.throws(() => buildGatewayTrustCapability(f.root, f.ports), {
+      message: "可信采集原生能力镜像编排失败：" + stage,
+    });
+    const context = f.context();
+    assert.ok(context && !existsSync(context));
+    assert.equal(readFileSync(join(f.directory, name), "utf8"), "保留合成证据");
+    assert.deepEqual(f.calls, ["builder", "build", "inspect"]);
+    assert.throws(() => buildGatewayTrustCapability(f.root, f.ports), /禁止覆盖/u);
   }
 });
