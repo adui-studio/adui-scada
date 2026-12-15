@@ -8464,3 +8464,29 @@ timeout 10s setpriv --reuid 999 --regid 999 --clear-groups --no-new-privs "$work
 ```
 
 正常输出必须为唯一 GATEWAY_TRUST_NATIVE_CAPABILITY_SELF_TEST JSON，syntheticOnly、identityMatched、restrictedOpenMatched、sealMatched、forkInheritanceMatched、ownChildRecoveryMatched 为 true，而 fixedImageVerified、actualCredentialAccessed、databaseAccessed、databaseAuthenticated、databaseBackendsReclaimed、productionAdmitted 为 false；退出 0。缺少、额外或错误参数应退出 2；root、错误 UID/GID、非空附加组或未启用 no-new-privileges（原父进程 NNP=0 时）应退出 3，不输出成功报告。局部失败保留固定退出码，禁止通过额外 capability、降低进程保护或真实凭据替代自检。不同编译器或 libc 的 ELF 摘要不要求等于协作机结果。独立构建配方尚未构建、未获得固定镜像实际身份；本节不提供 Docker 启动或保留现场操作命令。详见 ADR-0080 §11.8.152。
+
+### 2026-12-15 · A9-07c3b2 原生能力镜像构建及归档审核门禁
+
+2026-12-15：维护者 Windows 在 ea86cbb2 完成增量静态验收（774 个文件零警告、零 Lint/类型错误，811 个中文文案文件、114 份 Markdown 通过，git diff --check 和 git status --short 无异常输出）。原 75 项正式离线回归继续有效。本批新增独立原生能力镜像构建与归档审核，不修改原保留现场。
+
+```powershell
+git pull --ff-only &&
+vp check --fix &&
+node --test scripts/gateway-trust-db-native-capability-image.cases.mjs &&
+vp check &&
+pnpm run config:check &&
+pnpm run messages:check &&
+pnpm run docs:check &&
+git diff --check &&
+git status --short
+```
+
+质量检查通过后，本批只执行构建确认：
+
+```powershell
+node scripts/gateway-trust-db-native-capability-run.mjs --confirm-build-gateway-trust-native-capability
+```
+
+预期状态 `GATEWAY_TRUST_NATIVE_CAPABILITY_BUILD_RECORDED`，contextReclaimed、candidateImageRetained 为 true，archivePayloadVerified、containersCreated、fixedImageVerified、actualCredentialAccessed、databaseAccessed、startupAdmitted、productionAdmitted 为 false。完整返回 JSON 与固定证据目录须保留。异常保留原始证据，禁止自动重试、覆盖或删除。审核入口为 `node scripts/gateway-trust-db-native-capability-run.mjs --confirm-review-gateway-trust-native-capability`，仅在审阅真实构建回执并另行明确确认后执行；审核不得启动容器。
+
+门禁：先完成本批 Windows 增量检查，再单独执行构建确认；审核须在审阅实际构建回执后另行确认；本轮不启动任何候选容器。不修改既有数据库/工具容器、镜像、网络、卷、真实凭据，不访问/认证数据库，不执行清理、DDL/DML、ACL 或生产操作。fixedImageVerified、sourceAuthenticated、startupAdmitted、productionAdmitted 等不得提前置真。PR #308 保持 Draft、Assignee adui-dev，不合并。

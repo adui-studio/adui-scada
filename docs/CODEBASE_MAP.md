@@ -3091,3 +3091,12 @@ Windows 增量验收：`pnpm run build:core && pnpm run test:gateway:fins && nod
 - 原子描述符、持续进程及统一装配在 `05051020` 对应 Windows 格式化工作区正式 75/75，E-306 关闭；实际凭据及数据库门禁不变。
 - `scripts/gateway-trust-db-native-capabilities.c`：固定 Linux C17 合成自检，不接受实际凭据、任意路径或外部 PID；限定数值身份、权限、openat2/statx、memfd 封印及 fork 继承、pidfd 自建子进程回收；协作原生编译及 10 项进程回归通过，源 Blob 与实际测试字节一致。
 - `deploy/docker/Dockerfile.gateway-trust-native-capability`：独立固定编译基础、源码摘要与静态二进制配方；scratch 最终镜像、默认无参数拒绝、无数据库卷或入口；未构建或运行。详见 ADR-0080 §11.8.152。
+
+### 2026-12-15 · A9-07c3b2 独立原生能力镜像固定构建与归档审核
+
+- `scripts/gateway-trust-db-native-capability-image.mjs`：固定材料、构建回执、OCI 归档、层、权限及静态 ELF 审核。
+- `scripts/gateway-trust-db-native-capability-run.mjs`：固定构建/归档审核两个独立确认入口、独立证据目录与本地镜像身份复核。
+- `scripts/gateway-trust-db-native-capability-image.cases.mjs`：10 组原生 Node 回归（Docker 端口使用替身），纳入 `test:gateway:trust:boundary` 和共享配置精确断言。
+- `scripts/gateway-trust-db-native-build-run.mjs`：仅导出既有默认构建器检查，供新独立编排复用。
+
+独立 scratch 镜像的实际构建、导出与运行隔离均未通过实机验收；详见 ADR-0080 §11.8.153。

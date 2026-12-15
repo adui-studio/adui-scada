@@ -143,7 +143,7 @@ function checked(run, args, reason, timeout) {
 }
 
 /** 固定默认内置 Docker builder，不允许远程或容器化 builder。 */
-function requireBuiltinBuilder(run) {
+export function requireBuiltinBuilder(run) {
   const raw = checked(run, ["buildx", "inspect", "default"], "默认构建器读取", 30000);
   const field = (name) =>
     raw
