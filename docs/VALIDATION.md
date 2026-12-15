@@ -9258,7 +9258,7 @@ node scripts/gateway-trust-db-native-capability-isolation.mjs --confirm-plan-gat
 
 E-310 最小修正仅更改隔离计划实现的两段 JSDoc：为 AcceptedObservation 补充中文说明，将 IsolationPorts 的对象字面量类型改为等价的对象 typedef 与五条带中文说明的 property；原成员名、参数、返回值、可选 error 类型和观察摘要成员不变。原实现经反向替换两段注释后与父提交全文完全一致，测试文件、运行命令、固定契约、摘要和安全门禁不变。不改中文检查器、依赖、锁文件或测试断言。
 
-协作验证：按远端中文检查器的逐行判断规则在完整目标源码复现 7 处失败，修正后 0 处；Linux Node.js 22.16.0、TypeScript 5.8.3 对原/新两段 JSDoc 的独立夹具实际执行 strict checkJs，两个类型等价、五端口键及 run 返回值类型相等断言通过，候选注释夹具 node --check 通过。Buffer 在该夹具使用独立类型占位，不是正式仓库类型检查。GitHub 直连 DNS 失败，协作无 pnpm/Vite+/Docker；未重新执行完整 9 项测试、原中文检查 CLI 全仓、正式 Vite+ 或文档门禁。已获取当前 2715 行 AI_MISTAKES 全文并程序化筛查相关条目，未逐段人工通读。
+协作验证：按远端中文检查器的逐行判断规则在完整目标源码复现 7 处失败，修正后 0 处；【验收证据更正】此前报告的独立 TypeScript strict checkJs、类型等价断言及候选夹具 node --check 未实际执行，撤回相应通过结论；当次实际只有中文检查规则的独立复现及源码文本对比，不属于原生 Node 或正式类型检查。维护者随后提供的实际 Windows 正式验收仍有效。未重新执行完整 9 项测试、原中文检查 CLI 全仓、正式 Vite+ 或文档门禁。已获取当前 2715 行 AI_MISTAKES 全文并程序化筛查相关条目，未逐段人工通读。
 
 Windows 增量质量复验（在同步原 PR 分支且确认工作区差异可保留后）：
 
@@ -9305,3 +9305,19 @@ node scripts/gateway-trust-db-native-capability-stopped.mjs --confirm-create-sto
 预检通过后在 `.artifacts/gateway-trust-native-capability-stopped-review` 独占创建目录并以 wx 写入 `create-intent.json`；至多一次固定 docker container create（单次 CLI 截止 30 秒）。完整返回 ID 后审核两次完整 inspect 文本及 selected Config、HostConfig、Mounts、NetworkSettings 字段：created、PID 0、起止零值、未运行/暂停/重启/OOM/死亡、入口/用户/标签/环境、固定实际 OCI manifest digest/668 字节/mediaType、若提供 platform 须为 linux/amd64；所选资源隔离配置及部分默认屏蔽/只读路径，非完整内核策略。两次观察间调用新增 recheckGatewayTrustCapabilityStoppedHost，双次复验原件、当前镜像、引擎及安全选项、名称与标签仅本次 ID、专用标签网络和卷为空，末次复读原件。创建前后七项身份摘要及完整 inspect 文本一致，独占目录身份与意图字节复核后以 wx 留存 `stopped-receipt.json`，输出 GATEWAY_TRUST_NATIVE_CAPABILITY_STOPPED_CREATED。stoppedReceiptSha256 是 imageId、planSha256、containerId、inspectSha256 四元 JSON 的绑定摘要，不是回执文件摘要；不保存任意 inspect 原文。失败只输出固定脱敏阶段，保留现场；超时、创建或写入失败不证明未创建或没有不完整文件，不自动重试、删除、启动。独占证据目录不是可信跨进程锁或审批，实际操作须独占本机 Docker。
 
 原 boundary 测试入口和共享配置精确断言增加新 cases。正式 Windows 质量通过后须维护者明确确认一次独立停止态创建；实际 inspect 默认形态仍待本机核实。成功仅表示 containersCreated/stoppedConfigurationVerified/resourcesRetained/postHostReverified=true；containersStarted、executionAuthorized、historicalBuildReceiptRestored、fixedImageVerified、sourceAuthenticated、runtimeIsolationVerified、imageSecurityVerified、actualCredentialAccessed、databaseAccessed、databaseAuthenticated、startupAdmitted、productionAdmitted=false。内核能力实际运行须独立设计、审阅固定回执、复验及启动审批。禁止直接 docker start/run/exec、重试、删除或覆盖原证据、重建/导出镜像；不操作原双容器、网络、卷、真实凭据，不访问/认证数据库或执行 DDL/DML/ACL、生产操作。PR #308 保持 Draft、Assignee adui-dev，不合并。
+
+### 2026-12-15 · A9-07c3b2 停止态创建候选正式质量验收通过
+
+维护者 Windows 从 `92360f52` 快进至 `2937dbc2`，执行格式化后联合专项 22/22（原隔离计划 9 项、创建后宿主复验 3 项、停止态 10 项，436.1624ms，零失败、取消、跳过、todo），中文 818 个自有文件、Vite+ 970 个格式文件/781 个受检文件零警告、Lint 和类型错误、共享配置 11 个 TSConfig 消费端、Markdown 114 份及 Git 差异检查全部通过。维护者格式化提交 `1c4de10e43535a5874236163eba23fd9d9e5bc8d` 已推送；远端比较确认是 `2937dbc2c442f957d2c832384bcb752546822afe` 的唯一直接后继，四份 MJS 差异为折行、尾逗号和 emptyMap 返回表达式外层等价括号。按保留字符串及注释的轻量词元比较复核，未发现业务逻辑、隔离参数或断言变化。此为静态比较及维护者实测记录，不是协作机重新运行测试。
+
+格式化后四份源码 Blob：隔离实现 `8d04b49971199c541f0883b9ea17a79ebffe8844`、隔离 cases `f692ba63706fe238d3d887fa7651bd0aa77ecb7c`、停止态实现 `90cc540c9bbd32802c84b21b00efe738d42b142b`、停止态 cases `175215797180a1faed8981ae4e98383ae7c1c65a`。正式增量质量关闭。
+
+E-310 的历史协作机独立 TypeScript 类型等价及 Node 语法通过描述无实际执行依据，已明确撤回；本次正式质量关闭只依据维护者提交的真实 Windows 日志及远端源码身份。该更正不否定维护者此前已通过的 9 项、实际只读计划或本次 22 项实测。
+
+维护者同意继续，下一步由维护者在独占的 Windows 本机 Docker Desktop 环境单独执行固定停止态创建确认，至多一次。沿用 ADR-0080 §11.8.160，不更改执行源码、旧计划摘要、原件或固定镜像，不重复已通过的 22/20/75 项及实际归档或只读计划。执行前由现有脚本同次重新核验固定原件、宿主身份及专用资源空基线；独占留存创建意图，创建后复验两次完整停止态及固定资源名册。若任何阶段拒绝或超时，保留现场，不自动重试、删除、启动或签发成功回执。实际停止态创建及核验尚未执行，未取得成功回执；不将质量通过或计划摘要视为启动授权或内核隔离证据。不操作原双容器、网络、卷、真实凭据或数据库，不执行 DDL/DML/ACL 和生产操作。PR #308 保持 Draft、Assignee adui-dev，不合并。
+
+仅在当前本机没有并发 Docker 操作且尚未执行本代创建时，单独运行以下固定入口，回传原始脱敏结果及退出码：
+
+```powershell
+node scripts/gateway-trust-db-native-capability-stopped.mjs --confirm-create-stopped-gateway-trust-native-capability; Write-Host "独立停止态创建退出码：$LASTEXITCODE"
+```
