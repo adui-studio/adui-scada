@@ -442,21 +442,91 @@ function assemblyHandle() {
 
 /** @param {AssemblyRequest} request 原凭据阶段请求。 */
 function assemblyCredentials(request) {
-  const size = Buffer.byteLength("127.0.0.1:5432:" + bootstrap.database + ":" + bootstrap.owner + ":") + 44;
-  const parent = { handle: assemblyHandle(), mountId: "10", device: "0:25", inode: "12", mode: 0o040755, uid: 0, gid: 0 };
-  const directory = { handle: assemblyHandle(), mountId: "57", device: "0:26", inode: "1", mode: 0o040700, uid: 999, gid: 999 };
-  const source = { ...directory, handle: assemblyHandle(), inode: "3", mode: 0o100600, links: 1, size,
-    modifiedNs: "1797240001000000000", changedNs: "1797240001000000001" };
-  const sealed = { handle: assemblyHandle(), device: "0:1", inode: "12345", mode: 0o100600, uid: 999, gid: 999, size, seals: 15 };
+  const size =
+    Buffer.byteLength("127.0.0.1:5432:" + bootstrap.database + ":" + bootstrap.owner + ":") + 44;
+  const parent = {
+    handle: assemblyHandle(),
+    mountId: "10",
+    device: "0:25",
+    inode: "12",
+    mode: 0o040755,
+    uid: 0,
+    gid: 0,
+  };
+  const directory = {
+    handle: assemblyHandle(),
+    mountId: "57",
+    device: "0:26",
+    inode: "1",
+    mode: 0o040700,
+    uid: 999,
+    gid: 999,
+  };
+  const source = {
+    ...directory,
+    handle: assemblyHandle(),
+    inode: "3",
+    mode: 0o100600,
+    links: 1,
+    size,
+    modifiedNs: "1797240001000000000",
+    changedNs: "1797240001000000001",
+  };
+  const sealed = {
+    handle: assemblyHandle(),
+    device: "0:1",
+    inode: "12345",
+    mode: 0o100600,
+    uid: 999,
+    gid: 999,
+    size,
+    seals: 15,
+  };
   const reopened = { ...sealed, handle: assemblyHandle() };
   return {
-    open: { request, phase: "open", uid: 999, gid: 999, supplementaryGroupCount: 0, directoryResolve: 12, fileResolve: 13,
-      mount: { id: "57", device: "0:26", filesystem: "tmpfs", capacity: 65536, options: "rw,nosuid,nodev,noexec,relatime", root: "/" },
-      parent, directory, source },
-    seal: { request, phase: "seal", parent: { ...parent }, directory: { ...directory }, source: { ...source }, sealed },
-    reopen: { request, phase: "reopen", sealed: { ...sealed }, reopened, origin: "inherited-descriptor", access: "read-only" },
-    release: { request, phase: "release", closed: true, remaining: 0,
-      released: [parent.handle, directory.handle, source.handle, sealed.handle, reopened.handle] },
+    open: {
+      request,
+      phase: "open",
+      uid: 999,
+      gid: 999,
+      supplementaryGroupCount: 0,
+      directoryResolve: 12,
+      fileResolve: 13,
+      mount: {
+        id: "57",
+        device: "0:26",
+        filesystem: "tmpfs",
+        capacity: 65536,
+        options: "rw,nosuid,nodev,noexec,relatime",
+        root: "/",
+      },
+      parent,
+      directory,
+      source,
+    },
+    seal: {
+      request,
+      phase: "seal",
+      parent: { ...parent },
+      directory: { ...directory },
+      source: { ...source },
+      sealed,
+    },
+    reopen: {
+      request,
+      phase: "reopen",
+      sealed: { ...sealed },
+      reopened,
+      origin: "inherited-descriptor",
+      access: "read-only",
+    },
+    release: {
+      request,
+      phase: "release",
+      closed: true,
+      remaining: 0,
+      released: [parent.handle, directory.handle, source.handle, sealed.handle, reopened.handle],
+    },
   };
 }
 
@@ -464,17 +534,32 @@ function assemblyCredentials(request) {
 function assemblyProcess(pid, parentPid) {
   const pidfd = assemblyHandle();
   const directory = assemblyHandle();
-  return { pid, parentPid, namespaceInode: "4026533000", startTicks: String(10000 + pid),
-    name: "postgres", pidfd, directory, lookupBefore: directory, lookupAfter: directory, events: 0, state: "S" };
+  return {
+    pid,
+    parentPid,
+    namespaceInode: "4026533000",
+    startTicks: String(10000 + pid),
+    name: "postgres",
+    pidfd,
+    directory,
+    lookupBefore: directory,
+    lookupAfter: directory,
+    events: 0,
+    state: "S",
+  };
 }
 
 /** @param {string} mode 固定故障夹具。 */
 function assemblyFixture(mode = "normal") {
   const host = createGatewayTrustRetainedAuthRegistry();
-  const run = () => { throw new Error("合成测试禁止宿主命令"); };
+  const run = () => {
+    throw new Error("合成测试禁止宿主命令");
+  };
   let reads = 0;
   let time = 0;
-  const record = host.register(run, () => ++reads > 4 && mode === "host-drift" ? "b".repeat(64) : fingerprint);
+  const record = host.register(run, () =>
+    ++reads > 4 && mode === "host-drift" ? "b".repeat(64) : fingerprint,
+  );
   /** @type {string[]} 所有固定步骤及实际本地关闭顺序。 */
   const calls = [];
   /** @type {Phase[]} 实际本地连接顺序。 */
@@ -499,9 +584,13 @@ function assemblyFixture(mode = "normal") {
     frames ??= assemblyCredentials(request);
     assert.equal(request, frames.open.request);
     calls.push("凭据:" + phase);
-    if (phase === "seal" && (mode === "seal-failed" || mode === "seal-release-missing")) throw new Error("模拟敏感诊断 secret");
+    if (phase === "seal" && (mode === "seal-failed" || mode === "seal-release-missing"))
+      throw new Error("模拟敏感诊断 secret");
     if (phase === "seal" && mode === "seal-late") time += budget;
-    if (phase === "release" && (mode === "credential-release" || mode === "both-release" || mode === "seal-release-missing"))
+    if (
+      phase === "release" &&
+      (mode === "credential-release" || mode === "both-release" || mode === "seal-release-missing")
+    )
       return { ...frames.release, released: [] };
     if (phase === "release" && mode === "cleanup-budget") {
       assert.equal(budget, 3000);
@@ -512,7 +601,11 @@ function assemblyFixture(mode = "normal") {
   /** @type {AssemblyStart} 仅模拟原固定 SQL 管道，不使用原路径参数或实际描述符。 */
   const start = (nextBinding, phase) => {
     assert.ok(frames && Object.isFrozen(nextBinding));
-    assert.deepEqual(nextBinding, { request: frames.open.request, credentialHandle: frames.reopen.reopened.handle, syntheticOnly: true });
+    assert.deepEqual(nextBinding, {
+      request: frames.open.request,
+      credentialHandle: frames.reopen.reopened.handle,
+      syntheticOnly: true,
+    });
     assert.equal(nextBinding.request, frames.open.request);
     assert.equal(nextBinding.credentialHandle, frames.reopen.reopened.handle);
     binding ??= nextBinding;
@@ -526,12 +619,23 @@ function assemblyFixture(mode = "normal") {
     }
     calls.push("启动:" + phase);
     starts.push(phase);
-    const child = spawn(process.execPath, ["-e", program, JSON.stringify({
-      steps: plan(phase, mode),
-      allowEarlyRollback: mode !== "normal" && mode !== "host-drift",
-      badClose: mode === phase + "-close-failed",
-    })], { stdio: ["pipe", "pipe", "pipe"], shell: false, windowsHide: true });
-    child.once("close", () => { calls.push("关闭:" + phase); closes.push(phase); });
+    const child = spawn(
+      process.execPath,
+      [
+        "-e",
+        program,
+        JSON.stringify({
+          steps: plan(phase, mode),
+          allowEarlyRollback: mode !== "normal" && mode !== "host-drift",
+          badClose: mode === phase + "-close-failed",
+        }),
+      ],
+      { stdio: ["pipe", "pipe", "pipe"], shell: false, windowsHide: true },
+    );
+    child.once("close", () => {
+      calls.push("关闭:" + phase);
+      closes.push(phase);
+    });
     children.push({ child, done: once(child, "close") });
     if (mode === "work-budget" && phase === "primary") time = 48000;
     if (mode === "cleanup-budget" && phase === "observer") time = 47000;
@@ -545,34 +649,75 @@ function assemblyFixture(mode = "normal") {
     assert.equal(calls.includes("凭据:release"), false);
     calls.push("进程:" + phase);
     if (phase === "release") {
-      const released = [observer.directory, observer.pidfd, primary.directory, primary.pidfd, main.directory, main.pidfd];
-      if (mode === "process-release" || mode === "both-release" || mode === "process-release-missing") released[2] = assemblyHandle();
+      const released = [
+        observer.directory,
+        observer.pidfd,
+        primary.directory,
+        primary.pidfd,
+        main.directory,
+        main.pidfd,
+      ];
+      if (
+        mode === "process-release" ||
+        mode === "both-release" ||
+        mode === "process-release-missing"
+      )
+        released[2] = assemblyHandle();
       if (mode === "cleanup-budget") time = 57000;
       return { phase, request, closed: true, remaining: 0, released };
     }
-    const boundary = { filesystem: "proc", mountId: "123", namespaceInode: main.namespaceInode,
-      readerNamespaceInode: main.namespaceInode, postmaster: { ...main } };
+    const boundary = {
+      filesystem: "proc",
+      mountId: "123",
+      namespaceInode: main.namespaceInode,
+      readerNamespaceInode: main.namespaceInode,
+      postmaster: { ...main },
+    };
     const base = { phase, request, boundary };
     if (phase === "primary-reaped" || phase === "primary-final" || phase === "observer-reaped") {
       assert.deepEqual(closes, phase === "primary-reaped" ? ["primary"] : ["primary", "observer"]);
       const original = phase === "observer-reaped" ? observer : primary;
-      return { ...base, backend: { pid: original.pid, pidfd: original.pidfd, directory: original.directory,
-        events: phase === "primary-reaped" && mode === "not-reaped" ? 1 : 17, lookupBefore: "ENOENT", lookupAfter: "ENOENT" } };
+      return {
+        ...base,
+        backend: {
+          pid: original.pid,
+          pidfd: original.pidfd,
+          directory: original.directory,
+          events: phase === "primary-reaped" && mode === "not-reaped" ? 1 : 17,
+          lookupBefore: "ENOENT",
+          lookupAfter: "ENOENT",
+        },
+      };
     }
     const role = phase.startsWith("primary") ? "primary" : "observer";
     assert.deepEqual(closes, role === "primary" ? [] : ["primary"]);
     const backend = { ...(role === "primary" ? primary : observer) };
     const row = identity(role);
-    if (phase === "primary-bind" && mode === "transaction-mismatch") row.transactionStartMicros = "1797240001000001";
-    if (phase === "primary-check" && (mode === "pidfd-copy" || mode === "process-release-missing")) backend.pidfd = assemblyHandle();
+    if (phase === "primary-bind" && mode === "transaction-mismatch")
+      row.transactionStartMicros = "1797240001000001";
+    if (phase === "primary-check" && (mode === "pidfd-copy" || mode === "process-release-missing"))
+      backend.pidfd = assemblyHandle();
     if (phase === "primary-bind" && mode === "cross-handle") {
       assert.ok(frames);
       backend.pidfd = frames.reopen.reopened.handle;
     }
     return { ...base, backend, transaction: { command: "SELECT", rows: [row] } };
   };
-  const candidate = createGatewayTrustRetainedAssemblyCandidate(host.beginCluster, credential, start, readProcess, () => time);
-  return { candidate, run, record, calls, starts, closes, reads: () => reads,
+  const candidate = createGatewayTrustRetainedAssemblyCandidate(
+    host.beginCluster,
+    credential,
+    start,
+    readProcess,
+    () => time,
+  );
+  return {
+    candidate,
+    run,
+    record,
+    calls,
+    starts,
+    closes,
+    reads: () => reads,
     async cleanup() {
       for (const { child, done } of children) {
         if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
@@ -582,10 +727,24 @@ function assemblyFixture(mode = "normal") {
   };
 }
 
-const assemblyOrder = ["凭据:open", "凭据:seal", "凭据:reopen", "启动:primary",
-  "进程:primary-bind", "进程:primary-check", "关闭:primary", "进程:primary-reaped",
-  "启动:observer", "进程:observer-bind", "进程:observer-check", "关闭:observer",
-  "进程:primary-final", "进程:observer-reaped", "进程:release", "凭据:release"];
+const assemblyOrder = [
+  "凭据:open",
+  "凭据:seal",
+  "凭据:reopen",
+  "启动:primary",
+  "进程:primary-bind",
+  "进程:primary-check",
+  "关闭:primary",
+  "进程:primary-reaped",
+  "启动:observer",
+  "进程:observer-bind",
+  "进程:observer-check",
+  "关闭:observer",
+  "进程:primary-final",
+  "进程:observer-reaped",
+  "进程:release",
+  "凭据:release",
+];
 
 void test("统一取证使用一次原宿主范围、同一封印绑定及两个真实本地合成管道", async (t) => {
   const f = assemblyFixture();
@@ -621,14 +780,22 @@ void test("封印失败或阶段超时仍释放已登记凭据且不进入连接
   for (const mode of ["seal-failed", "seal-late"]) {
     const f = assemblyFixture(mode);
     t.after(() => f.cleanup());
-    await assert.rejects(f.candidate.verify(f.run, f.record), { message: "可信采集统一取证候选失败：封印副本；保留现场，禁止重试" });
+    await assert.rejects(f.candidate.verify(f.run, f.record), {
+      message: "可信采集统一取证候选失败：封印副本；保留现场，禁止重试",
+    });
     assert.deepEqual(f.calls, ["凭据:open", "凭据:seal", "凭据:release"]);
     assert.equal(f.reads(), 6);
   }
 });
 
 void test("主事务认证、目录、回滚或关闭失败阻断观察连接且尝试两类适用释放", async (t) => {
-  for (const mode of ["invalid-first", "identity-drift", "catalog-drift", "rollback-failed", "primary-close-failed"]) {
+  for (const mode of [
+    "invalid-first",
+    "identity-drift",
+    "catalog-drift",
+    "rollback-failed",
+    "primary-close-failed",
+  ]) {
     const f = assemblyFixture(mode);
     t.after(() => f.cleanup());
     await assert.rejects(f.candidate.verify(f.run, f.record), /主连接初始只读事务及关闭/u);
@@ -661,7 +828,12 @@ void test("主后端未独立回收则禁止打开观察连接", async (t) => {
 });
 
 void test("观察连接错集群、PID 复用或打开及关闭失败拒绝最终候选", async (t) => {
-  for (const mode of ["other-cluster", "reused-pid", "observer-open-failed", "observer-close-failed"]) {
+  for (const mode of [
+    "other-cluster",
+    "reused-pid",
+    "observer-open-failed",
+    "observer-close-failed",
+  ]) {
     const f = assemblyFixture(mode);
     t.after(() => f.cleanup());
     await assert.rejects(f.candidate.verify(f.run, f.record), /观察连接初始只读事务及关闭/u);
@@ -696,7 +868,10 @@ void test("统一工作截止和清理耗尽均失败且不重置时间预算", 
   assert.equal(work.reads(), 6);
   const cleanup = assemblyFixture("cleanup-budget");
   t.after(() => cleanup.cleanup());
-  await assert.rejects(cleanup.candidate.verify(cleanup.run, cleanup.record), /进程句柄释放未确认、凭据描述符释放未确认/u);
+  await assert.rejects(
+    cleanup.candidate.verify(cleanup.run, cleanup.record),
+    /进程句柄释放未确认、凭据描述符释放未确认/u,
+  );
   assert.deepEqual(cleanup.calls, assemblyOrder);
   assert.equal(cleanup.reads(), 6);
 });
@@ -720,7 +895,10 @@ void test("统一工作失败时仍校验已登记描述符与持续进程释放
   assert.equal(credential.reads(), 6);
   const process = assemblyFixture("process-release-missing");
   t.after(() => process.cleanup());
-  await assert.rejects(process.candidate.verify(process.run, process.record), /主连接初始只读事务及关闭：末次四元身份及存活后端、进程句柄释放未确认/u);
+  await assert.rejects(
+    process.candidate.verify(process.run, process.record),
+    /主连接初始只读事务及关闭：末次四元身份及存活后端、进程句柄释放未确认/u,
+  );
   assert.deepEqual(process.starts, ["primary"]);
   assert.deepEqual(process.calls.slice(-2), ["进程:release", "凭据:release"]);
   assert.equal(process.reads(), 6);

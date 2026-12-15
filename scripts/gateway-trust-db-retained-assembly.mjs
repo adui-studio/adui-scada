@@ -45,7 +45,11 @@ export function createGatewayTrustRetainedAssemblyCandidate(
   readProcessFixture,
   now = () => performance.now(),
 ) {
-  if ([consumeHost, readCredentialFixture, startFixture, readProcessFixture, now].some((fn) => typeof fn !== "function"))
+  if (
+    [consumeHost, readCredentialFixture, startFixture, readProcessFixture, now].some(
+      (fn) => typeof fn !== "function",
+    )
+  )
     throw new Error("可信采集统一取证候选装配无效");
   /** @type {WeakSet<DockerRun>} 每个原端口仅允许一次尝试。 */
   const attempted = new WeakSet();
@@ -90,7 +94,10 @@ export function createGatewayTrustRetainedAssemblyCandidate(
 
       /** @param {unknown[]} roster 本类原句柄名册。 @param {unknown[]} handles 已审核的原句柄。 */
       function track(roster, handles) {
-        requireMatch(new Set(handles).size === handles.length && handles.every((handle) => !allHandles.has(handle)));
+        requireMatch(
+          new Set(handles).size === handles.length &&
+            handles.every((handle) => !allHandles.has(handle)),
+        );
         for (const handle of handles) {
           allHandles.add(handle);
           roster.push(handle);
@@ -107,7 +114,9 @@ export function createGatewayTrustRetainedAssemblyCandidate(
         requireMatch(Number.isFinite(start));
         const value = action(budget);
         const end = now();
-        requireMatch(Number.isFinite(end) && end >= start && end - start < budget && remaining(1) > 0);
+        requireMatch(
+          Number.isFinite(end) && end >= start && end - start < budget && remaining(1) > 0,
+        );
         return value;
       }
 
@@ -137,9 +146,14 @@ export function createGatewayTrustRetainedAssemblyCandidate(
       /** @param {Phase} phase 当前实际事务阶段。 @param {Identity} identity 同一管道已核验的四元身份。 */
       function capture(phase, identity) {
         const previous = phase === "primary" ? primary : observer;
-        const step = phase === "primary"
-          ? (previous ? "primary-check" : "primary-bind")
-          : (previous ? "observer-check" : "observer-bind");
+        const step =
+          phase === "primary"
+            ? previous
+              ? "primary-check"
+              : "primary-bind"
+            : previous
+              ? "observer-check"
+              : "observer-bind";
         const item = readProcess(step, ["boundary", "backend", "transaction"]);
         const nextMain = processes.boundary(item.boundary);
         if (main) {
@@ -150,8 +164,12 @@ export function createGatewayTrustRetainedAssemblyCandidate(
           main = nextMain;
         }
         const current = processes.live(item.backend, main.namespaceInode);
-        requireMatch(current.pid === identity.backendPid && current.pid !== main.pid &&
-          current.parentPid === main.pid && BigInt(String(current.startTicks)) >= BigInt(String(main.startTicks)));
+        requireMatch(
+          current.pid === identity.backendPid &&
+            current.pid !== main.pid &&
+            current.parentPid === main.pid &&
+            BigInt(String(current.startTicks)) >= BigInt(String(main.startTicks)),
+        );
         if (previous) {
           requireMatch(processes.same(previous, current));
         } else {
@@ -163,9 +181,13 @@ export function createGatewayTrustRetainedAssemblyCandidate(
           primary = current;
           primaryIdentity = identity;
         } else {
-          requireMatch(primary && primaryIdentity && current.pid !== primary.pid &&
-            identity.systemIdentifier === primaryIdentity.systemIdentifier &&
-            BigInt(identity.backendStartMicros) >= BigInt(primaryIdentity.transactionStartMicros));
+          requireMatch(
+            primary &&
+              primaryIdentity &&
+              current.pid !== primary.pid &&
+              identity.systemIdentifier === primaryIdentity.systemIdentifier &&
+              BigInt(identity.backendStartMicros) >= BigInt(primaryIdentity.transactionStartMicros),
+          );
           observer = current;
         }
         return {
@@ -188,47 +210,88 @@ export function createGatewayTrustRetainedAssemblyCandidate(
 
       try {
         const host = scope.evidence;
-        requireMatch(host.status === "GATEWAY_TRUST_RETAINED_AUTH_HOST_CONSUMED" &&
-          host.creationId === target.creationId && host.databaseId === target.databaseId &&
-          host.toolId === target.toolId && host.networkId === target.networkId &&
-          host.registrationConsumed === true && /^[0-9a-f]{64}$/u.test(host.hostFingerprint));
+        requireMatch(
+          host.status === "GATEWAY_TRUST_RETAINED_AUTH_HOST_CONSUMED" &&
+            host.creationId === target.creationId &&
+            host.databaseId === target.databaseId &&
+            host.toolId === target.toolId &&
+            host.networkId === target.networkId &&
+            host.registrationConsumed === true &&
+            /^[0-9a-f]{64}$/u.test(host.hostFingerprint),
+        );
         deadline = createGatewayTrustRetainedDeadline(undefined, now);
-        const common = { creationId: target.creationId, databaseId: target.databaseId, hostFingerprint: host.hostFingerprint };
-        credentialRequest = Object.freeze({ ...common, role: bootstrap.owner, syntheticOnly: true });
+        const common = {
+          creationId: target.creationId,
+          databaseId: target.databaseId,
+          hostFingerprint: host.hostFingerprint,
+        };
+        credentialRequest = Object.freeze({
+          ...common,
+          role: bootstrap.owner,
+          syntheticOnly: true,
+        });
         processRequest = Object.freeze({ ...common, syntheticOnly: true });
         stage = "原子打开投影";
         const original = credentials.open(readCredential("open"), credentialRequest);
-        track(credentialHandles, [original.parent.handle, original.directory.handle, original.opened.handle]);
+        track(credentialHandles, [
+          original.parent.handle,
+          original.directory.handle,
+          original.opened.handle,
+        ]);
         stage = "封印副本";
         const copy = credentials.seal(readCredential("seal"), credentialRequest, original);
         track(credentialHandles, [copy.handle]);
         stage = "同一封印对象重新打开";
-        const reopened = credentials.reopen(readCredential("reopen"), credentialRequest, original, copy);
+        const reopened = credentials.reopen(
+          readCredential("reopen"),
+          credentialRequest,
+          original,
+          copy,
+        );
         track(credentialHandles, [reopened.handle]);
         /** @type {Readonly<Binding>} 仅在两次合成连接内部使用的同一冻结绑定。 */
-        const binding = Object.freeze({ request: credentialRequest, credentialHandle: reopened.handle, syntheticOnly: true });
+        const binding = Object.freeze({
+          request: credentialRequest,
+          credentialHandle: reopened.handle,
+          syntheticOnly: true,
+        });
         const statements = listGatewayTrustRetainedInitialStatements();
         /** @param {Phase} phase 固定串行连接。 */
         function open(phase) {
           if (!deadline) throw new Error("可信采集统一取证候选截止未建立");
-          return openGatewayTrustPsql(() => startFixture(binding, phase), statements, undefined, deadline);
+          return openGatewayTrustPsql(
+            () => startFixture(binding, phase),
+            statements,
+            undefined,
+            deadline,
+          );
         }
 
         stage = "主连接初始只读事务及关闭";
-        await transactions.review(await open("primary"), statements, (identity) => capture("primary", identity));
+        await transactions.review(await open("primary"), statements, (identity) =>
+          capture("primary", identity),
+        );
         stage = "主后端独立回收";
         absent("primary-reaped", primary);
         stage = "观察连接初始只读事务及关闭";
-        await transactions.review(await open("observer"), statements, (identity) => capture("observer", identity));
+        await transactions.review(await open("observer"), statements, (identity) =>
+          capture("observer", identity),
+        );
         stage = "两后端末次独立回收";
         absent("primary-final", primary);
         absent("observer-reaped", observer);
-        requireMatch(deadline.workRemaining(1) > 0 && credentialHandles.length === 5 && processHandles.length === 6);
+        requireMatch(
+          deadline.workRemaining(1) > 0 &&
+            credentialHandles.length === 5 &&
+            processHandles.length === 6,
+        );
         workComplete = true;
       } catch (error) {
         // 只在固定连接阶段保留审核器投影的固定子阶段，不回显外部异常。
-        const diagnostic = stage === "主连接初始只读事务及关闭" || stage === "观察连接初始只读事务及关闭"
-          ? transactions.diagnostic(error) : "";
+        const diagnostic =
+          stage === "主连接初始只读事务及关闭" || stage === "观察连接初始只读事务及关闭"
+            ? transactions.diagnostic(error)
+            : "";
         failures.push(stage + (diagnostic ? "：" + diagnostic : ""));
       }
 
@@ -243,7 +306,11 @@ export function createGatewayTrustRetainedAssemblyCandidate(
       }
       if (credentialInvoked && credentialRequest) {
         try {
-          const end = credentials.frame(readCredential("release"), credentialRequest, "release", ["closed", "remaining", "released"]);
+          const end = credentials.frame(readCredential("release"), credentialRequest, "release", [
+            "closed",
+            "remaining",
+            "released",
+          ]);
           requireMatch(end.closed === true && end.remaining === 0);
           credentials.released(end.released, credentialHandles, workComplete);
         } catch {
@@ -256,7 +323,11 @@ export function createGatewayTrustRetainedAssemblyCandidate(
         failures.push("末次宿主复核失败");
       }
       if (!workComplete || failures.length)
-        throw new Error("可信采集统一取证候选失败：" + (failures.join("、") || "工作未完成") + "；保留现场，禁止重试");
+        throw new Error(
+          "可信采集统一取证候选失败：" +
+            (failures.join("、") || "工作未完成") +
+            "；保留现场，禁止重试",
+        );
 
       return Object.freeze({
         status: "GATEWAY_TRUST_RETAINED_ASSEMBLY_CANDIDATE_CHECKED",

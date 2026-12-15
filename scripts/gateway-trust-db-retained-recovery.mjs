@@ -392,12 +392,17 @@ export const gatewayTrustRetainedTransactionReview = Object.freeze({
         "末次初始目录、HBA 及二十三类空库",
         "末次四元身份及存活后端",
       ];
-      const matched = stages.find((stage) => value === stage || value.startsWith(stage + "：") || value.startsWith(stage + "、"));
+      const matched = stages.find(
+        (stage) =>
+          value === stage || value.startsWith(stage + "：") || value.startsWith(stage + "、"),
+      );
       return [
         matched,
         value.includes("回滚未确认") ? "回滚未确认" : "",
         value.includes("本地传输关闭未确认") ? "本地传输关闭未确认" : "",
-      ].filter(Boolean).join("、");
+      ]
+        .filter(Boolean)
+        .join("、");
     } catch {
       return "";
     }
