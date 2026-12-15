@@ -759,3 +759,9 @@ E-310 正式 Windows 质量验收关闭，格式化提交 `92360f52` 已核实�
 维护者 Windows 在 `1c4de10e` 对应已验收执行源码工作区实际执行固定 `--confirm-create-stopped-gateway-trust-native-capability`，返回 `GATEWAY_TRUST_NATIVE_CAPABILITY_STOPPED_CREATED`、退出码 0。containerId `b00efba55aad60ac8c16d49c52683696ac3c77d88e6656676748914fac48a5ef`，imageId `sha256:aa590d3524bd337ad3bb527ea14df6c34ed565cf320c6929507ccf9d67b39a57`，planSha256 `sha256:25acbaed73a1b4d2d78426e42c76b3b943083c81d3df78171ca2afcb16ef1c9b`，inspectSha256 `sha256:6bff3849b6d0a39698496f74ebe4e399229ce446dc131b4af6b2c51366f940ba`，stoppedReceiptSha256 `sha256:999fca8abb42636d833b9a92213daaa926ba2360d85b3c5634831e7d2b12a2ee`。协作实际 Node SHA-256 重算固定四元 JSON 绑定匹配，非回执文件摘要。stoppedConfigurationVerified、containersCreated、resourcesRetained、postHostReverified 为 true，其余启动、运行隔离、实际凭据、数据库、镜像安全及生产准入标志为 false。停止态实机验收关闭；未单独读取维护者本机回执文件原字节，保留固定容器及原件。
 
 新增独立内核能力运行核验候选，6 项原生 Node 合成端口回归通过，尚无真实运行证据。先执行 Windows 新增 6 项和增量质量门禁；正式质量通过后须维护者另行明确确认一次固定合成自检。不得重复已通过的 75/20/22 项、归档、实际只读计划或停止态创建。不得直接 Docker start/run/exec、重试、删除或覆盖原证据；无并发 Docker 操作，保留独立容器及原双容器、网络、卷。不操作真实凭据或数据库，不执行 DDL/DML/ACL、生产操作。实际运行尚未取得证据，PR #308 保持 Draft、Assignee adui-dev，不合并。 详见 ADR-0080 §11.8.162。
+
+### 2026-12-15 · A9-07c3b2 独立原生能力运行候选 Windows 质量验收
+
+维护者 Windows 在 `e9df2ba8` 拉取后的工作区执行 `vp check --fix`，随后运行新增原生能力专项 6/6（238.2658ms，0 失败、取消、跳过、todo）、中文文案检查 820 个文件、`vp check` 972 个格式文件及 783 个受检文件零警告/Lint/类型错误、共享配置 11 个 TSConfig 消费端、Markdown 114 份和 `git diff --check`，均通过。两份运行核验 MJS 经格式化后由维护者提交并推送 `d4c0503f3ab2cd8874e9e0f5382722620b688f25`，提交钩子 `vp check --fix` 通过；GitHub 已核对该提交及两份变更文件。证据来自维护者提供的终端记录，非协作环境再次执行；未取得推送后本机工作区状态。Windows 新增运行候选质量门禁按证据关闭，不等于实际容器自检。
+
+下一步仅允许维护者在原 Windows Docker Desktop 环境、确认无并发 Docker 操作后，独立执行一次既有固定合成自检入口。保留原固定容器、镜像、停止态回执、原双容器及网络和卷；不重新创建、不直接 Docker start/run/exec、不重试、不自动停止或删除、不改证据、不操作真实凭据或数据库，不执行 DDL/DML/ACL。仅通过唯一显式运行确认参数进行本机一次性操作，不将开发授权或质量通过视为实际执行证据。10 秒 CLI 截止不保证远端进程终止，任何失败均保留现场并停止后续流程。实际内核能力自检、数据库及生产准入仍未验收；PR #308 保持 Draft、Assignee adui-dev，不合并。 详见 ADR-0080 §11.8.163。

@@ -9347,3 +9347,18 @@ git status --short
 ```
 
 预计新增 6/6。质量通过并独立确认实际运行后，才单独执行 `node scripts/gateway-trust-db-native-capability-runtime.mjs --confirm-run-gateway-trust-native-capability-selftest`，保留退出码及脱敏结果，失败不重试。
+
+### 2026-12-15 · A9-07c3b2 独立原生能力运行候选 Windows 质量验收
+
+维护者 Windows 在 `e9df2ba8` 拉取后的工作区执行 `vp check --fix`，随后运行新增原生能力专项 6/6（238.2658ms，0 失败、取消、跳过、todo）、中文文案检查 820 个文件、`vp check` 972 个格式文件及 783 个受检文件零警告/Lint/类型错误、共享配置 11 个 TSConfig 消费端、Markdown 114 份和 `git diff --check`，均通过。两份运行核验 MJS 经格式化后由维护者提交并推送 `d4c0503f3ab2cd8874e9e0f5382722620b688f25`，提交钩子 `vp check --fix` 通过；GitHub 已核对该提交及两份变更文件。证据来自维护者提供的终端记录，非协作环境再次执行；未取得推送后本机工作区状态。Windows 新增运行候选质量门禁按证据关闭，不等于实际容器自检。
+
+下一步仅允许维护者在原 Windows Docker Desktop 环境、确认无并发 Docker 操作后，独立执行一次既有固定合成自检入口。保留原固定容器、镜像、停止态回执、原双容器及网络和卷；不重新创建、不直接 Docker start/run/exec、不重试、不自动停止或删除、不改证据、不操作真实凭据或数据库，不执行 DDL/DML/ACL。仅通过唯一显式运行确认参数进行本机一次性操作，不将开发授权或质量通过视为实际执行证据。10 秒 CLI 截止不保证远端进程终止，任何失败均保留现场并停止后续流程。实际内核能力自检、数据库及生产准入仍未验收；PR #308 保持 Draft、Assignee adui-dev，不合并。
+
+维护者在确认实际运行边界后，单独执行以下命令一次，记录原始脱敏输出及退出码。此前 75/20/22 项、停止态创建和已通过的新增 6 项不重复执行。
+
+```powershell
+node scripts/gateway-trust-db-native-capability-runtime.mjs --confirm-run-gateway-trust-native-capability-selftest
+Write-Host "独立原生能力自检退出码：$LASTEXITCODE"
+```
+
+预期（非实际结果）：`GATEWAY_TRUST_NATIVE_CAPABILITY_RUNTIME_REVIEWED`、退出码 0，containersStarted、syntheticKernelCapabilitiesVerified、exitVerified、resourcesRetained 为 true；runtimeIsolationVerified、executionAuthorized、fixedImageVerified、sourceAuthenticated、imageSecurityVerified、actualCredentialAccessed、databaseAccessed、databaseAuthenticated、databaseBackendsReclaimed、startupAdmitted、productionAdmitted 为 false。留存目录为 `.artifacts/gateway-trust-native-capability-runtime-review`，其中 run-intent.json、attach-observation.json、runtime-receipt.json 须由既有独占门禁写入，不手工生成或覆盖。未运行本轮文档提交后的 Vite+ 或 docs:check，实际自检尚待执行。
