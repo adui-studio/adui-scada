@@ -9027,19 +9027,25 @@ try {
     const server = JSON.parse(query(["version", "--format", "{{json .Server}}"]));
     const info = JSON.parse(query(["info", "--format", '{"cgroupVersion":{{json .CgroupVersion}},"oomKillDisableSupported":{{json .OomKillDisable}}}']));
     require(server.Version === "29.10.1" && server.ApiVersion === "1.57" && server.GitCommit === "54cd494" && server.Os === "linux" && server.Arch === "amd64" && info.cgroupVersion === "2" && info.oomKillDisableSupported === false);
+    stage = "退出态原始摘要";
     const raw = query(inspectArgs);
     require(sha(raw) === exitSha);
+    stage = "退出态状态字段";
     const item = JSON.parse(raw);
     const s = item.State;
     require(item.Id === b.containerId && s.Status === "exited" && s.Running === false && s.Paused === false && s.Restarting === false && s.OOMKilled === false && s.Dead === false && s.Pid === 0 && s.ExitCode === 0 && s.Error === "" && s.StartedAt === "2026-12-15T09:46:22.402666611Z" && s.FinishedAt === "2026-12-15T09:46:22.896643639Z");
+    stage = "none 网络身份及端点";
     const n = item.NetworkSettings;
     const ep = n.Networks.none;
     const none = JSON.parse(query(["network", "inspect", "--format", "{{json .}}", "none"]));
     require(isDeepStrictEqual(Object.keys(n.Networks), ["none"]) && n.SandboxID === "" && n.SandboxKey === "" && Object.keys(n.Ports ?? {}).length === 0 && ep.EndpointID === "" && [ep.IPAddress, ep.GlobalIPv6Address, ep.Gateway, ep.IPv6Gateway, ep.MacAddress].every((v) => v === "") && ep.IPPrefixLen === 0 && ep.GlobalIPv6PrefixLen === 0 && /^[0-9a-f]{64}$/u.test(ep.NetworkID) && none.Id === ep.NetworkID && none.Name === "none" && none.Driver === "null" && none.Scope === "local" && !Object.hasOwn(none.Containers ?? {}, b.containerId));
+    stage = "OOM 生命周期字段";
     require(item.HostConfig.OomKillDisable === null);
     const base = structuredClone(item);
     Object.assign(base.State, { Status: "created", StartedAt: "0001-01-01T00:00:00Z", FinishedAt: "0001-01-01T00:00:00Z" });
+    stage = "逆向状态停止态策略";
     reviewStoppedV3(JSON.stringify(base), b.containerId);
+    stage = "五字段逆向重建";
     base.NetworkSettings.Networks.none.NetworkID = "";
     for (const [k, name] of [["HostsPath", "hosts"], ["HostnamePath", "hostname"], ["ResolvConfPath", "resolv.conf"]]) {
       require(typeof item[k] === "string" && item[k].endsWith("/containers/" + b.containerId + "/" + name));
@@ -9048,7 +9054,9 @@ try {
     base.HostConfig.OomKillDisable = false;
     const suffix = raw.endsWith("\r\n") ? "\r\n" : raw.endsWith("\n") ? "\n" : "";
     const reconstructed = JSON.stringify(base) + suffix;
+    stage = "启动前完整摘要与策略";
     require(sha(reconstructed) === b.inspectSha256 && reviewStoppedV3(reconstructed, b.containerId) === b.inspectSha256);
+    stage = "独立日志成功帧";
     require(query(["container", "logs", b.containerId]) === v3SuccessFrame);
     return raw;
   }
