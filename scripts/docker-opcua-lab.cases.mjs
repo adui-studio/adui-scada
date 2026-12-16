@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { test } from "node:test";
 import {
   dockerCommandFailureMessage,
+  dockerCommandOutputLimit,
   isLocalDockerEndpoint,
   isSupportedComposeVersion,
   parseCommand,
@@ -397,4 +399,17 @@ void test("Docker Runner 必须先核验 Gateway 日志再清理实验资源", (
     runner.indexOf("validateGatewayEvidence(gatewayLogs)") <
       runner.indexOf('compose(["down", "--remove-orphans"])'),
   );
+});
+
+void test("归档路径拒绝全部三十三个 ASCII 控制字符并保持合法空格路径容量", () => {
+  const args = ["scout", "sbom", "--format", "cyclonedx", "--platform", "linux/amd64"];
+  const archive = (parent) => resolve(parent, "adui-native-export-Ab12Cd", "image.tar");
+  assert.equal(
+    dockerCommandOutputLimit([...args, "archive://" + archive("合法 目录")]),
+    8 * 1024 * 1024,
+  );
+  for (const code of [...Array.from({ length: 32 }, (_, index) => index), 127]) {
+    const invalid = archive("非法" + String.fromCharCode(code) + "目录");
+    assert.equal(dockerCommandOutputLimit([...args, "archive://" + invalid]), 1024 * 1024);
+  }
 });

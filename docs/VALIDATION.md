@@ -7392,3 +7392,2368 @@ Windows 增量验收：`pnpm run build:core && pnpm run test:gateway:fins && nod
 维护者明确批准 [研发路线 RC-20261209-02](ROADMAP.md#rc-20261209-02--面向产品交付的研发路线)。本轮以 main `e2d94322cb46e23e356d9ec4660b2b17d172ac7f`、PR #307 路线登记前提交 `257b2cf0559fb5fa9cd594fb4499d79bd24519dd` 作为实际基线，登记 V0.4～V2.0 交付范围及原阶段映射，同步需求、架构、设计、项目上下文、协议路线和验收要求。原 c3b1 的 90 项操作和 178 项前后检查、A9-07b 57/57 等已验收证据继续有效，不重新执行；具体隔离资源和镜像、实际目录与权限仍待核验。
 
 各阶段应集中执行适用的正常/负向/恢复、双框架和真实集成测试，保持 GA-01～GA-11 和独立操作授权；V1.0 建议容量/延迟/72 小时指标是验收基准，不是实测结果。此次仅文档更新，未执行正式 Vite+、docs:check、完整质量链、数据库操作、设备互操作或现场验收。路线登记不等于任何业务功能完成或生产准入。
+
+## 2026-12-09 · A9-07c3b2 固定宿主核验专项
+
+维护者本机 `desktop-linux`、`linux/x86_64`、PostgreSQL 19.0-trixie OCI index `sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e` 与 AMD64 manifest `sha256:3fb624f672a1cb628d0bdc0f533cffad31345421eedf16ab1f85ed1ea0d07d2e` 已由实际清单查询核对，同名容器、网络、卷当时为空；证据见 [PR #307 维护者日志登记](https://github.com/adui-studio/adui-scada/pull/307#issuecomment-7543784053)。固定平台镜像配置摘要 `sha256:d4bc84774caeb69f85d1453368c340824392d6ca9bca20ba8594b7f47ffa39e2`、数据卷目标 `/var/lib/postgresql`（PGDATA `/var/lib/postgresql/19/docker`）来自 [官方镜像目录](https://github.com/docker-library/repo-info/blob/master/repos/postgres/remote/19.0-trixie.md)，不是本机实际镜像 ID；本批实际本地拉取或 inspect 未执行。
+
+协作 Linux Node.js 22.16.0 实际运行 `node --check` 两份 MJS 通过，`node --test scripts/gateway-trust-db-host.cases.mjs` 11/11、零失败/取消/跳过（117.09358ms）。包括两个镜像存储后端、平台和查询拒绝、名称/标签冲突、资源与镜像漂移、容器记录、网络/端口/权限、数据卷、双次目录、固定指纹和真实子进程额外参数拒绝；Docker 使用替身。实测源码 Blob `902d964f9a6f38f21820c42b54deee0225f55464`、测试 Blob `8caad39510ff67549558f2090133b3f3d8268e27` 已与远端候选逐字匹配。
+
+Windows 增量质量验收：`pnpm run test:gateway:trust:host && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`。预期专项 11 项；无需重跑已验收的 c3b1 或协议模拟器。实际 `pnpm run db:prisma8:gateway:host:preflight` 只读取本机 Docker 元数据、拒绝缺失本地固定镜像与残留资源，不自动 pull；当前不要求维护者重复已提供的手工查询，后续独立批准的准备流程复用此核验。
+
+实际 Docker CLI、PostgreSQL、Windows 固定 Node/pnpm/Vite+、全仓中文、配置和文档检查尚未执行；新增质量链只运行离线专项，实际宿主预检入口保持独立。`databaseAccessed=false`、`databaseWritten=false`、`databaseAdmissionPassed=false`、`planAdmitted=false`、`databaseWriteAdmitted=false`、`productionAdmitted=false`。没有创建/删除资源、DDL/DML、数据库连接、权限变更或生产部署；尚未实现独立基准安装、两种真实身份事务、完整目录与 ACL 核查，不关闭 c3b2，不重新审核已验收 c3b1。
+
+## 2026-12-09 · A9-07c3b2 双身份只读事务边界增量（PR #308）
+
+新增 `scripts/gateway-trust-db-boundary.mjs`，复用宿主模块固定数据库与角色，不增加依赖或真实连接入口。内部连接工厂依次提供安装、检查两个独立连接；固定 REPEATABLE READ READ ONLY、statement/idle timeout 5s、lock timeout 1s、UTC、pg_catalog search_path、UTF8 及 standard_conforming_strings。每个连接前后核对固定库名、实际集群 ID、版本、角色、主从、后端 PID、只读设置及唯一 app marker（原十二表存储指纹）；检查角色须无高权限及成员关系、不是数据库所有者，四个未来采集角色不得提前出现。检查角色仅允许目标库 CONNECT，四库完整集合、跨库连接、CREATE/TEMP 与授权选项异常拒绝。安装角色的属性与成员状态仅检查布尔形状及事务内一致性，不据此宣称安装身份完整权限审核。两次读取的标量身份快照独立复制；查询或命令标签异常仍尝试 ROLLBACK 与独立关闭，错误脱敏并汇总，首个身份未完成不进入下一身份，无 COMMIT、重试或任意 SQL。
+
+协作 Linux Node.js 22.16.0 实际执行两份新增 MJS 的 node --check，并联合 `node --test scripts/gateway-trust-db-boundary.cases.mjs scripts/gateway-trust-db-host.cases.mjs`：23/23（新增边界 12/12、宿主 11/11），零失败/取消/跳过，114.395675ms。覆盖固定连接与事务命令、身份与权限负例、marker 缺失/重复、后置漂移及共享行对象、打开/查询/回滚/关闭故障与诊断脱敏。新增代码 Git Blob `b5d74f0b7475310f0c080fda3c54f1d60c97bfe8`、测试 `1685956dd9ddfe471124961f1b37330988710bbf` 与本地实际测试文件一致。测试使用连接与 Docker 替身，不是真实 PostgreSQL 查询。两份新增文件按仓库中文扫描主要规则局部核对无问题；TypeScript 5.8.3 局部 checkJs 在补充 Node 类型路径后仅报原宿主模块未恢复的 Docker Runner 动态导入，不能视为正式类型检查。正式 Vite+、全仓中文、配置和文档检查未执行。
+
+本增量仅实现边界子模块，尚未绑定真实创建记录、宿主首尾复核、真实连接传输和打开/关闭硬截止，未完成十二表逐对象结构、完整 ACL、所有权、默认权限、原生严格校验或空数据核验。内部子报告的 `baselineCatalogVerified`、`baselineAclVerified`、`databaseAdmissionPassed`、`planAdmitted`、`databaseWriteAdmitted`、`productionAdmitted` 均为 false；不将替身子报告当作实际数据库证据。无资源创建、数据库连接、DDL/DML、授权或工业现场操作，不关闭 c3b2，不重复已验收 c3b1。
+
+集中增量验证入口：`pnpm run test:gateway:trust:host && pnpm run test:gateway:trust:boundary && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`。两组预计 23 项，仅离线回归；继续在本 Draft 集中开发，实际资源及数据库操作另行批准。
+
+## 2026-12-09 · A9-07c3b2 物理目录及选定 ACL 核查候选
+
+沿用 [ADR-0080](adr/0080-gateway-trust-postgresql-transaction.md) 11.8.7 和 PR #308；在同一双身份只读事务内核查十二表 85 物理列、四库直接 ACL、两个 Schema、表/列有效权限、marker 两列及固定控制函数授权；安装身份独立检查额外角色、默认 ACL、设置和未批准目录对象。共同标量证据规范化指纹须在事务内及两身份之间一致。原宿主门禁和生产拒绝不变；无依赖、CLI、数据库连接或资源变更。完整索引/约束语义、注释、marker 完整定义、共享角色依赖、原生严格校验及真实操作待完成。
+
+协作 Linux Node.js 22.16.0 实际联合宿主与事务目录专项 27/27（11+16，390.932275ms），零失败/取消/跳过；三份 MJS 语法通过，三份实际源码 Blob 与远端一致。首次 SELECT 换行断言及局部类型收窄问题已修正，见 E-256；局部 checkJs 仍因原宿主模块缺失 Docker Runner 导入无法完成。正式 Windows Vite+、全仓中文、配置及文档检查未执行，SQL 为连接替身测试而非真实 PostgreSQL。当前边界脚本已有 test:gateway:trust:boundary/ready 接线，无需新建脚本或重复离线迁移包。集中验收可使用 `pnpm run test:gateway:trust:host && pnpm run test:gateway:trust:boundary && pnpm run config:check && pnpm run messages:check && vp check --fix && vp check && pnpm run docs:check && git diff --check`；本轮不要求单独立即验收。保持 Draft 与 c3b2 未完成状态。
+
+## 2026-12-09 · A9-07c3b2 基准定义与注释逐项核查候选
+
+本轮将固定十二表契约和 119 条初始注释源分别绑定 SHA-256，在既有两身份只读事务内前后复核。新增 85 列物理类型、typmod、空值及固定数据库默认值核查（77 个非空列，11 个数据库默认值；运行时生成规则不当作数据库默认值）、12 个主键、36 个 CHECK、13 个外键、32 个物理索引（含主键索引）及 119 条注释的逐项候选检查。包含 PostgreSQL 19 的 NOT NULL 目录约束、约束生效状态、索引列序和排序规则；目录查询拒绝缺失、重复、额外或语义变化。固定有限默认值与原生表达式表示仍须真实 PG19 核验；不把替身结果当作实际数据库证据。
+
+本轮实际取得固定基准源，在协作 V8 中执行候选纯解析函数，得到 61 项 PK/CHECK/FK、32 索引、119 注释、85 列；非空 77、数据库默认值 11（bigint-zero 2、now 8、active 1），并验证改坏模型名、默认值会拒绝。协作 Linux Node.js 22.16.0 对与候选片段 FNV-1a 校验一致的列解析、精确行比较及规范排序函数，执行两份片段语法检查及四项独立 node:test，4/4（126.49262ms），覆盖正常映射、非法默认值、缺失/重复、字段漂移及有序数组；使用独立合成输入，不是完整仓库回归。四份候选在移除 ESM 导入导出并替换 import.meta.url 后通过 V8 语法解析，不冒称完整 MJS 的 Node 检查。原两套专项预计 31 项（宿主 11、事务 20）；完整 Node 专项、Windows Vite+、全仓中文/配置/文档检查和实际 PostgreSQL 查询均未执行。协作环境无法解析 GitHub 域名，未完整克隆仓库；错误复盘重新获取全文并按相关条目核对，未逐段重新通读。
+
+继续在 PR #308 集中开发，不新增依赖、不改变正式 Provider、迁移包、生产准入或路线。marker 完整定义、角色共享依赖、系统 ACL、独立基准准备、真实连接、原生严格核验和空数据证据仍待完成；baselineCatalogVerified、baselineAclVerified、databaseAdmissionPassed、planAdmitted、databaseWriteAdmitted、productionAdmitted 均为 false。未执行数据库连接、DDL/DML、创建资源、授权或现场操作；不要求维护者本轮单独验收，不合并。
+
+## 2026-12-09 · A9-07c3b2 原生标记、角色共享依赖与系统 ACL 核查候选
+
+固定 Prisma PostgreSQL Provider RC25 的 [control-bootstrap.ts](https://github.com/prisma/orm/blob/e023771490d318a8586017871db80d4cc9f618d5/packages/3-targets/postgres/1-target/src/contract-free/control-bootstrap.ts) 中签名标记 DDL：九个物理列（space、core_hash、profile_hash、contract_json、canonical_version、updated_at、app_tag、meta、invariants）、space 主键及唯一有效 B-tree 索引、非空/类型/默认值和数组维度。meta 按 DDL 为非空 jsonb（不能以运行时可空读写类型替代 DDL），invariants 为非空 text[]；space 默认 app，updated_at 默认 now()，meta 与 invariants 分别为空对象和空数组默认值。候选只允许 marker 表，不允许提前引入 ledger/contract/序列；先完成 marker 目录和 ACL 核对，再读取固定 space/core_hash 两列，拒绝同名异物、额外字段和约束/索引定义漂移。标记中 profile、meta 策略、contract_json 内容的实际完整核验仍需合法原生基准及明确政策证据，不读取其原始数据、不直接改写 marker。
+
+依据固定 PostgreSQL 19.0 [pg_authid.dat](https://github.com/postgres/postgres/blob/REL_19_0/src/include/catalog/pg_authid.dat)、[pg_auth_members.dat](https://github.com/postgres/postgres/blob/REL_19_0/src/include/catalog/pg_auth_members.dat) 和 [pg_auth_members.h](https://github.com/postgres/postgres/blob/REL_19_0/src/include/catalog/pg_auth_members.h)，安装身份须为 OID 10 的固定初始化角色且拥有预期角色属性；两种身份核验全集群恰有三项预定义 pg_monitor 成员关系（无 ADMIN、有 INHERIT/SET，授权者为安装角色）。两身份查询 [pg_shdepend](https://www.postgresql.org/docs/19/catalog-pg-shdepend.html) 的全部检查角色依赖，按 dbid、目录、对象及子对象号分类，只允许目标库 CONNECT、两个 Schema、marker 两列、固定 pg_control_system 函数对应的六项 ACL 依赖；其他库、未知对象、OWNER/INITACL/POLICY、重复或遗漏均拒绝。引用 pg_authid 的 regclass 仅用于目录标识，不读取其敏感行。固定初始化角色属于 pinned role，不能靠缺少共享依赖证明其所有权完整，仍核验明确的对象所有者与角色属性。
+
+安装身份另在前后只读查询中，将当前库系统 Schema、关系、列、例程、类型、语言的 ACL 与 [pg_init_privs](https://www.postgresql.org/docs/19/catalog-pg-init-privs.html) 或对象默认 ACL 展开后的授权集合进行双向 EXCEPT ALL 比较；保留 NULL 与显式空 ACL 差异，固定控制函数的明确额外授权继续由既有单独查询核对。不输出原始 ACL、未知对象名、密码或业务数据。该检查仅为当前库选定系统目录的初始 ACL 差异检测，依赖 initdb/扩展初始目录的真实性，并非独立系统对象金样、全集群 PUBLIC/有效权限证明或系统目录恶意篡改检测；其他 ACL、所有者、系统对象完整清单和实际耗时仍需隔离 PG19 实机审核。
+
+协作环境实际 Node.js v22.16.0，但 git ls-remote 无法解析 GitHub 域名；尝试精确公开 raw 文件读取亦不可用，未恢复完整工作区。使用 GitHub 实际候选 Blob 与固定仓库 PSL/注释原文，在 V8 中适配执行全部 24 项事务回归（ESM 导入及 Node assert/fs/crypto/structuredClone 使用受限适配，SHA-256 标准向量及两个固定源摘要核对通过）；首轮 23/24，修正将目录身份引用误认作敏感表读取的旧断言后 24/24，零失败，见 E-257。最终基准 Blob 相对适配测试版本仅追加中文 JSDoc 元组类型，已逐字验证去掉注释后源码一致。四份代码未执行完整 Node 原生测试/正式 Vite+、全仓中文、配置、文档及真实 PostgreSQL SQL。现有两组原生专项预计 35 项（宿主 11、事务 24），本轮不另行要求维护者立即执行。错误复盘全文已重新取得并核对相关原文，但未逐段重新通读。
+
+新增内部子报告 markerDefinitionChecked、inspectorSharedDependenciesChecked、clusterMembershipsChecked、selectedSystemAclChecked；完整 baselineCatalogVerified、baselineAclVerified、databaseAdmissionPassed、planAdmitted、databaseWriteAdmitted、productionAdmitted 均保持 false。不新增依赖、连接入口或数据库操作，不创建资源、不连接数据库、不执行 DDL/DML、不改变授权、不切换 Provider。继续 A9-07c3b2 原 PR #308；独立基准准备、真实连接的硬期限与资源回收、完整 marker 政策、原生严格校验、空数据和真实 ACL 证据仍未完成。
+
+## 2026-12-09 · A9-07c3b2 固定 psql 持续连接装配与空数据核查候选
+
+新增 gateway-trust-db-psql.mjs，复用原双身份事务，按角色从既有固定 SQL 构造精确白名单。使用同一 psql 子进程连续收发 BEGIN、SET LOCAL、SELECT 和 ROLLBACK；禁止额外 SQL、同时在途请求、Shell、TTY、自动重试与用户连接参数。每个 SELECT 由固定 SQL 包装为 row_to_json 单列输出，以随机会话 nonce 加递增序号及 psql 的 SQLSTATE/ROW_COUNT 完成帧校验；非 SELECT 保留实际 psql 输出的命令标签，SELECT 标签来自固定语句及已核验结果帧，不声称取得 libpq 原始 SELECT CommandComplete。依据固定 PG19 [common.c](https://github.com/postgres/postgres/blob/REL_19_0/src/bin/psql/common.c)、[mainloop.c](https://github.com/postgres/postgres/blob/REL_19_0/src/bin/psql/mainloop.c) 与 [startup.c](https://github.com/postgres/postgres/blob/REL_19_0/src/bin/psql/startup.c) 的输出、SQLSTATE、ROW_COUNT 与启动选项实现，不使用 quiet 隐藏命令标签。原生 psql 输出形态仍待实际固定镜像验证。握手与单查询各 8 秒、关闭及强制终止确认各 3 秒、每帧 1 MiB / 1685 行上限，严格 UTF-8、命令标签、行数及 JSON 行对象核对；stderr、提前退出、超时、超限、格式异常均固定中文诊断且尝试终止，仅正常 close 事件、退出 0、无信号/异常才接受进程关闭。原始输出与异常不写日志。内部测试可收紧而不可扩大预算。
+
+新增内部 verifyPreparedGatewayTrustDbReadBoundaries：由未来受控创建流程提供实际资源/集群记录，宿主首次、每次打开及成功/失败后独立复核固定指纹，发现变化拒绝并保留失败阶段；同一 Windows 本机 Docker Runner 新增管道启动端口，绑定原已核验命名管道，清除连接覆盖与业务/PG 环境变量。固定完整容器 ID，直接执行容器内 /usr/bin/env -i 与 /usr/lib/postgresql/19/bin/psql，固定操作系统 postgres、127.0.0.1:5432、数据库名、两独立数据库角色、只读会话初始设置；仅传固定角色专用 /run/adui-scada-gateway-trust/*.pgpass 路径，不传明文口令、URL，不继承正式业务凭据。该路径、权限及 SCRAM/pg_hba、容器内程序可用性尚待独立准备和实机核验；当前无创建者、凭据文件或对外 CLI，不接受操作者 JSON。宿主 CLI 正常退出与远端 psql/数据库后端已消失分别证明：汇总 transportProcessesClosed=true 只表示本机传输端口正常关闭，connectionsClosed=false、databaseBackendsReclaimed=false，强制终止绝不作为正常关闭或真实准入证据。
+
+安装身份在已核验目录及权限之后，事务内前后以固定十二表的 NOT EXISTS (SELECT 1 FROM ONLY public.固定表) 核对空数据；只返回固定表名及布尔值，拒绝任何非空、缺失、额外、重复或异常字段；检查身份仍无业务表读取权限。ownerEmptyDataChecked 只表示对应内部检查完成，不是实库空数据验收。独立基准准备下一步复用已验收正式业务库使用的固定原生能力（db update --dry-run、空库及实际资源二次核验、原生初始化、119 条注释、db verify --strict），但需单独配置与实际目标授权、原生输出语义/marker 政策评审、一次性创建记录、秘密租约及后端回收证明；不修改或调用绑定正式业务库的初始化入口，不直接写 marker，不擅自应用离线迁移包。
+
+协作 Linux Node.js 22.16.0 实际执行两份新增 psql MJS 的 node --check 和 node --test scripts/gateway-trust-db-psql.cases.mjs：7/7、0 失败/取消/跳过（1003.086249ms），使用真实 Node 子进程与 STDIN/STDOUT/STDERR 管道模拟 psql 帧，覆盖 UTF-8 分片、固定命令/参数、打开及查询超时、提前退出、坏标签/SQLSTATE/行数/JSON/编码、输出超限、并发拒绝、关闭超时及资源回收。TypeScript 5.8.3 对两份新增文件局部 checkJs 退出 0；新代码及测试 Git Blob 分别 e34d55b80e432643c1e0a47b02ea65103b34291b、8555d1295866fb0d7f479b2436f36d69808a6fbd，已与本机实际测试字节核对一致。协作环境无法解析 github.com、无 Docker/psql/pnpm/Vite+，未完整克隆；实际远端候选原文及固定源摘要在 V8 适配执行事务 25/25、宿主 12/12（宿主原 1 项真实子进程测试未运行），37 项通过、零失败，使用有限 Node 内置替身，不是原生完整套件；包含 SQL 白名单与实际事务语句集合对照、空数据负例、连接前失败/后置宿主漂移。现有 test:gateway:trust:boundary 已包含新增 psql 套件，ready 复用该入口；正式累计专项预计 45 项（宿主 13、事务 25、psql 7）。未执行完整 Node 套件、共享 Docker Runner 正式回归、Windows Vite+、全仓中文、配置、文档或真实 PostgreSQL 查询。错误复盘全文已重新取得并核对相关条目，未逐段重新通读。
+
+保留 baselineCatalogVerified、baselineAclVerified、databaseAdmissionPassed、planAdmitted、databaseWriteAdmitted、productionAdmitted 全部 false。未创建/删除实际资源、拉取镜像、连接数据库、执行 DDL/DML、改变权限、启用生产或设备写入；不增加依赖，不改变路线，不创建新 PR，不合并。集中验收仍待准备编排、固定认证、完整 marker 政策、实际原生严格核验与真实后端回收完成。
+
+## 2026-12-09 · A9-07c3b2 独占资源登记与独立凭据租约候选
+
+新增宿主内部 reserveGatewayTrustDbResources / verifyGatewayTrustDbReservation，沿用固定镜像与本机 Docker 预检。先确认项目标签及名称对应容器、网络、卷全部不存在，再生成本进程随机 128 位创建标签，仅按固定命令创建 internal IPv4 bridge 网络和 local 数据卷；创建网络后双次确认完整 ID、标签、驱动、隔离属性、唯一成员为空及镜像身份，再创建卷。实际读取卷创建时间、固定名称、标签、驱动、选项、挂载点及无容器引用；双次目录一致，核对网络/镜像前后不变后生成 SHA-256 指纹与冻结记录，通过 WeakMap 绑定原 run 端口。后续容器创建前只接受本进程生成的同一记录对象，拒绝复制、JSON 恢复、切换端口、未知或同名资源及后置漂移。创建结果未知或中途失败均停止，保留实际资源，不自动重试、接管、启动或删除；当前尚无真实准备 CLI，不创建容器，不把未挂载卷当作已通过物理空卷或空库证明，不声称解决同用户恶意并发或提供 Docker 原子锁。
+
+新增 gateway-trust-db-secrets.mjs 和独立可信采集 Windows NTFS 守卫，复用现有 PowerShell 固定本机磁盘/重解析点/所有者及当前用户与 SYSTEM ACL 核查，不放宽 MQTT 或 Sparkplug 文件契约。秘密目录随机、仅 owner.password 和 inspector.password 两个文件，独占创建、先保护目录并核对全部空文件后才生成两个独立 32 字节随机口令（43 字符 Base64url），通过原句柄写入、精确回读、身份/硬链接/长度/内容摘要校验。写入后及每次受控使用前后再次调用固定 file-current 动作只读核对目录和文件 ACL 与 43 字节长度；不向外返回路径、口令或摘要，内部 withPassword 仅传临时 Buffer 给固定角色消费者，拒绝并发与使用中回收，完成或异常时清零本次读取缓冲；消费者仍须由后续受控传输实现硬期限，不能保证其不复制口令。回收按实际目录/文件 dev、ino 和单硬链接身份，仅删除本次已登记文件及空目录，未知对象或替换对象不得删除，失败保留现场并固定脱敏诊断。逻辑删除与缓冲清零不等于安全擦除，不抵御本机管理员、同用户恶意竞态、外部复制、备份或进程强制终止。真实入口仅允许 Windows 本机 NTFS，不以 POSIX 文件模式代替 ACL。尚未实现容器内引导凭据文件传输、SCRAM/pg_hba、两角色 pgpass 装配、真实认证、实际集群 ID 记录或原生初始化。
+
+协作 Linux Node.js 22.16.0 对两份独立凭据 MJS 实际 node --check 通过，node --test scripts/gateway-trust-db-secrets.cases.mjs 最终 8/8、零失败/取消/跳过（86.316611ms），使用真实临时文件、随机数、读写缓冲及硬链接/替换操作和受控权限替身；两份实际测试文件 Git Blob 3dc08b6b07516383631b6186c3162b635cdfa3bc、9b6d07a8b06e8aba1ce41bb89eae1a7c89824bfd 与远端一致。使用最终候选源码在 V8 适配执行资源 6/6 和 NTFS 3/3，共 9 项零失败；随机数、摘要、Node 断言、Buffer 编码及 win32 路径使用受限替身，未运行 Docker 或 PowerShell。既有 MQTT、Sparkplug 的生成 ACL 脚本按原字符串与候选逐字比较一致。没有将适配执行当作完整 Node 测试或真实 Windows ACL 证明。扩展原 test:gateway:trust:host 入口包含三组新增测试；同步 config:check 的宿主及上轮遗漏的事务入口精确命令断言，静态确认与 package.json 一致（E-258），未实际运行正式 config:check。累计正式可信数据库专项预计 62 项（宿主 13、资源 6、凭据 8、NTFS 3、事务 25、psql 7）。协作环境仍无法解析 GitHub 克隆，未执行完整 Node、真实 Windows ACL、Docker、PostgreSQL、Vite+、全仓中文及文档检查；错误复盘已重新取得全文并核对适用原文，未逐段重新通读。
+
+本轮仅编写及验证独占资源创建子模块与独立凭据租约，未连接 Docker 或创建、删除实际容器/网络/数据卷，未执行数据库连接、DDL/DML、授权、原生 Prisma 初始化或生产操作。继续原 A9-07c3b2 / PR #308 Draft；正式业务库初始化入口、正式 Provider、固定离线迁移包、生产权限和计划均不改变。后续须绑定本次资源记录完成固定容器创建、引导凭据与真实集群记录、独立空库 23 类核查、原生预览/初始化及中文注释、固定 ACL 与严格验证、两身份回归及真实后端回收。baselineCatalogVerified、baselineAclVerified、databaseAdmissionPassed、planAdmitted、databaseWriteAdmitted、productionAdmitted 继续 false。操作须独立授权，不因代码提交或替身测试视为资源创建许可。
+
+## 2026-12-09 · A9-07c3b2 固定停止态容器与 SCRAM 引导候选
+
+新增 createStoppedGatewayTrustDbContainer / verifyStoppedGatewayTrustDbContainer，在原资源登记及双次复核基础上，消费同进程同 run 端口的一次性网络/卷记录，使用固定 AMD64 manifest、--pull never、固定网络 ID、项目/服务/本次创建标签、本地数据卷及 volume-nocopy、唯一非持久凭据 tmpfs 创建停止态容器。显式限制 0:0 初始用户、STDIN、无 TTY、无端口发布、无额外 bind/设备/权限、no-new-privileges=true、无重启、log-driver=none、固定 env -i 引导命令；不传任何口令、连接串、外部 SQL、路径或自定义参数。复核实际返回完整容器 ID、创建标签、created/未启动/零重启、入口及参数、挂载配置与独占引用、网络身份和镜像；对 Docker 停止态尚无实际 endpoint 的目录表示，只接受空网络成员或唯一已登记成员，容器网络设置只能为空或固定网络；不声称这一候选已覆盖运行态。两次快照和原网络/卷/镜像的稳定部分须一致；记录冻结并以 WeakMap 绑定原端口，成功、失败或不确定结果均消费原记录，不重试、不接管、不删除。
+
+新增 gateway-trust-db-bootstrap.mjs 固定引导程序。依据官方镜像 19/trixie [Dockerfile](https://github.com/docker-library/postgres/blob/431640c75318610961eabb6417cd3ea8140c643f/19/trixie/Dockerfile)（postgres UID/GID 999、en_US.utf8、固定程序路径）与 [docker-entrypoint.sh](https://github.com/docker-library/postgres/blob/431640c75318610961eabb6417cd3ea8140c643f/19/trixie/docker-entrypoint.sh) 的初始化语义，本候选不调用默认入口的宽泛 host 授权及 POSTGRES_PASSWORD 导出。固定 env -i Bash 脚本仅作为容器内部受审阅入口，不允许宿主 Shell 或任意用户脚本；先核验空数据卷、内存目录 tmpfs 类型/所有者/0700/空目录（find 失败即停止，不视为目录为空），两次有界 read（每行 20 秒、最多 44 字符）及两个独立 43 字符 Base64url 口令检查通过后才写入固定文件。64 KiB tmpfs 采用 noexec/nosuid/nodev、固定 UID/GID 999，不新增持久秘密卷；四个秘密文件独占创建、0600、postgres 所有，原变量不导出、不回显，清除变量，initdb 仅通过临时 pwfile 创建固定 bootstrap owner，UTF8/en_US.utf8 保持官方镜像默认 locale 选型。initdb 后移除 pwfile；临时服务器固定容器回环 5432、禁用 Unix socket/SSL、SCRAM，HBA 只允许安装身份连接 postgres 维护库，createdb 使用固定维护 pgpass 创建隔离目标库后正常停止临时服务器，移除维护 pgpass 和临时日志，替换为只允许 owner/inspector 连接固定目标库的 IPv4 回环 SCRAM 规则，其他 IPv4/IPv6 及 local 一律拒绝。脚本不创建检查角色或授予权限，检查身份 pgpass 仅是候选装配；最终 GATEWAY_TRUST_BOOTSTRAP_HANDOFF 只是进程交接信号，不能当作 PostgreSQL 启动、认证、空库或准入成功。默认无 Docker 日志驱动，固定脱敏失败标识，不输出原始初始化或服务器日志；是否提供独立脱敏诊断待实机评审。
+
+本轮没有受控 docker start 及附着进程/STDIN 租约桥接，未传输任何真实口令；未执行引导、initdb、createdb 或实际 Docker/PG19。新增 tmpfs 是明确的候选实现决策，不是持久挂载或实际 Windows/Docker 证据。既有运行态宿主门禁的单一持久卷投影未放宽，下一步必须严格装配已登记的固定 tmpfs 与运行态参数核验（不能将任意额外挂载放行），并验证实际 Docker 停止态/运行态字段及 tmpfs 规范化、附着通道生命周期、失败与后端回收、实际 SCRAM 与集群 systemIdentifier、四库及 HBA 证据。当前仅回环连接，原生 Prisma 同网一次性验证进程须另行设计受控目标连接并评审，不因本引导候选而放宽 HBA 或公布端口。随后补齐 23 类空库预检、原生预览/初始化、119 条注释、检查角色/ACL、marker 政策及原生严格验证。
+
+协作 Linux Node.js 22.16.0 实际执行两份新增 MJS node --check、node --test scripts/gateway-trust-db-bootstrap.cases.mjs：5/5、0 失败/取消/跳过（61.914397ms），包含真实 /bin/bash -n，仅解析固定脚本而未执行；TypeScript 5.8.3 对两份新增文件局部 checkJs 退出 0。最终代码 Git Blob b1e88a2c39a89ffb8dedb9ad5d8d80b00ac8aa44、测试 5dd7e91d1486f7db8aa35eb6bf9218a052836f27 与实际本机测试字节一致。最终远端候选资源测试 V8 适配 10/10（含新增停止态四项，Node 随机数、SHA-256 和断言使用受限替身、Docker 替身），零失败；不冒称原生 Node 或真实 Docker 回归。既有 test:gateway:trust:host 与共享配置精确断言同步更新，实际 JSON 与精确字符串一致；ready 沿用该入口，正式累计预计 71 项（宿主 13、资源 10、凭据 8、NTFS 3、引导 5、事务 25、psql 7），Windows 本机 Bash 语法项按平台明确跳过，待固定 Linux 镜像内验证。协作环境无法解析 GitHub 克隆，缺 Docker、psql、pnpm/Vite+；未执行完整 Node、全仓类型、正式 Vite+、Windows ACL、配置、中文及文档门禁。错误复盘全文已取回并核对相关条目，未逐段通读。
+
+保留 baselineCatalogVerified、baselineAclVerified、databaseAdmissionPassed、planAdmitted、databaseWriteAdmitted、productionAdmitted 为 false。只修改候选代码和测试，未创建、启动、停止或删除实际资源，不连接数据库，不执行 DDL/DML、授权或原生 Prisma 初始化，不改正式业务库、Provider、离线包或既定研发路线。继续原 PR #308 Draft，真实资源/数据库操作仍须独立授权。
+
+## 2026-12-09 · A9-07c3b2 受控启动与运行态宿主核验专项
+
+新增 `gateway-trust-db-start.mjs` 及六项启动传输回归。固定凭据租约在同进程仅消费一次；按 owner、inspector 顺序在受控回调内读取两份独立 43 字节 Base64url 口令，拒绝格式、长度及重复口令，以 88 字节缓冲（两个 43 字节口令各加 LF）通过独立 STDIN 传入固定附着进程；前后复核租约并清零本次传输缓冲，不把口令写入命令参数、环境或诊断。引导等待上限 120 秒、本地附着回收上限 3 秒为候选内部预算，测试仅可收紧；固定交接标识逐字节比较，拒绝提前退出、额外输出、stderr、管道异常及超时。交接后迟到输出使附着失效。仅等待本机子进程 close，不将此视为远端 PostgreSQL 停止、回收或认证成功。
+
+宿主新增 `startGatewayTrustDbContainer` / `verifyRunningGatewayTrustDbContainer`。同一 run 端口的已登记停止态记录在异步操作之前消费，复制记录、更换端口、失败或结果不确定后重试均拒绝；实际启动前再次双次复核停止态快照，以固定容器完整 ID 执行 `docker container start --attach --interactive`，不提供用户命令或 CLI。交接后复用停止态严格命令、标签、镜像、独占卷、网络、权限、无端口发布、无重启、无日志驱动和唯一固定 64 KiB tmpfs 配置核验，并要求运行态及非零启动时间、独占网络唯一成员和固定网络 ID。Docker inspect 的 Mounts 只接受一个固定数据卷和至多一个精确匹配的 tmpfs 投影；HostConfig.Tmpfs 必须精确匹配固定路径和选项，不接受任意额外挂载。实际容器内部挂载及选项规范化仍待实机核对。启动前后镜像/卷及网络稳定字段一致，运行态两次快照一致；冻结记录绑定原 runner、租约及附着，后续核验前后检查附着、租约和指纹，漂移永久废止记录；本地关闭显式废止记录，不自动停止或删除远端资源。现有 `verifyPreparedGatewayTrustDbHost` 与事务装配保持原拒绝边界，下一步须接入新运行态记录与实际集群身份，不能把交接直接视为 preparedHostVerified 或数据库认证成功。
+
+协作 Linux Node.js 22.16.0 已按上轮两个未提交 Git Blob 精确恢复字节（实现 6731553042796347e5dc193e68383b21b2062af6、测试 be8ddc885357402ae5e58c9dd71f4a16658177cf），两份 node --check 通过；实际 node --test 启动传输专项 6/6，0 失败/取消/跳过，606.432311ms；真实 Node 子进程使用合成口令、固定输出及故障夹具，未启动 Docker。TypeScript 5.8.3 使用本地 Node 类型局部 checkJs 两份启动文件通过。实际候选宿主 Blob 8e7ca66cd5950379dc04326ba7f63b8bf8c12af0、资源测试 Blob d82bb4e5587daf51d1bd7238d885d29a3c63ff03 连同固定引导及启动源在 V8 适配执行资源回归 14/14（含新增 4 项及 9 个启动后漂移子场景），Node 随机数、指纹摘要、断言、Buffer 和子进程均使用受限替身；适配器首次两次装配错误（模块同名标识及导入别名）已修正后执行，未声称完整 Node 资源回归或 SHA-256 实测。已同步 test:gateway:trust:host 与共享配置精确命令并静态比较，ready 沿用现有入口；集中预计 81 项（宿主 13、资源 14、凭据 8、NTFS 3、引导 5、启动 6、事务 25、psql 7）。未执行正式 Windows/Vite+、全仓类型、配置、中文与文档命令；本机 GitHub 域名无法解析，未恢复完整工作区。已重新取得错误复盘全文并核对本轮相关条目，未逐段完整通读。
+
+真实 Docker 附着与 STDIN EOF 语义、运行态 tmpfs/宿主核验、实际 SCRAM 及 systemIdentifier、四库/HBA/23 类独立空库、原生预览/初始化、检查角色及完整 ACL、原生严格校验与数据库后端回收待完成。六项 baselineCatalogVerified、baselineAclVerified、databaseAdmissionPassed、planAdmitted、databaseWriteAdmitted、productionAdmitted 仍为 false；不创建、启动、停止、删除真实资源，不连接数据库，不执行 DDL/DML、授权、正式业务库初始化或生产操作，不改离线包、依赖与既定路线。继续原 PR #308 Draft，真实操作仍须独立授权。
+
+## 2026-12-09 · A9-07c3b2 初始数据库核验专项
+
+新增 `gateway-trust-db-initial.mjs` 固定初始只读核验，使用原独占运行态目标、安装身份及 PostgreSQL 19 固定参数。psql 环境增加 `PGREQUIREAUTH=scram-sha-256`，服务端以 `SYSTEM_USER` 比较认证方法及当前身份，核对 IPv4 双端回环、端口、事务及固定运行设置，读取实际 pg_control_system().system_identifier，不接受外部预期集群 ID；两次查询核对同一集群及后端身份。固定初始集群查询只返回布尔量，核对安装身份 OID 10、角色属性及 SCRAM 验证器前缀、仅一个可登录角色、四库名称/所有权/编码/locale provider/模板及连接属性、无额外客户端会话/角色设置/预备事务/复制槽。不得返回口令验证器或不受检对象名称。四条 HBA 文件规则按文件、顺序、地址、掩码、数据库、角色、方法、无选项及无解析错误逐项核对；pg_hba_file_rules 仅是磁盘内容证据，不代表每条当前生效或拒绝路径已经实际验证。独立复用既有全新库 23 类固定目录 SELECT 与冻结字段集合，不调用正式业务库初始化入口；两轮必须全部 false、无缺项或额外字段。查询失败仍尝试回滚和关闭，未确认任一环节则拒绝登记，固定脱敏诊断。
+
+新增 `gateway-trust-db-initial-session.mjs`：同进程有效运行态记录仅消费一次，先复核实际宿主，再以固定 owner psql 命令及白名单打开连接，回滚和本地传输关闭后独立复核宿主，冻结集群记录并通过 WeakMap 绑定原 runner、运行态及实际查询结果。伪造、复制、序列化、不同端口、运行态漂移均拒绝；失败或不确定结果不得自动重试或删除。历史初始空库证据不代表随后状态未改变。既有双身份只读事务装配改为从内部登记恢复目标及 systemIdentifier，并在打开连接前、各身份连接前后复核原运行态绑定；两种身份均增 SCRAM 与回环门禁，不再接受调用方自报的普通容器/集群对象。未创建检查角色或授权，仍未实现实际原生基准准备及远端后端回收。初始核验返回的 transportClosed 只表示本地 psql 传输关闭，databaseBackendsReclaimed 保持 false。
+
+协作 Linux Node.js 22.16.0 实际执行新初始核验两份 MJS 的 node --check 及 node --test，最终 7/7、0 失败/取消/跳过（78.56358ms）。使用查询替身和从仓库精确投影的固定引导配置、既有 23 类 SELECT 及字段集合；投影 FNV-1a c4658331 与候选实际导出一致，本机实测代码 Git Blob e68482d489f77b2beed5f134fd9df7275e5d1ac9、测试 3dfae206d6fd0cd318bab7666260279b4a793502 与远端一致。以实际候选宿主、引导、启动、psql、初始核验、登记及资源测试原文执行 V8 适配回归 18/18，含四项新登记专项（复制/重复消费、安装身份异常、连接后宿主漂移、登记永久失效）；Node 随机数、摘要、Buffer、TextDecoder、断言、子进程及 Docker 目录均为受限替身，未声称原生完整资源测试、实际 SHA-256 或数据库认证。新增集中 test:gateway:trust:boundary 项目并同步共享配置精确命令静态断言；正式累计预计 92 项（宿主 13、资源 18、凭据 8、NTFS 3、引导 5、启动 6、事务 25、psql 7、初始核验 7）。原宿主两项连接测试改为拒绝普通自报对象；正式完整宿主、事务、psql、资源及原业务空库回归、类型/Vite+、配置、中文、文档检查尚未执行。本机无法解析 GitHub 域名克隆，未恢复完整工作区；错误复盘全文已取回并核对相关条目，未逐段完整通读。
+
+PG19 实际 SQL、SYSTEM_USER、PGREQUIREAUTH、HBA 行号/路径/掩码表示、初始化 locale provider、角色与四库目录及附着生命周期仍待独立实机验证；引导交接与最终数据库就绪存在时间差，当前不做自动登录重试，失败保留现场。后续继续独立原生预览/初始化、固定十二表基准与 119 条注释、检查身份及完整 ACL/marker 政策、原生严格校验、真实后端回收；六项 baselineCatalogVerified、baselineAclVerified、databaseAdmissionPassed、planAdmitted、databaseWriteAdmitted、productionAdmitted 保持 false。未执行真实 Docker、数据库连接、DDL/DML、授权、原生 Prisma 初始化或生产操作，不改依赖、离线包或既定研发路线。继续原 PR #308 Draft，真实操作仍须独立授权。
+
+## 2026-12-10 · A9-07c3b2 独立原生基准设计及固定源取证
+
+本轮依据维护者继续研发授权，仍处于 A9-07c3b2，不重新生成或执行已审阅 c3b1 离线包，不修改正式业务库配置、Provider、依赖、HBA 或监听地址。对 HEAD 3f81a0dedb1f55b6cb995528e065f2cd66ac4148 的实际源码进行原生准备专项设计审查，尚未开始原生连接/执行代码。
+
+**一、基准材料及工具固定。** 继续使用已经人工审核的十二表原生契约，不采用二十二表候选或历史迁移。固定 PSL SHA-256 为 `e35bc6e946220df310ce39bdc61e3072ac00630c76efdbb449770e6606e8d61b`，初始中文注释 SQL 为 `06a47418f3477c263cb19c7a3550a6be3810a4ffd9c22afada7ecd28f6322fb7`，已审阅原生 baseline/contract.json 原始字节为 `715e66ae145d69dbce57c56ddad7bf8cb4569b5ae047abc9bd9ffd73d8e0887d`，存储指纹为 `9ab29293ba3d8ce61b05d057a1bfe85acd0b730793971d16dfaa199d4a514436`。复用 gateway-trust-plan-review.mjs 的有界常规文件读取和固定指纹、reviewFreshContract 以及声明标识核验，不接受报告自报的哈希、任意路径或新发射物自动替换批准原文。已审阅基线 JSON 和声明的实物仍须在维护者原受控产物中读取，当前协作仅取得固定摘要、源码与既有审核记录。现有 Catalog 锁定 prisma@8.0.0-rc.35 和 @prisma/orm-postgres@8.0.0-rc.25；沿用 resolveFreshCli 的包入口核验原则，固定 Linux AMD64 原生验证工具镜像的实际摘要、Node/pnpm/锁文件及镜像内容须独立取得并评审，禁止拉取或选择浮动版本作为兜底。正式 Dockerfile.server 的 Node 24.18.0 bookworm 系列及 pnpm 12.23.0 是可参考的已提交配置，不等于已经批准的隔离原生工具镜像；不直接运行正式 Server 镜像入口。
+
+**二、连接方案及必须处理的宿主门禁。** 已有 gateway-trust-db-bootstrap.mjs 固定 listen_addresses=127.0.0.1、5432、禁用 Unix Socket、IPv4 回环 SCRAM；普通同 bridge 网络的独立容器无法访问该回环地址。freshConnection 和 apps/server/prisma8-fresh.config.ts 只允许本机 15432/adui_scada 正式目标，不得修改白名单复用。依据 [Docker 容器网络说明](https://docs.docker.com/engine/network/) 与 [PostgreSQL 19 监听配置](https://www.postgresql.org/docs/19/runtime-config-connection.html)，优先评审一次性独立原生工具容器共享**本次 PostgreSQL 完整容器 ID**的网络命名空间（container 网络模式），仍通过容器内部 127.0.0.1:5432 访问固定隔离库。不使用 host 网络、不发布端口、不扩大 listen_addresses 或 HBA、不共享 PID/IPC、数据库数据卷、凭据目录、Docker Socket、宿主目录或额外设备；独立非 root、只读根文件系统、仅明确非持久工作区、无额外 capability（候选全部 drop）、no-new-privileges、无日志驱动、无自动重启、不自动删除。该模式会共享网络栈，并不证明进程隔离或网络绝对安全；工具镜像信任与运行期独占维护窗口是先决条件。共享网络方案仅是候选选型，不代表维护者已授权创建、启动或改变当前宿主门禁。
+
+现有 requireResources 通过项目标签及固定名称核验只有一个 PostgreSQL 容器，registeredSnapshot 又核验唯一 bridge 成员及独占卷。原生工具容器存在期间会增加项目容器清单；不得通过另一个无关项目标签隐藏工具、跳过宿主检查、允许任意附加容器或把网络模式直接放宽。须为原生阶段单独建立一次性工具创建记录（原运行态、实际工具完整 ID、实际镜像摘要、固定标签、网络命名空间引用、命令及隔离配置）；先验证原唯一数据库，再严格验证唯一已登记工具和数据库的组合，按实际 Docker inspect 语义确认无新增独立端点、卷仍唯一引用；退出后独立证明工具和后端回收，恢复原单容器门禁。Docker Desktop Linux 容器共享命名空间、inspect 投影、停止态/运行态与回收语义需实机独立验证。原生工具进程只通过受控标准输入获得安装身份租约，进程内构造固定连接，不传口令到 Docker 环境、命令行、镜像层、普通挂载或诊断。现有 psql 的 PGREQUIREAUTH 不能自动推导原生 Prisma 驱动具备相同强制认证能力；须核对固定原生工具 API/实际连接行为，并以其真实会话身份、集群、回环、SCRAM 及只读设置证明目标。若无法证明原生连接本身的目标或认证方法，则拒绝，不用另一条 psql 会话的结果代替。
+
+**三、实时预览与独立执行授权边界。** 复用既有初始登记，但 verifyRegisteredGatewayTrustDbInitial 仅重新证明宿主/集群记录归属，不能证明历史空库仍为空。原生预览前后及未来写入前需要重新打开固定安装身份只读连接，比较原 systemIdentifier 并复核实际初始目录、HBA 文件、无其他客户端/事务和全部 23 类空库；另补固定四个系统 Schema 的实际存在性、public 所有权/必要权限及实际初始化 locale 证据。既有 extra_schema 检查只拒绝集合外名称，不证明 public 必然存在，不能仅凭 23 类全 false 得出完整初始目录结论。HBA 文件内容仍与实际生效认证区分。
+
+先实现独立固定原生配置及只读预览候选（不继承父配置、不加载根 .env、不接受任意 URL），使用既有实际验收的 `db update --dry-run --json` 命令与安装身份默认只读连接；核查官方成功封装、无未审阅诊断、目标存储指纹、仅完整 45 个新增对象 ID（12 表、20 索引、13 外键，前置已确认 public 存在）、无数据损失/访问变化/已执行语句/临时值/marker 写入。历史离线空图基线含额外 Schema 操作，共 46 项，仅用于离线图装配；不能拿来当作该实际空库预览，更不能执行原离线迁移包。reviewFreshUpdate 当前主要比较 ID 集合、操作类别和目标指纹，不等于完整操作参数和依赖语义审核；须结合固定 RC 的真实机器结果核对有序操作、实际定义及前后检查。为实际预览形成独立版本化指纹，绑定批准材料、工具身份、实际宿主与集群、初始空库证据以及真实完整预览结果，失败不缓存为通过。不得自行假设固定 RC 存在可提交的预览 token、原子应用旧预览或任意 plan 文件接口。若官方实时 apply 重新规划，则预览/写入非原子，必须在独占维护窗口重新核对前置证据、实际结果和完整后置目录；不能保证对抗恶意 Docker 管理员的并发。
+
+真正 `db update --json` 初始化须在只读预览完成并获得维护者独立明确批准后设计执行入口，不能由普通“继续开发”或 PR 合并推导批准。仅允许固定十二表目的，不重复初始化、不运行历史 SQL 或离线迁移包，不直接构造原生 marker。其后按既有固定 119 条注释原文在受控事务内写入并逐条核验，再运行官方 `db verify --strict --json`，同时核对实际物理目录和原生 marker 完整政策；检查角色创建、ACL 收紧及真实双身份查询、后端回收必须分别验证。任何超时、退出不确定、计划/集群/宿主/权限漂移、未确认回滚或回收均保留现场，禁止自动重试、自动删除、生成伪成功证据或降低既有门禁。当前不提供可执行初始化命令。
+
+**四、本轮实际取证与未完成项。** 通过 GitHub 连接读取当前仓库两份固定源，在协作 V8 中独立计算 SHA-256（空字符串、abc 两个标准向量通过），两份摘要逐字匹配上述锁定值；提取并执行现有 gateway-trust-db-baseline.mjs 的原解析函数，得到 12 表、85 列、12 主键、36 CHECK、13 外键、20 非主键索引（32 物理索引含主键）、119 注释。此为当前源码的局部静态/纯逻辑取证，不是新测试套件、真实 Node 完整仓库回归、原生 CLI 生成或实际 PostgreSQL 目录。现有集中测试仍预计 92 项，本轮未添加测试，未重新运行此前报告的通过项。协作 Node 22.16.0 可用，但 git ls-remote 实际报 GitHub 域名无法解析，且未找到 pnpm、Docker、psql；GitHub 仓库连接可读写。错误复盘全文已重新取得，已阅读部分及相关索引/记录，尚未逐段完整通读；按 AGENTS.md 强制规则，本轮只提交文档设计与证据，不开始修改代码。正式 Vite+、类型、配置、中文、文档和实际固定 Prisma/Docker/PG19 验证未运行。
+
+ADR 保持 Proposed；保留 baselineCatalogVerified、baselineAclVerified、databaseAdmissionPassed、planAdmitted、databaseWriteAdmitted、productionAdmitted 为 false。未创建/启动/停止/删除资源，未连接数据库、执行 DDL/DML 或授权。下一步在完成仓库强制阅读及明确原生工具隔离方案后，实现上述独立工具身份和只读预览装配，后续初始化及角色 ACL 仍保持独立操作授权；不改变既定路线或另开 PR。
+
+## 2026-12-10 · A9-07c3b2 空库复核与原生预览范围专项
+
+本轮实现初始目录及空库复核候选，固定基准输入与原生实时预览机器结果的范围审核。初始核验增加四库 libc locale 目录字段、四个 Schema 的准确集合及所有者、public 初始 ACL 的精确展开检查，继续保留两轮证据比较及 23 类独立空库检查，不宣称已核验排序规则版本或完整 ACL。实际 PG19 目录字段、初始 ACL 及 SQL 仍须实机验证。
+
+新增 refreshGatewayTrustDbInitial：仅原运行态记录及同一 runner 可以重新打开固定安装身份的只读连接，复核原 systemIdentifier、宿主身份及当前空库，回滚和关闭传输后才返回有限证据；同一记录并发复核拒绝，失败永久废止原登记，不自动重试。成功的复核报告不是新登记。仍不允许附加原生工具容器，不放宽原宿主唯一数据库容器门禁。
+
+新增 loadGatewayTrustBaselineOperationIds，从固定 SHA-256 十二表 PSL 独立推导 12 表、20 非主键索引、13 外键的 45 个唯一新增对象 ID，不接受外部预期清单。readGatewayTrustReviewedBaseline 复用既有目录名和有界文件读取门禁，检查原源、发射副本、注释、已审阅 baseline/contract.json 原始字节摘要及声明读取；reviewGatewayTrustNativeBaseline 复用既有原生契约和声明标识核验，比较独立对象 ID，记录四份材料摘要及输入指纹，声明标识通过不代表完整声明语义审核通过。实际已审阅 JSON/声明原件在本环境不可取得，正向原件审核未运行。
+
+reviewGatewayTrustNativePreviewOutput 仅接收非空且至多 16 MiB 的 Buffer，严格 UTF-8、JSON、官方结果封装、零诊断、plan 模式、固定存储指纹、45 项新增对象 ID，拒绝额外 schema.public、非新增操作、已应用语句、临时值、数据损失、权限变化、marker 与实际执行结果。原始输出字节 SHA-256 绑定顺序和内容；仍须独立审核真实操作语义、顺序和前后检查，合成或自报机器输出不证明实际连接、进程退出或数据库准入。未提供任何数据库执行 CLI。
+
+实际验证：从本轮候选 Git Blob 在协作 V8 适配执行初始核验 8/8、原生预览范围审核 6/6（共 14/14，Node fs/Buffer/assert 等替身，SHA-256 JS 实现通过 abc 标准向量并核对实际仓库 PSL 固定摘要）；资源及登记组合 20/20（使用 Docker 目录、子进程、随机数、摘要等替身，资源适配摘要并非实际 SHA-256）。合计 34/34 V8 适配回归，无失败，非原生 Node 或真实数据库测试。集中预计 101 项（宿主 13、资源 20、凭据 8、NTFS 3、引导 5、启动 6、事务 25、psql 7、初始 8、原生审核 6）。test:gateway:trust:boundary 同步新增原生审核专项，共享配置精确命令及 package.json JSON 解析静态一致；完整 Node、正式 Vite+、类型、中文、配置与文档检查未运行。协作容器有 Node 22.16.0，但 GitHub DNS 解析失败无法克隆完整仓库，缺少固定 pnpm、Docker、psql、Prisma RC 和原件。错误复盘全文 2316 行已重新取得并对全文程序化扫描，阅读首段及相关原文，未逐段完整通读；仓库强制全文阅读要求仍未完整满足，不宣称已完成。
+
+未实际创建、启动、停止、删除资源或连接数据库；未执行 Prisma 命令、DDL/DML、授权。独立工具镜像固定摘要、供应链证据、双容器阶段宿主核验、STDIN 安全凭据装配、真实原生会话身份与 SCRAM、实际只读预览、后端回收、原生初始化、完整 ACL 和严格验证待完成。六项 baselineCatalogVerified、baselineAclVerified、databaseAdmissionPassed、planAdmitted、databaseWriteAdmitted、productionAdmitted 均保持 false；不改依赖、正式业务库白名单、HBA、监听地址或已审核离线迁移包。不另开 PR、不合并。
+
+## 2026-12-10 · A9-07c3b2 原生工具镜像元数据与候选双容器隔离审核
+
+新增独立纯审核模块 scripts/gateway-trust-db-native-tool.mjs：只接受调用方提供的有界原始元数据 Buffer（单份 2 MiB），核对 UTF-8、JSON、清单/配置/目标索引的 SHA-256 与字节大小、Linux AMD64、层描述符及配置 diff_ids 与 inspect 层标识。区分传统存储 CONFIG_DIGEST 和 containerd TARGET_DESCRIPTOR；后者支持平台清单及唯一 AMD64 平台的索引，额外条目仅允许形状符合并指向该平台清单的 Buildx 证明描述符，不证明其内容或签名。传统存储候选不接受索引。参考既有 Sparkplug E-235/E-236 及 OCI 1.1.1 清单和配置规范。
+
+工具镜像候选默认 /bin/false、无实际执行命令、非 root（本轮选定 UID/GID 10000:10000）、工作目录 /workspace、无卷/端口/OnBuild/活动健康检查、固定 scope 标签及最小环境白名单。NODE_VERSION 字段只是配置匹配，不证明 Node、pnpm、Prisma 或依赖实际内容。双容器停止态纯审核绑定同一模块的冻结镜像报告对象，拒绝复制报告、重复/额外资源、错名错标签、错误共享网络目标、已启动状态及越权配置；仅允许数据库独占网络端点与卷引用，工具候选使用 container:<完整数据库容器 ID>、只读根、无额外能力/设备/绑定、禁止端口发布、禁止重启与自动删除、日志驱动 none；本轮选定仅 /tmp 的 64 MiB 非持久 tmpfs（noexec/nosuid/nodev/0700）。这些候选值及真实 inspect 表示尚待实际 Docker 证据复核。输入名册与元数据可由调用方合成，不能认证宿主归属、真实隔离或供应链；不接入旧单库宿主门禁，不增加任何真实执行入口。
+
+实际验证：协作 Linux Node v22.16.0，对两个新增完整文件 node --check 通过，node --test 专项 7/7 通过（0 失败、0 跳过；合成 OCI/Docker 字节和资源快照，真实 Node SHA-256/assert，无 Docker 或数据库）；TypeScript 5.8.3 局部 checkJs 首轮夹具回调形参与联合类型属性两处诊断，修正为显式回调形参及 annotations 存在性收窄后局部 checkJs 退出 0（E-259）。源码与测试本地 Git Blob SHA 分别 428e9f93bca3323b8950c21e230b88444d11f704、f54bcbf6b6b8ed205fdddf1fc03228f1b056cd60。package.json 与共享配置检查器同步精确命令，预计集中专项 108 项（原 101 + 新增 7），未执行完整联合专项、正式固定工具链/Vite+/配置/中文/文档检查。编写代码前已按当前分支逐段完整阅读 docs/AI_MISTAKES.md 原文 2316 行（父提交 Blob f571b6c225e924afee3360b4c0d35a2d827e0f9f），并核对适用仓库规范。
+
+本轮未取得或构建真实独立原生工具镜像，未固定新工具镜像摘要、核验镜像层/供应链、创建/启动/停止/删除容器、传入真实凭据或连接数据库，未执行 Prisma、DDL/DML 或授权。继续固定工具镜像材料和内容证明、实际双容器阶段宿主登记及复核、固定命令和安全 STDIN 装配、真实 SCRAM 与原生只读预览及回收，随后按独立授权完成基准初始化、检查角色、完整 ACL 与严格核验。六项 baselineCatalogVerified、baselineAclVerified、databaseAdmissionPassed、planAdmitted、databaseWriteAdmitted、productionAdmitted 保持 false。无依赖或原 PostgreSQL 宿主门禁变更，不改变路线，不另开 PR、不合并。
+
+## 2026-12-10 · A9-07c3b2 原生工具构建与认证源码取证
+
+固定工具构建材料与同连接认证审查：已核对当前完整 pnpm 锁（两个 YAML 文档）、固定 Linux 包管理器 integrity、CLI 为 Server devDependency、实际 Provider/pg 依赖及传递依赖。不能使用 --prod 构建替代 CLI 验证，不能假定 psql 的 PGREQUIREAUTH 被原生 pg Driver 支持；固定 rc.25 上游控制 Driver、pg@8.23.1 客户端与会话配置提供了明确的源码证据，仍须以实际 RC 公开 API 验证同一控制连接认证及后端回收。详见 [ADR-0080 第 11.8.18 节](adr/0080-gateway-trust-postgresql-transaction.md)。本轮仅源码/锁证据审查及文档，未重新完整通读错误复盘，未修改代码或执行测试、构建、Docker、数据库；集中预计 108 项不变，所有准入保持 false。
+
+## 2026-12-10 · A9-07c3b2 固定原生工具构建候选提交
+
+承接已上传的三个候选 Git Blob，新增独立固定材料审核及 Dockerfile：20 个固定源文件、两份 SHA-512 锁定归档、专用上下文、禁网离线冻结装配、固定平台及版本探针候选，默认禁止启动。协作 Linux Node 22.16.0 实际重新通过新增专项 8/8（114.370454ms，零失败、取消、跳过），两份 MJS 语法检查及三个本地/远端 Git Blob 身份一致；远端固定树 20 项材料元数据逐一通过。已同步既有只读边界测试入口及共享配置精确断言，集中预计 116 项，不重复原 108 项。详见 [ADR-0080 第 11.8.19 节](adr/0080-gateway-trust-postgresql-transaction.md)。没有实际归档、Docker 构建、Prisma 版本运行、完整载荷、安全或真实双容器隔离证明；固定工具链、完整回归、Vite+、中文及文档检查仍待集中验收。无真实数据库操作、资源创建、凭据传递或授权，六项准入保持 false。继续原 PR #308，下一步固定构建执行入口及完整镜像身份/载荷取证，不提前初始化或合并。
+
+## 2026-12-10 · A9-07c3b2 原生工具检查器权限及构建报告身份绑定
+
+当前父提交 534d8747 的两个既有原生工具专项基线 15/15；修复 Dockerfile 检查器复制权限并新增 Buildx 构建报告与原始 OCI 清单/索引、配置及 Docker inspect 的摘要、长度和媒体类型绑定后，协作 Linux Node.js 22.16.0 实际执行两个完整专项 20/20（123.734583ms，零失败、取消及跳过），新增五项；三个变更 MJS 的 node --check 通过，四份原生工具 MJS 的 TypeScript 5.8.3 局部 checkJs 通过。四个最终变更文件 Git Blob 与实测本地字节一致，见 [ADR-0080 第 11.8.20 节](adr/0080-gateway-trust-postgresql-transaction.md)。现有 test:gateway:trust:boundary 接线保持不变，集中预计 121 项（116+5）。本轮仅候选元数据审核及权限缺陷修复，没有实际 Docker 构建、镜像内容或供应链认证、实际双容器隔离、原生 Prisma 同连接认证和数据库操作证据。固定构建执行入口、完整镜像归档与基准载荷及 SBOM 取证仍待完成；正式 pnpm/Vite+、完整 Node、中文及文档检查待集中验收。所有准入标志保持 false，继续原 Draft PR #308，不提前合并。
+
+## 2026-12-10 · A9-07c3b2 固定原生工具构建执行及本地回执候选
+
+新增独立 `db:prisma8:gateway:native-tool:build` 入口（唯一确认参数 `--confirm-build-gateway-trust-native-tool`），不进入 ready。复用 Windows 本机 Docker Desktop Linux 命名管道 Runner，仅接受固定默认内置 Docker builder；按上游 inspect 实际展示字段核对唯一节点、驱动、端点及运行状态，不允许外部构建器、证据配置覆盖。输入固定为仓库忽略目录 `.artifacts/gateway-trust-native-tool/bootstrap/` 的两份官方归档 `pnpm-12.23.0.tgz`、`exe.linux-x64-12.23.0.tgz`；仅接受普通有界文件、准确名册及固定 SHA-512，不自动下载、替换或修改。仍从固定 Git 对象装配二十份材料。独立上下文使用失败回收，构建元数据及 iidfile 位于独立临时目录，不进入 Docker 构建上下文。
+
+固定 build 参数为 linux/amd64、默认内置 builder、pull=false、load、metadata-file、iidfile、默认网络及明确空的大小写代理参数；保留原 Dockerfile 分阶段联网/离线限制，15 分钟构建超时，外部输出不回显。按同次 iid、Buildx 目标/配置摘要及本机 inspect 核对存储形态、平台、非执行配置、环境白名单及层标识。成功仅记录 GATEWAY_TRUST_NATIVE_TOOL_BUILD_RECEIPT_RECORDED，localBuildReceiptMatched=true，buildMetadataBound=false；原始 OCI 字节未取得，不宣称上一阶段原始清单绑定或内容审查已通过。仅在同次独立证据目录 `.artifacts/gateway-trust-native-tool/build-evidence-*` 保存四份原始/输入记录及逐项 SHA-256，目录与文件不覆盖；Windows mode 不等于已核验 NTFS ACL，原件仅本机保留，不共享原始构建元数据或配置。上下文及临时报告独立回收，失败移除不完整证据，不自动删除镜像、重试或启动容器。外部 Dockerfile frontend、基础平台清单、实际构建器与 CLI/SDK、层内容、完整依赖/SBOM 和安全均须继续独立审核。
+
+实际协作 Linux Node 22.16.0 对原两个完整专项及新增八项固定编排专项执行 node --test，28/28（136.554776ms，零失败、取消、跳过）；四份变更 MJS 语法检查通过。TypeScript 5.8.3 局部 checkJs 首轮因测试准备器返回类型推宽而失败，已使用真实准备器签名修复；最终六份 MJS 局部检查通过，其中缺失的既有 Docker Runner 使用独立结构化声明替身，不代表真实仓库类型检查。四份代码最终 Git Blob 分别为 055ff2389af4869c9f83198eb4ac5987a79fd6f4、702f02198b1e102dcbee2e2e012201a452516eaa、79b262e45faf9441ee069297d74567b4be051ae1、606f385fa81780332dc92efebac32bc1d24408b6，与本地实测字节一致。同步原只读边界专项及共享配置精确入口，JSON 解析和脚本字符串一致性检查通过，集中预计 129 项（121+8），未实际执行完整 config:check、Vite+、中文及文档。承接紧邻上轮完整错误复盘阅读，本轮重新取得当前全文并核对新增 E-260 和相关条目，未在本轮逐段重读全部 2328 行。协作环境无真实 Docker、固定 pnpm/Vite+，没有真实镜像构建、归档下载、镜像内容/供应链或数据库执行证据。继续原 Draft PR #308，所有六项数据库及生产准入仍 false，原始 OCI 内容审核、双容器宿主及同连接 SCRAM 仍待完成，不合并、不改变路线、实际构建与数据库操作须独立授权。
+
+## 2026-12-10 · A9-07c3b2 原始 OCI 归档与链接载荷取证设计审查
+
+当前父提交 `81766172` 的固定构建回执入口已在远端，协作 Linux Node 22.16.0 核对六份 MJS、Dockerfile 的 Git Blob 与父提交一致，重新实际执行现有三组专项 28/28（155.51259ms，零失败、取消、跳过）。固定 Moby 源码确认：containerd save 可能省略缺失的后代 blob，单平台导出可能改变目标层级；传统存储导出重新生成 manifest，不能冒充 Buildx 原始目标。现有 Sparkplug TAR 访问者未暴露链接目标，其固定普通文件语义不能直接用于 pnpm。当前 Server 固定锁明确存在 Core 与 TSConfig 两个 workspace link，而最终镜像不复制 packages，实际链接状态及依赖闭包仍须实机核验，不将可能悬空描述为已发生故障。详见 [ADR-0080 第 11.8.22 节](adr/0080-gateway-trust-postgresql-transaction.md)：独立原始目标/层摘要、基础平台前缀、有限 TAR 链接语义及载荷审核边界。未逐段重读错误复盘全文，按 AGENTS.md 本轮只提交源码审查与设计文档，不修改代码、测试或依赖，不增加专项（集中预计 129 项）。没有真实 Docker/Prisma、镜像归档/实际 SBOM、完整安全或正式 Vite+ 证据，不操作真实数据库及资源，所有准入保持 false，不合并 PR #308。
+
+## 2026-12-10 · A9-07c3b2 原生工具 OCI 归档身份与逐层摘要审核
+
+在原 Draft PR #308 新增 gateway-trust-db-native-archive.mjs 和十项独立测试。仅内存审核有界 USTAR 外层归档，实际 Blob 字节、唯一原始目标、Buildx/inspect 绑定、按序压缩摘要及解压 DiffID、证明 Blob 存在性与摘要均需核验；不解包、不执行归档、不访问 Docker 或数据库。保守限制 512 MiB 外层/单层解压、1 GiB 累计解压；不支持外层特殊 TAR 扩展及多帧/字典 Zstd，真实格式和容量待实机。协作 Node 22.16.0 原三组与新增十项实际 38/38（207.319446ms，零失败、取消、跳过），两份语法检查、TypeScript 5.8.3 局部 checkJs 通过，最终 Blob c0dd435bf2c889a7a62e73fb74aafafc98efcff1、07b7c071f0e0fd5431192e37e07276e260b789d0 与实测一致；修复 info 返回类型收窄及实际 Zstd 截断探针发现的完整帧边界问题，见 E-261。新增十项接入既有只读边界专项及共享配置精确断言，预计集中 139 项（129+10），未执行全仓质量链。详见 [ADR-0080 第 11.8.23 节](adr/0080-gateway-trust-postgresql-transaction.md)。真实归档导出及回执前后绑定、基础层、内层文件系统/链接与完整依赖、供应链和 SBOM、双容器及同连接认证仍待完成；内容、安全、启动及六项准入均保持 false，不合并、不初始化、不改变路线。
+
+## 2026-12-10 · A9-07c3b2 原生工具构建回执独立复验
+
+原 Draft PR #308 新增 `scripts/gateway-trust-db-native-receipt.mjs` 及七项回归；仅从标准输入读取独立保留的原构建报告，固定确认参数 `--confirm-review-gateway-trust-native-tool-receipt`。严格限制随机证据目录名、普通有界单链接文件、四件名册及原报告 SHA-256，重新执行原 Buildx/inspect 回执审核并逐字段比较，再独立核对 20 项固定 Git Blob、两份包管理器归档和当前 Dockerfile/构建检查器字节摘要；读取后再次核对原始四件字节，不搜索任意路径或覆盖证据。Git 读取请求禁止延迟拉取，不自动下载材料；固定对象缺失或当前构建定义变化应拒绝。报告仅证明与独立提供的原回执及固定材料一致，`sourceAuthenticated=false`，不是签名、同机恶意修改防护或实际镜像证据。未调用 Docker、数据库或写入原证据。
+
+协作 Linux Node 22.16.0 五组实际 45/45（264.964054ms，零失败、取消、跳过），三份修改/新增 MJS 语法通过，TypeScript 5.8.3 局部 checkJs 通过（未恢复的 Docker Runner 仅用局部声明替身）；首次检查发现测试报告字面类型推宽，使用实际准备器返回类型修复，见 E-262。七项新增回归使用实际本机临时文件、原构建回执编排和 Node 子进程；Docker 及正向固定材料加载为替身，不代表两份真实 bootstrap 归档或固定构建已实测。三个实测 Git Blob：receipt e7c84c130e723fa4b41d7176088ab9dd6d39ef0a、cases 817d514525614edcf1c4bc3cbe68939777662e9b、build-run bf1814960afff18fbe2dcb54b7f0a264c904360f（后者仅导出两个既有文件读取 helper）。编码前重新分段读取当前错误复盘至 E-261。同步根脚本及共享配置精确命令，JSON 与入口接线静态核对通过；集中预计 146 项（139+7），未实际运行完整 config:check、Vite+、中文及文档检查。下一步接入完整本地镜像 ID 的实际 docker save 和导出前后 inspect 绑定；独立基础层、内层文件系统及 pnpm 链接/完整依赖、供应链和 SBOM、实际双容器隔离与同连接 SCRAM 仍待完成。内容、安全、启动及六项数据库/生产准入保持 false，不合并、不初始化、不改变路线或独立授权。
+详见 [ADR-0080 第 11.8.24 节](adr/0080-gateway-trust-postgresql-transaction.md)。
+
+## 2026-12-10 · A9-07c3b2 原生工具镜像导出及身份绑定候选
+
+协作 Linux Node 22.16.0 已恢复上一轮两份本地候选，先实际复跑原 12/12，再增加正确确认参数下的真实 CLI 子进程回归。旧回执模块未导出 readOriginalReport，新增用例复现 0/1（退出 1，通用脱敏错误），仅补齐该函数 export 后完整新专项实际 13/13（916.252931ms，零失败、取消、跳过）。三份 MJS node --check 通过；TypeScript 5.8.3 对新增两份 MJS 局部 checkJs 通过（四份依赖声明替身）。CLI 回归使用真实导出和回执源码，其他五个未恢复模块使用调用即退出 97 的局部运行替身；无真实 Docker、固定 Git 材料或数据库访问。三个最终实测 Git Blob：export 35f88675e7ab6f499db71365bc48bc37d0a1604f、cases 3990f26760be3df0cc20c07c870f36c0cfbbcacb、receipt 2bf0eccb4cc9c0d61918f20f2220914b0b36654d。共享配置精确入口及 package JSON 静态核对通过，ready 原命令不变；集中预计 159 项（146+13），本轮仅实际执行上述 13 项，不把上轮历史实测累加为本轮通过。正式 config:check、Vite+、中文、文档、真实 Docker 归档尚待维护者集中验收。
+
+独立入口 `db:prisma8:gateway:native-tool:export` 仅接受固定 `--confirm-review-gateway-trust-native-tool-export`，从标准输入读取独立保留的原构建报告。先复验原四件套及固定输入，再复用共享本机 Docker Runner 的同一命名管道，按完整镜像 ID 执行 inspect、image save、inspect，不使用可变标签、平台筛选、pull、load、构建或启动。两次 inspect 的完整解析对象均须与构建原快照深相等；分别记录原始字节 SHA-256，不要求 JSON 排版相同。原始二进制 stdout 流按 512 MiB 上限写入独占普通临时文件，同时记录长度与 SHA-256；检查输出 2 MiB、诊断 1 MiB，分别设置 30 秒及 900 秒进程截止，超时或超限终止并独立确认关闭，任何额外 stderr、空输出或非零退出拒绝。复读归档核对管道长度及摘要，复用原始 OCI/逐层 DiffID 审核，再复验原回执，删除本次临时归档后才可报告 GATEWAY_TRUST_NATIVE_TOOL_IMAGE_EXPORT_REVIEWED。原构建材料不覆盖、不清理，候选镜像保留。
+
+新增回归覆盖真实二进制管道、输出与诊断容量、空输出/非零退出、真实超时终止、确认参数、回执拒绝、完整 ID 调用顺序、导出前后漂移、部分输出、归档文件变化及审核标志、回执后置变化和 CLI 导入接线。生产 Docker 与正向回执/OCI 审核端口在本地为替身；正式仓库 159 项及真实操作须分开验收。
+
+此次仅完成本机镜像原始归档导出和前后身份绑定代码候选。全量 inspect 对比采取保守策略，标签或其他目录字段变化也拒绝；不自动重新打标签或放宽字段。进程关闭未确认仍失败；临时文件逻辑删除不承诺物理安全擦除或抵御同机管理员。传统存储若不能取得 Buildx 原始目标仍拒绝。基础镜像前缀、内层文件系统及 pnpm 链接、完整依赖闭包、SBOM/许可/漏洞、双容器隔离及同连接 SCRAM 仍待完成。所有内容、安全、启动及数据库/生产准入保持 false；不初始化、不执行真实数据库写入、不合并、不改变 ADR-0080 原路线及独立操作授权。
+
+详见 [ADR-0080 第 11.8.25 节](adr/0080-gateway-trust-postgresql-transaction.md)。
+
+## 2026-12-10 · A9-07c3b2 独立基础镜像层前缀核验候选
+
+协作 Linux Node 22.16.0 首轮新增 12/12；强化正确确认参数下真实 CLI 空回执的固定诊断后，实际复跑新增基础层 12 项与既有导出 13 项，共 25/25（1014.674464ms，0 失败、取消、跳过），两份新增 MJS node --check 通过。真实 Node 子进程、临时文件、硬链接拒绝、既有 readBounded/fixedDirectory、原镜像导出编排及原回执读取入口实际执行；正向基础元数据为独立合成 JSON，候选 OCI 审核端口、Docker 与正向回执为替身，真实材料和归档尚未取证。局部 TypeScript 5.8.3 checkJs 通过（四份依赖声明替身），原中文检查器实际扫描新两文件加六个空配置占位，8 个受检文件通过，不能代替全仓 messages:check。实测新增源码 Blob 375649292e1e6b228d90c2da55450082c48a0432、测试 Blob 93af1824ca22533a43657028c0111e965849135c；既有导出源码 35f88675e7ab6f499db71365bc48bc37d0a1604f、导出测试 3990f26760be3df0cc20c07c870f36c0cfbbcacb、回执 2bf0eccb4cc9c0d61918f20f2220914b0b36654d、构建读取器 bf1814960afff18fbe2dcb54b7f0a264c904360f、Dockerfile 5ec7335892d146701eac357049b4fea3dd523dc3 与当前父提交一致。未恢复的模块仅用于无副作用拒绝替身，不纳入 Git。同步根 package 与共享配置精确断言，ready 原命令不变，真实入口不接入默认质量链；集中预计 171 项（159+12），本轮实际仅 25 项，正式 config:check、Vite+、全仓中文及 docs:check 待集中验收。重新取得当前 AI_MISTAKES 全文并筛查 E-169/E-171/E-235/E-236/E-258/E-261/E-263 等相关条目，未逐段通读全文；本轮无新增已确认代码事故，不虚构 E 编号。
+
+新增专项覆盖固定 Dockerfile 两角色、原始字节和长度摘要、歧义/缺失/重复平台与外部描述符、配置平台及 DiffID、压缩摘要独立记录、有序前缀及追加层、实际文件名册和硬链接、角色错配先于 Docker、同次候选导出与前后复验、基础证据后置变化及正确确认参数的 CLI 标准输入拒绝。
+
+实际成功时才报告 GATEWAY_TRUST_NATIVE_TOOL_BASE_PREFIX_REVIEWED、buildBaseMetadataVerified、runtimeBaseMetadataVerified、runtimeBaseLayerPrefixVerified、baseEvidenceRechecked；此为固定元数据与候选实际解压层的前缀证据，不表示独立基础层全部 Blob 已取得、构建阶段执行已认证、签名/SBOM、内层文件系统语义或完整供应链安全。baseImageVerified、buildStageExecutionVerified、imageContentVerified、imageSecurityVerified、toolImageApproved、startupAdmitted 及六项数据库/生产准入仍为 false。不自动 pull、build、load、启动容器或连接/初始化数据库，不更改既有构建定义、锁文件、导出入口或原路线。下一批继续内层文件系统、whiteout/链接及 pnpm 依赖语义审核，后续完整依赖/SBOM、双容器和同连接 SCRAM；真实操作独立授权，PR #308 保持 Draft，不合并。
+
+详见 [ADR-0080 第 11.8.26 节](adr/0080-gateway-trust-postgresql-transaction.md)。
+
+## 2026-12-10 · PR #308 内层文件系统专项局部验证
+
+局部 Node 22.16.0：首轮模型 11/12，复现同层符号链接父路径与 whiteout 冲突未拒绝，修复预检后模型 12/12（81.69759ms），新完整专项 17/17（449.227392ms）；最终三组实际 42/42（1111.268934ms，0 失败、取消、跳过；新 17、基础层 12、导出 13）。四份 MJS node --check 通过；TypeScript 5.8.3 局部 checkJs 通过（Docker Runner、构建读取器、回执三份局部声明替身）；原中文检查器在四份变更代码及六份空配置占位文件的独立夹具中实际检查 10 个文件通过，不代表全仓通过。运行复用真实 OCI、身份、基础层、导出、回执及构建读取器代码；未恢复的构建模块和 Docker Runner 使用调用即退出 97 的运行替身，未提交替身。正向使用合成 OCI raw/gzip/Zstd、独立合成基础元数据、回执端口替身及真实 Node 二进制子进程代替 Docker，覆盖恶意内层摘要自洽拒绝、回收及 CLI 空报告拒绝。此前独立归档专项文件恢复遇压缩传输距离错误（E-171 类），未重新执行该旧专项 10 项；恢复的实际归档与身份模块 Blob 已核对。没有真实 Docker、官方六份基础原始元数据、固定 Git 材料或数据库访问；固定 pnpm/Vite+、全仓 config:check/messages:check/docs:check 及真实归档待集中验收。重新获取 AI_MISTAKES 全文并筛查相关条目，未逐段通读。
+
+最终实测并上传的 Git Blob：filesystem db0c8884b698b970b5e9e7876f620363ea860713、filesystem-run 020ad301cc26a4106b12bb3530e2f354cf37255b、filesystem cases c667e9b6c4252f4c0329763f9c5477b4ee6bdc20、archive 665ec07aba52401e2921ec43dff4fcadb9b7bc64。根 package JSON 和共享配置精确命令静态核对通过，ready 原值不变。集中预计 188 项（171+17），不把历史实测累加为本轮通过。
+
+独立 CLI `pnpm run db:prisma8:gateway:native-tool:filesystem -- --confirm-review-gateway-trust-native-tool-filesystem` 使用原留存构建报告标准输入，复用独立基础层、回执和完整镜像导出链路。成功时才签发 GATEWAY_TRUST_NATIVE_TOOL_FILESYSTEM_MODEL_REVIEWED、innerTarModelVerified、dependencyLinkTargetsVerified，并保留基础前缀证据；成功路径完成回执和基础证据后置复核及临时归档回收；模型拒绝路径也回收，但不宣称后置复核完成。真实入口不加入 ready；旧摘要入口不改变。filesystemSemanticsVerified、dependencyClosureVerified、baseImageVerified、buildStageExecutionVerified、imageContentVerified、imageSecurityVerified、toolImageApproved、startupAdmitted 及六项数据库/生产准入仍为 false。实际 workspace 依赖链接及新增层载荷尚未取得，不推定官方镜像布局已符合模型，不复制源码或删除链接。
+
+下一批继续原路线的内层载荷与依赖闭包：固定新增层路径、包清单与实际文件及链接关系、权限/敏感载荷审核，再继续 SBOM/供应链、双容器和同连接 SCRAM。保留真实操作独立授权，不自动 pull/build/load、启动容器、连接或初始化数据库；不改构建定义、锁文件或 main。PR #308 保持 Draft，不合并。
+
+详见 [ADR-0080 第 11.8.27 节](adr/0080-gateway-trust-postgresql-transaction.md)。
+
+## 2026-12-10 · A9-07c3b2 固定新增层载荷与三包实际文件绑定候选
+
+协作 Linux Node 22.16.0 先复跑上一轮三组 42/42（1174.382783ms）。接入固定载荷时首轮原三组 41/42，旧导出真实 CLI 退出 13 而非预期 1，定位归档静态引用基础层编排模块、基础模块又引用正在动态加载归档的导出入口，形成顶层 await 依赖环（E-265）。删除该反向导入，以有界独立 DiffID 列表在原归档内复核前缀，基础编排仍独立验证原完整证据；原三组恢复 42/42（990.990627ms）。新增 10 项并入已有 filesystem cases，完整该组 27/27（917.696827ms），最终三组实际 52/52（1108.85038ms，0 失败、取消、跳过）。五份变更 MJS node --check 通过；TypeScript 5.8.3 局部 checkJs 通过（原三份局部依赖声明替身，回执声明增加实际已存在的输入复验导出）。原中文检查器 Blob 3b0b0a862ca3b15018d8fbd04cbb8f1eceb99cd9 在五份变更代码及六份空配置占位文件上实际检查 11 个文件通过。正向测试使用从固定 Git Blob 还原并重算一致的真实 Server Manifest 金样，其余包清单、Node/CLI、OCI 和独立基础/输入证据为合成夹具；真实 Node 子进程二进制、原归档/文件系统/基础层/导出编排及回执空报告入口实际执行，Docker、正向回执、固定材料加载使用替身。测试子进程参数改用 gzip 后 Base64，仅为避免 Windows 长命令行，子进程仍输出原始归档字节。独立旧归档十项未在本轮执行；无 Docker、官方六份元数据、实际固定材料或数据库访问。固定 pnpm/Vite+、全仓 config:check/messages:check/docs:check 及真实归档待集中验收。重新取得 AI_MISTAKES 当前全文并核对最新 E-264 及上一轮已读取的相关条目，未逐段重新通读全文。
+
+最终实测源码 Git Blob：payload a46726498b6be86b91990d1bf6022ce95f2cf77f、payload-run da9a73c8ebfddb06e3d87db889daf00b7d3ff6af、filesystem b8cd334d1b8d164e9e5b4c956666c50a0ed59013、archive 6ab7ceffa9dfdde6778ad8f43a115039dd93cb4e、filesystem cases c7bdacfb31505ce3c2b90b20c7dab168e6971d09。根 package JSON 与共享配置精确断言静态核对通过，原 `test:gateway:trust:boundary` 及 ready 字符串不变；真实新入口不进入默认质量链。集中预计 198 项（188+10），本轮实际仅 52 项，不把历史实测累加。
+
+新增十项覆盖固定原文与三包正向、路径及 whiteout/敏感名、提权及所有者、清单原文/权限/覆盖、三包及 Prisma 入口、独立输入及镜像探针摘要、基础 DiffID、同次真实子进程编排与回收、输入失败先于 Docker/恶意归档回收及真实 CLI 确认拒绝。
+
+实际入口成功才签发 GATEWAY_TRUST_NATIVE_TOOL_FIXED_PAYLOAD_REVIEWED、addedPayloadPolicyVerified、fixedInputEvidenceMatched、fixedToolFilesMatched 等有限证据。保留原基础前缀、内层模型、原始回执及临时归档回收证据；拒绝路径回收但不宣称后置复核完成。filesystemSemanticsVerified、dependencyClosureVerified、baseImageVerified、buildStageExecutionVerified、imageContentVerified、imageSecurityVerified、toolImageApproved、startupAdmitted 及六项数据库/生产准入保持 false。下一批继续按固定双文档锁核对实际包清单、peer/optional 及依赖链接闭包、实际包身份与文件完整性，再推进 SBOM、许可/供应链、双容器隔离与同连接 SCRAM。真实 workspace 链接仍未核验，不复制业务源码、不删链接、不改锁、构建定义或既定路线；不自动 pull/build/load、启动容器、连接或初始化数据库；PR #308 保持 Draft，不合并。
+
+详见 [ADR-0080 第 11.8.28 节](adr/0080-gateway-trust-postgresql-transaction.md)。
+
+## 2026-12-10 · A9-07c3b2 固定锁预期依赖图候选
+
+固定源提交 380b605e2f292128df17b0db56c5062bd3f4bf08 的锁原文 335065 字节，Blob c84d33e449f228fee0e2818966603a8713d78efb。协作连接器取得该原文并重新创建同内容 Blob，实际 SHA 一致；以生成候选源码的同一纯解析函数在 V8 执行实际原文，240 个兼容可达快照（200 必需边可达、40 仅经可选关系可达）、364 条兼容边（含 43 peer、33 optional）、68 个被平台排除的快照/68 条平台排除边、29 项 Server 直接依赖含 2 条 workspace link，命中固定 @mapbox/node-pre-gyp@2.0.3 补丁上下文。这是三固定工具的预期图，不是全部 Server/根工作区安装名册或实际镜像包数量；未验证可选包是否真实安装、peer 版本范围是否满足、包归档原件、补丁后文件及实际链接。
+
+协作 Linux Node 22.16.0 新增十项专项首次实际 9/10，正向夹具预期少算 optional 返回 Prisma 的循环边，实际兼容边 8 条；修正预期计数及无效重复字符串替换后实际 10/10（215.899735ms，0 失败、取消、跳过），三份新增 MJS node --check 通过，TypeScript 5.8.3 strict checkJs 局部通过。Graph 模块为本地完整实测源码；固定锁 CLI 局部依赖使用原固定材料记录及实际校验函数的精简副本，未恢复完整构建模块；本地真实 Git 缺失对象拒绝及 Node CLI 缺确认拒绝通过，真实完整固定 Git 对象正向 CLI 未执行。完整实际锁的纯函数执行为 V8 而非 Node 全入口；未实际复跑旧 198 项、全仓 Vite+、中文文案、config:check、docs:check、Docker 或数据库。已重新读取当前相关文档与错误复盘相关条目，未逐段重新通读全文。新增测试已接入既有 test:gateway:trust:boundary，并同步共享配置精确断言，package JSON 静态核对通过；ready 原字符串不变，真实固定 Git 复验独立执行。集中预计 208 项（198+10），本轮实际仅 10 项。
+
+本地最终 Git Blob：lock-graph 078afd78f0e42b77d913eae0b734f0aaca1e3355、lock a5727b0c3dc1f19c2443d9272a7d4299cd849a05、lock cases f58c804f51b9309abb38c53a6c2613c597b7a24f，均与创建的远端 Blob 一致。
+
+本批仅固定预期图，不把推导结果作为真实安装图或完整依赖闭包通过。actualDependencyGraphVerified、dependencyClosureVerified、packageFilesVerified、imageContentVerified、imageSecurityVerified、toolImageApproved、startupAdmitted 和六项数据库/生产准入保持 false；不改固定锁、构建定义、真实载荷审核或原路线。下一批按实际虚拟存储包清单和链接逐边比对预期完整快照，明确平台不符、缺失可选包、同名不同 peer 上下文、workspace 悬空及额外载荷的边界，再进入包文件/SBOM/供应链及双容器和同连接 SCRAM。仍需独立真实操作授权，PR #308 保持 Draft、不合并。
+
+详见 [ADR-0080 第 11.8.29 节](adr/0080-gateway-trust-postgresql-transaction.md)。
+
+## 2026-12-10 · A9-07c3b2 三工具实际依赖图结构比对候选
+
+协作 Linux Node 22.16.0 实际运行新增比较核心 12/12，再按真实远端 Blob 恢复原内层模型并增加封存目录、真实 USTAR 相对符号链接、悬空 workspace 与多余入口回归，14/14；补齐独立锁绑定与同槽位普通目录替代拒绝，最终两组实际 26/26（新增 16、既有固定锁 10；265.362996ms，0 失败、取消、跳过）。真实锁解析器及真实内层 TAR 模型参与新增测试；锁、包清单、归档层为合成夹具，部分纯比较用例使用封存接口替身。四份本地变更 MJS node --check 通过，核心、测试及其导入的锁图/文件系统模块 TypeScript 5.8.3 strict checkJs 局部通过。原构建模块仍为前批精简固定材料校验副本，仅用于旧锁专项。恢复文件时一次 Base64 传输截断导致 Incorrect padding，未生成候选文件；改用原文恢复并重算原 Blob b8cd334d1b8d164e9e5b4c956666c50a0ed59013，增加目录接口后精确匹配远端 Blob，记录 E-267。未恢复完整 OCI、载荷及 Docker 编排源码到本地；这三份接线的变更通过远端原文锚点逐项静态核对，未实际运行新 CLI 全导入、正向 OCI 编排、正式全仓类型/Lint/中文/文档、真实 Docker、实际包和数据库。已获取当前错误复盘并筛查相关条目，未逐段重新通读全文。
+
+本地最终实测/检查字节 Blob：dependencies ebaca580c01f5c5c0b857ecc7818112519a99ded、cases 22c42660c4f75a93430f9213b8ba21de0e94f3e0、filesystem af5c20a0ec4314d1404ec81380cb7efe849081a2、dependencies-run 49ab9c1afb06668f8ceb4f657ca911b1d14cd672（该入口仅语法检查）；远端静态接线 payload 7590f6f37c1e0589c40eadcc01098c744de61e3d、archive fc252860eee62652e50cd7e2ce40adcd505fbdf0、payload-run 2adf41bc8dc7d90c024a51c890893d4da3dc869c。同步 test:gateway:trust:boundary 与共享配置精确断言；ready 原命令不变，实际入口独立确认。集中预计 224 项（208+16），本轮实际仅 26 项。
+
+真实入口成功须同时满足同次三工具图结构、原载荷、独立基础层前缀、原回执及归档回收，最后再次读取并深比较独立固定锁报告；签发 GATEWAY_TRUST_NATIVE_TOOL_ACTUAL_GRAPH_REVIEWED、actualToolGraphMatched、实际图 SHA-256、各类边及未遍历清单数量、expectedLockEvidenceRechecked。所有 actualDependencyGraphVerified、dependencyClosureVerified、packageFilesVerified、imageContentVerified、imageSecurityVerified、toolImageApproved、startupAdmitted 及六项数据库/生产准入继续 false；固定 workspace 悬空链接按原内层模型拒绝，不复制源码、不删除链接、不改锁或构建定义。下一批优先完成真实归档编排离线回归和完整安装名册边界，再推进独立包归档完整性及补丁后文件审核、SBOM/许可、供应链、双容器隔离与同连接 SCRAM；真实操作独立授权不变。PR #308 保持 Draft，不合并。
+
+详见 [ADR-0080 第 11.8.30 节](adr/0080-gateway-trust-postgresql-transaction.md)。
+
+### PR #308 实际依赖图原生 Node 离线集成补充验证
+
+- 固定源码提交 `1755d620a12cb2f5de61ced5623cc66adfc7d9f2`：Linux Node 22.16.0，恢复 15 份原始生产 MJS，逐一重算 Git Blob 与远端一致，node --check 15/15。Server Manifest 金样 1848 字节，Blob 58880a329e51501bbcb4b72d0288da1f4e30d2af，SHA-256 918e812b2d3b57aa4b771a4ede9ca678a5b4653ebe7735b18af1f501cda65d23。
+- 实际 dependencies-run 子进程负向 4/4：缺确认、重复确认、其他入口确认、正确确认但空标准输入；退出 1、空标准输出和脱敏错误均符合预期。不进入 Docker runner 动态导入。
+- 临时 node --test 探针采用实际恢复的生产模块、固定 Server 原文、合成双文档锁/包清单/原回执/独立基础和 OCI 三层 raw/gzip/zstd，注入只读端口并以真实 Node 子进程产生归档字节。完整图 7 快照 8 边，传统身份缺省可选图 6 快照 6 边；平台排除 1、缺省可选 peer 2，缺省图另有可选边 1。错误锁导出前拒绝；三项后置漂移（锁、回执、基础）、额外槽位入口及压缩层 Blob 篡改拒绝；旧载荷入口兼容。断言实际阶段次数、固定导出参数、临时归档回收以及成功证据和 false 准入标志。首轮 6/9 为临时探针错误字段 aclBaselineVerified，修正为 baselineAclVerified 并加强负向阶段断言，最终 9/9（1015.055529ms，0 失败、取消、跳过），临时归档均回收。
+- 原生补充取证 13/13，不与此前 V8 适配探针 8/8 或正式专项混计；临时探针未入仓，集中预计仍 224 项。完整工作区、pnpm/Vite+ 未恢复，GitHub DNS 直连失败，未逐段通读错误复盘全文；本轮仅文档、无生产代码/正式测试/配置/锁文件变更。未执行真实 Docker、真实 240 快照全装配、完整包和供应链、正式全仓质量链或数据库。所有真实操作仍须独立授权，不合并 Draft PR #308。详见 [ADR-0080 第 11.8.30 节补充](adr/0080-gateway-trust-postgresql-transaction.md)。
+
+## 2026-12-10 · PR #308 完整安装名册范围设计取证
+
+- 固定构建材料：335065 字节双文档 pnpm-lock.yaml、2719 字节 pnpm-workspace.yaml、3666 字节固定补丁，独立复算 Git Blob SHA-1 3/3 一致。实际 lock-graph 分区/身份/导入器/包元数据/快照/平台函数的 V8 只读分析成功解析工作区锁 917/917 个包和 917/917 个快照，无依赖引用歧义；引导文档 17 包/17 快照独立排除。五导入器候选 533 个兼容可达快照（488 必需关系、45 仅可选关系、926 兼容边、111 平台排除快照），不是实际安装名册。
+- 协作 Linux Node 22.16.0 临时原生探针：实际 filesystem 模块 Git Blob af5c20a0ec4314d1404ec81380cb7efe849081a2 一致，以 GNU tar 生成五份合成 USTAR。普通依赖根内部虚拟存储链接成功；根 Tooling、根 TSConfig、Server Core、Server TSConfig 四类固定锁推导的 workspace 相对链接，均因“依赖链接越出批准区域”拒绝，实际 5/5。临时目录已回收；未运行 Docker 或实际安装，不断言真实镜像已包含这些链接。
+- 本批只补充取证与设计，不新增正式测试，不把临时探针累加为集中验收项，预计仍 224 项。完整工作区、固定 pnpm/Vite+、真实 OCI、独立包原件、全仓质量链及数据库均未执行。AI_MISTAKES 全文已获取但未逐段重新通读，未修改仓库代码/测试/配置；所有内容安全和数据库/生产准入保持关闭。详见 [ADR-0080 第 11.8.31 节](adr/0080-gateway-trust-postgresql-transaction.md)。
+
+## 2026-12-10 · PR #308 五导入器预期安装候选图专项
+
+- 五导入器预期安装候选图已实现，原三工具图保持逐字兼容。固定锁原文 V8 复验：533 兼容快照、488 必需关系、45 仅可选、926 兼容边、111 平台排除快照、36 外部直接引用/29 不同快照、5 个工作区链接；不等于实际安装。独立确认 CLI 仅从固定本地 Git Blob 推导，报告与旧三工具图分离，所有真实准入继续 false。
+- 协作 Node 22.16.0 实际锁专项 16/16（原 10+新 6，315.800544ms，无失败、取消、跳过），三份变更和原构建辅助模块 Git Blob 一致、四份语法检查及 TypeScript 5.8.3 strict checkJs 局部通过。首次类型目录选择错误，改用已安装 Node 类型后通过。编码前逐段阅读错误复盘 2375 行。既有测试入口已接入 ready，集中预计 230 项（224+6）。
+- 未恢复完整固定工具链、未运行完整质量链、真实固定锁本地 CLI 正向、Docker、包归档及数据库；固定锁原文计算为 V8 适配。未改锁、依赖、构建或链接门禁。继续同次 OCI 完整实际安装名册、包归档及补丁后文件真实性；保持 Draft 和独立真实操作授权。详见 [ADR-0080 第 11.8.32 节](adr/0080-gateway-trust-postgresql-transaction.md)。
+
+## 2026-12-10 · A9-07c3b2 实际安装名册核心候选
+
+Linux Node 22.16.0 实际执行 `node --test scripts/gateway-trust-db-native-installation-roster.cases.mjs` 9/9（79.239435ms，零失败、取消、跳过），两份候选源码语法检查通过；TypeScript 5.8.3 strict checkJs 采用根据当前锁图返回字段建立的独立声明替身局部通过，未恢复正式工具链。测试使用合成锁图和已封存模型接口替身，不是实际 USTAR、OCI 或 Docker 验收。实际本地 Git Blob 与远端上传一致：核心 7b1b930467ab759745e442a685fdaf308d03ab2f，测试 27443135b40a7368e0c1292b9883c3250e850945。编码前逐段重读当前 AI_MISTAKES.md 全部 2375 行。既有边界专项与共享配置精确断言同步追加测试，ready 原命令不变；集中预计 239 项（230+9），本轮仅实际运行新增 9 项。
+
+本批仅独立核心及回归，尚未接入真实归档编排或新增 CLI，不执行 Docker、不改依赖、锁、Dockerfile 或现有三工具审核。未验证实际根安装选择、未绑定槽的完整边、包声明与 peer 范围、提升许可、辅助内容、包文件与补丁真实性；actualInstallationRosterVerified、actualDependencyGraphVerified、dependencyClosureVerified、packageFilesVerified、auxiliaryContentsVerified 及全部运行、安全、数据库/生产准入保持 false。后续先接入同次封存模型和独立前后锁证据，再做真实 USTAR/OCI 回归、独立包归档及补丁后文件、SBOM/许可、供应链、双容器和同连接 SCRAM；不改变既定授权。PR #308 保持 Draft。
+
+详见 [ADR-0080 第 11.8.33 节](adr/0080-gateway-trust-postgresql-transaction.md)。
+
+## 2026-12-10 · A9-07c3b2 同次 OCI 双证据接线候选
+
+- 原固定载荷、OCI 描述符/层摘要/压缩边界、三工具图和原回执审核均保留。仅增加独立五导入器图参数，同一次新增层观察、同一个封存模型先核对三工具图再枚举安装名册；缺失三工具图时不得单独启用名册。完整名册结果置于 installationRosterEvidence，保留原三工具 absentOptionalEdgeCount 等计数语义。
+- 独立入口 gateway-trust-db-native-installation-roster-run.mjs 仅接受 --confirm-review-gateway-trust-native-tool-installation-roster 和原构建报告标准输入。固定三工具图、五导入器图与构建输入分别绑定唯一固定锁记录及各图摘要；沿用原镜像身份、临时归档回收和原回执/基础层复验，成功后重新读取并精确核对两份锁证据和构建输入。只签发有限枚举与摘要证据，actualInstallationRosterVerified、actualDependencyGraphVerified、dependencyClosureVerified、packageFilesVerified、auxiliaryContentsVerified 及全部运行、安全、数据库/生产准入仍为 false。
+- 新增 7 项 USTAR/OCI 与编排回归候选至原 filesystem.cases.mjs（旧 27 项+新 7 项，集中预计 246 项），原 test:gateway:trust:boundary、共享配置和 ready 命令未改变。测试夹具覆盖三种层编码、未绑定槽位、旧三工具报告兼容、范围外槽位、双图绑定与归档回收、双锁/输入漂移及 CLI 参数拒绝；完整候选回归尚未实际执行。
+- 协作 Node 22.16.0 实际复跑旧名册核心 9/9（112.058433ms），新入口源码 Git Blob 9e5050d3221b93a619214af5de6a3fcb13d1d1e1 与本地一致并通过 node --check。独立本地编排探针 6/6（90.767937ms，实际入口和名册绑定、提取的原三工具绑定函数、载荷/基础/本地锁替身），覆盖成功、错误双图、三类后置漂移、七项前置条件、异常脱敏、确认参数；不是仓库新增 7 项回归或完整 OCI 验收。受限网络未恢复完整工作区和固定工具链，未执行 Vite+、完整类型检查、质量链、真实 Docker 或数据库。编码前已逐段重读错误复盘 2375 行。
+- 未变更依赖、锁、Dockerfile、旧真实操作门禁或 main；PR #308 保持 Draft。下一步优先补齐原生 OCI 集成复验、包归档原件和补丁后文件真实性，后续 SBOM/许可、供应链、双容器隔离和同连接 SCRAM。
+
+详见 [ADR-0080 第 11.8.34 节](adr/0080-gateway-trust-postgresql-transaction.md)。
+
+## 2026-12-10 · A9-07c3b2 同次 OCI 回归状态复核与独立包原件取证
+
+- 复核父提交 39f21f7f 的原生文件系统专项实际存在 34 个测试声明（原 27、新增 7），根边界专项及 ready 接线保留；新七项完整 OCI 集成尚未执行，不将源码断言当作通过。
+- 固定锁远端原文及当前纯锁解析函数在 V8 中复验：三工具 240、五导入器 533 个不同名称/版本和不同 SHA-512；两者各含同一个带补丁快照 @mapbox/node-pre-gyp@2.0.3。实际 Node/Git 复算固定补丁 3666 字节、Blob a6ab3f8af21e1dcdaec38da6bf509cc130d9119d、SHA-256 fc6dc26d54c0ffdfb451761e6c999eb6b15138a2e67c3d417e277a6bd34b57c8 与锁一致；git apply --numstat 仅读取两个受影响文件，未应用补丁。
+- GitHub 直接 Git、npm registry DNS 不可用，未恢复完整仓库、固定 pnpm/Vite+ 或取得真实 npm tgz。错误复盘全文已取得但未逐段通读，按 AGENTS 仅更新取证文档。未执行新增七项正式集成、Vite+、全仓中文/文档/类型、真实 Docker 或数据库；集中预计 246 项不变。
+- 下一步仍先完成新增七项同次 OCI 集成复验，再做独立原始包 SHA-512、有界包归档解析、同次封存包文件名册比较及补丁后真实性。不得把固定锁候选数量、补丁标识或模型库存摘要作为实际内容准入。全部未通过门禁及 Draft、真实操作独立授权不变。
+
+详见 [ADR-0080 第 11.8.35 节](adr/0080-gateway-trust-postgresql-transaction.md)。
+
+### 2026-12-10 · A9-07c3b2 原同次 OCI 受限复验补充
+
+固定源码和原测试函数在 V8 适配环境实际执行新增六项逻辑回归 6/6、旧相关三项 3/3（两项重复复验不累计）。四项编排调用原 OCI/载荷/基础层/名册/导出实现，模拟 15 个子进程并回收 5 个模拟临时目录，最终模拟文件、目录和打开描述符均为零。Buffer、摘要、gzip/Zstd、深比较、内存文件系统、子进程与计时器使用适配或替身；初次适配初始化因缺少 SharedArrayBuffer 中断，修正适配后通过，不是仓库代码错误。未运行真实 Node CLI 第七项，也未取得任何新增七项完整原生执行证据。实际 Node/Git 固定补丁原件复算一致，未应用补丁。网络及完整工具链仍受限，不修改源码、测试、配置、依赖、锁或真实准入。集中预计 246 项不变，保留 Draft。详见 [ADR-0080 第 11.8.35 节补充](adr/0080-gateway-trust-postgresql-transaction.md)。
+
+## 2026-12-11 · A9-07c3b2 同次 OCI 七项原生隔离复验
+
+- 从父提交 40178fbd 恢复 11 份生产模块的规范化本地副本（去注释和行首尾空白，不改生产控制流），远端/本地字节数与 FNV-1a 64 位传输校验均一致，11 份 node --check 通过；不是原始 Git Blob 重算。原新增七项完整测试函数原文校验一致，抽取关联夹具在本地独立执行，未改断言。
+- Linux Node 22.16.0 原生选定专项 7/7（743.711117ms，退出 0，零失败/取消/跳过），真实 gzip/Zstd、Buffer、摘要、OCI/TAR、二进制子进程、临时文件及目录回收；四组真实 CLI 拒绝断言通过，专用 TMPDIR 无残留。原测试依赖合成锁/基础/回执和 Node 子进程替代 Docker；未恢复的 lock/build/build-run/Docker Runner 默认材料入口使用调用即退出 97 的本地替身，实际未触发，未提交替身。先行 2/2 不重复累计。
+- 局部原生执行证据已取得，不等于完整原文件 34 项或全仓集中验收。固定 pnpm/Vite+、全仓类型/中文/文档/246 项、真实 Docker、固定 Git 材料正向 CLI、实际 npm tgz、数据库均未执行；网络仍受限。错误复盘尚未逐段重读，本轮仅更新文档，无生产代码或正式测试改动。集中预计 246 项不变。后续按原路线进入独立包原件及补丁后文件审核，完整集中门禁及独立授权保留。
+
+详见 [ADR-0080 第 11.8.36 节](adr/0080-gateway-trust-postgresql-transaction.md)。
+
+## 2026-12-11 · A9-07c3b2 独立包归档原件审核核心候选
+
+实际隔离验证：Node 22.16.0 原生测试 12/12 通过（143.048282ms，零失败、取消、跳过及 todo），两份 MJS 的 node --check 通过，TypeScript 5.8.3 strict checkJs/noEmit/NodeNext 局部检查通过（真实 Node 类型声明，无类型替身）。原中文检查器在隔离目录检查两份新增源码及六份空配置占位文件，8 文件通过。最终实测源码 Git Blob 与上传一致：核心 20cce0d46f01f7547024d06aa9c1447fe8c3a194，测试 299d58776216adfc9729847fd27255e432dbcb8c。根 package.json 与共享配置精确入口同步追加测试，静态核对一致，ready 原值不变；集中预计 258 项（246+12），并非已运行 258 项。编码前已全文重读当前 AI_MISTAKES.md（2375 行）。完整固定 Node/pnpm/Vite+、真实 npm 原件及安装布局、全仓共享配置/中文/文档检查、真实 Docker 和数据库均未执行；GitHub/npm Registry 直连 DNS 仍受限。
+
+12 项测试覆盖正确原件与清单、独立预期身份及字节类型、先验摘要拒绝、补丁标识隔离、gzip 成员完整性、CRC32/ISIZE、USTAR 路径与类型、重复项与祖先冲突、确定性目录清单、头校验和、数据填充与终止块、package.json 身份及格式拒绝。使用原生 Node 压缩和摘要及独立合成 USTAR 夹具，不是实际 npm Registry 或 Docker 镜像包。压缩、展开及清单预算均有代码门禁，不将局部回归声称为所有极限负载的实测。原件摘要与文件清单证据不替代实际安装文件、补丁后内容、供应链或数据库准入验证。详见 [ADR-0080 第 11.8.37 节](adr/0080-gateway-trust-postgresql-transaction.md)。
+
+## 2026-12-11 · A9-07c3b2 固定锁图与独立包原件绑定候选
+
+协作 Linux Node 22.16.0 实际先复跑上批完整归档 12/12（235.494748ms），新增绑定首轮 13/13；补充缺少目录负例后两组 25/26，测试 rmSync 删除空目录未指定递归导致 ERR_FS_EISDIR（E-268）。修正限定临时测试目录的删除参数，最终两组实际 26/26（原 12 + 新 14，252.511643ms，0 失败、取消、跳过或 todo），两份新 MJS node --check 通过，TypeScript 5.8.3 strict checkJs/noEmit/NodeNext 局部通过（四份依赖声明替身，真实 Node 类型）。使用原归档模块和测试完整 Git Blob，与远端一致；原名册绑定及原构建读取器的实际函数原文片段分别 1539/1526 个 UTF-16 码元、FNV-1a 2370ae76/ef35c691，与固定远端原文一致，未恢复两份完整模块。新增测试使用合成独立锁与构建报告、真实 Node gzip/TAR、文件系统、硬链接、目录链接、文件身份和目录时间变化；不是实际固定 Git 材料正向装配或 npm Registry 归档验证。真实默认材料装配未调用；原中文检查器在两份新增代码及六份空配置占位文件的隔离目录检查 8 文件通过。最终实测 Git Blob：核心 a816b6aaac78f082b58a397bbbd44d4a5db1fd65，测试 c7be8720f2421967013366f4565aaab7899f558c；两份上传一致。测试入口与共享配置精确命令同步追加，ready 原字符串未变，集中预计 272 项（258+14），不将历史证据累计为本轮通过。重新读取错误复盘完整原文（同一 Git Blob，2375 行），对全部 686 段落进行程序化关联审查并复读相关条目，未声称逐段人工通读。完整 Windows 固定工具链、全仓 Vite+/中文/配置/文档、实际固定 Git 正向装配、真实包原件和 Docker/数据库未执行；GitHub/npm Registry 直连 DNS 仍受限。
+
+新增回归覆盖精确快照范围与前置拒绝、同一原件去重且保留补丁、候选缺失、确定性冻结、原件替换和非法输入、脱敏、真实临时目录只读取已选择原件、硬链接及目录伪装/链接替换、双固定证据后置漂移、目录变化与目录不存在拒绝。原件选择完整不等于实际名册、包文件、补丁后内容或供应链可信；sourceAuthenticated、actualInstallationRosterVerified、actualDependencyGraphVerified、dependencyClosureVerified、packageFilesVerified、patchAppliedVerified、auxiliaryContentsVerified、imageContentVerified、imageSecurityVerified、toolImageApproved、startupAdmitted 及数据库、生产准入继续 false。下一步接入同次已封存实际名册的快照/槽位，逐项比对未打补丁的包文件，独立保留未绑定、缺失及带补丁对象；继续补丁后文件、SBOM/许可证、供应链、双容器隔离与同连接 SCRAM。PR #308 保持 Draft，不修改依赖、锁、Dockerfile、main、已有 OCI 审核语义或真实操作授权。
+
+详见 [ADR-0080 第 11.8.38 节](adr/0080-gateway-trust-postgresql-transaction.md)。
+
+## 2026-12-11 · A9-07c3b2 同次封存未打补丁包文件比较核心
+
+Linux Node 22.16.0 实际从固定远端原文恢复完整原名册及内层文件系统模块，复算原始 Git Blob 7b1b930467ab759745e442a685fdaf308d03ab2f、af5c20a0ec4314d1404ec81380cb7efe849081a2 一致；复核原归档、原件绑定及其测试的原始 Blob 与前批一致，原名册九项测试 Blob 27443135b40a7368e0c1292b9883c3250e850945 一致。新增测试使用真实 Node SHA-256/SHA-512、gzip/USTAR、完整实际内层模型、原名册拓扑和原件选择绑定，独立锁与构建输入为合成夹具。先三组 39/39，补充两项负例后三组 41/41；最终四组实际 50/50（新增 15、旧名册 9、原件归档 12、原件绑定 14；513.789315ms，0 失败、取消、跳过或 todo）。旧原件绑定的实际本地文件读取复用上一批原构建读取器原文片段，非完整构建模块；真实默认固定材料装配未调用。三份变更 MJS node --check 通过，TypeScript 5.8.3 strict checkJs/noEmit/NodeNext 对新增、变更、旧名册测试及实际文件系统模块和导入依赖局部通过（四份前批依赖声明替身，真实 Node 类型）；首轮检查命令指定了无 Node 类型声明的目录，改为本机已安装 ts-node 的 Node 类型目录后退出 0，未通过修改业务代码掩盖。原中文检查器在隔离目录 16 个自有代码或配置文件通过（含六份空配置占位文件）。最终实测 Git Blob：比较核心 077c295a87448b7b2ed427d96a8cf9a1791de757、名册 0f668d2196611afaab40c95aed473541e7b71bda、测试 1d043badeaf0d5bbd50d53948695682fd8493997；与上传一致。根边界专项与共享配置精确命令同步追加，ready 原命令不变。集中预计 287 项（272+15），不是已经运行 287 项。编码前重新取得当前 AI_MISTAKES.md 全文（2381 行、340477 字符），对全文分段程序化审查并复读相关条目，未声称逐段人工通读。GitHub Git 直连 DNS 实际失败，完整固定工具链未恢复；全仓 Vite+/类型/共享配置/中文/文档、实际固定 Git 正向装配、真实 npm 原件及实际镜像布局未执行。
+
+新增十五项覆盖实际 USTAR 旧名册兼容、确定性摘要、同长/异长篡改、额外/缺失文件与空目录、清单字节变化、链接/目录替换、执行位、同层硬链接有限字节比较、缺失与补丁分类、零绑定零读取、图/上下文漂移、脱敏及封存一次性、读取中图变化、选择遗漏/额外、原件清单摘要变化。原始图、归档及模型实际参与回归；固定锁和原件均为合成，不能将局部结果视为实际 npm 或完整 OCI 导出验收。本批已在原名册 finish 中完成同次已封存模型接线及局部 USTAR 回归；现有 payload/OCI/宿主导出编排尚未传入原件审核端口，未新增 CLI。下一批须将内部原件读取端口沿现有单次 OCI 导出链传递，保持原三工具、独立双锁与构建输入、原回执及基础层后置复验和真实归档回收；验明同次文件证据及失败拒绝后继续补丁后完整清单、SBOM/许可证、供应链、双容器隔离和同连接 SCRAM。PR #308 保持 Draft，不修改依赖、锁、Dockerfile、main 或实际操作授权，不执行 Docker/数据库。
+
+详见 [ADR-0080 第 11.8.39 节](adr/0080-gateway-trust-postgresql-transaction.md)。
+
+## 2026-12-11 · A9-07c3b2 同次 OCI 包文件审核编排候选
+
+协作 Linux Node 22.16.0 实际隔离探针 18/18（1702.497674ms，零失败、取消、跳过、todo），覆盖旧入口、新入口、缺失与补丁隔离、缺少名册、额外文件、原件损坏、缺失证据、分类篡改、重复审核、回执漂移、构建输入及五导入器锁读取前/后/最终漂移、三工具锁最终漂移和真实 CLI 四种确认参数拒绝。使用实际固定目录、SHA-512、gzip/USTAR、包文件比较、Node 子进程二进制管道及原导出回收实现；本地完整恢复并核对三个变更模块 Git Blob：installation-roster-run 20a3567de30a5c99260208d7144e84e23d8de7b2、payload-run d25a27fa0121c95d9986a47e0b44f194e5b9dfe8、package-files-run 3b491fcdf9bdf71520235d2433a7f02258d66900，三份 node --check 通过。原 package-archive、package-originals、package-files、export 四份完整源码 Blob 分别与父提交 20cce0d46f01f7547024d06aa9c1447fe8c3a194、a816b6aaac78f082b58a397bbbd44d4a5db1fd65、077c295a87448b7b2ed427d96a8cf9a1791de757、35f88675e7ab6f499db71365bc48bc37d0a1604f 一致；基础前缀/编排、锁绑定及固定读文件、标准输入等使用原函数片段，完整 OCI 内层、安装拓扑、真实固定材料与 Docker Runner 使用隔离夹具/替身。没有把隔离探针等同于正式 OCI 集成验收，替身和临时探针不提交。六份候选原文另进行 V8 去除模块导入导出及 import.meta 后的适配语法解析，静态核对四层参数传递、固定 CLI 装配及七项新增测试。新增测试仍在已登记的 filesystem.cases 中，既有 test:gateway:trust:boundary 和共享配置精确命令一致，ready 字符串未改；集中预计 294 项（287+7），新增七项正式集成测试、完整类型、Vite+、中文/文档/共享配置门禁未实际运行。Git 直连 DNS 实际失败，无现成 GitHub Actions 工作流；本轮接续上一轮已编写的六份 Git Blob，沿用前一轮重新获取错误复盘全文并程序化关联审查的证据，未逐段人工通读。
+
+不新增依赖、不修改锁文件、Dockerfile、main 或正式操作授权；未执行实际 Docker、数据库、Prisma、DDL/DML、授权、设备或生产操作。原件缺失、未绑定及带补丁包不能视为已匹配。完整名册、包文件、补丁、供应链、镜像安全、启动、数据库和生产准入保持 false。PR #308 继续 Draft。下一步为补丁后文件完整性，再按原路线推进 SBOM/许可证与供应链、双容器隔离、同连接 SCRAM 及集中验收；保留正式 OCI 集成复验门禁。
+
+详见 [ADR-0080 第 11.8.40 节](adr/0080-gateway-trust-postgresql-transaction.md)。
+
+## 2026-12-11 · A9-07c3b2 固定补丁后完整包文件审核候选
+
+新增八项仓库专项：实际候选源码经 V8 去除 ESM 导入导出后以 Node 内置模块适配器执行 8/8、53 个断言（SHA-256 实现已知向量复核；Buffer、assert、深比较、克隆为有限适配，原件报告和封存文件系统为合成元数据）。覆盖材料与包身份、固定前置文件、仅两个变更且其他文件/执行位保留、缺失/重复/篡改、补丁后完整清单匹配、漏应用或额外/缺失/其他文件/执行位变化拒绝、材料/来源漂移和缺失原件待审核；五份候选适配语法解析通过。实测测试 Blob 04f704b6499856baec4ae2d2bf75705fa32d6aaf，最终 dbc5660859786a5529590999c34ec4c4a0200cc6 仅对两个故意非法元数据用例增加 JSDoc 双重类型转换，经程序化核对还原后逐字一致，断言和运行语义未变。原件选择、同次导出外层接线静态核对，未执行真实固定材料/OCI 全链。Linux Node 22.16.0 可用，但两次本地压缩恢复 Blob 不匹配，均拒绝生成错误候选（E-269）；首轮临时 V8 适配器 SHA-256 局部变量遮蔽触发 TDZ，修正适配器后八项全通过，未修改生产算法。未执行原生 Node 专项、TypeScript、正式 Vite+、全仓中文/文档/共享配置、真实 npm 归档、固定 pnpm 应用及真实 OCI 回归。根边界专项与共享配置精确命令同步追加，ready 原值不变；集中预计 302 项（294+8），不是本轮已通过 302 项。GitHub 直连 DNS 失败；重新取得当前 AI_MISTAKES 全文（2381 行、340477 字符）并程序化筛查全部段落及复读相关条目，未逐段人工通读。
+
+不新增依赖，不修改现有锁文件、补丁、Dockerfile、main 或真实操作授权，不执行实际 Docker、Prisma、数据库、DDL/DML、授权或生产操作。固定摘要表为仅针对一个既有固定补丁的保守候选；真实 npm 原件若与上游前置字节不同必须拒绝，不能为通过而放宽。下一批按原路线推进 SBOM、许可证与供应链，仍保留补丁正向实际原件、固定 pnpm 语义、完整 OCI、双容器隔离、同连接 SCRAM 和集中验收门禁。PR #308 保持 Draft。
+
+详见 [ADR-0080 第 11.8.41 节](adr/0080-gateway-trust-postgresql-transaction.md)。
+
+## 2026-12-11 · A9-07c3b2 同次 npm 组件、许可证及供应链取证候选
+
+本批新增核心八项、现有真实 USTAR 包文件名册两项，共十项；两项既有完整 OCI 编排增加组件数量、匹配/许可计数、同次摘要及不完整门禁断言，不增加该组用例数。协作 Linux Node 22.16.0 已按 Base64 分段恢复两份新增完整源码并重算真实 Git Blob，sbom ae5461b9386c24dfe1e96a44b069e64466c5fed6（8442 字节）、sbom.cases dcf2abafa2d148a43887a49f0d3abdc5a55f351b（8964 字节）与远端候选完全一致；实际 node --check 两份通过，node --test 新增八项 8/8（179.015722ms，零失败、取消、跳过、todo）。覆盖声明原文、歧义/非法/长文本、根目录许可文件、未绑定/缺失/补丁分类、补丁派生清单、缺少引用或声明、未投影、身份漂移、文件数量与序列化累计上限、确定性摘要及准入拒绝；使用合成清单/组件元数据，真实 Node crypto、Buffer、assert/test，不使用 V8 适配器替代 Node。TypeScript 5.8.3 strict checkJs/noEmit/NodeNext 对两份完整源码及实际 Node 类型通过；首次 typeRoots 指定了不存在的全局目录，实际报 TS2688，改用 npm root -g 下 ts-node 已安装的 Node 声明后退出 0，未改源码。七份变更代码另外做去除模块导入导出和 import.meta 的 V8 适配语法解析及 LF 核对；名册、包文件、宿主编排及两份既有测试接线为远端静态核对，未恢复到本地执行。新增两项真实 USTAR 名册回归及增强的完整 OCI 回归仍待实际 Node 验收，未宣称全仓或真实 OCI 通过。原边界专项追加 sbom.cases 并同步共享配置精确命令，原 ready 字符串不变；集中预计 312 项（302+10），本轮实际只执行八项。GitHub 直连 DNS 仍实际失败；编码前重新取得当前 AI_MISTAKES 全文（2386 行、340999 字符）并程序化筛查全部段落及相关条目，未逐段人工通读。完整类型/Lint、Vite+、中文/文档/共享配置门禁、真实固定原件、实际 npm 安装、完整 OCI 和 Scanner 未执行。
+
+下一步继续独立完整镜像 SBOM、许可证原文义务与扫描器漏洞证据绑定及差异审核，区分 npm 槽位、基础系统和辅助载荷；不得凭本报告认定供应链可信、许可证合规或风险已处置，再按既定路线推进双容器隔离、同连接 SCRAM 认证及集中验收。不修改依赖、锁文件、原补丁、Dockerfile、main 或真实操作授权，不运行真实 Docker、数据库、Prisma、DDL/DML、授权、设备或生产操作。PR #308 保持 Draft。
+
+详见 [ADR-0080 第 11.8.42 节](adr/0080-gateway-trust-postgresql-transaction.md)。
+
+## 2026-12-11 · A9-07c3b2 同次独立镜像 SBOM 与漏洞证据审核候选
+
+新增核心八项、原导出组两项，共十项；原 Sparkplug 捕获容量专项增加三条断言，不增加用例数。协作 Linux Node 22.16.0 实际运行完整新增核心八项及从最终远端测试复现的两项导出夹具，合计 10/10（447.833235ms，零失败、取消、跳过、todo）；真实 Node crypto、Buffer、assert/test、二进制子进程及独占临时文件，Scout、Docker、OCI 内容与回执为替身/合成证据。实际核对完整源码 Git Blob：image-risk e90734155147d2e42b17ca6bc71d23ab5b0b8f42、image-risk.cases cba65793ff2648e9faf47e08e936b597ac9d1589、native-export 3e4d51be6a77295bc3bc573fcd70b7026b4565c2；三份 node --check、核心两份 TypeScript 5.8.3 strict checkJs/noEmit/NodeNext 通过。两项导出断言/夹具为本地提取复验，不是完整 export.cases 测试文件；实际验证保留归档、回执/镜像后置复核、篡改及外部异常拒绝与回收。新 CLI、共享 Runner 容量及增强 Sparkplug 测试仅远端源码适配语法和接线核对，未运行正式全链。新核心专项追加到原 test:gateway:trust:boundary，与共享配置精确命令同步；原 ready 字符串不变，集中预计 322 项（312+10）。Git 直连 DNS 仍失败，重新取得当前 AI_MISTAKES 全文（2386 行、340999 字符）并筛查全部段落和复读相关扫描器、传输条目，未逐段人工通读。完整固定 Vite+、全仓类型/Lint/中文/文档、真实 npm 原件/OCI、Windows Scout 与实际归档兼容性待集中验收。
+
+保持原 PR #308 Draft，未执行任何真实 Docker、Scanner、Prisma、数据库、授权、设备或生产操作，不修改依赖、锁文件、补丁、Dockerfile 或 main。继续按原路线实现双容器停止态隔离及同连接 SCRAM 认证；取得实际固定镜像扫描报告后再完成逐项 CVE、许可原文义务、组件覆盖与风险处置，不能将候选取证实现作为运行授权。
+
+详见 [ADR-0080 第 11.8.43 节](adr/0080-gateway-trust-postgresql-transaction.md)。
+
+## 2026-12-11 · A9-07c3b2 双容器停止态隔离与宿主只读登记候选
+
+新增原生工具三项及宿主资源五项，共八项，分别留在已登记的 boundary 与 host 专项中。Linux Node 22.16.0 恢复原生工具及其测试完整源码，Git Blob 与候选一致（fc559b1c974a84b659b4f9503708c9032a6f4f00、be3f1417ff8c705f609cc4debe24a9b0e30a5a5e），两份 node --check 通过，完整原生工具专项实际 14/14（87.452375ms，零失败/取消/跳过/todo）。最终宿主候选 5fc84c74b4b556473ba744bd12f86aaa438ac13a、资源测试 2205f878ce1c6bb53bd859cb2b3acdc35a6b4340，使用远端原模块体、原 bootstrap 和原前十项同步资源夹具及新增五项执行 V8 适配回归 15/15（21292 个断言，含夹具调用）；Node 内建 API 使用有限替身，真实启动禁用。首次临时同步 Function 适配加载含顶层 await 的宿主模块失败，断言尚未执行，改用 AsyncFunction 后完成，不属于生产模块实机故障。四份候选另通过移除 ESM 导入导出后的 V8 适配语法及 LF 核对，按原中文检查器行规则复核无缺失中文；不是正式全仓门禁。原 boundary 预计 325 项（322+3），资源文件预计 25 项（20+5），原 host/boundary/ready 配置均不改。未恢复完整宿主至原生 Node、未运行原异步宿主组、完整类型/Lint/Vite+/中文/文档检查或真实 Docker。Git 直连 DNS 失败；已获取 AI_MISTAKES 全文（2386 行、340999 字符、690 段）并程序化筛查相关复盘，未逐段人工通读。
+
+原 PR #308 保持 Draft，未执行真实 Docker、Scanner、Prisma、数据库、授权、设备或生产操作，不改依赖、锁、Dockerfile 或 main。下一步继续受控双容器创建与生命周期契约、同连接 SCRAM 身份认证及后置回收候选；真实创建仍依赖镜像风险/许可与独立授权，实际启动前后网络、挂载、权限、限额及数据库身份尚待集中验收。
+
+详见 [ADR-0080 第 11.8.44 节](adr/0080-gateway-trust-postgresql-transaction.md)。
+
+## 2026-12-11 · A9-07c3b2 双容器创建准入及本地生命周期候选
+
+原 PR #308 远端基线 930e57cd3c26c770bf7cd5dfefa5790da4c7b434。上一轮仅创建代码和测试 Blob，未更新分支；本轮回读候选 ea88bf99f4222621002f280a57fc92b41a9aa950（宿主）、4b8d2fe75bb662ea97ec657dd454a01c96af1fea（测试），与基线对照核对生产源码变更仅为两处复验及三个生命周期接口。测试声明从 25 增至 31，新增六项；原 boundary 预计 325 项及原 host/boundary/ready 脚本不变。
+
+协作 V8 适配实际执行候选宿主、原生工具、引导模块和原十项同步资源、原五项双容器与新增六项用例，21/21（28188 个断言，含替身端口调用），有限 Buffer、SHA-256、随机字节、深比较、断言/测试及克隆替身；SHA-256 两个已知向量先验通过，未执行真实启动。不是 Node 内建模块或完整仓库测试。Linux Node 22.16.0 对候选实际两块新增/修改函数原文恢复后，SHA-256 b593fbbed0bc763aa0de01014d03ea9dd0526d5657cd6b1cf038e7ffb954927e（1920 字节）、da4c4883ef96700b387dfe640c54e08f53bf3826775836a040fc0ad614f74cb7（1274 字节）与远端提取一致；两片段及独立探针语法检查通过。原生 node:test 8/8（114.442861ms，零失败、取消、跳过、todo），实际 Node WeakMap、crypto、util 与 assert/test，宿主快照及登记外围为替身；覆盖复验期重入、缺审批、漂移永久失效、双快照变化、复制对象及错误端口拒绝、撤销无宿主查询。该八项独立探针不与 V8 21 项累加，也不是仓库新增六项完整原生回归。
+
+Git 直连 DNS 失败，缺固定 pnpm/Vite+，未执行完整 Node 31 项（包括原异步宿主）、全仓类型、Lint、中文文案、共享配置或 Markdown 检查；未执行真实 Docker、Scanner、Prisma、数据库、设备或授权。编码前重新获取错误复盘全文并核对有关重入、生命周期和替身边界条目，未逐段人工重新通读。保持原 PR Draft，镜像风险与许可未经批准，新增创建请求始终拒绝，撤销仅终止本地记录，不意味着宿主资源回收。实际受控创建/启动、同连接 SCRAM 与真实后置回收仍待集中开发及独立授权。
+
+详见 [ADR-0080 第 11.8.45 节](adr/0080-gateway-trust-postgresql-transaction.md)。
+
+## 2026-12-11 · A9-07c3b2 受控工具停止态创建执行编排候选
+
+新增独立原生创建编排十项和原宿主资源一项，共十一项；资源文件测试声明从 31 增至 32，原 boundary 预计 325 项不变。新增编排专项追加到既有 test:gateway:trust:host，package.json 与 scripts/check-shared-config.mjs 精确命令同步，原 ready、boundary 命令及依赖不变。协作 Linux Node.js 22.16.0 实际对两份新增完整 MJS 运行 node --check、node --test（10/10，75.492613ms，零失败、取消、跳过、todo），TypeScript 5.8.3 strict checkJs/noEmit/NodeNext 及本地 Node 声明检查退出 0；新增生产模块与测试的 Git Blob 分别为 5dd7c63545b4b03b9c916eb9eb65075b88b400a7、73e180265108972fbc7038e606c68b67a4488ddf，与实测文件完全一致。十项以同步端口替身覆盖固定正向顺序、审批缺失、非同步返回、二次复验、未知创建结果、非法工具 ID、后置失败及记录身份与准入拒绝；不提供真实 Docker 或实际审批。
+
+最终宿主 Blob 8ff91296a1deeb8adb24d145f5a9cf3bdc463afe、资源测试 Blob 0289f0f7a9533dfa3827f8db720f9bebc9d33ca0；以远端候选原文装配宿主、原工具、原引导及新编排模块，使用有限 Node API、断言、克隆和哈希替身（SHA-256 两已知向量先验通过），实际 V8 同步子集 22/22（29184 个断言，含原十项、后续十二项双容器与新增附加审批参数拒绝），未运行原异步宿主测试或完整 Node ESM。实际正向创建命令及后置来源记录在真实宿主上仍不可达，不能以独立核心替身通过认定已执行真实创建。共享配置与 package JSON 静态对照及原 ready 未变已核对；未运行正式 config:check、Vite+、中文/文档及全仓质量链。GitHub 直连 DNS 未解析，协作环境无固定 pnpm/Vite+，编码前重新获取错误复盘全文并核对 E-221/E-222/E-239/E-263/E-265/E-270 等相关条目，未逐段人工重新通读。
+
+保持 PR #308 Draft，未执行真实 Docker、Scanner、Prisma、数据库、授权、设备或生产操作，不修改依赖、锁、Dockerfile 或 main。继续双容器运行态隔离、同连接 SCRAM、数据库基准及后置回收；实际创建与启动仍依赖独立镜像风险/许可审批及操作授权。
+
+详见 [ADR-0080 第 11.8.46 节](adr/0080-gateway-trust-postgresql-transaction.md)。
+
+## 2026-12-11 · A9-07c3b2 双容器数据库启动及独立交接态候选
+
+新增原生过渡比较八项、宿主资源两项，共十项；资源文件预计 34 项（原 32+2），原 boundary 预计 325 项不变。新增专项加入既有 test:gateway:trust:host，package.json 与共享配置精确断言同步，原 ready 和 boundary 字符串不变。Linux Node 22.16.0 实际两份新增完整 MJS node --check、TypeScript 5.8.3 strict checkJs/noEmit/NodeNext（本地 Node 类型）退出 0，最终原生 Node 专项 8/8（72.031589ms，零失败、取消、跳过、todo）。两份实测字节最终 Git Blob b2206d0f02408637eb8edecbaf867755f9909c9a、5a31776219179e14e55b2cda9f812ce9130b444e 与远端候选一致。使用独立合成前后快照，覆盖合法状态过渡、固定 tmpfs、额外网络、工具启动/配置、数据库生命周期、卷、引导、名册及挂载漂移拒绝。首轮局部 checkJs 发现测试空数组推断为 never[]，增加中文 JSDoc string[]；源码传输发现末尾 LF 差异，补 LF 后重新实际执行上述检查与测试并核对 Blob，详见 E-271/E-272。
+
+宿主 Blob f6de16bb89f55e503f12591a9c0a521d201009cb、资源测试 Blob 99b34f56fa08a576ce1248f39a256e257f596b40；实际用远端候选模块体装配宿主、原生工具、引导、创建及新增过渡比较，V8 适配原十项同步资源及十四项双容器用例 24/24（31825 个断言，含新增一个异步拒绝测试及一个核验伪造拒绝测试），有限 Node API、断言、克隆及 SHA-256 替身（两个已知向量先验通过），启动端口禁用。未运行原十项异步宿主用例、完整原生 Node ESM 或实际正向宿主交接；新正向比较仅合成独立快照。代码与共享配置静态接线已核对，未执行正式 config:check、messages:check、Vite+、Markdown 或完整质量链。Git 直连再次实际 DNS 失败，缺固定 pnpm/Vite+；重新获取错误复盘全文并核对相关生命周期/归档条目，未逐段人工重读全文。
+
+保持 PR #308 Draft、Assignee adui-dev，不合并，不运行实际 Docker、Scanner、Prisma、数据库初始化、DDL/DML、授权、设备或生产操作，不改依赖、锁文件、Dockerfile 或 main。独立供应链风险/许可及真实操作授权保持拒绝；下一步继续固定工具一次性执行入口、双运行态隔离及同连接 SCRAM，不变更既定路线，不提前标记双容器实机验收或准入。
+
+详见 [ADR-0080 第 11.8.47 节](adr/0080-gateway-trust-postgresql-transaction.md)。
+
+## 2026-12-11 · A9-07c3b2 原生工具固定一次性隔离探针及镜像载荷绑定候选
+
+新增八项测试：一次性入口真实子进程六项，构建固定入口绑定一项，OCI 固定入口负向一项。Linux Node 22.16.0 实际执行新增入口专项 6/6（15548.870479ms，零失败、取消、跳过、todo），其中完整帧但不发送 EOF 的真实子进程在约 15046ms 退出 1。其余覆盖完整帧和 EOF、空/截断/错误/重复/尾随/二进制/超长输入、额外参数及分段输入。两份新增 MJS 的 node --check 与 TypeScript 5.8.3 strict checkJs/noEmit/NodeNext（本机 Node 声明）退出 0；本地实测原始 Git Blob 与远端候选完全一致（入口 eebff68197fcc4fff69d75fb91ecbc62368f3877，测试 4673549952fa68ff4a7a3096970b1b68233d40a1）。入口只运行本机 Node 子进程，不启动 Docker 或连接数据库。
+
+构建候选 bb4778d7cfec5e944d0a5a7eeede09924acfc070、Dockerfile 1f7555204417fe5106e6dbeac287926241125057、回执 e53c4867af287cd508a9ca13f5a152a88775e81a、载荷 709919682f957d314996869064cf736a519e42a3、载荷编排 ba600d78fab74d1f353902a3a08cf3f06cea92de、构建用例 4b01bc3e841033748d87ad455d6c8610531c2ecb、OCI 用例 68f5cb62d31d94cc32612524c1740895032a37ab。通过远端 Blob 回读静态核对固定摘要、独立材料装配、默认入口、OCI 白名单与探针证据接线、LF、package.json 与共享配置；新增入口六项加入原 test:gateway:trust:host，构建用例声明 10 项、文件系统用例声明 42 项，boundary 集中预计 327 项（原 325+2），原 boundary 和 ready 命令保持不变。新增构建/OCI 两项及其余旧专项未实际执行，不将静态检查或入口子进程通过视为 OCI、真实镜像或宿主验证。Git 直连 DNS 受限，缺固定 pnpm/Vite+；已重新获取错误复盘全文并核对相关条目，未逐段人工通读。正式全量类型/Lint、Vite+、中文文案、文档、真实构建、OCI/SBOM/Scanner、容器实际运行及内核隔离均待集中验收。
+
+保持原 PR #308 Draft、Assignee adui-dev，不合并。不运行实际 Docker、Scanner、Prisma、数据库初始化、DDL/DML、授权、设备或生产操作，不改依赖、锁文件或 main。固定文件审核及握手通过均不授予镜像风险/许可、启动、认证、数据库或生产准入；宿主固定拒绝不变。
+
+详见 [ADR-0080 第 11.8.48 节](adr/0080-gateway-trust-postgresql-transaction.md)。
+
+## 2026-12-11 · A9-07c3b2 固定工具附着监督器候选
+
+协作 Linux Node 22.16.0 重新对前轮两份候选文件实际复验：9/9（1274.605164ms，0 失败、取消、跳过、todo），两份 node --check 及 TypeScript 5.8.3 strict checkJs/noEmit/NodeNext 局部检查退出 0。实测 Git Blob 32f5edab0e1c9e81c53ac9ccd7c23a2080cadb09（监督器）、adef5c9cc37bff512f92b56ee75d023b0fc03290（测试）、eebff68197fcc4fff69d75fb91ecbc62368f3877（原固定入口）一致。测试使用真实本机 Node 子进程及合成核验回调，不代表真实 Docker 或远端退出；九项追加原 host 专项并同步共享配置精确命令，boundary 预计 327 项及 ready 原命令不变。正式 Vite+、全仓、OCI 与真实 Docker/数据库未运行；Git 直连 DNS 失败。已重新获取错误复盘全文并复核相关条目，未逐段人工通读。
+
+本批仅提交独立附着候选，不接入真实 Docker 启动端口，不改变镜像默认入口、停止态创建参数或宿主审批。实际工具创建参数、双运行态宿主快照及生命周期接线、同连接 SCRAM 仍待完成；所有实际启动、风险/许可、数据库写入及生产准入保持拒绝。 详见 [ADR-0080 第 11.8.49 节](adr/0080-gateway-trust-postgresql-transaction.md)。
+
+## 2026-12-11 · A9-07c3b2 固定工具创建与三态宿主接线候选
+
+Linux Node 22.16.0 新三态核心与测试实际 6/6（67.188336ms，0 失败、取消、跳过、todo），两份 node --check 与 TypeScript 5.8.3 strict checkJs/noEmit/NodeNext 退出 0；实际 Git Blob 726b3479c8657e5ed527c6322529cb1e6d1efd70、281fe082ba4cd71ba3074530023061568439fd28 与远端一致。固定工具元数据/宿主原测试夹具同步改动并各新增一项，四份接线候选仅经锚点及 V8 去 ESM 适配语法核对，未运行完整 Node 元数据、宿主资源或 Vite+，不把六项独立核心测试视为宿主验收。新增六项加入 host 专项并同步共享配置，资源专项预计 35 项、boundary 预计 328 项，原 ready 与 boundary 命令不变。
+
+实际 Docker Desktop 字段、启动时延、STDIN EOF、共享网络命名空间的内核身份、真实退出及数据库认证仍未验收；15 秒观察与每次剩余查询预算是候选约束，同步外部命令超时不证明硬终止。严格快照比较可能拒绝 Docker 实际展示变化，须取得真实证据再评估，不提前放宽。未执行 Docker、Scanner、Prisma、数据库、授权或现场操作。所有启动、风险/许可、基准、ACL、写入及生产准入仍拒绝，下一步继续同连接 SCRAM 与原生事务安全门禁；一次性隔离探针退出后不可复用为任意 exec 或数据库连接。 详见 [ADR-0080 第 11.8.50 节](adr/0080-gateway-trust-postgresql-transaction.md)。
+
+## 2026-12-11 · A9-07c3b2 原生同连接 SCRAM 身份核验核心候选
+
+Linux Node 22.16.0 实际两份 node --check 和 TypeScript 5.8.3 strict checkJs/noEmit/NodeNext 局部检查退出 0；新增原生 Node 专项最终 17/17（293.825128ms，零失败、取消、跳过、todo）。使用实际候选模块、Node 断言/计时器及合成控制驱动，未执行真实 SQL 或 SCRAM 协议。两份最终实测 Git Blob 与远端一致：83d60a8a538d7e71e043bfb19ffa4b40c7b1e187、45fc9c765aa11ec11e4e1d4b4a1b7f60af25e843。新增 17 项接入既有 test:gateway:trust:boundary，package JSON 和共享配置命令静态一致，预计 345 项（328+17），host 及 ready 原字符串不变。Git 直连 DNS 失败；缺固定 pnpm/Vite+、Docker、真实已安装 Prisma RC 和 PostgreSQL，未执行正式共享配置、中文、文档或全仓验收。错误复盘全文已获取并筛查相关条目，未逐段人工通读。
+
+预算候选为 15 秒观察、单次查询最多 5 秒、回滚与关闭各最多 3 秒；只能收紧，异步执行前固定，单调时钟防止同步阻塞使定时器迟到。正常响应但身份不匹配时尝试固定回滚；驱动 Promise 拒绝或等待超时时不假定服务器已经停止查询，不并发发送回滚，只尝试原驱动关闭，明确保留回滚及远端状态未知。原始异常、行内容及连接信息不回显，不重试。rows 为空只证明驱动返回预期形状，不证明实际 ROLLBACK 命令标签；close 返回也不证明后端已消失。
+
+本次仅为认证后同一候选控制会话身份核心，不接入容器固定入口、不签发任何真实授权。clientScramRequired、nativeConnectionVerified、planningConnectionVerified、databaseAuthenticated、databaseBackendsReclaimed、baselineCatalogVerified、baselineAclVerified、databaseAdmissionPassed、planAdmitted、databaseWriteAdmitted、startupAdmitted、productionAdmitted 均为 false。不能证明在发送口令前拒绝认证降级、实际同一规划连接、SQL 真实可运行或实际事务/后端回收；不得因候选通过开放凭据。下一步核实已安装公开控制接口、认证前强制约束及同连接原生规划接线，缺证据继续固定拒绝，再推进基准、目录及 ACL。PR #308 保持 Draft、Assignee adui-dev，不合并，不运行真实 Docker、Prisma、数据库、DDL/DML 或授权，不改依赖、锁文件、HBA、监听地址、固定镜像入口或 main。
+
+详见 [ADR-0080 第 11.8.51 节](adr/0080-gateway-trust-postgresql-transaction.md)。
+
+## 2026-12-11 · A9-07c3b2 原生公开控制接口与认证前防降级取证
+
+本批通过 GitHub 重新取得当前分支源码、固定锁、ROADMAP、相关上下文与验收、ADR 及固定上游 rc.25 发布壳与控制源码；对发布版本、六个 Provider 公开子路径、toolchain 公开控制入口、构造器、descriptor 注入、规划 mode 及连接复用路径进行源码静态对照，首次将 workspace: 前缀误当作实际发布版本的字符串比较已按源清单与本仓库 lock 快照区分，不视为发布包实测。协作 Node 22.16.0，git ls-remote 直连 GitHub DNS 失败，无固定 pnpm/Docker/已安装 RC；公开 npm/CDN 原件尝试未取得。已重新获取 AI_MISTAKES 全文并筛查相关条目，但未逐段通读。依据 AGENTS.md 本批只修改研发与验证文档，不编写或接线新执行代码，不新增测试、不重新运行历史 17 项；boundary 预计 345 项不变，正式 Vite+、文档检查与实机待验收。
+
+固定 Provider RC25 的发布壳清单（非内部 workspace 包清单）明确映射 @prisma/orm-postgres/driver/control、/family/control、/target/control、/adapter/control，以及 @prisma/orm-toolchain/cli/control-api。后者公开 createControlClient，允许传入 driver descriptor；PostgresControlDriver 构造器接受已有 pg Client。Provider 源码的 toolchain 依赖为 workspace:8.0.0-rc.25，当前仓库锁定的实际依赖快照为 8.0.0-rc.25；不依赖 pnpm 偶然提升或假定 prisma/control-api 存在。已核对 dbUpdate(mode=plan) 将当前登记的 driver 传给 executeDbUpdate，显式连接后省略 connection 可避免再次连接。上述均为固定上游源码及仓库锁证据，不是已安装发布包、实际规划或认证证明。
+
+clientScramRequired、nativeConnectionVerified、planningConnectionVerified、databaseAuthenticated、databaseBackendsReclaimed 及所有启动、基准、ACL、计划、数据库与生产准入仍为 false。不修改依赖、锁文件、镜像入口、HBA、监听地址或 main，不使用真实口令、不执行 Docker、Prisma、数据库、DDL/DML 或授权。PR #308 保持 Draft、Assignee adui-dev，不合并。 详见 [ADR-0080 第 11.8.52 节](adr/0080-gateway-trust-postgresql-transaction.md)。
+
+## 2026-12-11 · A9-07c3b2 固定原生 SCRAM 双向字节门禁候选
+
+协作 Linux Node 22.16.0 实际最终 node --test 14/14（122.746346ms，零失败、取消、跳过、todo），两份 node --check 与 TypeScript 5.8.3 strict checkJs/noEmit/NodeNext 局部检查均通过。首次类型检查错误包括 Node 声明路径错误及 TS2367 阶段收窄（E-273）；调整至现有 Node 声明目录及统一方向函数，补充非法方向、初始响应内层长度、128 参数边界后重跑。最终实测与远端 Git Blob 一致：核心 cb8750b4c8bfa19f60e978f8d14943f2f8820567、测试 3b8a41b1d7d62709d85f065a320fa19a38af57c1。专项接入 test:gateway:trust:boundary 并同步共享配置精确命令，预计 359 项（345+14），host/ready 原命令不变；未运行全量 boundary、正式 config:check、Vite+、messages:check 或 docs:check。
+
+正向夹具使用合成 nonce、盐、证明及签名字节，仅校验协议形状和顺序，不运行 pg SDK、密码计算、签名密码学验证、真实 TCP、Docker、Prisma、数据库或现场操作。clientScramRequired、serverSignatureVerified、nativeConnectionVerified、planningConnectionVerified、databaseAuthenticated、databaseBackendsReclaimed、baselineCatalogVerified、baselineAclVerified、databaseAdmissionPassed、planAdmitted、databaseWriteAdmitted、startupAdmitted、productionAdmitted 均为 false。不接入容器入口、不修改依赖、锁、镜像材料、HBA、监听地址或 main。固定 npm 原件及实际公开装配未取得；Git 直连 DNS 失败。错误复盘全文已重新获取并筛查相关条目，未逐段通读；正式仓库编码前全文阅读要求仍有缺口，不视为已满足。
+
+下一步须在无真实凭据的固定 SDK 与合成协议端中验证受控双向传输实际拦截及关闭：审查启动消息、连接独占、硬期限和分批传递顺序，尤其避免同次签名错误后仍向 SDK 投递 AuthenticationOk/ReadyForQuery，只有固定 SDK 自身签名核验及成功连接后才能形成后续有限证据；错误、EOF、异步发送和重入须永久关闭。之后才进入同一 Client 的原生规划及目录/ACL，不以合成帧通过开启真实凭据。PR #308 保持 Draft、Assignee adui-dev，不合并。 详见 [ADR-0080 第 11.8.53 节](adr/0080-gateway-trust-postgresql-transaction.md)。
+
+## 2026-12-11 · A9-07c3b2 固定 SDK 受控传输装配前置审查
+
+前次实际 V8 固定上游方法片段控制流探针 3/3，Client Blob 2b13c1de74ce2742e521eb2ef71803b1da579439、SCRAM Blob ea63b24130b6c04aac83bc8787a3dde46cf85683。错误签名直接投递后续就绪帧时连接 Promise 拒绝、Client error 事件 0、connect 事件 1、就绪队列调用 1；帧间观察连接 Promise 拒绝并停止交付后续帧时 connect 事件与队列调用均 0；匹配签名文本对照正常完成。仅为合成状态及固定上游方法原文探针，不证明真实 SDK、密码学验证、Socket 或 PostgreSQL 行为。详细装配验收条件见 [ADR-0080 第 11.8.54 节](adr/0080-gateway-trust-postgresql-transaction.md)。
+
+本轮核对原 PR HEAD，确认前次文档未更新分支；补交文档，未重复运行前次探针。协作 Node 22.16.0，git ls-remote 与 npm 固定 tarball HEAD 实际 DNS 失败，npm cache ls pg 无输出，缺固定发布包及其装配证据；未安装替代版本。编码前错误复盘全文阅读仍未完成，按 AGENTS.md 不修改执行代码。boundary 预计 359 项不变，未新增正式测试、未重跑原 14 项、未运行正式全仓 Vite+、Node、中文、共享配置及文档检查。实际 SDK 受控传输及合成协议端待开发；认证、签名、连接、回收、基准、ACL、规划、启动、数据库写入和生产准入均保持 false。未使用真实口令、执行 Docker、Prisma、真实数据库、DDL/DML 或授权；不改依赖、锁、镜像入口或 main，不合并。
+
+## 2026-12-11 · A9-07c3b2 原生认证前受控传输编排候选
+
+协作 Linux Node 22.16.0 实际 node --test scripts/gateway-trust-db-native-auth-transport.cases.mjs 新增 15/15，两次通过，末次 497.644291ms，零失败、取消、跳过、todo；两份 node --check 及 TypeScript 5.8.3 strict checkJs/noEmit/NodeNext 局部检查通过。实测原 SCRAM 门禁 Blob cb8750b4c8bfa19f60e978f8d14943f2f8820567，新核心 73aa4d3d23b8fe691a3bcf1d5a0e6cacaa571d30、新测试 d0be05cdfd4e782f4c42b0a3640b94ccf16bd0ec，均按原始文件 git hash-object 核对。boundary 精确脚本追加新专项，共享配置对应断言同步，JSON 静态核对一致，ready 命令原值不变；集中预计 374 项（359+15），未复跑历史 359 项、正式全量 boundary、Vite+、config:check、messages:check、docs:check 或 Windows 质量链。
+
+覆盖固定启动与认证粘包、逐字节拆分、启动身份/参数/SSL/取消/尾随/截断、方向与额外字段、明文/MD5/直接成功/其他机制、口令形状/SQL、签名触发合成连接 Promise 异步拒绝及同批后续帧不投递、非法尾部整批拒绝、提前连接成功、EOF/读取拒绝、挂起读取/交付和迟到结果、关闭拒绝/超时、同端口及连接重复或并行消费、端口漂移及非法预算。所有输入与证明/签名为合成夹具，未执行实际 pg SDK 或密码学认证。15 秒运行和 3 秒独立清理仅为主动取消及单调观察预算；不证明强制终止非合作端口、真实 Socket 或数据库后端回收。报告 socketClosed=false，其他全部真实签名、认证、连接、规划、目录/ACL、启动、数据库写入及生产准入同样保持 false。
+
+固定 npm 发布原件仍未取得，直连 Git 与 registry DNS 不通，未替换依赖或安装不同 SDK。编码前重新取得 AI_MISTAKES 完整 2409 行，前 663 行逐段查看，其余全文程序化规则核对并回读本次相关条目全文，未逐段展开其余历史日志，不声明正式全文通读门禁已全部满足。实际固定 SDK 的公开入口、受控 stream 接线、合成端密码证明/错误密码/错误签名与粘包实测、实际关闭证据仍待验收，不接入实际认证入口。未使用真实口令、不运行 Docker、数据库、Prisma、DDL/DML 或授权，不改依赖、锁、镜像入口、HBA、监听地址或 main；PR #308 保持 Draft、Assignee adui-dev，不合并。详见 [ADR-0080 第 11.8.55 节](adr/0080-gateway-trust-postgresql-transaction.md)。
+
+## 2026-12-11 · A9-07c3b2 固定上游密码学源码独立验证
+
+协作 Linux Node 22.16.0 恢复固定 pg@8.23.1 三份完整上游文件：sasl.js ea63b24130b6c04aac83bc8787a3dde46cf85683、utils.js 65aa4a182d322b1f8b00a313d10970306694d4dd、cert-signatures.js 5f8650624c077edd3ec6b7bd2b3ddc40bbd07c06，经实际 git hash-object 全部一致、node --check 三份通过。初次恢复 sasl.js 的 RFC 注释数字误抄被 Blob 门禁拒绝，未运行该版本，按源文纠正并重新检查。以清空环境的独立 Node 进程执行临时探针 7/7，137.053542ms，零失败、取消、跳过、todo。固定上游 WebCrypto 密码学路径与独立 Node 同步 PBKDF2/HMAC/SHA-256 对端交叉验证：正确口令及独立生成签名、错误口令、篡改同长度签名、服务端认证错误、错误/未扩展 nonce、迭代超限及其他机制。未使用真实凭据、网络、数据库或实际 SDK Client/stream/parser；结果仅适用于固定上游源码密码学模块，不证明完整发布包或受控传输已验收。
+
+固定锁 Blob c84d33e449f228fee0e2818966603a8713d78efb；实际 pg 固定原件请求再次 DNS 失败、npm cache ls pg 无输出，其他下载未取得，未安装替代版本。静态核对 getStartupConf、ConnectionParameters、serializer 的顺序和环境回退，实际 StartupMessage 字节及注册监听时序仍待固定包验证。下一步获取 pg 固定 14 包原始归档闭包并逐一验证 SHA-512 SRI，再装配受控传输；不要求真实数据库或零散 Windows 全量质量验收。未逐段重读 AI_MISTAKES 全文，因此不修改仓库代码/测试/配置/依赖/锁。boundary 预计 374 不变；本轮未执行正式 boundary、Vite+、共享配置、中文、docs:check、Windows 或 Docker。全部真实准入标志保持 false，PR #308 继续 Draft，不合并、不修改 main。详见 [ADR-0080 第 11.8.56 节](adr/0080-gateway-trust-postgresql-transaction.md)。
+
+## 2026-12-11 · A9-07c3b2 固定 pg 发布原件与真实 SDK 回环合成验证
+
+维护者上传的 14 个原始 npm tgz 归档 ZIP（SHA-256 fba5dd5132cc3386882f7c87b94280f08d146554ef8dfd4774a73b5ec60fe5d3），以当前固定 pnpm-lock.yaml Blob c84d33e449f228fee0e2818966603a8713d78efb 逐包验证 SHA-512 SRI，14/14；安全审核并展开 138 项归档成员，核对 manifest 及 14 个实际解析关系，ESM/CJS Client 相同，pg-native 不存在，无从临时依赖目录外加载的非内建 CommonJS 模块。不执行 npm 安装或脚本。独立合成 pg 原件获取阻塞解除；仍非真实工具镜像安装闭包、Provider 或 Toolchain 证据。
+
+Linux Node 22.16.0，清空子进程环境（仅 PATH）；原门禁 Git Blob cb8750b4c8bfa19f60e978f8d14943f2f8820567 与传输控制器 73aa4d3d23b8fe691a3bcf1d5a0e6cacaa571d30 精确恢复、语法检查通过，不修改正式源。真实 pg@8.23.1/pg-protocol@1.16.1 公共 Client、注入 Duplex 与实际 127.0.0.1 动态端口 TCP，独立 Node Crypto 合成对端验证密码证明与生成服务端签名。首轮 13/13，最终新增迟到口令回调后 14/14（696.417574ms），重新创建独立目录从原始归档重新装配及复跑 14/14（767.800898ms）；两次最终版零失败、取消、跳过、todo。临时探针 Blob 7b750d5f74bee4870b31a6e5403a8254b7338e48、SHA-256 f800ea7b106cf3c6bbe1cc95b8b8a62b8bb98c8cbfc99466ba2af03c23b84e3a；首次最终日志 SHA-256 e605b0ae0e97b292fbe9becce3d593f6c609f03e9e3d473dfb46c8924b56409a。已另行提供可复现材料 ZIP，不含 npm 归档、安装目录或凭据。
+
+覆盖正确口令粘包/确定性桥接逐字节分片、错误签名同 TCP 块后续就绪帧阻断、错误口令证明拒绝、明文/MD5/直接成功/混合机制/PLUS-only 拒绝、截断 EOF、沉默超时、非法尾随整批拒绝、未受控错误签名对照和超时后实际异步口令回调。错误签名受控路径 Promise 拒绝、connect 0、Client error 0，只投递 SASL final，不投递后续认证成功/就绪；未受控对照 Promise 拒绝、connect 1。五类降级负向只发送 StartupMessage，无后续口令/证明；迟到口令回调完成后无新增认证帧。14/14 实际双方 TCP Socket/注入 stream close、Client end、监听关闭与原端口重新绑定；未发送 SQL，成功 SDK Terminate 本地消费。无真实 PostgreSQL 或数据库后端，原报告所有真实准入 false，包括 socketClosed=false；实验回环关闭独立记录，不修改正式报告。
+
+未完成编码前错误复盘逐段通读，未改正式代码、测试、配置、依赖、锁，未将临时探针计入正式测试入口。boundary 预计 374 项不变；完整 boundary、Vite+、共享配置、中文、docs:check、Windows、Docker、真实 Provider/Toolchain RC25 及规划待验收。真实操作授权不变，不使用真实凭据、不启动数据库、不改 main、不合并 PR #308。详见 [ADR-0080 第 11.8.57 节](adr/0080-gateway-trust-postgresql-transaction.md)。
+
+## 2026-12-11 · A9-07c3b2 固定 pg 真实 SDK 独立回归固化
+
+新增两份仓库专项源码 gateway-trust-db-native-sdk-material.mjs（Blob 723eb5b7f253555b8d5a9f84d428a76606df5d67）及 gateway-trust-db-native-sdk.cases.mjs（Blob 94276bcf516106cf80fd538a5f3160a2ce55fd92），与最终本地实测字节一致。原认证传输和 SCRAM 门禁 Blob 73aa4d3d23b8fe691a3bcf1d5a0e6cacaa571d30、cb8750b4c8bfa19f60e978f8d14943f2f8820567 未变。固定十四包原始归档 SRI 已独立复核，展开树完整清单 168 项、469685 文件字节，SHA-256 7f876333be574dfd50cd73303ce2bf55e7132bd6319ee32c8adc07c624a1b299。核验十四包身份/解析关系、实际 pg/parser 公共加载路径、无 pg-native 及额外 CommonJS 加载；测试同长度篡改、额外文件和数据库环境继承拒绝。仅独占实验目录的固定材料，不等同生产安装图、文件权限或并发篡改防护。
+
+协作 Linux Node 22.16.0 首轮 15/15，TypeScript 5.8.3 strict checkJs 报 Socket data 的 string 联合类型不匹配（E-274）；以实际 Buffer 检查收窄并补强环境/回收后，最终两份 node --check 及局部 strict checkJs 通过，真实 SDK 16/16（827.032996ms）。重新从维护者原始十四包归档验证 SRI、全新目录展开及复制四份精确源码后独立复跑 16/16（919.298771ms），零失败、取消、跳过、todo，复跑日志 SHA-256 6c8b3fd6976b9b326367b72549bac2909c0ff617d2ff67d5c53b831591939638。十四项真实合成认证场景、两项材料/环境负向；正常及分片、错误口令、签名后同批成功/就绪阻断、五类降级、截断、沉默、非法尾随、未受控假就绪、真实迟到口令回调均验证。最终认证批次确定性收齐后交付，不冒称物理 TCP 分段。全部认证场景确认两端 Socket、注入 stream、Client end、监听关闭及端口重新绑定；失败回收钩子在监听前登记。未发送 SQL，Terminate 本地消费。
+
+本轮完整逐段读取编码错误复盘 2409 行，新增 E-274。固定 pg 专项需外部审核材料，保持独立于 ready/boundary，package.json、共享配置、锁均未变；boundary 预计 374 项，新增独立专项 16 项不计入其中。未运行全仓 Vite+、正式中文/文档检查、Windows 或 Docker。RC25 发布原件及实际公开控制接口尚未装配，不使用 pg 合成测试代替 Prisma 原生规划、真实数据库、ACL、事务或生产准入。保留全部真实拒绝状态，PR #308 Draft、Assignee adui-dev，不合并。详见 ADR-0080 第 11.8.58 节。
+
+## 2026-12-11 · A9-07c3b2 固定 RC25 材料闭包审核
+
+固定基线 a40a13b5176f306991a78f85e9fcbede78821ae3 已包含 §11.8.58 的独立 pg 专项，原 16/16 与复跑为历史实测，本轮未重复执行。以实际 pnpm-lock.yaml Blob c84d33e449f228fee0e2818966603a8713d78efb 和原锁图解析器 Blob d03fa30cbf19cf77cca9617dac0e533583bcf532 在协作 V8 执行现有纯解析函数，保留原 Linux x64 glibc 平台规则；从 apps/server 固定 @prisma/orm-postgres@8.0.0-rc.25 完整快照（含实际 Toolchain RC25 及 peer 上下文）独立遍历兼容边，得到 133 个完整快照、133 个不同包坐标、205 条兼容边、90 个必需路径可达快照、43 个仅可选路径可达快照，排除 54 个平台不兼容快照/边。本子图不含锁补丁；之前已收到的 14 个 pg 原件全部属于该子图，仅补齐剩余 119 个归档，不重复下载。此为原生控制接口独立合成实验的 Provider 依赖闭包，不是三工具整体 240 快照图或正式工具镜像安装名册，不证明实际加载、授权或生产完整性。
+
+实际子图存在九组同名多版本坐标：@types/node、pg-connection-string、package-manager-detector、undici-types、confbox、vscode-languageserver-protocol、source-map-js、vscode-jsonrpc、vscode-languageserver-types。后续不得使用单层平铺装配，须按具体锁快照及每条依赖边绑定解析槽位并验证所有实际加载路径。根 package.json engines.node 与固定工具 Dockerfile 均为 24.18.0，当前 Linux Node 22.16.0 不满足子图中 @voidzero-dev/vite-plus-core@8.3.8001 的 Node 22.18.0 及对应版本范围条件；不得将现有 pg 的 Node 22.16.0 局部验证推广为完整 RC25 运行证据。Node 24.18.0 Linux x64 独立发行归档及签名校验材料尚缺；独立运行时也不等同于固定 Docker 镜像身份。
+
+另行交付一次性 PowerShell 7 材料收集脚本 ADui-SCADA-PR308-RC25-material.ps1（SHA-256 747e7aac756f5b0477cdbb859e5ac123f8cfacd6cdc16e0e6e3b870f4c97996c），仅在已匹配固定锁的仓库根目录启动，读取锁及固定 119 包清单、从官方 registry 下载原始 tgz、按固定 SRI 验证每包和 ZIP 内原件，输出独立临时目录分卷 ZIP；另尝试官方 Node 发行归档和校验清单/签名材料，仅对照 SHA-256，不执行且仍须独立验证发行签名。脚本固定归档清单按 LF 排序文本 SHA-256 ea05f5cd3f2db45c39bfa736c85d0aae15ffdc1a889b79edb57dbf460f392462，和实际锁图输出的 119 项、2633 字节及 FNV-1a-64 ebbe77b9f4363f63 一致；本地静态校验名称、文件名去重通过，V8 执行同等锁行 SRI 提取规则逐项匹配 119/119。当前协作环境再次实际请求 registry.npmjs.org 与 nodejs.org 均 DNS 失败，未取得新归档或运行时；无 PowerShell 环境，未实跑下载脚本，不宣称下载、ZIP 或 Node 签名已经验收。无需真实凭据、安装脚本、工作区依赖、Docker、数据库或 SQL。
+
+本轮仅新增材料计划及证据文档，未修改仓库代码、正式测试、依赖、配置、锁、镜像入口或 main；未完成本轮编码前错误复盘全文重读，不提前编写正式装配代码。独立 pg 专项历史 16 项、boundary 预计 374 项不变，本轮未运行全量质量链。下一步仅在取得固定原件及合格独立 Node 运行时后按精确解析槽位装配 RC25，核对公开入口与受控同连接生命周期，再推进规划及目录/ACL；所有真实数据库、写入、生产及独立操作授权保持拒绝。PR #308 保持 Draft、Assignee adui-dev，不合并。
+
+## 2026-12-12 · A9-07c3b2 固定 RC25 材料及独立运行时局部实证
+
+基线 0da63edb1a1e051334f49d2386b659d7bc331453。实际读取新增 119 原始 tgz，顶层 package.json 身份和文件名匹配 119/119，无重复坐标；协作 Python 计算原始 SHA-512 SRI，V8 现有固定锁图独立计算预期 119 项，规范名册 14057 字节，双方 SHA-256 10355616e9f3acd2f649ef4401565adbe0b3920a9d47510695e10ab32cfd6991 一致；V8 摘要函数经 abc 已知向量自检。首次临时探针误以为全部归档顶层目录均为 package，实际部分 @types 使用不同目录，修正为唯一顶层普通 package.json 并复验通过；未修改正式归档审核代码，不作完整 tar 成员安全审核通过判断。
+
+独立 GPG home 实际导入 Node 官方 release-keys 发布者公钥，官方完整指纹 C82FA3AE1CBEDC6BE46B9360C43CEC45C17AB93C，验证返回 GOODSIG、VALIDSIG，签名明文与随包清单 cmp 退出 0；GPG 本地 ownertrust 未设置，官方指纹独立比对。Node 发行 SHA-256 55aa7153f9d88f28d765fcdad5ae6945b5c0f98a36881703817e4c450fa76742 与签名清单一致，独立已核验 bin/node 在 env -i 下实际输出 v24.18.0/linux/x64/glibc 2.41，退出 0。不执行 npm 生命周期、第三方包入口或 SQL。
+
+实际静态读取 RC25 原件 exports、控制 facade、Toolchain createControlClient 及默认 PostgresControlDriver，尚无真实加载/同连接规划运行。旧 14 包的历史原件及证据包可定位但原始字节复制实际拒绝；正式代码前错误复盘全文已获取但未逐段通读，故仅四份文档。未执行 Windows/Vite+、完整文档检查、联合 boundary、pg 复跑或真实 Docker/PG；boundary 预计 374 项、独立历史 pg 16 项不变，全部真实准入保持拒绝，不修改依赖、锁或 main，不合并。详见 ADR-0080 第 11.8.60 节。
+
+## 2026-12-12 · A9-07c3b2 完整 RC25 独立原生接口实证
+
+基线 8fd2aa9dece4c6e71a15854751462608f2743552。实际取得两份合计 133 个原始 tgz；逐包 SHA-512 SRI 规范名册 15646 字节、预期/实际 SHA-256 489a523c53d91e368cfce28ca54d2aa851754a2331e07ebdd605652e9e88ea1a 一致。锁图投影 4175 字节，独立 SHA-256 16bfffb4d7438bf25bf211e18183a21b3092e0cff38212bd994e9b2a7258697b 一致。首次手工转写索引数组少一个空项，数量断言拒绝，按显式索引恢复及核对完整图摘要（E-275）。实际展开 5690 文件/150830573 字节、205 精确链接、9 组多版本分槽，无安装脚本。两份独立目录装配名册与探针输出一致。
+
+Linux 固定 Node v24.18.0、x64、glibc 2.41；非 root、清空环境、Node permission 限读及宿主 30 秒预算，OS 网络 namespace 受限未建立。真实公开模块导入及 482 不同文件 URL、49 对跨槽位解析核验，原始 SDK 代码未修改。合成 Client 三次元数据 SELECT、一次 descriptor 创建、重复连接拒绝、关闭幂等及关闭后拒绝通过；首次探针误判 descriptor options，实际包含 DateStyle ISO（E-276）。实际并发调用两次进入 descriptor，实验同步消费仅接受一次；真实 close 吞掉 end 拒绝对照。真实 introspect 事务内/外分别捕获 19/20 调用，事务内两次配置/恢复无 BEGIN 或 ROLLBACK，外一次配置及 BEGIN、ROLLBACK 各一。仅合成查询接收，不发数据库 SQL；不宣称真实同连接 SCRAM、PG19 事务、GUC、目录、ACL、预览、严格验证或后端回收。
+
+独立复跑日志 SHA-256 7e276cefe29e778f3a8e464097af48668d1fb3d14ae1a251babdcc1bee2e4fe7，cmp 退出 0，装配日志 SHA-256 c7595be5605175241250087e93bceee05905d47833f5675505b447a2412a7a77；实验源、图、日志另存证据 ZIP（SHA-256 7c19a2ff31ca245d4e4b6c77225fcb430f53d0dae0c93a64c3fc2acca4be0438）。错误复盘全文取得但只完成部分逐段通读，本次未新增正式代码，不计入正式专项测试数；boundary 预计 374、独立 pg 历史 16 不变，未重跑 pg、正式 Vite+、文档检查、Windows、真实 Docker/数据库。当前实际授权不变，真实准入保持拒绝。详见 ADR-0080 第 11.8.61 节。
+
+## 2026-12-12 · A9-07c3b2 固定合成认证同连接交接实际回归
+
+基线 f2249e2c9963f9b5c497497065de86df742dc160，编码前逐段重读 AI_MISTAKES 全文（Blob eb38b673d7c7f7ce61fc1f5f0444fb539c757aab），复核当前 ADR 及原传输/认证/真实 SDK。使用前批独立核验并装配的固定原件，从 133 槽位复制 pg 精确十四包至独立临时 node_modules；既有材料清单的 168 条目、469685 字节及 SHA-256 7f876333be574dfd50cd73303ce2bf55e7132bd6319ee32c8adc07c624a1b299 实际验证通过，并验证同长度篡改及额外文件拒绝。固定 Node 24.18.0 首轮 SDK 测试因其自动注入 NODE_TEST_WORKER_ID 被旧白名单拒绝；仅补入此精确变量，旧 SDK 专项 16/16 后新增四项实际 20/20。未运行安装脚本或连接真实数据库。
+
+固定探针门禁专项 24/24（原 15 + 新 9）；真实 SDK 20/20（原 16 + 新 4）。最终在独立目录清空环境执行 env -i PATH=/usr/bin:/bin <固定 Node> --test gateway-trust-db-native-auth-transport.cases.mjs gateway-trust-db-native-sdk.cases.mjs，44/44，零失败/取消/跳过/todo，778.227742ms，退出 0，原始日志 SHA-256 ff83c8ff266566b9932c82228737dc522eba5f223151c644d5c6207b51a4b5de。真实 pg 仅与独立合成回环 TCP 对端交换认证和固定 Query 帧；不执行 SQL。正常与分片同一 Client 一次连接三次 query；错误签名零 query；错误行值无 DataRow 交付、无追加回滚。每个实际场景双方 Socket/监听结束与端口重绑仍须通过。
+
+固定 TypeScript 6.0.3 CLI 使用 --allowJs --checkJs --noEmit --strict --target es2022 --module nodenext --moduleResolution nodenext --types node --typeRoots 指定固定 @types/node 槽位 --skipLibCheck 对四个变更 MJS 与原 SCRAM MJS 实际退出 0；同五文件 node --check 退出 0。测试/类型检查对应实际 Git Blob：auth-transport 7d04270f49ad4b4185ddcb56f51ed2e02beb6427；auth-transport.cases 75a1e363b86021a0fc80ea092703b7e15fef169a；sdk-material 8902116ae39febdc4753cbe36d19bcc13dffd19e；sdk.cases f706b7cfc30a6b04f474c1f5a3c716ca7d5060ca；未变 scram cb8750b4c8bfa19f60e978f8d14943f2f8820567。未执行全仓 Vite+、文档检查、完整 boundary、Windows、Docker、PG19、原生规划与权限验收。boundary 预计 383 项、独立 SDK 20 项不并入；保持全部真实准入 false，不修改依赖、锁、脚本入口或 main。详见 ADR-0080 第 11.8.62 节。
+
+## 2026-12-12 · A9-07c3b2 固定 RC25 与 pg 同一认证连接读取联合回归
+
+基线 d10b26462c97785b9e709789fdca7577846192e3，先恢复并逐一核对原 auth-transport、auth-transport.cases、scram、sdk-material、sdk.cases 五份 Git Blob，固定 Node v24.18.0 实际基线 44/44（778.994668ms）。独立 RC25 材料目录从已验证原件装配树复制；133 槽位、205 边、5690 普通文件、150830573 字节，完整摘要及链接见 ADR-0080 第 11.8.63 节。Node 二进制 SHA-256 41a74efb34cbde5c7632cdac0cf8bd1a14d0b8d73dc1e82755014d9a9ce70f5c。运行目录四份最终变更源码 Git Blob：control-handoff 696e0856a82874d5442571cdced6e2ee2e80cb20；control-sdk-material 27fbb7234bd5f909c24dfe27e58c71eb044fca69；control-sdk.cases e2f4a7598b0f6fea1a36518b0d60cee980464bee；sdk.cases 5f0fe2cd3de12317ceef9703a1671b8cd8090166；其余四份原模块不变。
+
+实际最终在该独立目录（不是完整仓库；含原固定十四包 node_modules、rc25-fixture/graph.json、slots、probe、固定 node）以非 root oai、env -i PATH=/usr/bin:/bin 执行固定 node --test gateway-trust-db-native-auth-transport.cases.mjs gateway-trust-db-native-control-sdk.cases.mjs。61/61、0 失败/取消/跳过/todo、4459.980987ms、退出 0，日志 SHA-256 c2d66f178abd4d44f115cab8d29ff82938782a4e7aa281f695d0cf0cbe9fbc96。第二文件复用原 SDK 测试注册的 20 项，新增 17 项中 12 项逻辑端口替身、4 项真实 RC25 公开驱动与真实 pg 回环、1 项独立材料篡改回归。两次正向一次 connect 与三条固定 Query，实际回环对端密码学证明匹配、终止一次、双方 Socket/监听回收和端口重绑；错误签名零 query，错误行值两条 query 后无 DataRow/回滚；所有真实准入仍 false。合成对端未执行实际 SQL。不是 PG19 事务、GUC、实际后端回收、目录/权限或规划实测。
+
+四份变更 MJS 实际 node --check 退出 0；固定 TypeScript 6.0.3 CLI 对四文件执行 --noEmit --allowJs --checkJs --strict --target ES2023 --module NodeNext --moduleResolution NodeNext --types node --typeRoots 指向固定 @types/node 槽位，退出 0（动态公开边界使用最小结构类型，非上游声明完整兼容验收）。原中文检查器 Blob 3b0b0a862ca3b15018d8fbd04cbb8f1eceb99cd9 在四份变更文件加六份空配置占位的独立目录实际检查 10 文件通过。初次真实接线 34/34，静态独立模块解析的 TS2307 五项和非 root 初次联合 60/61 的 EACCES 已按 E-278/E-279 修复，最终复验通过。未执行完整 config:check、全仓 Vite+、中文、文档、Windows、Docker、正式 boundary 或真实 PostgreSQL。boundary 预计 383、独立 pg 20 项不变，真实专项不进入默认 ready；不叠加已含测试计数，不修改依赖、锁、实际入口或 main。
+
+## 2026-12-12 · A9-07c3b2 固定 RC25 计划与严格校验合成目录联合回归
+
+基线 043856ed3f8caa756db491db23e3797ff69bc94b，原八份模块与远端 Git Blob 核对一致，固定 Node v24.18.0、非 root、隔离环境实际基线 61/61（6174.646196ms）。复用原固定 RC25 133 槽位/205 边/5690 文件及 pg 十四包材料。真实原件独立探查取得 20 条规划与 19 条严格验证请求，按完整 SQL UTF-8 和参数序列固定摘要；只在本次新增离线合成目录中使用，不修改已认证连接或实际 SQL 门禁。
+
+最终在独立材料目录以非 root oai、env -i PATH=/usr/bin:/bin 执行固定 node --test gateway-trust-db-native-auth-transport.cases.mjs gateway-trust-db-native-control-sdk.cases.mjs gateway-trust-db-native-control-plan.cases.mjs。67/67、零失败/取消/跳过/todo，4309.71929ms，退出 0；日志 SHA-256 47f711f1234ade3ff97f819c2480dfca2932299fbf25c8701d2d879ba074c45d。新增六项实际：真实 SDK 同逻辑驱动计划预览/缺表严格拒绝、匹配表严格通过、三个固定序列/参数/生命周期负向测试及真实 SDK 事务外 BEGIN 拒绝。计划精确一个 additive 操作、一条建表 SQL 预览，缺表三路径、匹配零差异；五项输出设置仅在合成模型内按固定序列恢复。逻辑创建/关闭各一次；无实际 SQL 执行或实际事务，空临时迁移目录没有生成文件。
+
+两份新增源码 node --check 及固定 TypeScript 6.0.3 CLI --noEmit --allowJs --checkJs --strict --target ES2023 --module NodeNext --moduleResolution NodeNext --types node --typeRoots 指向固定 @types/node 槽位实际退出 0。原中文检查器在独立局部目录共检查 12 个自有代码或配置文件，退出 0；不是全仓文案检查。最终实测 Git Blob：control-plan-transcript 539d7a204d2907d272b40ddf6087161ed2e7b27b；control-plan.cases a82814e6cdb6e76e311100fb0de4aed4e8076441。E-280 至 E-282 记录候选阶段实际问题与修正；最终无失败。未执行全仓 Vite+、config:check、docs:check、正式 boundary、Windows、Docker、实际 PostgreSQL、真实规划或后端/GUC/事务验收；原入口、依赖、锁与全部真实准入不变。新增专项独立于默认 ready/boundary，原预计 383 与独立 pg 20 项不变。详见 ADR-0080 第 11.8.64 节。
+
+## 2026-12-12 · A9-07c3b2 固定 RC25 同一认证连接规划线协议联合回归
+
+基线 04b1f9fdb165bf4533eaedb0c1af6ca02a7c8f6a，原十份专项源码 Git Blob 与远端一致。复用原固定 Node 24.18.0 Linux x64、pg 十四包、RC25 133 槽位/205 边/5690 文件材料及公开接口。依据上一轮真实 RC25 请求日志及固定 pg serializer 独立 Python struct 计算 20 个批次长度、完整原文 SHA-256 和帧数，校验复用后 19 个批次；确认真实 SDK 输出与金样吻合。真实 pg 和 RC25 在合成回环 TCP 上共用一次 SCRAM 认证连接，固定 BEGIN、20 条规划请求、一项 additive SQL 预览（不执行）、19 条严格校验及缺表三路径、固定 ROLLBACK 与实际测试连接/监听资源回收。成功场景均 39 条目录请求、141 个客户端查询帧含事务首尾、328 个事务交接协议消息。合成对端与门禁使用同一固定响应模型；空结果零列 RowDescription，非真实数据库目录元数据。未连接实际 PostgreSQL、未执行实际 SQL、真实事务/GUC/目录/权限尚未验证。
+
+最终在独立材料目录执行非 root oai、env -i PATH=/usr/bin:/bin、固定 Node --test gateway-trust-db-native-auth-transport.cases.mjs gateway-trust-db-native-control-sdk.cases.mjs gateway-trust-db-native-control-plan.cases.mjs：73/73、零失败/取消/跳过/todo，6956.681433ms，退出 0，日志 SHA-256 c97ca996f4bcacdcc4212a423392be5435c08f4b94041d6409363a12181d8601。新六项为完整批次、双向逐字节分片、响应漂移、Bind 参数篡改、额外 Sync、错误签名。客户端篡改均仅 BEGIN 到达合成对端，无规划请求；错误签名零事务，响应漂移仅 BEGIN 与首个完整五帧查询到达，均无成功报告。原 67 项保留，无测试重复注册。六份 MJS node --check 与固定 TS6.0.3 CLI --noEmit --allowJs --checkJs --strict --target ES2023 --module NodeNext --moduleResolution NodeNext --types node --typeRoots 指向固定 @types/node 槽位退出 0；原中文检查器 Blob 3b0b0a862ca3b15018d8fbd04cbb8f1eceb99cd9 在局部六份代码及六配置占位文件检查 12 个文件通过（非全仓）。E-283 记录候选 JSDoc 实际 TS7006 修正。最终实测 Git Blob：auth-transport a41c72a581a4ecb2a43f987768643686904b55e1；control-wire 5a0cb33f0470e2d0a1164eec526380686418c1ba；sdk.cases 348e7245fe37793b9b09b0918b8cd27bf320952b；control-plan.cases bef32c560fbac939d393c3b336b3d7e45bee610b；control-plan-fixture e8a78e54cf35702989f50ca78dbec6943b2ed9b4；control-sdk.cases 1a0716c06d00d3fb19ea42728e5639aefdee255b。未运行正式 Vite+、config:check、docs:check、全仓 messages:check、正式 boundary、Windows 或 Docker；原默认入口/依赖/锁不变，boundary 预计 383、独立 pg 20 项不变，不将局部联合结果重复累加。planningConnectionVerified、databaseAdmissionPassed 等实际准入均保持 false。见 ADR-0080 第 11.8.65 节。
+
+## 2026-12-12 · A9-07c3b2 实际十表候选静态取证（非原生回归）
+
+基线 a89d4fd55166f3b81a7bad497f7f6feb883fe0ac；GitHub 插件读取该提交固定文件，独立 JavaScript UTF-8 SHA-256 实现以标准 abc 金样自检后复算以下五份源码，与 gateway-trust-plan-review.mjs 的固定值全部一致：
+
+| 文件（apps/server/prisma）   | SHA-256                                                          |
+| ---------------------------- | ---------------------------------------------------------------- |
+| contract.prisma              | e35bc6e946220df310ce39bdc61e3072ac00630c76efdbb449770e6606e8d61b |
+| initial-comments.sql         | 06a47418f3477c263cb19c7a3550a6be3810a4ffd9c22afada7ecd28f6322fb7 |
+| gateway-trust.prisma         | ee499b716f81a3dd83a9bce223580875a69a81cd97f5d0945db13c8f10832452 |
+| gateway-trust-comments.sql   | 49feff507c67e09fecc6316ee9c5fd6b998faacb24954497eda2ec84f9444156 |
+| gateway-trust-inventory.json | d9bd8fecb23c45fda9130b992358c42e36ec942e2da57b9fb00bec18a4b98d76 |
+
+独立解析固定 PSL 模型、物理列名、主键、索引、CHECK、关系及表映射，十二表和十表无重名；十表的模型与上述对象名集合均与库存逐项相符。按库存目标精确比较全部 COMMENT ON COLUMN/TABLE/INDEX 语句，88+10+32=130 条均有中文内容、零重复、零缺失或额外目标。22 个非主键索引中 12 个唯一，12 个外键的 onDelete/onUpdate 均为 Restrict；其中唯一指向基准表的是 scada_gateway_mappings_version_fk，引用 scada_project_versions 的 tenantId/projectId/revision/contentHash。此检查只是源级对象名、注释目标与固定摘要核对，不是 PSL 编译、生成契约语义复算、SQL 执行或原生计划审核。
+
+原件审查锁中 baseline/contract.json、candidate/contract.json、review.json 的字节摘要仍存在，但本会话未取得这三份原始文件，不重新发射或伪造契约。已核对原单表 fixture、transcript 和 wire：20/19 请求名册及 39 批次只适用于现有固定合成探针；未证明实际候选具有相同请求、参数、类型元数据、响应或计划。后续按 ADR-0080 11.8.66 固定独立基准/目标证据和原生请求名册。
+
+当前 Linux Node.js 22.16.0，git ls-remote 直连 GitHub DNS 失败，当前挂载及 Library 标题检索未找到上轮固定 Node 24.18.0、RC25 133 槽位和 pg 十四包的原件。AI_MISTAKES 当前全文已取得（2466 行，含末尾空行），但未逐段通读，按 AGENTS 仅修改文档。未实际执行 73 项历史联合回归、新原生回归、正式 Vite+、类型、中文、文档或全仓质量链；原 boundary 预计 383、独立 pg 20 项保持，不新增或重复累计测试。未执行 Docker、PostgreSQL、DDL/DML、迁移、授权或生产操作，所有实际准入保持 false，PR #308 继续 Draft。
+
+## 2026-12-12 · A9-07c3b2 实际十表固定原件及原生合成规划取证
+
+基线 75125ebce6a55d57d3aa40dbb608d2acfa751638。维护者重新附加四份原始 ZIP，实际 SHA-256、CRC 及成员数量核对如下：
+
+| 原件                                              | SHA-256                                                          | 成员数 |
+| ------------------------------------------------- | ---------------------------------------------------------------- | -----: |
+| gateway-trust-contract-1KsPwn                     | cd5dec378164565f8d08ccde325b9e2d198a4db584c01a35beeabe711c41c2eb |      3 |
+| ADui-PR308-Node-v24.18.0-linux-x64-material       | 71fe06b6919206da56a47e6f89e95b469ad89dca53665909884e29616cdb0392 |      3 |
+| ADui-PR308-RC25-npm-01-of-01                      | cb4a6251772942a051a38a529f1a166bbcf99af9604cb606cc0bc7ca6fde3c5f |    119 |
+| adui-pg-material-5ca5690639394355be69f50308a2e97a | fba5dd5132cc3386882f7c87b94280f08d146554ef8dfd4774a73b5ec60fe5d3 |     14 |
+
+实际 Node 发行归档 SHA-256 55aa7153f9d88f28d765fcdad5ae6945b5c0f98a36881703817e4c450fa76742 和取出的 bin/node SHA-256 41a74efb34cbde5c7632cdac0cf8bd1a14d0b8d73dc1e82755014d9a9ce70f5c 与 §11.8.60 已独立签名核验的值相符，实际版本 v24.18.0；本轮复用已核验签名绑定，不重复运行 GPG。固定锁 Blob c84d33e449f228fee0e2818966603a8713d78efb 独立推导 133 坐标/205 兼容边，紧凑投影 4175 字节 SHA-256 16bfffb4d7438bf25bf211e18183a21b3092e0cff38212bd994e9b2a7258697b 与历史一致；133 份归档 SRI 规范名册 15646 字节 SHA-256 489a523c53d91e368cfce28ca54d2aa851754a2331e07ebdd605652e9e88ea1a，展开文件名册 5690 文件/150830573 字节 SHA-256 b16df91c5d06f86ea00ca545990f66aae6693b67bbdcd1ea5e503be3b2d277a9，均与固定值相符。独立物理槽位及链接目标复核，不执行安装脚本。临时装配初稿误假定所有包根目录为 package，三个 @types 包实际不同；修正并重新核验成功，属于独立实验装配问题而非仓库代码变更。手工传递锁图时一处空边数组遗漏，经索引名册重建后精确匹配已审核摘要。独立实验加载器核验紧凑投影，不称原仓库材料加载器的 c90b3bb7 原始 graph.json 摘要复验成功。
+
+实际读取三份原始发射文件：baseline/contract.json 110385 字节 SHA-256 715e66ae145d69dbce57c56ddad7bf8cb4569b5ae047abc9bd9ffd73d8e0887d；candidate/contract.json 209557 字节 SHA-256 263df494f208f9d4d629bcbfe9c17647819c828cd2044eccc93d616bb6708e15；review.json 2472 字节 SHA-256 9e08c1ec2a65af6c72646444911e531cc587c603fb440834831595fccbd0ab7b。复算新增十表语义 SHA-256 e80915ce7498a89ee3c4c5e3c94ef533b374d6edd0844c030074f571fe0a6bb5；基准 12、目标 22、去除十表后完整原存储命名空间相等，新增表与审核报告相同，未生成新契约。
+
+真实原生逻辑和内存协议解析两个独立探针各完成 10 场景/11 次调用。基准十二表严格校验零差异；原十二表同一逻辑驱动上候选计划恰好 44 additive 操作、44 SQL 预览（10 CREATE TABLE、12 CREATE UNIQUE INDEX、10 CREATE INDEX、12 ALTER TABLE 外键），完整有序计划公开 value SHA-256 8221d9b911b37e7786a4c5bad7e1147e947f74f839477f20d8c990aeee04f86d，独立比较全部操作 ID；有序 operations 摘要 cdba18d6f8091f70556fbe6754da1cf511f840d81e92be0501b43534fdbaf592、preview.statements 摘要 a97845ff5ff025f016b1b75d748ac6d919c25a4c11a45063b4b68b28298f2376。目标 storageHash 2d92a256136a7a5eba77d08a936fe85e66c1d1632d43bbb759f00b5ddf3d41de。计划不改变原目录，随后真实 strict 拒绝，188 条差异（10 表、88 列、10 主键、22 索引、12 外键、46 CHECK），完整 issues SHA-256 fe6e2a216d14f7b64f5657acba6df800b35635d7e02ad2b2c7ee6e8a884de824；独立二十二表目录严格零差异。七类负向目录分别产生 1、1、2、1、1、1、1 条差异：原工程表列可空性、主键列序、增量到原工程版本外键目标列序、唯一索引、缺 CHECK、额外表及 RLS。每场景一次 descriptor 创建与一次逻辑 end，临时迁移目录保持空。目录行由同一契约派生，属于合成自洽性验证，不能替代独立物理目录证据。
+
+最终真实 pg-protocol@1.16.1 serialize、Parser 和 pg@8.23.1 Result 实验编解码匹配所有原 20/19 固定查询对象/参数及既有客户端批次长度、SHA-256、帧数；各响应有明确列描述（含空结果）、文本 OID、NULL、数据行、命令标签及合成 ReadyForQuery/T。OID/列元数据均为源审查后选定合成值，未向实际 PG19 取证。每个响应完整及逐字节送入实际 Parser 后 Result 深比较相等。最终 11 次原生调用，共 210 请求、742 客户端帧、5777 服务端帧、4881 行、720483 服务端字节（按一次名册计数，不重复计入两种分片）。基准 verify 19 请求/42557 服务端字节/367 帧、向量摘要 27eb4d7eddd590ef025cb389d1cdb6b15e6a676f09954e18beee4cc1dadb4566；计划 20/42625/372，向量摘要 731de69589222479aa893d022ae6925fe1d2c7ab5a704f6789efa2312cb09cc7；完整目标 verify 19/84617/656，向量摘要 33d8b5701d32997a29d45fb374e454a81da7416da81687ec96b89c752411d2e1。独立用固定 RC25 实际公开入口及模块解析槽位审核；直接逻辑探针记录 477 模块 URL/47 实际跨槽关系，编解码探针记录 462/40（部分解析器在 hook 前从已审核槽位加载，非全部加载边计数）。未使用真实 pg Client Socket，未实际进行 SCRAM 或真实网络帧交付。
+
+最终 Linux 非 root oai、清空环境、固定 Node 读权限、宿主 45 秒上限；libseccomp 禁止 socket/connect/bind/listen/accept/accept4，实际 socket 调用以 EPERM 拒绝。逻辑实验日志 SHA-256 a0b58184277c1f20cf40a81304e844f68315e9b378f091176d82c5b4a818eecc；内存协议最终两次均退出 0，日志逐字节一致，SHA-256 3147872de5a333b1b267bee0fa29fbfe14c48ca4866b850571645464deddf0c5。实际临时源码 candidate.mjs SHA-256 6cac5feedd71383702fa1da48fcfb003137148ca4aa298529db76d4cd181a5e3，candidate-wire.mjs 0651707f6cc1792ac66dac44d0ec3b9510e184e0896175725de43f4cdf9ab0f1，wire-roundtrip.mjs 1ee7781a540a9c29f9d90e7ae5cb615bc81585d74c4b062b20286633650734b5。证据 ZIP ADui-SCADA-PR308-RC25-candidate-evidence.zip SHA-256 2b7f66161beaaa7ccfb5c4942bb93d28e2efe5f717d922e18a074717a33e1fe9，含原始日志、临时源码及复现条件。原 73 项联合专项未复跑，以上不是仓库 Node 测试套件通过数；AI_MISTAKES 全文取得但未逐段通读，依 AGENTS 不提交正式代码。本轮未执行正式 Vite+、类型、中文、文档、全仓、Windows、Docker、PG19、真实 GUC/ACL 或实际事务；默认 boundary 预计 383、独立 pg 20 项及所有实际准入不变。见 ADR-0080 第 11.8.67 节。
+
+## 2026-12-12 · A9-07c3b2 固定实际候选双向批次回归
+
+父提交 7813ff642cbb908a9c0d575c7b736f9bd307021d。本轮重新核对四份历史原件 ZIP 与上一轮证据 ZIP，五份 SHA-256 匹配，已有固定实验槽位及 Node 二进制仍在；GitHub Git 直连 DNS 实测失败，采用 GitHub 连接器逐文件核对 Git Blob。错误复盘原文完整重新取得并程序逐行筛查，原防复发段落及本批相关条目详细审查，未声称所有历史案例逐字逐段人工式通读。只新增独立合成协议专项，不改生产执行入口。
+
+从上轮已固定原生 RC25/pg 内存编解码探针仅追加实际完整请求/响应字节记录，非 root、清空环境、宿主 45 秒限制、沿用 libseccomp 六种 Socket 系统调用拒绝与 EPERM 探针，实际退出 0。全部 210 对请求/响应长度和 SHA-256 与历史实际日志一致，十场景原件名册 55 个唯一批次，JSON 305002 字节，SHA-256 30a0d302c622ef8971ab0a8308d1f1444aea6086f1b6ae07dfae589511051985。完整及逐字节测试均使用同一已固定原始数据，未新造预期响应；上轮 44 项计划与 188 缺项等仍为原生内存实证，非本批 TCP 结果。
+
+新增 gateway-trust-db-native-control-candidate-wire.mjs 及 .cases.mjs，实际测试源码 Git Blob 分别为 dffa69c3b98fc958b3edb763a30b629b65d8d183、1692d43d5ac6b2f004357d367fc87b0afc081b19。固定 Node v24.18.0 非 root 最终 24/24、0 失败/跳过/取消，232.933857ms、退出 0（十场景完整/逐字节各一次，加四项组合负向与复制隔离）。两份 node --check 通过；固定 TypeScript 6.0.3 局部 allowJs/checkJs/strict/noEmit/NodeNext，第一次独立命令缺少显式 --types node 产生 TS2591，补齐固定 Node 类型名册后退出 0，未修改项目类型配置；最终代码复验通过。使用原中文扫描器 Git Blob 3b0b0a862ca3b15018d8fbd04cbb8f1eceb99cd9 及六份空配置占位独立验证新增两文件，退出 0，不称全仓中文检查通过。
+
+证据 ZIP ADui-SCADA-PR308-candidate-wire-evidence.zip SHA-256 d4130fc9c961ae21ee159afd6c1927b0944508af9db04cf844a6635a106efe60，含两份源码、固定原件、临时捕获源码、日志、摘要及复现说明。原件置于独立目录 scripts/rc25-fixture/candidate-wire-fixture.json，仅独立专项使用，未提交第三方归档或安装树；此处不纳入默认 ready/boundary。原认证传输代码未修改、未新做 SCRAM 或 TCP 接线、未复跑历史联合 73 项；正式 Vite+、全仓类型/中文/文档、Windows/Docker、真实 PG19 与后端身份、事务/GUC/ACL、回滚回收均待。boundary 预计 383、独立 pg 20 项不变，不把新增 24 项计入历史联合通过数。全部真实准入关闭。
+
+## 2026-12-12 · A9-07c3b2 实际候选原生 SCRAM 同连接 TCP 合成专项
+
+父提交 7407ce0869a771d599bc724a7df4e13f530258c0。原始四 ZIP 与两轮证据 ZIP 的六个 SHA-256 全部实际一致，固定 Node 二进制 SHA-256 41a74efb34cbde5c7632cdac0cf8bd1a14d0b8d73dc1e82755014d9a9ce70f5c、三份原始契约和 305002 字节协议原件均复核。由已审阅紧凑投影恢复独立 RC25 槽位和十四包平铺 pg 专项目录，原 pg 加载器完整 168 条路径/469685 字节名册通过；RC25 新明确紧凑加载器在实际执行前后核对 133 槽位、205 边、5690 文件/150830573 字节及完整摘要，固定 Node 和实际公开模块解析边界保持不变。原 c90b3bb7 图文件仍未恢复，原入口拒绝紧凑图，未以另一摘要替代原校验。Git 直连 DNS 实测失败；恢复原源码逐份复算 Git Blob 与远端一致（一次单表向量转写误差由 Blob 核对发现，修复后才运行）。错误复盘全文重新取得并程序逐条筛查，相关案例详细复核，未逐段通读全部历史案例。
+
+旧 pg 20 项和上一轮候选字节门禁 24 项在接线前及首轮接线后分别实际联合 44/44；原 39 请求候选计划的完整与逐字节 TCP 两项实际 2/2。最终增加连续基准与候选场景，复用原始 baseline 19 向量和 delta 39 向量，固定 58 请求紧凑 JSON 9007 字节、SHA-256 90d1c5e8de8b431719d2cfb33aef5908cddbbf3cfb17b2049adbc3be6a099d3c；206 客户端/1106 服务端目录帧、127739 服务端字节、858 行，另有合成 BEGIN/ROLLBACK 共 6 帧。实际固定 RC25 同一 Client/控制器先基准 strict 零差异，再候选 plan 精确 44 项、44 条 SQL 预览，完整公开 value 摘要 8221d9b911b37e7786a4c5bad7e1147e74f839477f20d8c990aeee04f86d；随后目录仍为基准，strict 拒绝 188 项，完整 issues 摘要 fe6e2a216d14f7b64f5657acba6df800b35635d7e02ad2b2c7ee6e8a884de824；独立完整目标及七类漂移完整 issues 摘要与 §11.8.67 实证一致。每次实际底层命令与行数、原固定 SQL/有序参数摘要、完整线协议批次和原生最终结果分别核对；临时迁移目录空，无预览 SQL 转发。
+
+最终 11 场景（原十场景与连续组合）各完整/逐字节 22 个合成 TCP 回环，单次场景名册合计 268 目录请求、948 客户端/6883 服务端帧、848222 服务端字节、5739 行，双模式实际 536 目录请求、15662 目录帧，另 132 个事务包络帧；不计八个故障回环的部分请求。8 个故障：错误服务端签名零查询、Bind 漂移及额外客户端尾帧不交付任何候选批次、响应篡改/截断/沉默均不交付首个候选响应、提前结果与完整线协议后错误结果均拒绝。全部故障无成功报告，不发送后续回滚请求；已建立逻辑驱动者独立确认创建和结束各一次、Promise 已结算。实际 pg 合成证明、单次连接、双方 Socket close、stream close、client end、监听停止和原端口重绑独立断言；成功场景精确 BEGIN/候选目录/ROLLBACK。两项材料负例为紧凑图旧入口拒绝及等长篡改、坏候选材料认证前零读/零交付/零 probe 且关闭一次。仅真实 SDK 与合成回环 TCP，不连接实际 PostgreSQL，不执行 DDL/DML/实际 GUC，不证明真实后端物理回收或 ACL。
+
+最终协作 Linux 非 root oai，env -i PATH=/usr/bin:/bin，固定 Node v24.18.0，独立运行 node --test gateway-trust-db-native-control-candidate-sdk.cases.mjs gateway-trust-db-native-control-candidate-wire.cases.mjs，78/78、0 失败/取消/跳过/todo，14931.196943ms、退出 0；原 pg 20、候选字节门禁 26（增加连续场景两项）、新增真实 SDK 回环 32（22 正向传输、8 故障、2 材料）。日志 SHA-256 cc9bc4512cc1cf412ea6b27b152e5d2123342f42869e3162b6fa59aac5aef7ed。固定 TS6.0.3、@types/node 24.19.2 局部 allowJs/checkJs/strict/noEmit/NodeNext/ES2024 退出 0；组合扩展中间态 TS2741 已修正，详见 E-284。六份变更 node --check 均通过；原中文扫描器 Blob 3b0b0a862ca3b15018d8fbd04cbb8f1eceb99cd9 在六变更及六空配置占位文件上实际检查 12 文件通过。最终本地实测及远端候选 Blob：auth-transport 7d8d125e7c75b1d9f0c34a948760d870961aea60、control-sdk-material 944e4f90ff4e0412b23d8df75a36fdcb72b02156、sdk.cases d101a389934a432263ca075d5a42f9bae21285a3、candidate-sdk.cases cc996ebc3d03997aebbc272e4703d36db59c7bc8、candidate-wire 3341ec5ac99a6c84c3b36b7fe3eb1953ab3bac67、candidate-wire.cases 921d158a07b416059358d1e93f61d95aa22741ca。
+
+证据 ZIP ADui-SCADA-PR308-candidate-tcp-evidence.zip SHA-256 b737480914889dca9c9cac0dd3941badc161c8ceb23d820de8149814cc3e9688，25 文件，含源码、固定原件、实际日志与复现说明，未提交第三方归档及外部材料树。新专项独立于默认 ready/boundary；原历史 73 项联合未整体复跑（原图材料仍缺），不能混同本次 78 项；默认 boundary 预计 383、原 pg 20 项不变，未执行完整 Vite+、全仓类型/文档/中文、Windows/Docker/PG19、真实身份/目录/ACL/GUC/事务及后端回收。所有真实准入保持 false。
+
+## 2026-12-12 · A9-07c3b2 初始空库预览独立回归
+
+父提交 2368757e63e27334716c692711ea78a0e3d0a6fc；父提交六份变更字节及既有固定证据复核，在协作 Linux 非 root oai、env -i PATH=/usr/bin:/bin、固定 Node 24.18.0 真实联合回归 78/78，16327.651929ms，日志 SHA-256 41211868846bf8b87d1da642fabb5f14236d310026b1fb623dd68d2c8c6f8da3。固定原生包、紧凑锁图及原始契约沿用上一轮验证。原 c90b3bb7 图未恢复，旧历史 73 项联合不声称整体复跑。
+
+新增独立内存探针使用实际 RC25 public API 与实际 pg-protocol 编码；seccomp 禁止 socket/connect/bind/listen/accept/accept4，实际 EPERM 拒绝。仅合成 public 空目录、固定安装角色及 plpgsql 等响应；初始 UTC、ISO DMY、postgres、hex、en_US.utf8 为模型设置，不是实测 GUC。真实 plan 45 additive，45 预览；当前父提交 PSL Blob b325d67b3e212c94bbbe51da9dada79cdf343294 的独立对象名提取与实际输出 45/45 一致（12 表、20 非主键索引、13 外键）。完整 plan SHA-256 07d735a8576af69a53417a0ce1186bd785692be877d15bc7461b27eff9f45c49，operations 4ca2a8ae309959e61a225b5331c2c14b148fc92319919c3070c14f527055b6e4，preview.statements 9bb7aeba01716c59432f448f04d0ca05e2418b57bf8ccf70402eef7c70734514。同一合成空目录严格 189 缺项，含 12 表、85 列、12 主键、20 索引、13 外键、36 CHECK、11 默认值；完整 issues SHA-256 4c0e994e5dc7f5dd2fd1e45faec8747b89f1a54156a3a0b0c1d97c3dc28049b3。去角色、去扩展、旧设置三个独立对照所得完整计划与严格差异不变，表明不能以计划/严格差异证明真实身份与权限。
+
+独立无 Socket 的 pg-protocol serialize/Parser 和 pg Result 完整及逐字节响应取证，固定 39 请求、139 客户端/185 服务端帧、6872 响应字节、18 行；向量紧凑 JSON 6014 字节 SHA-256 c853ffe167a59e7f94616f5ba97da133c2a011ae9907702334f8343edbadcffc；外部 initial-wire-fixture.json 26079 字节 SHA-256 7ff137b8b2d0b8fde9bc20c46c539d9bb16dd18e93079d65c6e635a11915b755。恢复设置真实请求对象摘要 593f2f6dd6db14045ce667c5de3d118d5521e267929bac9eeaf1c0667906517e，线协议 344 字节 SHA-256 d133e43a40b8e1070dc385b64cff2fb3c91a3d44b9ec2af5d6008cdc77f2ef5f；不复用旧恢复参数。合成 TCP 实际 pg/RC25 接线复用旧截止、取消、关闭、固定合成 BEGIN/read/ROLLBACK；新增完整与逐字节门禁 2、真实原生回环正向 2、故障 6，所有旧 78 项保留。六故障分别在固定服务端时区/安装角色/扩展/搜索路径/恢复响应及客户端恢复 Bind 篡改处拒绝，交付完整批次数及逻辑创建、结束和调用结算精确断言；没有成功报告或后续回滚请求。
+
+最终实际 Node 联合 88/88，0 失败/取消/跳过/todo，15868.812387ms，日志 SHA-256 bcd73bded30182a1dc71247343333c9d841e087f58afb06e430ce45ab5cebf06；固定 TS6.0.3、@types/node 24.19.2 局部 allowJs/checkJs/strict/noEmit/NodeNext/ES2024 通过，六份 node --check 通过，原中文扫描器在局部工作树实际检查 13 个文件通过。六实测 Blob：auth-transport 327cc46519933d39ed46d8bee9d714066c9552da、candidate-sdk.cases 7bdb81ec80f5602f4eefaf9a846e01f542e90d6a、candidate-wire.cases c564ad1c41973a1697d0e8f2d3a0cdc9f308dea2、candidate-wire 23178fcbb75567f3d7b72d694fd87be8fb7558bc、plan-transcript 5d9b4f6afacacbd84fb47d9c9fbdde383d0e3fb9、sdk.cases 9cea7c919a995ea40fa767a593a4b65984e5ad84。
+
+证据 ZIP ADui-SCADA-PR308-initial-preview-evidence.zip SHA-256 5436bbe132a8b00faf53cdffc5a3783b7ec58b1ac3fb7a2a804fd1362ebb4c3c，20 文件；含本批六源码、独立捕获原件、探针、日志、复现说明。原件仍独立于仓库默认质量链。AI_MISTAKES 原文已完整取得并对全部记录程序化扫描、核查相关条目；未逐段人工复读全文。协作环境无法 git 直连或运行完整 pnpm/Vite+、Windows、Docker/PG19，因此仅声明上述局部实测；默认 boundary 预计 383、独立 pg 20 项不变。真实身份/目录/ACL、GUC、实际事务及后端回收均未验收；不连接 PostgreSQL、不执行 DDL/DML、授权或初始化，全部真实准入 false。
+
+## 2026-12-12 · A9-07c3b2 同一原生连接身份与初始 ACL 静态取证
+
+父提交 `321776cc80f96cdfdb5e2ce7e36ba0680b67c762`，实际远端 PR #308 Draft/Open，Assignee adui-dev。本次通过 GitHub 读取固定父提交源码，在协作 V8 对源码执行十项结构条件核查，10/10 与源码事实一致；这是源码审查条件，不是单元、协议、SQL 运行或实机通过数。
+
+| 固定源                                                        | 父提交 Git Blob                            |
+| ------------------------------------------------------------- | ------------------------------------------ |
+| `scripts/gateway-trust-db-initial.mjs`                        | `ed96fd0b7b33fef65b84d1bba7de7453ea5a3aee` |
+| `scripts/prisma8-fresh-empty-preflight.mjs`                   | `81ac154f4e587916745c9d449f36072625faae26` |
+| `scripts/gateway-trust-db-psql.mjs`                           | `595207c4da3eada93f6133545f9bdfdd033f95e3` |
+| `scripts/gateway-trust-db-initial-session.mjs`                | `2228505e0d132dc3da8f59fedc6ed720be569d02` |
+| `scripts/gateway-trust-db-native-auth-transport.mjs`          | `327cc46519933d39ed46d8bee9d714066c9552da` |
+| `scripts/gateway-trust-db-native-control-plan-transcript.mjs` | `5d9b4f6afacacbd84fb47d9c9fbdde383d0e3fb9` |
+| `scripts/gateway-trust-db-catalog.mjs`                        | `87fdce57109d8622d51911bc0b7927ef74e10bfc` |
+| `scripts/gateway-trust-db-bootstrap.mjs`                      | `b1e88a2c39a89ffb8dedb9ad5d8d80b00ac8aa44` |
+
+静态条件依次为：六项 SET LOCAL；初始两次读取后回滚和关闭；身份行包含集群/后端/SCRAM/回环/只读；23 类空目录；仅排除非 plpgsql 扩展；初始集群 SQL 仅含 public 直接 ACL 而无 datacl/pg_auth_members/pg_init_privs；安装后 ACL 模块依赖检查角色和 marker 且系统 ACL 查询排除控制函数；psql 启动选项提供强制 SCRAM 及只读默认而固定服务端启动选项未提供后者；初始登记复核限定单容器；原生认证传输固定三步及合成初始 GUC。另人工审阅 `gateway-trust-db-native-session.mjs`（Blob `83d60a8a538d7e71e043bfb19ffa4b40c7b1e187`）和 `gateway-trust-db-dual-runtime.mjs`（Blob `b2206d0f02408637eb8edecbaf867755f9909c9a`），现有身份候选持有事务及关闭生命周期、只检查 rows 形状且未知在途不回滚；双容器过渡仅纯快照比较，不签发认证或实际网络证据。未重新计算这些源码的本地 Blob，不称本轮原生测试执行。
+
+Git 直连 DNS 失败；当前协作容器 Node 22.16.0，未取得原固定 Node 24.18.0、133 包 RC25 材料和上轮初始预览证据包。错误复盘全文 2472 行已取回并扫描相关记录，未逐段通读；遵循 AGENTS 本批仅文档审查及取证，不修改正式代码/测试/依赖/锁/入口。未复跑历史联合 88/88、未执行 Vite+、正式文档校验、Windows、Docker 或 PG19。默认 boundary 预计 383、独立 pg 20 项保持，真实身份、目录/ACL、GUC、回滚、后端回收及生产/写入等准入仍未通过。后续按 ADR-0080 第 11.8.71 节实施离线候选，真实操作仍须独立授权。
+
+## 2026-12-12 · PR #308 初始原生身份、目录及选定 ACL 候选
+
+父提交 `0254e930a8f8da23aac8fa6aaa0241c598fc2f88`。由连接器获取真实候选 Blob，实际在隔离 V8 中使用原文模块体、替换 ESM 导入/导出连接以及 Node util/assert/test/perf_hooks 和 Atomics 同步阻塞替身，顺序执行原 native-session 17 项、原 psql 初始 8 项与新增 10 项。首轮 34/35：新增固定 SQL 断言将 SELECT 换行误判为非法；改用 SELECT 后空白边界，不变更生产 SQL。最终 35/35（214ms，零失败）。适配装载首轮遗漏 target 导入别名，修复适配器后才执行上述测试；不是生产模块失败或真实 Node 测试。原安装后成员查询、系统 ACL 查询逐字比对一致，实际适配目录列表包含原系统 ACL、不混入初始系统 ACL，新增固定补充查询5条。
+
+| 最终候选文件                                           | Git Blob                                   |
+| ------------------------------------------------------ | ------------------------------------------ |
+| `scripts/gateway-trust-db-initial.mjs`                 | `7c5c94ff6a589fed396f44e88699532eae239fce` |
+| `scripts/gateway-trust-db-catalog.mjs`                 | `19ddb77724859a20404bd306e1721867d86834a6` |
+| `scripts/gateway-trust-db-native-session.mjs`          | `c9ec0c2d487753b89360f5a9e519a2102ab155f1` |
+| `scripts/gateway-trust-db-native-initial-evidence.mjs` | `74f0cd825c2d9f3417981feb50e2385d61448995` |
+| `scripts/gateway-trust-db-native-session.cases.mjs`    | `3945a191883426ddd2b71062990c3a916dd1a35a` |
+
+正向顺序为 BEGIN、6 SET、原身份、8 固定目录/补充 SELECT 两轮、原身份、ROLLBACK、关闭（26条查询、一次关闭）；原独立身份与 psql 行为不退化。初始扩展缺失/额外/错误 owner/ns/版本漂移、初始四库名册重复/缺项/越权、原始 ACL NULL/显式空跨轮漂移、额外成员及系统 ACL、五项输出设置逐项漂移、未知在途与关闭失败脱敏、跨入口竞争均纳入新增回归。固定成员数组及每项冻结，不能从外部修改既定预期。当前仅候选观察，允许两次一致且形状合规的显式空 ACL 并保留独立基准 false；不是实际完整四库授权合格，不证明真实初始 public 原始 ACL、plpgsql 版本/成员独立金样或真实 GUC 恢复。
+
+Git 直连 DNS 失败，当前 Linux Node 22.16.0，无 pnpm、固定 Node24.18.0 与 RC25 材料，未恢复完整 Node 工作区或实测 ESM 链、正式 checkJs、Vite+、中文、文档、Docker、真实 PG19。已重新取得 AI_MISTAKES 2472 行全文并核对相关条目，未逐段重新通读；记录 Draft 候选的流程缺口，不声称完整 AGENTS 编码前阅读已通过。既有 package.json 和共享配置精确测试入口原文不变（新增用例进入原 cases 文件），ready 不变；默认 boundary 预计 393（383+10），不是本轮已运行数量；独立 pg20 和历史 88/88 未复跑。所有真实认证、规划、安装、权限、写入、启动及生产准入 false，真实后端回收未核验。见 ADR-0080 第 11.8.72 节、E-285/E-286。
+
+## 2026-12-12 · PR #308 PostgreSQL 19.0 初始 ACL 独立源码证据
+
+父提交 `50b098a1675d1aca82403a4b2022430a4db7e23e`，PR #308 Draft、Assignee adui-dev、70 提交。连接器实际解析 PostgreSQL [REL_19_0 标签](https://github.com/postgres/postgres/tree/REL_19_0) 为提交 `5c839a2a08b9b87a349be97371fac6c5a2873b10`，按固定 ref 读取相关原文。关键源 Blob（上游，不是项目或镜像 Blob）：
+
+| 源路径                                      | Git Blob                                   | 核对依据                                                                             |
+| ------------------------------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------ |
+| `src/bin/initdb/initdb.c`                   | `d41707246e62ca72dc3a55c22d0c3ee29ee7ef07` | 1313–1336 locale/GUC、1820 初始 Schema 授权、1996 扩展、2033/2052–2053/2073 四库来源 |
+| `src/backend/commands/dbcommands.c`         | `5ca1a299efdf72901ab7d692e45324c250143c9a` | 1498–1503 新库 ACL NULL、不继承模板 ACL                                              |
+| `src/backend/utils/adt/acl.c`               | `12a6e0153b1ba7dbaa9e2fb86f8bac6e42f72d06` | 850–854 默认库 ACL、912–935 授权者及无显式 grant option                              |
+| `src/backend/catalog/aclchk.c`              | `8c70e65d03b8cd434253a31949dc79ef1c8858b0` | 2163/2197/2211–2218 展开默认 ACL、合并变更及持久化                                   |
+| `src/include/utils/acl.h`                   | `13fe6df098894bf75faab3df01c32ff810404aa4` | 46 PUBLIC=0、162/169 库与 Schema 权限集合                                            |
+| `src/include/catalog/pg_database.dat`       | `4ce20dbe81ff8be3da791e5689454cb277d8c8ba` | template1 初始 NULL                                                                  |
+| `src/include/catalog/pg_namespace.dat`      | `3075e142c735663e49949d2b76b5947707003f19` | public owner=pg_database_owner                                                       |
+| `src/include/catalog/pg_authid.dat`         | `2960707c7293ae3af337c10ff0a4b5aa85c24cb0` | OID 10/6171 与预定义角色                                                             |
+| `src/include/catalog/pg_auth_members.dat`   | `246373251d431b168c54ab47c9c94a7853304be5` | 三项 pg_monitor 成员关系                                                             |
+| `src/include/catalog/pg_auth_members.h`     | `b029cc575a5cc043383a79e5ba953621f4697371` | grantor=POSTGRES、admin=f、inherit/set=t                                             |
+| `src/pl/plpgsql/src/plpgsql.control`        | `42e764bf36b11a5909ad493a9c0214c53262f8bd` | 默认版本1.0、pg_catalog、trusted/non-relocatable                                     |
+| `src/pl/plpgsql/src/plpgsql--1.0.sql`       | `6e5b990fccc068e1782f72b58684a6efd29dbdcb` | 三函数、一语言及所有者                                                               |
+| `src/backend/utils/misc/guc_parameters.dat` | `f08536af5c31baf1a06ce9a43da4ff2018bcd05d` | 397/623/1364/1570 编译默认，区别 initdb locale                                       |
+| `src/include/catalog/pg_proc.dat`           | `35d7d3c55a8f43e334f0de80a295f482ff5fd975` | 12319 附近 pg_control_system OID3441                                                 |
+| `src/include/catalog/pg_proc.h`             | `2f9e0b695e26b8df56f101ce0e2d6e3c2e30b5ed` | 43/64/129 函数原始 BKI 属性                                                          |
+
+项目引导 Blob `b1e88a2c39a89ffb8dedb9ad5d8d80b00ac8aa44` 调用固定 initdb（UTF8/en_US.utf8/OID10 安装角色）及 createdb，不附加权限修改。当前候选 Blob `74f0cd825c2d9f3417981feb50e2385d61448995` 的数据库 ACL 仅禁止展开后的额外条目，没有证明必需条目均存在；扩展版本与输出设置仅观察。实际 V8 原文模块体（替换 ESM 和 isDeepStrictEqual；SQL 未执行）使用六组合成读取行：
+
+| 合成输入                                    | 实际候选读取结果         |
+| ------------------------------------------- | ------------------------ |
+| 四库均 NULL                                 | 接受                     |
+| 四库均显式空 ACL                            | 接受                     |
+| plpgsql 版本 2.0                            | 接受                     |
+| 普通库 NULL、模板库显式 ACL                 | 接受                     |
+| IntervalStyle=iso_8601、bytea_output=escape | 接受                     |
+| 四库一项 selectedAclMatched=false           | 拒绝（初始四库直接授权） |
+
+前五项不是独立基准验收通过；本批只执行单轮共享读取函数，复用上一批双次一致性测试的机制，不声称重复执行了完整会话或35/35。上述合成 SQL 返回布尔不能验证真实 ACL。源推导仅产生待独立核实的名册，特别是模板库不能用全 NULL 金样。pg_control_system 的完整初始化 ACL、扩展实际成员及完整系统对象名册仍缺证；不以 pg_proc BKI 默认或数据库自报 pg_init_privs 单独证明最终 ACL。
+
+既有维护者清单查询证据为 PG19.0-trixie index `sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e`、AMD64 manifest `sha256:3fb624f672a1cb628d0bdc0f533cffad31345421eedf16ab1f85ed1ea0d07d2e`，官方目录 config `sha256:d4bc84774caeb69f85d1453368c340824392d6ca9bca20ba8594b7f47ffa39e2`；未在本轮恢复这些实际镜像字节或证明包构建与上游源码一致。当前 Linux Node22.16.0，无 pnpm；GitHub DNS 不通，原始下载未成功，当前 HEAD 的 pull_request/push Actions 查询均无记录。已重新获取 AI_MISTAKES 2484 行全文，未逐段重读，故本批仅取证文档，不改代码/测试/配置/锁，未执行 Node ESM、TS/Vite+、中文/文档正式检查、历史35或88项、真实 Docker/PG。默认 boundary 预计393、独立 pg20 不变；所有实际准入 false。详见 ADR-0080 §11.8.73。
+
+## 2026-12-12 · PR #308 初始四库精确 ACL 候选验证
+
+父提交 `7552f8571177d18d922fd16d92e28aa9ddcc6f2b`；已按 AGENTS 逐段读取完整 AI_MISTAKES 2484 行（含补读截断段）。本批最终候选 Blob 为 `scripts/gateway-trust-db-native-initial-evidence.mjs` `18e0a4cf719a5c493c517c61c0c5b65c37c429c2` 与 `scripts/gateway-trust-db-native-session.cases.mjs` `767cf5626710afe6c2f3be386f3a54730dac066b`。第一份及固定引导 Blob `b1e88a2c39a89ffb8dedb9ad5d8d80b00ac8aa44` 已在隔离目录按 Git Blob SHA1 验证原始字节一致；未启动引导程序。核心 `node --check` 与 TypeScript 5.8.3 `--allowJs --checkJs --strict --noEmit --module NodeNext --moduleResolution NodeNext --target ES2022`（本地 Node 类型）退出0。
+
+Node22.16.0 实际独立临时探针（真实 ESM、Node 内置 assert/test，合成查询行、未执行 SQL）：6/6、无失败/取消/跳过，97.309461ms。覆盖四库18条及顺序无关、原始 NULL 状态、空/缺/额外/重复授权、错误 grantor/grantee/privilege/grantable/额外字段、畸形/超界/非法控制字符输入、模板 PUBLIC 差异、固定扩展及 GUC、固定 SQL 结构；临时探针不提交，不计入正式 boundary 数量。
+
+另以最终候选和父提交依赖原文模块体、替换 ESM 加载及 isDeepStrictEqual/assert/test、Date.now 计时与 Atomics 阻塞替身执行 V8 适配：native-session30/30、旧初始8/8，合计38/38；原安装后系统 ACL、初始系统 ACL、成员关系 SQL 和成员名册均与父提交相等。该结果不是实际仓库 Node test runner 验收。新增3项并加强旧用例，默认 boundary 预计396（原393+3），独立 pg20 不变，历史88项未复跑。完整仓库仍未恢复，固定 Node24.18.0、TS6/Vite+、中文及文档检查、真实 PG19/镜像、RC25、认证/规划接线和实际后端回收均未验证。DateStyle、lc_monetary 及扩展完整成员、系统 ACL 独立名册仍待实际证据。原始 ACL 不输出，全部实际准入及 initialIndependentBaselineVerified 保持 false；无实际初始化、授权变更、写入、启动或生产操作。
+
+## 2026-12-12 · PR #308 原生扩展成员候选验证
+
+父提交 `7cd68f89fefe3e9465f9a69ce236f6be9f69f240`。新核心 Blob `e0b2d4c2a947a6c53a7deee507e4172807318dea` 与隔离本地 git hash-object 一致；候选初始证据 Blob `bb33a286420b90fed1e0b45cdd0f147ebf6e3041`，会话回归 Blob `e97d566aa62fcc72ed4536abac4adab812bb8600`。
+
+按固定 PostgreSQL REL_19_0 提交 `5c839a2a08b9b87a349be97371fac6c5a2873b10` 的 plpgsql 安装脚本、控制文件、pg_proc、proclang、pg_depend、functioncmds 和固定类型/语言目录，精确读取并核验指向唯一 plpgsql 1.0 的全部 e 类成员依赖：三个 C 函数和一个受信过程语言，双端 subid 为0，固定 Schema/所有者/参数类型/返回类型/严格性/函数种类/安全属性/库路径及 C 符号，语言必须引用实际三函数 OID。未知对象类别保留后拒绝；稳定错误、缺项/重复/额外及错误关联拒绝。动态成员 OID 仅用于同事务两轮精确一致性，不固定实际数值、不进入报告。扩展不可迁移且无配置表及条件；原八项读取/轮、事务边界、四库 ACL 和安装后核验均不变。未涵盖其他类型依赖边、全部函数属性、实际共享库字节或完整系统 ACL；不得视为独立镜像基准。
+
+本批已逐段通读 AI_MISTAKES 全2484行。实际 Node22.16.0 隔离 ESM 探针6/6（合成目录行、真实 node:test/assert），新核心 Git Blob 与本地字节一致，语法和 TS5.8.3 strict checkJs 通过。仓库新增3项尚未运行完整 Node runner，默认 boundary 预计399、独立 pg20 不变；历史88项未复跑。固定 Node24/TS6/Vite+、中文/文档检查、实际镜像/数据库及 RC25 原件仍待验收；所有实际准入保持 false。临时探针覆盖正常/无序、扩展属性、成员边、对象定义、JSON/动态身份及固定只读 SQL 结构；复跑202.74641ms，无失败、取消或跳过。临时探针不提交，不计入正式用例数；未实际执行 SQL。新增仓库用例覆盖顺序无关及报告脱敏、稳定错误成员、末次错误与动态成员身份漂移。未执行这些新增仓库用例，不能将独立探针计作集成测试。
+
+## 2026-12-12 · PR #308 系统 ACL 独立源码取证及共享 SQL 兼容缺口
+
+父提交 `1d09c0eef164305993cdfe54fde43f521b213f11`；重新固定官方 PG19.0-trixie 镜像目录提交 `c0314bde8d86ef4bdf06678d1dd8634e9afdcb86`：index、AMD64 manifest、config 三摘要一致，12 层压缩大小逐项合计 169873667 字节；实际 AMD64 软件包为目录声明的 19.0-2.pgdg13+1，未取得镜像实际文件字节。独立提取固定 PG19 上游 67 个显式 proacl（51 owner、11 owner+pg_monitor、5 owner+pg_read_all_stats，共83条直接 EXECUTE）及 information_schema 69 个关系声明、63 个 GRANT（1 Schema、62 关系）。确认 initdb 的 setup_privileges 先于 setup_schema，而普通授权不会自动记录 pg_init_privs；现有初始和安装后共享 systemAclSql 的默认回退会在固定源模型误拒绝 information_schema 的 63 个合法授权对象。pg_control_system() 初始源码候选为原始 NULL、owner/PUBLIC EXECUTE、无 i 类初始记录，安装后专用门禁不混用。完整名册、来源、反例及后续独立取证要求见 [ADR-0080 §11.8.76](adr/0080-gateway-trust-postgresql-transaction.md)。
+
+实际从固定 Git Blob 原文按对象记录解析 proacl、独立核对字段次数 67/67、唯一 OID 67；按 CREATE VIEW/TABLE 与 GRANT 逐名匹配，69/69 声明唯一，62/62 SELECT 授权目标唯一且存在，另 1 条 Schema USAGE，未授权关系 7 个。官方目录逐项核对 12 个层及压缩大小，先识别带括号的整数大小得到 10 层，补充两条仅以 B 表示的 116、183 字节后，12 层总和精确匹配。该统计为连接器取得原文后的独立静态提取，不是 Node 测试、镜像内容审核、SQL 实测或现场故障复现。源码引用、完整名单和原候选失败机理详见 ADR-0080 §11.8.76。
+
+仅文档取证及候选缺陷登记；未逐段重读 AI_MISTAKES 全文，不改代码/测试/依赖/锁或执行入口，不执行真实 SQL、数据库、Docker 或正式 Node/TS/Vite+。默认 boundary 预计399、独立 pg20 不变，未复跑历史88项；实际镜像字节及完整系统 ACL 仍待取得，全部真实准入 false。保持原 Draft PR。
+
+## 2026-12-12 · PR #308 系统 ACL 独立候选验证
+
+父提交 `e4e4181a9dbdb761846111269fc5810071bcfa50`。
+
+按 ADR-0080 §11.8.76 将固定 REL_19_0 67 个显式 proacl 函数（83 条直接 EXECUTE）、information_schema 一个 Schema 与全部69个关系（62个 PUBLIC SELECT、7个未授予），以及初始 pg_control_system() 精确候选名册接入初始和安装后共享 SQL。两个阶段分别核验138/137个对象；按固定名称、类别、函数 OID/输入类型 OID、owner、原始 ACL NULL 状态、完整 grantor/grantee/privilege/grantable 及初始记录 subid/类型/完整授权匹配。只排除进入独立名册核验的对象原通用自比较，列/类型/语言及其余系统对象保留原双向 EXCEPT ALL；安装后控制函数仍由原专用契约核验。额外显式或记录初始 ACL 的 pg_catalog 函数进入独立比较后拒绝，不按权限过滤授权条目；无序名册、稳定错误、伪造初始 ACL 和错误阶段独立验证。仍为上游源码候选，动态关系/Schema OID 不作为固定金样，其他对象完整独立名册与实际指定镜像待核实。
+
+最终候选 Blob：
+
+- `scripts/gateway-trust-db-native-system-acl.mjs`：`a24349e48840d2200d43e5c0cd97407fbc61ee81`
+- `scripts/gateway-trust-db-native-system-acl.cases.mjs`：`b85b77ae03a630cf6dad645841cb907180e52833`
+- `scripts/gateway-trust-db-native-initial-evidence.mjs`：`c4edddd651da716565b739af9977c49630aab3ee`
+- `scripts/gateway-trust-db-catalog.mjs`：`fe032abd045ecf5fbf6b28ba04f3c303bf28b8f5`
+- `scripts/gateway-trust-db-native-session.cases.mjs`：`0740da11fbc3904ea557b0c7b3b9d699424ebaaf`
+- `scripts/gateway-trust-db-boundary.cases.mjs`：`89ec54013f06bb06f313b77cf8e9bb99c20eb127`
+- `package.json`：`e9768f74d7779ba8a79ecd6048916cdee2cc7f49`
+- `scripts/check-shared-config.mjs`：`2becb728e32d855bfa699754aaac1f35f288e1c6`
+
+本批已逐段通读父提交 AI_MISTAKES 全2484行（补读截断段）；新核心及独立回归的最终 Git Blob 与本地逐字节一致。固定源码重新逐项解析和对比 67/67 函数、69/69 关系、62个唯一 PUBLIC SELECT 及 Schema USAGE 一致。Node22.16.0 实际运行新增独立仓库专项6/6（合成目录证据和固定 SQL 字符串检查；524.658863ms，零失败/取消/跳过），两文件 node --check 与 TS5.8.3 strict checkJs 通过；初始/安装后合成 JSON 字节43007/42812，初始 SQL 字节5160，不改变已有查询数、超时、输出预算或驱动权限。新增会话集成用例1项、扩充安装后既有回归，两个入口和测试配置静态核对通过，未运行完整会话/边界套件或固定 Node24/TS6/Vite+、全仓中文/文档检查、真实 SQL、Docker、PG 或 RC25。默认 boundary 预计406（399+7）、独立 pg20 不变，历史88项未复跑。独立镜像基准与全部真实准入保持 false，原 Draft PR 不合并。
+
+## 2026-12-12 · PR #308 固定 PostgreSQL 镜像原件采集预检
+
+父提交 `5c52cf1e7671c0198d30068dbfcc057d313c1b69`。已核实 [PGDG 官方软件包目录](https://ftp.postgresql.org/pub/repos/apt/pool/main/p/postgresql-19/) 列有 `postgresql-19_19.0-2.pgdg13+1_amd64.deb`，目录日期 2026-11-20 17:54（原目录未标时区），大小 7728968 字节，与既有固定 Dockerfile 声明的 PG_VERSION 一致；对应 client 包目录大小 2220368 字节。公开目录不是包的 SHA-256、APT 签名、真实安装文件或镜像身份。
+
+协作容器实际 Node 22.16.0，找不到 Docker、skopeo、crane 或 psql；curl 访问 registry-1.docker.io 与 apt.postgresql.org 均为 DNS 无法解析（退出 6、HTTP 000），网页端固定 registry manifest 及确切 .deb/.buildinfo 不能直接读取，二进制下载端口失败。未取得任何镜像或包原始字节；不宣称实际 PostgreSQL 19 安装内容通过。
+
+下一步优先采集固定官方 registry 原始 index、AMD64 manifest、config 与12个压缩层（15个原始对象；层大小合计169873667字节），按固定摘要及描述符大小验证全部对象，并用 config 的有序 DiffID 核验完整解压层。已存在的本机镜像可用 `docker image save --platform linux/amd64` 导出固定 manifest 引用作备用原件，只允许保存镜像、不自动 pull 或启动；导出可能重建清单或重压缩，必须区分导出证据与原始 registry 证据。 具体采集与后续文件核验见 ADR-0080 §11.8.78。保留原生工具归档的构建回执及依赖目录约束，不为官方 PostgreSQL 镜像伪造工具构建回执或修改该门禁。只在实际原件取得后评审独立 PostgreSQL 审核路径；不将受检镜像自报文件或数据库目录用作独立预期。默认 boundary 预计406、独立 pg20 不变，历史88项及正式质量链未复跑。已重新取得当前错误复盘2490行并筛查相关条目，未逐段通读；本批仅取证及文档，不编写或修改仓库代码、测试、配置或依赖。所有真实数据库、启动、写入与生产准入仍关闭，PR #308 保持 Draft。
+
+## 2026-12-12 · PR #308 镜像 index 匹配及集成验证范围调整
+
+父提交 `1e3ad3e406dc5e058ea52b56a54a4b1b47d3e7e6`。维护者于 2026-12-12 明确同意收敛验证范围、优先真实 PostgreSQL 集成验证。维护者 Windows 实际执行 `docker image inspect postgres:latest --format '{{json .RepoDigests}}'`，返回 `["postgres@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e"]`，与已锁定 index 完整摘要一致。这是本地 RepoDigest 观察，不是 AMD64 manifest/config 原始字节或实际运行版本的证明；仍使用 §11.8.76 固定 AMD64 manifest（`sha256:3fb624f672a1cb628d0bdc0f533cffad31345421eedf16ab1f85ed1ea0d07d2e`），禁止按 latest 启动。
+
+维护者批准范围见 [ADR-0080 第 11.8.79 节](adr/0080-gateway-trust-postgresql-transaction.md)。复用当前 `pnpm run db:prisma8:gateway:host:preflight`（固定 Windows 本机 Docker Runner，仅读取 info/inspect/ls，检查固定 manifest 引用、平台和同名/同项目资源为空并双次复核；不拉取、创建、删除、启动或访问库）。实际预检未取得，不能以 RepoDigest 替代。若固定 manifest 无法在本地解析或资源不为空，停止并诊断，不自动拉取、接管、清理或改锁。
+
+本次仅核对维护者提供的完整摘要、远端固定候选与现有只读入口；未取得原始 registry 对象、未运行 Docker 宿主预检、数据库、原生 Prisma、正式 Node/Vite+ 或文档质量链。协作环境只有 Node 22.16.0，未找到 Docker、pnpm、vp，Git 克隆因 DNS 失败；未修改代码、测试、配置、依赖或执行入口，不宣告任何新增测试通过。默认 boundary 预计 406，原独立 pg20 与历史 88 项证据不变，PR #308 保持 Draft，待独立操作授权。
+
+## 2026-12-12 · PR #308 固定 PostgreSQL 镜像本地解析修复（E-288）
+
+父提交 `a8595c7f43d335126783bc80ec18dddbed4fe320`。维护者 Windows 宿主预检先报“可信采集宿主查询失败：固定本地镜像”，退出 1。随后同机只读对照：直接 `docker image inspect --format ... docker.io/library/postgres@sha256:3fb624f672a1cb628d0bdc0f533cffad31345421eedf16ab1f85ed1ea0d07d2e` 返回 No such image（退出 1）；以 `postgres@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e` 并显式 `--platform linux/amd64` 查询退出 0，Id 与 descriptor.digest 均为固定 AMD64 manifest，媒体类型为 application/vnd.oci.image.manifest.v1+json、size=3251、os=linux、architecture=amd64、版本 annotation=19.0。证明该本地存储未提供可独立解析的子 manifest 仓库引用，但已能通过固定 index 选择目标平台；不等于完整镜像原件或 PostgreSQL 实际运行版本验收。
+
+最小修复：宿主只读 inspect 改用固定 index 引用及显式 AMD64 平台，非镜像 inspect 参数不变；停止态 PostgreSQL 创建同步使用相同固定 index、原有 --platform linux/amd64 和 --pull never。仍严格核验选定平台 manifest Id/描述符或既有传统固定 Config Id 形态，拒绝用 index Id 代替平台身份、摘要/架构/描述符异常及查询失败；不使用 latest、不切换镜像、不重试或拉取。资源独占、双次复核、停止态/运行态容器实际 Image 身份核验、密码、ACL 和全部准入门禁原样保留。真实容器创建的选定镜像身份仍须在独立授权后实测；不能由 inspect 成功推断 create 成功。
+
+协作 Linux Node 22.16.0 使用从本次候选实际提取的 inspect/readImage、固定身份与容器创建参数函数（引导命令采用有限替身）运行独立原生 node:test 6/6，0 失败、取消、跳过（94.570806ms）；两份提取模块 node --check 通过。覆盖真实返回形状、传统 Config、错误平台/摘要/描述符、缺失时无回退及脱敏、非镜像参数保持、固定创建参数及禁止拉取。提取模块 SHA-256 分别为 d57bd745dd78f73f2c7f188ccd3274945f50792982a8cdf523d1aac97c4f40ef 和 490b7501694de9249d06cfe85d1d0bb39ccb970c5f574845933e09f3b505bed3。五份候选 MJS 使用移除 ESM 导入/导出及替换 import.meta.url 的 V8 适配语法解析通过，非完整 Node 模块执行。新增一项宿主回归，扩充原宿主、资源及引导测试断言；未执行完整仓库宿主联合测试、正式 Node24/Vite+、中文或文档门禁、修复后 Windows 宿主预检和真实 Docker/PG19。错误复盘重新获取完整 2490 行并核对 E-187/E-204/E-235 等相关案例，未将历史结果作为本轮实测。
+
+本轮不改依赖、锁文件、业务库、网络/卷隔离或生产权限；不创建、启动、删除资源或操作数据库。按 §11.8.79 继续原 Draft PR #308，全部实际准入保持 false。下一步只需维护者复验 `pnpm run db:prisma8:gateway:host:preflight`；正式宿主回归和质量检查集中执行，不重复原镜像取证或 c3b1。
+
+## 2026-12-12 · PR #308 Windows 宿主预检实际验收
+
+核对远端候选父提交 `245b4d388e01d9c4b06766a6b06b6d646ef38656`。维护者于 2026-12-12 提供修复后 Windows 实际命令 `pnpm run db:prisma8:gateway:host:preflight` 的完整 JSON：version=1、status=GATEWAY_TRUST_HOST_PREFLIGHT_PASS、imageId=imageManifestDigest=sha256:3fb624f672a1cb628d0bdc0f533cffad31345421eedf16ab1f85ed1ea0d07d2e、imageIdKind=TARGET_DESCRIPTOR、descriptorSize=3251、descriptorMediaType=application/vnd.oci.image.manifest.v1+json、resourcesAbsent=true、preparedHostVerified=false。databaseAccessed、databaseWritten、resourcesCreated、resourcesRemoved、databaseAdmissionPassed、planAdmitted、databaseWriteAdmitted、productionAdmitted 全部 false。终端正常返回提示符，未单独打印数值退出码和本机 HEAD，不将日志严格绑定到某 SHA。E-288 实际只读宿主解析阻塞关闭，不再重复取证或预检验收；后续实际创建前的程序内身份复核仍保留。
+
+协作环境实际 Node v22.16.0，仍缺 Docker/pnpm/vp，GitHub 直接 git ls-remote DNS 失败。通过 GitHub 读取并恢复引导模块，git hash-object 与远端 Blob 9d32d38bd33f38d6fa392b84980770f9b27197f5 一致；实际 node --check 及 Node assert 独立三组局部检查退出 0：固定 index+AMD64+--pull never、固定网络与禁止端口/特权等参数；四种非法创建记录拒绝；固定 Bash 脚本 /bin/bash -n 仅解析成功。原 cases 文件本地 Base64 转录失败，Blob 不匹配，未运行该文件，不宣称完整 Node 测试套件通过。上一轮提取函数 6/6 属历史报告，本轮不重复计入实测。正式宿主/边界联合回归、Vite+、中文、文档及真实 Docker 创建/PG19 未执行。
+
+本轮仅实际预检验收记录、原引导模块局部核验与既有内部入口衔接审查。重新获取当前 AI_MISTAKES 全文 2496 行，未逐段完整重读；因此不修改代码、测试、配置、依赖，不新增可执行入口。未创建、启动、停止、删除 Docker 资源或连接数据库。原 Draft PR #308 保持不合并，准入全部关闭。
+
+#### 2026-12-12 · A9-07c3b2 首次隔离空库编排局部验证
+
+协作环境实测 Node v22.16.0，核心 Blob 340ac5db644bf2b0a002fd0bc83357b8d61ffb56、CLI Blob 8b1d59af006b36407841b93ac16142e282f127a0 本地 git hash-object 与远端候选逐字节一致；两个 node --check 通过；TypeScript 5.8.3 对核心 strict checkJs 通过。基于精确核心及 CLI 的独立替身 Node 探针实际 8/8 通过，覆盖参数/平台拒绝、阶段顺序、同一对象、就绪超时及异常输出、指纹/证据缺失、失败脱敏、两项独立回收、CLI 拒绝。正式新增 cases Blob 0abe13fcf8b5c4298c9c0eba9bfde74f47bd8612 本地传输解码不一致（E-171 同类）而未运行该文件，不将独立探针算作正式仓库测试；新增 cases 已接入原宿主回归脚本及共享配置检查，脚本映射静态核对通过。协作环境无 Docker、psql、pnpm、Vite+，未执行全量正式 Node24、Vite+、中文、文档门禁或真实 Docker/PostgreSQL，不声称实际空库验证通过。
+
+维护者实际创建/启动授权已取得；待本机正式宿主回归、共享配置、中文检查及一次性固定实际空库命令结果，不将授权或模拟等同真实验收。保持全部业务准入拒绝，保留远端现场。
+
+#### 2026-12-12 · A9-07c3b2 Windows 首次空库失败及现场诊断
+
+维护者 Windows 同步父提交 216b10a 后执行宿主专项 118 项（117 通过、0 失败、1 项 Windows Bash 平台跳过），共享配置 11 个消费端及中文文案 776 个文件通过；首次实际空库入口在“停止态容器创建与核验”阶段退出 1，随后再次运行在“固定宿主预检”阶段退出 1。首次失败发生在启动入口之前，第二次失败可能与首次保留资源有关，尚无现场目录证据，不能认定具体 Docker 失败原因或资源状态；禁止继续重试。
+
+协作环境 Node v22.16.0，缺 Docker、pnpm、Vite+，GitHub Git 直连 DNS 失败；从实际远端候选 Blob 提取固定宿主函数及原夹具、执行新增资源测试 6 项及 Lab 编排测试 9 项，V8 适配 15/15，使用密码学摘要、随机数、深比较、计时及 Node 断言替身，未执行真实 CLI 子进程项；五份 MJS 去除 ESM 声明并替换 import.meta.url 后适配语法解析通过，非原生 Node、TypeScript 或 Vite+ 通过。正式宿主专项预计 126 项（原 118 + 新 8），配置、中文、文档及真实只读诊断待本机验证。不重新运行已失败的空库入口。
+
+新增固定 Windows 本机只读入口 `pnpm run db:prisma8:gateway:lab:diagnose`，仅通过原 Runner 执行 info、ls、inspect，核对固定容器、网络、卷、创建标签、镜像摘要类别、启动策略及挂载的脱敏观察，复用原停止态快照断言，不恢复原登记或凭据、不生成可启动记录。输出 GATEWAY_TRUST_STOPPED_LAB_DIAGNOSTIC；CONTAINER_ABSENT 表示现场未找到目标容器，CREATE_RESULT_UNKNOWN 不是证明未发生创建；MISMATCH、READ_FAILED 或 METADATA_MATCH_ONLY 均不是原创建证据、数据库身份或准入，后者只表示本次观察目录符合当前比较条件。READ_FAILED 退出 1，其他观察结果退出 0，不表示空库成功。原创建失败只从本模块签发的对象映射 CREATE_PRECHECK、CREATE_COMMAND、CREATE_POSTCHECK；编排仅输出固定白名单，不传播外部错误文本。
+
+原固定镜像、资源独占、双次核验、同进程记录、认证及生产/计划/数据库写入准入保持拒绝；不创建、启动、接管、删除资源，不执行 SQL 或 Prisma，不合并原 Draft PR #308。下一步只收集现有现场脱敏诊断，然后针对实际拒绝项修正；现场处置及下一次实际运行须独立授权。
+
+#### 2026-12-12 · A9-07c3b2 实际停止态容器镜像身份诊断与兼容修复
+
+维护者 Windows 同步 70b89d7 后执行固定 `pnpm run db:prisma8:gateway:lab:diagnose`，实际退出 0，返回 MISMATCH / CONTAINER_IDENTITY_OR_STATE。同名及项目容器各 1、网络及卷各 1；volumeReferencesMatch、creationLabelsMatch、neverStarted、bootstrapMatches、securityOptionsMatch、tmpfsMatches、dataMountMatches 均 true。本地 imageIdKind=TARGET_DESCRIPTOR，容器 .Image=INDEX_DIGEST，实际 ImageManifestDescriptor=TARGET_DESCRIPTOR，原直接比较结果 containerImageMatches=false。六项准入及资源创建/删除、数据库访问/写入均 false。此为实际现场只读观察，证明原直接摘要等式拒绝已创建且从未启动的目标容器；不证明其余完整停止态断言均通过，也不证明可接管、空卷内容或实际数据库。E-289 诊断入口实机有效，首次创建后核验的已知身份不兼容定位完成。
+
+本轮 Node v22.16.0 独立原生探针 7/7（0 失败、0 跳过），仅对从候选提取的 matchesContainerImage 函数及固定摘要运行，函数源码 1166 字符、FNV-1a 7327151e 一致，不是完整仓库测试。实际四份候选 MJS 适配语法解析通过；提取固定宿主函数并使用原资源/宿主/双容器测试夹具，V8 适配 41/41（含新增 6 项），密码学、Node 断言、附着及子进程为替身。正式宿主专项预计 132 项（126 + 6），Windows 正式 Node、Vite+、中文、文档及实际诊断复验待执行。协作无 Docker、pnpm、Vite+，不宣称实际镜像全量验证或真实数据库通过。
+
+最小兼容修复：在同一次固定容器 inspect 投影中读取 .ImageManifestDescriptor，沿用原本地 linux/amd64 平台及固定镜像摘要核验。传统 CONFIG_DIGEST 模式仍仅接受固定 config 摘要、无描述符；TARGET_DESCRIPTOR 模式仅允许容器 .Image 为固定 index 或固定平台 manifest，同时强制实际描述符 digest 等于锁定 AMD64 manifest，size 与本地已核验描述符一致且为正安全整数，mediaType 与本地一致且属于允许的 manifest 类型；若提供 platform，必须为 linux/amd64。仅索引、描述符缺失、错误摘要/大小/类型/架构、其他镜像引用均拒绝。原停止态、运行态、双容器数据库宿主核验及旧准备态宿主核验共享该判定；原始引用及描述符留在快照指纹内，单库启动前后保持一致，双容器交接原完整比较也拒绝该漂移。只读诊断新增 containerImageIdentityVerified，保留 containerImageMatches 表示原始值严格相等，固定 Index 表示下后者 false 并非单独拒绝原因；不再分两次读取容器描述符。不得以现场自报身份恢复原登记、凭据或签发启动准入。
+
+现有专用容器、网络、数据卷均保留，不执行删除、停止、启动、创建、接管、SQL 或 Prisma；旧一次性进程登记不可恢复，不能直接启动现有容器。更新后先运行原固定只读诊断，检查 containerImageIdentityVerified=true 与完整快照是否返回 METADATA_MATCH_ONLY；如仍不匹配，保留现场继续定位。即使只读匹配，也须另行明确授权并设计固定资源精确处置及新一轮同进程 Lab，禁止自动清理或重试。原路线不变，所有业务/生产准入关闭，PR #308 保持 Draft。
+
+#### 2026-12-12 · A9-07c3b2 镜像身份实际复验通过及处置候选
+
+维护者 Windows 同步 42e0bfb8 后执行 `pnpm run db:prisma8:gateway:lab:diagnose`，退出码 0，实际返回 GATEWAY_TRUST_STOPPED_LAB_DIAGNOSTIC、METADATA_MATCH_ONLY、rejectedCheck=NONE、containerImageIdentityVerified=true、containerImageMatches=false、localImageKind=TARGET_DESCRIPTOR、containerImageKind=INDEX_DIGEST、containerManifestKind=TARGET_DESCRIPTOR。固定容器、网络、卷各 1，创建标签、独占卷引用、neverStarted、引导命令、安全选项、tmpfs 和数据挂载均匹配；访问、写入、资源变更、恢复记录、启动及生产准入均 false。E-290 镜像身份兼容问题的实际只读复验通过，不再重复镜像取证；这不是空卷内容、数据库启动、SCRAM、业务基准或生产安全验收。
+
+最终候选两份 MJS 适配语法解析通过；提取实际候选宿主函数和原资源夹具，V8 适配 21/21（新增处置 6 项），Node 密码学及断言为替身。覆盖缺少确认、全流程精确处置、已启动或身份漂移、逐项删除失败、外部引用、卷/网络身份及最终残留。另扩展原真实 CLI 子进程参数拒绝用例（本轮未运行），脚本和共享配置静态映射一致，默认宿主专项预计 138 项（原 132 + 6）。协作环境 Node v22.16.0，缺 Docker、pnpm、Vite+；未执行完整正式 Node、Vite+、中文、文档门禁或真实 Docker 处置。已获取 AI_MISTAKES 全文并核对相关历史约束，未逐段完整重读。
+
+新增独立维护处置入口 `pnpm run db:prisma8:gateway:lab:cleanup --confirm-delete-disposable-stopped-lab`。维护者执行该命令须明确确认仅这三个专用资源可丢弃，特别是 adui-scada-gateway-trust-data 的内容无需保留；不得仅凭 neverStarted 或元数据推断数据卷为空。关闭其他可能操作这些资源的进程，确保 Docker 独占维护窗口。真实入口仍仅 Windows 本机 Docker Desktop、固定目标及唯一明确参数，独立于 ready 与空库入口。复用原诊断的完整停止态快照，私有保存本次观察对象、删除前再次核对，不恢复旧创建登记或凭据；依次使用非强制 container rm 完整 ID、volume rm 固定名称、network rm 完整 ID。每次删除后检查项目及创建标签、同名资源、独占卷引用、网络成员、剩余卷和网络身份；漂移、失败或结果未知立即停止并保留剩余资源，不重试、强制删除、prune、停止容器或自动启动新实验。最终要求原标签全部消失及原新建前预检通过，才返回 GATEWAY_TRUST_STOPPED_LAB_REMOVED、resourcesRemoved=true、resourcesAbsent=true，其余数据库及生产准入仍 false。Docker inspect 与删除不是原子操作，卷删除不可恢复；不抵御同宿主高权限操作者并发替换，不支持运行过、部分残留或不匹配资源的自动清理。
+
+维护者同意继续原阶段；先集中执行 `pnpm run test:gateway:trust:host`、`pnpm run config:check`、`pnpm run messages:check`、`vp check`、`pnpm run docs:check`。全部通过并明确确认专用卷可删除后，仅执行上述独立处置一次，核对其退出 0 与删除/无残留字段；随后由维护者明确执行一次原 `pnpm run db:prisma8:gateway:lab:empty --confirm-create-start-empty-lab`，使用新的同进程创建记录与凭据，保留原有失败门禁及新实验现场。禁止直接恢复原容器、自动重试、运行十二表基准或连接正式库。PR #308 保持 Draft，原路线与依赖、锁文件不变；实际处置及空库验证尚未执行，不视为已授权合并。
+
+#### 2026-12-12 · A9-07c3b2 Windows 宿主专项及格式后质量阻塞
+
+维护者 Windows 在 53cb6dff 及格式提交 511b1e16 上两次完成宿主专项 138 项（137 通过、1 项 Windows Bash 平台跳过、0 失败），共享配置 11 个消费端通过。首次中文检查 776 个文件通过，随后 Vite+ 报 106 个文件格式问题；维护者执行 vp check --fix，740 个受检文件零错误、4 警告，并推送 106 文件格式提交 511b1e164a891b3d43944a98f66e82ce87951d75。再次验收在中文检查报告 8 处 JSDoc 缺少中文后中止，未执行 docs:check、专用资源删除或新空库实验。未将格式提交说明视为零警告或全部验收。
+
+协作 Node v22.16.0 独立探针 4/4，通过固定候选提取的控制字符函数及 Docker 容量函数 FNV-1a 指纹核对（90e24e3e、bb02d739），使用实际 node:path、全部 65536 个 UTF-16 码元及 Windows/POSIX 路径语法，零失败。候选八份 MJS 移除 ESM 声明后的 V8 语法解析通过；按原中文检查规则在八份源码上复现原 8 处失败、修复后 0 处，原风险入口路径前置检查片段拒绝 33/33 控制字符且接受合法空格路径（路径替身，未执行扫描）。Git 直连 DNS 失败，协作无 pnpm、Vite+、Docker，未运行正式全仓质量链、SDK 原件测试或真实资源操作；已重新取得 AI_MISTAKES 全文并审阅相关复盘，未逐段完整重读。
+
+最小修复：三份原生测试的 JSDoc 类型断言补充中文解释，避免格式器将双重断言分行后触发既有中文检查；删去未使用 expectedFailure，边界测试保留 close 参数并按既有约定命名为 _role。两个归档路径控制字符正则改为 E-242 已用的 charCodeAt 逐码元拒绝 0～31、127，原绝对路径、固定目录及文件名、扫描器命令和输出容量规则不变，不关闭 Lint 或调整中文检查。新增两项定向测试，穷举全部 33 个 ASCII 控制字符，分别验证容量降级及扫描器调用前拒绝；保留合法空格路径。
+
+正式验收先执行 vp check --fix，再检查中文文案、Vite+ 零警告、共享配置及文档，定向验证两处路径守卫；保留既有 511b1e16 的宿主专项证据（本批未改变宿主编排、身份和认证逻辑，最终全量验收仍待实际执行）。通过后由维护者明确确认专用数据卷可丢弃，再执行已有 lab:cleanup 和一次 lab:empty；任何失败保留现场，不重试、不接管、不执行十二表初始化。PR #308 继续 Draft，不合并，不改变依赖、路线或生产准入。
+
+#### 2026-12-12 · A9-07c3b2 真实空库及质量门禁本机验收
+
+维护者 Windows 从 511b1e16 快进至 b9603c2cc9be214e33eb84a73f7fe591ea6084d6 后执行集中验收。vp check --fix 后 messages:check 776 个自有文件通过；vp check 929 个文件格式正确、740 个受检文件零警告/Lint/类型错误；config:check 11 个 TSConfig 消费端通过；两份路径安全及原生镜像风险专项 26/26，零失败、取消、跳过（95.4449ms），覆盖全部 33 个 ASCII 控制字符拒绝；docs:check 114 份 Markdown 通过，git diff --check 通过。git status --short 仍显示 scripts/gateway-trust-db-native-package-patch.cases.mjs 有本机修改，未提供差异原文或格式提交；以上质量证据绑定格式化后的实际工作区，不冒称远端 HEAD 逐字节一致或该测试文件已执行完整边界专项。既有宿主专项 137 通过、1 平台跳过、0 失败不重复计数；E-291 的中文与 Lint 阻塞在本机工作区关闭。
+
+维护者输入 DELETE-LAB 后实际执行原固定停止态专用资源处置，返回 GATEWAY_TRUST_STOPPED_LAB_REMOVED：resourcesAbsent、containerRemoved、volumeRemoved、networkRemoved、resourcesRemoved 均为 true，databaseAccessed、databaseWritten、resourcesCreated 及全部准入为 false。随后一次独立 lab:empty 实际退出 0，返回 GATEWAY_TRUST_EMPTY_LAB_VERIFIED：resourcesCreated、resourcesRetained、clusterInitialized、databaseWritten、databaseAccessed、ownerScramVerified、initialClusterCatalogChecked、hbaFileChecked、initialSchemasChecked、initialPublicAclChecked、initialLocaleChecked、transactionRolledBack、transportClosed、localAttachmentClosed、hostSecretLeaseReleased 均为 true，checkedEmptyCategories=23。databaseWritten=true 指本次专用 PostgreSQL 集群引导而非业务写入；businessSchemaWritten=false。remoteRuntimeAfterDetachVerified、reusableSession、inspectorAuthenticated、databaseBackendsReclaimed、baselineCatalogVerified、baselineAclVerified、databaseAdmissionPassed、planAdmitted、databaseWriteAdmitted、productionAdmitted 均为 false。HBA 文件核验不是完整生效策略证明，本地关闭及秘密释放不是远端进程、数据库后端或资源回收证明。按实际证据完成有限真实空库验收，不宣告 A9-07c3b2 整体通过。
+
+源码核对：runGatewayTrustEmptyLab 在返回报告前独立关闭本地附着和释放秘密租约；registerGatewayTrustDbInitial 与 verifyRegisteredGatewayTrustDbInitial 使用本进程 WeakMap/WeakSet 绑定原 Runner 和运行态登记，refreshGatewayTrustDbInitial 仅支持仍有效的原单数据库容器阶段。上次报告、集群标识、容器 ID 或指纹均不是新进程连接凭据，不可重新登记、接管或恢复已关闭的租约。当前返回 resourcesRetained=true 且未核验脱离附着后的远端运行态，保留新现场，不推断其运行或停止状态；既有 lab:cleanup 仅允许精确核验从未启动的停止态现场，不得用于本次已初始化集群，不重复执行 lab:empty、自动停止/删除、重置口令或扩大 HBA。
+
+下一阶段的原生只读会话、预览、业务基准和完整权限验证尚未执行，具体验收顺序与独立许可见 ADR-0080 §11.8.87。本轮只记录维护者日志、核对实际远端实现并锁定下一研发边界；重新取得错误复盘全文并筛查相关条目，未逐段完整重读，按 AGENTS.md 未修改代码、测试、配置、依赖或锁文件。协作未执行新的正式质量链、Docker 或 SQL，不声称本次文档提交已通过本机检查。原 PR #308 保持 Draft、Assignee adui-dev，不合并。
+
+#### 2026-12-12 · A9-07c3b2 保留现场独立只读诊断
+
+协作环境以远端候选精确宿主核心、引导常量、资源夹具及新增测试原文进行 V8 适配执行，新增 5/5 通过；覆盖两类镜像存储及三态、空现场/部分残留/同名工具/项目额外资源、异常容器状态、外部卷引用、网络成员及权限挂载漂移、两次观察变化和读取失败，并验证旧处置拒绝已启动现场。使用深等、摘要、随机字节、断言、Docker 等替身，不是 Node 原生完整测试。静态核对注册快照调用、CLI 分支、JSON 脚本及共享配置断言；旧 CLI 非法参数测试扩充但未实际运行。新增后完整宿主专项预计 143 项，原平台跳过项保留。已逐段通读当前 AI_MISTAKES 全文 2524 行。协作无 pnpm、Vite+、Docker，完整 Node/Vite+/中文/共享配置/文档门禁及真实诊断待维护者本机执行。上轮本机未提交格式差异保持不动。
+
+新增 `pnpm run db:prisma8:gateway:lab:diagnose-retained`，仅允许 Windows 本机 Docker Desktop 已有受限 Runner 的 info、list、inspect 读取，精确命令行参数，不纳入 ready 自动执行。复用原固定项目、创建标签、资源独占、实际 AMD64 镜像身份、引导命令、权限、网络及数据卷核验；内部快照明确区分 created、running、exited，运行/退出均要求可解析且非零的启动时间，退出态要求网络无活动成员。双次复核、拒绝同名工具及外部引用。原停止态处置仍要求从未启动，新诊断不向处置提供私有快照。
+
+报告 `GATEWAY_TRUST_RETAINED_LAB_DIAGNOSTIC` 区分 METADATA_MATCH_ONLY、RESOURCES_ABSENT、MISMATCH、READ_FAILED；容器状态为 CREATED、RUNNING、EXITED、OTHER 或 UNKNOWN，仅是元数据观察，漂移时不证明当前状态。读取失败退出 1，其余结构化诊断退出 0，不得将退出 0 或 METADATA_MATCH_ONLY 当作退役、集群身份或连接许可。完整无残留需要固定名称及项目标签重复核对；部分残留、未知状态、隔离漂移或读取失败保留现场。报告不输出口令、宿主路径、原始容器/网络 ID 或未知外部错误原文；不恢复旧登记、秘密租约或会话，retirementAdmitted、clusterIdentityVerified、databaseAuthenticated、databaseBackendsReclaimed、recordRecreated、reusableSession、数据库访问/写入、资源创建/删除及既有全部准入字段保持 false。
+
+通过本机质量链后，仅执行一次新只读入口并回传脱敏 JSON；仍不执行原 lab:cleanup、lab:empty，不停止、删除、接管或重启现有资源，不读数据库秘密或执行 SQL。取得实际状态证据后再设计并单独授权已使用专用现场精确退役及新同进程双容器编排；原阶段、依赖/锁文件、镜像固定身份、十二表基准及所有生产/计划/写入门禁不变，原 PR #308 保持 Draft。
+
+#### 2026-12-12 · A9-07c3b2 保留现场只读诊断验收及独立停止候选
+
+维护者 Windows 从 b9603c2c 快进至 afe92f85 后执行正式增量验收：宿主专项 143 项，142 通过、1 个既有 Windows Bash 平台跳过、零失败/取消/todo（15856.4948ms），新增保留现场诊断五项通过；中文文案 776 文件、Vite+ 929 格式文件及 740 受检文件零警告/Lint/类型错误、共享配置 11 个消费端、114 份 Markdown、Git 差异检查通过。实际独立只读诊断返回 GATEWAY_TRUST_RETAINED_LAB_DIAGNOSTIC、containerState=RUNNING、METADATA_MATCH_ONLY、rejectedCheck=NONE、containerImageIdentityVerified=true、neverStarted=false、容器/网络/卷各一且创建标签、独占引用、固定引导、安全选项及挂载匹配，退出码 0；原始容器引用与本地 Id 不等是已确认的固定索引/平台描述符合法形态。所有认证、集群身份、后端回收、会话复用、退役及实际操作准入仍 false。随后维护者提交并推送 a1e796e9ed8296186b7cf051ad19f33fc9598ba9；远端三文件 diff 仅排版，包含此前未提交的原生包补丁测试格式差异。不将该日志扩展为完整 boundary 套件或数据库后端实测。
+
+本轮协作 Linux Node.js 22.16.0 实际从候选恢复独立停止核心 7900 UTF-8 字节（FNV-1a 1b322208，与远端提取一致），执行 node --check 及真实 Node 原生探针 8/8（111.960374ms，零失败、取消、跳过），使用 Node crypto、assert/strict、util 和受限宿主替身，验证稳定 SHA-256 与 PID 变化、拒绝非法参数/旧摘要、单次 SIGINT 与等待、非预期信号输出/等待结果、后置进程/资源漂移及生命周期复验。实际远端候选宿主和资源夹具原文的 V8 适配回归 13/13（原保留诊断 5 项+新增停止 8 项），摘要、随机字节、Node 断言和 Docker 使用适配替身，不是完整 Node ESM 执行。四份 MJS 适配语法解析通过：首次解析遇原有 import.meta 非模块语法限制，替换适配器中的 import.meta 后通过，未修改仓库 ESM；不计正式语法验收。JSON 解析、两个脚本及共享配置精确断言核对通过，原 ready 和宿主测试入口逐字不变，真实入口不进入默认链。当前错误复盘全文重新获取（2524 行，同上一轮版本），结合前轮全文与相关 E-222/E-224/E-241/E-289/E-290/E-291 核对，未逐段重新通读；协作缺固定 pnpm/Vite+、Docker 且 GitHub Git 直连 DNS 失败，未执行正式全仓 Node/TS/Vite+/中文/文档质量链、真实只读计划、停止或数据库操作。宿主正式增量预计 151 项（143+8），保留 1 项平台跳过，须以维护者实际日志为准。
+
+新增 `pnpm run db:prisma8:gateway:lab:stop:plan` 只读核对固定 RUNNING 现场。私有元数据快照在既有独占资源、固定镜像、命令、隔离、挂载门禁上，追加同次容器 Id、状态、实际正 PID、启动时间、未结束时间、退出码、OOM 和错误为空等固定字段的独立两次复核；禁止同名工具或漂移。SHA-256 stopFingerprint 绑定用途版本、完整快照及当前进程代次，仅供维护者确认目标，不是数据库身份或操作授权。公开原诊断不返回私有快照，既有仅从未启动的 lab:cleanup 限制不变。独立停止入口 `pnpm run db:prisma8:gateway:lab:stop` 仅接受精确 `--confirm-stop-retained-lab` 及本次实际摘要；未获明确实际停止许可不执行，不能根据上次报告或摘要恢复登记。
+
+停止编排再次读取并核对摘要后，仅对核验的完整容器 Id 发送一次 `docker container kill --signal SIGINT`，按 Docker 官方 CLI 的显式信号语义和 PostgreSQL 19 的 Fast Shutdown 语义设计（https://docs.docker.com/reference/cli/docker/container/kill/ ，https://www.postgresql.org/docs/19/server-shutdown.html）；可能中断活跃事务、写入内部持久化状态。仅一次 `docker container wait`（https://docs.docker.com/reference/cli/docker/container/wait/），沿用 30 秒单命令预算，要求返回唯一零退出码，再独立双次复核 EXITED、PID=0、退出码 0、非 OOM、无状态错误、同一启动代次、合法结束时间，固定镜像/容器/卷/网络身份与数据挂载不变，仅允许已复核的运行状态和网络端点、非持久挂载表示变化。资源全部保留；不执行 Docker 默认 SIGKILL 或超时升级、不发第二个信号、不执行 SQL、读取口令或删除资源。任何失败脱敏、非零退出、保留现场并停止编排；跨进程的人工重复调用和外部并发操作不由指纹原子阻断，必须独占本机 Docker 且失败后禁止重跑停止命令，改用只读诊断。成功仅证明同次容器退出元数据，不独立证明 PID1 的实际二进制、PostgreSQL 内部事务回收/磁盘内容、集群身份或清洁检查点；databaseWritten=false 指本入口未执行 SQL 写入，postgresMayFlushData=true 明确保留可能的数据库关闭内部写入。退役删除、原生工具双容器、业务初始化及计划/数据库写入/生产准入保持关闭。
+
+维护者下一步仅执行定向质量验收和新只读停止计划，回传脱敏 JSON（不回传容器原始标识或秘密）。当前继续保留运行现场，不执行 stop、旧 cleanup、lab:empty 或任何删除/启动、SQL 操作；取得实际 stopFingerprint 后，停止本次专用运行 Lab 仍需独立明确许可。后续在实际同次零退出及资源保留证据基础上另行设计并明确授权已初始化专用卷精确退役；不得自动清理、重启、创建新库或改变原路线、依赖、锁文件及所有准入门禁。PR #308 保持 Draft、Assignee adui-dev，不合并。
+
+#### 2026-12-12 · A9-07c3b2 独立停止计划实际验收及单次停止边界
+
+维护者 Windows 从 a1e796e9 快进至 d6dbcac67e0f43cbcc71807ea5a6f0d234cc9527 后先格式化，再完成中文文案 776 文件、Vite+ 929 格式文件及 740 受检文件零警告/Lint/类型错误、共享配置 11 个 TSConfig 消费端、正式宿主专项 151 项（150 通过、1 个既有 Windows Bash 平台跳过、零失败/取消/todo，15897.2012ms）、114 份 Markdown 及 Git 差异检查。新增停止编排八项均实际通过。维护者随后提交并推送 ceeb2950a9ed526ef7d82f5601647a463a2c6af7；已核对远端两份 MJS 差异，仅 CLI 布尔表达式与测试调用排版调整（10 行新增、2 行删除），未发现逻辑或断言改变。上述证据对应格式化后的实际工作区，不冒称最终提交后再次运行完整质量链或关闭全部数据库专项。
+
+真实 `pnpm run db:prisma8:gateway:lab:stop:plan` 返回 GATEWAY_TRUST_RETAINED_STOP_PLAN、containerState=RUNNING、diagnosticOnly=true、resourcesRetained=true，退出码 0。固定 TARGET_DESCRIPTOR 平台描述符 sha256:3fb624f672a1cb628d0bdc0f533cffad31345421eedf16ab1f85ed1ea0d07d2e、3251 字节、OCI Manifest 媒体类型与原身份一致；stopFingerprint 为本次实际生成的合法 64 位小写十六进制 SHA-256，完整值保留于维护者原始日志，不写入仓库。stopAdmitted、retirementAdmitted、containerStopped、clusterIdentityVerified、databaseAuthenticated、databaseBackendsReclaimed、recordRecreated、reusableSession、数据库访问/写入、资源创建/删除及既有全部准入均 false。只读停止计划验收关闭，不代表实际停止、远端数据库后端回收、完整退役或业务准入通过。
+
+维护者在提供上述实际验收日志和停止计划后回复“同意，继续”；本轮将其限定为继续当前专用 Lab 的单次受控停止，不扩展为数据卷删除、其他容器操作、新建或业务初始化授权。由维护者在本机独占 Docker 环境，核对专用实验允许中断后，以原计划摘要和固定 `--confirm-stop-retained-lab` 参数执行既有 `pnpm run db:prisma8:gateway:lab:stop` 一次。不得使用自动生成的新摘要替换原确认目标；若当前快照与原摘要不符、发送信号结果未知、等待非零/超时或退出后复核失败，保留现场，不重试停止、不升级信号、不清理，仅独立只读诊断并回传结果。成功需实际返回 GATEWAY_TRUST_RETAINED_LAB_STOPPED、EXITED、containerExitCode=0、containerStopped=true、fastShutdownSignalSent=true、exitMetadataVerified=true、resourcesRetained=true、resourcesRemoved=false、postgresMayFlushData=true，所有退役及既有数据库/生产准入仍 false。仍不证明 PostgreSQL 内部事务回收或清洁检查点。当前不执行旧 lab:cleanup 或 lab:empty；取得实际退出证据后另行设计并明确授权已初始化专用资源精确退役，再按原顺序推进同进程双容器和原生基准。
+
+本批仅同步维护者实测证据、审查远端格式提交及现有停止入口，未修改代码、测试、配置、依赖或锁文件，不重复正式测试、镜像取证或实际空库实验；协作环境未连接维护者本机 Docker、未发送任何停止信号、未访问数据库、未创建或删除资源。新增文档尚待静态文档检查。原 PR #308 保持 Draft、Assignee adui-dev，不合并。
+
+#### 2026-12-12 · A9-07c3b2 受控停止实机验收及已初始化现场精确退役候选
+
+维护者 Windows 从 ceeb2950 快进至 e3441f4807385d214e790b8289387c04b8de6ae1，114 份 Markdown 静态检查通过；以此前真实计划原摘要执行一次固定 stop 入口，实际退出码 0，返回 GATEWAY_TRUST_RETAINED_LAB_STOPPED、containerState=EXITED、containerStopped=true、containerExitCode=0、fastShutdownSignalSent=true、exitMetadataVerified=true、resourcesRetained=true、postgresMayFlushData=true。固定平台描述符仍为原 TARGET_DESCRIPTOR、3251 字节。resourcesRemoved、databaseAccessed、databaseWritten、resourcesCreated、retirementAdmitted、clusterIdentityVerified、databaseAuthenticated、databaseBackendsReclaimed、recordRecreated、reusableSession、databaseAdmissionPassed、planAdmitted、databaseWriteAdmitted、productionAdmitted 均 false。关闭本次实际受控停止专项，不据此宣告 PostgreSQL 内部事务、清洁检查点、集群身份或磁盘内容验收通过；停止可能刷新数据。保留原 151 项正式宿主（150 通过、1 平台跳过、0 失败）和零警告质量证据，不重复停止或空库实验。
+
+协作对远端候选原文、原资源/停止/旧清理夹具和新增用例进行 V8 适配执行，27/27（新增退役 8、保留诊断 5、停止 8、旧清理 6），使用摘要/随机字节/深等/Node 断言及 Docker 替身，不是完整 Node ESM 或真实 Docker；覆盖两种镜像存储、稳定摘要与结束代次、错误确认和旧停止摘要、异常退出/状态/卷、唯一删除顺序、删除失败或结果未知、外部引用、同名工具、网络漂移及最终残留。四份候选 MJS 移除模块声明并替换 import.meta 后适配语法解析通过；package JSON 解析及两条共享配置断言核对通过，原 ready、宿主专项脚本和旧处置函数逐字不变。实际协作 Node v22.16.0 可用但 GitHub Git 直连 DNS 失败，无固定 pnpm、Vite+ 和 Docker；本轮未运行完整原生 Node、Vite+/中文/共享配置/文档质量链或任何真实退役操作。AI_MISTAKES 重新读取全文 2526 行、358746 字符，按全部 285 段程序筛查并定向复核资源回收/漂移相关案例及 JSDoc、共享脚本约束；未人工逐行完整通读，不宣称完成该层级的复核。正式宿主预计 159 项（151+8），保留 1 项平台跳过，以维护者实际日志为准。
+
+新增独立 `pnpm run db:prisma8:gateway:lab:retire:plan`，只读取现有专用 EXITED 零退出现场。复用 readRetainedRetirementSnapshot 的完整固定镜像、容器、独占网络/卷、创建标签、权限/命令/挂载、同次启动及结束时间、PID=0、非 OOM、无状态错误及双次复核；拒绝 CREATED、RUNNING、其他状态、外部引用、未知或漂移现场。新 retirementFingerprint 使用独立 GATEWAY_TRUST_RETAINED_RETIREMENT_V1 用途及完整当前退出快照 SHA-256，不接受此前 stopFingerprint，报告不返回原始 ID、路径或口令。该摘要绑定本次重新观察的现场而不是历史停止报告的签名证明；dataVolumeDeletionRequired=true、dataVolumeContentVerified=false、retirementAdmitted=false，不证明卷内无数据或可自动删除。
+
+独立 `pnpm run db:prisma8:gateway:lab:retire` 只接受精确 `--confirm-delete-disposable-retained-lab` 加实际退役摘要。重新核验完整退出现场和摘要后，固定顺序单次删除完整容器 ID、专用卷名、完整网络 ID；不使用 force、prune、compose down、自动重试或其他容器/镜像操作。每次删除后复用原 reserveSnapshot 的项目和创建标签名册、卷引用、固定镜像和网络隔离核验，确认剩余卷身份、空活动网络成员、网络身份及同名原生工具不存在后才继续。最后执行宿主只读预检、原镜像身份、同名工具、原创建标签及固定资源名册复核；仅全部满足才报告 GATEWAY_TRUST_RETAINED_LAB_REMOVED、retirementCompleted=true、resourcesAbsent=true、resourcesRemoved=true、三项删除与 imageRetained=true。失败只报告固定阶段，保留剩余现场，禁止重新发出删除命令；不恢复旧会话、读取卷内容、SQL、创建或启动资源。Docker 卷按名称删除，重复读取不是原子锁或安全擦除证明，必须独占本机 Docker，确认已初始化专用数据卷永久删除且无需备份；跨进程竞争或外部管理员行为不由摘要防止。原从未启动的 lab:cleanup 函数逐字保持，退役及计划不纳入 ready；所有数据库、启动、业务写入和生产准入继续拒绝。
+
+本轮仅批准代码候选、正式质量复验及实际只读退役计划；不将维护者“同意，继续”扩大为已初始化卷永久删除授权。质量门禁通过后只执行 retire:plan，取得实际 retirementFingerprint 及脱敏报告再明确确认删除；不执行 retire、旧 lab:cleanup、lab:empty 或任何停止、启动、SQL、强制清理。取得实际退役无残留证据后，按原路线推进新同进程双容器编排，原生工具身份、十二表初始化、角色与 ACL、事务及各级准入分别评审。PR #308 保持 Draft、Assignee adui-dev，不合并，不改变依赖或锁文件。
+
+#### 2026-12-12 · A9-07c3b2 独立退役实机验收关闭及新同进程双容器编排边界
+
+维护者 Windows 从 e3441f48 快进至 3d1deff34e187e9c74ebea539a23c0350787509c，先格式化再完成正式宿主专项 159 项（158 通过、1 个既有 Windows Bash 平台跳过、零失败/取消/todo，15853.2787ms），新增退役八项均通过；中文文案 776 文件、Vite+ 929 个格式文件/740 个受检文件零警告/Lint/类型错误、共享配置 11 个消费端、114 份 Markdown、Git 差异检查通过。维护者随后推送 de003c1f36b9c48104b874c1e94dc836931f5941，已核对两份测试文件差异（10 行新增、6 行删除），仅数组与条件表达式排版，未发现逻辑或断言变化。上述证据对应格式化工作区，不声称最终提交后重复正式质量链。
+
+实际 `pnpm run db:prisma8:gateway:lab:retire:plan` 返回 GATEWAY_TRUST_RETAINED_RETIREMENT_PLAN、EXITED、containerExitCode=0、exitMetadataVerified=true、diagnosticOnly=true、resourcesRetained=true、dataVolumeDeletionRequired=true，退出 0，固定 TARGET_DESCRIPTOR、3251 字节及 OCI Manifest 与原身份一致。取得独立 64 位十六进制 retirementFingerprint，完整值仅保留在维护者日志；dataVolumeContentVerified、retirementAdmitted、resourcesRemoved 与数据库各项准入均 false。
+
+维护者明确同意并在 Windows 以原摘要和 `--confirm-delete-disposable-retained-lab` 执行 `pnpm run db:prisma8:gateway:lab:retire` 一次，实际退出 0，返回 GATEWAY_TRUST_RETAINED_LAB_REMOVED、resourcesAbsent=true、containerRemoved=true、volumeRemoved=true、networkRemoved=true、imageRetained=true、retirementCompleted=true、resourcesRemoved=true。固定 PostgreSQL AMD64 manifest sha256:3fb624f672a1cb628d0bdc0f533cffad31345421eedf16ab1f85ed1ea0d07d2e 保留；retirementAdmitted、dataVolumeContentVerified、clusterIdentityVerified、databaseAuthenticated、databaseBackendsReclaimed、recordRecreated、reusableSession、startupAdmitted、databaseAccessed、databaseWritten、resourcesCreated、databaseAdmissionPassed、planAdmitted、databaseWriteAdmitted、productionAdmitted 均 false。按该实际报告关闭本次单库实验的精确退役专项，不把 Docker 无残留解释成 PostgreSQL 内部后端回收或安全擦除，不重复原空库、停止或退役。
+
+依 §11.8.79、§11.8.87 推进新同进程双容器候选，不改变阶段编号或延期审计范围。实际审查 scripts/gateway-trust-db-host.mjs 与 gateway-trust-db-lab-run.mjs：旧单库入口只装配原停止态、单库启动、就绪及初始认证；双容器 prepareGatewayTrustDbDualStoppedPlan 消费原停止态记录，绑定原 NativeImageProof 与宿主端口；requestGatewayTrustDbDualStoppedCreation、startGatewayTrustDbDualDatabase、startGatewayTrustDbDualNativeProbe 的独立审批仍固定拒绝。registerGatewayTrustDbDualStopped 的外部 ID 只读登记不证明真实创建来源，不可替代 request 入口。探针结果仅有双运行/退出快照与本地附着回收接口，原生认证、业务目录及 ACL 未通过。
+
+下一增量在无 Docker 副作用的候选编排中接入固定本机镜像证据取得、宿主预检（包括同名工具）、新凭据租约、独占网络卷及数据库停止态、一次性双容器候选、受控工具创建与来源核验、数据库交接、固定探针及最终本地回收；所有实际创建与启动门禁保持拒绝，尚无可签发操作授权。必须先完成只读证据和审批准备再允许新建远端资源，不能在已知固定拒绝时先创建新数据库或占用卷。不得接收外部 JSON 自报身份、工具 ID、任意命令或审批器覆盖真实入口，不复用退役报告或旧 WeakMap 登记；按所有权独立撤销尚有效候选/登记、关闭已取得附着并释放租约，任一失败固定分类、保留远端现场、不重试或自动删除。明确验证顺序、错代次/错端口、创建来源、任一阶段失败、回收双失败及所有准入保持 false；后续原生同连接 SCRAM、只读初始目录/ACL、45 项十二表实时预览和实际初始化分别按原路线及独立操作授权实施。完整镜像原件和全量系统 ACL 仍按 §11.8.79 延期，不标为已通过。
+
+本批仅同步维护者实机验收、审查现有接线和记录下一增量边界。重新取得 AI_MISTAKES 全文 2526 行、358746 字符，程序化筛查并复核相关 E-222/E-224/E-241/E-258/E-259/E-289/E-290/E-291；未逐段完整通读，按 AGENTS.md 不修改代码、测试或配置。协作 Node 22.16.0 可用，Git 直连 DNS 失败，缺固定 pnpm、Vite+ 与 Docker；未运行新的正式检查、真实资源或数据库操作。PR #308 保持 Draft、Assignee adui-dev，不合并。
+
+#### 2026-12-12 · A9-07c3b2 原生工具双容器同进程候选编排
+
+新增 `scripts/gateway-trust-db-dual-lab.mjs` 作为无 Docker 导入、无 CLI、无真实审批签发的内部编排候选；新增 `runGatewayTrustDbDualLab` 固定宿主接线，绑定原 runner.run 和同模块原生工具镜像审核对象，先双次核验工具镜像及同名工具不存在并复用 PostgreSQL 固定镜像/空资源预检，再检查现有三项独立操作门禁。当前门禁固定拒绝，不接受外部审批器、命令、资源 ID、凭据或 JSON 自报身份，不在已知审批拒绝前创建凭据、网络、卷或容器。后续各阶段仍由原宿主门禁独立核验；不得将无副作用预检视为批准。
+
+编排候选依序进行审批后预检、独立凭据租约、租约准备后再预检、新独占网络卷及数据库停止态、同进程工具候选及固定创建来源核验、数据库引导交接与原登记复核、固定工具探针及退出快照核验。严格区分两个完整容器 ID、原镜像与创建代次；原宿主入口消费登记前后不复制、不回退单库、不自动重试。错误阶段固定脱敏；尚未消费的候选或双容器登记独立撤销，已交接的数据库本地附着与凭据租约分别回收，任一回收失败不返回成功，不将本地回收等同远端退出、资源删除或后端回收。编排完成报告只说明候选探针和本地回收，不返回凭据、原始 ID 或授权记录，认证、业务 Schema、运行隔离完整证明、完整目录/ACL、后端回收及全部准入仍 false。
+
+协作 Linux Node.js 22.16.0 实际执行新增 `gateway-trust-db-dual-lab.cases.mjs` 8/8、零失败/取消/跳过，两个新增 MJS node --check、TypeScript 5.8.3 局部 strict checkJs 通过；首次 checkJs 发现夹具自引用类型推导 TS2502，改为直接结构注解后复验通过（E-292）。实际测试使用固定操作替身，非真实 Docker 或数据库，实测两个 Git Blob 为 f951464b19fcb4319d401a5191820e092cc03522（核心）、9dfe8a0c0892afcbfdda906140b2ee60f194d3d6（测试），已与提交候选一致。新增两项既有宿主资源夹具测试核验固定接线只读拒绝、同名工具、镜像漂移及复制对象；正式整组尚未执行。宿主专项入口追加新测试文件并同步共享配置精确断言，预计 169 项（159+10），保留 1 个既有 Windows Bash 平台跳过。
+
+本批以现有同模块原始镜像审核对象为内部输入；从固定构建原始材料取得该对象的独立实际装配仍待接线验证，不新增外部 CLI 或任何真实创建/启动许可，不修改依赖、锁文件、数据库 Schema、原单库入口及路线编号。未运行完整 Windows Node/pnpm/Vite+、中文、共享配置、Markdown、真实 Docker/数据库；协作缺固定 pnpm、Vite+、Docker，Git 直连 DNS 失败。编码前重新取得 AI_MISTAKES 全文 2526 行、358746 字符并对全文分段程序化筛查、定向复核相关案例；未逐段人工通读，不冒称逐段完成。下一步完成原生工具固定真实身份及独立操作批准的接线准备，再开展有限双容器运行实测，仍不执行十二表初始化或 SQL 写入；完整原件及全量系统 ACL 审计继续按 §11.8.79 延期。PR #308 保持 Draft、Assignee adui-dev，不合并。
+
+#### 2026-12-12 · A9-07c3b2 双容器候选正式回归及原生工具真实镜像身份装配
+
+维护者 Windows 从 de003c1f 快进至 6a855d49 后先执行格式化，中文文案 778 文件、共享配置 11 个消费端、正式宿主 169 项（168 通过、1 个既有 Windows Bash 平台跳过、零失败、零取消、零 todo，15897.3541ms），含新增编排和固定接线 10/10；114 份 Markdown 及 Git 差异检查通过。Vite+ 931 个格式文件、742 个受检文件零错误但有一条 typescript(unbound-method) 警告，不能以退出码 0 或提交说明宣告零警告。维护者推送 f49b20d22283da2924a9c4988858c78b8419cbca，已核对两份 MJS 差异仅排版（47 行新增、9 行删除）。本批只将 `const original = f.operations.preflight` 改为 `f.operations.preflight.bind(f.operations)`，保留第二次/第三次预检漂移的真实断言；新增 E-293 复盘，正式零警告待复验。
+
+依 §11.8.79、§11.8.92 和 §11.8.93 完成原生工具同进程身份候选接线。原 `reviewGatewayTrustNativeToolArchive` 返回展开后的独立报告，不能恢复 native-tool 模块 WeakMap 中的原审核对象；不以自报摘要、报告复制或历史退役记录代替。将原外层 OCI 目标、AMD64 清单、配置和构建元数据/inspect 原始字节审核提取为共享私有 `readArchiveIdentity`；新增 `reviewGatewayTrustNativeToolArchiveIdentity` 只返回原 `reviewGatewayTrustNativeToolBuildOutput` 审核对象。原完整归档后续逐层、DiffID、证明及额外 Blob 检查保持，不因独立元数据模式而放宽；元数据模式不证明镜像层内容或来源，完整原件审核仍按 §11.8.79 延期。
+
+新增 `runGatewayTrustNativeToolIdentityExport`，复用现有固定回执复验、同一本机 Docker 端口、完整 ID 的 inspect/image save/inspect、2 MiB inspect、512 MiB 有界归档、30 秒/900 秒期限、原始字节 SHA-256、临时归档回收及原回执后置复核；仅在全部成功后返回同模块原对象与独立元数据报告。旧 `runGatewayTrustNativeToolExport` 固定完整审核模式，仍必须取得 layerDigestsVerified=true，新的独立身份报告固定 false，不接受外部审核器替代固定元数据审核。抽取 `preflightGatewayTrustDbDualHost`，现有同进程候选与新只读入口复用该检查，两次工具原对象/名册复核与 PostgreSQL 固定镜像及空资源核验。
+
+新增独立 `pnpm run db:prisma8:gateway:lab:dual:identity --confirm-review-gateway-trust-dual-identity`，仅允许 Windows 本机，标准输入必须为独立保留的原构建报告，不自动选取最新报告、重建镜像、拉取、启动、创建或删除 Docker 资源，不读取数据库秘密。输出 GATEWAY_TRUST_DUAL_IDENTITY_PREFLIGHT_PASS、原生工具 image/manifest/config/target/buildMetadata 摘要及 buildMetadataBound、retainedEvidenceRechecked、localImageIdentityBound、archiveReclaimed、resourcesAbsent=true；layerDigestsVerified、imageContentVerified、imageSecurityVerified、toolImageApproved、全部资源变更、数据库访问和各级操作准入 false。CLI 退出后同进程审核对象不再可用；JSON 不作为未来实际创建凭据，实际双容器入口必须重新同进程装配并取得独立许可。新入口独立于 ready。若尚未保留真实原构建报告或原镜像，先按既有固定材料及独立构建确认流程准备，不重建或替换已有有效回执。
+
+协作 Linux Node 22.16.0 从前次实测原测试和维护者实际格式差异恢复最终源码，应用唯一绑定修复；最终测试 Blob 2953ed7ee02d60fa4234845987b188018c2fa7cf 与候选逐字一致，node --check 与原生 Node 8/8（68.098326ms，0 失败/取消/跳过）通过。新增六项 `gateway-trust-db-native-archive.cases.mjs` 测试（该文件由 10 增至 16），包含三类镜像身份、WeakMap 原对象与复制拒绝、原始元数据篡改、完整层门禁不变、固定导出/漂移/回收、真实 CLI 参数/空报告拒绝。新增六项尚未实际执行。七份变更 MJS 经移除模块声明及替换 import.meta 的 V8 适配语法解析通过，不是完整 Node ESM 或正式类型检查；package JSON、新入口及共享配置精确断言、ready 排除静态核对通过。未运行完整 pnpm/Vite+/中文/文档、真实 Docker 及数据库操作；协作缺固定工具链和 Docker，Git 直连 DNS 失败。错误复盘全文重新取得 2532 行、359235 字符并分段程序筛查及相关条目复核，未逐段人工完整通读。
+
+本轮不重复 PostgreSQL 单库空库、诊断、停止或实际退役，未改变依赖、锁文件、数据库 Schema、业务表或原路线，不新增真实创建/启动审批。维护者集中增量复验固定质量链及受影响宿主/归档/导出测试，取得真实镜像只读身份预检后再评审有限双容器操作授权与实际运行，不提前原生 SCRAM、十二表初始化、SQL 写入、角色/ACL 或生产准入。原 PR #308 保持 Draft、Assignee adui-dev，不合并。
+
+#### 2026-12-12 · A9-07c3b2 原生工具身份装配正式质量验收及真实回执准备
+
+维护者 Windows 从 f49b20d2 快进至 207b003829d157301606518cd2699d420ffbdfa0 后先执行 vp check --fix，再完成中文文案 779 文件、Vite+ 932 个格式文件及 743 个受检文件零警告/Lint/类型错误、共享配置 11 个 TSConfig 消费端、正式宿主 169 项（168 通过、1 个既有 Windows Bash 平台跳过、零失败/取消/todo，15909.3803ms）、原生工具归档 16 项和导出 15 项合计 31/31（2443.7712ms，零失败/取消/跳过）、114 份 Markdown 与 Git 差异检查。本次合计 200 项（199 通过、1 跳过、零失败）；关闭 §11.8.94 新增六项和 E-293 未绑定方法警告的正式质量验收。上一轮预计导出 13 项有误，实际包含原有同次独立审核两项，共 15 项，以本次真实日志为准。维护者提交并推送 f5497a19ff142d39c1b5faa8fb1ffe43320c4876，已核对远端仅 gateway-trust-db-native-archive.cases.mjs 一份测试的 18 行新增、4 行删除排版，未发现断言或逻辑变化；证据对应格式化工作区，不声称提交后重复执行完整链。
+
+本次日志未执行 `db:prisma8:gateway:lab:dual:identity`，未包含实际 GATEWAY_TRUST_DUAL_IDENTITY_PREFLIGHT_PASS、独立真实原构建报告或工具镜像 ID，不能认定工具已经构建、没有构建或实际身份审核通过。按 §11.8.79、§11.8.94 保持真实创建、数据库启动、工具启动三道审批固定拒绝；不以测试夹具或退役记录替代真实原件，不提前初始化十二表、执行业务 SQL 或开放生产/写入/计划准入。
+
+下一步优先使用维护者已独立保留的真实 `GATEWAY_TRUST_NATIVE_TOOL_BUILD_RECEIPT_RECORDED` 原始 JSON 与对应镜像及 `.artifacts/gateway-trust-native-tool/build-evidence-*` 四件套，不自动选择最新报告、复制文件伪造回执或重建。如果明确尚未构建且没有待诊断的旧现场，则按现有固定构建入口准备 `.artifacts/gateway-trust-native-tool/bootstrap/` 中 `pnpm-12.23.0.tgz` 与 `exe.linux-x64-12.23.0.tgz`（分别来自官方 pnpm 与 @pnpm/exe.linux-x64 的 12.23.0，严格使用 gateway-trust-db-native-build.mjs 锁定 SHA-512；已有文件不覆盖，失败停止）。固定构建器、原 Git 材料、Node 基础镜像、锁和补丁仍由现有脚本审核，不使用任意标签、升级或更换依赖。构建入口须维护者明确选择，仅调用一次 `node scripts/gateway-trust-db-native-build-run.mjs --confirm-build-gateway-trust-native-tool`，将 stdout 单独保存到独占的新 JSON 文件（避免包管理器命令横幅）；退出非零、回执不完整或既有构建证据状态不明时停止，保留现场，不自动重试、重建或删除。镜像构建不是容器启动许可。
+
+使用已独立保存的原构建报告作为标准输入，执行 `pnpm run db:prisma8:gateway:lab:dual:identity --confirm-review-gateway-trust-dual-identity`。只接受真实 GATEWAY_TRUST_DUAL_IDENTITY_PREFLIGHT_PASS、退出 0、buildMetadataBound=true、retainedEvidenceRechecked=true、localImageIdentityBound=true、archiveReclaimed=true、resourcesAbsent=true 及原生工具 image/manifest/config/target/buildMetadata 摘要；layerDigestsVerified、imageContentVerified、imageSecurityVerified、toolImageApproved、资源创建/删除、数据库访问/写入及全部准入仍 false。该报告不是可复用原 WeakMap 对象或实际操作授权。通过后再进入原路线限定非生产双容器操作审批与同进程重新取得原对象。完整原件和全量系统 ACL 仍按 §11.8.79 延期，不标为通过。
+
+本批只记录维护者实机质量证据、核对远端格式差异和既有实际构建/身份入口，不改代码、测试、配置、依赖、Schema 或锁；无新增宿主测试或真实 Docker 操作，未在维护者机器上检查构建文件、镜像或执行新文档检查。已通过的质量专项不重复执行，后续代码变更集中验收；原单库空库、停止、退役均不重跑。PR #308 保持 Draft、Assignee adui-dev，不合并。
+
+#### 2026-12-12 · A9-07c3b2 真实原生工具镜像身份预检及独立操作审批评审
+
+维护者 Windows 实际核验两份固定 pnpm 12.23.0 归档 SHA-512 通过，执行既有固定构建入口，原始报告 `.artifacts/gateway-trust-native-tool/build-report-b2813a6a71b94d908f8fe92de7e31e72.json` 返回 `GATEWAY_TRUST_NATIVE_TOOL_BUILD_RECEIPT_RECORDED`、localBuildReceiptMatched=true、contextReclaimed=true、candidateImageRetained=true、containersCreated=false。镜像标识类别 TARGET_DESCRIPTOR，reportedConfigDigest=null，构建回执本身 buildMetadataBound=false；不得误认该回执已完成身份或内容审核。保留证据目录 `.artifacts/gateway-trust-native-tool/build-evidence-Y8QBgF`，以下为维护者日志记录的四份证据，未将本机原件复制进 Git：
+
+| 原件                | 字节 | SHA-256                                                            |
+| ------------------- | ---: | ------------------------------------------------------------------ |
+| metadata.json       | 2885 | `4aafb9c060c0a3ca5f7f317c5cacb721dda40da9e6b031db5c269dfe75761f60` |
+| inspect.json        | 1872 | `74450c3dd4f8a8764473b6faeff4f895f69703d1e55ccdbbad8385d685bc7a4a` |
+| iid.txt             |   71 | `49025fc0268370416af46e16d52f91d3919bb5c9866ef3461347a64206923781` |
+| input-evidence.json | 4462 | `ddc7b510aa24dcff7fbeb9b14b727595e46f6c7a1d62ae0a53354fd2ba4cd159` |
+
+随后维护者将上述独立原始报告输入 `pnpm run db:prisma8:gateway:lab:dual:identity --confirm-review-gateway-trust-dual-identity`，实际返回 version=1、`GATEWAY_TRUST_DUAL_IDENTITY_PREFLIGHT_PASS`，退出码 0。实际摘要如下：
+
+| 身份                               | 摘要                                                                      |
+| ---------------------------------- | ------------------------------------------------------------------------- |
+| nativeImageId / nativeTargetDigest | `sha256:09e3758be961e89b9109b7fcceffc62ff47b871db8fb7130fff4da0f5532429e` |
+| nativeManifestDigest               | `sha256:e9947f0a7b20efad7b43c0f4434aa8b067f393f26685247b84eadc811182139e` |
+| nativeConfigDigest                 | `sha256:d68d5886e2ad2cd9ed76fd3441b4748c987a0c5d4de168388473ed55d1398498` |
+| buildMetadataDigest                | `sha256:4aafb9c060c0a3ca5f7f317c5cacb721dda40da9e6b031db5c269dfe75761f60` |
+
+buildMetadataBound、retainedEvidenceRechecked、localImageIdentityBound、archiveReclaimed、resourcesAbsent 均为 true；layerDigestsVerified、imageContentVerified、imageSecurityVerified、toolImageApproved、resourcesCreated、resourcesRemoved、databaseAccessed、databaseWritten、startupAdmitted、databaseAdmissionPassed、planAdmitted、databaseWriteAdmitted、productionAdmitted 均为 false。构建与身份预检专项按此实机日志关闭；不是完整供应链审计、风险接受、资源创建/启动许可或 c3b2 总验收。协作端未直接访问维护者 Docker、未取得四份原件或独立重算摘要；命令执行时的 Git HEAD 未单独提供，远端当前 c0b0a2f4 只代表文档父提交，不将其冒称为实机构建源码提交。
+
+独立操作审批范围及拒绝边界见 [ADR-0080 第 11.8.96 节](adr/0080-gateway-trust-postgresql-transaction.md)。真实双容器创建、数据库引导、工具握手、原生 SCRAM、十二表及实际业务事务均未执行。
+
+本次仅提交实机证据和下一阶段操作审批设计，不改变业务代码、测试、依赖、锁、Schema、默认 ready 或任何真实门禁。未执行新增文档质量链、真实 Docker 或数据库操作；未逐段重新通读 AI_MISTAKES 全文，故不开始修改代码。已有 199/200 正式质量结果（1 既有平台跳过、0 失败）保持，不要求重复构建、身份专项或已关闭单库实验。PR #308 保持 Draft、Assignee adui-dev，不合并。
+
+#### 2026-12-14 · A9-07c3b2 双容器独立审批及有限实机入口候选
+
+维护者在 §11.8.96 实际镜像身份预检通过后明确同意三项有限非生产操作的范围：创建本次专用独占网络、数据卷和两个固定容器；启动固定 PG19 并执行专用实验空库引导；启动固定 Node 工具探针并核验握手、隔离快照和退出。此为实现及有限实验范围授权，不包含业务十二表初始化、业务 DDL/DML、原生实际数据库连接、检查角色授权、生产部署或风险普遍接受。每次实际入口仍须维护者显式在 Windows 本机独占 Docker Desktop 执行三项确认，不把本段文档或聊天记录当作可重放凭据。
+
+协作 Linux Node.js 22.16.0 新增独立审批 9/9（285.467611ms、0 失败/取消/跳过），覆盖三项固定参数、五个摘要字段与拒绝标志、顺序、重放、复制、错误端口/创建代次、停止态及交接证据、失效和四种真实 CLI 子进程非法确认。三份新 MJS node --check、两个独立审批 MJS TypeScript 5.8.3 strict checkJs（使用已安装 ts-node 的 Node 声明目录）通过；实际本地 Git Blob 分别 cf164ffe54c136d7c64afd50ba0542d7bf450305、11f6b5d9be16670ba3762ccfd792194c825952e9、3a653a93a495d372517691f79436848d613638ae 与远端候选一致。真实 Linux 完整三确认 CLI 也在导入宿主模块前退出 1；未运行 Windows 正向入口。
+
+从候选 Git Blob 提取原同进程编排及新增宿主接线、三道真实门禁和私有登记函数，用固定合成端口执行 V8 适配 5/5（正向顺序、默认拒绝、复制 Runner、复制交接、漂移）；无真实 Docker、凭据或数据库。四份变更 MJS 移除 ESM 声明、替换 import.meta 的 V8 语法解析通过，不是完整 Node/TS/Vite+ 检查。package JSON 与共享配置精确测试入口及实际入口排除 ready 静态核对通过。新增既有宿主两项拒绝回归尚未在真实 Node 完整仓库执行；正式宿主预计 180 项（169+9+2，保留 1 个既有 Windows Bash 跳过）。AI_MISTAKES 重新取得全文 2540 行、360024 字符并程序扫描全部条目、复核相关 E-015/016、E-169、E-263/265、E-288～293 等，不冒称逐段人工通读。协作缺 Docker、pnpm、vp，Git 直接连接 DNS 失败，未完成正式 Windows/Vite+、中文、共享配置、文档或实际双容器运行；没有新增依赖、锁、Schema、原生工具构建定义变化。原 PR #308 保持 Draft、Assignee adui-dev，不合并。
+
+质量验收先格式化再执行 `pnpm run messages:check`、`vp check`（必须零警告错误）、`pnpm run config:check`、`pnpm run test:gateway:trust:host`、`pnpm run docs:check`、`git diff --check`；不重复此前真实构建、身份独立验收或归档/导出 31 项。正式质量通过后，使用已保留原构建报告 `.artifacts/gateway-trust-native-tool/build-report-b2813a6a71b94d908f8fe92de7e31e72.json` 的原始标准输入运行固定命令：
+
+```powershell
+Get-Content -Raw -LiteralPath ".artifacts/gateway-trust-native-tool/build-report-b2813a6a71b94d908f8fe92de7e31e72.json" |
+    pnpm run db:prisma8:gateway:lab:dual:probe --confirm-create-gateway-trust-dual-resources --confirm-bootstrap-gateway-trust-dual-database --confirm-start-gateway-trust-dual-probe
+```
+
+本次不要求重新构建、重选报告、自动重试、清理现场或操作其他容器；取得实际 JSON、退出码后再核验远端资源状态与独立处置方案。
+
+实际双容器资源创建、引导、握手和退出尚未执行；证据边界见 [ADR-0080 第 11.8.97 节](adr/0080-gateway-trust-postgresql-transaction.md)。
+
+#### 2026-12-14 · A9-07c3b2 独立审批正式质量通过与双容器引导实机阻塞
+
+维护者 Windows PowerShell 7.6.11 从 f5497a19 快进至 72ce4726，先执行 vp check --fix（746 个受检文件零警告/Lint/类型错误），随后中文文案 782 文件、Vite+ 935 个格式文件及 746 个受检文件零警告错误、共享配置 11 个 TSConfig 消费端、正式宿主 180 项（179 通过、1 个既有 Windows Bash 平台跳过、0 失败/取消/todo，15901.2378ms）、Markdown 114 份及 Git 差异检查通过，增量质量链退出 0；新增独立审批 9 项与既有宿主拒绝 2 项全部通过。维护者推送 cad7d21424ea15e85028040936e3c50aafc64566，远端比较为 72ce4726 的直接后续提交，6 份文件、160 行新增/65 行删除，逐文件核对两份文档表格与四份 MJS 仅排版，未发现执行逻辑或断言变化。正式质量证据对应格式化工作区，未声称格式提交后重复执行整组。
+
+随后维护者使用既有原构建报告 build-report-b2813a6a71b94d908f8fe92de7e31e72.json 与三个固定确认实际执行 db:prisma8:gateway:lab:dual:probe，首次运行返回“可信采集双容器实验失败：可信采集双容器候选失败：数据库引导与交接；保留远端现场，禁止重试或自动删除”，退出码 1。按当前编排源码阶段顺序，前置身份复验、空资源检查、独立审批、凭据租约、网络/卷、数据库停止态创建、工具停止态创建及来源核验已进入后续阶段；但这是依据失败阶段的程序路径判断，未独立获取当前 Docker 目录、实际数据库启动或退出状态，不能宣称集群初始化、运行隔离或工具退出已通过。外层只保留固定“数据库引导与交接”，而 startGatewayTrustDbDualDatabase 内部还有启动前停止态复核、独立数据库审批、引导及凭据/附着、交接态双次快照、原运行审批绑定与回收等拒绝路径；本次无法由日志区分。属于 E-289 已有诊断粒度问题的同类风险；暂不编造真实故障根因或已修复的新错误记录。
+
+下一步先通过现有 createLocalDockerRunner 的固定本机端口，仅执行本次专用项目容器、网络、卷的 ls/inspect 投影；收集两座容器是否存在、状态、启动及退出时间、PID、退出码、OOM、错误字段是否为空、同次创建标签是否一致、工具网络模式与原数据库完整 ID 是否匹配、网络成员及卷引用名册。不读取 Config.Env、日志、原始 State.Error、口令、数据库或业务数据；不使用原单库诊断/停止/退役入口接管双容器现场，不重新生成授权或恢复原进程登记。根据真实现场再定位失败发生在启动之前、启动期间或交接后复核，后续如需增加阶段分类必须独立测试固定脱敏与伪造异常拒绝；若需重新运行或处置远端资源必须另行审批，不自动重试、停止、删除、拉取、重建或执行 SQL。
+
+本批仅记录维护者实机证据、核对远端格式差异及现有失败路径；未修改代码、测试、配置、依赖、锁、Schema 或门禁，未执行新增文档质量检查，也未连接维护者 Docker。原 180 项质量链通过（179 通过、1 跳过），不要求重复执行或重新构建镜像；真实双容器引导专项未通过，原生认证、业务十二表、业务 SQL、生产/计划/数据库写入准入保持未验收及关闭。原 PR #308 保持 Draft、Assignee adui-dev，不合并。
+
+#### 2026-12-14 · A9-07c3b2 双容器保留现场观察与未发布端口兼容候选
+
+维护者 Windows 固定本机只读观察返回 GATEWAY_TRUST_DUAL_RETAINED_OBSERVATION、退出 0；项目容器 2、固定数据库和工具各 1、固定网络及数据卷存在、卷引用 1、工具网络模式匹配。数据库完整 ID 52a3c7ae4673c251e39a6d0435c3afbc296c8f91edbc9973684002581e8ba286，运行态 PID 12449，StartedAt=2026-12-13T23:52:51.472839974Z（北京时间 2026-12-14 07:52:51），FinishedAt 为零值；工具完整 ID 6a1bbfed35dbfb44f6811366c8d0e7359773a805bbf93419a7945097073b175c，created、PID 0、起止时间均零值，从未启动；两座均 OOMKilled=false、Error 为空，工具 NetworkMode 为 container: 加数据库完整 ID。数据库运行态 ExitCode=0 不代表已经正常退出。诊断自身 resourcesCreated/Removed、databaseAccessed/Written、productionAdmitted 全 false，不代表此前实际实验未创建或写入专用集群。已确认固定资源及数据库容器实际启动，工具未启动；未获得进程名称、原引导帧、当次停止态快照、当前端口投影或数据库认证，不宣告实际引导或交接通过。
+
+源码核对发现 E-294：原 registeredSnapshot 允许未发布端口空映射，而 reviewGatewayTrustDualDatabaseTransition 的 stableSnapshot 仍直接比较 container.ports；Moby 上游 daemon/container_operations.go 在端点加入时更新 NetworkSettings.Ports，daemon/network.go getEndpointPortMapInfo 为已声明而未绑定宿主端口记录 nil（核对 master 文件 Blob efa72c13f57d604a53f89a1a6259e68b6496a3d6；上游源码不等于本机确切版本证据）。旧实现对 {} 到 {"5432/tcp":null} 的合法未发布形态在实际 Node 独立探针中明确拒绝；该代码缺陷已复现，但当前现场未提供实际 Ports、原停止态快照或精确失败子阶段，不能认定它是本次真实引导失败的唯一或已证实根因。另确认外层 executeGatewayTrustDualLabCandidate 吞掉 startGatewayTrustDbDualDatabase 固定子阶段，属于 E-289 诊断粒度同类复发。
+
+协作 Node v22.16.0 实际恢复候选 runtime 文件并校验 Git Blob 79f7d4cf8ed96dab2d5a7fa69fe1901f3ef8f47a；由候选逆向恢复原文件并重算原 Blob 92c50394466b2b65b41c7f6a95a852724cfa4f28 一致。真实 Node 独立探针 4/4（84.571156ms、0 失败/跳过）：旧拒绝及新兼容、九种无发布组合、七种非法端口形态、宿主绑定及其他身份负例；候选 runtime 的 node --check 与 TypeScript 5.8.3 strict checkJs 使用既有 Node 声明通过。完整候选 runtime cases 本地压缩传输一次出现无效距离，未写入错误文件，不冒称正式 Node 12/12；E-171/E-272 同类验证边界保留。基于最终候选 Git Blob 的 V8 适配完整 runtime 12/12、lab 10/10（合计 22/22，Node 断言/深比较/克隆采用局部替身）；提取实际宿主函数与固定合成端口，九类子阶段含独立租约失败、回收失败及成功路径 12/12，拒绝复制异常；宿主与资源测试文件适配语法解析通过，不等于真实完整宿主 ESM、TS、Vite+ 或 Docker 验收。新增正式测试 5 项（运行态 3、编排 2），既有宿主一项增加真实分类对象及伪造异常断言；预计正式宿主 185 项（旧 180+5，保留 1 个既有平台跳过）。本轮重新取得 AI_MISTAKES 全文 2540 行、360024 字符，筛查相关 E-169、E-171、E-272、E-288～293，未逐段人工通读。Git 直连 DNS 失败，协作无 Docker/pnpm/vp，未执行完整正式 Vite+、中文、共享配置、文档、实际实验或真实现场读取。
+
+下一步只读收集当次数据库完整 ID 的当前 NetworkSettings.Ports、HostConfig.PortBindings、Config.ExposedPorts、PublishAllPorts，并以 Docker top 的 pid/comm 投影观察原 PID 当前是否已为 postgres，核对当前两座容器的创建标签和固定网络名册；不打印环境、命令参数、日志、口令或业务数据，不执行 docker exec/SQL。即使当前为固定未发布映射及 postgres，也不能恢复已丢失的启动前快照/原附着/秘密租约或追认本次成功。当前专用资源保留；若需再次实际运行，先由维护者独立批准双容器停止及专用数据卷可丢弃，评审精确退役，不调用旧单库处置入口、不自动清理或重试。继续原 PR #308 Draft，Assignee adui-dev，不合并。
+
+#### 2026-12-14 · A9-07c3b2 PostgreSQL 主进程与未发布端口实机证据、双容器退役评审
+
+维护者 Windows 第二次固定只读观察返回 GATEWAY_TRUST_DUAL_HANDOFF_OBSERVATION，退出码 0。数据库 running、PID 12449，Docker top 的 pid/comm 投影确认同一 PID 主进程为 postgres；NetworkSettings.Ports={"5432/tcp":null}，HostConfig.PortBindings={}，Config.ExposedPorts={"5432/tcp":{}}，PublishAllPorts=false。原生工具仍为 created、Ports={}、PortBindings={}；同次创建标签及工具共享数据库网络模式配置匹配。本次观察 databaseAccessed、databaseWritten、resourcesModified、productionAdmitted 均 false。结合 §11.8.98～99 的真实失败和首次只读报告，确认 PostgreSQL 主进程已切换、工具未启动、无宿主端口发布；固定引导源码表明到达引导末段，不等于原附着已收到交接帧、数据库就绪或认证成功。
+
+当前本机运行态端口形态与 E-294 已复现的未发布映射一致，支持 5188a418 的限定兼容修正；原失败时的停止态原快照及具体子阶段未保存，仍不能认定唯一根因或关闭真实回归。原执行进程已经结束，不能从只读结果恢复原附着、秘密租约及私有审批登记；不再重复同类诊断，不启动保留工具或接管已初始化集群。
+
+本轮只同步实机日志与处置评审，不修改代码、测试、依赖、锁、Schema、门禁或实际 Docker 资源，未执行新增文档检查。维护者尚未明确批准停止及永久删除本次专用数据卷；不得以只读日志或继续研发授权替代。正式 185 项预计回归及 Vite+ 等集中质量验收仍待执行；后续停止、退役与重跑必须各自明确确认。原 PR #308 保持 Draft，Assignee adui-dev，不合并、不重复构建、不访问业务数据库。
+
+#### 2026-12-14 · A9-07c3b2 双容器独立停止与退役纯证据核心
+
+维护者已批准本次双容器停止与专用数据卷永久丢弃的研发范围，实际停止与永久删除仍须分别取得新鲜摘要及明确确认。新增纯证据校验模块 `scripts/gateway-trust-db-dual-retirement.mjs` 与原生 Node 测试：独立停止/退役 SHA-256 审批摘要、数据库主进程与原启动代次、零退出、工具从未启动、固定名册及稳定身份、原构建报告/元数据摘要绑定；四阶段剩余资源按工具、数据库、卷、网络顺序单次消费，差异即关闭。纯投影不能认证真实宿主，不恢复丢失的会话或审批登记。未接入 Docker 停止或删除入口，原单库处置保持不变。
+
+协作 Linux Node.js 22.16.0 重新执行两份 MJS node --check、实际 `node --test scripts/gateway-trust-db-dual-retirement.cases.mjs` 12/12（91.023033ms，零失败、取消、跳过）、TypeScript 5.8.3 strict checkJs，全部通过；实际本地及远端 Git Blob 分别为 f390eda3792b4acc43b3a8c572204a30b83155e6、4b87982d37ec18178a67ee04c88197f6e2c343a6。已将该组并入原 test:gateway:trust:host，保持 ready 字符串不变，同步共享配置精确断言并静态核对 JSON/命令。集中预计 197 项（原 185+12，保留 1 个既有平台跳过），仅本轮实际 12 项，不冒称全量已通过。协作环境 GitHub Git 直连 DNS 失败、缺 Docker/pnpm/vp，未执行正式 Windows、Vite+、全仓配置/中文/文档或真实 Docker/数据库。错误复盘当前父提交全文已重新获取并检索相关条目，本轮只交付上一轮已编写并实测的两份候选原件及必要配置/文档接线，未逐段重新通读全文或开始新宿主副作用实现。
+
+下一步复用既有固定镜像与原构建回执验证、真实宿主目录及独占性核验，独立绑定实际保留的两容器及专用网络卷；分别设计只读停止计划、单次 SIGINT/等待零退出、只读退役计划与四步非强制删除入口。实际资源、镜像、原报告及所有业务/生产准入不变。PR #308 保持 Draft、Assignee adui-dev，不合并。
+
+#### 2026-12-14 · A9-07c3b2 双容器独立停止与精确退役宿主接线候选
+
+完成本次 §11.8.100 已取证保留双容器的独立停止与精确退役候选接线。仅固定 Windows 本机 Docker Desktop，数据库/工具完整 ID、原启动时刻和 PID 固定，网络 ID 取此前观察的网络模式标识 e9a26f58…，必须重新核验为实际精确网络 ID，若不同即拒绝，不自动更换。复用原固定 PostgreSQL 平台镜像、原工具构建回执和 OCI 元数据身份导出、独占卷与 internal 网络、容器生命周期/启动/挂载核验，工具必须从未启动；共享已评审工具镜像五项摘要约束，不恢复原进程登记或改变创建/启动审批。原构建报告以独立保留的原始 JSON 标准输入读取，每次计划及执行均重新绑定其 SHA-256，复用已有镜像，不重建、不拉取；身份导出会使用临时镜像归档并要求回收，不代表完整层或内容安全审核。
+
+四个入口均不进入 ready：`db:prisma8:gateway:lab:dual:stop:plan`、`db:prisma8:gateway:lab:dual:stop`、`db:prisma8:gateway:lab:dual:retire:plan`、`db:prisma8:gateway:lab:dual:retire`。停止计划只读，实际停止必须使用 `--confirm-stop-retained-dual-lab` 和当次停止 SHA-256；只发送一次 SIGINT 并等待零退出，复核同启动代次和工具/卷/网络保留，PostgreSQL 可能正常持久化内部状态。退出后的退役计划另行只读生成摘要，实际退役必须使用 `--confirm-delete-disposable-retained-dual-lab` 及新的退役 SHA-256。按未启动工具、已退出数据库、专用卷、专用网络顺序非强制删除，每一步前后双次重新读取并比较实际资源、两份镜像、创建标签及原报告。其他容器只读取有限的网络/共享命名空间/卷来源/链接引用字段和实际名册，最多 128 个容器；拒绝未知、外部引用及未确认结果，不读取其他项目环境、命令或业务内容，不改其他资源。每个固定命令 30 秒预算，失败无自动重试、追加信号或补偿删除；重复读取不能抵御外部并发替换，维护者须独占 Docker。原单库入口保持原有门禁。
+
+本轮协作 Linux Node 22.16.0 实际联合两组 23/23（89.932294ms，原证据 12、新编排 11，零失败、取消、跳过）；两组四份 MJS 语法检查、TypeScript 5.8.3 strict checkJs 通过。编排与测试实测 Blob 9644c57d9014be1df8ba1198e0db3b4f0b01da55、577d158ff00a7821227969a57e3341cc92a61d79。首轮 21/23 及类型失败见 E-295。实际候选宿主和原资源/工具审核源码、原夹具的 V8 适配新增五项 5/5（使用 Node 断言、摘要、Buffer、随机数和 Docker 替身，非完整 Node ESM）。实际恢复 CLI 与拆分镜像身份审批模块，Git Blob 7aa02e7f7b65bf10ddc9b5cb27ff0fb39854a0d9、1bcb070bbce5e21447fa96ae3cf2cbe3799a025b 字节一致，node --check 通过，审批模块局部 strict checkJs 通过；实际 Node 子进程三个拒绝探针（缺失确认、额外参数、Linux 正确计划）全部退出 1、无 stdout、固定脱敏诊断，未加载真实 Docker。新增宿主测试另含一个正式真实 CLI 子进程用例，Windows 正确参数空原报告须到达读取阶段，未在 Windows 实际运行。六份候选 MJS 的 ESM 剥离 V8 语法解析通过，新增五项适配测试字节与最终文件一致，package/共享配置精确入口静态核对通过。新增正式测试 17 项（11 编排、5 宿主、1 CLI），集中预计 214 项（原 197+17，保留 1 个既有平台跳过），不把各类替身、旧实测或三个子进程探针累加为正式专项通过。错误复盘当前父提交 2552 行已重新完整获取、程序化扫描并核对相关 E-169/E-171/E-187/E-199/E-204/E-222/E-235/E-258/E-265/E-272/E-288～294，未逐段人工重读。协作环境无法直接 Git 拉取全仓，缺 Docker/pnpm/Vite+；完整 Windows ESM、Vite+、共享配置、中文、文档、真实原回执、实际停止及退役均待验收。
+
+维护者的此前批准仅覆盖研发范围与专用数据卷可丢弃；未执行真实停止、删除、启动、镜像导出、数据库查询或写入，未改根 .env、镜像、原构建报告、生产库、其他 Docker 项目、依赖、锁、Schema 或真实生产准入。先集中完成正式质量链（格式化后再中文检查、宿主专项、Vite+ 零警告、共享配置及文档），再取得只读停止计划并单独确认；实际停止和实际永久退役分开审批，成功退役后才进入修正后的双容器实验及原生 SCRAM。E-294 实际回归尚未关闭，PR #308 保持 Draft、Assignee adui-dev、不合并。
+
+#### 2026-12-14 · A9-07c3b2 双容器独立停止与精确退役正式质量验收通过
+
+维护者 Windows 于 2026-12-14 从 cad7d214 快进至 3221ba40 后，执行 vp check --fix、完整 test:gateway:trust:host、config:check、messages:check、vp check、docs:check 与 git diff --check，增量质量链完成。实际宿主专项 214 项：213 通过、0 失败、0 取消、1 个既有 Windows Bash 平台跳过、0 todo（15875.896ms）；双容器独立退役证据、11 项编排、5 项宿主替身及真实 CLI 拒绝回归均通过，E-294 固定未发布端口及宿主子阶段候选的正式回归也通过。共享配置 11 个 TSConfig 消费端、中文文案 787 个自有文件、Vite+ 940 个格式文件和 751 个受检文件零警告/Lint/类型错误、Markdown 114 份、Git 差异检查通过。维护者提交并推送 f3d5633738a90dc25be0d809945dd784f609e742（8 个文件、673 新增/180 删除）；已回读远端 PR HEAD、父阶段差异，逐个补丁核对并在忽略空白及尾随逗号后比较差异，未发现逻辑或断言变化。E-295 的正式代码质量阻塞关闭；E-294 的真实交接复验仍待完成。不重复已通过的质量链或原镜像构建。
+
+下一步依 §11.8.102 仅将独立保留的原始构建报告以原有标准输入方式传给 `pnpm run db:prisma8:gateway:lab:dual:stop:plan`，不改报告、不重新选择镜像。该入口会重新审核原回执、导出固定本地原生镜像的临时归档并回收，复核原两容器、原数据库启动时刻和 PID、实际网络 ID、专用卷及外部引用，成功应输出 GATEWAY_TRUST_DUAL_RETAINED_STOP_PLAN、stopFingerprint（64 位十六进制）、diagnosticOnly=true、resourcesRetained=true，且数据库访问/写入、资源创建/删除及全部准入仍为 false。失败或身份不符保留现场，不自动重试或变更固定身份。只有实际计划成功并取得维护者对该摘要的独立停止确认后才允许单次 SIGINT 和等待零退出；永久退役须在停止成功后另行生成摘要和确认。不启动保留工具，不执行 SQL，不操作主开发环境、其他容器/卷/网络、镜像及根 .env。
+
+本次仅同步正式验收记录和只读停止计划边界，不修改代码、测试、依赖、锁、Schema、准入门禁；未执行新文档的本机检查、真实停止计划、停止或永久退役、重新实验或原生 SCRAM。PR #308 保持 Draft，Assignee adui-dev，不合并。
+
+#### 2026-12-14 · A9-07c3b2 双容器真实只读停止计划通过
+
+维护者 Windows 于 2026-12-14 使用独立原构建报告 `.artifacts/gateway-trust-native-tool/build-report-b2813a6a71b94d908f8fe92de7e31e72.json` 经原标准输入方式执行 `pnpm run db:prisma8:gateway:lab:dual:stop:plan`，实际返回 GATEWAY_TRUST_DUAL_RETAINED_STOP_PLAN、diagnosticOnly=true、resourcesRetained=true、退出码 0。原数据库完整 ID 52a3c7ae4673c251e39a6d0435c3afbc296c8f91edbc9973684002581e8ba286、工具完整 ID 6a1bbfed35dbfb44f6811366c8d0e7359773a805bbf93419a7945097073b175c、实际网络 ID e9a26f58e47107c3c08b33a218849821c2d4b0c354de40f2d0cc9d24a9c1ea1e、专用卷 adui-scada-gateway-trust-data、创建标签 991503c5f2d2a014b44f38a665b6c3d1、数据库原启动时刻 2026-12-13T23:52:51.472839974Z。数据库镜像 sha256:3fb624f672a1cb628d0bdc0f533cffad31345421eedf16ab1f85ed1ea0d07d2e，工具镜像 sha256:09e3758be961e89b9109b7fcceffc62ff47b871db8fb7130fff4da0f5532429e，原构建元数据 sha256:4aafb9c060c0a3ca5f7f317c5cacb721dda40da9e6b031db5c269dfe75761f60，原构建报告输入字节摘要 sha256:95cb540c79ee34ff43128b5d9d390fce9db9dbeb7b4bcc0a73e6e2ddc502611f。依据已验收入口的固定检查，实际网络 ID 不确定项已消除，数据库主进程、工具从未启动、原回执、专用资源与外部引用双次核验通过。报告 databaseAccessed、databaseWritten、resourcesCreated、resourcesRemoved、clusterIdentityVerified、databaseAuthenticated、recordRecreated、reusableSession、startupAdmitted、databaseAdmissionPassed、planAdmitted、databaseWriteAdmitted、productionAdmitted 均为 false。
+
+维护者提交以上计划日志并同意继续本次独立停止。停止审批摘要 deb1d28ad5e07f943faa3b80831bec99c3f07c2df023d0f3e79d9e071cc72581；下一步由维护者在同一独占 Windows Docker 环境、使用同一原报告输入执行 `pnpm run db:prisma8:gateway:lab:dual:stop --confirm-stop-retained-dual-lab deb1d28ad5e07f943faa3b80831bec99c3f07c2df023d0f3e79d9e071cc72581`。执行前重新核验原回执、全部资源及摘要，不匹配即拒绝；仅向固定数据库发送一次 SIGINT、等待零退出并复核原启动代次和全部保留资源。PostgreSQL 正常关闭可能持久化内部状态，不执行 SQL 或业务数据写入。成功预期 GATEWAY_TRUST_DUAL_RETAINED_LAB_STOPPED、containerStopped=true、containerExitCode=0、toolNeverStarted=true、postgresMayFlushData=true、resourcesRetained=true、resourcesRemoved=false，全部准入仍为 false。失败禁止重试、追加信号或自动清理。退役另行生成新摘要、独立确认，禁止复用停止摘要。
+
+本次只登记维护者实际计划日志、核对当前远端固定入口及提供下一步本机命令；未执行真实停止、永久退役、工具启动、SQL、镜像构建或重新实验。未修改代码、测试、依赖、锁、Schema、主开发环境、其他 Docker 资源、镜像、原报告及根 .env。新增文档尚未执行本机文档检查；E-294 实际交接与 SCRAM 仍待验收。PR #308 保持 Draft、Assignee adui-dev，不合并。
+
+#### 2026-12-14 · A9-07c3b2 双容器真实停止及独立永久退役计划通过
+
+维护者 Windows 先使用原报告和 §11.8.104 停止摘要实际执行独立停止，返回 GATEWAY_TRUST_DUAL_RETAINED_LAB_STOPPED、containerStopped=true、containerExitCode=0、toolNeverStarted=true、postgresMayFlushData=true、resourcesRetained=true、resourcesRemoved=false，退出码 0。随后以同一原构建报告 `.artifacts/gateway-trust-native-tool/build-report-b2813a6a71b94d908f8fe92de7e31e72.json` 经标准输入执行 `pnpm run db:prisma8:gateway:lab:dual:retire:plan`，实际返回 GATEWAY_TRUST_DUAL_RETAINED_RETIREMENT_PLAN、diagnosticOnly=true、resourcesRetained=true、resourcesRemoved=false，退出码 0。两次报告的原两容器、实际网络、卷、创建标签、数据库启动时刻、两镜像及原构建证据摘要均与上一节一致，完整证据见 ADR-0080 §§11.8.105～106。两次报告 databaseAccessed、databaseWritten、resourcesCreated、resourcesRemoved、clusterIdentityVerified、databaseAuthenticated、recordRecreated、reusableSession、startupAdmitted、databaseAdmissionPassed、planAdmitted、databaseWriteAdmitted、productionAdmitted 均 false。真实停止及只读计划专项通过，不等于实际资源删除或业务准入。
+
+新独立退役摘要 dd3c7c95628e1412c6b2ad49057f58adacbaae26fda48ad4160af4b7eed6de60。维护者已提交计划结果并同意继续，结合此前批准本次专用实验卷可丢弃的范围，在同一独占 Windows Docker 环境，以原报告标准输入执行 `pnpm run db:prisma8:gateway:lab:dual:retire --confirm-delete-disposable-retained-dual-lab dd3c7c95628e1412c6b2ad49057f58adacbaae26fda48ad4160af4b7eed6de60`。仅按未启动工具、零退出数据库、专用卷、专用网络顺序非强制删除，各步前后双次核验；成功预期 GATEWAY_TRUST_DUAL_RETAINED_LAB_REMOVED、resourcesRemoved=true、resourcesAbsent=true、toolRemoved=true、databaseRemoved=true、volumeRemoved=true、networkRemoved=true、imagesRetained=true、originalBuildEvidenceRetained=true、dataVolumeContentVerified=false、退出码 0，数据库访问/写入、资源创建及准入仍 false。任一失败保留剩余现场，不重试、不强制删除、不补偿清理。永久删除仅限 adui-scada-gateway-trust-data；两镜像、原构建证据、主开发环境、其他 Docker 项目及根 .env 不在处置范围。
+
+本轮仅文档取证与后续边界，未实际执行永久退役、重新实验、数据库连接、写入或工具启动；未修改代码、测试、依赖、锁、Schema 或门禁。新增文档本机检查待执行，E-294 实际交接与原生 SCRAM 待独立复验。原 PR #308 保持 Draft、Assignee adui-dev，不合并。
+
+#### 2026-12-14 · A9-07c3b2 双容器真实永久退役通过
+
+维护者 Windows 使用 §11.8.106 原构建报告和新退役摘要执行固定 `pnpm run db:prisma8:gateway:lab:dual:retire --confirm-delete-disposable-retained-dual-lab` 入口并传入该摘要，实际返回 GATEWAY_TRUST_DUAL_RETAINED_LAB_REMOVED、resourcesRemoved=true、resourcesAbsent=true、toolRemoved=true、databaseRemoved=true、volumeRemoved=true、networkRemoved=true、imagesRetained=true、originalBuildEvidenceRetained=true、dataVolumeContentVerified=false、退出码 0。原两容器、网络、卷、创建标签、启动时刻、两镜像及原构建证据摘要与前一阶段逐项一致；完整边界见 ADR-0080 §11.8.107。报告数据库访问/写入、资源创建、集群身份及认证、会话恢复和全部准入仍 false。旧现场四阶段真实退役专项关闭，不重复清理或重建镜像，不声称卷内容已验证或备份。
+
+维护者提交成功日志并同意继续修正后的有限双容器实验。使用原报告 `.artifacts/gateway-trust-native-tool/build-report-b2813a6a71b94d908f8fe92de7e31e72.json` 的标准输入，执行 `pnpm run db:prisma8:gateway:lab:dual:probe --confirm-create-gateway-trust-dual-resources --confirm-bootstrap-gateway-trust-dual-database --confirm-start-gateway-trust-dual-probe`。固定 Windows 入口重新同进程审核原回执、两镜像与空资源，重新消费三项确认；仅创建全新独占资源、引导 PG19 专用实验空库并运行固定 Node 探针。成功预期 GATEWAY_TRUST_DUAL_LAB_PROBE_COMPLETE、databaseBootstrapHandoff、toolCreationVerified、toolProbeCompleted、toolExitSnapshotMatched、databaseLocalAttachmentClosed、hostSecretLeaseReleased、resourcesCreated、experimentDatabaseInitialized、databaseAccessed、databaseWritten=true、退出码 0；实验引导会持久化必要状态。resourcesRemoved、businessSchemaWritten、databaseAuthenticated、databaseBackendsReclaimed、remoteRuntimeAfterDetachVerified、reusableSession、runtimeIsolationVerified 及全部准入仍 false。失败保留新现场，不重试、停止或自动删除；不得初始化业务十二表、执行业务 DDL/DML、授予检查角色权限或操作其他 Docker 项目、主开发环境、根 .env。
+
+本轮仅登记实际退役结果及现有入口范围，未执行新的 Docker 实验或认证，未修改代码、测试、依赖、锁、Schema、门禁或路线。新增文档本机检查待集中执行，E-294 实际交接复验及原生 SCRAM 尚未完成。PR #308 保持 Draft、Assignee adui-dev，不合并。
+
+#### 2026-12-14 · A9-07c3b2 修正双容器数据库交接回归通过及工具探针阻塞
+
+维护者 Windows 实际再次执行 §11.8.107 的原报告与三项固定确认，返回“可信采集双容器候选失败：固定工具探针及退出核验；保留远端现场，禁止重试或自动删除”，退出码 1。依据远端 59095375036380f54c903ff0a6195b2aa0d7f7e1 的严格串行编排，该阶段位于数据库引导、启动前后过渡比较和交接态复核全部通过之后，E-294 数据库交接实际回归通过；整体实验未通过，工具启动、握手、退出、实际认证及后端回收仍未知。E-296 已核实工具子阶段遮蔽，并发现完整 inspect 比较未处理 Docker 共享网络合法派生字段的具体风险；尚不能证明本次唯一根因。
+
+按 ADR-0080 §11.8.108，仅复用现有固定本机 Docker Runner 一次性读取新现场项目名册、两容器身份及生命周期、专用网络和卷、未发布端口及共享网络五项继承字段关系（只输出布尔值，不输出原路径/主机名）；不读取环境、命令、日志、秘密或卷内容，不执行 SQL 或 docker exec。依据实际观察定向修正，不将当前目录快照视为原进程握手或可复用审批。新现场原样保留，不执行旧固定 ID 退役入口、重跑、停止、删除或重建镜像；下一次真实操作另行确认。
+
+本轮仅文档及源码核对，未访问 Docker、修改代码或执行测试；新增文档本机检查待集中执行。原生 SCRAM、业务十二表、事务及生产准入尚未验收，PR #308 保持 Draft、Assignee adui-dev，不合并。
+
+#### 2026-12-14 · A9-07c3b2 E-296 新现场实测及定向修正候选
+
+维护者 Windows Engine 29.10.1 实际只读观察 GATEWAY_TRUST_DUAL_NATIVE_PROBE_OBSERVATION，退出 0；新数据库 running、PID 84752，工具 exited、ExitCode=1、实际生命周期 2600ms，两者无 OOM、State.Error、重启或宿主端口发布。五项共享网络派生字段精确匹配数据库，Domainname 均为空，创建代次及专用网络和卷一致。完整新 ID、起止时刻及处置边界见 ADR-0080 §11.8.109。支持共享网络过渡拒绝优先假设，不支持工具自身 15 秒超时为直接原因，不追认未留档的具体失败子阶段或握手。
+
+新增五项派生字段同数据库 ID/启动代次/固定网络模式绑定及严格过渡比较；宿主在启动前、双运行和退出三个阶段分别两次有限查询同一数据库投影；仅允许创建态空字段、默认自身主机名或精确继承，运行及退出态必须精确继承，其他隔离与身份不变。工具及宿主私有 WeakMap 签发固定阶段及独立回收诊断，外层白名单验证并拒绝伪造；不放宽时限。实际 Node 30/30（生命周期 8、固定探针 10、编排 12，零失败/跳过），七份语法、六份 strict checkJs 通过，Blob 逐份一致；旧 Blob 逆向恢复及合成旧拒绝/新接受通过。宿主源码 V8 语法及合成端口适配 5/5 不等于完整 Node ESM 或 Docker。新增 5 项，正式宿主预计 219 项（含原 1 个平台跳过）；Windows、Vite+、中文、共享配置、文档待集中验收。
+
+新工具曾启动且非零退出，旧退役脚本只允许原固定 ID 及从未启动工具，不能用于本代；当前不重跑、不诊断、不启动、不停止、不删除、不重建。待维护者明确批准本代专用实验卷可丢弃，再设计新固定身份和退出证据的独立处置，实际停止与删除分别审批。原生 SCRAM、业务初始化及生产准入保持未验收/拒绝。无依赖、锁、Schema、路线或镜像变化，原 PR #308 保持 Draft、Assignee adui-dev，不合并。
+
+#### 2026-12-14 · A9-07c3b2 E-297 质量修正及本代失败探针精确退役候选
+
+维护者 Windows 在 12ec5292 格式化工作区正式宿主 218/219（1 既有 Bash 平台跳过，0 失败/取消，15976.4135ms），E-296 新五项通过；共享配置 11、中文 787、格式 940、文档 114、Git 差异检查及最终退出 0。两次 Vite+ 仍报告 751 个受检文件零错误、1 条 typescript(no-misused-spread) 警告，原 native-probe.cases.mjs:233:61 展开 Error 类实例；维护者格式提交 1b3250c16cc8d65d8a5057b7d0fd31718d0baadd 两份 MJS 仅排版。E-297 最小替换为明确普通对象 { message: error.message }，保留伪造错误拒绝，不改变错误分类及规则；零警告门禁尚待复验。
+
+维护者已在明确询问后同意本代专用实验卷可永久丢弃，实际停止及删除仍须各自独立确认。依 ADR-0080 §11.8.110，固定新完整两容器和网络 ID、创建代次 9f3d86cade2754b9f4718a2f03d0fcc6、卷创建时刻、数据库 PID 与启动代次、工具实际起止及退出 1、原报告字节摘要。新失败工具专属处置审核保持原配置、镜像、引用及隔离限制，新增五项共享网络来源精确匹配；旧未启动工具退役与正常探针零退出门禁不变。新增独立用途摘要与 --confirm-stop-retained-failed-probe-lab、--confirm-delete-disposable-retained-failed-probe-lab；四个 db:prisma8:gateway:lab:dual:failed:* 固定脚本不允许任意 ID 或跨用途确认。正式质量通过后仅使用原报告标准输入运行 db:prisma8:gateway:lab:dual:failed:stop:plan；期望 GATEWAY_TRUST_DUAL_RETAINED_STOP_PLAN、toolDisposition=FAILED_PROBE_EXITED、toolNeverStarted=false、toolExitCode=1、diagnosticOnly=true、resourcesRetained=true、resourcesRemoved=false 及新 stopFingerprint。实际停止和永久退役分别另行审批，保持单次快速关闭、零退出、四阶段非强制删除及前后双读；不得扩大范围、重试、接管或自动清理。
+
+协作实际 Node 22.16.0 生命周期 9/9、固定探针 10/10，共 19/19（1420.001911ms），四候选 Git Blob 一致、五份语法和四份 strict checkJs 通过；实际候选纯证据与编排 V8 适配 14/14、13/13（纯 JS SHA-256、深比较/克隆/断言替身），新宿主读取器合成端口适配 10/10，十一份候选 MJS 适配语法、package.json 解析通过。新增八项正式测试，集中预计 227 项（1 既有平台跳过）。完整 Windows Node 宿主、Vite+ 零警告、中文、共享配置、文档及真实 Docker 尚待验收。当前未实际执行停止、删除、重新实验、SQL、原生 SCRAM 或生产准入，不改变依赖、锁、Schema、原工具镜像、研发路线或原构建证据；PR #308 保持 Draft、Assignee adui-dev，不合并。
+
+#### 2026-12-14 · A9-07c3b2 E-297 验收关闭及本代只读停止计划通过
+
+维护者 Windows 从 1b3250c1 快进至 5fcf2ea5 后执行集中质量验收：宿主 227 项，226 通过、1 个既有 Bash 平台跳过、0 失败/取消（16009.5079ms），本代新增八项均通过；共享配置 11 个 TSConfig 消费端、中文文案 787 个文件、Vite+ 940 个格式文件和 751 个受检文件零警告/Lint/类型错误、114 份 Markdown 及 Git 差异检查通过，集中退出码 0。维护者随后推送格式提交 cc257da4c9f4e99c938b269825178e0a5f1123b7，实际父提交为 5fcf2ea574d69dd9ee9a61226060ef9a792f8d63，七份 MJS 差异经审阅仅排版，未发现逻辑、参数或断言变化。E-297 按本次 Windows 零警告及宿主回归关闭；E-296 的实际修正后双容器探针尚未复验。
+
+维护者在 cc257da4 推送后使用原构建报告标准输入执行 `pnpm run db:prisma8:gateway:lab:dual:failed:stop:plan`，实际返回 GATEWAY_TRUST_DUAL_RETAINED_STOP_PLAN、退出码 0。报告数据库、工具、网络完整 ID、创建标签 9f3d86cade2754b9f4718a2f03d0fcc6、卷名、数据库启动时刻及工具起止时刻均与 §11.8.110 本代固定身份一致；toolDisposition=FAILED_PROBE_EXITED、toolNeverStarted=false、toolExitCode=1、diagnosticOnly=true、resourcesRetained=true、resourcesRemoved=false。原报告摘要 sha256:95cb540c79ee34ff43128b5d9d390fce9db9dbeb7b4bcc0a73e6e2ddc502611f 一致；实际 stopFingerprint 为 13705df5c2209d400560a2ec5b3056dc52f991f493df1daf5bf15e764ea32bfb。数据库访问、写入、资源创建、集群身份、认证、原登记恢复、可复用会话及全部准入标志均 false。此摘要仅绑定本次停止用途及已观察现场，不是永久删除审批或可恢复的会话。
+
+下一步沿用现有固定入口 `pnpm run db:prisma8:gateway:lab:dual:failed:stop --confirm-stop-retained-failed-probe-lab`，其后须附上上述实际停止摘要，并通过原构建报告标准输入；维护者独占本机 Docker 且显式执行确认。入口重新读取并比对当前完整身份和摘要，仅在一致时向固定数据库发送一次 SIGINT、等待零退出并复核同代次及全部保留资源；预期 GATEWAY_TRUST_DUAL_RETAINED_LAB_STOPPED、containerStopped=true、containerExitCode=0、toolExitCode=1、postgresMayFlushData=true、resourcesRetained=true、resourcesRemoved=false、退出码 0。PostgreSQL 正常停止可能刷盘，不应将 databaseWritten=false 解释为物理零写入。停止成功并取得实际结果后，才生成独立只读永久退役计划；实际删除必须另行审核新摘要及独立确认。任一失败或漂移保留现场，不重试、不追加信号、不强制删除、不重建或接管。
+
+本轮仅按维护者提交的日志和远端实际差异补录文档，未访问本机 Docker、执行停止/删除、SQL、认证或重新实验；未修改代码、依赖、锁、Schema、镜像、审批入口或路线。新文档的正式 Vite+ 与 docs:check 待维护者复验，不重复已通过的 227 项宿主回归。PR #308 保持 Draft、Assignee adui-dev，不合并；原生 SCRAM、业务十二表、完整目录 ACL 与生产准入仍未验收。
+
+#### 2026-12-14 · A9-07c3b2 本代失败探针真实正常停止及永久退役计划
+
+维护者 Windows 快进至 03998db22935faf859145e8898e13e17db3588a5，实际 Vite+ 940 个格式文件、751 个受检文件零警告/Lint/类型错误、114 份 Markdown 和 Git 差异检查通过。上一批六份文档的增量质量验收完成，沿用 cc257da4 的宿主 226/227（1 既有平台跳过），不重复已通过的宿主回归。
+
+使用原构建报告标准输入及 §11.8.111 独立停止确认摘要 13705df5c2209d400560a2ec5b3056dc52f991f493df1daf5bf15e764ea32bfb，维护者实际执行本代失败探针停止入口，返回 GATEWAY_TRUST_DUAL_RETAINED_LAB_STOPPED、containerStopped=true、containerExitCode=0、toolDisposition=FAILED_PROBE_EXITED、toolNeverStarted=false、toolExitCode=1、postgresMayFlushData=true、resourcesRetained=true、resourcesRemoved=false，退出码 0。数据库完整 ID c28f760b98b2270fd4ae7bdd24a3c3e0784841838d39135599a34dcf9b1e63a1、工具完整 ID cf04ad81f7804423e297816d7312ab22ac1723bedf3d57a6ec00c24b8dcd7ceb、网络完整 ID aad85fe56e1d55096e19ee31f7d05ae03f775167f39662f06b0017c6cfcde43d、卷 adui-scada-gateway-trust-data、创建标签 9f3d86cade2754b9f4718a2f03d0fcc6、数据库原启动及工具原起止时刻、两镜像和两构建摘要与先前计划一致。本代正常停止专项按真实报告关闭，正常关闭允许必要刷盘，不证明底层物理零写入。
+
+停止后，维护者实际执行 `pnpm run db:prisma8:gateway:lab:dual:failed:retire:plan`，返回 GATEWAY_TRUST_DUAL_RETAINED_RETIREMENT_PLAN、diagnosticOnly=true、resourcesRetained=true、resourcesRemoved=false、toolExitCode=1、退出码 0。新 retirementFingerprint 为 6af9903cb10bfcd14001265b84394a23b63920b6742186c85aeefe02e27780ef，与停止用途摘要不同。两次报告完整身份、原启动代次、工具起止时间及四项镜像/构建摘要逐项一致，原报告字节摘要仍为 sha256:95cb540c79ee34ff43128b5d9d390fce9db9dbeb7b4bcc0a73e6e2ddc502611f。数据库访问/写入、资源创建、集群身份、认证、原登记恢复、可复用会话及全部准入标志保持 false；实际永久删除尚未执行。摘要为现场绑定值，不是秘密或可复用会话，不从公开报告自行重算未输出的完整宿主投影。
+
+维护者提供本次计划并同意继续，结合已明确批准本代专用实验卷可丢弃的记录，下一步仅允许维护者在独占本机 Docker 时以原 `.artifacts/gateway-trust-native-tool/build-report-b2813a6a71b94d908f8fe92de7e31e72.json` 标准输入，显式执行 `pnpm run db:prisma8:gateway:lab:dual:failed:retire --confirm-delete-disposable-retained-failed-probe-lab 6af9903cb10bfcd14001265b84394a23b63920b6742186c85aeefe02e27780ef`。现有固定入口先重新验证完整现场与用途摘要，再按工具容器、零退出数据库容器、专用实验卷、专用内部网络四步非强制删除，每步前后双读，任一失败即保留剩余现场，不重试、不强制、不自动补偿。预期 GATEWAY_TRUST_DUAL_RETAINED_LAB_REMOVED、resourcesRemoved、resourcesAbsent、toolRemoved、databaseRemoved、volumeRemoved、networkRemoved、imagesRetained、originalBuildEvidenceRetained=true，dataVolumeContentVerified=false、toolExitCode=1、全部准入=false，退出码 0。专用卷将不可逆丢弃，未核验或备份其内容；不允许外部并发替换、重新启动或其他项目操作，不删除镜像或原构建材料。实际退役通过后，再独立评审 E-296 修正后全新双容器有限探针，不恢复旧记录、不重建已审核镜像、不在同一命令链自动重跑。
+
+本轮仅同步维护者实际停止及计划结果至文档，不修改退役代码、依赖、锁、Schema、镜像或研发路线，不执行本机 Docker 删除、重新实验、认证或 SQL。新增文档正式 Vite+、docs:check 待本机验证；E-296 修正后实机、原生 SCRAM、空库预览、业务十二表、完整目录与 ACL、事务和生产准入仍未验收。PR #308 保持 Draft、Assignee adui-dev，不合并。
+
+#### 2026-12-14 · A9-07c3b2 本代失败探针永久退役完成及 E-296 实机复验
+
+维护者 Windows 快进至 d057eb3adaeabea763dfaa92d86b89f30620a5b0，实际 Vite+ 940 个格式文件、751 个受检文件零警告/Lint/类型错误、114 份 Markdown 与 Git 差异检查通过，工作区干净、无需额外格式提交。沿用 cc257da4 的宿主 226/227（1 既有平台跳过、0 失败）正式回归结果；本次未重复运行宿主测试。
+
+维护者使用原构建报告标准输入、本代专属永久删除确认及 §11.8.112 实际退役摘要 6af9903cb10bfcd14001265b84394a23b63920b6742186c85aeefe02e27780ef，返回 GATEWAY_TRUST_DUAL_RETAINED_LAB_REMOVED，退出码 0。resourcesRemoved、resourcesAbsent、toolRemoved、databaseRemoved、volumeRemoved、networkRemoved、imagesRetained、originalBuildEvidenceRetained 均 true；dataVolumeContentVerified=false。数据库完整 ID c28f760b98b2270fd4ae7bdd24a3c3e0784841838d39135599a34dcf9b1e63a1、工具完整 ID cf04ad81f7804423e297816d7312ab22ac1723bedf3d57a6ec00c24b8dcd7ceb、网络完整 ID aad85fe56e1d55096e19ee31f7d05ae03f775167f39662f06b0017c6cfcde43d、卷 adui-scada-gateway-trust-data、创建标签 9f3d86cade2754b9f4718a2f03d0fcc6、数据库原启动时刻、工具实际起止及非零退出 1、四项镜像/构建摘要与原计划及停止报告逐项一致。原报告字节摘要 sha256:95cb540c79ee34ff43128b5d9d390fce9db9dbeb7b4bcc0a73e6e2ddc502611f 保留，数据库访问/写入、资源创建、认证、集群身份、原登记恢复、可复用会话及全部准入标志均 false。按实际报告关闭本代真实四阶段退役及无残留专项，不重复清理；卷内容未验证或备份，不推定已安全擦除。
+
+维护者提交实际成功报告并同意继续，依据 §11.8.107、§11.8.109 及已通过的 E-296/E-297 宿主回归，下一步仅使用同一原 `.artifacts/gateway-trust-native-tool/build-report-b2813a6a71b94d908f8fe92de7e31e72.json` 标准输入，执行现有固定入口 `pnpm run db:prisma8:gateway:lab:dual:probe --confirm-create-gateway-trust-dual-resources --confirm-bootstrap-gateway-trust-dual-database --confirm-start-gateway-trust-dual-probe`。独占本机 Docker，重新核验保留回执和本机两镜像、空名册、三项独立操作及新创建代次；仅创建新独占资源、引导 PG19 专用实验空库并运行固定 Node 探针。不复用已删除容器、卷身份或原进程审批，不重建已审核镜像，不修改正式库、根 .env 或其他项目资源。实验引导确有数据库访问及必要持久写入，但不是业务 Schema 初始化。
+
+已核对 package.json、gateway-trust-db-dual-run.mjs、gateway-trust-db-dual-approval.mjs、gateway-trust-db-dual-lab.mjs 及 gateway-trust-db-host.mjs 现有入口与结果契约。成功预期 GATEWAY_TRUST_DUAL_LAB_PROBE_COMPLETE、databaseBootstrapHandoff、toolCreationVerified、toolProbeCompleted、toolExitSnapshotMatched、databaseLocalAttachmentClosed、hostSecretLeaseReleased、resourcesCreated、experimentDatabaseInitialized、databaseAccessed、databaseWritten=true、退出码 0；resourcesRemoved、businessSchemaWritten、databaseAuthenticated、databaseBackendsReclaimed、remoteRuntimeAfterDetachVerified、reusableSession、runtimeIsolationVerified、baselineCatalogVerified、baselineAclVerified、imageContentVerified、imageSecurityVerified、toolImageApproved 及全部准入仍 false。失败保留新现场，返回固定脱敏主阶段及适用工具宿主/管道子阶段和独立本地回收结果；不自动重试、停止、删除或复用旧退役入口。成功亦保留新资源，不声称远端 PostgreSQL 在本地附着关闭后仍运行或已经回收；后续须取得实际状态并另行评审原生同连接 SCRAM 与受控连接装配。
+
+本轮仅同步维护者实际退役报告、锁定现有 E-296 实机复验入口及结果契约，未修改任何代码、依赖、锁、Schema、镜像、生产门禁或路线，未执行真实 Docker、数据库、SQL、凭据操作或探针。新增文档本机正式 Vite+、docs:check 尚待验证；E-296 实机修正、原生 SCRAM、空库预览、业务十二表、完整目录 ACL 与事务仍待完成。PR #308 保持 Draft、Assignee adui-dev，不合并。
+
+#### 2026-12-14 · A9-07c3b2 E-296 实机复验二次阻塞及精确差异取证
+
+维护者 Windows 快进至 48a2d34b42c4472a9d344ef4b7c72b68d8bddd17，实际 Vite+ 940 个格式文件、751 个受检文件零警告/Lint/类型错误、114 份 Markdown 与 Git 差异检查通过。使用 §11.8.113 原构建报告及三个固定确认重新执行真实双容器探针，返回“可信采集双容器实验失败：可信采集双容器候选失败：固定工具探针及退出核验；工具子阶段：工具运行态共享网络过渡比较；工具管道阶段：双容器运行态复验；保留远端现场，禁止重试或自动删除”，退出码 1。E-296 修正后的实机回归仍未通过；新增脱敏分类已成功保留宿主和管道子阶段。E-297 已关闭的质量门禁不回退。
+
+核对当前 gateway-trust-db-dual-lab.mjs、gateway-trust-db-host.mjs、gateway-trust-db-native-probe.mjs 接线及 gateway-trust-db-native-lifecycle.mjs（Blob 18be8bd9a616fbcd3845f2955c89e6e7c7fc66f1）：按固定串行阶段，数据库引导/交接、工具启动前复核、实际工具进入运行态目录核验并取得单次已审核运行态快照均已越过；失败位于发送完成帧之前，不能认定工具退出状态或实际生命周期。该宿主阶段先执行 assertNetworkCurrent(bounded.run)，再执行 reviewGatewayTrustNativeProbeTransition(before, current, "running", databaseNetwork)，后者包含创建态与运行态的生命周期、固定挂载、同一数据库五项网络来源值域及其规范化后全量深比较。当前单一阶段文本不能区分来源复读失败、单快照约束失败或深比较差异，不能据此认定某一字段、工具超时或 Docker 引擎缺陷。原始运行前后快照未保存为可复用现场证据；当前失败后快照只能辅助归因，不得反推原私有登记或已丢失的完整历史差异。
+
+复核 Moby master 的 daemon/inspect.go（Blob 37f442915a524bf833a0f4bc3597513f62b1417a）、daemon/container_operations.go（Blob d1b378e41081b84b61985113607e386b63a025a7）及 daemon/container_operations_unix.go（Blob cad3088db2cfa4d837472ff1afaed6da208dcdfa），共享网络启动确实继承原数据库主机名、域名和三个文件路径；完整 inspect 还包括 State、NetworkSettings、Config、HostConfig、存储及安全元数据等，不能将所有动态展示变化等同于五项继承字段。此前实机 Engine 29.10.1，公开 GitHub 对 v29.10.1 源码 ref 查询返回 404，未取得本次准确引擎提交；master 仅作机制参考，不作为本机根因证明。不放宽任何已有断言或无条件忽略整个字段组。
+
+先保留全新失败现场，使用既有 createLocalDockerRunner 固定本机只读端口一次集中取证：当前实际 Engine 版本、API 版本及 GitCommit；固定项目双容器完整 ID、同次创建标签、镜像、起止时间、状态、退出码、PID、重启/OOM/Error 是否为空；网络和卷完整身份、创建时间、名册及卷引用；仅在本地比较五项共享网络继承值、网络端口/端点空值形态、Sandbox 与安全元数据的存在形态，不输出原路径、主机名、环境、凭据、命令、日志或卷内容。取证前后复读，不创建、启动、停止、删除、执行 SQL 或恢复旧登记。旧代次退役已关闭，新代次不能复用旧审批、ID、摘要或数据卷丢弃授权。
+
+后续修正优先将当前宽泛过渡比较拆分为固定来源复读、创建态约束、运行态约束、规范化证据比较四类可区分的脱敏拒绝证据；深比较仅报告固定字段组/经审核白名单的字段路径和差异种类，不输出值、任意异常文本、动态未知键或秘密，不用打印完整 inspect 替代安全诊断。覆盖五项来源漂移、非法前置状态、合法及非法空值展示、其他安全属性漂移等负向回归，依据实际取证与可复现样本决定最小兼容修正，不能只添加通过用例或移除安全门禁。仅在新一代实际资源身份取证、独立处置评审及明确授权后继续；不盲目重试，不自动清理。
+
+本轮仅登记实际失败、审查源码和明确下一步只读取证范围，未修改代码/依赖/锁/Schema/镜像/研发路线，未访问维护者 Docker、执行数据库、修改现场或运行正式测试。AI_MISTAKES 全文已重新取得并核对本次相关条目，未逐段重新通读，故不开始代码修改。新增文档正式检查待本机执行；E-296 实机、原生 SCRAM、空库预览、业务十二表、完整目录 ACL 与事务仍未验收，所有生产准入保持拒绝。PR #308 保持 Draft、Assignee adui-dev，不合并。
+
+#### 2026-12-14 · A9-07c3b2 E-296 二次实机取证及精确差异诊断候选
+
+维护者 Windows 快进至 37391b01907d782298e90c448866aa6e67fcba06，实际一次集中只读取证 GATEWAY_TRUST_DUAL_E296_OBSERVATION、退出码 0。Engine 29.10.1、API 1.57、GitCommit 54cd494；新数据库完整 ID d460c2ada0547a9c072568440d660fd1c6b8a294cfdf39686600a7cdc5802b79、running、PID 32857、StartedAt=2026-12-14T02:17:35.135001375Z，工具完整 ID 4f1510de5393c0d73b7746b4b2312c5b47e5463ebbd4bca37450466ce4c55fee、exited、PID 0、ExitCode=1、StartedAt=2026-12-14T02:17:59.042151947Z、FinishedAt=2026-12-14T02:18:01.606758376Z、生命周期 2564ms。两者无 OOM、重启、State.Error 或自动发布，工具共享网络模式精确指向本次数据库。五项继承字段均匹配，Domainname 均为空，其他四项非空；工具 Ports/Networks/Bindings 均空对象、SandboxID/Key、AppArmorProfile、MountLabel/ProcessLabel 均空字符串、Mounts 为空数组；数据库 Ports/Networks 各一项、Bindings 空对象、SandboxID/Key 非空、Mounts 一项。专用 internal 网络 ID cb28d04533793997c520af52b220480ebab13418cd28277638659ddc2167a937，仅数据库为成员；专用卷 adui-scada-gateway-trust-data、CreatedAt=2026-12-14T02:16:55Z，仅数据库引用；两容器、网络和卷创建标签 760f6b1a45312ec4ba831ea2ac9e2441 一致，项目名册恰为两容器。数据库容器 Image 为原固定索引 sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e，工具为原固定镜像 sha256:09e3758be961e89b9109b7fcceffc62ff47b871db8fb7130fff4da0f5532429e。观察未修改资源、未访问或写入数据库，未扩大准入；Image 字符串不等同于独立镜像身份复验。
+
+依据本机 GitCommit，已取得 Moby 完整提交 54cd494d0b39abfc7a958fcc876f706271f8b909（2026-11-24），其 daemon/inspect.go、daemon/container_operations.go、daemon/container_operations_unix.go 的 Blob 与先前审核机制一致，确认共享网络启动继承五项字段。退出后五项均匹配及 2.564 秒生命周期，不支持单纯 15 秒工具超时为直接解释，亦不能证明原运行态五项、其他字段或复读一定一致。原运行前后私有快照不可恢复，E-296 实际具体失败条件仍未知；不根据退出后的现状推断合法变化或放宽比较。
+
+诊断候选保持原判断与规范化集合不变。生命周期模块新增私有 WeakMap 签发固定诊断，区分创建/运行/退出态结构、数据库及准入、工具生命周期/时间/内存挂载、共享网络身份与五项具体字段约束、非法过渡及启动代次变化；原完整 isDeepStrictEqual 失败后，仅输出固定白名单路径的差异类型（存在性、类型、值或空值形态及固定方向），同一次收集全部已列出差异，已由子路径覆盖的父级不重复，未知子键折叠为固定父级，未知根字段使用固定兜底。组合诊断限固定标签、去重、数量和 4096 字符，不输出原字段值、任意外部键、异常文本、秘密、路径或原始快照。宿主将运行/退出时的数据库共享网络来源复读单独标记，回调内保存私有过渡分类以跨越原工具附着错误包装；外层仅在相应过渡比较阶段验证并展示固定标签，未知或其他阶段标签不覆盖原阶段与独立回收结果。原工具零退出、五项字段来源、独占资源、运行预算、回收及全部准入不变；不把诊断本身视为根因修复。
+
+协作 Linux Node 22.16.0 实际恢复最终生命周期源码与用例，Git Blob 分别为 43787f779f6133bb7b128a83aedef6ddf826eb26 和 403e2693fda00329399bdf9456fe910506985a03，均逐份一致；两份 node --check、TypeScript 5.8.3 strict checkJs（既有 Node 类型声明）通过，正式该组 Node 13/13、0 失败/取消/跳过（80.383361ms）。最终编排源码及完整测试的 V8 适配 14/14，提取实际宿主函数及合成端口接线 7/7（成功、来源漂移、前后约束、多字段差异、退出态差异及未知错误），五份候选 MJS 适配语法通过；适配使用断言、深比较、克隆或管道替身，不等于完整 Node 宿主、实际 Docker 或正式 Vite+。新增 6 项正式测试（生命周期 4、编排 2），预计宿主专项 233 项，232 通过及 1 既有 Bash 平台跳过，须本机实际复验。已重新取得 AI_MISTAKES 全文 2583 行并检索适用复盘，未逐段人工通读。Git 直连 DNS 失败，协作环境无 Docker、pnpm、Vite+，完整 Windows 质量链及实机仍待验收。
+
+本次新代次现场仍保留，先集中验证新诊断代码及文档，不重跑、接管、启动、停止或删除。上一代专用卷丢弃授权、旧固定退役入口、ID 与摘要不适用；维护者须另行明确批准创建代次 760f6b1a45312ec4ba831ea2ac9e2441 的专用卷可永久丢弃，才推进本代精确退役候选，并分别取得新停止和永久退役计划及确认。未访问真实 Docker、执行 SQL、认证或业务初始化，不修改依赖、锁、Schema、镜像、研发路线或安全门禁。E-296 实际根因及回归、原生 SCRAM、业务十二表、目录 ACL 与事务待完成。PR #308 保持 Draft、Assignee adui-dev，不合并。
+
+#### 2026-12-14 · A9-07c3b2 精确诊断正式验收及复验失败现场独立退役候选
+
+维护者 Windows 快进至 ae1c1d9646de762a49293dee29db480f5b4192bb 并实际完成精确诊断集中质量链：宿主 233 项，232 通过、1 既有 Bash 平台跳过、0 失败/取消（15899.045ms）；生命周期新增四项及编排新增两项均通过。共享配置 11 个 TSConfig 消费端、中文文案 787 文件、Vite+ 940 个格式文件/751 个受检文件零警告/Lint/类型错误、114 份 Markdown、Git 差异检查及集中退出码 0。维护者随后推送 130479fa3e802e196e6cb7e46ef59dc8b9743224，已复核为两份生命周期 MJS（源码和测试）格式调整，30 新增/23 删除，无实质逻辑、参数或断言变化。精确诊断质量门禁按实际证据关闭，E-296 实际故障根因及实机回归仍待验收。
+
+维护者提交完整验收日志并回复同意继续；按上一轮明确提出的处置范围，允许为 §11.8.115 的本代可丢弃专用实验卷准备独立退役候选，不代表已执行停止或永久删除，也不批准其他项目资源、镜像或数据库操作。固定新代次 760f6b1a45312ec4ba831ea2ac9e2441，数据库 d460c2ada0547a9c072568440d660fd1c6b8a294cfdf39686600a7cdc5802b79、PID 32857、StartedAt=2026-12-14T02:17:35.135001375Z，工具 4f1510de5393c0d73b7746b4b2312c5b47e5463ebbd4bca37450466ce4c55fee、ExitCode=1、StartedAt=2026-12-14T02:17:59.042151947Z、FinishedAt=2026-12-14T02:18:01.606758376Z，网络 cb28d04533793997c520af52b220480ebab13418cd28277638659ddc2167a937、专用卷 adui-scada-gateway-trust-data、CreatedAt=2026-12-14T02:16:55Z、原构建报告预期字节摘要 sha256:95cb540c79ee34ff43128b5d9d390fce9db9dbeb7b4bcc0a73e6e2ddc502611f。原报告仍必须实机独立复验，不以此前相同路径自报值替代。上述现场为上一轮观察，不宣称本轮已重新访问真实 Docker。
+
+最小候选将原两组固定身份原样移入纯选择器 gateway-trust-db-dual-retirement-target.mjs，并新增唯一固定 `--failed-probe-recheck` 选择器绑定本代；CLI 在加载任何真实端口前执行现有参数解析，拒绝未知选择器、任意身份替换、混合选择器或额外参数，并按选定目标核验原报告摘要。原 `--failed-probe` 仍只绑定已删除的上一代，原未启动工具入口不变。四个新独立脚本 `db:prisma8:gateway:lab:dual:failed:recheck:stop:plan`、`db:prisma8:gateway:lab:dual:failed:recheck:stop`、`db:prisma8:gateway:lab:dual:failed:recheck:retire:plan`、`db:prisma8:gateway:lab:dual:failed:recheck:retire` 均在默认 ready 之外，config:check 固定映射并核验排除。复用失败探针类型的既有确认词，不复用旧摘要：当前完整现场（包括代次、资源身份、原证据）及 stop/retire 用途分别参与 SHA-256，旧代次或其他用途摘要不匹配时在命令前拒绝。原宿主只读核验、单次 SIGINT、零退出、四步非强制删除、逐步双读、独立镜像和构建证据、外部引用拒绝、异常终止和全部准入门禁保持不变；未改 E-296 比较或诊断逻辑。
+
+新增四项正式测试（退役编排与选择器三项、实际 CLI 空报告/拒绝一项），预期宿主 237 项、236 通过、1 个既有平台跳过。协作 Linux Node 22.16.0 实际恢复新选择器源码，Git Blob f85005e67f3dac573325d7247ead44b8084e3c92 一致，node --check、基于原参数解析和确认函数提取的 strict checkJs 通过；独立原生选择器测试 3/3、0 失败取消跳过（114.252197ms），覆盖固定三代、四种操作及非法选择/确认/额外标识。完整候选退役编排 16/16 V8 适配（使用断言、深比较、克隆、摘要替身；初次适配遗漏 structuredClone 注入导致 5 项适配失败，修正适配后全部通过，未改生产候选），五份 MJS 适配语法与四个脚本映射/ready 排除通过。该证据不是完整 Node 宿主、真实 SHA-256 或真实 Docker 验收。Git 直连 DNS 失败且协作环境无 Docker、pnpm/vp，未运行正式 Windows 237 项、完整质量链及实际 CLI 空报告分支。重新取得 AI_MISTAKES 全文 2585 行并核对相关条目，未逐段人工通读。
+
+维护者先集中执行 git pull --ff-only、vp check --fix、test:gateway:trust:host、config:check、messages:check、vp check、docs:check、git diff --check，并确认零警告错误。全部通过后，仅在独占本机 Docker 的条件下以原 `.artifacts/gateway-trust-native-tool/build-report-b2813a6a71b94d908f8fe92de7e31e72.json` 标准输入执行 `pnpm run db:prisma8:gateway:lab:dual:failed:recheck:stop:plan`。预期 GATEWAY_TRUST_DUAL_RETAINED_STOP_PLAN、toolDisposition=FAILED_PROBE_EXITED、toolNeverStarted=false、toolExitCode=1、resourcesRetained=true、resourcesRemoved=false、diagnosticOnly=true、全部准入 false 及退出 0。须取得实际新 stopFingerprint 后独立执行停止确认，零退出后再生成新 retirementFingerprint 并独立确认永久删除；任何漂移或失败保留现场，不重试、不强制、不恢复旧登记。成功退役后方可另行评审一次全新真实诊断回归；原镜像和报告保留，不重建、不自动重跑。
+
+本轮未实际读取或修改维护者 Docker、未执行停止/删除、认证、SQL、业务初始化或实验重跑。未更改依赖、锁、Schema、镜像或既定路线。新候选正式质量及真实新代次停止计划尚未验收；E-296 实机根因、SCRAM、空库预览、十二表、完整目录 ACL 及事务待完成，生产准入固定拒绝。PR #308 保持 Draft、Assignee adui-dev，不合并。
+
+#### 2026-12-14 · A9-07c3b2 本代独立退役正式质量及真实只读停止计划验收
+
+维护者 Windows 快进至 `94c20218c56e77c9d0b548c625ed8aa63f5a2a61` 后实际完成集中验收：宿主专项 237 项，236 通过、1 既有 Windows Bash 平台跳过、0 失败/取消/待办（15893.9446ms），新增四项本代独立退役回归全部通过。共享配置 11 个 TSConfig 消费端、中文文案 788 个自有代码或配置文件、Vite+ 941 个格式文件/752 个受检文件零警告、Lint 或类型错误、114 份 Markdown、Git 差异检查及集中退出码 0。日志未包含最终工作区状态，故不宣称无本地未提交格式变化。远端 HEAD 已核对为该提交。按维护者实际日志关闭 §11.8.116 本代独立退役代码质量门禁，不重复已验收实现或完整宿主回归。
+
+维护者使用原构建报告 `.artifacts/gateway-trust-native-tool/build-report-b2813a6a71b94d908f8fe92de7e31e72.json` 标准输入，执行 `pnpm run db:prisma8:gateway:lab:dual:failed:recheck:stop:plan`，返回 `GATEWAY_TRUST_DUAL_RETAINED_STOP_PLAN`、退出码 0、diagnosticOnly=true、resourcesRetained=true、resourcesRemoved=false。完整数据库、工具和网络 ID、卷名、创建标签 760f6b1a45312ec4ba831ea2ac9e2441、数据库原启动时刻及工具起止时刻与固定本代身份一致；toolDisposition=FAILED_PROBE_EXITED、toolNeverStarted=false、toolExitCode=1。原构建报告字节摘要 sha256:95cb540c79ee34ff43128b5d9d390fce9db9dbeb7b4bcc0a73e6e2ddc502611f，与固定目标一致。实际独立停止摘要为 `686e5c65e64e5cc3188a75cb15c644edeb4cb818a3d68fc4f140131b41cacc69`。该摘要仅绑定本代当前运行态和 stop 用途，不代表停止已执行，不适用于永久退役。报告中数据库访问/写入、资源创建/删除、集群核验、数据库认证、登记恢复、可复用会话及全部操作与生产准入均 false。按实际报告关闭本代真实只读停止计划专项。
+
+维护者同意继续原 Draft。已核对 package.json、固定代次选择器、退役 CLI、确认解析及编排器，下一步由维护者在独占本机 Docker 环境下，以同一原构建报告标准输入，单独执行 `pnpm run db:prisma8:gateway:lab:dual:failed:recheck:stop --confirm-stop-retained-failed-probe-lab 686e5c65e64e5cc3188a75cb15c644edeb4cb818a3d68fc4f140131b41cacc69`。实际入口在操作前重审原回执、两镜像、完整身份及稳定现场，重算并匹配本代用途摘要，再只向固定数据库容器发送一次 SIGINT（PostgreSQL 快速正常关闭，可能刷写本代实验卷），等待同一容器零退出并复核原代次及全部资源。成功预期 GATEWAY_TRUST_DUAL_RETAINED_LAB_STOPPED、containerStopped=true、containerExitCode=0、toolExitCode=1、toolNeverStarted=false、postgresMayFlushData=true、resourcesRetained=true、resourcesRemoved=false、退出码 0。报告中的 databaseWritten=false 指该处置入口未执行数据库写入命令，不表示 PostgreSQL 关闭过程不刷盘。任何失败或身份漂移保留现场，不重试、不升级信号、不删除。旧代次入口和审批摘要不得复用。
+
+真实停止成功并取得报告后，才可生成本代独立只读永久退役计划；永久删除必须使用新的 retirementFingerprint 和单独确认，按工具容器、数据库容器、专用卷、专用网络顺序执行。保留两镜像、原构建证据、根 .env、其他项目及资源。未经新现场结果核对和独立授权，不进行后续真实诊断重跑、认证或业务 Schema 初始化。
+
+本轮仅同步维护者真实验收与现有单次停止边界，不修改代码、依赖、锁、Schema、镜像、路线或安全门禁，不访问维护者 Docker，不执行真实停止、删除、SQL、认证或实验重跑。新增文档正式 Vite+、docs:check 待本机验证。E-296 实际根因及实机回归、原生同连接 SCRAM、45 项空库新增对象预览、十二张业务表及中文注释、完整目录 ACL 与事务尚待验收。PR #308 保持 Draft、Assignee adui-dev，不合并。
+
+#### 2026-12-14 · A9-07c3b2 复验失败现场真实独立停止验收及永久退役计划边界
+
+维护者 Windows 快进至 `e5f27386b0592c2c51699f6d975e7a3bae6b48a6`，实际 Vite+ 941 个格式文件、752 个受检文件零警告、Lint 或类型错误，114 份 Markdown、Git 差异检查及增量验收退出码 0。沿用 §11.8.117 已验收的 237 项宿主专项（236 通过、1 既有平台跳过、0 失败），本轮仅文档变更，不重复宿主专项；未取得最终工作区状态，不宣称本地工作区干净。
+
+维护者以原构建报告 `.artifacts/gateway-trust-native-tool/build-report-b2813a6a71b94d908f8fe92de7e31e72.json` 标准输入及 §11.8.117 本代停止摘要 `686e5c65e64e5cc3188a75cb15c644edeb4cb818a3d68fc4f140131b41cacc69`，执行独立停止入口，实际返回 `GATEWAY_TRUST_DUAL_RETAINED_LAB_STOPPED`，退出码 0。containerStopped=true、containerExitCode=0、postgresMayFlushData=true、resourcesRetained=true、resourcesRemoved=false；原生工具仍为 FAILED_PROBE_EXITED、toolNeverStarted=false、toolExitCode=1。完整数据库 ID d460c2ada0547a9c072568440d660fd1c6b8a294cfdf39686600a7cdc5802b79、工具 ID 4f1510de5393c0d73b7746b4b2312c5b47e5463ebbd4bca37450466ce4c55fee、网络 ID cb28d04533793997c520af52b220480ebab13418cd28277638659ddc2167a937、卷 adui-scada-gateway-trust-data、创建代次 760f6b1a45312ec4ba831ea2ac9e2441、数据库原启动时刻、工具实际起止时刻及四项镜像/构建摘要均与 §11.8.117 的计划报告及固定代次一致。数据库访问/写入、资源创建、集群核验、数据库认证、登记恢复、可复用会话及全部准入标志仍 false；databaseWritten=false 不排除 PostgreSQL 正常关闭刷盘。按实际报告关闭本代真实独立停止专项，不重复停止；未取得数据库实际 FinishedAt 的独立原始记录，不自行补造。
+
+维护者同意继续原 Draft。已核对现有 package.json、退役编排及固定代次选择器，下一步仅在独占本机 Docker 环境下，以同一原构建报告标准输入执行 `pnpm run db:prisma8:gateway:lab:dual:failed:recheck:retire:plan`。现有入口复核原报告与镜像身份、固定资源、数据库零退出和原启动代次、非零退出工具及稳定现场，计算独立 retire 用途摘要；预期 GATEWAY_TRUST_DUAL_RETAINED_RETIREMENT_PLAN、diagnosticOnly=true、resourcesRetained=true、resourcesRemoved=false、toolExitCode=1、全部准入 false、退出码 0。此次维护者提交的日志未包含永久退役计划，因此尚无实际 retirementFingerprint；不得以旧停止摘要、上一代退役摘要或外部构造投影替代。计划不执行删除，也不签发可复用登记。
+
+取得并核对新退役计划及独立永久删除确认后，才按固定四阶段非强制删除本代工具、数据库、专用卷及专用网络，并逐步复核剩余资源及最终无残留；保留两镜像、原构建证据、其他项目及根 .env。任一步失败或漂移保留剩余现场，不重试、不升级、不扩大范围；未验证卷内容或备份，不推定安全擦除。成功退役后再另行评审全新精确诊断实机复验，不复用旧代次。
+
+本轮仅同步实际停止证据与只读计划执行边界，未修改代码、依赖、锁、Schema、镜像、路线或安全门禁，未连接维护者 Docker、执行真实停止、删除、SQL、认证或实验重跑。新增文档正式 Vite+ 与 docs:check 待本机验证。E-296 实际根因及实机回归、原生同连接 SCRAM、45 项空库新增对象预览、十二张业务表及中文注释、完整目录 ACL 与事务仍待验收。PR #308 保持 Draft、Assignee adui-dev，不合并。
+
+#### 2026-12-14 · A9-07c3b2 复验失败现场真实永久退役计划验收及四阶段精确退役边界
+
+维护者 Windows 快进至 `4b6f017814b2126726d94ff28a0853117ede7ae3`，实际 Vite+ 941 个格式文件、752 个受检文件零警告、Lint 或类型错误，114 份 Markdown、Git 差异检查及增量验收退出码 0。沿用 §11.8.117 已验收的 237 项宿主专项（236 通过、1 既有平台跳过、0 失败），本轮仅文档变更，不重复宿主专项；未取得最终工作区状态，不宣称本地工作区干净。
+
+维护者以原构建报告 `.artifacts/gateway-trust-native-tool/build-report-b2813a6a71b94d908f8fe92de7e31e72.json` 标准输入执行 `pnpm run db:prisma8:gateway:lab:dual:failed:recheck:retire:plan`，实际返回 GATEWAY_TRUST_DUAL_RETAINED_RETIREMENT_PLAN、退出码 0、diagnosticOnly=true、resourcesRetained=true、resourcesRemoved=false。完整数据库 ID d460c2ada0547a9c072568440d660fd1c6b8a294cfdf39686600a7cdc5802b79、工具 ID 4f1510de5393c0d73b7746b4b2312c5b47e5463ebbd4bca37450466ce4c55fee、网络 ID cb28d04533793997c520af52b220480ebab13418cd28277638659ddc2167a937、卷 adui-scada-gateway-trust-data、创建代次 760f6b1a45312ec4ba831ea2ac9e2441、数据库原启动时刻、工具实际起止时刻及四项镜像/构建摘要与 §11.8.117–118 实际计划、停止报告及固定代次一致。工具仍为 FAILED_PROBE_EXITED、toolNeverStarted=false、toolExitCode=1；数据库零退出由现有退役计划入口重新核验，不补造未返回的独立生命周期字段。数据库访问/写入、资源创建、集群核验、数据库认证、登记恢复、可复用会话及全部准入标志仍 false。实际独立退役摘要为 `a7e285f2601a6d848d3af96b5f3331260aa311b4b44decc9d13dfa2cd8366753`，与本代停止摘要不同，不复用上一代摘要。按实际报告关闭本代真实只读永久退役计划专项；尚未执行任何删除。
+
+维护者提交实际计划并同意继续。已核对固定 package.json 入口、代次选择器、退役编排与确认规则。本轮仅推进本代此前明确可丢弃的专用实验数据卷及关联两容器、专用内部网络的独立永久退役，其他资源、镜像、根 .env 与原构建证据保留。维护者在独占本机 Docker 环境下，以同一原构建报告标准输入，单独执行 `pnpm run db:prisma8:gateway:lab:dual:failed:recheck:retire --confirm-delete-disposable-retained-failed-probe-lab a7e285f2601a6d848d3af96b5f3331260aa311b4b44decc9d13dfa2cd8366753`。该显式确认仅对应本代、上述四项资源及 retire 用途；实际入口重新审核原回执、镜像、完整现场及摘要，在任何变更或漂移时拒绝，不接受旧停止摘要、其他代次或外部构造投影。
+
+固定顺序仅为非强制删除原生工具容器、零退出 PostgreSQL 容器、专用已初始化数据卷、专用内部网络。每步执行前后双读稳定证据并复核完整剩余名册、引用与身份，最后复核无残留。成功预期 GATEWAY_TRUST_DUAL_RETAINED_LAB_REMOVED，resourcesRemoved=true、resourcesAbsent=true、toolRemoved=true、databaseRemoved=true、volumeRemoved=true、networkRemoved=true、imagesRetained=true、originalBuildEvidenceRetained=true、dataVolumeContentVerified=false，退出码 0，全部准入 false。任何一步失败或结果不明即保留剩余现场，不重试、不强制删除、不追加自动补偿或扩大范围；删除不可逆，不视为已备份、已核验卷内容或安全擦除。取得实际成功报告后才关闭本代真实永久退役，并另行评审 E-296 新一代真实精确诊断复验；不自动重新创建资源或运行探针。
+
+本轮仅同步实际计划与独立永久退役执行边界，不修改代码、依赖、锁、Schema、镜像、路线或安全门禁，未连接维护者 Docker、执行真实停止、删除、SQL、认证或实验重跑。新增文档正式 Vite+ 与 docs:check 待本机验证。E-296 实际根因及实机回归、原生同连接 SCRAM、45 项空库新增对象预览、十二张业务表及中文注释、完整目录 ACL 与事务仍待验收。PR #308 保持 Draft、Assignee adui-dev，不合并。
+
+#### 2026-12-14 · A9-07c3b2 复验失败现场永久退役完成及 E-296 精确诊断实机复验
+
+维护者 Windows 快进至 `4f0155088374ab9e66e1597620c2ac278bb52bda`，实际 Vite+ 941 个格式文件、752 个受检文件零警告、Lint 或类型错误，114 份 Markdown、Git 差异检查及增量验收退出码 0。沿用 §11.8.117 已验收的宿主专项 237 项（236 通过、1 既有平台跳过、0 失败），本轮仅文档变更，不重复宿主专项；未取得最终工作区状态，不宣称本地工作区干净。
+
+维护者以原构建报告标准输入及 §11.8.119 实际本代独立退役摘要 `a7e285f2601a6d848d3af96b5f3331260aa311b4b44decc9d13dfa2cd8366753` 执行四阶段精确永久退役，实际返回 GATEWAY_TRUST_DUAL_RETAINED_LAB_REMOVED、退出码 0。resourcesRemoved、resourcesAbsent、toolRemoved、databaseRemoved、volumeRemoved、networkRemoved、imagesRetained、originalBuildEvidenceRetained 均 true；dataVolumeContentVerified=false。完整数据库 ID d460c2ada0547a9c072568440d660fd1c6b8a294cfdf39686600a7cdc5802b79、工具 ID 4f1510de5393c0d73b7746b4b2312c5b47e5463ebbd4bca37450466ce4c55fee、网络 ID cb28d04533793997c520af52b220480ebab13418cd28277638659ddc2167a937、卷 adui-scada-gateway-trust-data、创建代次 760f6b1a45312ec4ba831ea2ac9e2441、数据库原启动时刻、工具起止时刻与退出 1、四项镜像/构建摘要均与 §11.8.117–119 实际报告及固定代次一致。数据库访问/写入、资源创建、集群核验、数据库认证、登记恢复、可复用会话及全部准入标志仍 false。按实际报告关闭本代真实永久退役及无残留专项；不重复清理、不复用本代审批或资源身份。卷内容未验证或备份，不推定安全擦除。
+
+维护者提交实际成功报告并同意继续。依据 §11.8.113–117 的 E-296 历史实机阻塞、精确诊断实现及正式宿主回归，下一步仅在独占 Windows 本机 Docker 环境，以同一原构建报告 `.artifacts/gateway-trust-native-tool/build-report-b2813a6a71b94d908f8fe92de7e31e72.json` 标准输入，执行现有固定入口 `pnpm run db:prisma8:gateway:lab:dual:probe --confirm-create-gateway-trust-dual-resources --confirm-bootstrap-gateway-trust-dual-database --confirm-start-gateway-trust-dual-probe` 一次。已核对 package.json、gateway-trust-db-dual-run.mjs、gateway-trust-db-dual-approval.mjs、gateway-trust-db-host.mjs、gateway-trust-db-dual-lab.mjs 及原生生命周期诊断实现。三项独立确认只允许新一代专用实验资源创建、专用 PG19 空库引导及固定原生 Node 探针；实际引导涉及实验数据库访问及持久写入，不是业务 Schema 初始化，不涉及正式数据库。重新核验原回执、两固定镜像与空资源名册，审批及凭据准备后再次复核；不重建镜像、不复用已退役身份、不修改根 .env、其他项目或生产门禁。
+
+成功预期 GATEWAY_TRUST_DUAL_LAB_PROBE_COMPLETE、databaseBootstrapHandoff、toolCreationVerified、toolProbeCompleted、toolExitSnapshotMatched、databaseLocalAttachmentClosed、hostSecretLeaseReleased、resourcesCreated、experimentDatabaseInitialized、databaseAccessed、databaseWritten=true、退出码 0；resourcesRemoved、businessSchemaWritten、databaseAuthenticated、databaseBackendsReclaimed、remoteRuntimeAfterDetachVerified、reusableSession、runtimeIsolationVerified、baselineCatalogVerified、baselineAclVerified、layerDigestsVerified、imageContentVerified、imageSecurityVerified、toolImageApproved 及全部准入仍 false。成功亦保留新资源，不声称远端 PostgreSQL 在本地附着关闭后仍运行或已回收；取得实际结果后另行核验，不直接进入原生认证或业务初始化。
+
+若失败，完整保留固定脱敏主阶段、适用数据库/工具子阶段、工具管道阶段及独立本地回收结果；对于工具运行态或退出态共享网络过渡比较，若签发了合法过渡诊断则额外记录“工具过渡拒绝”固定标签。共享网络来源复验与过渡比较已分离，任何阶段未取得证据不得推测根因。不得打印原始 inspect、凭据、完整环境或路径内容，不自动重试、停止、删除或复用旧退役入口；保留本代新现场，另行只读取证。即使探针成功，也仅关闭实际验证覆盖的运行/退出路径，不推定原历史失败的精确根因或全部安全属性。
+
+本轮仅同步实际退役报告与新一代 E-296 精确诊断实机复验边界，不修改代码、依赖、锁、Schema、镜像、路线或安全门禁，未连接维护者 Docker、执行真实资源创建、引导、探针、删除、SQL 或认证。新增文档正式 Vite+ 与 docs:check 待本机验证。E-296 实际根因及精确诊断实机回归、原生同连接 SCRAM、45 项空库新增对象预览、十二张业务表及中文注释、完整目录 ACL 与事务仍待验收。PR #308 保持 Draft、Assignee adui-dev，不合并。
+
+#### 2026-12-14 · A9-07c3b2 E-296 精确诊断实机定位 HostConfig 深比较及定向只读取证
+
+维护者 Windows 快进至 `6164d60f3fcc7f4e657d345a10196b8b8f29fb9c`，实际 Vite+ 941 个格式文件、752 个受检文件零警告、Lint 或类型错误，114 份 Markdown、Git 差异及增量退出码 0。以原构建报告及三个固定确认执行新一代真实双容器探针，实际返回“可信采集双容器候选失败：固定工具探针及退出核验；工具子阶段：工具运行态共享网络过渡比较；工具管道阶段：双容器运行态复验；工具过渡拒绝：深比较：tool.HostConfig，值不同；保留远端现场，禁止重试或自动删除”，退出码 1。E-296 精确差异诊断已在真实失败路径成功签发及传播，探针实机仍失败；沿用既有 237 项正式宿主质量结果，不认定业务或生产准入通过。
+
+核对当前 gateway-trust-db-host.mjs、gateway-trust-db-native-lifecycle.mjs（Blob c20230542642b1c0bafd8a95c667eef5ab55dfec）、gateway-trust-db-native-tool.mjs 和 gateway-trust-db-dual-lab.mjs。严格串行接线已越过数据库引导、工具运行态宿主审核及数据库网络来源复验，前后固定生命周期及共享网络五项约束已通过，拒绝发生在发送完成帧前的规范化全量深比较。现有 HostConfig 子路径白名单仅 NetworkMode、PortBindings、ReadonlyRootfs、SecurityOpt、CapDrop；父级单独变化意味着至少一个未列子字段存在性、类型或值不一致，而非已知五字段差异。单侧 HostConfig 审核不等于全量过渡一致。原运行前后私有投影未保留，当前新一代实际容器 ID、卷创建时间、退出状态及准确引擎版本尚未取得，不使用上一代取证代替。
+
+重新取得上一代实际引擎 GitCommit 对应 Moby [54cd494d0b39abfc7a958fcc876f706271f8b909](https://github.com/moby/moby/commit/54cd494d0b39abfc7a958fcc876f706271f8b909) 的 [daemon/inspect.go](https://github.com/moby/moby/blob/54cd494d0b39abfc7a958fcc876f706271f8b909/daemon/inspect.go#L79-L92)（Blob 37f442915a524bf833a0f4bc3597513f62b1417a）、[daemon/oci_linux.go](https://github.com/moby/moby/blob/54cd494d0b39abfc7a958fcc876f706271f8b909/daemon/oci_linux.go#L1093-L1107)（Blob e8147a2389f13fcc313227a30cf802dfa83dbd11）及 api/types/container/hostconfig.go（Blob 297ebc35e58867ea3c6a9453b0a813aeb9eeb7da）。inspect 在副本 HostConfig 合并默认 Ulimits，mergeUlimits 按 Go map 遍历附加缺失项，多个默认项可能产生同内容不同数组顺序；这是可检验的候选机制，不证明本机有多个默认项、实际发生顺序变化或就是原失败根因。启动期资源、运行时、网络、日志、挂载、配置持久化等源文件已局部审查，尚不能确定唯一子字段。新一代实际 GitCommit 须重新取证，禁止仅因上游机制或父级标签直接删除 HostConfig、跳过资源限制或放宽任何准入。
+
+优先保留现有新代次，仅复用原 createLocalDockerRunner Windows 本机只读端口：核对当前 Engine/API/GitCommit、固定两容器及网络卷身份、项目/创建名册及唯一卷引用，确认并保持本次代次与生命周期；对同一实际工具固定 ID 采样 24 次 HostConfig。仅输出固定 Moby 字段名、存在/类型/空值及集合大小形态、不同读数、未知字段变化布尔值，不输出动态未知键或 HostConfig 原值。对 Ulimits 仅在 Name 唯一且 Soft/Hard 为安全整数的严格三字段记录集合中比较完整内容与原数组顺序，区分仅顺序变化与其他变化；不得以排序直接替代正式比较。前后复核身份、名册、网络卷与引擎。若同一稳定现场仅 Ulimits 顺序变化，可作为下一步定向兼容修正的重要证据，但仍不重构历史运行前后快照；若无法复现，不猜测变化，优先评审独立无业务数据库的最小受控复现方案，而不是反复退役及创建整套实验。
+
+协作一次性只读取证脚本作为单独交付，未写入仓库或接入默认质量链；Node 22.16.0 实际 node --check 通过，五组合成端口用例（稳定、Ulimits 仅顺序、数值变化、未知键脱敏、生命周期漂移拒绝）全部通过；使用本地 runner 替身，不是真实 Docker 或完整宿主测试。重新取得 AI_MISTAKES 全文 2587 行并核对 E-294、E-296、E-297 相关条目，未逐段重新通读，故本轮不开始仓库代码修改。未访问维护者 Docker 或执行资源创建、启动、停止、删除、SQL、认证及实验重跑；新增文档正式 Vite+ 与 docs:check 待本机验证。E-296 实际根因、原生 SCRAM、空库预览、业务十二表、目录 ACL 和事务仍未验收，PR #308 保持 Draft、Assignee adui-dev，不合并。
+
+#### 2026-12-14 · E-296 只读取证仓库交付候选
+
+维护者因 JS/MJS 附件无法下载，要求将只读取证脚本直接纳入原 Draft PR #308。上轮仅创建两个 Git Blob，未将提交写入分支，维护者快进至 0c72d29b 后实际执行拟定入口返回 ERR_PNPM_NO_SCRIPT。此次恢复原候选 Blob，在原分支原子加入脚本、独立测试、根入口和共享配置断言，交付后必须读回分支、文件及脚本入口再提供命令。保留原现场，不改变正式 HostConfig 比较器或任何安全门禁。
+
+固定实机入口 `pnpm run db:prisma8:gateway:lab:dual:observe`，独立离线回归 `pnpm run test:gateway:trust:host:observe`。复用 Windows 本机 Runner，仅固定 version、inspect 和 ls 查询，24 次 HostConfig 采样，前后复核代次、生命周期、引擎、名册和专用卷，输出固定字段形态与脱敏差异。两入口均独立于默认 ready；不新增依赖，不连接数据库，不创建、启动、停止或删除资源。
+
+协作 V8 使用已恢复的两个候选 Blob，替换 Node util/assert/test 且不运行 CLI，六项合成回归 6/6（1411 次适配断言），不是 Node 原生测试或真实 Docker 验收。协作容器无法解析 GitHub 主机，未取得仓库原生运行环境；完整错误复盘已重新取得并核对相关条目，未逐段重新通读，本次限定为已有候选的交付接线，不修改生产代码。Windows 独立 Node 回归、正式 Vite+、共享配置、文档及实机只读取证待执行。E-296 实际根因及原生 SCRAM 仍未关闭；所有准入保持 false，禁止重复创建、清理和合并。
+
+#### 2026-12-14 · A9-07c3b2 E-296 退出态取证及 OomKillDisable 启动期转换源码审查
+
+维护者 Windows 实际快进至 d34870ac40b6f5b745b8becf785bf372cd9ec759，原生 Node 独立观察测试 6/6、零失败/取消/跳过（76.8123ms），固定实机入口返回 GATEWAY_TRUST_E296_HOSTCONFIG_OBSERVED，退出码 0。原远端交付缺失 E-298 在实际入口范围关闭。原生探针历史退出 1 不因只读观察成功改为通过；先前 237 项正式宿主结果与本批独立六项分别保留，不混计默认质量链。
+
+本代创建标签 0b5c1577b9e24bbf852462c166380c09，实际 Engine 29.10.1、API 1.57、GitCommit 54cd494。数据库完整 ID ee41cfeb22786ec532af3e3119bdf5a1285b35e3d4ed15c6f31da6e4ecca7cb9，PID 77550，启动 UTC 2026-12-14T03:15:00.441736873Z；工具完整 ID d88652e6cdc23dbc1dd58893de35873b62c190e23a30d6376d0b26fdffbf1544，启动 UTC 2026-12-14T03:15:22.425370535Z，结束 UTC 2026-12-14T03:15:24.728086839Z，退出 1；网络 ID 15130eec8382106e1875713b96a248fba86ae84368b4280d26f67af5e6e5cb2c，专用卷创建 UTC 2026-12-14T03:14:24Z。24 次同一退出态 HostConfig 完全一致，hostConfigDifferentReads=0、changedFields=[]、unknownChanged=false、onlyUlimitOrderDifference=false、Ulimits 全部 null、OomKillDisable 全部 null、MemorySwappiness 全部 null、PidsLimit 为 number；只读、所有资源操作/数据库访问写入及六项准入均保持原报告布尔值（操作与准入均 false）。本次不支持 Ulimits 排序假设，不恢复旧创建态或运行态快照，不证明历史差异已消失。
+
+复核同一 Moby 提交 54cd494d0b39abfc7a958fcc876f706271f8b909：[创建顺序](https://github.com/moby/moby/blob/54cd494d0b39abfc7a958fcc876f706271f8b909/daemon/create.go#L91-L126) 先 verifyContainerSettings，再 adaptContainerSettings；[创建默认值](https://github.com/moby/moby/blob/54cd494d0b39abfc7a958fcc876f706271f8b909/daemon/daemon_unix.go#L364-L369) 将 nil OomKillDisable 设为 false 指针；[启动前复验](https://github.com/moby/moby/blob/54cd494d0b39abfc7a958fcc876f706271f8b909/daemon/start.go#L69-L75) 对原 ctr.HostConfig 再调用 verifyContainerSettings，[平台资源检查接线](https://github.com/moby/moby/blob/54cd494d0b39abfc7a958fcc876f706271f8b909/daemon/daemon_unix.go#L633-L650) 传入实际 Resources 指针；[不支持时清除](https://github.com/moby/moby/blob/54cd494d0b39abfc7a958fcc876f706271f8b909/daemon/daemon_unix.go#L446-L453) 将非 nil OomKillDisable 置 nil，原值为 false 不产生该警告。[cgroup v2 内存能力](https://github.com/moby/moby/blob/54cd494d0b39abfc7a958fcc876f706271f8b909/pkg/sysinfo/cgroup2_linux.go#L77-L88) 明确 OomKillDisable=false；[Info 字段来源](https://github.com/moby/moby/blob/54cd494d0b39abfc7a958fcc876f706271f8b909/daemon/info_unix.go#L25-L39) 提供 CgroupVersion 与 OomKillDisable 能力；[inspect](https://github.com/moby/moby/blob/54cd494d0b39abfc7a958fcc876f706271f8b909/daemon/inspect.go#L140-L146) 返回 HostConfig 副本。当前工具创建未传 --oom-kill-disable；gateway-trust-db-native-tool.mjs 单侧资源审核本来允许 OomKillDisable 为 false 或 null，gateway-trust-db-native-lifecycle.mjs 规范化全量深比较不允许该变化，且固定诊断词表未列此子路径。若实际同引擎 cgroup 不支持该能力，false→null 是可由源码直接解释的高优先级候选，而非本次历史创建到运行差异的直接观测；不能据此忽略整个 HostConfig 或将其他字段归因于此。
+
+下一步优先同一个已核验 Windows 本机 Runner 只读查询 CgroupVersion 和 OomKillDisable 支持能力及实际 Engine GitCommit。若与条件相符，再独立评审一个不连接原网络、不使用原数据库或数据卷、无凭据、无端口发布、仅本地已固定 AMD64 工具镜像的单容器有限进程复现。使用独立名称和创建标记、固定非 root 身份、只读根文件系统、cap-drop ALL、no-new-privileges、固定资源限制及 --network none、--pull never；先核对同名资源为空、固定镜像身份与本机引擎，创建后同一完整 ID 比较启动前及启动后 HostConfig（重点 false→null，其他差异仍完整脱敏报告），记录真实零退出及保留资源。此机制在共享网络初始化前触发，不必重建 PostgreSQL 实验来证实。新容器创建及启动需另行明确授权，停止/删除如有需要亦独立批准；本批不创建复现入口、不执行或提供未授权变更命令、不碰原四项资源。即使最小复现成功，也只证明本机对应转换；正式候选修复须严格限定创建到运行、同一引擎能力证据及 false→null，拒绝 true、缺失、逆向及其他差异，增加精确子字段诊断和负向回归，保留原全量比较与准入。
+
+本批仅更新证据及源码设计文档。已重新获取错误复盘全文 2595 行并核对相关 E-296/E-298，未逐段重新通读，依 AGENTS.md 不开始代码修改。未执行协作 Node/Vite+、全仓中文/配置/文档门禁、真实 Docker 或数据库操作；维护者本批实际六项原生回归及只读观察为独立通过。E-296 实际根因、修复、完整质量及原生 SCRAM 等后续验收仍未关闭，PR #308 保持 Draft、Assignee adui-dev，不合并、不修改路线。
+
+#### 2026-12-14 · A9-07c3b2 E-296 实机引擎能力与独立单容器复现
+
+维护者 Windows 实际快进至 `890ce184`，固定本机引擎能力只读查询退出码 0：Engine 29.10.1、GitCommit 54cd494、cgroupVersion=2、oomKillDisableSupported=false。与 ADR-0080 §11.8.122 源码机制一致，尚未观测创建态 false 到退出态 null 的真实转换，不将历史 E-296 根因标为关闭。维护者明确同意继续独立无数据库的单容器最小复现。仅允许本机固定镜像原回执及实际镜像检查精确复验、独立名称 adui-scada-e296-oom-repro、固定新创建标签、空名册、linux/amd64、pull never、network none、非 root、只读根、无外部挂载及端口、固定资源限制，未传 oom-kill-disable，使用 Node -e 固定立即零退出程序创建并启动一次。按返回完整 ID 复核创建及零退出态、引擎、原镜像和独立名册，比较完整 HostConfig，仅输出固定已知变化字段、未知变化布尔值及 OomKillDisable 的 false/null，保留新容器。实际创建或启动失败禁止重试、停止、删除或自动补偿；不得操作原数据库双容器、网络或数据卷，不拉取或重建镜像，不访问数据库。独立复现即使成功也不是历史原运行态快照，其他差异必须保留，正式比较修复仍另行评审。
+
+一次性人工取证命令保存在 HARNESS 文档固定围栏内，不新增仓库源码、npm 入口、依赖或默认 ready 项。实际协作 Node 22.16.0 对命令原始字节执行 node --check 通过，使用替身 Runner、镜像回执和文件读口执行九组模拟通过（仅 OOM 转换、无变化、其他已知字段变化、未知字段脱敏、引擎不符、同名残留、不安全 OOM 值、特权、启动失败）；不是 Windows Docker 实机或正式仓库源码质量验收。命令 SHA-256 为 9dfcf422b19e6ccdd39e44f15f8377f0a1ed0f269795b4aa7e027c88263f37af，Git Blob 为 3fd57afd8df4dc1aa1d13553ea9dee9285fa21a5，核对文档内实际命令字节后方可执行。已重新取得 AI_MISTAKES 全文 2597 行并核对相关条目，未逐段重读，故本批不修改仓库源码或生产比较器；仅设计记录及一次性人工命令。正式 Vite+、文档和真实复现尚待维护者验收。保持 PR #308 Draft、Assignee adui-dev、不合并，全部生产及数据库准入 false。
+
+#### 2026-12-14 · A9-07c3b2 E-296 单容器实证及 OOM 启动转换精确修复候选
+
+维护者 Windows 快进至 5335f7bb1d48875d09b0e2a44904249bb328f52c，固定一次性程序 SHA-256 核验和语法检查通过，实机返回 GATEWAY_TRUST_E296_OOM_REPRODUCTION_OBSERVED、退出码 0。Engine 29.10.1、API 1.57、GitCommit 54cd494、cgroupVersion=2、oomKillDisableSupported=false。独立容器完整 ID 59741c48b9958eaf0490d153e9ebae06d677eeb4cca58ce9812fd4aac72a1955，创建标签 b6fe77f8219d285cce72cb2fc931139b，原工具镜像 sha256:09e3758be961e89b9109b7fcceffc62ff47b871db8fb7130fff4da0f5532429e；创建态 OomKillDisable=false，启动 UTC 2026-12-14T03:50:54.719204898Z，退出 UTC 2026-12-14T03:50:55.135716356Z，ExitCode=0，退出态 OomKillDisable=null。conversionReproduced=true、onlyOomKillDisableChanged=true、hostConfigEqual=false、changedFields=["OomKillDisable"]、unknownChanged=false。独立资源创建并启动，容器保留，未移除、未访问或写入数据库，所有报告准入均 false。由实机单字段差异和 §11.8.122 上游源码共同支持定向修正；不追认历史双容器未留档前后快照或唯一根因已经取得，不关闭修正后真实双容器验收。
+
+本批最小候选修改三个现有 MJS 文件。生命周期模块要求每一过渡的 OomKillDisable 均为明确存在的 false 或 null，新增固定诊断路径 tool.HostConfig.OomKillDisable。仅在 created→running、同一工具完整 ID、原本机同一 run 端口两次独立只读能力证据、固定实机 Engine 29.10.1/API 1.57/GitCommit 54cd494/linux/amd64/cgroup v2/OomKillDisable 支持=false 时，对比较副本中的前值 false 规范为 null；原始快照、指纹、其他 HostConfig、数据库、镜像、名册、网络、生命周期和准入保持原严格比较。以私有 WeakMap 绑定证据与原端口，拒绝复制、同一证据重用为两次、异端口、错工具、无证据、非法值、缺失、逆向及 running→exited 漂移。相等安全值仍按严格比较，不要求兼容证据。宿主启动前先拒绝缺失或非法值；仅创建态为 false 时执行固定 version/info，运行态实际为 null 且有前置证据时才从同一原端口复读，两次运行态查询均受原 15 秒绝对单调期限约束，不增加预算；查询失败或能力不符不给兼容证据，保留固定精确拒绝分类。未改变启动命令、审批、资源限制、网络、单库门禁、退役、业务 SQL 或依赖。
+
+最终实际协作 Linux Node 22.16.0 对两份完整候选原始文件执行 node --check 与 node --test，20/20、零失败/取消/跳过，99.053863ms；新增七项。局部 TypeScript 5.8.3 strict checkJs（本机 Node 类型声明）两文件退出 0，不代表仓库固定 TypeScript/Vite+。实际文件 Git Blob 分别 2064b588ef5c5bfb5b56a575f97023921ecb6e33、5f766b943421fdbe2db192db061e92c3ccbf0890，与待提交候选一致。实际候选宿主启动函数及生命周期源码 V8 适配八组 8/8，覆盖合法转换、前后能力漂移、不支持引擎、相等值、退出变化、其他字段漂移、缺失及非法值启动前拒绝；Docker、登记、快照、管道、时钟、比较为替身，非完整宿主原生测试或真实 Docker。宿主候选 Blob 02ad09d2249c78da991457880036b8a590b260a6。错误复盘全量 2599 行重新获取并程序化逐节检索 292 个段落、审查相关条目，未逐段人工通读；协作容器 GitHub 直连 DNS 失败，未完整恢复工作区，正式 Windows 宿主回归、Vite+、共享配置、中文、文档与 Git 差异检查待执行。不新增依赖、锁文件或脚本入口。
+
+本次只推进比较修复和回归。维护者需集中完成正式质量；原失败双容器及网络、卷和独立复现容器均保留，禁止自动启动、停止、删除、接管或重复运行任何实验。质量通过后，依据本代实际资源身份重新独立评审只读停止计划及后续明确处置，禁止复用上一代目标或摘要；完成相应独立授权和处置后方可评审全新双容器真实回归。独立复现容器本身也未获得删除批准。E-296 原双容器修正后实机、SCRAM、空库预览、业务十二表、目录 ACL、事务、生产准入均未关闭。保持 PR #308 Draft、Assignee adui-dev，不合并。
+
+#### 2026-12-14 · A9-07c3b2 E-296 集中质量验收阻塞及独立观察脚本最小修复
+
+维护者 Windows 在 `e9a4f891` 对应格式化工作区运行集中检查：Vite+ 自动格式化完成，754 个受检文件零错误、6 条顶层 Node 测试 Promise 警告；宿主 244 项（243 通过、1 项既有 Windows Bash 平台跳过、0 失败/取消），七项新增 OOM 回归全部通过，共享配置 11 个 TSConfig 消费端通过。中文检查发现 `e296-hostconfig-observe.cases.mjs` 一处及 `e296-hostconfig-observe.mjs` 三处原 JSDoc 未附中文说明，退出 1。最终 Vite+、文档及 Git 差异检查没有执行，不能宣告集中质量通过。
+
+E-299 仅修正上述两个独立观察文件：六个顶层测试沿用 `void test`，四处原类型注释同行补中文，不改变测试体、断言、观察行为、OOM 启动期规范化或安全门禁。协作 Linux Node 22.16.0 实际从父提交恢复两个完整文件及原中文检查器，Blob 一致；隔离夹具原中文检查复现四处失败、修复后通过（两份目标源码和六个空配置占位），两份语法检查及独立原生六项测试全部通过，81.840116ms，零失败、取消或跳过。测试使用查询替身。正式 Windows Vite+、全仓中文、文档和 Git 差异复验尚待完成；已有宿主测试证据只对应维护者提供的工作区。未执行实际 Docker 观察、任何资源处置、数据库访问或写入；E-296 真实双容器与原生 SCRAM 未关闭，保留原 Draft 及现有现场。
+
+#### 2026-12-14 · A9-07c3b2 E-299 正式 Windows 质量关闭及本代失败现场独立处置评审
+
+维护者 Windows 在 `b151e55d` 对应格式化工作区实际完成独立观察专项 6/6（72.6786ms，零失败、取消、跳过），中文文案 790 个自有文件、Vite+ 943 个格式文件及 754 个受检文件零警告、Lint 或类型错误、114 份 Markdown 和 Git 差异检查通过。随后四文件格式提交 `30019c0c894ef61cb8c32568c309a42458048a88` 已推送；远端与父提交的四份差异均逐份审查，未发现业务逻辑、固定命令参数、安全约束或测试断言变化。先前 `e9a4f891` 格式化工作区宿主联合专项 244 项（243 通过、1 项既有 Windows Bash 平台跳过、零失败）、七项新增 OOM 回归及 11 个共享配置消费端通过的证据分别保留，不混计独立专项、不声称格式提交重跑完整宿主。E-299 正式质量阻塞关闭，E-296 OOM 定向修复的集中代码质量门禁通过；修正后双容器真实实验仍未执行。
+
+历史独立单容器复现的固定程序 SHA-256 `9dfcf422b19e6ccdd39e44f15f8377f0a1ed0f269795b4aa7e027c88263f37af` 和 Git Blob `3fd57afd8df4dc1aa1d13553ea9dee9285fa21a5` 仍绑定 §11.8.123 原始字节及 `5335f7bb1d48875d09b0e2a44904249bb328f52c` 实测，不绑定 30019c0c 格式化后的 HARNESS 围栏；该历史程序已实际执行一次，不重新核发摘要、不重新启动复现容器。
+
+维护者同意继续原路线，本轮仅授权证据补录与只读处置评审，不推定本代专用卷可永久丢弃或已授权停止。核对 §11.8.122 实际取证，本代创建标签 `0b5c1577b9e24bbf852462c166380c09`；数据库完整 ID `ee41cfeb22786ec532af3e3119bdf5a1285b35e3d4ed15c6f31da6e4ecca7cb9`、PID 77550、启动 UTC 2026-12-14T03:15:00.441736873Z；工具完整 ID `d88652e6cdc23dbc1dd58893de35873b62c190e23a30d6376d0b26fdffbf1544`、启动 UTC 2026-12-14T03:15:22.425370535Z、结束 UTC 2026-12-14T03:15:24.728086839Z、退出 1；网络 ID `15130eec8382106e1875713b96a248fba86ae84368b4280d26f67af5e6e5cb2c`；专用卷 `adui-scada-gateway-trust-data`、创建 UTC 2026-12-14T03:14:24Z。以上均为已留档的历史实机身份，未执行本轮现场复核。已检查 package.json、固定目标选择器、退役 CLI 与编排器：原 `--failed-probe` 和 `--failed-probe-recheck` 绑定已处置的旧代次，不能接管本代，不执行旧入口、不复用旧用途摘要。
+
+本代后续须先取得维护者明确确认该专用实验数据卷可永久丢弃，再依已验收的失败探针处置契约新增独立固定代次选择器、四个专用入口及旧代次/错误确认/额外参数拒绝回归，复用原只读宿主审核、固定原构建报告、镜像身份及分用途 SHA-256 门禁，不允许调用者输入资源身份。原构建报告仍为 `.artifacts/gateway-trust-native-tool/build-report-b2813a6a71b94d908f8fe92de7e31e72.json`，原报告实际字节及摘要须由新入口重新核验，不把历史记录当作本次认证。先完成新增代码的质量验收，独立只读停止计划取得本代新 stopFingerprint 后才独立确认单次 SIGINT 正常关闭；实际零退出后另行生成独立 retirementFingerprint 并确认四阶段非强制退役。失败保留现场，不重试、不强制删除、不接管、不自动重跑。独立 OOM 复现容器 `59741c48b9958eaf0490d153e9ebae06d677eeb4cca58ce9812fd4aac72a1955` 不属于本代双容器处置范围，继续保留。
+
+本轮仅文档补录及源代码/历史证据审查，错误复盘全文已重新取得并筛查相关条目，未逐段重读，按 AGENTS 不开始代码修改。协作环境未运行正式 Vite+ 或文档检查，未访问本机 Docker、数据库、停止或删除资源，未签发实际停止计划或操作摘要；当前无本代新入口。PR #308 保持 Draft、Assignee adui-dev，全部数据库/业务写入/生产准入维持拒绝，不合并、不改变路线。
+
+#### 2026-12-14 · A9-07c3b2 E-296 本代 HostConfig 失败现场独立固定处置入口候选
+
+维护者在明确确认本代专用实验卷 `adui-scada-gateway-trust-data` 可永久丢弃、无需备份的请求后回复同意继续。授权仅对应 §11.8.122 实际取证的创建代次 `0b5c1577b9e24bbf852462c166380c09` 及其两容器、专用卷和专用网络，允许准备本代独立处置入口及只读停止计划，不等于已经停止或永久删除；实际停止与永久退役仍分别核验新用途摘要并独立确认。不包括独立 OOM 复现容器、镜像、其他资源、正式数据库或根 .env。
+
+新增固定选择器 `--failed-probe-hostconfig`，绑定 §11.8.122 已留档的完整数据库、工具、网络 ID、数据库启动代次与 PID、创建标签、卷创建时间、工具起止时间以及原构建报告预期 SHA-256 `95cb540c79ee34ff43128b5d9d390fce9db9dbeb7b4bcc0a73e6e2ddc502611f`。原报告路径及历史摘要仅是固定预期，实际入口重新读取标准输入字节、审核回执与镜像、双次复核完整当前现场。原 never-started、failed-probe、failed-probe-recheck 三组固定身份不变，不开放调用方输入资源 ID、创建标签或任意命令。复用原 CLI、宿主 Reader、停止与四阶段退役编排，停止及永久退役用途 SHA-256 不互通，旧代次、错误确认及额外参数拒绝；不改变 OOM 转换、生命周期比较、数据库引导、认证、写入或生产门禁。
+
+四个新增独立入口为 `db:prisma8:gateway:lab:dual:failed:hostconfig:stop:plan`、`db:prisma8:gateway:lab:dual:failed:hostconfig:stop`、`db:prisma8:gateway:lab:dual:failed:hostconfig:retire:plan`、`db:prisma8:gateway:lab:dual:failed:hostconfig:retire`，统一调用现有固定 CLI；共享配置检查逐项断言两组 recheck/hostconfig 的精确映射及排除默认 ready。无新增依赖或锁文件变化。
+
+新增四项正式回归（退役编排文件三项、资源文件一项）：本代完整冻结身份及与旧代次/独立复现容器隔离，固定操作及拒绝混合选择、错误确认和额外参数，使用本代完整身份的合成投影拒绝前两代摘要与跨用途摘要且不调用命令，真实子进程空标准输入及非法参数拒绝。协作环境以实际候选源码 V8 适配执行退役编排 19/19（含新增三项），Node assert、深比较、structuredClone 和 SHA-256 使用替身（SHA-256 实现通过空串及 abc 标准向量）；六个新 CLI 参数场景使用替身 spawn，未启动真实 Node CLI。实际共享配置相关八项入口映射与 ready 排除断言通过，四份 MJS 的 ESM 适配语法解析通过；以原中文检查器逐行判定段执行四份候选文件，零失败。上述局部结果不等于原生 Node/Vite+、全仓中文和文档验收。正式宿主联合预计 248 项（原 244 + 新增 4，既有 Bash 平台跳过 1），以维护者实际日志为准。
+
+维护者先同步提交，执行 vp check --fix、test:gateway:trust:host、config:check、messages:check、vp check、docs:check、git diff --check，确认正式零警告、零错误和新增四项通过后，再以已保留的原构建报告标准输入独立执行本代 stop:plan。原报告 `.artifacts/gateway-trust-native-tool/build-report-b2813a6a71b94d908f8fe92de7e31e72.json` 必须保持原始字节，先确认 SHA-256，再用 Windows CMD 标准输入重定向传递，避免文本管道改写编码或换行。预期 GATEWAY_TRUST_DUAL_RETAINED_STOP_PLAN、toolDisposition=FAILED_PROBE_EXITED、toolNeverStarted=false、toolExitCode=1、diagnosticOnly=true、resourcesRetained=true、resourcesRemoved=false、数据库访问/写入及全部准入 false，取得本代独立 stopFingerprint、退出 0。该摘要不是停止已执行或永久删除审批；须比对本代完整实际身份，另行确认单次 SIGINT 正常关闭，零退出后再取得新退役摘要。失败保留现场，禁止重试、强制、接管或自动清理，不复用旧入口或摘要，不重跑探针。
+
+协作容器 Node 22.16.0 可用，但 GitHub 直连 DNS 失败，未恢复完整仓库，pnpm/Vite+ 不可用；错误复盘全文重新取得并逐节筛查相关条目，未逐段人工通读。未执行真实 Docker/数据库操作、未停止或删除资源、未签发实际停止或退役摘要。独立 OOM 复现容器继续保留；E-296 修正后实机、原生 SCRAM、后续空库及全部生产准入仍待验收。PR #308 保持 Draft、Assignee adui-dev，不合并、不改变路线。
+
+#### 2026-12-14 · A9-07c3b2 E-300 原构建报告标准输入摘要与磁盘摘要区分
+
+维护者 Windows 实际快进至 `f2b98f73`，完成宿主联合专项 248 项（247 通过、1 项既有 Windows Bash 平台跳过、零失败、取消，15942.3343ms），新增四项及原 OOM 七项全部通过；11 个共享配置消费端、790 个中文文案文件、943 个格式文件及 754 个 Vite+ 受检文件零警告错误、114 份 Markdown 和 Git 差异检查通过。随后实际远端 `1726da34967903400f77f6e48f83545a381863ef` 的两文件差异经核对仅为参数及字符串拼接换行，未发现行为或断言变化。关闭本代固定入口代码质量专项，不重复宿主联合检查。
+
+真实停止计划未启动：维护者执行 §11.8.126 的人工磁盘 Get-FileHash 前置门禁，原报告存在但磁盘 SHA-256 不等于预期，脚本在进入 CMD、正式 CLI 和 Docker 前抛错。实际磁盘摘要未输出，尚不确定具体字节差异。复核 §11.8.104 等历史报告、HARNESS 的 Get-Content -Raw 管道及正式 CLI 的 readOriginalReport：固定 `95cb540c79ee34ff43128b5d9d390fce9db9dbeb7b4bcc0a73e6e2ddc502611f` 来自实际标准输入 Buffer 的 SHA-256，而非已核验的磁盘文件摘要。上一批将两者视为相同并改用 CMD 文件重定向是验收方法错误。文本管道编码、结尾换行是候选解释，尚未实机证实，不推定原文件未变或报告损坏。
+
+撤回新增的磁盘摘要必须等于固定输入摘要的人工条件。不修改正式 CLI、固定目标、SHA-256 或原报告，不增加白名单、不重写或重建报告。恢复原 Get-Content -Raw 标准输入路径，Node 用原 2 MiB 边界读取实际字节，输出独立磁盘摘要、输入长度、输入摘要及匹配结果。仅非空、未超限且固定 SHA-256 精确匹配时，将同一 Buffer 直接传入现有固定 CLI 的 `--failed-probe-hostconfig --plan-stop`，不经第二次文本编码；CLI 仍独立核验摘要、原回执、镜像与当前现场。不匹配即退出，不猜测变换、不回显报告正文、不访问 Docker。
+
+本轮协作 Linux Node 22.16.0 实际运行六项独立子进程夹具，均通过：真实固定预期与合成输入不匹配、空输入、匹配字节原样转交、额外换行拒绝、子进程非零退出传播、超过 2 MiB 拒绝。成功夹具核对中文与 CRLF 输入的长度、SHA-256 和完整十六进制字节，四项拒绝均无子进程；子进程为固定测试替身，未调用真实 CLI 或 Docker。测试程序 LF 文件 SHA-256 为 `c1f09e344a7448d74348ad94ed555a120533c8776f086efc9bdb1fa783de2485`，仅绑定本轮局部测试程序，不作为正式原报告摘要。协作环境无 pwsh、pnpm、Vite+，未验证 Windows 管道或全仓质量。
+
+本轮仅更新验收文档，未修改正式代码、依赖、锁文件或审批规则；错误复盘全文重新取得并筛查相关条目，未逐段通读。原 Draft #308、Assignee adui-dev 保持。E-300 实际输入及本代只读停止计划待验收；独立停止、永久退役仍需各自确认。未执行真实 Docker、数据库访问、写入或资源处置；独立 OOM 复现容器继续保留，不合并，不重复已通过的宿主专项。
+
+#### 2026-12-14 · A9-07c3b2 E-300 Windows 标准输入及本代只读停止计划验收通过
+
+维护者 Windows 实际快进 `1726da34` 至 `8ceea4c5b9ca412040afc97dffb18c95e8fc66c2`，`docs:check` 114 份 Markdown 通过。原报告磁盘 SHA-256 `4629a4f7a8b5b3e478f06d0de65ef1ea0b9909c3a13b13ebf209a8c20127812e`，PowerShell 输出编码 utf-8；实际 Node 标准输入 1361 字节、SHA-256 `95cb540c79ee34ff43128b5d9d390fce9db9dbeb7b4bcc0a73e6e2ddc502611f`、expectedMatched=true。经原 Buffer 转交，正式固定 CLI 返回 GATEWAY_TRUST_DUAL_RETAINED_STOP_PLAN，最终退出 0。证实两种摘要不同，关闭 E-300 验收方法问题；未比较具体差异字节，不推定磁盘报告曾被修改或确定换行差异原因。不再重复已经通过的宿主 247/248（1 既有平台跳过）专项。
+
+计划对应创建代次 `0b5c1577b9e24bbf852462c166380c09`、数据库 ID `ee41cfeb22786ec532af3e3119bdf5a1285b35e3d4ed15c6f31da6e4ecca7cb9`、工具 ID `d88652e6cdc23dbc1dd58893de35873b62c190e23a30d6376d0b26fdffbf1544`、网络 ID `15130eec8382106e1875713b96a248fba86ae84368b4280d26f67af5e6e5cb2c`、卷 adui-scada-gateway-trust-data、数据库启动 UTC 2026-12-14T03:15:00.441736873Z、工具起止 UTC 2026-12-14T03:15:22.425370535Z / 2026-12-14T03:15:24.728086839Z；与 §11.8.126 固定选择器一致。报告数据库镜像 sha256:3fb624f672a1cb628d0bdc0f533cffad31345421eedf16ab1f85ed1ea0d07d2e、工具镜像 sha256:09e3758be961e89b9109b7fcceffc62ff47b871db8fb7130fff4da0f5532429e、构建元数据 sha256:4aafb9c060c0a3ca5f7f317c5cacb721dda40da9e6b031db5c269dfe75761f60、原报告输入摘要均留档。toolDisposition=FAILED_PROBE_EXITED、toolNeverStarted=false、toolExitCode=1、diagnosticOnly=true、resourcesRetained=true、resourcesRemoved=false，数据库访问、写入、认证、集群登记与全部准入仍为 false。实际 stopFingerprint 为 `27f9647c3688246b660b8cbac6b98b4d7d0c2b917bf07138e510453204e9817f`，仅用于本代停止，不能用于退役。
+
+维护者同意继续直接修改仓库。下一步仅准备本代独立实际停止：在原 Windows 仓库根目录独占本机 Docker，以 §11.8.127 已实测的输入包装器再次校验同一 Buffer，仅调用固定 CLI 的 `--failed-probe-hostconfig --stop --confirm-stop-retained-failed-probe-lab 27f9647c3688246b660b8cbac6b98b4d7d0c2b917bf07138e510453204e9817f`。正式入口再次审核原回执、镜像、完整现场，重算并核对本代停止摘要，匹配后仅对固定数据库发送一次 SIGINT，等待零退出并复核全部保留资源；预期 GATEWAY_TRUST_DUAL_RETAINED_LAB_STOPPED、containerStopped=true、containerExitCode=0、toolExitCode=1、toolNeverStarted=false、postgresMayFlushData=true、resourcesRetained=true、resourcesRemoved=false、最终退出 0。PostgreSQL 快速正常关闭可能刷写本代专用卷，databaseWritten=false 仅表示处置入口未执行 SQL 写入。任一拒绝、超时或身份漂移保留现场，禁止重试、升级信号、强制删除、重建或接管。实际停止成功并取得完整结果后，才可生成独立只读永久退役计划；须以新 retirementFingerprint 另行确认，按工具容器、数据库容器、专用卷、专用内部网络四阶段精确退役。保留镜像、原构建证据、独立 OOM 复现容器、其他资源及根 .env。
+
+本轮只补录维护者实际日志和审查现有 package.json、固定选择器、确认解析、CLI 与编排器，不修改正式代码、依赖、锁、Schema、镜像、摘要或审批门禁。错误复盘全文已取得并筛查相关条目，未逐段通读；本轮不编写正式代码，不执行新的宿主回归、Vite+ 或全仓文档检查，不访问维护者本机 Docker，不执行停止、删除、数据库访问、认证或写入。E-296 修正后双容器实机、原生 SCRAM、空库预览、业务十二表与生产准入仍未验收。保持 PR #308 Draft、Assignee adui-dev，不合并、不改变路线。
+
+#### 2026-12-14 · A9-07c3b2 本代 HostConfig 失败现场真实独立停止通过
+
+维护者同意继续并在 Windows 实际执行 §11.8.128 固定独立停止命令，快进 `8ceea4c5` 至 `299d43924e707459783529abf60aa1ebfdcc7197`，`docs:check` 114 份 Markdown 通过。原报告磁盘 SHA-256 `4629a4f7a8b5b3e478f06d0de65ef1ea0b9909c3a13b13ebf209a8c20127812e`、PowerShell 输出编码 utf-8；实际标准输入仍为 1361 字节、SHA-256 `95cb540c79ee34ff43128b5d9d390fce9db9dbeb7b4bcc0a73e6e2ddc502611f`、expectedMatched=true。同一 Buffer 转交固定选择器与停止确认，使用本代 stopFingerprint `27f9647c3688246b660b8cbac6b98b4d7d0c2b917bf07138e510453204e9817f`。正式 CLI 返回 GATEWAY_TRUST_DUAL_RETAINED_LAB_STOPPED、containerStopped=true、containerExitCode=0、toolDisposition=FAILED_PROBE_EXITED、toolNeverStarted=false、toolExitCode=1、postgresMayFlushData=true、resourcesRetained=true、resourcesRemoved=false。维护者粘贴的末行仅显示“本代独立停止退出码：”，数字未完整留档；原命令仅在 Node 退出码为 0 时进入该成功输出分支。依据完整成功 JSON、数据库零退出、已进入成功分支及固定编排器的停止后复核契约，关闭本代独立停止，不重复发送信号；不冒称末行数字已独立取得。
+
+实际报告创建代次 `0b5c1577b9e24bbf852462c166380c09`、数据库 ID `ee41cfeb22786ec532af3e3119bdf5a1285b35e3d4ed15c6f31da6e4ecca7cb9`、工具 ID `d88652e6cdc23dbc1dd58893de35873b62c190e23a30d6376d0b26fdffbf1544`、网络 ID `15130eec8382106e1875713b96a248fba86ae84368b4280d26f67af5e6e5cb2c`、卷 adui-scada-gateway-trust-data、数据库启动 UTC 2026-12-14T03:15:00.441736873Z、工具起止 UTC 2026-12-14T03:15:22.425370535Z / 2026-12-14T03:15:24.728086839Z，及数据库镜像 sha256:3fb624f672a1cb628d0bdc0f533cffad31345421eedf16ab1f85ed1ea0d07d2e、工具镜像 sha256:09e3758be961e89b9109b7fcceffc62ff47b871db8fb7130fff4da0f5532429e、构建元数据 sha256:4aafb9c060c0a3ca5f7f317c5cacb721dda40da9e6b031db5c269dfe75761f60、原构建报告输入摘要，均与 §11.8.128 已审查计划一致。实际 databaseAccessed、databaseWritten、resourcesCreated、clusterIdentityVerified、databaseAuthenticated、recordRecreated、reusableSession、startupAdmitted、databaseAdmissionPassed、planAdmitted、databaseWriteAdmitted、productionAdmitted 均为 false。databaseWritten=false 仅表示固定处置入口未执行 SQL 写入，正常关闭可能刷写实验卷，不证明物理零写入。
+
+下一步仅执行同一固定选择器的独立只读永久退役计划 `--failed-probe-hostconfig --plan-retirement`（对应 package.json 入口 `db:prisma8:gateway:lab:dual:failed:hostconfig:retire:plan`），沿用原 Windows 仓库根目录、独占本机 Docker 和 §11.8.127 已实机验证的有界标准输入 Buffer 校验。正式 CLI 重新审核原回执、镜像及同代次完整退出态；编排器以两次一致的真实宿主投影、数据库零退出、工具固定非零退出和独立 retire 用途计算新摘要，仅返回 GATEWAY_TRUST_DUAL_RETAINED_RETIREMENT_PLAN、diagnosticOnly=true、toolDisposition=FAILED_PROBE_EXITED、toolExitCode=1、resourcesRetained=true、resourcesRemoved=false、新 retirementFingerprint 和退出 0；现有计划报告不单列 containerExitCode，退出态由内部 requireFull 审核。只读计划可能涉及原有镜像临时归档的创建和回收，不执行容器停止、删除、SQL、认证或数据库写入。不得以旧 stopFingerprint 替代新退役摘要，不复用其他代次；本轮尚未取得新摘要，永久删除须在维护者收到实际计划并独立确认后才可推进。四阶段退役仅限本代工具容器、数据库容器、专用卷、专用内部网络；保留两镜像、构建证据、独立 OOM 复现容器、根 .env 及其他资源。失败保留现场，不重试、升级信号、强制清理、重建或接管。
+
+本轮只补录维护者实际停止证据并复核现有固定选择器、CLI、宿主 Reader、退出态比较、分用途指纹、编排器与 package.json，不修改正式代码、依赖、锁、Schema、镜像、固定摘要或审批门禁。错误复盘全文已重新取得并筛查相关条目，未逐段通读；不开始代码修改。未执行新的宿主专项、正式 Vite+ 或全仓文档检查，不访问维护者本机 Docker，不实际停止、删除或访问数据库。不重复已通过的 248 项宿主专项（247 通过、1 既有平台跳过），E-300 继续关闭。E-296 修正后真实双容器复验、原生 SCRAM、空库预览、业务十二表、完整 ACL 与生产准入仍未验收。PR #308 保持 Draft、Assignee adui-dev，不合并、不改变路线。
+
+#### 2026-12-14 · A9-07c3b2 本代 HostConfig 失败现场真实永久退役计划通过
+
+维护者 Windows 实际执行 §11.8.129 独立只读永久退役计划，快进 `299d4392` 至 `f19b6c896f4150d18b301351763736878812b6d7`，`docs:check` 114 份 Markdown 通过。原报告磁盘 SHA-256 `4629a4f7a8b5b3e478f06d0de65ef1ea0b9909c3a13b13ebf209a8c20127812e`、PowerShell 输出编码 utf-8；Node 实际标准输入 1361 字节、SHA-256 `95cb540c79ee34ff43128b5d9d390fce9db9dbeb7b4bcc0a73e6e2ddc502611f`、expectedMatched=true。正式 CLI 返回 GATEWAY_TRUST_DUAL_RETAINED_RETIREMENT_PLAN、diagnosticOnly=true、toolDisposition=FAILED_PROBE_EXITED、toolNeverStarted=false、toolExitCode=1、resourcesRetained=true、resourcesRemoved=false，最终退出码 0。本代新 retirementFingerprint 为 `a91aefb8bc6846e8d2bad3cda5cbcc0d200f9776b50ba2969f75434b826dd3ca`，与已使用的 stopFingerprint `27f9647c3688246b660b8cbac6b98b4d7d0c2b917bf07138e510453204e9817f` 分属不同用途；本轮仅关闭真实只读退役计划，不将摘要生成视为永久删除完成。
+
+实际报告创建代次 `0b5c1577b9e24bbf852462c166380c09`、数据库 ID `ee41cfeb22786ec532af3e3119bdf5a1285b35e3d4ed15c6f31da6e4ecca7cb9`、工具 ID `d88652e6cdc23dbc1dd58893de35873b62c190e23a30d6376d0b26fdffbf1544`、网络 ID `15130eec8382106e1875713b96a248fba86ae84368b4280d26f67af5e6e5cb2c`、卷 adui-scada-gateway-trust-data、数据库启动 UTC 2026-12-14T03:15:00.441736873Z、工具起止 UTC 2026-12-14T03:15:22.425370535Z / 2026-12-14T03:15:24.728086839Z，及数据库镜像 sha256:3fb624f672a1cb628d0bdc0f533cffad31345421eedf16ab1f85ed1ea0d07d2e、工具镜像 sha256:09e3758be961e89b9109b7fcceffc62ff47b871db8fb7130fff4da0f5532429e、构建元数据 sha256:4aafb9c060c0a3ca5f7f317c5cacb721dda40da9e6b031db5c269dfe75761f60、原构建报告输入摘要，均与 §11.8.128～129 已审查报告及固定选择器的相应字段一致。实际 databaseAccessed、databaseWritten、resourcesCreated、clusterIdentityVerified、databaseAuthenticated、recordRecreated、reusableSession、startupAdmitted、databaseAdmissionPassed、planAdmitted、databaseWriteAdmitted、productionAdmitted 均为 false。计划成功由正式 requireFull 门禁核验数据库零退出、PID 为 0、工具固定退出 1、无 OOM/错误及精确名册；计划 JSON 不单列数据库退出码，不将未输出字段伪作本次日志。
+
+维护者在收到本代实际只读永久退役计划后同意继续。§11.8.126 已记录本代专用实验数据卷可永久丢弃且无需备份的范围；本轮仅准备由维护者本人在原 Windows 仓库根目录、独占本机 Docker 时显式执行的独立确认命令 `--failed-probe-hostconfig --retire --confirm-delete-disposable-retained-failed-probe-lab a91aefb8bc6846e8d2bad3cda5cbcc0d200f9776b50ba2969f75434b826dd3ca`，不代为执行，不扩大授权。沿用 §11.8.127 已实机验证的同一有界标准输入 Buffer 门禁及原 CLI，不修改原报告或其固定摘要。正式入口在任何删除前重新审核原回执、镜像、完整退出态和实际名册，双次稳定读取并重算独立 retire 用途摘要；仅完全匹配时按固定工具容器、零退出数据库容器、专用数据卷、专用内部网络顺序执行四次非强制删除，每步前后双次复核且严格核验剩余资源。第三步将永久丢弃该专用实验卷数据，不涉及任何其他卷、正式数据库、两镜像、原构建证据、独立 OOM 复现容器或根 .env；若当前不再同意丢弃该卷，不得执行。任何拒绝、超时、漂移或部分删除保留剩余现场，不重试、不跳步、不强制、不另行手工清理、不重建或接管。成功预期 GATEWAY_TRUST_DUAL_RETAINED_LAB_REMOVED、resourcesRemoved=true、resourcesAbsent=true、toolRemoved=true、databaseRemoved=true、volumeRemoved=true、networkRemoved=true、imagesRetained=true、originalBuildEvidenceRetained=true、dataVolumeContentVerified=false、最终退出 0。该结果仅证明本代固定退役完成，不构成业务数据验证、数据库认证或生产准入。只有取得并审核实际成功报告后，方可独立评审下一代 OOM 修正后真实双容器复验，不自动重跑。
+
+本轮只补录维护者实际只读计划证据并核对现有固定选择器、CLI、宿主 Reader、退出态审核、分用途指纹、四阶段编排与 package.json，不修改正式代码、依赖、锁、Schema、镜像、固定摘要或审批门禁。错误复盘全文已重新取得并筛查相关条目，未逐段通读；不开始正式代码修改。未执行新的宿主专项、正式 Vite+ 或全仓文档检查，不访问维护者本机 Docker，不实际删除、停止或访问数据库。不重复已通过的 248 项宿主专项（247 通过、1 既有平台跳过），E-300 继续关闭。E-296 修正后真实双容器复验、原生 SCRAM、空库预览、业务十二表、完整 ACL 与生产准入仍未验收。PR #308 保持 Draft、Assignee adui-dev，不合并、不改变路线。
+
+#### 2026-12-14 · A9-07c3b2 本代 HostConfig 失败现场真实永久退役完成及 E-296 修正后双容器复验
+
+维护者明确同意继续并在 Windows 实际执行 §11.8.130 本代固定永久退役命令，快进 `f19b6c89` 至 `2de435299eb31b8b9020e77e2a912f0ba7288138`，`docs:check` 114 份 Markdown 通过。原报告磁盘 SHA-256 `4629a4f7a8b5b3e478f06d0de65ef1ea0b9909c3a13b13ebf209a8c20127812e`、PowerShell 输出编码 utf-8；实际标准输入 1361 字节、SHA-256 `95cb540c79ee34ff43128b5d9d390fce9db9dbeb7b4bcc0a73e6e2ddc502611f`、expectedMatched=true，以同一 Buffer 传递正式入口及独立退役摘要 `a91aefb8bc6846e8d2bad3cda5cbcc0d200f9776b50ba2969f75434b826dd3ca`。实际返回 GATEWAY_TRUST_DUAL_RETAINED_LAB_REMOVED、resourcesRemoved=true、resourcesAbsent=true、toolRemoved=true、databaseRemoved=true、volumeRemoved=true、networkRemoved=true、imagesRetained=true、originalBuildEvidenceRetained=true、dataVolumeContentVerified=false、最终退出 0。关闭本代真实四阶段永久退役及固定资源无残留专项，不重复清理、不复用本代操作摘要；卷内容未验证或备份，不推定物理安全擦除。
+
+实际报告创建代次 `0b5c1577b9e24bbf852462c166380c09`、数据库 ID `ee41cfeb22786ec532af3e3119bdf5a1285b35e3d4ed15c6f31da6e4ecca7cb9`、工具 ID `d88652e6cdc23dbc1dd58893de35873b62c190e23a30d6376d0b26fdffbf1544`、网络 ID `15130eec8382106e1875713b96a248fba86ae84368b4280d26f67af5e6e5cb2c`、卷 adui-scada-gateway-trust-data、数据库启动 UTC 2026-12-14T03:15:00.441736873Z、工具起止 UTC 2026-12-14T03:15:22.425370535Z / 2026-12-14T03:15:24.728086839Z，及数据库镜像 sha256:3fb624f672a1cb628d0bdc0f533cffad31345421eedf16ab1f85ed1ea0d07d2e、工具镜像 sha256:09e3758be961e89b9109b7fcceffc62ff47b871db8fb7130fff4da0f5532429e、构建元数据 sha256:4aafb9c060c0a3ca5f7f317c5cacb721dda40da9e6b031db5c269dfe75761f60、原构建报告输入摘要均与 §11.8.128～130 报告及固定选择器一致。toolDisposition=FAILED_PROBE_EXITED、toolNeverStarted=false、toolExitCode=1，databaseAccessed、databaseWritten、resourcesCreated、clusterIdentityVerified、databaseAuthenticated、recordRecreated、reusableSession、startupAdmitted、databaseAdmissionPassed、planAdmitted、databaseWriteAdmitted、productionAdmitted 均为 false。本代处置不包括独立 OOM 复现容器 59741c48b9958eaf0490d153e9ebae06d677eeb4cca58ce9812fd4aac72a1955；不宣称本轮独立复查该容器或其他 Docker 项目。
+
+维护者提交实际成功报告并同意继续。依据 §11.8.124～130 已完成的单容器真实转换取证、定向修正、正式 Windows 质量及本代退役，下一步仅准备由维护者本人在原 Windows 仓库根目录、独占本机 Docker 时显式执行一次的固定双容器入口 `scripts/gateway-trust-db-dual-run.mjs --confirm-create-gateway-trust-dual-resources --confirm-bootstrap-gateway-trust-dual-database --confirm-start-gateway-trust-dual-probe`（package.json 对应 `db:prisma8:gateway:lab:dual:probe`）。沿用 §11.8.127 已实机验证的标准输入 Buffer 及原固定 SHA-256；直接以 Node 启动实际 MJS 并传入三项完整确认，避免再次经过文本管道。该入口确实创建全新独占网络、卷和两个容器、引导 PostgreSQL 19 专用实验空库并运行固定原生 Node 探针；引导涉及实验数据库访问与必要持久写入，不是业务 Schema 初始化。正式入口独立审核原回执、已评审工具镜像及数据库镜像、空资源名册，在批准及凭据准备后再次复核，新的创建代次不得复用已退役资源身份或旧处置摘要。不重建镜像、不更改正式数据库、根 .env 或其他项目；不执行业务十二表 DDL/DML、检查角色授权、真实设备或生产操作。
+
+已核对当前 gateway-trust-db-host.mjs（Blob 02ad09d2249c78da991457880036b8a590b260a6）与 gateway-trust-db-native-lifecycle.mjs（Blob 2064b588ef5c5bfb5b56a575f97023921ecb6e33），仍为 §11.8.124 定向候选；仅在 created→running 同一工具及同一端口的两次固定能力证据均成立（Engine 29.10.1/API 1.57/GitCommit 54cd494/linux/amd64/cgroup v2/OomKillDisable 支持=false）时，比较副本允许 OomKillDisable=false→null，不改变原始快照或指纹，不放宽其他 HostConfig 字段、运行→退出过渡或任何安全门禁。若实际环境漂移导致证据不足，保持原拒绝，不扩大兼容范围。此前 248 项宿主专项 247 通过、1 既有平台跳过及 OOM 七项回归已经取得，不重复。
+
+成功预期 GATEWAY_TRUST_DUAL_LAB_PROBE_COMPLETE、limitedNonProductionOperationsConfirmed=true、databaseBootstrapHandoff=true、toolCreationVerified=true、toolProbeCompleted=true、toolExitSnapshotMatched=true、databaseLocalAttachmentClosed=true、hostSecretLeaseReleased=true、resourcesCreated=true、experimentDatabaseInitialized=true、databaseAccessed=true、databaseWritten=true、最终退出 0；resourcesRemoved、businessSchemaWritten、databaseAuthenticated、databaseBackendsReclaimed、remoteRuntimeAfterDetachVerified、reusableSession、runtimeIsolationVerified、baselineCatalogVerified、baselineAclVerified、layerDigestsVerified、imageContentVerified、imageSecurityVerified、toolImageApproved 及全部准入仍 false。实际入口成功报告不输出单独的 OOM 转换命中标志或新资源完整 ID，不把探针通过等同于证明本次必经兼容分支或历史失败唯一根因。成功仍保留新现场，不声称关闭本地附着后远端数据库仍运行或已经回收；须独立核查真实状态与身份后再评审原生同连接 SCRAM。若失败，仅保留完整固定脱敏主阶段、数据库/工具子阶段、管道阶段、回收证据及适用工具过渡拒绝标签；不打印原始 inspect、口令或环境，不重试、停止、自动删除、重建或接管，不复用旧代次。
+
+本轮只补录维护者实际退役证据，复核现有 package.json、双容器固定入口、三项确认解析、有限镜像评审、宿主 OOM 定向比较、原报告读取和编排结果契约；不修改正式代码、依赖、锁、Schema、镜像、固定摘要或审批门禁。错误复盘全文已重新取得并筛查相关条目，未逐段通读；不开始正式代码修改。未执行新的宿主专项、正式 Vite+ 或全仓文档检查，不访问维护者本机 Docker，不实际创建、引导、停止、删除、访问或写入数据库。E-300 继续关闭；E-296 修正后真实双容器、原生 SCRAM、45 项空库新增对象预览、业务十二表、完整 ACL、事务及生产准入仍待验收。PR #308 保持 Draft、Assignee adui-dev，不合并、不改变路线。
+
+#### 2026-12-14 · A9-07c3b2 E-296 修正后真实双容器复验通过及成功现场只读取证
+
+维护者 Windows 实际执行 §11.8.131 原构建报告标准输入及三项独立确认，快进 `2de43529` 至 `756a49b41ea991a1eca89ae7a4553cd829c7d59b`，`docs:check` 114 份 Markdown 通过；磁盘 SHA-256 `4629a4f7a8b5b3e478f06d0de65ef1ea0b9909c3a13b13ebf209a8c20127812e`、PowerShell 输出编码 utf-8、实际标准输入 1361 字节及固定 SHA-256 `95cb540c79ee34ff43128b5d9d390fce9db9dbeb7b4bcc0a73e6e2ddc502611f`、expectedMatched=true。正式入口返回 GATEWAY_TRUST_DUAL_LAB_PROBE_COMPLETE、databaseBootstrapHandoff=true、toolCreationVerified=true、toolProbeCompleted=true、toolExitSnapshotMatched=true、databaseLocalAttachmentClosed=true、hostSecretLeaseReleased=true、limitedNonProductionOperationsConfirmed=true、resourcesCreated=true、resourcesRemoved=false、experimentDatabaseInitialized=true、databaseAccessed=true、databaseWritten=true、最终退出码 0。按实际成功契约关闭 E-296 修正后真实双容器运行及退出路径阻塞，保留 §11.8.124 独立单容器真实 OOM 证据和正式宿主 247/248（1 既有平台跳过）质量；不重复启动或重建镜像。成功报告不单列本次 OOM 兼容分支命中标志及新资源 ID，不追认历史原始前后快照或唯一根因。
+
+实际原生工具 nativeImageId 和 nativeTargetDigest 均为 sha256:09e3758be961e89b9109b7fcceffc62ff47b871db8fb7130fff4da0f5532429e，nativeManifestDigest=sha256:e9947f0a7b20efad7b43c0f4434aa8b067f393f26685247b84eadc811182139e，nativeConfigDigest=sha256:d68d5886e2ad2cd9ed76fd3441b4748c987a0c5d4de168388473ed55d1398498，buildMetadataDigest=sha256:4aafb9c060c0a3ca5f7f317c5cacb721dda40da9e6b031db5c269dfe75761f60；buildMetadataBound、retainedEvidenceRechecked、localImageIdentityBound、archiveReclaimed 均 true，与固定评审身份一致。layerDigestsVerified、imageContentVerified、imageSecurityVerified、toolImageApproved、remoteRuntimeAfterDetachVerified、reusableSession、databaseAuthenticated、databaseBackendsReclaimed、businessSchemaWritten、runtimeIsolationVerified、baselineCatalogVerified、baselineAclVerified、startupAdmitted、databaseAdmissionPassed、planAdmitted、databaseWriteAdmitted、productionAdmitted 均 false。实际引导写入仅为专用实验库，不属于业务十二表初始化。
+
+维护者同意继续。依 §11.8.131 成功后独立观察边界，本轮仅准备一次新代次有限 Docker 目录观察。现有 `db:prisma8:gateway:lab:dual:observe` 的 reviewIdentity 明确要求数据库 running 且工具退出 1，不适用于本次成功工具退出 0；单容器 diagnose-retained、空资源预检和旧固定退役入口均不适用于当前成功双容器。不修改这些门禁。复用仓库现有 createLocalDockerRunner 的 Windows 本机命名管道校验，查询固定两容器、网络、卷及引擎的有限字段；同一进程两次稳定读取，核对新创建标签、原容器镜像引用、项目和创建标签名册、唯一卷引用、网络成员及未发布端口；数据库正常运行与正常退出均可如实观察，工具应为零退出。仅回显固定安全字段、完整资源 ID、时间和检查布尔值，不输出原始 inspect、环境、凭据、路径或日志，不调用 exec、top、SQL、start、stop、rm、pull 或 build。本次目录观察不需要原构建报告再次输入，也不签发任何操作授权或恢复原 WeakMap、附着及已回收的凭据租约。新代次及其卷未获得永久丢弃授权；保留独立 OOM 复现容器、两镜像、构建证据、根 .env 及其他资源。
+
+预期 GATEWAY_TRUST_DUAL_POST_PROBE_OBSERVATION、stable=true、matched=true、rosterMatched=true、databaseLifecycleMatched=true、toolLifecycleMatched=true、networkMatched=true、portsMatched=true、readOnly=true、diagnosticOnly=true，数据库当前状态可为 running 或正常 exited，工具 exited/exitCode=0，输出新创建代次、完整 ID、实际起止时间、卷创建时间与退出码 0。matched 仅指本命令列明的有限目录条件，不等同于完整宿主安全门禁、镜像内容验证、远端 PostgreSQL 主进程就绪、集群认证、后端回收或准入；container Image 引用不是独立平台镜像复验。不匹配、异常状态、漂移或查询失败保留现场及脱敏结果，不重复执行、不接管、不重新引导、不重跑固定探针。取得新身份与实际状态后，另行评审原生同连接 SCRAM 的同进程新租约、真实身份与回收闭环；原租约不可复用。
+
+本轮仅文档更新并复核当前正式源码，错误复盘全文重新取得、程序化分节筛查并核对相关 E-294～300 条目，未逐段通读，不修改仓库正式代码、依赖、锁、Schema、镜像或审批门禁。HARNESS 的一次性只读命令以同一程序正文在协作 V8 中去除两个 import 后使用固定端口与深比较替身验证七种场景（正常运行、正常退出、两读漂移、已退役代次拒绝、工具非零退出、额外项目容器、查询失败脱敏），7/7；不代表原生 Node ESM、真实 Docker 模板解析、Windows 或完整宿主验证。未访问维护者本机 Docker，未运行新正式宿主回归、Vite+ 或全仓 docs:check，未创建、启动、停止、删除资源或访问数据库。E-296 实机路径已通过，实际新代次远端状态、原生 SCRAM、45 项空库新增对象预览、业务十二表、完整目录 ACL、事务与生产准入仍待验收。PR #308 保持 Draft、Assignee adui-dev，不合并、不改变路线。
+
+#### 2026-12-14 · A9-07c3b2 E-301 成功现场引擎只读取证修正（待实机复验）
+
+维护者 Windows 快进 `756a49b4` 至 `3fd48cd7138c5dee3b6e6398a11a0bdfb4b34d43`，实际 `docs:check` 114 份 Markdown 通过；执行 §11.8.132 一次性成功现场只读观察，报告“引擎只读查询”失败，退出 1，未取得新代次 JSON。该失败发生在资源目录检查之前，不推翻已通过的 E-296 双容器运行及退出路径，也不证明数据库已停止、启动或可连接。
+
+核对仓库 `scripts/gateway-trust-db-native-lifecycle.mjs` 及此前实机 §11.8.123：`version --format '{{json .Server}}'` 解析后使用 `server.ApiVersion`；Docker CLI 上游 Go `serverVersion` 字段是 `APIVersion`，JSON 标签才是 `ApiVersion`（[上游源码变更 bff56f04](https://github.com/docker/cli/commit/bff56f04935b5b4ec08511d15aba732204ff1278)）。原 `.Server.ApiVersion` 模板访问错误可在 Go text/template 独立结构体夹具确定复现；实际 Windows 脱敏日志未保留 Docker stderr，不将该证据冒称 Windows 唯一失败原因。恢复已实机通过的整段 Server JSON 读取，并仅投影原五个版本字段，要求三项版本字符串类型，分开版本与能力查询阶段，不回显原始 JSON 或异常。另将 `len .HostConfig.PortBindings` 改为原宿主惯用 JSON 投影及 JS 显式 null/空对象校验；端口字段也必须为 null 或对象且无发布，拒绝缺失、数组及非空绑定。此为预防性修正，非本次 Windows 已观察到的第二个故障。其他身份、生命周期、两次稳定性、名册、网络及准入门禁不变。
+
+协作 Linux Node 22.16.0 由维护者实际粘贴的原围栏提取同一正文，原生 `node --check` 通过；新围栏 LF 正文 FNV-1a（UTF-16 码元）`5320c386` 与本地执行候选一致。独立 Go text/template 夹具实际拒绝旧字段、正确输出新 Server JSON，并正确投影 null、空和非空绑定；不是完整 Docker CLI/Windows 实测。原生 Node ESM 子进程使用固定 Docker runner 替身执行 13/13：正常运行、正常退出、双读漂移、已退役代次、工具非零、额外容器、版本查询失败、版本 JSON 失败、能力查询失败、API 缺失、非空绑定、非法绑定、端口发布，均符合退出/脱敏及适用的只读状态契约。未执行真实 Docker 或全仓正式质量链。
+
+本轮只修订 HARNESS 原一次性观察围栏及关联证据文档；错误复盘全文已重新取得并核对相关尾部记录，未逐段通读，不修改正式 MJS、package.json、依赖、镜像、Schema、固定摘要、生产门禁或路线。允许维护者仅执行本修正版独立只读观察一次；无需原报告、构建、248 项宿主回归或双容器探针。仍须返回完整 JSON、退出 0；失败保留现场、不再次重试、不启动、停止、删除、引导、接管、访问数据库或复用凭据。新代次身份、远端实际状态、原生同连接 SCRAM、空库预览、业务十二表、完整 ACL、事务与准入仍未验收；原 PR #308 保持 Draft、Assignee adui-dev、不合并。
+
+#### 2026-12-14 · A9-07c3b2 E-301 实机关闭及保留成功代次原生认证设计
+
+维护者 Windows 已在 `1c191834a156240618f67e70de35691e028a9c9e` 快进并完成 114 份 Markdown 检查。随后直接复制的围栏仍为旧版本，未执行修正版；PowerShell 文本提取校验又在“观察程序不是 E-301 修正版”处拒绝，未进入 Docker 查询，具体失败条件未输出，不认定中文编码是唯一原因。维护者改用 Node 直接读取固定 Git Blob 原始 Buffer，核对 Git SHA-1、HEAD、文档 Blob `43370a3386afcc3deadb2b9d5c3a18c81bdbbd5b`、LF 正文 FNV-1a `5320c386`，以同一 UTF-8 正文 Buffer 传入原生 ESM 子进程，实际输出 VERIFIED、GATEWAY_TRUST_DUAL_POST_PROBE_OBSERVATION 及退出 0。stable、matched、rosterMatched、databaseLifecycleMatched、toolLifecycleMatched、networkMatched、portsMatched、readOnly、diagnosticOnly 均 true；resourcesCreated、resourcesRemoved、resourcesStarted、resourcesStopped、databaseAccessed、databaseWritten、reusableSession、databaseAuthenticated、productionAdmitted 均 false。关闭 E-301 修正版实机及 E-302 验收提取路径阻塞，不重复观察、原探针或引导。
+
+实际创建代次 `69f7cf837d51a25cf627bbfa91a452eb`，数据库 ID `8ba2601f11b7e770aae7df1cb1c5f0905851bb2a3199db1edc95ad81f02ce45b`（镜像 `sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e`），工具 ID `97774ad0433ec17e59de7f723e385a3132d152998eb55ccc9546806f7364c528`（镜像 `sha256:09e3758be961e89b9109b7fcceffc62ff47b871db8fb7130fff4da0f5532429e`），网络 ID `832a139eee3db21528fde8bedb818bf9e2f0dfd797c998de5e78312da272c158`，卷 `adui-scada-gateway-trust-data` 创建 UTC 2026-12-14T07:37:56Z。数据库创建/启动 UTC 2026-12-14T07:38:01.207294797Z / 2026-12-14T07:38:32.555813376Z，running、PID 84108、finishedAt 为零时间、exitCode 0；工具创建/启动/结束 UTC 2026-12-14T07:38:11.749778357Z / 2026-12-14T07:38:55.221218889Z / 2026-12-14T07:38:59.908933127Z，exited、PID 0、exitCode 0。两者 OOM=false、errorFree=true、restartCount=0；internal 网络成员仅上述数据库完整 ID。Engine 29.10.1/API 1.57/GitCommit 54cd494/linux/amd64/cgroup v2/OomKillDisable 支持=false。该报告仅证明观察时刻的有限 Docker 目录及远端容器生命周期，不是当前持续运行保证、数据库主进程就绪、集群身份、认证、空库、后端回收或完整隔离证据，也不签发或恢复运行记录。
+
+源码审查：`gateway-trust-db-bootstrap.mjs`（Blob c3f9c2c945796e7f96f2ed5a8a815e08cbcd4baa）在数据库容器自身 64 KiB tmpfs 保留 owner/inspector 两份 0600、999:999 的 pgpass 文件，临时 init/maintenance 文件在交接前移除；当前存在性与权限尚未实测，检查角色尚未创建。`gateway-trust-db-host.mjs`（02ad09d2249c78da991457880036b8a590b260a6）原 verifyGatewayTrustDbDualDatabaseRunning 依赖同一 WeakMap、原附着和有效租约；本代成功后均不可重建。`gateway-trust-db-initial-session.mjs`（30161373755a2c1d5d47abe0e314687a1352d49d）原独立集群登记也依赖原运行态对象，不能接受自报 systemIdentifier。`gateway-trust-db-psql.mjs`（6c35d0d6cf7fa2da7c83937581bebe12de4837ef）已有固定容器内 postgres 用户、PGPASSFILE、PGREQUIREAUTH=scram-sha-256、回环及只读设置候选，仅可在新独立宿主门禁和操作授权后复用其固定参数/查询，不可把 psql 认证替代原生认证。
+
+原 `gateway-trust-db-native-entry.mjs`（17d20ee4dfc3aedd84342740a84390dbfed1c7db）只接受 READY/FINISH/DONE 探针，不读口令或连接数据库；Dockerfile（1f7555204417fe5106e6dbeac287926241125057）仅复制该入口，默认 /bin/false。`gateway-trust-db-native-auth-transport.mjs`（4e6b89d328c675377db9b72f56b023bb846821d6）启动帧为合成 adui_scram_probe，`gateway-trust-db-native-control-handoff.mjs`（1b21bdd00b29f7bf7e578102fce4d11ba24ea466）仅合成 SELECT 1；不得直接绑定真实 socket 或改报告布尔值充当真实认证。`gateway-trust-db-native-session.mjs`（6dfa76d00e8bcaa3626728a595665a1c5e3b6027）已固定两次事务身份、PID/后端启动时间/事务时间、SYSTEM_USER、回环、服务设置及 ROLLBACK/驱动关闭候选，返回 clientScramRequired、nativeConnectionVerified、databaseAuthenticated、databaseBackendsReclaimed 等仍 false。
+
+已核对现有引导、租约、宿主、psql、固定探针与合成原生认证候选，不能恢复原运行态 WeakMap 或直接运行已退出工具。下一步按 ADR-0080 §11.8.134 开发保留成功代次的独立实际集群登记、一次性受控 owner 凭据内存交接（仅候选，须另行批准）、新认证专用工具身份及同一物理 SCRAM 连接门禁与独立后端回收证明；不改变原探针、镜像、资源或正式权限，不提前执行认证。
+
+本轮仅补录真实观察和源码设计评审。错误复盘全文已重新取得并核对尾部相关记录，未逐段通读；按 AGENTS.md 不修改正式 MJS、依赖、镜像、配置、Schema、现有门禁或路线。重新读取远端源码并核对原文 Blob、观察围栏 FNV 与实测身份格式；未运行新的正式 Node 专项、Vite+、全仓文档检查、真实 Docker、数据库访问或资源操作。独立原生 SCRAM、45 项空库新增对象预览、业务十二表、完整目录 ACL、事务与生产准入继续未验收；本轮不是启动、密码读取、数据库访问、资源处置或合并授权。PR #308 保持 Draft、Assignee adui-dev。
+
+### 2026-12-14 · A9-07c3b2 保留成功代次独立宿主登记候选
+
+本批按 ADR-0080 §11.8.134 固定已取证成功代次 `69f7cf837d51a25cf627bbfa91a452eb`，新增 `scripts/gateway-trust-db-retained-auth-state.mjs` 及五项 Node 回归，并在 `gateway-trust-db-host.mjs` 接入独立 registerGatewayTrustRetainedAuthHost / consumeGatewayTrustRetainedAuthHost。旧运行记录、租约、探针、退役门禁和现有镜像、依赖不变。固定完整数据库、工具、网络 ID、卷创建时间、原标准输入报告 SHA-256 和两容器实际生命周期；复用已评审工具镜像原对象、原回执复验端口、选定平台镜像、引擎能力、registeredSnapshot、工具零退出审核、共享网络来源、PostgreSQL 主进程名和外部引用核验。只计算用途隔离 SHA-256，不输出完整目录、环境、路径、凭据或原始异常。此候选尚未装配真实 CLI 及原回执读取，未签发真实数据库访问、凭据使用或新资源操作许可。
+
+登记与消费分别双次独立读取，指纹必须一致；同一运行端口仅允许尝试登记一次，WeakMap 仅绑定本实例原始冻结对象、原端口和读取器。复制、序列化、跨登记器、跨端口、已消费、漂移及异常拒绝；消费开始即废止原记录，失败不恢复。报告的 clusterIdentityVerified、databaseAuthenticated、databaseAccessed、databaseWritten、databaseBackendsReclaimed、recordRecreated、reusableSession、startupAdmitted、databaseAdmissionPassed、planAdmitted、databaseWriteAdmitted、productionAdmitted 均 false。进程内记录不提供跨进程、外部并发或实际 PostgreSQL 身份认证保证；无真实连接、新凭据交接或第三个容器。下一步完成新宿主完整仓库回归与独立实际集群登记候选，不把宿主证据当作 SCRAM 认证。
+
+协作 Linux Node 22.16.0 两个完整新文件 node --check、原生 node:test 5/5（零失败、取消、跳过）、TypeScript 5.8.3 strict checkJs 通过；模块 Blob d0b887ad48e02864559b2bf7edf2ceea4b9e5681、测试 Blob 3ab68e3ed8c496fb9a3fde3b803444ba3c69dcc9 与本地实测文件一致。宿主新增接线片段 4625 个 UTF-16 码元、FNV-1a 55227227，与实际 Node 片段夹具一致；使用现有宿主依赖替身验证正常登记/消费四读、引擎/生命周期/共享网络/主进程/外部引用拒绝、回执失败、消费漂移，4/4。片段测试不是完整宿主文件或真实 Docker 实测。宿主联合脚本及共享配置精确断言同步加入新专项；未执行 Windows 全仓宿主、Vite+、中文、文档或真实 Docker/数据库操作。错误复盘全文已取得并逐节程序化扫描，结合相关防复发规则和当前源码核查；未声称逐段人工通读或正式质量链通过。PR #308 保持 Draft，不合并。
+
+### 2026-12-14 · A9-07c3b2 保留成功代次独立集群离线候选接线
+
+维护者 Windows 在 `7a00c92c1c5b34446f5eb32d70ff365da4c037eb` 实际独立宿主登记 5/5、Vite+ 945 个格式文件及 756 个受检文件零警告/Lint/TypeScript 错误、共享配置 11 个消费端、中文文案 792 个文件、Markdown 114 份、Git 差异检查退出 0。维护者推送 `b0605acebd3cfda8083805978c6584459bca131b`，远端差异仅 ADR-0080 JSON 数组排版，未发现业务或门禁变化。此前完整宿主联合回归及真实宿主登记仍未执行。
+
+本批完成独立集群离线候选接线：`gateway-trust-db-retained-auth-state.mjs` 在原一次性消费基础上增加 beginCluster 范围，原 WeakMap 记录在查询前永久消费，首尾分别双次读取原指纹（含初次登记共六读），查询失败也执行末次复核，范围结束后禁止恢复。新增 `gateway-trust-db-retained-cluster-state.mjs`，绑定原端口、成功代次、宿主指纹及固定初始查询审核报告，仅接受无符号 64 位十进制集群标识和精确报告结构；并发、重复登记、复制、序列化、跨登记器、换端口及漂移拒绝。消费只返回历史冻结候选，不恢复宿主范围或签发连接许可。
+
+新增 `gateway-trust-db-retained-cluster-session.mjs`，复用 gatewayTrustBootstrap、原成功代次完整数据库 ID、buildGatewayTrustPsqlArgs、listGatewayTrustInitialStatements 与 verifyGatewayTrustInitialConnection。仅向离线连接替身传递冻结的固定参数及语句列表，不装配 startPiped、真实 psql 执行端口或 CLI；不接受操作者指定数据库、角色、SQL 或集群 ID。实际审核器在替身连接上核对同一事务两次安装身份、集群及后端、SCRAM、回环、初始角色/四库/Schema/locale/public ACL/HBA 文件和 23 类空库目录，并确认回滚和传输关闭。宿主 createGatewayTrustRetainedClusterHostCandidate 绑定原私有登记器；候选报告 diagnosticOnly=true，clusterIdentityVerified、databaseAccessed、databaseAuthenticated、databaseWritten、databaseBackendsReclaimed、reusableSession、startupAdmitted、databaseAdmissionPassed、planAdmitted、databaseWriteAdmitted、productionAdmitted 均 false。替身事务证据不证明真实数据库状态、认证或远端后端回收。
+
+协作 Linux Node 22.16.0 重新执行上一轮三个候选完整文件语法、TypeScript 5.8.3 strict checkJs 及原生 Node 7/7（零失败/取消/跳过），三份文件 Git Blob 与本地原件一致。固定初始审核器、空库目录、psql 参数生成器、新装配及宿主新增接线片段的 V8 适配测试 12/12，其中原初始审核 8 项、新接线 4 项（含实际宿主函数片段伪造登记拒绝）；使用离线查询、Node 断言和深比较替身，不是完整 Node 宿主文件、真实 Docker、psql 或 PostgreSQL 实测。新增核心测试接入 test:gateway:trust:host，并同步共享配置精确断言；三项初始接线测试进入原 test:gateway:trust:boundary，一项宿主接线测试进入原宿主用例。正式 Windows/Vite+、全仓中文、配置、文档及完整联合测试待验收。编码前重新取得 2636 行错误复盘全文并程序化逐节筛查相关条目，未完成逐段人工通读。无依赖、锁文件、镜像、数据库 Schema 或既有执行门禁变化。
+
+本批未访问真实数据库、未读取口令、未恢复原凭据租约或运行记录、未创建第三个容器或操作现场。下一步在正式代码质量验收后，独立评审真实集群登记的专项访问授权、固定容器内凭据文件约束、真实 psql 传输与后端回收；未取得实际集群证据前不得进入真实原生认证或写入。原 PR #308 保持 Draft、Assignee adui-dev，不合并，不修改路线。
+
+### 2026-12-14 · A9-07c3b2 E-303 修复与实际集群登记前置审查
+
+维护者 Windows 在 2ad05fa9 格式化工作区实际通过 39/39（宿主 16、初始审核 11、宿主登记 5、集群候选 7；零失败、取消或跳过，1054.903ms），Vite+ 948 个格式文件、759 个受检文件零错误但一条 afterFailure 未使用警告，共享配置 11、中文 795、Markdown 114 及 Git 差异检查通过。远端 6822e966f67372b2f3d8d7ee0346f538934d0f5e 四份文件仅排版差异。新增 E-303，最小删除未使用测试变量，不改断言；协作原生 Node 7/7、语法及使用本地 Node 类型的 TypeScript 5.8.3 strict checkJs/noUnusedLocals 通过，修复 Blob 4ecb4f6afbc2930bb04ea076d4a8fbef9ea15a2f 已核对。正式 Windows 零警告尚待复验。
+
+在正式质量门禁复验前仅完成下一阶段的固定只读实际集群登记设计审查，不增加可执行入口。按 ADR-0080 §11.8.137 将独立宿主与凭据元数据预检、专项实际连接授权、固定 owner 初始事务、独立后端回收证据分开。沿用原成功代次、原标准输入报告摘要、原镜像回执及宿主指纹；不复用历史离线候选或旧租约作为授权。引导源码固定 owner pgpass 的理论字节数为 117，实际文件存在、权限、tmpfs、单链接及内容结构未取证；不读取或输出口令，不改文件、不新增第三个容器。实际执行端口仍禁止接线，真实 SCRAM、集群身份及全部准入未验收。
+
+本轮重新取得 2636 行错误复盘全文并逐节程序化筛查、重点审阅 E-028/E-050/E-076、E-298～302，未完成逐段人工通读；仅对维护者已指出的测试警告进行单行修复，其余为设计文档。协作无 pnpm、Vite+，GitHub 直连 DNS 失败；未执行正式全仓检查、真实 Docker 或 PostgreSQL，也未读取凭据或操作资源。PR #308 保持 Draft、Assignee adui-dev，不合并、不变更路线。
+
+### 2026-12-14 · A9-07c3b2 保留成功代次凭据元数据离线候选
+
+维护者 Windows 已快进至 `3ee1bfa6f0f80b4fd423e393e5bb6abc16440535`，集群登记核心定向复验 7/7（76.8939ms，零失败、取消、跳过），Vite+ 948 个文件格式正确、759 个受检文件零警告/Lint/类型错误、Markdown 114 份通过；命令链未显示 Git 差异错误，未单独打印其退出码。关闭 E-303 正式零警告阻塞，既有独立集群离线登记 39 项专项记录继续有效，不与本次 7 项重复统计；不把离线质量验收扩大为实际宿主、数据库认证或准入证据。
+
+本批按 ADR-0080 §11.8.137 实施固定凭据元数据离线候选，新增 `scripts/gateway-trust-db-retained-credential-metadata.mjs` 和配套测试。buildGatewayTrustRetainedCredentialMetadataArgs 只构造绑定原成功代次完整数据库 ID、数值 UID:GID 999:999、清空环境、固定 Bash 程序的参数；无 TTY、交互标准输入、调用方路径或 SQL，不提供真实执行入口。固定脚本仅读取 /proc/self/mountinfo 及 stat 元数据，拒绝缺失、重复、嵌套挂载、非根 tmpfs、只读超级块及路径层级符号链接；解析端再核对精确六行结构、rw/nosuid/nodev/noexec、64 KiB 容量、独立设备及同挂载文件身份。父 /run 须由 root 所有、不可由组或其他用户写入；目录 999:999/0700，owner 文件普通类型、999:999/0600、单硬链接、理论 117 字节（固定引导源码前缀加 43 字符和 LF）。不检查 inspector 文件内容，不读取 owner 内容或摘要，不向报告公开 inode、路径、设备号及原始时间元数据；不创建、修改或删除原文件。实际固定镜像内工具版本、挂载投影及现存文件尚未实机取证，任何不符合的真实结果必须拒绝，不预先放宽约束。
+
+verifyGatewayTrustRetainedCredentialMetadataCandidate 先消费原宿主一次性登记并完成双读，再向离线替身传两次相同冻结参数（每次 5000ms 预算参数，输出上限 2048 字符；此处不提供真实子进程超时保证），逐项验证元数据及精确前后投影一致，包括挂载 ID、设备、inode、纳秒修改/状态变更时间。失败仍执行原宿主末次双读，成功时含初始登记共六次宿主读取；任何漂移、伪造、重复消费、异常输出或非零退出拒绝并脱敏，不恢复原记录。宿主新增 verifyGatewayTrustRetainedCredentialHostCandidate 绑定原私有登记器，唯一观察端口仍为离线替身。报告 diagnosticOnly、credentialMetadataMatched、registrationConsumed 为 true，actualCredentialMetadataVerified、credentialContentsRead、credentialContentVerified、credentialAccessAdmitted、atomicOpenVerified、clusterIdentityVerified、databaseAccessed、databaseAuthenticated、databaseWritten、databaseBackendsReclaimed、reusableSession、startupAdmitted、databaseAdmissionPassed、planAdmitted、databaseWriteAdmitted、productionAdmitted 均 false。双次 stat 不是原子打开或 TOCTOU 防护，不可作为跨进程实际授权凭据；后续真实连接仍须独立审批、文件身份复核和原生同连接认证证据。
+
+协作 Linux Node 22.16.0 实际执行完整新增核心及回归 8/8（97.08319ms，零失败/取消/跳过）；两份父依赖从 GitHub 原件还原并核对 Blob，两个新增文件本地实测 Git Blob 分别为 28f1ebb8058c706f756956ef57708841c87f4575 与 ed43d28d3b67d35eeffeecd6fc219806a7b3a2b8，远端候选一致。原生 node --check、TypeScript 5.8.3 strict checkJs/noUnusedLocals/noUnusedParameters（本地 Node 类型声明）通过。实际提取固定 Bash 程序 bash -n 通过；临时目录、合成 mountinfo 和 id/stat 替身的适配脚本 11/11（正常及可选字段、缺失/重复/嵌套、非根挂载、错误文件系统、只读超级块、缺失文件、文件/目录符号链接），不等于固定镜像内实际运行。实际宿主新增接线片段和伪造登记回归采用原登记器及真实新增模块的独立 Node 文件 1/1（96.897513ms），strict checkJs 同样通过；片段 Blob 2ce0fc0a5ddf87304a79a541ce6cad6d9fed569c、411a4c8f9f5ebe071de19cdb8c01dd119304f2b9 与候选片段完全一致。新增 8 项核心、1 项宿主接线回归；test:gateway:trust:host 与共享配置精确字符串同步，静态匹配检查通过。未执行完整宿主联合、正式 Windows Vite+、共享配置/中文/文档检查或实际 Docker/PostgreSQL。
+
+本轮重新取得 2643 行错误复盘全文及仓库规则、路线、相关上下文、ADR、现有实现，程序化筛查并核对相关条目，未完成逐段人工通读，不能声称完整前置阅读门禁已满足。协作无 pnpm、Vite+ 且 GitHub 直连 DNS 不可用；通过 GitHub 接口更新原分支。无依赖、锁文件、镜像、Schema 或真实执行门禁变化；不连接数据库、不读取凭据、不创建第三个容器、不修改或处置任何现场资源。PR #308 保持 Draft、Assignee adui-dev，不合并。下一步正式代码质量验收后，再实现独立实际元数据观察的固定宿主入口及专项操作授权；实际只读连接、原子文件使用边界和真实后端回收继续按 §11.8.137 评审。
+
+### 2026-12-14 · A9-07c3b2 保留成功代次实际凭据元数据观察入口候选
+
+维护者 Windows 已快进至 `7c73dc411d4a19e9b2423a120f0618a49ac3b62f`，实际元数据离线与宿主定向专项 25/25（8 项元数据、17 项宿主，1011.6927ms，零失败、取消、跳过），Vite+ 950 个文件格式正确、761 个受检文件零警告/Lint/类型错误、共享配置 11 个消费端、中文 797 个文件及 Markdown 114 份通过。命令链未显示 Git 差异或工作区状态异常，未单独打印 Git 退出码；远端仍为该提交。关闭凭据元数据离线候选正式质量验收，不将离线证据视为真实容器、口令内容或数据库认证。
+
+本批新增 `scripts/gateway-trust-db-retained-credential-observation.mjs` 与 `scripts/gateway-trust-db-retained-credential-observation-cli.mjs`，复用原成功代次固定宿主登记、原工具镜像身份导出及元数据审核；不改变已经通过的候选探针、宿主规则、依赖、锁文件、镜像、Schema 或 SQL。实际入口必须由维护者另行明确授权：仅 Windows 本机 Docker Desktop Linux 命名管道、精确顺序的 `--observe-retained-credential-metadata` 与 `--confirm-metadata-only-no-database-access` 两项确认，无额外参数。确认参数是本次操作请求而非跨进程授权凭据；普通研发同意、历史双容器确认和离线报告不得代替实际操作确认。CLI 在原报告读取和 Docker 装配前拒绝无效请求，再读取独立保留原构建报告标准输入 Buffer，限制 2 MiB、要求原固定 SHA-256 精确匹配；不使用磁盘摘要替代、不重新生成报告。原回执、材料、选定平台镜像与独立有界镜像归档身份审核及本地临时归档回收仍按现有入口执行，归档元数据身份不等于镜像内容或安全审核。仅装配一个固定本机 runner，原私有登记的实际宿主六次读取及观察首尾复核保持不变。
+
+新增读取端口逐项比较已冻结原固定观察参数，最多两次、每次 5000ms，非交互、不继承输出、不接受任意命令或替换容器；退出非零、子进程错误、非空 stderr、stdout 非字符串或超过 2048 UTF-8 字节均固定脱敏拒绝并封闭该读取端口，不重试。复用既有元数据双读校验及原宿主末次复核，只有实际 CLI 全部通过才返回 GATEWAY_TRUST_RETAINED_CREDENTIAL_METADATA_OBSERVED，actualCredentialMetadataVerified 与 metadataObservationAuthorized 为 true；仅替身候选仍保持 actualCredentialMetadataVerified=false。报告仍为 diagnosticOnly=true，credentialContentsRead、credentialContentVerified、credentialAccessAdmitted、atomicOpenVerified、clusterIdentityVerified、databaseAccessed、databaseAuthenticated、databaseWritten、databaseBackendsReclaimed、reusableSession、startupAdmitted、databaseAdmissionPassed、planAdmitted、databaseWriteAdmitted、productionAdmitted 均 false；不公开路径、inode、设备号、时间元数据或外部异常。5000ms 为本机同步 Docker CLI 的单次传输预算，不是全流程截止，也不证明超时后的远端 exec 已退出；失败须保留现场、禁止自动重试或清理。双读不是原子文件打开防护，独立观察成功也不授权后续数据库访问。
+
+协作 Linux Node 22.16.0 以三份已核对原 Git Blob 的父依赖执行新增原生 Node 回归 7/7（257.156087ms，零失败、取消、跳过）；覆盖精确确认/平台、原报告负向字节边界、固定读取次数/参数/预算、非零/超时替身/诊断/超限、宿主六读及末次漂移、实际 CLI 子进程缺少确认或额外参数及非 Windows 拒绝。实际三份新文件 node --check 通过；核心及测试使用本地 TypeScript 5.8.3 与本地 Node 类型声明执行 strict checkJs/noUnusedLocals/noUnusedParameters 通过。三份实测文件 Git Blob 分别为 d6158df1db67e18d4ea360f93de37bc59ceed80e（核心）、9ecf6d987684be9112bb3e558e3a702ef181dc3f（CLI）、7b80c0e2f428465a3e666ddc1175a12815dd58e4（测试），远端候选一致。未取得维护者原构建报告字节，正向原报告与真实 CLI 的镜像导出、宿主登记及容器观察未执行；未运行整仓 CLI 类型检查或正式 Vite+。新增用例进入 test:gateway:trust:host，独立真实脚本 db:prisma8:gateway:lab:retained:credential:observe 与共享配置精确断言同步，真实 CLI 不进入 ready 或默认宿主测试的直接执行入口；默认测试仅启动拒绝请求子进程。
+
+本轮重新取得 2645 行错误复盘全文、仓库规则、路线、相关上下文与 ADR，程序化逐节筛查相关条目，未完成逐段通读，不能声称完整前置阅读门禁通过。协作环境缺少 pnpm/Vite+；未执行真实 Docker、PostgreSQL、凭据内容读取、容器启停或清理，未创建第三个容器。PR #308 保持 Draft、Assignee adui-dev，不合并。正式增量质量验收通过并经维护者另行明确同意后，才允许对固定成功代次执行一次实际元数据观察；不允许依据本次代码研发授权执行真实入口。实际集群身份、原子文件使用边界、统一连接预算和后端回收仍待按 §11.8.137 开发。
+
+#### 2026-12-14 · A9-07c3b2 实际凭据元数据观察入口正式验收
+
+维护者 Windows 已快进 `3fd31733c9feb70e1758c6db367c08f056a39cf4`，完成实际凭据元数据观察入口新增专项 7/7（176.9416ms，零失败、取消、跳过），Vite+ 953 个文件格式正确、764 个受检文件零警告/Lint/类型错误、共享配置 11 个 TSConfig 消费端、中文文案 800 个自有文件及 Markdown 114 份通过。命令链已到达 git status --short，git diff --check 未报告错误，未单独打印退出码。维护者随后提交并推送 `675517c0dea41864ca2eecda2f0d098d7fc330e6`；已通过 GitHub 核对其父提交及两份 MJS 完整差异，均为换行排版调整，未发现执行逻辑、固定确认或断言变化。PR #308 远端为该提交、Draft、Assignee adui-dev。关闭实际观察入口正式代码质量验收，不重复原 25 项及本次 7 项已验收专项。
+
+下一步仅限维护者本人独立确认后，在原 Windows 仓库根目录、独占本机 Docker Desktop Linux 环境，对成功代次 69f7cf837d51a25cf627bbfa91a452eb 执行一次 `db:prisma8:gateway:lab:retained:credential:observe` 对应固定实际 CLI，两个确认参数必须按原顺序完整传入。普通研发同意不是实际操作授权。保持原数据库容器运行及原工具容器零退出状态，不启动、停止、删除、重建、接管或自动清理现场；仅允许固定镜像身份复验、本地临时归档回收、宿主只读取证及两次固定文件元数据读取，不访问 PostgreSQL、不读取、导出、改写或重新生成凭据，不创建第三个容器。
+
+沿用 ADR-0080 §11.8.127、§11.8.131 已实机验证的 E-300 标准输入字节边界：原报告 `.artifacts/gateway-trust-native-tool/build-report-b2813a6a71b94d908f8fe92de7e31e72.json`，历史磁盘 SHA-256 为 `4629a4f7a8b5b3e478f06d0de65ef1ea0b9909c3a13b13ebf209a8c20127812e`；实际 Node 标准输入 1361 字节、SHA-256 为 `95cb540c79ee34ff43128b5d9d390fce9db9dbeb7b4bcc0a73e6e2ddc502611f`。二者已知不同，不以磁盘摘要代替标准输入摘要，不修复、重建或直接重定向原文件；由既有 PowerShell Get-Content -Raw 管道送入有界 Node Buffer，核对实际输入，再以同一 Buffer 直接传入固定子进程。仅打印输入长度、摘要及匹配状态，不打印报告原文。实际命令见 HARNESS 对应节。
+
+成功须实际返回 GATEWAY_TRUST_RETAINED_CREDENTIAL_METADATA_OBSERVED，diagnosticOnly、credentialMetadataMatched、registrationConsumed、actualCredentialMetadataVerified、metadataObservationAuthorized 为 true，进程退出 0；credentialContentsRead、credentialContentVerified、credentialAccessAdmitted、atomicOpenVerified、clusterIdentityVerified、databaseAccessed、databaseAuthenticated、databaseWritten、databaseBackendsReclaimed、reusableSession、startupAdmitted、databaseAdmissionPassed、planAdmitted、databaseWriteAdmitted、productionAdmitted 仍为 false。失败仅提交固定脱敏阶段及退出码，保留现场、禁止自动重试或清理。实际元数据双读不证明凭据内容、原子打开、认证或远端 exec 超时回收。
+
+本轮仅据维护者已提供的 Windows 记录补录文档并复核当前入口、固定代次、回执字节边界及格式提交；不修改实现、依赖、锁、Schema、SQL、镜像、操作门禁或既定路线，不连接维护者 Docker/PostgreSQL，未取得真实观察报告，未执行新的正式 Vite+ 或 docs:check。当前真实观察仍待独立操作及现场证据，后续实际集群登记、同连接认证、原生预览和生产准入不提前通过。PR #308 保持 Draft，不合并。
+
+#### 2026-12-14 · A9-07c3b2 实际凭据元数据观察验收关闭
+
+维护者 Windows 实际执行 §11.8.140 独立元数据观察命令，磁盘 SHA-256 `4629a4f7a8b5b3e478f06d0de65ef1ea0b9909c3a13b13ebf209a8c20127812e`、PowerShell 输出编码 utf-8；实际 Node 标准输入 1361 字节、SHA-256 `95cb540c79ee34ff43128b5d9d390fce9db9dbeb7b4bcc0a73e6e2ddc502611f`、expectedMatched=true，最终退出码 0。正式入口返回 GATEWAY_TRUST_RETAINED_CREDENTIAL_METADATA_OBSERVED，creationId=`69f7cf837d51a25cf627bbfa91a452eb`、databaseId=`8ba2601f11b7e770aae7df1cb1c5f0905851bb2a3199db1edc95ad81f02ce45b`、hostFingerprint=`dab372fcd041596d3398cd2e9627568cd6045916579118fa924f381b09e473a6`、metadataReadCount=2。registrationConsumed、credentialMetadataMatched、diagnosticOnly、actualCredentialMetadataVerified、metadataObservationAuthorized 均 true；credentialContentsRead、credentialContentVerified、credentialAccessAdmitted、atomicOpenVerified、clusterIdentityVerified、databaseAccessed、databaseAuthenticated、databaseWritten、databaseBackendsReclaimed、reusableSession、startupAdmitted、databaseAdmissionPassed、planAdmitted、databaseWriteAdmitted、productionAdmitted 均 false。已逐项对照当前正式 CLI、固定目标及元数据审核器的输出契约；不把维护者粘贴的 JSON 当作签名或下一进程授权。维护者未粘贴本轮本地 HEAD 或 docs:check，不能宣称本地文档提交已同步或实测通过。正式关闭本代实际凭据元数据观察专项及本次 E-300 输入路径复验，不要求重复执行已经通过的观察或离线专项。
+
+下一步继续 ADR-0080 §11.8.137 的实际集群身份登记，不重排路线。源码核对：当前 psql 只有 openMs=8000、queryMs=8000、closeMs=3000 的独立等待预算，close 最多两次等待；初始只读事务实际 16 次 SQL（BEGIN、六次 SET、两组身份/集群/HBA/23 类空库读取及 ROLLBACK），加握手、最坏关闭等待的局部预算相加为 142 秒，未含宿主查询、事件循环阻塞及远端回收。该算式不是实测耗时或总截止保证。现有身份双读仅比较 systemIdentifier 与 backendPid；原生控制会话已提供 backendStartMicros、transactionStartMicros 和单调时钟截止设计。现有宿主 checked 单次 Docker 同步读取上限 30000ms，不允许将连接阶段截止冒充包含镜像导出及宿主核验的全流程截止。候选集群登记和真实元数据 CLI 均不具备实际集群授权。
+
+本轮实际证据只关闭元数据专项；下一实现须先补齐离线截止、同事务四元身份、文件打开边界及独立后端回收契约，详见 ADR-0080 §11.8.141。真实连接、额外观察连接及凭据使用均尚未获独立操作授权；不向维护者提供新的实际连接命令，不启动、停止、删除、修改或重建原容器/网络/卷/镜像，不复制、读取或重新生成凭据，不创建第三个容器，不执行 DDL/DML、授权或生产操作。原保留代次和回执保持不变。
+
+本轮重新取得当前 2645 行（304 个标题段）错误复盘全文并逐节筛查，重点重读 E-028/E-050/E-076/E-200/E-273/E-298～303；未完成逐段通读，按 AGENTS.md 不修改可执行代码。协作容器实际 Node 22.16.0；无 pnpm、Vite+，GitHub 直连 DNS 失败，通过 GitHub 接口修改原分支文档。未执行新的 Node 专项、正式 Vite+、共享配置、中文或 Markdown 检查，未访问本机现场。所述预算及回收方案仅为代码前审查，非实现或实测。PR #308 保持 Draft、Assignee adui-dev，不合并。
+
+#### 2026-12-14 · A9-07c3b2 统一连接截止与事务四元身份离线候选
+
+维护者 Windows 已从 `675517c0` 快进至 `13ddf9e83fee46fd2e7560214b0f80066adf203f`，五份文档累计 177 insertions，实际 docs:check 114 份 Markdown 通过。远端父提交已核对，关闭实际元数据观察验收文档检查；不重复原现场观察及已验收的离线专项。
+
+依 ADR-0080 §11.8.141 先实现连接阶段截止与四元身份离线候选，不装配真实容器连接。新增 `gateway-trust-db-retained-deadline.mjs`：单调时钟、默认候选总预算 60000ms/清理预留 12000ms、48 秒工作截止；内部仅收紧预算，最多两次串行本地传输，WeakMap 绑定原截止对象，拒绝伪造、并发、重复消费、时钟倒退及失败后继续。可选接入 `openGatewayTrustPsql` 第四参数 retainedDeadline，既有未传入参数的连接保持原局部预算行为；固定 SQL 白名单和 Docker 参数不改。工作耗尽不得新建进程或发送新查询，打开阶段扣除启动耗时；结果到达再检查单次/总工作截止，超时封闭传输；关闭两次局部等待均从剩余总预算扣减，异常只终止本次本地子进程，必须取得实际 close 才可判断本地回收，绝不据此设置 databaseBackendsReclaimed=true。截止不是 JS 同步阻塞的硬实时中断，也未覆盖宿主镜像导出或全部 Docker 同步读取。
+
+新增 `gateway-trust-db-retained-identity.mjs`，独立固定 PostgreSQL 19 owner SELECT，沿用原生控制会话的自身 pg_stat_activity、SYSTEM_USER SCRAM、回环、事务及服务端设置投影，严格比较 systemIdentifier、backendPid、backendStartMicros、transactionStartMicros；uint64 集群标识、int32 PID、int64 正整数微秒文本及时间先后受限，拒绝缺项、额外字段、错误命令/行数及任一漂移。公开候选不输出 PID 和时间，私有 WeakMap 记录只能消费一次；不签发真实认证或准入，两个传输结果的匹配本身不证明实际同连接事务，后续须与初始审核的 BEGIN/六次 SET/两组目录和 ROLLBACK、正常关闭及真实宿主记录接线。旧 initial 报告及严格集群候选登记器未改。
+
+协作 Linux Node 22.16.0 取得原 psql 实现 Blob `6c35d0d6cf7fa2da7c83937581bebe12de4837ef` 与原测试 Blob `5c72d8fed8ca2c18512877f6b6061651704b5277`，本地原件 Git hash-object 完全一致。实际联合 `node --test scripts/gateway-trust-db-psql.cases.mjs scripts/gateway-trust-db-retained-connection-boundary.cases.mjs` 22/22（原 7、新 15，1351.313419ms，零失败、取消、跳过），含真实本地 Node 模拟 psql 子进程、两次串行、第三次及并发拒绝、启动后预算耗尽、迟到帧、挂起、清理不足及四元身份边界。新增身份查询在同一真实本地模拟管道双读，不是实际 PG19 SQL 或 SCRAM 认证；部分截止测试采用确定性时钟。四份变更 MJS 原生 node --check 与 TypeScript 5.8.3 strict checkJs/noUnusedLocals/noUnusedParameters 通过（本地 Node 类型，不是仓库 Vite+）。首轮 strict 发现原 psql 7 处隐式 any/闭包类型诊断；已用原始 Blob 独立复现相同诊断，仅补三处中文 JSDoc 类型，非新引入错误。使用与远端 Blob `3b0b0a862ca3b15018d8fbd04cbb8f1eceb99cd9` 一致的原中文检查器，在五份代码（含旧 psql 测试）与六个空配置占位的隔离夹具实际通过 11 文件，不是全仓中文检查。
+
+实测四份 Blob：psql `1c637fc0d1a1c8e9a1542f766bf68af770006bdc`、deadline `47650b8eab8e519117cfd7118bd6d562505a119a`、identity `6a17af0fa7fe0628f64ebd8d81c097f17f17991e`、connection-boundary.cases `4eeca54048677d78a5f0d4b244e269890fcdf89b`，候选上传均已比较相同摘要。测试纳入 test:gateway:trust:boundary，与共享配置固定入口一致，不增加实际 CLI 或依赖。
+
+本轮重新取得 2645 行 AI_MISTAKES.md 原文，对全体条目做逐段程序化筛查、核对全部与本次超时、身份、子进程及类型相关的重点规则；并非逐段人工通读。协作无 pnpm/Vite+，GitHub 直连 DNS 失败，正式 Windows 工具链/配置/全仓中文/114 份文档检查待验收。实际初始事务四元身份接线、凭据原子使用、主与观察后端回收及完整宿主截止仍未实现或实测；候选不授权打开凭据、连接 PostgreSQL、DDL/DML、ACL、初始化或生产操作。原两容器、网络、卷、镜像及回执保持不变；不创建第三个容器，不重试、不清理。所有实际准入保持 false。PR #308 保持 Draft、Assignee adui-dev，不合并。
+
+#### 2026-12-14 · A9-07c3b2 完整初始事务及后端回收离线候选
+
+维护者 Windows 已从 `13ddf9e8` 快进至 `ea2b1ce46615ea75438c3e8cf242c9a669e7e3ec`，正式连接阶段联合专项 22/22（原 7、新 15，1450.8141ms，零失败、取消、跳过），Vite+ 956 个格式文件、767 个受检文件零警告/Lint/类型错误，11 个 TSConfig 消费端、803 个自有代码或配置文件、114 份 Markdown 检查通过；命令链到达 git status --short，差异检查未报告错误，未单独打印退出码。维护者随后提交并推送 `05d25b1c6afa611b091279d1faef9001fe58883a`，远端父提交及四份 MJS 完整格式差异已核对，未发现执行逻辑、参数或断言变化。关闭 §11.8.142 统一截止及四元身份候选正式质量验收，不重复未改变的原 psql 七项或实际元数据观察。
+
+依 §11.8.141、§11.8.142 继续完整初始事务与后端回收离线契约。`gateway-trust-db-retained-identity.mjs` 仅命名并导出原严格单行审核器 `reviewGatewayTrustRetainedIdentityResult`，两次审核及一次性消费沿用原实现和输出形状，旧 initial/cluster 登记器、原 psql 传输和 deadline 模块不变。新增 `gateway-trust-db-retained-recovery.mjs`，通过原宿主一次性范围消费端口和本地 StartFixture/ReadProcessFixture 装配候选，固定目标、角色与 SQL 名册，拒绝伪造、并发和失败后重复尝试，不接入真实 Docker 执行器、不增加 CLI。
+
+主、观察连接依次共享同一 60000ms 候选截止（工作 48000ms、清理预留 12000ms），通过已验收的 `openGatewayTrustPsql` 可选 deadline 传输。每次完整只读事务 16 次 SQL：BEGIN、六次 SET、首次四元身份及存活进程、两轮既有集群/HBA/23 类空库目录审核、末次四元身份及存活进程、ROLLBACK；两次合计 32 次固定 SQL。只替换原名册的首个身份 SELECT，不复制或放宽原目录审核 SQL。首次与末次身份严格相等；每次成功须确认回滚和本地正常关闭，错误诊断仅保留模块自身固定阶段及清理失败类别，拒绝原始异常及 SQL/进程投影输出。
+
+采用同一原初始目录审核的 noOtherClientSessions 作为观察事务内的更严格候选条件（不引入含操作者 PID 或时间的动态 SQL）；只有主传输正常关闭且独立进程证据明确为不存在，才开启至多一次观察连接。观察连接须同 systemIdentifier、新 backendPid、backendStartMicros 不早于主 transactionStartMicros，并复核同一命名空间和主进程标识。七次独立进程替身投影：主存活两读、主关闭后不存在、观察者存活两读、观察者关闭后主及观察者分别不存在。固定投影绑定 creationId、databaseId、hostFingerprint、容器内 PID、namespaceInode、postmasterPid/startTicks/name；存活仅接受父进程匹配、postgres 名称及合法启动刻度，前后全等；不存在须严格 ENOENT 投影，权限异常、PID 重用、额外字段、命名空间或主进程漂移均拒绝。内核刻度不与 PG 微秒直接比较；进程读每次从总工作截止收紧至最多 5000ms 并复核实际完成时间，不能硬中断同步替身。任何失败仍完成宿主末次复核；公开报告不含 PID、进程刻度、SQL 行或凭据。
+
+最终候选 V8 适配实际执行 12/12 组原候选断言（840 次适配断言，32 个模拟子进程启动及关闭、489 个模拟结果帧），使用远端实际 initial、identity、deadline、psql、host registry 及固定目录源码，模拟 Node 事件、管道、进程、时钟、Buffer/断言环境；这不是实际原生 Node 子进程或真实 PostgreSQL/SCRAM 验收。新增 cases 源码本身使用 node:test 与真实本地 Node 子进程模拟 psql，待维护者实际执行。按原中文检查器 `3b0b0a862ca3b15018d8fbd04cbb8f1eceb99cd9` 提取未修改的扫描循环，对三份候选全文运行 3 文件、零缺少中文；非正式全仓文案检查。核对三份候选 LF 结尾及测试入口同步。实际候选 Blob：identity `22e6e61cf593de7104fccb3de9eb88f25ff8bc74`、recovery `62ff1e1b3f98d2a81f52364fcf1b0965292d25b9`、recovery.cases `11b7790442f189a7ad90c932baad22b88531af8e`。
+
+本轮重新取得 2645 行错误复盘完整原件并逐节筛查相关规则，未逐段人工通读。协作 Linux Node 22.16.0，GitHub 直连 DNS 失败，无 pnpm/Vite+；一次原初始源码本地恢复字节 SHA 不匹配（E-269 同类传输问题），已拒绝且未写入错误原件。故未声称本轮原生 Node、完整 ESM 链接、TypeScript strict checkJs、正式 Vite+、共享配置、全仓中文或文档通过；须执行 Windows 集中增量验收。候选不证明真实进程映射、原子打开凭据、同 UID 原地修改防护、真实后端消失或同刻度 PID 重用防护；实际 /proc 读取器、独立实际授权、文件描述符使用及宿主全流程截止仍待完成。所有实际访问、认证、写入、回收、准入均 false，不触碰原两容器、卷、网络、镜像及回执，不创建第三个容器，不执行数据库操作或清理。PR #308 保持 Draft、Assignee adui-dev，不合并。
+
+#### 2026-12-14 · A9-07c3b2 完整初始事务候选正式验收关闭及原子使用、进程取证设计分界
+
+维护者 Windows 在 `ba1a0892` 对应格式化工作区实际完成保留连接边界及完整初始事务/回收联合专项 27/27（15+12，1995.5118ms，零失败、取消、跳过），Vite+ 958 个文件格式正确、769 个受检文件零警告/Lint/TypeScript 错误，共享配置 11 个 TSConfig 消费端、中文文案 805 个自有代码或配置文件、114 份 Markdown 检查通过。命令链到达 git status --short，差异检查未报告错误，未单独打印退出码。维护者随后推送 `cce7b7d2e4ef5adec3722f36553e751f742cae4b`，远端父提交 `ba1a0892444faef3fdec8c17a1df2beece4b1a29` 与三份 MJS 完整差异已核对，仅排版变化。关闭 §11.8.143 正式代码质量验收，不重复原专项及实际凭据元数据观察；不等同真实数据库后端回收。
+
+继续 §11.8.141 既定凭据原子使用及真实进程取证前置工作，不重排路线。现有元数据双读没有持有文件描述符，原 psql 按固定路径重新打开，现有恢复候选七次进程投影没有持有跨观察的内核身份。下一步先评审受控目录相对打开、实际描述符身份及不可变消费，再评审独立只读取证与同刻度 PID 复用防护；详见 ADR-0080 §11.8.144。
+
+本次文档仅补录既有验收及设计分界，未修改可执行代码、执行新的 Node、Vite+、全仓中文、配置或文档检查。实际凭据打开/读取/使用、真实 PostgreSQL 访问/认证/写入/后端回收及全部准入继续拒绝；保留原双容器、网络、卷、镜像与回执，不安装或复制工具、不创建第三个容器、不重启、不停止或清理，不执行 DDL/DML 或 ACL。PR #308 保持 Draft、Assignee adui-dev，不合并。
+
+#### 2026-12-14 · A9-07c3b2 原子文件描述符及 pidfd 独立 Linux 合成探针
+
+协作独立 Linux 6.18.64 x86_64、Python 3.13.5，核对本机 x86_64 openat2 系统调用号 437 及头文件解析标志。只使用临时合成文件及本次自建子进程，不连接真实 Docker、PostgreSQL、不读取实际凭据。基础探针实际 13/13（UID/GID 0:0；进程 fork 产生一条 Python 多线程弃用警告），独立改用受控子进程后进程专项 3/3、`-W error` 退出 0。另以 setpriv 数值 UID/GID 999:999 且无附加组执行独立合成探针 8/8、`-W error` 退出 0。三次探针存在重叠断言，不合并为不重复的正式用例数量。
+
+实际证实：openat2 相对目录描述符正常、末级及祖先符号链接 ELOOP、向上穿越及既有 procfs 跨挂载 EXDEV，FIFO 仅 O_PATH 元数据识别，未读取内容；目录改名并新建同名目录后，原描述符仍固定旧目录。数值 999:999 下目录 0700、普通文件 0600、单硬链接匹配，但同 UID 原地写入可保持 dev/inode/size 不变而改变已打开文件内容。memfd 封印后写入/增长/缩小拒绝，非 root 同 UID 写入拒绝；指定继承描述符的普通子进程通过 /proc/self/fd 只读重新打开同一合成对象且无 stdout/stderr。pidfd 存活不就绪，退出未 wait 回收时可读且 /proc/stat 状态 Z；本次子进程 wait 后原 pidfd POLLIN|POLLHUP（17）且数字 PID 目录返回 ENOENT。支持 §11.8.144 候选分界，不以描述符固定、封印副本或 poll 可读推定真实凭据来源、认证或后端回收。
+
+独立临时 Python 程序 SHA-256（仅绑定本次实验字节，不是仓库 Blob、固定镜像或验收命令）：基础 `0d7c114b5cc2f71a3d8c4eedd058e121c2b8c6c9bfe24e883fcac459951aead9`，进程复验 `d6d88b08db54bb5ba24f72c69dd927a77353d6cec8221095ae9091c813262625`，非 root `3cf41dfaa0b3ee75faf6c9c83561fdcce7496dfcbbbe17f8c97e46469768f225`。临时合成文件和自建子进程均已回收，未触碰外部进程。
+
+验证限制：三份临时独立探针未纳入仓库、未执行仓库正式 Node/Vite+/类型/配置/中文/Markdown 检查；不是固定 PostgreSQL 镜像、目标 tmpfs、实际 PID 命名空间、libpq、SCRAM、权限隔离或同刻度 PID 复用实测。未完成 AI_MISTAKES.md 2645 行逐段通读，不修改仓库可执行代码或测试入口。下一步仍须按 §11.8.144 在原路线内实现受控目录/不可变使用及原进程身份持有接口；实际访问、认证、写入、回收、启动和生产等准入保持 false。原保留现场不动，PR #308 保持 Draft、Assignee adui-dev，不合并。
+
+#### 2026-12-15 · A9-07c3b2 原子描述符及封印副本离线契约候选
+
+维护者 Windows 已从 `cce7b7d2` 快进至 `20efe6459daf96bd02c179f05a2bdb98ad57bf53`（两笔文档提交、四文件 74 insertions），实际 Vite+ 958 个文件格式正确、769 个受检文件零警告/Lint/TypeScript 错误，114 份 Markdown 检查通过。命令链未报告 Git 差异错误或工作区修改，未单独打印其退出码。远端原 Draft HEAD、父提交及 Assignee 已重新核对，关闭 §11.8.144～145 文档质量验收，不重复原 27 项专项及实际元数据观察。
+
+按 §11.8.144 新增 `gateway-trust-db-retained-credential-boundary.mjs`，使用原宿主登记 beginCluster、固定 owner/容器/代次及独立合成四阶段 open→seal→reopen→release；不接入真实 Docker、文件读取或 psql。WeakSet 拒绝同一端口重复及重入，冻结原请求按对象身份绑定阶段。严格普通数据字段、拒绝访问器/代理/额外字段；固定 999:999、无附加组、目录解析掩码 12（BENEATH|NO_SYMLINKS）与文件解析 13（另 NO_XDEV）、64 KiB tmpfs、挂载根、必需及允许标志、父目录非组/其他用户可写、受控目录 0700、普通源文件 0600/单硬链接、原引导派生长度 117 字节、uint64 inode/挂载和时间投影。
+
+打开阶段三份合成句柄对象唯一，封印阶段要求原父/目录/源句柄与全部投影一致（含纳秒 mtime/ctime），独立 memfd 副本候选固定 0600/999:999/117 字节、与原源设备不同及精确四项 seal mask=15；重新打开只接受继承描述符来源、只读访问、新句柄及同副本元数据。成功必须按固定名册确认五个合成句柄释放、剩余为零；复制、稀疏数组、访问器、附加字段、原投影漂移、错误标志或未释放均拒绝。独立候选复用原 deadline 60000/12000ms（工作 48000ms、每次最多 5000ms），迟到拒绝、工作失败后尽力使用剩余清理预算，末次宿主复核必执行；未来真实装配必须共用原连接阶段截止，不能将独立候选的预算重置为额外许可。同步替身无法硬中断。公开报告仅固定脱敏诊断和候选匹配字段，不输出源/副本内容、摘要、inode、时间或句柄。
+
+协作 Linux Node 22.16.0 本地实际执行 `node --test scripts/gateway-trust-db-retained-credential-boundary.cases.mjs` 18/18（89.316004ms，零失败、取消、跳过、todo），两份 MJS node --check、TypeScript 5.8.3 strict checkJs/noUnusedLocals/noUnusedParameters（本地 Node 类型）通过；原 bootstrap、auth-state、deadline 本地 Git Blob 分别为 `c3f9c2c945796e7f96f2ed5a8a815e08cbcd4baa`、`6cc067977558fd33a3122ee48b312cb14657c268`、`c4b4fbc8edf2f99dbda1c083febe167018756783`，与远端完全一致。首次局部类型检查发现 E-304 的测试错误断言类型过窄及随后重入回调 never 推导，修正后完整局部类型及 18 项通过。原中文检查器 `3b0b0a862ca3b15018d8fbd04cbb8f1eceb99cd9` 在五份 MJS 与六个空配置占位的隔离目录实际通过 11 文件。实测候选 Blob：实现 `94e614ceb5f99702656e9f33e726cfb830fa2a99`，cases `f9edabce0b3f8d8d78d98818f318a44c7af2e697`。新增测试接入原 test:gateway:trust:boundary 与共享配置精确入口，ready 原脚本不变，无新依赖。
+
+本次证据为实际 Node 执行合成投影测试，不是真实文件打开、memfd 数据复制、系统调用、固定镜像、libpq 或真实凭据验收；普通对象的引用身份不是内核 FD，封印证据匹配也不证明源内容真实、复制字节一致或同 UID 原地修改已排除。实际元数据、原子打开、凭据读/验证/使用、集群、数据库访问/认证/写入/后端回收及全部实际准入保持 false。协作环境 GitHub 直连 DNS 失败、无 pnpm/Vite+，完整全仓检查未执行；已重新取得并按 Blob 校验 2645 行错误复盘原文，对全文 1079 个段落机器筛查、核对本次相关规则，并非逐段人工审阅。下一步仍需真实进程身份持有的离线契约及原生取证工具评审；不改旧传输和恢复编排，不安装工具、不创建第三个容器、不打开实际凭据、不访问数据库、不执行 DDL/DML/ACL、停止、重启、清理或生产操作。原保留现场不动，PR #308 保持 Draft、Assignee adui-dev，不合并。
+
+#### 2026-12-15 · A9-07c3b2 持续进程身份持有及回收离线契约
+
+本轮核实原 Draft PR #308 已推进至 `7852e7425b7e8f1aee5ed049341315164743c10d`，§11.8.146 原子描述符候选已存在，仓库记录 Linux Node 18/18，维护者尚未提交该新增专项的 Windows 复验结果，不重复实现或冒称正式验收关闭。沿原路线继续 §11.8.144 的持续进程身份持有候选；保留原凭据边界、旧 recovery、identity、deadline、psql、宿主登记和固定 SQL，不修改既有实现。
+
+新增 `gateway-trust-db-retained-process-boundary.mjs`，仅独立合成投影。消费原宿主范围、冻结请求及端口一次性尝试，复用原严格四元身份行审核器，额外先拒绝代理、访问器、隐藏及额外字段、稀疏或非普通行数组。固定七次读取：主绑定、主复核、主回收、观察绑定、观察复核、主末次消失、观察回收，再执行一次释放；主进程和两个后端各持有独立 pidfd/目录句柄替身，共六个，按引用身份防复制和跨角色重用。固定引导 exec 交接的 PID 1/父 PID 0 为本代候选约束，实际映射仍须取证；绑定 proc 文件系统、挂载 ID、读取者与主进程 PID 命名空间、postgres 名称、父进程、启动刻度、SQL 后端 PID、首次前后目录对象、存活状态 R/S/D 及 poll=0。复核允许存活状态变化，拒绝主进程或任何原句柄漂移，即使数字 PID 和刻度未变也拒绝；内核刻度不与 SQL 微秒换算。观察后端须新 PID、同 systemIdentifier、后端启动时间不早于主事务开始；仅前次主回收证据成功才进入观察阶段。回收必须同一原 pidfd/目录句柄、候选 poll=17（POLLIN|POLLHUP，依据 §11.8.145 局部实证）且前后数字 PID 查找均 ENOENT；仅退出可读、僵尸、权限失败、重新出现及同刻度替换均拒绝。成功逆序释放六句柄、关闭且剩余零；工作失败后仍尝试释放，校验密集唯一有效名册至少包含全部已登记句柄，释放异常单列诊断，末次宿主复核必执行。同步替身不保证硬中断；独立离线候选沿用 60000/12000ms 截止及每次至多 5000ms，拒绝迟到，未来真实端口必须与连接和凭据使用共用同一阶段截止及清理预算。
+
+协作 Linux Node 22.16.0 本地实际 `node --test scripts/gateway-trust-db-retained-process-boundary.cases.mjs` 27/27（138.591437ms，零失败、取消、跳过、todo），两份 MJS node --check、TypeScript 5.8.3 strict checkJs/noUncheckedIndexedAccess/noUnusedLocals/noUnusedParameters（本地 Node 类型）通过。首轮 26/26 后更严格类型检查出现两处 TS2532，增加显式事务行存在断言，见 E-305；再加入工作失败后释放名册缺失回归，最终 27 项通过。三份真实导入本地 Git Blob 与远端一致：auth-state `6cc067977558fd33a3122ee48b312cb14657c268`、deadline `c4b4fbc8edf2f99dbda1c083febe167018756783`、identity `1ffcb5f60db0c22046807038e5855ded2445ab33`；候选实现 `439c8181e8f1e0ae4b9e329f3551c9d68decada3`、cases `d89fd198dacd67e11eb127e42438fdc74825cad4`，与 GitHub Blob 一致。原中文检查器 `3b0b0a862ca3b15018d8fbd04cbb8f1eceb99cd9` 在五份 MJS 与六个空配置占位的独立目录检查 11 文件通过。新增案例接入 test:gateway:trust:boundary 与共享配置精确入口（静态比较一致），ready 不变，无新依赖。
+
+本次仅 Node 合成证据审核，不执行实际 /proc、pidfd 系统调用、真实身份绑定、Docker、凭据读取或数据库操作；对象引用不是内核句柄，初次绑定真实竞态、同刻度实际 PID 重用、固定镜像、权限、真实进程及端口回收、libpq 与 SCRAM 仍未验证。候选不证明实际后端回收、凭据原子使用或认证，全部实际准入字段继续 false。重新取得并核对当前 2652 行错误复盘原文（Blob `ba3496e549a009331062b97a63cd239bc2b09c2a`），对全文 785 个空行分隔段落程序化筛查并核对相关规则，未逐段人工审阅。协作环境 GitHub 直连 DNS 失败，无 pnpm/Vite+；未执行仓库正式 Vite+、全仓配置、中文、Markdown 或真实运行验收。下一步按原路线进行原生取证工具、固定镜像能力及凭据和进程持有的统一装配评审，不安装工具、不创建第三容器、不打开实际凭据、不连接数据库、不执行 DDL/DML/ACL、停止、重启、清理或生产操作。原保留现场不动，PR #308 保持 Draft、Assignee adui-dev，不合并。
+
+#### 2026-12-15 · A9-07c3b2 原生取证工具与统一装配实证评审
+
+在原 Draft `26f80a9bc881a8c55d3fac223c52cda9098e0067` 核对自 `20efe645` 后两笔提交（7852e742、26f80a9b）、13 个变更文件；§11.8.146 原子描述符 18 项及 §11.8.147 持续进程 27 项均已存在，原仓库 Linux Node 18/18、27/27 记录保留。本轮不重做实现、不冒称新增 45 项 Windows 已验收。
+
+独立协作 Linux 6.18.64 x86_64 实际 libpq 17.11（PQlibVersion=170011）合成专项 12/12，C 原生进程专项 8/8。二者均以数值 UID/GID 999:999、无附加组、no-new-privs=1 执行；libpq 探针另核对 CapEff=0。libpq 使用临时独占目录中的不存在 Unix Socket 路径，PQconnectStartParams 仅尝试该不存在地址并始终 CONNECTION_BAD，PQpass 只在内部比较固定合成文本，未建立数据库连接。继承封印 memfd 供 libpq 重新打开和选取合成密码成功；不继承、主机/端口/数据库/角色错配、组可读权限均拒绝。四项封印（掩码 15）拒绝写、增长、缩小，但 fchmod 仍可从 0600 变为 0640；恢复合成对象 0600 后另一独立测试子进程成功。故封印只保护数据及长度，不能代替权限复核，更不能证明原文件来源。C 探针经 cc -std=c17 -Wall -Wextra -Werror -O2 -static 实际编译为静态 x86-64 ELF，在本机验证 procfs 类型、statx AT_EMPTY_PATH 的挂载/设备/inode、两次受限相对目录查找、pidfd fdinfo 的本机 PID、可读取的子进程 PID 命名空间、僵尸和实际 waitpid 回收、旧目录无法读取已回收进程 stat，以及不可转储的同 UID 子进程命名空间读取 EACCES/EPERM 拒绝。未添加权限或修改任何外部进程。
+
+独立临时实验程序 SHA-256（仅绑定本轮本机合成探针，不是仓库可执行入口）：Python/libpq `34c0d69c54564b55fbdb14b19603653d58c7b20ffefb7af0c4df194e0c31d8c3`；C 源 `60b0d2c044b67a8cd9f761ea4d98bc76d6dd19ee397e89cc07f1983a7923a30c`，静态 ELF `52ffddf82e5b79ffa171ce080883f0fb46ee266b0772dccaf6827fb9c68f8622`。临时探针文件及自建子进程已回收，不作为固定镜像构建物。V8 实际远端 Blob：credential-boundary `94e614ceb5f99702656e9f33e726cfb830fa2a99`、cases `f9edabce0b3f8d8d78d98818f318a44c7af2e697`、bootstrap `c3f9c2c945796e7f96f2ed5a8a815e08cbcd4baa`、auth-state `6cc067977558fd33a3122ee48b312cb14657c268`、deadline `c4b4fbc8edf2f99dbda1c083febe167018756783`。该适配使用普通对象深比较、无代理的限定测试、确定性时钟和 ASCII 字节长度替身，不是原生 Node 执行。
+
+源码审查发现 E-306：`gateway-trust-db-retained-credential-boundary.mjs` 的 handles 仅在 reopen 成功后一次性赋值；之前 open 或 seal 已核验句柄、后续阶段失败时，release 对空名册只检查 closed/remaining，不核对已登记原句柄。实际远端实现、原 cases 夹具、bootstrap、auth-state、deadline 经 V8 有限内置替身执行，正常路径 1/1，两个定向异常（seal 或 reopen 错阶段后返回空释放名册）均拒绝工作但没有附加“释放未确认”，复现诊断缺口 2/2。没有实际文件句柄或泄露，不产生成功报告。下一代码批次须先修复逐阶段登记及失败释放审核，参考现有进程候选的密集唯一名册和原句柄覆盖断言；不放宽正常释放契约或重试限制，补齐负向回归。
+
+固定镜像与装配审查结论：原工具 Dockerfile 只装配固定 Node、Prisma 依赖、一次性探针；默认入口 /bin/false，工具 UID 10000，已退出。原 native-tool 宿主核验明确只共享网络、PidMode 为空、只读根、CapDrop ALL、no-new-privileges，既不共享 PID 命名空间，也不共享数据库凭据挂载。不得从网络共享推定可读取数据库 /proc 或凭据，不重启旧工具、不扩大权限、不复制或安装工具到当前保留数据库。当前保留数据库的固定原生 helper 是否存在、运行权限、实际内核/seccomp、真实 PG19 libpq 及镜像供应链未取证。原 credential、process 与 recovery 各自消费 beginCluster 原登记并创建独立 deadline，不能串接三份公开候选报告；统一装配须由单一内部范围消费一次原登记、在凭据打开前建立原连接阶段 60 秒截止（48 秒工作/12 秒清理），内部阶段复用私有身份与同一预算；不重复登记、签发外部凭证、重新打开不受控路径或为两个连接重置截止。新增端口和描述符关闭须计入剩余清理预算，原 psql 两次关闭最坏局部预算已经合计 12 秒，不能据此声称新增端口存在额外清理时间；需要先完成合成装配和关闭矩阵，预算不足即拒绝。
+
+本轮仅提交文档、真实本机合成实验记录、源码审查和 E-306 复现；未修改仓库可执行代码（当前 2658 行 AI_MISTAKES.md 已重新取得，未完成逐段通读）。本机 GitHub 直连 DNS 失败，无 pnpm/Vite+；未重新运行原生 Node 45 项、仓库正式工具链或全仓文档检查。实验非实际 PostgreSQL 19 镜像/libpq、容器内 seccomp、真实身份竞争、同刻度 PID 重用或 SCRAM。所有实际凭据打开/读取/验证/使用、数据库访问/认证/写入、实际后端回收、启动、计划与生产准入均保持 false。原双容器、网络、卷、镜像及回执不动，不安装或复制工具，不创建第三容器、不连接真实数据库、不停止、重启、清理或执行 DDL/DML/ACL。PR #308 保持 Draft、Assignee adui-dev，不合并。
+
+#### 2026-12-15 · A9-07c3b2 E-306 凭据描述符逐阶段登记及释放门禁修正
+
+在 §11.8.148 已复现的 E-306 基础上，最小修改 `gateway-trust-db-retained-credential-boundary.mjs` 及其 cases。原 open 审核成功立即登记父目录、受控目录和源文件三个私有句柄，seal 成功追加封印副本，reopen 成功追加重新打开句柄。无论工作是否成功，release 均核对普通密集数组、最多五项、合法冻结合成句柄、无访问器/代理/附加字段及引用唯一性，必须覆盖所有此前已登记原句柄。成功仍严格要求原五项及原顺序；失败允许有限额外合法合成句柄和不同顺序，以覆盖后续阶段可能已取得但尚未审核的对象，不从失败证据签发成功报告。未通过阶段审核的实际资源是否存在不能由合成名册证明，仍不签发真实回收或准入。释放不完整单独附加“释放未确认”；保留原阶段诊断、截止、一次性尝试、末次宿主复核及脱敏。
+
+新增六组回归：seal 失败后空/复制/重复/缺失名册、reopen 失败后遗漏封印副本、两种失败但已登记原句柄完整释放、失败路径稀疏/访问器/代理/附加字段/非法句柄/超量名册，以及成功原顺序约束。读取实际远端原实现与测试及三个导入依赖，原 18/18（1449 次适配断言）；修复前扩展测试 21/24，三组新增负向回归复现 E-306；修复后实际候选 V8 适配 24/24（1876 次适配断言，零失败）。适配采用普通对象深比较、ASCII 字节长度、确定性时钟、同步测试断言及受跟踪 Proxy 替身，并非原生 Node、完整 ESM 链接或正式类型检查。候选 Git Blob：实现 `a3c84d39e6bc9709cdbd7facddee305a649c0e84`、cases `05e8050de08020b1c062001e02406ed0bd98fe2d`。原测试入口已同时包含两个候选文件，与共享配置断言一致，无需修改 package.json、依赖、锁文件或 ready。
+
+协作环境 Node 22.16.0、TypeScript 5.8.3，GitHub 直连 DNS 失败，未恢复完整原件至本地，因此不声明本轮原生 Node、严格类型、Vite+、全仓中文、共享配置或文档检查通过。重新取得当前 2665 行 AI_MISTAKES.md（Blob `7c9f6d870ee86b9302f470f08459f013df898404`），程序化遍历 789 个空行分隔段落并核对相关条目，未完成人工逐段通读。E-306 仅候选局部验证通过，待 Windows 正式验收；新增凭据专项 24 项加原持续进程专项 27 项，目标 51/51。原双容器、网络、卷、镜像及回执不动；不安装/复制工具、不创建第三个容器、不读取实际凭据、不访问真实数据库、不执行 DDL/DML、ACL、停止、重启、清理或生产操作。所有实际访问、认证、写入、后端回收、原子打开及生产准入继续 false，PR #308 保持 Draft、Assignee adui-dev，不合并。统一内部范围和截止装配仍待开发。
+
+#### 2026-12-15 · A9-07c3b2 统一内部取证范围与清理预算装配评审
+
+本批沿用原成功代次与 PR #308，在父提交 `a2a4ed09` 审核实际 retained-auth-state、retained-deadline、retained-credential-boundary、retained-process-boundary、retained-recovery、retained-identity 和 psql 源码。三个公开候选各自消费一次原宿主登记、建立独立截止，不能直接串接；凭据候选在返回前释放全部五个描述符，持续进程候选在返回前释放六个句柄，旧 recovery 则只保存数值投影。原 psql 固定参数仍指向源 pgpass 路径，不具备封印描述符继承交接。任何公开报告、原文件路径、单独 PID/启动刻度或复制对象均不能充当下一阶段的授权。
+
+实际 Linux Node.js 22.16.0 独立专项 8/8，原 deadline 文件经 `git hash-object` 核对为 `c4b4fbc8edf2f99dbda1c083febe167018756783`，与远端一致，node --check 通过。确定性时钟专项验证单一预算扣减、两连接串行且拒绝第三次/复制、48 秒工作边界、失败后仅余清理、共享清理耗尽、时钟倒退永久拒绝、60 秒精确截止拒绝、连接完成不代表描述符释放。仅使用现有实际截止模块与临时独立断言，未运行联合装配、原仓库 51 项或完整 Node/Vite+ 质量链；GitHub 直连 DNS 失败。当前错误复盘原文 2671 行，Blob `4584928be5e4287bdde48b58665691a492bc9dea`，已程序化筛查全文及复核相关条目，但未完成逐段通读。按 AGENTS.md 本批仅更新设计和实际局部验证记录，不修改仓库可执行源码或测试。
+
+下一代码批次保持原固定 60 秒（48 秒工作、12 秒预留清理），只消费一次原宿主范围，在原子打开之前建立唯一内部截止；原五个凭据描述符持有至两次串行连接及后端回收结束，原主进程、主后端、观察后端各一对持久句柄分别随事务身份绑定。原固定 SQL 名册、两次目录及四元身份复核、回滚与本地关闭顺序不变；原 psql 路径参数不得直接接入封印交接。详细阶段、失败与清理矩阵见 ADR-0080 §11.8.150。不得签发可复用外部句柄或连接许可，不更改总预算或固定 SQL，不将离线通过标为实际准入。Windows 正式 51 项仍待验收。本次不连接数据库、不读取实际凭据、不安装工具、不创建、启动、停止、删除容器或更改网络、卷、镜像、DDL/DML、ACL、现场与生产；所有实际访问、认证、回收、写入与准入继续 false。PR #308 保持 Draft、Assignee adui-dev，不合并。
+
+#### 2026-12-15 · A9-07c3b2 统一离线取证装配候选
+
+在原 Draft PR #308 的 `650ae3dc` 上落实 ADR-0080 §11.8.150 的离线装配，新增 `scripts/gateway-trust-db-retained-assembly.mjs`，仅追加原凭据、持续进程及固定事务审核器的内部复用出口，不改变已有独立候选入口、固定 SQL、依赖、锁文件、数据库 Schema、既有实机入口或生产门禁。原宿主范围仅消费一次；在原子打开前建立唯一 60 秒截止（48 秒工作、12 秒预留清理），逐阶段登记五个原凭据合成句柄。两次连接使用同一冻结封印合成绑定，不构造旧源 pgpass 路径参数；直接复用原 psql 管道审核、固定六项设置、两轮初始目录和 23 类空库、两次四元身份、回滚及关闭。每次事务的首次和末次进程投影与同一管道实际查询返回的四元身份比较；主进程、主后端和观察后端原六个合成句柄持续持有，禁止与凭据句柄交叉复用。主连接关闭及独立回收成功才进入观察连接；末次审核两后端回收。进程逆序释放与凭据释放独立尝试，失败路径仍核对已登记原句柄；原统一剩余预算不足拒绝，不恢复截止或登记。末次宿主复核仍须尝试；错误仅保留固定阶段及固定事务诊断，成功报告不返回句柄、路径或授权。真实描述符继承、凭据内容、原生工具、真实数据库和实际后端回收仍未证明，全部实际准入保持 false。
+
+原 `gateway-trust-db-retained-recovery.cases.mjs` 新增 12 组联合回归，总计 24 项；原 boundary 集中入口已包含该文件，无需改变 package.json 或共享配置。使用远端实际候选源码、原固定事务模块及原模拟程序的 V8 适配最终 24/24（原 12、新 12），2151 次适配断言、64 个模拟进程启动及关闭事件，零失败。覆盖单一原登记、同一封印绑定、双事务顺序、复制/并发、封印失败、事务/回滚/关闭失败、进程事务错配/句柄替换/跨类型复用、主后端未回收、观察连接异常、独立双释放、统一预算耗尽、失败名册覆盖及末次宿主漂移。V8 采用 Node 子进程/事件、Buffer、断言、计时器、随机数、util 等有限替身，不是原生 Node 子进程、完整 ESM 链接、类型检查或 Windows 正式验收。本轮另在 Linux Node 22.16.0 复验原截止模块独立 8/8，原 Blob c4b4fbc8edf2f99dbda1c083febe167018756783 一致；不将八项临时断言计入仓库正式测试数。
+
+编码前通过连接器重新读取当前 AI_MISTAKES.md 全文原件（2671 行，Blob 4584928be5e4287bdde48b58665691a492bc9dea），程序化逐行筛查并复核相关条目；未进行逐段人工通读。GitHub 直连 DNS、完整原件本地恢复、固定 pnpm/Vite+ 均未具备，故本次不能宣称原生联合 Node、严格类型、正式配置/中文/文档及全仓质量通过。候选实现及测试的 Git Blob 已固定，Windows 集中增量应为凭据 24 + 持续进程 27 + 回收/联合 24 = 75 项。原 51 项尚未取得维护者正式实测，不重复已通过的无关专项。原保留双容器、网络、卷、镜像与回执不动；无实际凭据访问、数据库连接、认证、DDL/DML、ACL、启动、停止、清理或生产操作。仍需原生专用工具的来源/构建/镜像/权限/内核能力、真正继承描述符与同连接 SCRAM、实际集群身份、45 项新增对象只读预览及后续基准和准入专项。PR #308 保持 Draft、Assignee adui-dev，不合并。
+
+#### 2026-12-15 · A9-07c3b2 Windows 75 项验收关闭及原生合成能力自检候选
+
+维护者 Windows 从 `20efe645` 快进到 `b57b8a47`，对格式化工作区执行原子描述符 24/24、持续进程身份 27/27、回收及联合装配 24/24，合计 75/75（3574.4342ms，失败、取消、跳过、todo 均为 0）；Vite+ 963 个文件格式正确、774 个受检文件零警告/Lint/类型错误、共享配置 11 个消费端、中文 810 文件、Markdown 114 份、Git 差异检查通过。维护者实际提交并推送 `05051020ebdfd58f8b4748f986ce8cb50b012e96`，远端确认其为原 `b57b8a47` 的单一后继，8 份格式化变更；对照文本及规范化差异未发现有意业务逻辑或断言变化（不是完整 AST 等价证明）。E-306 的候选释放门禁与统一离线装配正式 Windows 质量验收关闭，不重复这 75 项；不关闭真实句柄、凭据、数据库或安全准入。
+
+新增 `scripts/gateway-trust-db-native-capabilities.c`（固定 236 行、11368 字节，Git Blob `e46f72e4e920b0ff3d44693ad3584ee47f8d1f60`，源码 SHA-256 `03891c38578423412323a0dbdda9ba07eb60fef696f17c332471509557fd1eda`），将 §11.8.148 临时实验后的独立内核能力测试固化为仓库自有、单一 `--self-test` 的合成自检源码。要求真实/有效 UID 与 GID 均为 999、无附加组、no-new-privileges=1、effective/permitted/inheritable capability 均为 0。只操作本程序自建 0700 临时目录、0600 合成文件、自建匿名 memfd 及自建子进程；固定 openat2 BENEATH/NO_SYMLINKS/NO_XDEV、statx AT_EMPTY_PATH 非零挂载 ID、同新建对象的两次描述符查找及符号链接/越界拒绝；封印 15 后验证写入/缩小/扩展均 EPERM，仍允许 chmod，恢复 0600 后 fork 子进程只重新打开本程序合成对象，比较设备、inode、权限、长度、零硬链接、封印位和固定合成字节；验证 procfs、原子相对查找、同本机子进程 PID 命名空间、pidfd 存活、退出事件、waitpid 回收及原目录 stat 不可再打开。无外部 PID/文件名/口令参数、实际凭据路径、网络、libpq、SQL、Docker 接口或实际数据库操作；仅在全部局部工作及回收检查通过时输出一行固定 JSON，失败无成功报告，退出码 2 参数、3 身份、4 文件、5 封印、6 进程。独立 Linux 实验需外部总超时监督，局部 pidfd 观察 2 秒不证明整体强制取消。仅 fork 继承，不证明 exec 继承、真实 PostgreSQL 19/libpq 或真实后端身份绑定。
+
+新增独立构建配方 `deploy/docker/Dockerfile.gateway-trust-native-capability`（Git Blob `05b1e958d0d8c62c3c24f44beb2da76acf547c71`）：复用原固定 linux/amd64 Node 24.18.0-bookworm 基础镜像摘要 `sha256:5711a0d445a1af54af9589066c646df387d1831a608226f4cd694fc59e745059` 仅作编译阶段，专用 context 仅固定 `probe.c` 与 Dockerfile，校验源码 SHA-256、RUN network=none、严格 C17 静态编译、记录 ELF SHA-256；最终 scratch 仅装配 root:root 0555 ELF 与 0444 摘要文件、数值 USER 999:999、固定 source/scope 标签、无 shell/网络客户端/库/卷；默认空 CMD 触发参数拒绝退出 2。选择 scratch 是独立合成能力候选，避免继承 PostgreSQL 镜像的 VOLUME、入口和凭据环境；不能将该镜像未来的内核能力结论直接当成保留数据库容器证据。尚无目标编译镜像实际工具链、实际 BuildKit 输出、Image ID/平台清单/config/DiffID、归档独立 ELF 字节或 Docker Desktop seccomp/隔离运行证据；配方未执行，不能宣称已构建或镜像固定身份已核验。实际构建、镜像导出与独立隔离运行应分开授权，后续独立合成容器也不得共享保留现场 PID、网络、秘密、卷或宿主资源。禁止给旧容器安装/复制本轮本机 ELF 或增加任何 capability。
+
+协作 Linux 6.18.64 x86_64、Debian GCC 14.2.0、glibc 2.41 使用 `cc -std=c17 -Wall -Wextra -Werror -Wpedantic -O2 -static -fno-ident -Wl,--build-id=none` 编译。初版在封印阶段实际退出 5；独立合成诊断显示 memfd statx 掩码 0x173f 含挂载 ID 位，但数值为 0，不能直接复用普通挂载 inode 的非零 ID 检查。修正后普通文件和 procfs 的 statx 约束保持，匿名 memfd 使用独立 fstat 与原对象元数据和封印审核（E-307）。最终重复两次编译所得 ELF SHA-256 均为 `0e6997518b72de103484140d0921e5a0f45a85bb30ad43f3e73a82568789fc23`，cmp 相同；readelf 实际确认为 ELF64 x86-64 EXEC，无 INTERP、无动态段。这只是协作机同工具链字节一致，不是固定 Node 编译镜像的预期 ELF 摘要。独立 10 项实际进程回归全部通过：正常及重复运行各退出 0、无/额外/错误参数各退出 2、root/错 UID/错 GID/额外附加组/缺少 no-new-privileges 各退出 3；两次成功 JSON 精确匹配预期字段，八次拒绝 stdout/stderr 均为空，所有测试 stderr 为空，10 秒外部超时均未触发，随机合成临时目录零残留。GitHub 已创建源码 Blob 与本机 git hash-object 完全相同；临时本机 ELF、调试副本和构建产物不是正式制品，不提交、不移植。
+
+编码前重新取得当前 AGENTS、ROADMAP、PROJECT_CONTEXT、VALIDATION、ADR、相关需求/设计与仓库规范，并取得 AI_MISTAKES.md 2671 行原件（Blob `4584928be5e4287bdde48b58665691a492bc9dea`）程序化筛查全文与复核相关条目，未完成逐段人工通读。协作环境 GitHub 直连 DNS 仍失败，无 Docker、pnpm 或 Vite+；本轮不声明新增配方实机构建、镜像身份、Windows 或全仓正式质量通过。保留原双容器、网络、卷、镜像及回执不动，不实际创建第三容器、不运行旧工具、不连接数据库、不读取实际凭据、不执行 DDL/DML、ACL、清理、启动、停止、重启或生产操作。fixedImageVerified、actualCredentialAccessed、databaseAccessed、databaseAuthenticated、databaseBackendsReclaimed、productionAdmitted 等仍为 false。PR #308 保持 Draft、Assignee adui-dev，不合并。下一步先完成专用 context 与构建输出的实际固定身份和静态归档验证，再申请独立合成隔离能力运行；原保留现场的 helper 位置、权限、实际 libpq、同连接 SCRAM 和源字节真实性仍须独立证明。
+
+### 2026-12-15 · A9-07c3b2 原生能力镜像增量验收
+
+2026-12-15：维护者 Windows 在 ea86cbb2 完成增量静态验收（774 个文件零警告、零 Lint/类型错误，811 个中文文案文件、114 份 Markdown 通过，git diff --check 和 git status --short 无异常输出）。原 75 项正式离线回归继续有效。本批新增独立原生能力镜像构建与归档审核，不修改原保留现场。
+
+协作环境 Node 22.16.0 实际执行新增 10 组回归，10/10 通过，0 失败/取消/跳过/todo（最终复验 157.907024ms）；使用真实 Node、文件系统与合成 Docker 端口/OCI 归档，覆盖身份、元数据与层篡改、载荷名册/权限、ELF 结构、材料绑定、独立确认、上下文回收、失败留证、重复操作、回执及导出前后身份漂移。原 C 源与配方恢复字节均匹配远端 Git Blob；实际严格静态编译后由新增 ELF 审核器通过，ELF SHA-256 与上一批协作机结果相同（0e6997518b72de103484140d0921e5a0f45a85bb30ad43f3e73a82568789fc23）。三个 MJS 通过语法检查；核心审核模块局部 checkJs/type check 允许隐式 any，不作为正式 Vite+ 验收。协作环境无 Docker/pnpm/Vite+，未实际构建、导出镜像或运行容器；新 Windows 正式质量检查及目标 Docker 证据仍待执行。
+
+```powershell
+git pull --ff-only &&
+vp check --fix &&
+node --test scripts/gateway-trust-db-native-capability-image.cases.mjs &&
+vp check &&
+pnpm run config:check &&
+pnpm run messages:check &&
+pnpm run docs:check &&
+git diff --check &&
+git status --short
+```
+
+质量检查通过后，本批只执行构建确认：
+
+```powershell
+node scripts/gateway-trust-db-native-capability-run.mjs --confirm-build-gateway-trust-native-capability
+```
+
+预期状态 `GATEWAY_TRUST_NATIVE_CAPABILITY_BUILD_RECORDED`，contextReclaimed、candidateImageRetained 为 true，archivePayloadVerified、containersCreated、fixedImageVerified、actualCredentialAccessed、databaseAccessed、startupAdmitted、productionAdmitted 为 false。完整返回 JSON 与固定证据目录须保留。异常保留原始证据，禁止自动重试、覆盖或删除。审核入口为 `node scripts/gateway-trust-db-native-capability-run.mjs --confirm-review-gateway-trust-native-capability`，仅在审阅真实构建回执并另行明确确认后执行；审核不得启动容器。
+
+门禁：先完成本批 Windows 增量检查，再单独执行构建确认；审核须在审阅实际构建回执后另行确认；本轮不启动任何候选容器。不修改既有数据库/工具容器、镜像、网络、卷、真实凭据，不访问/认证数据库，不执行清理、DDL/DML、ACL 或生产操作。fixedImageVerified、sourceAuthenticated、startupAdmitted、productionAdmitted 等不得提前置真。PR #308 保持 Draft、Assignee adui-dev，不合并。
+
+### 2026-12-15 · A9-07c3b2 原生能力镜像 Windows 静态验收与实际构建失败
+
+维护者 Windows 从 `ea86cbb2` 快进至 `7dbcc1b9`，格式化工作区新增专项 10/10（151.4002ms，零失败、取消、跳过、todo），Vite+ 966 个文件格式正确、777 个受检文件零警告/Lint/类型错误，11 个 TSConfig 消费端、中文 814 文件、Markdown 114 份及 Git 差异检查通过。维护者提交并推送 `d25593be6a6d1f5b69f14c61e6fc0b6119847a0f`；GitHub 确认为原提交的唯一直接后继，变更仅三份能力镜像 MJS。此前 75 项正式离线回归仍有效，不重复要求验收。
+
+随后固定构建命令仅返回“可信采集原生能力镜像操作未完成，外部诊断已脱敏；保留证据，禁止自动重试”，未提供成功 JSON、实际退出码、证据目录名册或 Docker 构建阶段信息。源码显示外层仅保留 CapabilityRunError；动态导入、本机 Runner、固定材料/目录和共享构建器检查、最终回执写入等其他异常可能落入同一通用分支。构建阶段内部的受控失败通常另有固定阶段，故不能从该输出断言 Docker 已开始构建或推定具体根因。原拒绝保持，实际镜像构建、归档及隔离运行未验收。
+
+**下一次仅只读诊断，不执行构建。** 在仓库根目录使用 PowerShell 7 运行以下临时观察命令。它调用原固定确认的纯参数审核、固定本机 Docker Runner、原材料读取及原默认 builder 检查，不调用 build/review 编排、不启动构建器、不读证据正文、不读取凭据。仅输出固定阶段、布尔比较、名册计数和四个固定文件的大小；不回显原始异常、Docker stdout/stderr、环境值或未知文件名。该命令尚未在维护者 Windows 实际运行，结果只代表当前预检及文件名册观察。
+
+```powershell
+@'
+import { lstatSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+const root = process.cwd();
+const report = { currentPreflight: "未完成", rejectedStage: null, evidenceDirectory: "未核验" };
+let stage = "加载能力镜像模块";
+let fixedDirectory;
+try {
+  const entry = await import("./scripts/gateway-trust-db-native-capability-run.mjs");
+  const image = await import("./scripts/gateway-trust-db-native-capability-image.mjs");
+  stage = "确认参数及环境覆盖检查";
+  entry.requireGatewayTrustCapabilityConfirmation(["--confirm-build-gateway-trust-native-capability"], process.env);
+  stage = "加载本机 Docker Runner";
+  const { createLocalDockerRunner } = await import("./scripts/docker-opcua-lab.mjs");
+  stage = "加载固定文件及构建器审核模块";
+  const helpers = await import("./scripts/gateway-trust-db-native-build-run.mjs");
+  fixedDirectory = helpers.fixedDirectory;
+  stage = "加载归档管道模块";
+  await import("./scripts/gateway-trust-db-native-export.mjs");
+  stage = "本机 Docker 连接预检";
+  const runner = createLocalDockerRunner();
+  stage = "固定 C 源码读取";
+  const source = helpers.readBounded(join(root, "scripts/gateway-trust-db-native-capabilities.c"), 65536);
+  stage = "固定构建配方读取";
+  const recipe = helpers.readBounded(join(root, "deploy/docker/Dockerfile.gateway-trust-native-capability"), 16384);
+  stage = "固定材料字节审核";
+  image.reviewGatewayTrustCapabilityMaterials(source, recipe);
+  stage = "默认内置构建器审核";
+  helpers.requireBuiltinBuilder((args, showOutput, timeout) => {
+    const result = runner.run(args, showOutput, timeout);
+    report.builder = { commandSucceeded: !result.error && result.status === 0 };
+    if (report.builder.commandSucceeded && typeof result.stdout === "string") {
+      const field = (name) => result.stdout.split(/\r?\n/u).filter((line) => line.startsWith(name + ":")).map((line) => line.slice(name.length + 1).trim());
+      const names = field("Name");
+      const endpoints = field("Endpoint");
+      const drivers = field("Driver");
+      const states = field("Status");
+      Object.assign(report.builder, {
+        nameCount: names.length,
+        namesMatch: names.length === 2 && names.every((name) => name === "default"),
+        driverMatches: drivers.length === 1 && drivers[0] === "docker",
+        endpointMatches: endpoints.length === 1 && ["default", "npipe:////./pipe/docker_engine", "npipe:////./pipe/dockerDesktopLinuxEngine"].includes(endpoints[0]),
+        statusMatches: states.length === 1 && states[0] === "running",
+        errorFieldCount: field("Error").length,
+        driverOptionsFieldCount: field("Driver Options").length
+      });
+    }
+    return result;
+  });
+  report.currentPreflight = "通过";
+} catch {
+  report.currentPreflight = "拒绝";
+  report.rejectedStage = stage;
+}
+if (fixedDirectory) {
+  try {
+    const parent = fixedDirectory(join(root, ".artifacts"));
+    const directory = fixedDirectory(join(parent, "gateway-trust-native-capability"));
+    report.evidenceDirectory = "存在";
+    report.evidenceEntryCount = readdirSync(directory).length;
+    report.evidenceFiles = {};
+    for (const name of ["metadata.json", "iid.txt", "inspect.json", "build-receipt.json"]) {
+      try {
+        const stat = lstatSync(join(directory, name));
+        report.evidenceFiles[name] = { regularSingleLink: stat.isFile() && stat.nlink === 1, bytes: stat.size };
+      } catch (error) {
+        report.evidenceFiles[name] = error?.code === "ENOENT" ? "缺失" : "未核验";
+      }
+    }
+  } catch (error) {
+    report.evidenceDirectory = error?.code === "ENOENT" ? "缺失" : "未核验";
+  }
+}
+console.log(JSON.stringify(report, null, 2));
+'@ | node --input-type=module -
+```
+
+原目录缺失不证明从未尝试构建；目录存在且元数据缺失不证明镜像不存在；metadata/iid 存在但 inspect 缺失也不能单独认定某一审核条件失败；inspect 存在而正式回执缺失不得追认成功。原构建失败及本次观察分开记录。若预检通过仍需结合证据名册定位原阶段，不自动重试。
+
+下一步仅通过现有只读导出函数核对当前预检及固定证据目录名册，参见 VALIDATION 的本批追加说明；当前观察不追认此前的成功构建或恢复原授权。禁止重试、覆盖、删除/重命名失败证据或镜像、启动任何候选容器、操作原双容器/网络/卷、读取实际凭据、访问数据库、执行 DDL/DML/ACL 或生产操作。所有实际准入继续关闭。PR #308 保持 Draft、Assignee adui-dev，不合并。
+
+本批仅更新文档及只读观察操作说明，不修改仓库可执行源码、依赖或配置。已取得当前 2680 行 AI_MISTAKES.md 原文并核对 E-204、E-224、E-289、E-294 的同类诊断问题，未完成逐段通读，不开始代码修改。当前新文档正式 Vite+ / docs:check 未执行。
+
+### 2026-12-15 · A9-07c3b2 原生能力镜像只读预检通过及 E-308 分阶段诊断候选
+
+维护者 Windows 在 `0dc61276` 完成 Vite+ 966 个格式文件、777 个受检文件零警告/Lint/类型错误、114 份 Markdown 及 Git 差异检查。执行 §11.8.154 的只读诊断，currentPreflight=通过、rejectedStage=null、evidenceDirectory=缺失；builder.commandSucceeded=true、nameCount=2、namesMatch/driverMatches/endpointMatches/statusMatches 均 true、errorFieldCount=0、driverOptionsFieldCount=0。当前本机 Docker Runner、固定材料读取/字节审核及默认内置构建器预检通过；当前固定证据目录不存在。该观察不证明上一次失败的唯一根因、未曾调用 Docker、原父目录可写或此前不存在镜像，不追认原构建回执。
+
+E-308 最小诊断候选仅修改 `scripts/gateway-trust-db-native-capability-run.mjs` 与原 cases：固定材料分别读取及字节审核、默认构建器、证据父目录准备/身份、候选目录独占创建/身份、临时上下文创建/材料写入/复核、原始 metadata/IID 读取、镜像检查、回执审核、inspect 及最终回执写入分别标注固定阶段；真实 CLI 动态导入、Docker 预检、仓库根目录解析、构建/归档编排和结果输出不再统一吞掉异常阶段。只传播本模块内部固定错误或已知固定阶段，未知异常正文、路径、环境和 Docker 输出继续脱敏；失败不生成新的成功回执、不删除或覆盖证据，最终回执写入前重新检查父目录和候选目录。原构建参数与归档审核函数逐字相同，原材料、镜像、目录、构建器和生产安全门禁不放宽，独立确认参数及集中测试入口不变。原 10 组测试名保留，新增 4 组（前置拒绝、目录留证、原始元数据缺失、独占写入冲突），正式目标 14/14。
+
+协作 Linux Node.js 22.16.0 实际恢复候选编排原件，Git Blob `2ba8764ebacdceeeeda579585bd557a8a5e5d844` 与 GitHub 完全一致，node --check 通过；独立临时原生 Node 探针 13/13（404.31362ms，零失败、取消、跳过、todo），使用真实文件系统、独占写入和两个真实 Node CLI 子进程；Docker 端口及镜像/材料/归档审核为固定合成替身，不是完整仓库 14 项、实际 OCI 或 Docker。测试候选 Blob `d1c90b0325b7b65a67e33e1d5f993a7e52583d70` 已逐项核对 10 个原用例名和 4 个新增用例名及 LF，未在本地执行该完整文件。GitHub 直连 DNS 失败，首次压缩传输校验失败未使用错误副本，改用原始编排文本并核对 Blob；无 pnpm/Vite+/Docker，正式全仓质量未执行。已重新获取 2686 行 AI_MISTAKES.md 全文（Blob `e293357ae10f1e00695e05ea7d29e634923eafde`），程序化遍历 795 段并审阅相关诊断、证据和交付错误条目，未逐段人工通读。E-308 诊断候选待正式复验，原构建失败根因仍未证实。
+
+下一步仅对新修订执行 Windows 14 项定向测试、Vite+、共享配置、中文及文档检查；全部通过后由维护者显式选择一次新的固定构建确认，原目录若已存在则仍拒绝，禁止自动重试、删除/覆盖/重命名原证据或既有镜像。此次确认仅针对独立合成能力镜像，不授权归档审核或运行容器；失败返回完整固定阶段及退出码，停止并留证。构建成功也必须先审阅实际回执再独立授权归档。不操作原双容器、网络、卷或实际凭据，不访问/认证数据库、不执行 DDL/DML/ACL、启动或生产操作。PR #308 保持 Draft、Assignee adui-dev，不合并。
+
+Windows 本批增量质量检查：
+
+```powershell
+git pull --ff-only &&
+vp check --fix &&
+node --test scripts/gateway-trust-db-native-capability-image.cases.mjs &&
+vp check &&
+pnpm run config:check &&
+pnpm run messages:check &&
+pnpm run docs:check &&
+git diff --check &&
+git status --short
+```
+
+预期 14/14、零警告错误；如有纯格式变更，审阅并提交后保持原 Draft。此前 75 项无需重复。质量检查全部通过且维护者明确选择新的一次构建时，单独执行（不加入循环、不使用自动重试）：
+
+```powershell
+node scripts/gateway-trust-db-native-capability-run.mjs --confirm-build-gateway-trust-native-capability
+Write-Host "独立原生能力镜像构建退出码：$LASTEXITCODE"
+```
+
+成功预期 GATEWAY_TRUST_NATIVE_CAPABILITY_BUILD_RECORDED，contextReclaimed/candidateImageRetained 为 true，其余实际归档、容器、固定镜像、凭据、数据库及启动/生产准入仍为 false。若退出非零或回执缺失，保留固定证据目录及镜像，不继续归档，返回完整固定诊断。
+
+### 2026-12-15 · A9-07c3b2 E-308 正式质量验收与实际构建回执拒绝
+
+维护者 Windows 在 `5f7d17e7` 格式化工作区执行原生能力镜像专项 14/14（197.0073ms，零失败、取消、跳过、todo），Vite+ 966 个格式文件、777 个受检文件零警告/Lint/类型错误、共享配置 11 个 TSConfig 消费端、中文 814 文件、Markdown 114 份及 Git 差异检查通过。维护者提交并推送 `5dc54ef104520fa66785879225e332a5b3096b18`，远端核实为原提交直接后继，两份 MJS 差异仅折行格式，无业务或断言变更。E-308 外层阶段诊断及四项新增回归正式质量验收通过，既有 75 项无需重复。
+
+首次新构建调用因复制命令将确认参数与 `mWrite-Host` 拼接，被唯一固定确认参数门禁拒绝；不是 Docker 构建失败。维护者随后以正确独立确认参数执行，实际返回“可信采集原生能力镜像编排失败：构建回执及本地身份；外部诊断已脱敏；保留证据，禁止自动重试”，退出码 1。按当前编排源码，固定构建命令已返回 status=0、原材料后置复核、metadata/IID 有界读取和同 IID 本地 image inspect 调用已通过；在 receipt 内审核拒绝或异常，未到 inspect.json 写入及最终成功回执签发。未取得实际原始 metadata/IID 或当次 inspect 正文，不能断言具体子校验根因、候选镜像当前状态或整个构建已验收。原临时上下文回收未报额外失败不等于另有独立回收证明。
+
+本批只读诊断复用现有固定目录、有界文件、本机 Docker Runner 及原 receipt 审核器；仅读 metadata.json、iid.txt 与当前原 IID 的两次 image inspect，输出原始证据摘要、已知审核阶段、描述符/摘要/平台/层及固定配置比较布尔值，不输出任意环境值、标签值、入口正文、路径、外部错误或完整配置。当前 inspect 不是此前未写入的原始 inspect，不能追认原成功回执，不能作为归档或运行授权。若名册、文件或镜像在观察期间变化即停止，不修改原证据。下一步依据实际投影修正确切拒绝项，并独立评审原镜像复核/留证方案；不重新构建、删除/覆盖/重命名目录、导出镜像、启动容器、操作原双容器/网络/卷、读取实际凭据、访问数据库、执行 DDL/DML/ACL 或生产操作。
+
+在仓库根目录执行以下一次性只读诊断；只返回脱敏 JSON，不执行 build/save/run 或生成回执。若 observationFailedStage 存在则只报告观察失败，不推定实际构建根因。firstRejectedCheck 仅代表当前复验的第一项拒绝；runtimeAttributes 中 true 表示原审核条件匹配，不表示该运行属性实际为 true。stable=true 仅表示本次观察的两次原件读取和 inspect 原始字节、名册匹配，不证明此前的 inspect 或外部来源真实性。
+
+```powershell
+@'
+import { readdirSync } from "node:fs";
+import { join } from "node:path";
+import { createHash } from "node:crypto";
+import { isDeepStrictEqual as eq } from "node:util";
+const r = { status: "GATEWAY_TRUST_NATIVE_CAPABILITY_RECEIPT_OBSERVATION", stable: false };
+let stage = "加载固定审核模块";
+try {
+  const { fixedDirectory, readBounded } = await import("./scripts/gateway-trust-db-native-build-run.mjs");
+  const { createLocalDockerRunner } = await import("./scripts/docker-opcua-lab.mjs");
+  const { reviewGatewayTrustCapabilityReceipt, capabilitySourceSha256 } = await import("./scripts/gateway-trust-db-native-capability-image.mjs");
+  stage = "原证据名册";
+  const dir = fixedDirectory(join(fixedDirectory(join(process.cwd(), ".artifacts")), "gateway-trust-native-capability"));
+  const names = readdirSync(dir);
+  r.evidence = { count: names.length, metadata: names.includes("metadata.json"), iid: names.includes("iid.txt"), inspect: names.includes("inspect.json"), receipt: names.includes("build-receipt.json") };
+  if (names.length !== 2 || !r.evidence.metadata || !r.evidence.iid) throw new Error("名册异常");
+  stage = "原始证据读取";
+  const meta = readBounded(join(dir, "metadata.json"), 1048576);
+  const iidBytes = readBounded(join(dir, "iid.txt"), 128);
+  const iid = iidBytes.toString("utf8").trim();
+  const valid = v => typeof v === "string" && /^sha256:[0-9a-f]{64}$/u.test(v);
+  const hash = b => "sha256:" + createHash("sha256").update(b).digest("hex");
+  if (!valid(iid)) throw new Error("标识异常");
+  r.original = { iid, metadataSha256: hash(meta), iidFileSha256: hash(iidBytes) };
+  stage = "本机 Docker 预检";
+  const runner = createLocalDockerRunner();
+  const inspect = () => {
+    const x = runner.run(["image", "inspect", "--format", "{{json .}}", iid], false, 30000);
+    if (x.error || x.status !== 0 || typeof x.stdout !== "string") throw new Error("镜像读取失败");
+    const b = Buffer.from(x.stdout);
+    if (!b.length || b.length > 1048576) throw new Error("镜像证据长度异常");
+    return b;
+  };
+  stage = "当前镜像只读查询";
+  const raw = inspect();
+  r.currentInspectSha256 = hash(raw);
+  const checks = ["元数据字节范围", "元数据编码", "元数据格式", "构建目标描述符", "本机镜像身份", "构建配置摘要", "固定平台及双层身份", "固定非执行配置", "环境白名单", "入口运行属性"];
+  try {
+    reviewGatewayTrustCapabilityReceipt(meta, raw, iid);
+    r.firstRejectedCheck = null;
+    r.currentReviewPassed = true;
+  } catch (e) {
+    r.currentReviewPassed = false;
+    r.firstRejectedCheck = checks.find(k => e instanceof Error && e.message === "可信采集原生能力镜像审核失败：" + k) ?? "未知内部拒绝";
+  }
+  stage = "固定字段投影";
+  const m = JSON.parse(meta.toString("utf8"));
+  const i = JSON.parse(raw.toString("utf8"));
+  const t = m?.["containerimage.descriptor"];
+  const d = i?.Descriptor;
+  const c = i?.Config;
+  const cfg = m?.["containerimage.config.digest"];
+  const mt = ["application/vnd.oci.image.manifest.v1+json", "application/vnd.docker.distribution.manifest.v2+json", "application/vnd.oci.image.index.v1+json", "application/vnd.docker.distribution.manifest.list.v2+json"];
+  const descriptor = x => x && typeof x === "object" ? { mediaType: mt.includes(x.mediaType) ? x.mediaType : "其他或缺失", digest: valid(x.digest) ? x.digest : null, size: Number.isSafeInteger(x.size) && x.size > 0 ? x.size : null, hasUrls: Object.hasOwn(x, "urls"), hasData: Object.hasOwn(x, "data") } : null;
+  const layers = i?.RootFS?.Layers;
+  r.identity = { metadataTarget: descriptor(t), inspectDescriptor: descriptor(d), metadataDigest: valid(m?.["containerimage.digest"]) ? m["containerimage.digest"] : null, configDigestPresent: cfg !== undefined, configDigest: valid(cfg) ? cfg : null, inspectId: valid(i?.Id) ? i.Id : null, iidMatchesInspect: iid === i?.Id, iidMatchesTarget: iid === t?.digest, iidMatchesConfig: iid === cfg, targetMatchesMetadata: t?.digest === m?.["containerimage.digest"], descriptorsMatch: !!t && !!d && t.digest === d.digest && t.mediaType === d.mediaType && t.size === d.size };
+  r.platform = { linux: i?.Os === "linux", amd64: i?.Architecture === "amd64", variantEmpty: !i?.Variant, rootfsLayers: i?.RootFS?.Type === "layers", layerCount: Array.isArray(layers) ? layers.length : null, layerDigestsValid: Array.isArray(layers) && layers.every(valid), layerDigestsUnique: Array.isArray(layers) && new Set(layers).size === layers.length };
+  const emptyList = v => v == null || (Array.isArray(v) && v.length === 0);
+  const emptyMap = v => v == null || (typeof v === "object" && !Array.isArray(v) && Object.keys(v).length === 0);
+  r.config = { present: !!c, userMatches: c?.User === "999:999", entrypointMatches: eq(c?.Entrypoint, ["/capability-selftest"]), cmdEmpty: emptyList(c?.Cmd), onBuildEmpty: emptyList(c?.OnBuild), volumesEmpty: emptyMap(c?.Volumes), exposedPortsEmpty: emptyMap(c?.ExposedPorts), shellEmpty: emptyList(c?.Shell), healthcheckAllowed: c?.Healthcheck == null || eq(c.Healthcheck, { Test: ["NONE"] }), workingDirAllowed: c?.WorkingDir == null || c.WorkingDir === "" || c.WorkingDir === "/", stopSignalAllowed: c?.StopSignal == null || c.StopSignal === "", labelsMatch: eq(c?.Labels, { "org.adui.scada.scope": "gateway-trust-native-capability", "org.adui.scada.source.sha256": capabilitySourceSha256 }), envAllowed: emptyList(c?.Env) || eq(c?.Env, ["PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"]), envCount: Array.isArray(c?.Env) ? c.Env.length : null };
+  r.runtimeAttributes = Object.fromEntries(["Tty", "OpenStdin", "StdinOnce", "ArgsEscaped", "AttachStdin", "AttachStdout", "AttachStderr"].map(k => [k, c?.[k] == null || c[k] === false]));
+  stage = "末次只读复核";
+  fixedDirectory(dir);
+  r.stable = meta.equals(readBounded(join(dir, "metadata.json"), 1048576)) && iidBytes.equals(readBounded(join(dir, "iid.txt"), 128)) && raw.equals(inspect()) && eq(readdirSync(dir).sort((a,b) => a.localeCompare(b)), ["iid.txt", "metadata.json"]);
+  if (!r.stable) throw new Error("观察期间变化");
+} catch {
+  r.observationFailedStage = stage;
+  process.exitCode = 1;
+}
+console.log(JSON.stringify(r, null, 2));
+'@ | node --input-type=module -
+```
+
+本轮只追加文档及临时诊断说明，不修改仓库可执行源码或任何审核条件；当前诊断尚未在维护者本机执行，新增文档正式检查待验证。PR #308 保持 Draft、Assignee adui-dev，不合并。
+
+### 2026-12-15 · A9-07c3b2 E-309 参数转义属性与保留镜像独立审核
+
+维护者在 `cb4316ea` 完成 114 份 Markdown 检查及固定只读诊断，退出 0，`stable=true`。原失败目录恰有 metadata.json 和 iid.txt，未保存 inspect.json 或 build-receipt.json。本机 IID、目标描述符、Linux AMD64、双层 DiffID、固定用户/入口/标签/环境均匹配；目标 OCI manifest 长度 668，配置摘要缺省符合目标描述符模式。`firstRejectedCheck=入口运行属性`，仅 `runtimeAttributes.ArgsEscaped=false`，其余运行属性谓词均通过。此处 false 是原审核谓词结果，不是实际字段值；尚未直接取得实际字段类型或 OCI 配置原始字节。
+
+候选修正仅在已审核 Linux AMD64、固定 exec 入口和空 CMD 的配置路径中，将 ArgsEscaped 与 Tty/OpenStdin/StdinOnce/AttachStdin/AttachStdout/AttachStderr 分开。依据 OCI [配置规范](https://github.com/opencontainers/image-spec/blob/main/config.md) 的遗留 Windows 命令行转义属性定义及 BuildKit [Dockerfile 转换实现](https://github.com/moby/buildkit/blob/master/frontend/dockerfile/dockerfile2llb/convert.go) 的 CMD 兼容赋值，接受缺省或真正布尔值，拒绝 null、字符串、数字、数组和对象；缺省按 false 投影，归档与 inspect 的布尔投影仍须一致。其他运行属性、平台、用户、入口、环境、摘要、层、文件权限、ELF 及资源门禁不放宽。固定审核子阶段仅从审核器私有 WeakMap 读取，拒绝同消息冒充，不回显任意外部异常。
+
+本代只读观察绑定值：IID/manifest `sha256:aa590d3524bd337ad3bb527ea14df6c34ed565cf320c6929507ccf9d67b39a57`，原 metadata `sha256:50fa916c6e0489acd23e8ea4c87b3ed568dfde08c2bf65a5e771a974244c856f`，原 IID 文件 `sha256:e38fa0b2412ea0660d15c2db3a5eb3845dfc81dc0b9caa37a1eb766ecff968fa`，当前两次稳定 inspect `sha256:4146bbb051563f63f0c7ed2262bf8dc3c0cd2e7136bb9ee8cc32c3f27e97dba5`。这些公开技术摘要仅绑定此代现有观察，不证明历史回执、实际来源认证或生产准入。
+
+增加独立唯一确认 `--confirm-review-retained-gateway-trust-native-capability`。CLI 固定本代观察四摘要，拒绝外部 IID、路径、摘要及构建器覆盖。原失败目录必须仍恰有两份原件；精确核对原件、导出前 inspect 原始字节、固定构建材料及修正后的配置审核后才执行一次有界 image save。归档长度、分块和摘要一致、导出前后 inspect 字节及原件复读一致、固定材料不变后，独占写入 `.artifacts/gateway-trust-native-capability-retained-review/observed-inspect.json` 和 `image.tar`。真实归档审核成功才独占签发 `retained-archive-receipt.json`，状态 GATEWAY_TRUST_NATIVE_CAPABILITY_RETAINED_ARCHIVE_REVIEWED；若结构审核失败，保留已写入的独立原始归档与观察，不签发成功回执。旧失败目录不写入、不改名、不删除；不生成或补造历史构建成功回执。
+
+协作 Linux Node.js 22.16.0 将最终三个 MJS 及两份固定构建材料逐份恢复并核对 Git Blob：image `87e4be73b197463bcf3030b655d0963dc33ee87b`、run `7a749d0684aab943087cbfee7ea68a2e4dd2d012`、cases `02b68675adb292407a05788b08e16dbac56c04bd`、C `e46f72e4e920b0ff3d44693ad3584ee47f8d1f60`、Dockerfile `05b1e958d0d8c62c3c24f44beb2da76acf547c71`。三个 MJS node --check 通过；完整专项实际 20/20（320.240964ms），零失败、取消、跳过、todo；包含原 14 项及新增 6 项。使用真实 Node、文件系统、加密摘要、合成 OCI/ELF 归档与 Docker 端口替身，不等于实际 Docker 归档验收。协作环境缺 pnpm、Vite+、Docker，正式 Windows 检查、实际导出及现有镜像配置复验仍待执行。
+
+Windows 增量验收：
+
+```powershell
+git pull --ff-only &&
+vp check --fix &&
+node --test scripts/gateway-trust-db-native-capability-image.cases.mjs &&
+vp check &&
+pnpm run config:check &&
+pnpm run messages:check &&
+pnpm run docs:check &&
+git diff --check &&
+git status --short
+```
+
+预期 20/20、零警告错误；若格式变化，审阅后提交格式化变更。仅在上述验收通过后，维护者独立执行一次（不重新 build）：
+
+```powershell
+node scripts/gateway-trust-db-native-capability-run.mjs --confirm-review-retained-gateway-trust-native-capability; Write-Host "保留镜像独立审核退出码：$LASTEXITCODE"
+```
+
+成功预期 `GATEWAY_TRUST_NATIVE_CAPABILITY_RETAINED_ARCHIVE_REVIEWED`，archivePayloadVerified、staticElfStructureVerified、retainedEvidenceRechecked、archiveRetained、localImageIdentityBound 为 true；原历史回执及实际准入标志仍为 false。失败保留输出、退出码及原件/已生成的独立证据，不删除目录或再次调用。
+
+后续仅在维护者明确选择并通过增量质量检查后执行本代独立归档确认；不得重建、重试、清理、改名或覆盖任一证据目录及原镜像，不运行容器、不操作原双容器/网络/卷、不读取实际凭据、不访问或认证数据库、不执行 DDL/DML/ACL 或生产操作。即使新审核成功，originalBuildReceiptPresent、originalBuildInspectPresent、historicalBuildReceiptRestored、originalContextReclaimVerified、fixedImageVerified、sourceAuthenticated、startupAdmitted、productionAdmitted 仍为 false，不可追认原构建成功或直接准入运行。PR #308 保持 Draft、Assignee adui-dev，不合并。
+
+### 2026-12-15 · A9-07c3b2 保留归档实机验收及独立合成隔离计划候选
+
+维护者 Windows 从 `3159c687` 格式化工作区完成原生能力镜像 20/20 专项（241.2898ms，零失败、取消、跳过、todo），Vite+ 966 个文件格式正确、777 个受检文件零警告/Lint/类型错误、共享配置 11 个 TSConfig 消费端、中文 814 文件、Markdown 114 份、Git 差异检查通过。维护者提交并推送 `c5c5bac1809bcb5d1842f392e1b6580a31d1d77c`，远端核实为 `3159c687` 唯一直接后继，两份 MJS 差异仅格式折行，无有意逻辑或断言变化。实际独立保留镜像审核返回 GATEWAY_TRUST_NATIVE_CAPABILITY_RETAINED_ARCHIVE_REVIEWED，退出码 0；archivePayloadVerified、staticElfStructureVerified、localImageIdentityBound、retainedEvidenceRechecked、archiveRetained 均为 true。E-309 修正及本次实际归档审核验收通过；既有 75 项和此次 20 项正式质量无需重复。原失败构建的 inspect 和成功回执仍缺失，未恢复历史回执或证明原上下文回收。
+
+实际固定观察：imageId/targetDigest/manifestDigest `sha256:aa590d3524bd337ad3bb527ea14df6c34ed565cf320c6929507ccf9d67b39a57`，TARGET_DESCRIPTOR，reportedConfigDigest=null；configDigest `sha256:d1792bbbb60329d8e6744985b9e53bdba22e8e724612588180b6b4de390bf12f`；archiveSha256 `sha256:8c15db9682b8bafe613099d2d6b8af3eba1e77eb5df9e22c74ad6d3415ff817d`；elfSha256 `sha256:2daaf5fb7e8b2013af733f557e56ab363d72bccb1251bb7dd0688d36a74d01bb`。两个有序 DiffID 为 `sha256:35fd466ef73adfa474c3e2f197e0acaed003af85fd8986cfa1d796406a6eb3c7`、`sha256:611134c9f82ca96543f6d79ba48ff58e1361ea98cf8bc8f6b36f37241a3a01cc`；层摘要为 `sha256:b0ad6418870440c97ee1397a35dd8a47769f76b81fc917c1cdd00dfafe9bdc1b`、`sha256:c09da2332aaea396dcc6bc149b0904a95f75307820f2b5335f9448ce50a041a7`。原 metadata `sha256:50fa916c6e0489acd23e8ea4c87b3ed568dfde08c2bf65a5e771a974244c856f`、IID 文件 `sha256:e38fa0b2412ea0660d15c2db3a5eb3845dfc81dc0b9caa37a1eb766ecff968fa`、稳定 inspect `sha256:4146bbb051563f63f0c7ed2262bf8dc3c0cd2e7136bb9ee8cc32c3f27e97dba5`；固定 C/配方 SHA-256 分别 `03891c38578423412323a0dbdda9ba07eb60fef696f17c332471509557fd1eda`、`8fa92c04f79642187a8b507bcd20a94bffda38eb120901c4b9d5e47fde40d499`。目标 ELF 不要求与不同编译器/libc 的协作机 ELF 相同；结构与摘要不能证明编译来源真实性。
+
+依据 §11.8.152、§11.8.157，新增只读 `scripts/gateway-trust-db-native-capability-isolation.mjs`，仅接受 `--confirm-plan-gateway-trust-native-capability-isolation`。CLI 绑定本代已验收固定摘要，调用原 fixedDirectory/readBounded、材料及 OCI/ELF 审核器；严格核对原失败目录两份、独立归档目录三份证据及固定 C/配方，重构原独立归档回执并按原 JSON.stringify 加 LF 的字节形式精确比较，不签发或补造历史回执。复用原 Windows 本机 Docker Desktop Runner；两次只读查询引擎 ID 的摘要、SecurityOptions（仅接受内置 seccomp 的已知形态）、完整同 IID 的 inspect 原字节和专用固定名称/标签的容器及专用标签网络/卷空基线，再复读全部固定原件，变化即拒绝。只输出绑定归档、镜像、ELF、回执摘要、引擎/安全选项摘要及候选契约的 planSha256。该摘要不具有授权语义，不等于实际 Engine 隔离或运行能力，不写入任何证据、不重新 build/save、不创建容器或触碰原双容器。
+
+候选独立容器契约（待维护者对实际运行方案独立审批）：专用名称 adui-scada-gateway-trust-native-capability-selftest 和标签 org.adui.scada.lab=gateway-trust-native-capability-selftest；固定 Linux AMD64、999:999、原 exec 入口 /capability-selftest、唯一 --self-test，network none、独立 PID 命名空间、IPC none、独立 cgroupns、只读根、ALL cap drop、no-new-privileges、内置 seccomp，不使用 privileged/附加组、外部环境覆盖、绑定挂载、数据卷、外部设备或发布端口；唯一自建合成资源所需 /tmp tmpfs 为 rw,nosuid,nodev,noexec,size=1m,mode=1777。候选预算 16 PIDs、64 MiB 内存及同等总内存交换上限、CPU 0.5 核（contract.cpuQuota 表示核数），local 日志上限 1 MiB 单文件、restart no、pull never、不自动移除或重试，工作总截止候选 10 秒。实际创建仍需下一批独立确认、同次重新审核计划和资源空基线、停止态 HostConfig/Config/Mounts/NetworkSettings 证据和独立启动门禁；超时不能据 CLI 退出推定容器已退出或回收，不放宽 seccomp/capability，不操作旧现场。来源认证及实际镜像安全扫描仍未完成，有限合成实验不能替代真实数据库/工具隔离与生产准入。
+
+新增 `scripts/gateway-trust-db-native-capability-isolation.cases.mjs` 共 9 组，接入 `test:gateway:trust:boundary` 及共享配置精确断言，不修改既有 20 项用例。协作 Linux Node.js 22.16.0 实际恢复并核对两个最终候选 Git Blob：实现 `b5598acc1f1049862f9b72b7f846da62487e29fa`、cases `b9a78c7559f9956edc8dd3989270b81c7b597dc7`；node --check 两份通过，新增专项实际 9/9（403.09479ms，零失败、取消、跳过、todo）。真实文件系统、加密摘要、原生 Node 和三次非法参数 CLI 子进程；Docker 端口、材料及 OCI/ELF 审核器使用合成替身，正向 CLI 实际接线、真实 Docker 只读计划与正式 Vite+/中文/文档检查未执行。协作环境 GitHub 直连 DNS 失败，无 Docker/pnpm/Vite+；重新获取当前 2709 行 AI_MISTAKES.md 全文（Blob `7ff171383548d2e11929b43902fad4edd64894b2`），按 800 段程序化筛查并复核相关错误条目，未逐段人工通读。
+
+原失败及独立归档证据目录保持不动，不重复构建/导出、重试、清理或覆盖原镜像/证据，不创建、启动或删除任何容器、网络、卷，不读取真实凭据，不访问或认证数据库，不执行 DDL/DML/ACL。planOnly 为 true；executionAuthorized、historicalBuildReceiptRestored、fixedImageVerified、sourceAuthenticated、runtimeIsolationVerified、imageSecurityVerified、containersCreated、containersStarted、actualCredentialAccessed、databaseAccessed、databaseAuthenticated、startupAdmitted、productionAdmitted 均为 false。PR #308 保持 Draft，Assignee adui-dev，不合并。
+
+Windows 仅本批增量质量检查：
+
+```powershell
+git pull --ff-only &&
+vp check --fix &&
+node --test scripts/gateway-trust-db-native-capability-isolation.cases.mjs &&
+vp check &&
+pnpm run config:check &&
+pnpm run messages:check &&
+pnpm run docs:check &&
+git diff --check &&
+git status --short
+```
+
+预期新增 9/9，零警告错误；如有格式变更，审阅后提交并推送格式化变更。全部通过后单独执行固定只读计划，不执行 create/start：
+
+```powershell
+node scripts/gateway-trust-db-native-capability-isolation.mjs --confirm-plan-gateway-trust-native-capability-isolation; Write-Host "独立合成隔离计划退出码：$LASTEXITCODE"
+```
+
+预期 GATEWAY_TRUST_NATIVE_CAPABILITY_ISOLATION_PLAN、退出 0、archiveReverified/retainedReceiptReverified/localImageIdentityBound/dedicatedResourcesAbsent/planOnly 为 true；其余执行和实际安全准入仍为 false。若失败，只返回固定诊断和退出码，禁止调整内核安全选项、重新导出、清理证据或直接执行容器。计划结果供下一批审阅，不是创建或启动授权。
+
+### 2026-12-15 · A9-07c3b2 独立合成隔离计划实机通过及 E-310 中文门禁修正
+
+维护者 Windows 从 `c5c5bac1` 快进至 `e5aa252e199a459f69cad388d282ec0fd7bc0136`，格式化后独立隔离计划专项 9/9（404.712ms，零失败、取消、跳过、todo），Vite+ 968 个文件格式正确、779 个受检文件零警告/Lint/类型错误，共享配置 11 个 TSConfig 消费端通过；中文检查报告隔离计划实现的 7 处 JSDoc 缺少中文，退出 1，后续文档、Git 差异及工作区状态检查未执行。正式整体质量验收未关闭，尚未取得格式化工作区与远端树一致性的证据。
+
+维护者随后独立执行固定只读计划，实际返回 `GATEWAY_TRUST_NATIVE_CAPABILITY_ISOLATION_PLAN`，退出码 0。imageId `sha256:aa590d3524bd337ad3bb527ea14df6c34ed565cf320c6929507ccf9d67b39a57`、archiveSha256 `sha256:8c15db9682b8bafe613099d2d6b8af3eba1e77eb5df9e22c74ad6d3415ff817d`、elfSha256 `sha256:2daaf5fb7e8b2013af733f557e56ab363d72bccb1251bb7dd0688d36a74d01bb`、observedInspectSha256 `sha256:4146bbb051563f63f0c7ed2262bf8dc3c0cd2e7136bb9ee8cc32c3f27e97dba5`，与已验收固定身份一致；retainedReceiptSha256 `sha256:5db90215f6ae020edc505cdb498146c1c4cfffb14803aa969cb90d584b617824`、engineIdSha256 `sha256:ad2dbc4ed8903183d86703dcc6a911d5c423e8e35102a0157b7f68cd09f21480`、securityOptionsSha256 `sha256:4ee116007ae00bf2c86ad040e719a37b68c0dd08160d5667bf9458b7a5678566`、planSha256 `sha256:25acbaed73a1b4d2d78426e42c76b3b943083c81d3df78171ca2afcb16ef1c9b`。archiveReverified、retainedReceiptReverified、localImageIdentityBound、dedicatedResourcesAbsent、planOnly 均为 true；executionAuthorized、historicalBuildReceiptRestored、fixedImageVerified、sourceAuthenticated、runtimeIsolationVerified、imageSecurityVerified、containersCreated、containersStarted、actualCredentialAccessed、databaseAccessed、databaseAuthenticated、startupAdmitted、productionAdmitted 均为 false。实际只读计划验收证据单独保留，不将其视为执行授权或整体质量通过。
+
+E-310 最小修正仅更改隔离计划实现的两段 JSDoc：为 AcceptedObservation 补充中文说明，将 IsolationPorts 的对象字面量类型改为等价的对象 typedef 与五条带中文说明的 property；原成员名、参数、返回值、可选 error 类型和观察摘要成员不变。原实现经反向替换两段注释后与父提交全文完全一致，测试文件、运行命令、固定契约、摘要和安全门禁不变。不改中文检查器、依赖、锁文件或测试断言。
+
+协作验证：按远端中文检查器的逐行判断规则在完整目标源码复现 7 处失败，修正后 0 处；【验收证据更正】此前报告的独立 TypeScript strict checkJs、类型等价断言及候选夹具 node --check 未实际执行，撤回相应通过结论；当次实际只有中文检查规则的独立复现及源码文本对比，不属于原生 Node 或正式类型检查。维护者随后提供的实际 Windows 正式验收仍有效。未重新执行完整 9 项测试、原中文检查 CLI 全仓、正式 Vite+ 或文档门禁。已获取当前 2715 行 AI_MISTAKES 全文并程序化筛查相关条目，未逐段人工通读。
+
+Windows 增量质量复验（在同步原 PR 分支且确认工作区差异可保留后）：
+
+```powershell
+git status --short
+git pull --ff-only &&
+vp check --fix &&
+pnpm run messages:check &&
+vp check &&
+pnpm run config:check &&
+pnpm run docs:check &&
+git diff --check &&
+git status --short
+```
+
+下一步仅完成中文、格式/Lint/类型、共享配置、Markdown 及 Git 差异复验；已通过的 75、20、9 项专项与实际只读计划不因注释修正而要求重复。若格式化产生未提交差异，审阅并保留，不强制覆盖。正式质量关闭后依既定路线独立审批停止态容器创建及核验，之后再独立审批启动；不将旧计划摘要用作授权，实际资源操作前须重新复验固定身份和空基线。不重复构建/导出，不删除或覆盖证据，不操作原双容器、网络、卷或实际凭据，不访问或认证数据库，不执行 DDL/DML/ACL 或生产操作。PR #308 保持 Draft，Assignee adui-dev，不合并。
+
+### 2026-12-15 · A9-07c3b2 E-310 正式关闭及独立停止态创建候选
+
+维护者 Windows 在 `d1a714a9` 格式化工作区实际完成中文 816 个自有文件、Vite+ 968 个格式文件/779 个受检文件零警告、Lint 和类型错误、共享配置 11 个消费端、Markdown 114 份及 Git 差异检查。已核实维护者格式化提交 `92360f5253b23cc1b1be0bd928d31354753e9708` 为直接后继，两份 MJS 差异仅折行和等价括号调整，未发现业务、参数或断言变化。E-310 正式关闭，原 9/9 和实机只读计划证据继续有效。
+
+恢复上轮候选四份原件并核对 Git Blob：隔离实现 `1047e2240e5395071c2cfeafe8b61e634218e17e`、隔离 cases `e0406660a637d8b6eba58211b2acf01f7d3bb13b`、停止态实现 `ad9b3020adfbbc0dd5b290cd55997a221c3469c6`、停止态 cases `9cd51ce8b8e487a1deef0054db88c7fd6ab69e52`。Node.js 22.16.0 四份语法检查通过，真实联合 node --test 22/22（原 9、创建后复验 3、停止态 10，375.471594ms，零失败/取消/跳过/todo）。真实文件系统、加密摘要和六次非法参数 CLI 子进程；Docker、归档审核和停止态回执端口使用合成替身。原中文检查器 Blob `3b0b0a862ca3b15018d8fbd04cbb8f1eceb99cd9` 独立 10 文件夹具通过（四份原件及六个空配置占位）。TypeScript 5.8.3 strict checkJs/noUnusedLocals/noUnusedParameters 报告三个未恢复动态依赖模块六条 TS2307，非完整类型检查通过。Git 直连 DNS 失败，协作无 pnpm/Vite+/Docker，未执行正式全仓检查、真实正向 CLI、真实创建意图/回执写入或容器创建。已取得 2723 行 AI_MISTAKES 全文并筛查相关条目，未逐段人工通读。
+
+Windows 增量质量复验（不重复原 75/20 项及实际归档/只读计划）：
+
+```powershell
+git pull --ff-only &&
+vp check --fix &&
+node --test scripts/gateway-trust-db-native-capability-isolation.cases.mjs scripts/gateway-trust-db-native-capability-stopped.cases.mjs &&
+pnpm run messages:check &&
+vp check &&
+pnpm run config:check &&
+pnpm run docs:check &&
+git diff --check &&
+git status --short
+```
+
+预期 22/22、零警告和错误。格式化差异审阅后提交。正式质量通过后仍须独立明确同意停止态创建；届时独占本机 Docker，仅执行一次固定命令，不与质量链串联：
+
+```powershell
+node scripts/gateway-trust-db-native-capability-stopped.mjs --confirm-create-stopped-gateway-trust-native-capability; Write-Host "独立停止态创建退出码：$LASTEXITCODE"
+```
+
+预检通过后在 `.artifacts/gateway-trust-native-capability-stopped-review` 独占创建目录并以 wx 写入 `create-intent.json`；至多一次固定 docker container create（单次 CLI 截止 30 秒）。完整返回 ID 后审核两次完整 inspect 文本及 selected Config、HostConfig、Mounts、NetworkSettings 字段：created、PID 0、起止零值、未运行/暂停/重启/OOM/死亡、入口/用户/标签/环境、固定实际 OCI manifest digest/668 字节/mediaType、若提供 platform 须为 linux/amd64；所选资源隔离配置及部分默认屏蔽/只读路径，非完整内核策略。两次观察间调用新增 recheckGatewayTrustCapabilityStoppedHost，双次复验原件、当前镜像、引擎及安全选项、名称与标签仅本次 ID、专用标签网络和卷为空，末次复读原件。创建前后七项身份摘要及完整 inspect 文本一致，独占目录身份与意图字节复核后以 wx 留存 `stopped-receipt.json`，输出 GATEWAY_TRUST_NATIVE_CAPABILITY_STOPPED_CREATED。stoppedReceiptSha256 是 imageId、planSha256、containerId、inspectSha256 四元 JSON 的绑定摘要，不是回执文件摘要；不保存任意 inspect 原文。失败只输出固定脱敏阶段，保留现场；超时、创建或写入失败不证明未创建或没有不完整文件，不自动重试、删除、启动。独占证据目录不是可信跨进程锁或审批，实际操作须独占本机 Docker。
+
+原 boundary 测试入口和共享配置精确断言增加新 cases。正式 Windows 质量通过后须维护者明确确认一次独立停止态创建；实际 inspect 默认形态仍待本机核实。成功仅表示 containersCreated/stoppedConfigurationVerified/resourcesRetained/postHostReverified=true；containersStarted、executionAuthorized、historicalBuildReceiptRestored、fixedImageVerified、sourceAuthenticated、runtimeIsolationVerified、imageSecurityVerified、actualCredentialAccessed、databaseAccessed、databaseAuthenticated、startupAdmitted、productionAdmitted=false。内核能力实际运行须独立设计、审阅固定回执、复验及启动审批。禁止直接 docker start/run/exec、重试、删除或覆盖原证据、重建/导出镜像；不操作原双容器、网络、卷、真实凭据，不访问/认证数据库或执行 DDL/DML/ACL、生产操作。PR #308 保持 Draft、Assignee adui-dev，不合并。
+
+### 2026-12-15 · A9-07c3b2 停止态创建候选正式质量验收通过
+
+维护者 Windows 从 `92360f52` 快进至 `2937dbc2`，执行格式化后联合专项 22/22（原隔离计划 9 项、创建后宿主复验 3 项、停止态 10 项，436.1624ms，零失败、取消、跳过、todo），中文 818 个自有文件、Vite+ 970 个格式文件/781 个受检文件零警告、Lint 和类型错误、共享配置 11 个 TSConfig 消费端、Markdown 114 份及 Git 差异检查全部通过。维护者格式化提交 `1c4de10e43535a5874236163eba23fd9d9e5bc8d` 已推送；远端比较确认是 `2937dbc2c442f957d2c832384bcb752546822afe` 的唯一直接后继，四份 MJS 差异为折行、尾逗号和 emptyMap 返回表达式外层等价括号。按保留字符串及注释的轻量词元比较复核，未发现业务逻辑、隔离参数或断言变化。此为静态比较及维护者实测记录，不是协作机重新运行测试。
+
+格式化后四份源码 Blob：隔离实现 `8d04b49971199c541f0883b9ea17a79ebffe8844`、隔离 cases `f692ba63706fe238d3d887fa7651bd0aa77ecb7c`、停止态实现 `90cc540c9bbd32802c84b21b00efe738d42b142b`、停止态 cases `175215797180a1faed8981ae4e98383ae7c1c65a`。正式增量质量关闭。
+
+E-310 的历史协作机独立 TypeScript 类型等价及 Node 语法通过描述无实际执行依据，已明确撤回；本次正式质量关闭只依据维护者提交的真实 Windows 日志及远端源码身份。该更正不否定维护者此前已通过的 9 项、实际只读计划或本次 22 项实测。
+
+维护者同意继续，下一步由维护者在独占的 Windows 本机 Docker Desktop 环境单独执行固定停止态创建确认，至多一次。沿用 ADR-0080 §11.8.160，不更改执行源码、旧计划摘要、原件或固定镜像，不重复已通过的 22/20/75 项及实际归档或只读计划。执行前由现有脚本同次重新核验固定原件、宿主身份及专用资源空基线；独占留存创建意图，创建后复验两次完整停止态及固定资源名册。若任何阶段拒绝或超时，保留现场，不自动重试、删除、启动或签发成功回执。实际停止态创建及核验尚未执行，未取得成功回执；不将质量通过或计划摘要视为启动授权或内核隔离证据。不操作原双容器、网络、卷、真实凭据或数据库，不执行 DDL/DML/ACL 和生产操作。PR #308 保持 Draft、Assignee adui-dev，不合并。
+
+仅在当前本机没有并发 Docker 操作且尚未执行本代创建时，单独运行以下固定入口，回传原始脱敏结果及退出码：
+
+```powershell
+node scripts/gateway-trust-db-native-capability-stopped.mjs --confirm-create-stopped-gateway-trust-native-capability; Write-Host "独立停止态创建退出码：$LASTEXITCODE"
+```
+
+### 2026-12-15 · A9-07c3b2 停止态实机通过及独立内核能力自检候选
+
+维护者 Windows 在 `1c4de10e` 对应已验收执行源码工作区实际执行固定 `--confirm-create-stopped-gateway-trust-native-capability`，返回 `GATEWAY_TRUST_NATIVE_CAPABILITY_STOPPED_CREATED`、退出码 0。containerId `b00efba55aad60ac8c16d49c52683696ac3c77d88e6656676748914fac48a5ef`，imageId `sha256:aa590d3524bd337ad3bb527ea14df6c34ed565cf320c6929507ccf9d67b39a57`，planSha256 `sha256:25acbaed73a1b4d2d78426e42c76b3b943083c81d3df78171ca2afcb16ef1c9b`，inspectSha256 `sha256:6bff3849b6d0a39698496f74ebe4e399229ce446dc131b4af6b2c51366f940ba`，stoppedReceiptSha256 `sha256:999fca8abb42636d833b9a92213daaa926ba2360d85b3c5634831e7d2b12a2ee`。协作实际 Node SHA-256 重算固定四元 JSON 绑定匹配，非回执文件摘要。stoppedConfigurationVerified、containersCreated、resourcesRetained、postHostReverified 为 true，其余启动、运行隔离、实际凭据、数据库、镜像安全及生产准入标志为 false。停止态实机验收关闭；未单独读取维护者本机回执文件原字节，保留固定容器及原件。
+
+新增 `scripts/gateway-trust-db-native-capability-runtime.mjs`，唯一独立确认 `--confirm-run-gateway-trust-native-capability-selftest`。固定本次完整容器 ID、四元停止态绑定及原计划七项宿主身份，复用 Windows 本机 Runner、停止态审核及固定原件/宿主名册复验。启动前核对原目录精确两文件名册、重构原意图及回执的 JSON 加 LF 原始字节、停止态 inspect 摘要、从未启动及空日志。独占新目录 `.artifacts/gateway-trust-native-capability-runtime-review` 和 `run-intent.json`，再核对原件及停止态；只允许一次固定 ID 的 `docker container start --attach`，无交互输入。CLI 超时 10000ms，附着单调时钟耗时检查；独占 `attach-observation.json` 留存脱敏退出码、错误、耗时、固定帧匹配及有界 stdout 摘要。仅接受 C 源唯一成功 JSON 帧加 LF、空 stderr、CLI 退出 0。实际退出必须 exited、PID 0、退出 0、无 OOM/错误/重启、起止时间合法且运行不超过 10000ms（毫秒精度）；比较 ID、镜像描述符、Created、入口/参数、Config、HostConfig、Mounts、NetworkSettings，复用原审核器的静态配置判定，不篡改真实退出证据。仅在同一端口前后两次实际 version/info 匹配 E-296 固定 Engine 29.10.1/API 1.57/GitCommit 54cd494/linux/amd64/cgroup v2/不支持 OomKillDisable 时，允许 false 到 null 默认展示转换，其他字段保持严格比较。独立 logs 精确匹配附着帧，原件、固定宿主及完整退出 inspect 再次复验后独占写 `runtime-receipt.json`，返回 GATEWAY_TRUST_NATIVE_CAPABILITY_RUNTIME_REVIEWED。syntheticKernelCapabilitiesVerified、exitVerified 仅代表该固定合成程序报告及退出核验，不等于完整 runtimeIsolationVerified、真实凭据、数据库、来源认证、镜像安全或生产准入。CLI 超时不能保证远端进程强制终止；异常或超时保留现场，禁止自动重试、删除、停止或 kill，不签发成功回执，后续只读诊断及具体处置独立评审。
+
+协作 Linux Node.js 22.16.0 实际两份新增 MJS node --check 通过；完整新增专项 6/6（226.565128ms，零失败、取消、跳过、todo）。真实 Node、加密摘要、三次真实非法参数 CLI 子进程；Docker、固定宿主、停止态审核和文件留证端口使用合成替身，非真实正向 CLI 或 Docker。覆盖独立确认、一次启动、回执与前置拒绝、附着超时/错误/帧、退出及证据漂移、固定 OOM 转换及未知引擎拒绝。本地实际测试文件与远端 Blob 完全一致：runtime `4f99fd83b3b3bcb636d0276f55932a577f9442fe`、cases `2f92dc4379ebffa5fbe66f88423c82d5da8725a7`。远端两份源码按原中文检查规则模拟筛查 0 处，C 成功帧逐字节比较一致。实际局部 TypeScript 5.8.3 strict checkJs/noUnusedLocals/noUnusedParameters 使用本机 Node 类型声明报告五个未恢复动态导入 TS2307，非完整类型检查通过。GitHub 直连 DNS 失败；协作无 pnpm、vp、Docker，未执行正式全仓质量、真实正向 CLI 或容器启动。已取得当前 AI_MISTAKES 全文 2732 行并筛查相关条目，未逐段人工通读。
+
+先执行 Windows 新增 6 项和增量质量门禁；正式质量通过后须维护者另行明确确认一次固定合成自检。不得重复已通过的 75/20/22 项、归档、实际只读计划或停止态创建。不得直接 Docker start/run/exec、重试、删除或覆盖原证据；无并发 Docker 操作，保留独立容器及原双容器、网络、卷。不操作真实凭据或数据库，不执行 DDL/DML/ACL、生产操作。实际运行尚未取得证据，PR #308 保持 Draft、Assignee adui-dev，不合并。
+
+Windows 本批增量验收：
+
+```powershell
+git pull --ff-only &&
+vp check --fix &&
+node --test scripts/gateway-trust-db-native-capability-runtime.cases.mjs &&
+pnpm run messages:check &&
+vp check &&
+pnpm run config:check &&
+pnpm run docs:check &&
+git diff --check &&
+git status --short
+```
+
+预计新增 6/6。质量通过并独立确认实际运行后，才单独执行 `node scripts/gateway-trust-db-native-capability-runtime.mjs --confirm-run-gateway-trust-native-capability-selftest`，保留退出码及脱敏结果，失败不重试。
+
+### 2026-12-15 · A9-07c3b2 独立原生能力运行候选 Windows 质量验收
+
+维护者 Windows 在 `e9df2ba8` 拉取后的工作区执行 `vp check --fix`，随后运行新增原生能力专项 6/6（238.2658ms，0 失败、取消、跳过、todo）、中文文案检查 820 个文件、`vp check` 972 个格式文件及 783 个受检文件零警告/Lint/类型错误、共享配置 11 个 TSConfig 消费端、Markdown 114 份和 `git diff --check`，均通过。两份运行核验 MJS 经格式化后由维护者提交并推送 `d4c0503f3ab2cd8874e9e0f5382722620b688f25`，提交钩子 `vp check --fix` 通过；GitHub 已核对该提交及两份变更文件。证据来自维护者提供的终端记录，非协作环境再次执行；未取得推送后本机工作区状态。Windows 新增运行候选质量门禁按证据关闭，不等于实际容器自检。
+
+下一步仅允许维护者在原 Windows Docker Desktop 环境、确认无并发 Docker 操作后，独立执行一次既有固定合成自检入口。保留原固定容器、镜像、停止态回执、原双容器及网络和卷；不重新创建、不直接 Docker start/run/exec、不重试、不自动停止或删除、不改证据、不操作真实凭据或数据库，不执行 DDL/DML/ACL。仅通过唯一显式运行确认参数进行本机一次性操作，不将开发授权或质量通过视为实际执行证据。10 秒 CLI 截止不保证远端进程终止，任何失败均保留现场并停止后续流程。实际内核能力自检、数据库及生产准入仍未验收；PR #308 保持 Draft、Assignee adui-dev，不合并。
+
+维护者在确认实际运行边界后，单独执行以下命令一次，记录原始脱敏输出及退出码。此前 75/20/22 项、停止态创建和已通过的新增 6 项不重复执行。
+
+```powershell
+node scripts/gateway-trust-db-native-capability-runtime.mjs --confirm-run-gateway-trust-native-capability-selftest
+Write-Host "独立原生能力自检退出码：$LASTEXITCODE"
+```
+
+预期（非实际结果）：`GATEWAY_TRUST_NATIVE_CAPABILITY_RUNTIME_REVIEWED`、退出码 0，containersStarted、syntheticKernelCapabilitiesVerified、exitVerified、resourcesRetained 为 true；runtimeIsolationVerified、executionAuthorized、fixedImageVerified、sourceAuthenticated、imageSecurityVerified、actualCredentialAccessed、databaseAccessed、databaseAuthenticated、databaseBackendsReclaimed、startupAdmitted、productionAdmitted 为 false。留存目录为 `.artifacts/gateway-trust-native-capability-runtime-review`，其中 run-intent.json、attach-observation.json、runtime-receipt.json 须由既有独占门禁写入，不手工生成或覆盖。未运行本轮文档提交后的 Vite+ 或 docs:check，实际自检尚待执行。
+
+### 2026-12-15 · A9-07c3b2 独立原生能力运行前日志观察拒绝
+
+维护者 Windows 从 `d4c0503f` 快进至 `2ac854894bb9caff5aca59276e0003ec7c4f9bcc`，`vp check` 972 个格式文件、783 个受检文件零警告/Lint/类型错误，114 份 Markdown、Git 差异检查及空工作区输出通过。随后单独执行固定原生能力自检入口，得到“可信采集原生能力运行核验失败：运行前日志观察；外部诊断已脱敏；保留现场，禁止重试、删除或直接启动”，实际退出码 1。真实自检未通过，Windows 静态质量验收仍有效。
+
+远端 runtime Blob `708c4776d16c610aa16824a744dc6454cf3280ba` 中，`query(logs, "运行前日志观察")` 位于原件、停止态、宿主复验及 OOM 前置判断之后、独占 reserve 和附着 start 之前。该阶段拒绝覆盖命令异常、非零或空退出状态、非字符串 stdout、非空 stderr 和超限输出；若查询成功但日志非空则是另一个错误“运行前日志非空”。按控制流本次未调用 reserve、start、observe 或 retain，实际容器及目录状态仍需独立本机复验；没有运行成功回执。原始 Docker 退出码、stderr 和 error 类型未保留，不能认定具体根因或 C 程序失败。
+
+已读取固定引擎 GitCommit `54cd494` 的 [daemon/logs.go](https://github.com/moby/moby/blob/54cd494/daemon/logs.go)、[daemon/container/container.go](https://github.com/moby/moby/blob/54cd494/daemon/container/container.go) 和 [daemon/logger/local/local.go](https://github.com/moby/moby/blob/54cd494/daemon/logger/local/local.go)：未运行容器的日志读取可调用 StartLogger，local 驱动可初始化内部日志目录和文件。因此日志查询并非保证无守护进程内部存储副作用，不能用缺少日志文件或该源码推定本次实际错误；禁止直接读取、创建或改写 Docker 私有日志文件。
+
+暂时冻结原实际运行入口，保持原镜像、容器、停止态证据、双容器、网络和卷。只允许同一 Windows 本机受控 Runner 的固定容器观察：先核对固定完整 inspect 摘要、从未启动状态、同一引擎及运行意图目录不存在，再独立一次查询日志命令的退出码、异常分类、stdout/stderr 字节数及脱敏分类，复核观察前后状态；若前置漂移则不查询日志。该查询可能初始化 Docker 内部日志存储，但不启动容器、不写项目证据或签发回执。禁止重试原自检、直接 start/run/exec、停止、删除、覆盖、手工补证、放宽日志门禁或操作真实凭据及数据库。具体修复和首次启动的独立授权须依据实机诊断结果再评审；PR #308 保持 Draft、Assignee adui-dev，不合并。
+
+本轮协作仅取得实际远端源码和维护者终端证据，未连接维护者本机 Docker、执行日志观察、修改执行源码或完成新文档提交后的正式检查。下一步只提交脱敏诊断字段及实际退出状态，不回传原始任意日志、路径或环境值；未知错误保留拒绝，不用猜测值替代。此前 75/20/22/6 项测试、已完成的归档、只读计划及停止态创建不重复。
+
+### 2026-12-15 · A9-07c3b2 固定容器日志拒绝实机诊断
+
+维护者 Windows 执行 §11.8.164 独立诊断，诊断程序退出码 0，engineMatched、stoppedInspectMatched、runtimeDirectoryAbsent、stable 均为 true，containerStarted、databaseAccessed、productionAdmitted 为 false。固定 `container logs` 命令实际退出码 1、logErrorCode=null、stdoutBytes=0、stderrBytes=83、stderrSha256=`sha256:73cd41bda8d98d78c6c4122d7b314135fc53d000c8fd060b86ccb721efb31ec6`；仅 daemonError=true，missingFile、permissionDenied、loggerError、localLogDirectoryError、invalidArgument、timeout、bufferExceeded 分类均为 false。此处诊断程序成功仅代表前后观察稳定，不代表日志查询或真实原生自检通过。原固定容器仍符合从未启动的完整 inspect 及停止态审核，运行意图目录不存在。
+
+协作复核固定 Engine `54cd494` 的 daemon 日志 API、local 日志驱动和相关错误定义；对照源中已知错误及候选未启动错误文本实际计算摘要，未匹配已观察的 83 字节 stderr SHA-256。分类 false 仅代表既有正则未匹配，不能排除对应底层根因；原诊断未保留错误正文，故不能以摘要或 daemonError=true 推断确切语义，更不能按摘要直接接受失败。
+
+下一步只为定位原错误，在同一维护者 Windows 本机受控 Runner、无并发 Docker 操作时，复核固定引擎、容器完整停止态摘要和运行意图目录不存在后，独立一次固定日志查询；观察前后保持一致，且状态 1、无子进程错误、stdout 为空、stderr 83 字节及摘要与上述实际观察完全一致时，仅在本机显示单行已绑定 Daemon 错误理由，供维护者检查并按需脱敏后提供。不采集其他容器日志、环境值或私有日志文件，不写项目证据。若证据不匹配或漂移，保留拒绝，不继续。禁止重试原自检、跳过日志门禁、直接 start/run/exec、停止、删除、重新创建、补造或覆盖证据，不访问真实凭据或数据库；修正及首次启动须根据实际错误再评审。PR #308 保持 Draft、Assignee adui-dev，不合并。
+
+本轮只同步证据及定位边界，不修改执行源码或测试、不重做已验收 75/20/22/6 项及停止态创建；协作未访问本机 Docker、未运行新增文档后的正式检查或实际原生自检。
+
+### 2026-12-15 · A9-07c3b2 日志压缩冲突根因及新一代隔离修正候选
+
+维护者 Windows 执行 §11.8.165 固定错误理由提取，实际返回 GATEWAY_TRUST_NATIVE_CAPABILITY_LOG_REASON，stable=true、errorMatched=true、containerStarted=false、databaseAccessed=false。实际错误正文为 `Error response from daemon: compression cannot be enabled when max file count is 1`。输出中未附最后一行诊断退出码，不补记退出码。协作机实际 Python SHA-256 复算该 ASCII 正文加 LF 为 83 字节、`sha256:73cd41bda8d98d78c6c4122d7b314135fc53d000c8fd060b86ccb721efb31ec6`，与维护者前次证据完全匹配。原容器仍未启动，运行目录仍不存在；原停止态创建事实保留，实际内核能力未通过。
+
+根因已定位：原固定隔离计划 `logDriver=local`、`logMaxSize=1m`、`logMaxFiles=1`，创建参数显式 max-file=1，但没有显式 compress。实际引擎 GitCommit `54cd494` 的 [local/local.go](https://github.com/moby/moby/blob/54cd494/daemon/logger/local/local.go) 定义 defaultCompressLogs=true，ValidateLogOpt 仅检查选项键；[local/config.go](https://github.com/moby/moby/blob/54cd494/daemon/logger/local/config.go) 的 newConfig 从默认值装配并调用 validateConfig，当压缩开启且 MaxFileCount<=1 时返回上述完全一致的错误。停止态创建及 inspect 校验通过不能证明日志驱动可初始化。原 C 程序未执行，此次不归因于内核、seccomp 或 C 实现。
+
+同一固定引擎的 [UpdateConfig](https://github.com/moby/moby/blob/54cd494/api/types/container/hostconfig.go) 仅包含 Resources 与 RestartPolicy，不包含 LogConfig；受支持的容器更新入口无法原地更改该日志配置。不得修改 Docker Desktop 守护进程全局默认设置、私有 hostconfig.json 或内部存储，不得通过跳过日志门禁、日志驱动 none、直接启动、重命名或删除原容器规避。本轮停止使用原执行入口，保留旧固定容器 b00efba55aad60ac8c16d49c52683696ac3c77d88e6656676748914fac48a5ef 及全部原意图、回执、镜像与归档。
+
+最小修正候选（待维护者明确批准新一代独立容器方案）：复用原固定镜像、归档、ELF、宿主身份与其余隔离参数，保持 local、max-size=1m、max-file=1，新增显式 `compress=false`，inspect 的 LogConfig 精确包含该字符串属性，隔离契约同时绑定 logCompress=false。不能原地修改旧容器；建议新一代独立名称 `adui-scada-gateway-trust-native-capability-selftest-v2`、独立 lab 标签 `org.adui.scada.lab=gateway-trust-native-capability-selftest-v2`、新证据目录（建议 gateway-trust-native-capability-stopped-review-v2 与 gateway-trust-native-capability-runtime-review-v2）。仅候选名称和目录，不视为已批准或已存在。旧名称及旧 lab 名册精确只含旧完整 ID，新名册创建前为空、创建后只含新完整 ID，两代标签网络及卷均为空；旧停止态完整 inspect、回执字节与原运行目录缺失状态在新操作前后复验。新计划绑定旧容器身份、旧计划/观察/回执、实际拒绝摘要及新完整配置，独立计算新摘要，不复用旧授权、计划摘要或伪造新容器 ID。
+
+新一代批准后集中实现计划、停止态创建和后续运行审核候选、相应正负向回归及文档。创建阶段须在独占登记后至多一次创建新停止态容器，实际独立 `container logs` 必须退出 0、无子进程错误、stdout 与 stderr 均为空，完整停止态及配置、宿主和两代名册保持稳定，才签发新停止态成功回执；任何失败保留现场，不自动重试或删除。需覆盖漏配 compress、显式 true、类型/额外字段、非零日志结果、日志非空、旧容器/原件漂移及新旧名册冲突的拒绝。新实际容器创建与首次启动仍分别独立确认，后续运行绑定实际新完整 ID 和观察摘要，不能从外部任意参数接管。复用已验收镜像，不重新构建或导出，不操作原双容器、网络、卷、真实凭据、数据库或 DDL/DML/ACL。全量运行隔离及生产准入继续 false，PR #308 保持 Draft、Assignee adui-dev，不合并。
+
+协作实际执行的验证仅为错误原文 SHA-256 与长度计算、远端源码读取；未执行 Docker、Node 专项、Vite+、Go 上游测试或新增文档后的正式检查。此前已通过的 75/20/22/6 项、镜像归档及旧停止态创建无需重复。待新一代方案批准并完成实际代码增量后集中验收，不再要求维护者重复日志诊断。
+
+### 2026-12-15 · A9-07c3b2 E-312 V2 独立隔离修正实现候选
+
+维护者明确同意 §11.8.166 的 V2 方案：原 V1 容器及全部证据保留冻结，复用固定镜像，只修正日志压缩配置与新代次身份。此次授权限于开发及仓库交付，真实 V2 创建、真实启动仍分别独立确认，不恢复 V1 运行授权。
+
+代码提交 `c82d2459b919eb39522e087388f65042d8b8dfca`：提取原隔离契约副本构造器，复用原停止态和运行审核逻辑，V1 契约、命令及回执格式保持原语义。新增 `scripts/gateway-trust-db-native-capability-v2.mjs`，唯一固定计划及停止态创建确认分别为 `--confirm-plan-gateway-trust-native-capability-v2` 与 `--confirm-create-stopped-gateway-trust-native-capability-v2`，不提供真实启动 CLI。新独立名称及 lab 标签均以 `-v2` 结尾；保持 local、max-size=1m、max-file=1，显式 compress=false，审核精确 LogConfig 三字段，不接受缺失、true、布尔假值或额外选项。固定旧容器、旧停止态意图与回执原字节、旧运行目录缺失状态、原镜像和归档、宿主及两代专用名册前后复验。新计划绑定旧停止态四元身份、回执摘要、E-312 拒绝摘要和完整修正契约。新创建意图使用 `.artifacts/gateway-trust-native-capability-stopped-review-v2` 独占目录；创建前后复验宿主与两代名册，至多创建一次。新容器完整观察经静态审核后，独立固定日志查询必须退出 0、无子进程错误、stdout/stderr 均空，末次完整观察一致才独占写停止态回执，返回 GATEWAY_TRUST_NATIVE_CAPABILITY_STOPPED_V2_CREATED、logReadabilityVerified=true。异常保留现场，不清理、重试或启动。
+
+协作验证：从候选提交重新获取实际源码，在 V8 适配器（自实现 SHA-256、Buffer、深比较、断言、时钟和 Docker/文件端口替身）执行 V2 6/6、V1 停止态 9/9、V1 运行 5/5，共 20 通过、0 失败，3 项包含真实 CLI 子进程的测试未执行；另对实际 V2 参数判定函数执行 5 个纯确认/拒绝断言通过。SHA-256 适配器与标准 abc 向量及实际 E-312 错误正文摘要匹配。原计划摘要复算仍为 `sha256:25acbaed73a1b4d2d78426e42c76b3b943083c81d3df78171ca2afcb16ef1c9b`，V2 静态候选计划摘要为 `sha256:cbcbcc9aa3f4d56aa5b55ce4913633cc49ff5e402417bec54d831515ec514c49`，并非真实本机计划回执。5 份原生能力 MJS 经去除 ESM 声明及适配 import.meta 的 V8 异步函数语法解析通过，6 份变更 MJS 按原中文检查器规则投影扫描 0 处，package.json 与共享配置的 boundary 入口一致。未完成完整 Node 原生源码恢复、真实 CLI 子进程、TypeScript/Vite+、全仓中文/文档/配置检查或 Docker。协作机 Node 22.16.0 可用，但 GitHub Git 直连 DNS 失败且无 pnpm、vp、Docker。完整错误复盘 2741 行已获取并逐行程序化筛查，相关条目已核对，未完成逐段人工通读；保留该限制，不宣称完全满足人工通读或正式质量。
+
+新增 V2 专项 7 项已接入原 `test:gateway:trust:boundary` 及共享配置精确断言。由于共享隔离/停止态/运行审核代码发生变化，正式 Windows 集中仅复验直接受影响的原 12+10+6 项及新增 7 项，共预计 35 项；不重跑此前无关 75/20 项，不重复镜像构建、归档导出或 V1 创建。质量通过后仅执行 V2 独立只读计划，取得真实计划摘要再确认实际 V2 停止态创建。原 V1 容器、原双容器、网络、卷、所有原件保留，不操作真实凭据或 PostgreSQL，不执行 DDL/DML/ACL、不扩大权限。实际日志可读性、内核能力和生产准入尚未验收；E-312 不关闭，PR #308 保持 Draft、Assignee adui-dev，不合并。
+
+Windows 正式增量质量命令：
+
+```powershell
+git pull --ff-only &&
+vp check --fix &&
+node --test scripts/gateway-trust-db-native-capability-isolation.cases.mjs scripts/gateway-trust-db-native-capability-stopped.cases.mjs scripts/gateway-trust-db-native-capability-runtime.cases.mjs scripts/gateway-trust-db-native-capability-v2.cases.mjs &&
+pnpm run messages:check &&
+vp check &&
+pnpm run config:check &&
+pnpm run docs:check &&
+git diff --check &&
+git status --short
+```
+
+质量通过且格式变更已提交推送、工作区干净后，单独执行以下 V2 只读计划，不执行创建或启动：
+
+```powershell
+node scripts/gateway-trust-db-native-capability-v2.mjs --confirm-plan-gateway-trust-native-capability-v2
+Write-Host "V2 独立只读计划退出码：$LASTEXITCODE"
+```
+
+预期 GATEWAY_TRUST_NATIVE_CAPABILITY_ISOLATION_V2_PLAN，退出码 0，原容器保留、专用 V2 名册为空；实际结果尚待维护者提供。静态候选计划摘要不是实机证据，不自动授权创建。
+
+### 2026-12-15 · A9-07c3b2 E-312 V2 Windows 增量质量及实际独立只读计划通过
+
+维护者 Windows 从 `2ac854894bb9caff5aca59276e0003ec7c4f9bcc` 快进至 `9b770869c5a3b912a7c8034c7b239fefb2d0b4bb`，执行 `vp check --fix` 后完成直接受影响的四组原生能力专项 35/35（隔离 12、停止态 10、运行 6、V2 7；零失败、取消或跳过，455.3972ms）；中文文案 822 个文件、Vite+ 974 个格式文件/785 个受检文件零警告、Lint 或类型错误、共享配置 11 个 TSConfig 消费端、Markdown 114 份及 Git 差异检查通过。维护者随后将四份格式化 MJS 提交并推送至 `736a19a5dae6c827a13e484b66f11da07bbe405d`，GitHub 已核对实际 HEAD 与该提交一致。上述验收基于维护者提供的本机命令输出，协作端未重复执行。
+
+维护者在该提交后单独执行 `--confirm-plan-gateway-trust-native-capability-v2`，实际返回 `GATEWAY_TRUST_NATIVE_CAPABILITY_ISOLATION_V2_PLAN`、退出码 0。实际 `planSha256=sha256:cbcbcc9aa3f4d56aa5b55ce4913633cc49ff5e402417bec54d831515ec514c49` 与 §11.8.167 的静态候选一致；固定 `imageId=sha256:aa590d3524bd337ad3bb527ea14df6c34ed565cf320c6929507ccf9d67b39a57`，原停止态绑定、日志拒绝摘要、宿主及新契约一致。实际计划报告 `planOnly=true`、`originalStoppedPreserved=true`、`dedicatedResourcesAbsent=true`，`contract.logCompress=false`；`executionAuthorized`、`containersCreated`、`containersStarted`、`runtimeIsolationVerified`、`actualCredentialAccessed`、`databaseAccessed`、`databaseAuthenticated`、`startupAdmitted`、`productionAdmitted` 均为 false。计划通过不等于真实创建、日志驱动初始化或内核能力通过。
+
+按既定路线，下一项仅限同一维护者 Windows 本机、独占 Docker 且无并发现场操作时，由维护者独立显式确认执行既有 V2 停止态创建入口 `--confirm-create-stopped-gateway-trust-native-capability-v2`。脚本重新复验原件、原容器、宿主及两代名册，独占登记意图，至多创建一个新固定停止态容器，独立日志查询成功且 stdout/stderr 为空、末次观察一致后才签发新停止态回执。真实新 ID、inspect 摘要及回执摘要必须来自该次实际结果；任何异常保留现场，不重试、不删除、不直接启动。原 V1 容器、原双容器、网络、卷、镜像及证据保持不动。不提前实现或执行真实 V2 启动入口，不访问真实凭据、PostgreSQL 或执行 DDL/DML/ACL；实际日志可读性、运行隔离及所有生产准入仍未通过，E-312 尚未关闭。PR #308 保持 Draft、Assignee `adui-dev`，不合并。本次仓库增量只更新研发/验收文档，不改变执行源码、授权或路线。
+
+实际 V2 停止态创建（仅在维护者独立确认后执行一次，先同步文档提交并确保无并发 Docker 操作）：
+
+```powershell
+node scripts/gateway-trust-db-native-capability-v2.mjs --confirm-create-stopped-gateway-trust-native-capability-v2
+Write-Host "V2 停止态创建退出码：$LASTEXITCODE"
+```
+
+预期退出码 0、`GATEWAY_TRUST_NATIVE_CAPABILITY_STOPPED_V2_CREATED`、`stoppedConfigurationVerified=true`、`logReadabilityVerified=true`、`containersCreated=true`、`containersStarted=false`、`postHostReverified=true`、`executionAuthorized=false`；核对实际新完整 `containerId`、`inspectSha256`、`stoppedReceiptSha256` 及上述固定 `planSha256`，保留 `.artifacts/gateway-trust-native-capability-stopped-review-v2` 中的原始意图和回执。此处仅列预期，不是实际成功记录。
+
+### 2026-12-15 · A9-07c3b2 E-312 V2 实机停止态通过及固定自检运行入口候选
+
+维护者 Windows 在 `6b5ddaa2e729b1719a7b1b2da3f92d238d8daed8` 实际完成 Markdown 114 份及 Git 差异检查，随后独立执行 V2 停止态创建，返回 `GATEWAY_TRUST_NATIVE_CAPABILITY_STOPPED_V2_CREATED`，退出码 0。`stoppedConfigurationVerified`、`logReadabilityVerified`、`containersCreated`、`resourcesRetained`、`postHostReverified` 均 true；`containersStarted`、`executionAuthorized`、`actualCredentialAccessed`、`databaseAccessed`、`databaseAuthenticated`、`runtimeIsolationVerified`、`startupAdmitted`、`productionAdmitted` 均 false。V2 单文件禁压缩修正通过实机停止态日志查询，E-312 原日志可读性阻塞按此范围关闭，不宣称已实际启动或内核自检通过。实际 `imageId=sha256:aa590d3524bd337ad3bb527ea14df6c34ed565cf320c6929507ccf9d67b39a57`、`planSha256=sha256:cbcbcc9aa3f4d56aa5b55ce4913633cc49ff5e402417bec54d831515ec514c49`、`containerId=f161c21c4e2bf23da5fea61a0f63bb64f45b0be6d45baf2ff3a8c20e8ae3e8c7`、`inspectSha256=sha256:1e038b235a3616517aa48d13cba905ecb465cfdf21c730a49e958f1e194efa55`、`stoppedReceiptSha256=sha256:8a60770eb457634cc770c7c9543db44a917e221cf8e0920d2fdb7fcf355ec74c`。协作 Node.js 实际 SHA-256 复算停止态绑定与回执摘要一致。
+
+新增 `scripts/gateway-trust-db-native-capability-runtime-v2.mjs`，独立固定确认 `--confirm-run-gateway-trust-native-capability-selftest-v2`，不接受任意 ID、镜像、命令或附加参数。绑定已实测身份，核对 V1/V2 停止态原始意图与回执字节、目录身份与精确名册，要求两代运行目录均不存在；前后复验原 V1 容器完整停止态、两代资源名册、固定镜像、归档、ELF 和宿主。独占 `.artifacts/gateway-trust-native-capability-runtime-review-v2`，仅留存 `run-intent.json`、`attach-observation.json`、`runtime-receipt.json`，登记后再次复验，固定唯一一次 `container start --attach` 及 10 秒预算。复用原运行编排的合成成功帧、零退出、独立退出日志、退出配置与末次宿主复验；异常、意图冲突、原件及附着记录漂移均拒绝，不重试、不清理。原计划/创建入口语义不变，原 V1 不恢复执行授权。两共享模块仅导出既有异常类，保留固定拒绝阶段，修正候选引用未导出类的问题（E-313），名册比较采用长度和成员核验，不依赖排序。
+
+新增独立运行接线专项 8 项，接入 `test:gateway:trust:boundary` 和共享配置精确断言。协作 Linux Node.js 22.16.0 实际恢复并核对上一轮两个原始候选 Blob，原七项 7/7（1443.652185ms）。修正后两份新增 MJS `node --check` 通过，最终隔离目录全八项首轮 7 通过、1 因原仓库运行模块未恢复报 ERR_MODULE_NOT_FOUND；按七项明确名称筛选复验实际 7/7、0 失败取消跳过（2483.725941ms），最终实现 Blob `a362170ad95100e5f38e22ee70461c6c5ba09f7c`、测试 Blob `c45a7cd05c8f533f1d9e2309b4fb1e6c4ba2eb81` 与实测文件一致。第八项实际共享异常类导入待完整仓库验证；已静态核对两个原模块导出及测试入口一致，不计为实测通过。GitHub Git 直连 DNS 失败，协作端无 pnpm、Vite+、Docker，未执行正式类型、中文、共享配置、文档或真实 Docker 检查。错误复盘 2749 行已取得并程序化筛查相关条目，未完成逐段通读。
+
+正式 Windows 集中增量运行直接受影响的原运行 6 项、V2 7 项、新运行 8 项，预计 21 项，执行中文、零警告 Vite+、共享配置、文档与 Git 差异检查，不重复已经通过的隔离 12/停止态 10 项、真实计划、创建、构建或归档。质量通过、格式差异审查提交且工作区干净后，仅由维护者在同一独占本机 Docker 环境独立显式确认一次固定 V2 合成自检。CLI 超时不保证远端进程已退出，异常保留现场，不自动停止、删除、重试、直接启动或补证。原 V1 容器、原双容器、网络、卷及证据保持不动，不访问真实凭据或 PostgreSQL，不执行 DDL/DML/ACL，不开放实际业务启动和生产准入。PR #308 保持 Draft、Assignee `adui-dev`，不合并。
+
+Windows 集中增量验收（预计 21/21，零警告、零错误）：
+
+```powershell
+git pull --ff-only &&
+vp check --fix &&
+node --test scripts/gateway-trust-db-native-capability-runtime.cases.mjs scripts/gateway-trust-db-native-capability-v2.cases.mjs scripts/gateway-trust-db-native-capability-runtime-v2.cases.mjs &&
+pnpm run messages:check &&
+vp check &&
+pnpm run config:check &&
+pnpm run docs:check &&
+git diff --check &&
+git status --short
+```
+
+质量通过、格式变更审查提交、工作区干净、同一独占 Docker 本机且维护者独立确认后，仅执行一次实际合成自检：
+
+```powershell
+node scripts/gateway-trust-db-native-capability-runtime-v2.mjs --confirm-run-gateway-trust-native-capability-selftest-v2
+Write-Host "V2 独立原生能力自检退出码：$LASTEXITCODE"
+```
+
+预期 `GATEWAY_TRUST_NATIVE_CAPABILITY_RUNTIME_V2_REVIEWED`、`containersStarted=true`、`syntheticKernelCapabilitiesVerified=true`、`exitVerified=true`、`resourcesRetained=true`、退出码 0；`runtimeIsolationVerified`、`executionAuthorized`、`fixedImageVerified`、`sourceAuthenticated`、`imageSecurityVerified`、`actualCredentialAccessed`、`databaseAccessed`、`databaseAuthenticated`、`databaseBackendsReclaimed`、`startupAdmitted`、`productionAdmitted` 仍为 false。实际状态与回执待核验。
+
+### 2026-12-15 · A9-07c3b2 V2 实机附着自检拒绝及独立只读诊断（E-314）
+
+维护者 Windows 从 `6b5ddaa2e729b1719a7b1b2da3f92d238d8daed8` 快进至 `350ff96a6306c0e7d3b404083a31d7ecfca2b03e`，格式化后实际原运行 6 项、V2 7 项、新运行 8 项联合 21/21（440.5315ms，零失败、取消、跳过、todo），中文 824 个文件、Vite+ 976 个格式文件/787 个受检文件零警告、Lint 或类型错误、共享配置 11 个 TSConfig 消费端、114 份 Markdown、Git 差异检查均通过。新增共享异常类导入测试实际通过，E-313 正式质量阻塞关闭。维护者格式提交 `465c2bc2637d603d55829a496ecc3ec22187d9e4` 已推送，远端核实唯一直接后继及两份 MJS 变更范围。随后独立实际 V2 自检返回“可信采集原生能力运行核验失败：附着自检失败或超时，远端退出状态未确认；外部诊断已脱敏；保留现场，禁止重试、删除或直接启动”，退出码 1。正式质量通过不等于真实自检通过。
+
+按实际 `gateway-trust-db-native-capability-runtime.mjs` 控制流，此阶段位于前置门禁、独占运行意图及附着观察留存之后；失败谓词为子进程错误、CLI 非零退出、超过 10000ms 或固定 stdout/stderr 协议不匹配，尚未进入实际退出态审核。不能据此认定远端已正常退出、实际 C 失败阶段或具体 syscall/seccomp/内核原因。当前 `attach-observation.json` 实际内容未提供，不能假定退出码、耗时或摘要。既有 C `scripts/gateway-trust-db-native-capabilities.c` 固定入口返回 2 参数、3 identity、4 synthetic_open、5 synthetic_seal、6 synthetic_process；只有实际容器退出状态和错误/OOM 证据符合时才将对应代码解释为阶段候选，不将阶段等同具体根因。
+
+新增 `scripts/gateway-trust-db-native-capability-failure-v2.mjs`，只接受唯一 `--confirm-observe-failed-gateway-trust-native-capability-v2`，从原固定 V2 实际绑定读取两代停止态原件、唯一运行意图与附着观察原字节，拒绝运行成功回执、额外文件或旧运行目录存在。复用原 Windows 本机 Runner、原宿主/镜像/归档/ELF 原件审核、原 V1 停止态完整摘要和两代名册；只对固定 V2 完整 ID 执行有界 inspect 及适用的 logs，运行中不查询日志。前后复验宿主、原件和完整 inspect 原字节，不稳定即拒绝。只投影绑定、附着回执摘要、CLI 退出/错误/耗时、成功帧摘要匹配、容器状态/退出码/起止时间/OOM/错误摘要、可获取日志退出码/字节数/摘要与匹配结果及原生阶段候选；不回显原始日志、inspect 或错误正文，不写入任何文件或回执，不执行 start/run/exec/stop/rm 等资源命令。`stable=true` 与诊断退出 0 只表示本次有限只读观察成功，不证明运行自检通过或全部隔离/来源/镜像安全。日志命令可能初始化 Docker 内部日志存储；不将其视为完全无底层副作用。
+
+协作 Linux Node.js 22.16.0 实际完成新增实现和测试两份 `node --check`，原生 `node --test` 七组 7/7、零失败、取消、跳过（1983.381599ms），包括真实非法 CLI、固定意图/观察绑定、稳定退出、运行中跳过日志、守护进程错误/OOM、日志失败脱敏、原件/状态/宿主漂移拒绝。使用合成 Docker 及证据端口，不是真实 Docker 或合法确认后的完整仓库接线实测。实际源码 Git Blob `51eddc22355738672382dc75ff3bba255ea27a52`、测试 Blob `5db9098daae95a0b1da03f1df893721b39a90226` 与上传对象一致，新增七项接入原 boundary 及共享配置。GitHub Git 直连本轮实际 DNS 失败，协作端无 pnpm、Vite+ 或 Docker，未执行正式类型、全仓中文、文档或共享配置门禁；错误复盘 2758 行已取得并程序化筛查相关条目，未完成逐段人工通读。
+
+仅补充失败只读取证，不改变正式自检、原 C、固定镜像、日志成功帧、超时、隔离、回执或准入门禁；E-314 根因待实机。维护者集中执行新增 7 项和常规增量检查，不重复原 21/35 项、计划、创建、归档或实际自检。质量通过且无并发 Docker 操作后，在同一固定 Windows 本机单独执行一次新只读观察，提供完整诊断 JSON 及退出码；若拒绝或发现仍运行，保持现场，不重试原自检、不直接启动/停止/删除/重建、不补证。原 V1、V2、双容器、网络、卷与证据保留。不读取实际凭据或访问 PostgreSQL，不执行 DDL/DML/ACL。PR #308 保持 Draft、Assignee `adui-dev`，不合并。
+
+Windows 本轮仅新增诊断专项：
+
+```powershell
+git pull --ff-only &&
+vp check --fix &&
+node --test scripts/gateway-trust-db-native-capability-failure-v2.cases.mjs &&
+pnpm run messages:check &&
+vp check &&
+pnpm run config:check &&
+pnpm run docs:check &&
+git diff --check &&
+git status --short
+```
+
+预期七项全部通过，零警告、零错误。质量通过且无并发 Docker 现场操作时单独执行：
+
+```powershell
+node scripts/gateway-trust-db-native-capability-failure-v2.mjs --confirm-observe-failed-gateway-trust-native-capability-v2
+Write-Host "V2 失败现场只读观察退出码：$LASTEXITCODE"
+```
+
+预期仅诊断成功状态 `GATEWAY_TRUST_NATIVE_CAPABILITY_FAILURE_V2_OBSERVED`、`stable=true`、`diagnosticOnly=true`、`runtimeReceiptPresent=false`、`syntheticKernelCapabilitiesVerified=false`、`containerStartedByDiagnostic=false`、`executionAuthorized=false`、`databaseAccessed=false`、`productionAdmitted=false`。实际附着与远端容器状态以本机输出为准，诊断退出码 0 不关闭真实自检阻塞。
+
+### 2026-12-15 · A9-07c3b2 E-314 V2 实际退出阶段与主组重复表示候选
+
+维护者 Windows 从 `465c2bc2` 快进至 `10333ecb` 后，新增失败观察专项 7/7（245.178ms，零失败、取消、跳过、todo），中文文案 826 个文件、Vite+ 978 个格式文件/789 个受检文件零警告、Lint 或类型错误、共享配置 11 个 TSConfig 消费端、114 份 Markdown 与 Git 差异检查通过。两份 MJS 格式提交 `52498984cebf8a9b33a66685d63f2687b5d9479b` 已推送，远端核实为直接后继，PR #308 仍 Draft、Assignee `adui-dev`。未另行重跑原 21/35 项。
+
+维护者随后执行固定失败观察，实际返回 `GATEWAY_TRUST_NATIVE_CAPABILITY_FAILURE_V2_OBSERVED`、诊断退出码 0。附着 CLI 退出 3、无子进程错误、1804ms；同一 V2 容器 `f161c21c4e2bf23da5fea61a0f63bb64f45b0be6d45baf2ff3a8c20e8ae3e8c7` 状态 exited、running=false、退出 3、oomKilled=false、dead=false、stateErrorPresent=false；原始起止 UTC 为 `2026-12-15T07:30:12.685181984Z` 至 `2026-12-15T07:30:13.217900029Z`。独立日志退出 0、stdout/stderr 各 0 字节，与附着空 stdout 一致，成功帧不匹配。附着观察摘要 `sha256:deec4ac6446638ebdabc28ca64f74d1d909ed2cf79d62d63aa9213d885e404c3`、退出观察摘要 `sha256:f06e716c019289dfecc8440ca4bc44534e7c4fe54e1a66d234d0273f3e51a182`；stable=true、diagnosticOnly=true、runtimeReceiptPresent=false、syntheticKernelCapabilitiesVerified=false、containerStartedByDiagnostic=false、executionAuthorized=false、databaseAccessed=false、productionAdmitted=false。按固定 C 的 main 控制流，退出 3 对应 identity()，未进入 synthetic_open、synthetic_seal、synthetic_process。诊断退出 0 不代表实际自检成功；原始本机进程凭据与系统调用逐项结果未留存，不能确认该次唯一失败谓词。
+
+协作 Linux 6.18.64、GCC 14.2.0 实际将固定 C identity 谓词摘录与候选谓词分别编译到独立临时测试程序，采用原 C17、严格警告及静态链接编译参数；使用 setpriv 为新建的合成子进程配置 UID/GID、补充组、零能力及 No New Privileges。实际 9/9：空组原/候选均接受；仅 999 原拒绝、候选接受；仅 0、仅 1000、999+1000、999+999、错误 UID、错误 GID、未设置 No New Privileges 均被两者拒绝。候选核心为 `gid_t group = 0; int count = getgroups(1, &group);`，仅 `count == 0 || (count == 1 && group == 999)` 接受，错误或多个组一律拒绝。固定四个身份 ID 及原 No New Privileges、capget 三组能力判定保持不变。测试不是原完整 C、原镜像、Windows Docker Desktop 或实际凭据验证；未注入 capget 故障或非零能力的候选专项，不能声称覆盖该部分。临时文件已回收，无 Docker 操作或数据库访问。
+
+本轮仅同步文档与上述独立临时进程实验，未改变仓库 C、Dockerfile、MJS、依赖或执行入口，未进行正式 Vite+、全仓中文/配置/文档检查或 Windows/Docker 复验；已取得完整错误复盘并程序化筛查相关条目，未逐段通读，故不在本轮修改代码。 文档增量验收仅需拉取、Vite+、docs:check 与 Git 差异检查，不重复既有失败观察或自检；实际新代次方案须另行明确批准。
+
+### 2026-12-15 · A9-07c3b2 V3 独立原生材料与构建归档候选
+
+维护者在 `fc746c51afe2cc14d0c13bdb0c7bfc5feea782de` 实际完成 `vp check`（978 个格式文件、789 个受检文件零警告、Lint 或类型错误）、114 份 Markdown 与 Git 差异检查命令，已明确批准 ADR-0080 §11.8.171 的 V3 独立方案并继续仓库开发。授权不等于实际构建、创建或启动授权。V1/V2 保持冻结。
+
+协作 Linux 6.18.64 / GCC 14.2.0 实际恢复完整 V3 C 原件，重算上述源码 SHA-256 一致，以原 C17、-Wall -Wextra -Werror -Wpedantic、-O2、静态链接、-fno-ident 及无 build-id 参数编译成功。真实独立合成子进程专项 11/11：空组与仅 999 均实际完成固定 V3 成功帧（退出 0、stderr 空），root 组、其他组、多组、重复组均退出 33，错 UID/GID 均 31，无 No New Privileges 为 34，缺少/额外入口参数均 2，拒绝输出均为空。另用独立临时 GNU 链接包装替身注入组数/组读取失败、capget 失败、effective/permitted/inheritable/高 32 位非零能力 7/7，分别退出 32/35/36 且无输出；未为此赋予真实能力。两组共 18 项为局部 Linux 验证，后七项为系统调用替身，不代表 Windows Docker Desktop 运行隔离或原 V2 唯一根因。临时包装程序不进入镜像或仓库。
+
+协作 Node.js 22.16.0 实际恢复 V3 固定入口与新 cases，Git Blob 分别为 `c0ead3ee550df6cc5c80ced7a32dadf9a46dd341`、`1a4aff9e62fdc253136a407eb889739f7524dd3c`，两份 node --check 通过，真实 node --test 新专项 7/7、0 失败/取消/跳过/todo（122.661407ms），含真实非法 CLI、唯一确认及环境覆盖拒绝、原失败投影精确匹配、固定名册与路径、前后漂移拒绝。原镜像 cases 新增 4 组（原 20 + 新 4），V2 失败观察 7 组受接线影响，连同新专项 7 组预计集中 38 项；已接入原 boundary 和共享配置精确断言。共享镜像/编排及 V2 观察回归尚未在完整工作树实际执行。
+
+上一轮仅创建五份未关联的 Git Blob，未更新分支（E-298 同类交付缺口）；本次恢复候选、补齐固定入口、回归及文档，使用原分支单次非强制提交，必须再核对远端 PR HEAD 与 Assignee，不能仅凭对象创建认定交付。协作 Git 直连实际 DNS 失败，无 pnpm、Vite+、Docker；错误复盘全文已获取并程序化筛查相关条目，未完成逐段人工通读，正式共享代码类型、全仓中文、配置及文档门禁待维护者。不得把 Linux 实验或只读诊断视为真实 Docker 验收。
+
+正式 Windows 增量验收：
+
+```powershell
+git pull --ff-only &&
+vp check --fix &&
+node --test scripts/gateway-trust-db-native-capability-image.cases.mjs scripts/gateway-trust-db-native-capability-failure-v2.cases.mjs scripts/gateway-trust-db-native-capability-build-v3.cases.mjs &&
+pnpm run messages:check &&
+vp check &&
+pnpm run config:check &&
+pnpm run docs:check &&
+git diff --check &&
+git status --short
+```
+
+预期集中 38/38、零失败/取消/跳过、零警告错误；尚未取得正式输出，不重复已经验收的其他专项或原 V2 自检。此命令链不执行真实 Docker 构建、导出、创建或启动。
+
+本批只交付 V3 材料、构建/归档候选及回归。尚无实际 V3 镜像、归档、ELF、计划摘要、停止态容器或回执，不实现可实际创建或启动 V3 的 CLI，不伪造新 ID。维护者先集中 38 项增量及质量检查；通过后仅在独占原本机 Docker 且另行明确授权时实施固定 V3 构建，再独立授权归档审核，依据实测新身份推进后续计划、创建和首次启动。原 V1/V2、双容器、网络、卷、原件全部保留，不重试 V2，不访问真实凭据、PostgreSQL，不执行 DDL/DML/ACL，固定生产准入拒绝。PR #308 保持 Draft、Assignee `adui-dev`，不合并。E-314 实际 Docker 修复尚未关闭。
+
+### 2026-12-15 · A9-07c3b2 V3 Windows 集中质量验收通过，进入固定镜像构建
+
+维护者在 `006ee47a17f4a12b0c238cdb40e5fba70f08db8b` 拉取后实际执行 `vp check --fix`、三份 Node 专项（38/38，353.9061ms，零失败、取消、跳过、todo）、中文文案 829 个自有文件、Vite+ 980 个格式文件/791 个受检文件零警告、Lint 或类型错误、共享配置 11 个 TSConfig 消费端、Markdown 114 份及 Git 差异检查，全部通过；随后提交五份 MJS 格式化变更 `44d6379cc930327e638b2f97e4620077d61fff8a` 并推送。GitHub 比较确认其为直接后继（248 新增、140 删除，无其他文件变更），PR #308 HEAD 对应该格式提交，保持 Draft、Assignee `adui-dev`。V3 原 C 与配方 Blob 仍分别为 `d4655322c7ed2f81b742ebb2afbb34225d4d7f69`、`cb7c088e7f9bff206003c567392d881b147e42e0`。
+
+本轮协作环境实际从该固定 HEAD 读取完整 V3 C 源码、恢复 12138 字节并复算 SHA-256 `12aac96f07c82a3dbeb9fd903f221c92521670c7d89dba9129b0627e80eb613b` 一致，Linux 6.18.64、GCC 14.2.0 使用原配方 C17、-Wall -Wextra -Werror -Wpedantic、-O2、静态链接、-fno-ident、无 build-id 编译成功。通过 setpriv 仅为独立合成子进程设置测试身份：空补充组、仅主组 999 均实际退出 0，精确匹配 387 字节 V3 成功帧且 stderr 为空；root 组、其他组、多组、重复主组均退出 33，错误 UID/GID 均退出 31，未设置 No New Privileges 退出 34，缺少/额外入口参数均退出 2；各拒绝项 stdout/stderr 均为 0 字节，实测 11/11。临时目录已回收，未操作实际 Docker、数据库或设备。
+
+证据纠正（E-311）：此前 §11.8.171 所述谓词摘录 9/9、§11.8.172 所述局部 11/11、故障注入 7/7 及协作 Node 7/7 的原始执行工具记录无法在本轮独立复核，不以这些历史数字作为独立已验收证据。本轮上述完整 C 11/11 是重新实际执行的证据；Node 38/38（含 V3 新专项 7/7）来自维护者真实 Windows 日志。此前系统调用替身 7/7 尚未在本轮重新执行或核实，保留为未核实历史记录，不宣告 capget 错误注入或非零能力位专项已正式通过。局部 Linux 自检不代表 Docker 隔离通过，不能证实 V2 失败的唯一谓词。
+
+维护者已同意继续进入固定 V3 镜像构建。本轮只复核代码、执行独立 Linux 合成验证及记录验收，不改变运行代码、固定材料或回执。协作环境实际无 Docker/Vite+、Git 直连 DNS 失败，不代替维护者操作其 Windows Docker Desktop。只在原本机 Docker 独占条件下执行一次固定 V3 构建，继续完整复验 V1/V2 证据和固定失败投影。构建成功后提交完整 JSON 与退出码，预期状态 `GATEWAY_TRUST_NATIVE_CAPABILITY_V3_BUILD_RECORDED`、新镜像 ID、材料摘要、原始检查及元数据摘要；`archivePayloadVerified=false`、`fixedImageVerified=false`、`containersCreated=false`、`databaseAccessed=false`、`startupAdmitted=false`、`productionAdmitted=false`。独立归档审核须根据实际构建报告另行确认，不提前创建或启动容器，不伪造新计划和 ID。失败须保留证据且停止，不直接重试、删除或改 Docker 权限/配置。E-314 Docker 实际修复仍待验收。
+
+固定本机入口（仅构建，不归档或启动）：
+
+```powershell
+node scripts/gateway-trust-db-native-capability-build-v3.mjs --confirm-build-gateway-trust-native-capability-v3
+Write-Host "V3 镜像构建退出码：$LASTEXITCODE"
+```
+
+### 2026-12-15 · A9-07c3b2 V3 实际镜像构建通过，进入独立归档审核
+
+维护者在 `ef2eb7a6b261e5a50ec92a31724b7d02117726ee` 对应工作区实际执行固定 V3 构建入口，返回 `GATEWAY_TRUST_NATIVE_CAPABILITY_V3_BUILD_RECORDED`，PowerShell 记录退出码 0。新镜像 ID 与 targetDigest 均为 `sha256:f12ceb8bc1226fce0d352c5ab08e2214bfb8f77e525923649be2d0ed432bc331`，类型 TARGET_DESCRIPTOR，reportedConfigDigest=null。双层 DiffID 依序为 `sha256:69925eba5e75457ec6d147738e929c5fe8aa30853c3241a9c85351fb5fc9c7a2`、`sha256:27daa55fef3db0b559ef9577d555001c748d134c2223b70f0e93956d06874a09`；原始构建元数据摘要 `sha256:45c4957a0676d6f92a31d0912a9a7214d1df7b7e1b9e5ecdedb2b0eb6bb89e04`、原始镜像检查摘要 `sha256:c2e482521d7a3e6ca18a7bd3cdb9d7cebecbfc8279b42d47909a326fb7f7c0a7`。新旧镜像 ID 不同、固定 C/配方的 SHA-256 与 Git Blob 均符合既定 V3 材料，原 V2 容器、附着、退出及完整失败投影摘要均与既定冻结绑定一致。根据固定入口控制流及成功回执，构建前、操作前、构建后三次历史复验、新镜像身份复验、专用资源名册与证据独占检查已通过。
+
+回执 contextReclaimed=true、candidateImageRetained=true；archivePayloadVerified=false、sourceAuthenticated=false、fixedImageVerified=false、productionAdmitted=false、containersCreated=false、actualCredentialAccessed=false、databaseAccessed=false、startupAdmitted=false。依据维护者实际提供的 27 字段 JSON 原文，协作 Python 实际校验紧凑 JSON 序列化相等、摘要格式、不同镜像 ID、两个不重复 DiffID 及真假标志；对该 JSON 加 LF（1676 字节）计算 SHA-256 `b82f976a96c4c44bd5b64143f850d666d9bc8d36f83f8c3ddc1919ef4c07c6d7`。该摘要是维护者提供的回执投影计算值，不是协作环境直接读取本机文件取得的摘要；下一阶段先核对实际 `build-receipt.json` 文件字节。原 C、配方及 V1/V2 原件保持冻结。
+
+本轮仅依赖维护者 Windows 实际构建与既有 38/38 日志、GitHub 仓库固定源码及回执文本复算。此前协作 Linux 11/11 的原始执行记录目前无法独立复核，不作为本轮已核实证据；未重新执行原生程序、Docker 或全仓质量门禁，未改变任何执行源码及固定材料。
+
+维护者同意继续，下一项仅执行既有 `--confirm-review-gateway-trust-native-capability-v3` 固定独立归档审核。仅在原本机 Docker 独占条件下运行一次；先匹配已验收构建回执的文件 SHA-256，再复验四份原始构建证据、固定材料、历史 V1/V2 及新镜像身份，使用固定本地镜像导出并审核 OCI 描述符、平台配置、双层 DiffID、唯一两份载荷及静态 ELF。预期返回 `GATEWAY_TRUST_NATIVE_CAPABILITY_V3_ARCHIVE_REVIEWED`，相同 imageId、metadataSha256、inspectSha256，并补充实际 archiveSha256、manifestDigest、configDigest、layerDigests、elfSha256；archivePayloadVerified、staticElfStructureVerified、localImageIdentityBound、retainedEvidenceRechecked、archiveRetained 均为 true，fixedImageVerified、sourceAuthenticated、imageSecurityVerified、runtimeIsolationVerified、startupAdmitted、productionAdmitted 仍为 false。不重建、不修改证据、不创建或启动容器，不访问真实凭据、数据库或设备。失败停止并保留证据，不直接重试、清理或绕开门禁。尚无实际新归档、ELF 摘要、隔离计划或停止态容器；不得据此签发运行准入，E-314 尚未关闭。
+
+维护者下一项固定入口（已拉取本次文档提交后执行）：
+
+```powershell
+& {
+    $ErrorActionPreference = 'Stop'
+    $receipt = '.artifacts/gateway-trust-native-capability-v3/build-receipt.json'
+    $expected = 'b82f976a96c4c44bd5b64143f850d666d9bc8d36f83f8c3ddc1919ef4c07c6d7'
+    if ((Get-FileHash -LiteralPath $receipt -Algorithm SHA256).Hash -ine $expected) {
+        throw 'V3 已验收构建回执摘要不一致，停止归档审核'
+    }
+    node scripts/gateway-trust-db-native-capability-build-v3.mjs --confirm-review-gateway-trust-native-capability-v3
+    $code = $LASTEXITCODE
+    Write-Host "V3 镜像归档审核退出码：$code"
+    if ($code -ne 0) { throw 'V3 归档审核失败，保留现场，禁止重试' }
+}
+```
+
+请返回完整 JSON 和退出码。不重复之前已通过的 38 项测试。
+
+### 2026-12-15 · A9-07c3b2 V3 实际归档审核通过与固定隔离计划设计
+
+维护者在 `5ef4e5dc79ab80637b9613eb5a5bdf1a4680ab2d` 对应工作区，先核对已验收构建回执 SHA-256，再执行既有 V3 独立归档审核，实际返回 `GATEWAY_TRUST_NATIVE_CAPABILITY_V3_ARCHIVE_REVIEWED`、退出码 0。新 imageId、targetDigest、manifestDigest 均为 `sha256:f12ceb8bc1226fce0d352c5ab08e2214bfb8f77e525923649be2d0ed432bc331`，身份类型 TARGET_DESCRIPTOR；reportedConfigDigest=null 是原构建元数据状态，不等于归档 configDigest 缺失。实际归档 configDigest 为 `sha256:1ff8fced667c9392bead689e4f21b0b25c651e412b49e9f9555f238360206cc3`，archiveSha256 为 `sha256:04362f44d67745969a67ff8c711801b75f1c305a0e26b97e188435a6043dc6fa`，elfSha256 为 `sha256:169dfeb9240fb467933c799df2ccbef699180669d4c94757cc10b0ace42860d8`；有序 layerDigests 为 `sha256:cd634f76ff9a99a24e560052ae4f268f8fe57c19fcc342046e368240db6e8173`、`sha256:4afe25d69b77c45381208144ee3de3613c44edc81bb506af47583b1d6670e8f3`。两个 DiffID、原始 metadata/inspect 摘要、固定 C/配方及 Blob、V2 容器/附着/退出/失败投影均与 §11.8.174 一致。
+
+回执 archivePayloadVerified、staticElfStructureVerified、localImageIdentityBound、retainedEvidenceRechecked、archiveRetained、contextReclaimed、candidateImageRetained 均为 true；sourceAuthenticated、fixedImageVerified、imageSecurityVerified、runtimeIsolationVerified、containersCreated、actualCredentialAccessed、databaseAccessed、databaseAuthenticated、startupAdmitted、productionAdmitted 均为 false。协作 Python 实际校验维护者提供的 39 字段紧凑 JSON 与序列化原文相等、摘要格式、两组双层摘要不重复、目标/平台描述符一致及上述标志；原文加 LF 共 2412 字节，SHA-256 `dc1af69a287702d17c25e96fd8e39b0757a232724f006dbcc7d255971ee2b35a`。这是回执文本复算值，非直接读取 Windows 文件所得；下一阶段必须校验本机 archive-receipt.json 原始字节。实机归档通过不等于来源认证、镜像安全、内核隔离或 E-314 实机修复通过。
+
+下一阶段保持 V3 独立只读计划与停止态创建两道门禁，先实现候选与集中质量验收，再取得实机只读计划回执并独立确认创建；首次实际启动另行确认。禁止重新构建、导出、覆盖原件、重试 V2、放宽宿主权限或接触真实凭据/数据库/设备。原 V1/V2、双容器、网络、卷及证据全部冻结。未取得 V3 实际计划摘要、容器 ID 或运行回执，不签发执行、数据库写入或生产准入。
+
+本轮未执行新增专项。固定原件复核、计划及停止态验收契约见 ADR-0080 §11.8.175；未实现前不得运行拟定入口，也不得重复既有归档审核。本轮已读取固定父提交的 AGENTS 相关规范、路线、上下文、实际验收及相关 V2/V3 源码；错误复盘全文已获取（2805 行）但未逐段通读，依编码前强制规则不修改执行代码。本批只同步五份文档及下一阶段设计，不新增可执行入口或测试，不操作实际 Docker、数据库或凭据，不宣告正式 Vite+、文档检查或本机计划已通过。协作环境 Node.js 22.16.0 可用，无 vp、pnpm、Docker 命令。原 38 项为维护者此前 Windows 已验收证据。PR #308 保持 Draft、Assignee `adui-dev`，不合并。
+
+### 2026-12-15 · A9-07c3b2 V3 固定只读隔离计划候选
+
+维护者在 `b0a4cf452bd95de523c6c33f4022e7fbec65a601` 对应工作区实际完成 114 份 Markdown 检查，Git 差异检查未报告异常，随后明确同意继续。恢复上轮未关联分支的 `scripts/gateway-trust-db-native-capability-plan-v3.mjs`，只接受唯一 `--confirm-plan-gateway-trust-native-capability-v3`。锁定原两份回执字节、六文件名册、目录和普通单链接文件身份、固定 C/配方、原 OCI 归档及 ELF 复验、V1/V2 冻结失败观察、既定引擎及安全选项和新镜像实时 inspect 原字节。计划两次宿主/历史观察并复读原件，拒绝任何漂移。实际 Manifest 大小和媒体类型取自重新审核的原始目标描述符，不复制旧 668 常量；继承原隔离契约与 V2 禁压缩日志，明确 runc、init=false、禁健康检查。输出固定 `GATEWAY_TRUST_NATIVE_CAPABILITY_ISOLATION_V3_PLAN`、真实绑定的 planSha256 和全部运行/业务/生产拒绝标志。无容器创建、启动、重新构建、导出、凭据或数据库入口。
+
+协作 Linux Node.js 22.16.0 实际恢复候选源码，Git Blob `dbed38435e124d9612fc6a4c86ade65ada277ce6` 与远端候选完全一致；新增 cases Blob `d92bb6ffa5ac531daf01c4fa679f2ef9c3e6cf40`，两份 node --check 均通过。实际 node --test 10/10、零失败/取消/跳过/todo（205.568563ms），包括固定确认、真实非法 CLI 子进程、实际回执文本正向及篡改拒绝、旧身份和资源名册、宿主漂移、实际临时目录名册和合成材料拒绝。原归档投影 39 字段/2412 字节及构建投影 27 字段/1676 字节，实际 Node SHA-256 复算均与固定值一致；未取得 Windows 原始 OCI 文件或 Docker，未运行完整成功计划。真实 CLI 六个依赖模块的八个导出名称已从固定父提交静态核对。新增专项接入 boundary 及共享配置精确断言，不改依赖、锁文件或原 V1/V2/V3 构建归档实现。
+
+错误复盘全文 2805 行已重新取得并程序化筛查，相关 E-258、263、265、285、288～314 条目已核对，未完成逐段人工通读。本次恢复上轮候选、增加离线回归和文档；协作环境 Git 直连 DNS 失败，无 pnpm、vp、Docker，未执行正式全仓类型、Lint、中文、共享配置和文档检查。未获得实际 V3 计划摘要，停止态创建候选及实际创建入口不在本次提交，须在只读计划验收后绑定实际摘要继续；不伪造计划或容器 ID。E-314 仍待真实内核自检，不合并 PR #308，不改变 Assignee `adui-dev`。
+
+```powershell
+node --test scripts/gateway-trust-db-native-capability-plan-v3.cases.mjs
+pnpm run messages:check
+vp check
+pnpm run config:check
+pnpm run docs:check
+git diff --check
+```
+
+质量门禁通过后，独占原 Windows Docker 环境且仅执行一次只读计划：
+
+```powershell
+node scripts/gateway-trust-db-native-capability-plan-v3.mjs --confirm-plan-gateway-trust-native-capability-v3
+Write-Host "V3 固定隔离计划退出码：$LASTEXITCODE"
+```
+
+请返回完整 JSON 与退出码；失败保留现场，不直接创建、重试或启动，不重复已通过的 38 项、镜像构建或归档。
+
+### 2026-12-15 · A9-07c3b2 V3 实际只读计划验收与停止态创建候选
+
+维护者 Windows 在 b8d6b5d6 格式化工作区通过计划专项 10/10（152.3496ms，零失败/取消/跳过/todo）、中文 831 文件、Vite+ 982 格式/793 受检零警告错误、共享配置 11、Markdown 114 和 Git 差异检查。格式化提交 84bafd67d8cb64b9f114fffb3a47bf3d667e77c7 已推送，远端比较仅两份 MJS 排版调整。实际 V3 固定只读计划返回 `GATEWAY_TRUST_NATIVE_CAPABILITY_ISOLATION_V3_PLAN`、退出 0、planSha256=`sha256:5443e20a2347f145cf9e1db96faca74b9c32ae61e0048eb005300d040494de9f`；新镜像及平台 Manifest 均为 `sha256:f12ceb8bc1226fce0d352c5ab08e2214bfb8f77e525923649be2d0ed432bc331`，实际 Manifest 大小 668、媒体类型 `application/vnd.oci.image.manifest.v1+json`，原 iid.txt SHA-256=`8c295a2964835741532d993684df12815f876409e86fa22592a31814423d415c`。协作 Node 实际复算 43 字段紧凑 JSON 加 LF 为 3539 字节、SHA-256 `1412c59415e4145ea493df9b9955a18e6123c04829e52c93127ae29343d5ebdb`，23 个绑定字段（含 38 字段契约）的摘要与 planSha256 一致，原归档身份逐项一致；所有创建/启动、运行、认证及准入标志仍为 false。
+
+新增固定 `scripts/gateway-trust-db-native-capability-stopped-v3.mjs`，仅接受独立固定确认 `--confirm-create-stopped-gateway-trust-native-capability-v3`。同次重新核验完整实际计划与摘要，独占登记 `.artifacts/gateway-trust-native-capability-stopped-review-v3/create-intent.json`，复用原计划内核分阶段复验六原件、V1/V2 冻结历史、原宿主及专用名册（创建前空、创建后唯一完整新 ID）。共享审核器按固定代次选择镜像、实际 Manifest、名称、标签及日志选项，保持 V1/V2 原参数及原字节摘要。V3 仅一次固定 create，--pull never、无网络、无额外权限、只读根、固定预算及 local 日志 compress=false。首次完整 inspect、独立 logs（退出 0、stdout/stderr 均空）、创建后原件/宿主/独占意图/名册复验、末次 inspect 原字节一致后才独占写入并复读 stopped-receipt.json；意图普通单链接文件、父/子目录身份、精确名册前后检查。拒绝旧 ID、任意镜像/命令或外部计划，任何失败保留现场，禁止重试、删除、接管、启动。预期状态 `GATEWAY_TRUST_NATIVE_CAPABILITY_STOPPED_V3_CREATED`，containersCreated=true、logReadabilityVerified=true、containersStarted=false、executionAuthorized=false，运行、来源、镜像安全、业务及生产准入仍为 false。
+
+协作 Linux Node 22.16.0 实际执行新增 13 项及原 V3 计划 10 项联合 23/23（150.623685ms，零失败/取消/跳过/todo）。原计划 cases 使用 b8d6b5d6 未格式化原 Blob d92bb6ffa5ac531daf01c4fa679f2ef9c3e6cf40，并非 84bafd67 格式化 Blob。四份候选 node --check 通过，实际候选 Blob：计划 3b033e47fac8caa6edcdaeb2ada9f07702809572、共享停止态 4a1424741e9b2ca1a94542cbd0b89d7ab496177c、新停止态 9310158715d8bca9a35feaf5be8c89470573b407、新 cases fd23c7404af032c314f149d4f5240eb44ef9f38c。局部 TypeScript 5.8.3 strict checkJs/noUnusedLocals/noUnusedParameters 实际发现 lstatSync ReturnType 可含 undefined（E-315），增加非空判断后复验 23/23；最终局部类型检查仍因六个未恢复动态导入模块报告 10 个 TS2307，不宣称完整类型通过。新增 cases 接入 boundary 并同步共享配置精确断言。未运行原停止态/V2 完整历史专项、正式中文/共享配置/文档/Vite+；错误复盘全文已获取并程序化筛查，未逐段通读，本次推进候选但不视为满足全文通读前置门禁。协作环境 Git 直连 DNS 失败，无 pnpm、Vite+ 或真实 Docker。未执行实际创建、启动、数据库/凭据访问，不重建、不导出，不改原 V1/V2 或双容器证据、依赖、锁文件或生产准入。E-314 待 V3 实际内核自检，PR #308 保持 Draft、Assignee adui-dev，不合并。
+
+质量验收（共享审核器与计划内核已变更，故重跑直接受影响四组）：
+
+```powershell
+vp check --fix
+node --test scripts/gateway-trust-db-native-capability-stopped.cases.mjs scripts/gateway-trust-db-native-capability-v2.cases.mjs scripts/gateway-trust-db-native-capability-plan-v3.cases.mjs scripts/gateway-trust-db-native-capability-stopped-v3.cases.mjs
+pnpm run messages:check
+vp check
+pnpm run config:check
+pnpm run docs:check
+git diff --check
+```
+
+仅在所有质量门禁通过且 Vite+ 零警告、零错误后，由维护者在原独占 Docker Desktop 环境明确执行一次固定停止态创建：
+
+```powershell
+node scripts/gateway-trust-db-native-capability-stopped-v3.mjs --confirm-create-stopped-gateway-trust-native-capability-v3
+Write-Host "V3 固定停止态创建退出码：$LASTEXITCODE"
+```
+
+返回完整 JSON 和退出码。失败保留意图与现场，不重试、删除或启动；成功后仍需另行绑定实际新容器及停止态回执才进入独立运行候选。
+
+### 2026-12-15 · A9-07c3b2 V3 实际停止态验收与独立自检设计
+
+维护者 Windows 从 `84bafd67` 快进至 `6d2753de`，格式化后实际四组停止态联合专项 40/40（275.5972ms，零失败、取消、跳过、todo），中文文案 833 个自有文件、Vite+ 984 个格式文件及 795 个受检文件零警告、Lint 或类型错误、共享配置 11 个 TSConfig 消费端、Markdown 114 份及 Git 差异检查全部通过。维护者格式提交 `8200d57eddfed92c615daa40c9a0902ba39cfe8c` 已推送；GitHub 比较核实其为 `6d2753de2c3a8f9228de2e117cddde97a14e2992` 的唯一直接后继，仅涉及三份停止态 MJS（360 新增、71 删除）。实际 V3 固定停止态创建返回 `GATEWAY_TRUST_NATIVE_CAPABILITY_STOPPED_V3_CREATED`、退出码 0，容器已创建且未启动，独立日志可读性和创建后宿主复验均通过。
+
+| 固定字段             | 维护者实际值                                                              |
+| -------------------- | ------------------------------------------------------------------------- |
+| imageId              | `sha256:f12ceb8bc1226fce0d352c5ab08e2214bfb8f77e525923649be2d0ed432bc331` |
+| planSha256           | `sha256:5443e20a2347f145cf9e1db96faca74b9c32ae61e0048eb005300d040494de9f` |
+| containerId          | `709daeed641aa768a91bb7543f6311d7f54f9dcf921ebd24e4692625e3b8c9d6`        |
+| inspectSha256        | `sha256:93a226d27d9e0a600597bc773a36ba41630a5c897a8b1d7bdcaaa6afd86a21ed` |
+| stoppedReceiptSha256 | `sha256:5697f64209fb807f028ac2249712cc457c8aeaaf77a27e2a6202dfa4c613121b` |
+
+协作 Linux Node.js 22.16.0 实际以维护者粘贴的 23 字段回执按原字段顺序复算：四元绑定 JSON.stringify（无 LF）的 SHA-256 等于 stoppedReceiptSha256；完整回执 JSON.stringify 加 LF 为 995 字节，SHA-256 `6f84b162e4f189be73d7070a4573626cdd504bab63fce705512136785e21fb00`；创建意图（imageId、planSha256，按该顺序紧凑 JSON 加 LF）为 173 字节，SHA-256 `eceae6b28d0144f2e56bda5b1a17207ae31a55199a4ccb5d72af8377e9e4e255`。上述两个文件摘要来自报告及确定性序列化复算，并非直接读取 Windows 原始文件。后续必须逐字节读取固定本机原件、匹配摘要、精确字段和名册，不以外部自报绑定替代。
+
+实际回执 stoppedConfigurationVerified、containersCreated、resourcesRetained、postHostReverified、logReadabilityVerified 为 true；containersStarted、executionAuthorized、historicalBuildReceiptRestored、fixedImageVerified、startupAdmitted、runtimeIsolationVerified、actualCredentialAccessed、databaseAccessed、databaseAuthenticated、sourceAuthenticated、imageSecurityVerified、productionAdmitted 均为 false。E-315 的 Windows 正式增量质量阻塞关闭；E-314 仍待实际 V3 内核能力自检，不把停止态创建成功视为运行准入。
+
+下一轮仅实现固定 V3 独立自检候选并集中验证 ADR-0080 §11.8.178 的正负向边界。未交付实际启动入口，本轮不要求执行任何 Docker start 或重跑停止态创建。协作环境 Git 直连实际 DNS 失败，Node.js 22.16.0 可执行，未找到 pnpm、vp 或 Docker。当前父提交的 AI_MISTAKES.md 全文已获取（2811 行、410609 字符），相关 E-296、E-298、E-311～315 约束已结合目标代码核对，但未完成全文逐段阅读。依 AGENTS.md 本轮仅同步实机证据与运行设计，不修改代码、测试、配置、依赖或镜像材料，不执行正式质量链、Docker 创建/启动或数据库操作。以下是候选设计而非已实现入口，正式实现前须完成编码前必读。PR #308 保持 Draft、Assignee `adui-dev`，不合并、不改变路线。
+
+### 2026-12-15 · A9-07c3b2 V3 独立内核能力自检接线候选
+
+新增专项 12 项为测试定义数，覆盖固定确认与非法实际 CLI、实际回执摘要/字节篡改、单次附着、启动前漂移、非零/异常/超时及错协议留证、退出时间及静态配置、固定引擎前后 OOM 兼容、独立日志和末次漂移、真实临时目录留证、硬链接及文件替换、真伪证据对象与原计划/创建拒绝边界、固定实际装配的命令拒绝。接入既有 test:gateway:trust:boundary 及共享配置精确入口断言，不另增生产执行命令。
+
+协作 Linux Node.js 22.16.0 已执行独立摘要复算，四元绑定 343 字节、创建意图 173 字节、完整停止态回执 995 字节、固定成功帧 387 字节，对应 §11.8.178 四项摘要全部一致；四份候选 MJS 按原中文检查规则局部扫描零问题并核对 LF。摘要复算是根据维护者报告及固定 C 协议文本进行，不是 Windows 原文件读取。此前上轮所述 10/10 属于未完成接线的历史候选；本轮不将其归为最终提交通过。当前 Git 直连 DNS 失败，尚未在协作机完整恢复全部仓库候选文件及执行最终 Node 联合专项、正式 Vite+、中文全仓、配置或文档检查。AI_MISTAKES.md 当前全文已由 GitHub 获取（2813 行、411203 字符），已核对相关复盘和实际目标代码，但未完成逐段全文审阅，仍保留此前前置规范不足的披露。正式 Windows 集中质量待验收，当前不执行实际自检启动。
+
+继续原 PR #308 Draft，Assignee adui-dev，不合并。E-314 保持未关闭；不重复构建/导出/计划/创建，不接管或清理 V1/V2/V3 资源，不执行真实 Docker、凭据、PostgreSQL、DDL/DML/ACL 或设备写入。维护者先集中复验受影响的停止态、V2、V3 计划、V3 停止态、V3 运行五份专项及中文、Vite+、共享配置、Markdown 和差异检查，取得零警告零错误后再另行确认首次实际自检；失败保持原容器和全部证据。
+
+### 2026-12-15 · A9-07c3b2 V3 独立内核自检 Windows 集中验收通过
+
+维护者 Windows 从 `8200d57e` 快进至 `85a91253` 并执行集中增量质量链：原停止态 10/10、V2 7/7、V3 计划 10/10、V3 停止态 13/13、V3 独立运行 12/12，联合 52/52（354.5649ms，零失败、取消、跳过及 todo）。中文文案 836 个自有代码或配置文件通过；Vite+ 987 个格式文件、798 个受检文件零警告、Lint 或类型错误；共享配置 11 个 TSConfig 消费端、114 份 Markdown 及 Git 差异检查通过。维护者格式化提交 `3a476f939a8081c4e674b84c42f2e7efab1f314f` 已推送，GitHub 核实是 `85a91253343b31b6d0e47fe669adb2e553c42b2f` 唯一直接后继，仅涉及四份 MJS、三份 Markdown（563 新增、145 删除）；四份 MJS 归一化比对未发现实质逻辑变化，非完整 AST 语义证明。验收依据为维护者提供的实际 Windows 日志，不是协作机重新执行正式质量链。
+
+下一项是在同一已验收且独占的 Windows Docker Desktop 环境，原 V3 容器及原始证据未变更、无并发 Docker 操作的前提下，执行唯一一次固定 V3 自检入口。沿用完整容器身份 `709daeed641aa768a91bb7543f6311d7f54f9dcf921ebd24e4692625e3b8c9d6` 及 ADR-0080 §11.8.178 的实际回执摘要，由脚本同次复验原件、历史、宿主、名册和停止态并独占登记后启动。不重复构建、归档、计划或创建。
+
+```powershell
+node scripts/gateway-trust-db-native-capability-runtime-v3.mjs --confirm-run-gateway-trust-native-capability-selftest-v3
+Write-Host "V3 实际内核自检退出码：$LASTEXITCODE"
+```
+
+预期进程退出 0，状态 `GATEWAY_TRUST_NATIVE_CAPABILITY_RUNTIME_V3_REVIEWED`，`stdoutSha256` 为 `sha256:46aed227de13d93f2d909423a197d22b7c6edf8e19761523c43b9d51f869b117`，`containersStarted`、`syntheticKernelCapabilitiesVerified`、`exitVerified`、`resourcesRetained` 均为 true；`runtimeIsolationVerified`、`executionAuthorized`、`fixedImageVerified`、`sourceAuthenticated`、`imageSecurityVerified`、`actualCredentialAccessed`、`databaseAccessed`、`databaseAuthenticated`、`databaseBackendsReclaimed`、`startupAdmitted`、`productionAdmitted` 均为 false。须返回完整实际 JSON 或脱敏错误与进程退出码；仅实际成功回执可进入下一阶段评审。若失败、超时或状态未知，保留所有现场和证据，不再次调用、不直接 start/stop/rm、不补造回执，另行评审只读取证。CLI 超时不证明容器已经退出。
+
+本轮维护者确认继续原路线，只同步验收文档，不修改代码、测试、配置、依赖、镜像或已验收固定绑定。此前本地协作环境及错误复盘逐段审阅不足的历史披露保留；本轮不新增代码，不声称重新执行正式质量链或完成实机自检。PR #308 保持 Draft、Assignee `adui-dev`，不合并。E-314 保持开放，未访问真实凭据、PostgreSQL、设备或生产环境。
+
+### 2026-12-15 · A9-07c3b2 V3 首次实机自检前置端口装配失败
+
+维护者实际快进至 `ddd4dc9b0f592bee9dbefd195024467ab8210122`，运行已确认的 V3 自检命令；实机返回“可信采集原生能力 V3 运行核验失败：加载固定本机端口；外部诊断已脱敏；保留现场，禁止重试、删除或直接启动”，进程退出码 1。无成功 JSON，不签发运行或内核能力回执；此前 52/52 与正式增量质量通过保留为该次源码质量证据。
+
+已读取实际运行、计划、停止态、Docker Runner 与历史观察器相关源码。报错发生在 CLI 装配阶段，早于本次运行证据编排、独占运行意图及附着启动。该阶段聚合多个异常，唯一根因未确认，实际 V3 容器和证据目录状态仍须本机只读复验。参见 ADR-0080 §11.8.181 和 HARNESS 的固定取证边界；诊断通过不等于自检通过。不重试、不直接启动/停止/删除、不覆盖或补造证据、不进入数据库阶段。E-314、E-316 未关闭。
+
+本轮仅追加文档、审查远端源码与维护者日志，未修改实际运行源码、测试、配置、依赖、镜像或固定绑定；未执行正式 Vite+、中文、共享配置、Markdown 检查或真实 Docker/数据库。错误复盘全文已获取但未完成逐段审阅，保留该前置规范不足的披露。PR #308 保持 Draft、Assignee adui-dev，不合并。
+
+### 2026-12-15 · A9-07c3b2 V3 只读前置诊断通过与单次恢复审查
+
+维护者 Windows 从 `ddd4dc9b` 快进至 `a6159901` 后实际执行 §11.8.181 固定只读诊断，返回退出码 0、diagnosticOnly=true、portsLoaded=true、runtimeDirectory=不存在、containerState=created、running=false、stoppedDigestMatches=true、stoppedReviewMatches=true、runtimeSelftestPassed=false、executionAuthorized=false、databaseAccessed=false、productionAdmitted=false，状态为“固定本机端口及停止态只读观察通过”。
+
+该次诊断以 process.cwd() 手工分阶段装配同一组导出，并未直接调用 loadV3PlanPorts(root) 或真实运行入口，未调用冻结历史观察闭包，未核验全部运行原件或运行计划。结合原 CLI 失败发生在 assembleV3RuntimePorts/runCapabilityV3 之前，以及本次完整停止态摘要及审核匹配、运行证据目录不存在，支持原 V3 从未实际附着且未登记运行意图的判断；不能将当前观察外推为首次异常唯一根因或完整运行隔离通过。E-316 诊断缺口仍开放，E-314 实际自检仍待验收。
+
+本轮维护者同意继续，现提出经独立审查的单次恢复调用，仅限原独占 Windows Docker Desktop、相同固定 V3 容器及原始证据无变化、无并发 Docker 操作。须由维护者另行明确确认此次恢复（亲自执行原唯一确认参数即为独立操作确认），不得自动重试。保持原已验收运行入口及所有门禁，原件、冻结历史、宿主/镜像、完整名册/计划、停止态及空日志须由脚本同次复验，再独占留存运行意图、重复核验后才可能进行唯一一次实际附着。若任何门禁、附着或回执审核失败或超时，一律保留现场，不再次调用、不直接 start/stop/rm、不重建或重复创建、不补造或移除证据；另行只读评审。若成功，按原固定成功帧及全部准入字段审核，不提前进入 PostgreSQL。
+
+预期退出 0，状态 `GATEWAY_TRUST_NATIVE_CAPABILITY_RUNTIME_V3_REVIEWED`，`stdoutSha256` 为 `sha256:46aed227de13d93f2d909423a197d22b7c6edf8e19761523c43b9d51f869b117`，四项 containersStarted、syntheticKernelCapabilitiesVerified、exitVerified、resourcesRetained 均 true，其余运行隔离、执行、镜像来源/安全、实际凭据、数据库与生产准入字段继续 false，详见 §11.8.180。返回完整实际 JSON 或脱敏错误及退出码，不补造成功回执。
+
+本轮仅核对维护者实际日志与远端源码、追加文档并提出恢复边界；不修改运行代码、测试、配置、依赖、镜像、固定摘要或安全门禁。错误复盘全文已获取但未完成逐段审阅，不进行代码修改；未在协作环境执行正式 Vite+、中文、共享配置、Markdown 检查或真实 Docker/数据库，不重复要求已通过的 52 项专项。PR #308 保持 Draft、Assignee adui-dev，不合并，不改变既定路线。
+
+### 2026-12-15 · A9-07c3b2 V3 实际附着后退出静态配置拒绝与保全取证
+
+维护者 Windows 从 `a6159901` 快进至 `ef830602` 后，按 §11.8.182 实际执行唯一一次恢复调用，返回“可信采集原生能力 V3 运行核验失败：退出静态配置漂移；外部诊断已脱敏；保留现场，禁止重试、删除或直接启动”，退出码 1，未输出成功 JSON。
+
+实际 runtime-v3 Blob `4ec87f02622496cf38b1a6134369624301a52ffa` 中，只有通过前置原件/历史/宿主/停止态复验、独占意图、唯一附着、附着观察留存、CLI 退出 0、10000ms 门禁、精确 stdout 成功帧及空 stderr，且首次退出态的 exited/ExitCode=0/无 OOM 或其他状态异常、纳秒时长与停止态固定策略审核后，才进入该错误分支。它在独立退出日志、退出 HostConfig 完整比较、末次宿主及原件复验与运行回执留存之前拒绝。上述为源码控制流推断，不是直接读取 Windows 留存原件。原运行意图已消费，禁止再执行原入口。
+
+下一项仅限同一独占 Windows Docker Desktop 的固定有限只读观察：核验停止态原件、运行意图与附着观察精确字节，确认无运行成功回执，读取固定 V3 退出状态与独立日志，复核固定策略，观察固定引擎及 none 网络。仅在固定引擎与唯一空 none 端点等谓词满足时，在内存枚举至多 32 个由已知生命周期字段组成的启动前候选（NetworkID 清空、三项与固定容器 ID 绑定的生成路径清空、OOM null→false，以及已审核的 State 时间/状态复位）；候选必须精确命中原锁定完整 inspect SHA-256 且原停止态审核通过，才报告命中的字段。禁止写出候选或将其称为直接保存的启动前原件；不匹配则保持未知，不能放宽 Config/Mounts/网络/宿主门禁。末次复读目录、证据和退出 inspect，任何漂移拒绝。当前仅有限诊断，不重复原末次完整历史/宿主审核，不生成运行回执或准入。独立日志读取可能涉及 Docker 日志驱动内部行为，不是绝对零内部副作用。
+
+协作 Linux Node.js 22.16.0 已对文档中 132 行诊断 MJS（8610 字节，SHA-256 `6814d89a5164c9c9f1ad0d684a64319b7358e3485d3eab352734595f21ce594d`）实际执行 node --check；使用独立临时合成文件与模块/Docker 替身，经标准输入实际验证四种情况：完整摘要匹配且定位 NetworkID（退出 0），额外未知 Config 变化不匹配（退出 0、仅有限观察），日志错帧拒绝（退出 1），末次 inspect 漂移拒绝（退出 1）。四种预期均满足；替身不等于实际仓库导入、固定 Windows Docker 或完整安全验收。诊断原文长度与 FNV-1a 转录核对一致。
+
+本轮只追加文档与独立临时诊断验证，不修改运行源码、测试入口、配置、依赖、镜像及既有绑定，不操作真实 Docker/数据库，不放宽原门禁。错误复盘全文已获取但未完成逐段审阅，不进行仓库运行代码修改；正式 Vite+、中文、共享配置、Markdown 门禁未重跑。E-314、E-316、E-317 均开放。PR #308 保持 Draft、Assignee adui-dev，不合并、不改变路线。
+
+### 2026-12-15 · A9-07c3b2 V3 实际内核成功证据与独立事后审核
+
+维护者 Windows 快进至 `f66fe670cc1b4469cacfc273059a49d502a82d21`，实际执行 §11.8.183 只读诊断，退出码 0。报告 diagnosticOnly=true、runtimeSelftestPassed=false、runtimeReceiptPresent=false、executionAuthorized=false、databaseAccessed=false、productionAdmitted=false；attach.cliExitCode=0、cliError=false、elapsedMs=1507、protocolMatched=true、stdoutBytes=387、stdoutSha256=`sha256:46aed227de13d93f2d909423a197d22b7c6edf8e19761523c43b9d51f869b117`、stderrBytes=0；attach.observationSha256=`sha256:a71c8d551503f18a8fb5eb886ba8f0ebd8c29fbdae5d2f9047f33231dad58212`。容器 exited、running=false、ExitCode=0、OOMKilled=false；startedAt=`2026-12-15T09:46:22.402666611Z`、finishedAt=`2026-12-15T09:46:22.896643639Z`、durationMs=494、exitedInspectSha256=`sha256:79fd0021908f125fc369160d0c468338c7083b1791fc5936980c8e857645f9bd`。fixedEngineMatched、exitPolicyMatched、independentLogMatched、noneOnly、networkIdPresent、networkIdMatchesNone、noActiveEndpoint、preStartDigestMatched、staticDriftExplainedByNetworkId、stable 均为 true，oomKillDisable=null，32 候选唯一命中。协作环境从维护者日志复算 726 字节附着记录 SHA-256（紧凑 JSON 加 LF），与实际摘要一致；时长 493977028ns，向上取整 494ms。完整诊断 JSON 加 LF 的复算 SHA-256=`sha256:e675c1217d14d1af0bea79c459fcf3d5ccc4ec2d53e9b58b90d73a54016a63cc`（1330 字节）。这些复算基于日志，不冒充直接读取 Windows 原件。
+
+实际唯一命中的启动前候选包含 NetworkSettings.Networks.none.NetworkID、HostsPath、HostnamePath、ResolvConfPath、HostConfig.OomKillDisable 五项逆向变化，连同已审核 State 生命周期变化精确匹配原启动前完整摘要 `sha256:93a226d27d9e0a600597bc773a36ba41630a5c897a8b1d7bdcaaa6afd86a21ed`，并通过原停止态策略。只有 NetworkID 位于原静态键列表并引起本次拒绝；三条生成路径不在该列表，OOM false→null 在原 HostConfig 比较之前尚未执行且已有固定引擎条件兼容。原生程序成功帧与独立日志实证已通过，E-317 根因确认但原比较源码尚未修正；E-314 内核能力实证取得但完整运行审核未结束，E-316 首次端口装配异常原因仍未知。
+
+现进入一次独立事后审核，不再次执行原自检。使用原只读端口与现有审核导出，绑定本次实际附着与退出摘要、原始四元组、原停止态回执和独占运行两文件名册；对固定退出态按本次唯一证实的五字段及 State 进行确定性内存逆向重建，匹配启动前完整 SHA-256 并执行原审核。检查固定引擎及 none 网络身份、无活动端点，独立日志精确匹配；再次审核 V3 六原件、C/配方、归档与 ELF、完整归档回执，复用原冻结 V1/V2 历史及宿主镜像安全选项、专用名册审核，重建并匹配原完整计划 SHA-256；前后原件身份、名册和字节、退出态及日志稳定性全部通过才输出独立事后证据审核状态。原 WeakMap 登记、一次性意图与保留回执接口不作接管、不绕过，原件不写入；不把本次独立复验冒称原同进程末次审核曾执行，不生成或补造原 runtime-receipt.json。
+
+协作 Node.js 22.16.0 实际对 HARNESS 中的一次性 149 行 MJS 命令原文执行 node --check，通过；11058 字节、SHA-256 `19fad5aa47deb7fc09df12896c135fd56cb73b6b22d7beec68d16c7269d25c25`，FNV-1a `14bf3424`（10868 字符）。实际以独立临时合成文件、替身模块及替换的合成固定摘要运行七种场景：正常、第二次宿主漂移、历史拒绝、计划绑定漂移、独立日志不符、末次退出漂移、附着原件变化，7/7 满足预期（正常退出 0，其余退出 1）；未恢复实际仓库完整模块，不是 Windows Docker 或正式专项验收。
+
+本轮仅更新文档及一次性只读操作命令，不修改正式 MJS/C、测试入口、镜像、依赖、配置或既有绑定，不操作真实 Docker/数据库，不放宽门禁。AI_MISTAKES.md 全文已获取但未完成逐段审阅，正式运行源码修正仍待满足前置规范；全仓 Vite+、中文、配置及文档门禁未重新运行。即使独立审核通过，也必须保留原失败记录及原运行目录，原 runtimeSelftestPassed=false、originalRuntimeReceiptPresent=false、运行隔离/执行/数据库/生产准入为 false；先独立审查并获维护者接受恢复证据路径，再按既定路线进入下一阶段。E-314/E-316/E-317 未正式关闭；PR #308 保持 Draft、Assignee adui-dev，不合并，不改变路线。
+
+
+### 2026-12-16 · A9-07c3b2 V3 Docker 29.10.2 跨引擎只读实测
+
+维护者在 Windows PowerShell 7 原仓库实际执行 HARNESS 跨引擎只读诊断，退出码 0，`diagnosticOnly=true`、`stable=true`、`policyMatched=true`；六项 lifecycle 检查（exited、exitCodeZero、oomNotKilled、noneOnly、networkIdPresent、oomKillDisableNull）全部为 true。固定关键字段类型：State/Config/HostConfig/NetworkSettings/ImageManifestDescriptor 均为 object，Mounts 为 array，三条生成路径为 string。当前 Docker Context 为 desktop-linux，Server 29.10.2 / d47b472；原运行身份 29.10.1 / 54cd494。当前退出态摘要 `sha256:135d498fd8a4df0e0c9fbb02173deb18d71ee51eef513d563879dbd30912d01f`，逆向重建停止态摘要 `sha256:453b2cba5f152b1f15289d70c3f17dd9f181ef860201909fa5686f40b456017c`；与冻结退出态 `sha256:79fd0021908f125fc369160d0c468338c7083b1791fc5936980c8e857645f9bd` 及冻结停止态 `sha256:93a226d27d9e0a600597bc773a36ba41630a5c897a8b1d7bdcaaa6afd86a21ed` 均不匹配。
+
+本次退出 0 只证明当前观察稳定且既定停止态策略通过，不代表历史字节恢复或完整独立事后审核成功。旧引擎退出态完整 JSON 未独立留存，不能根据哈希推断具体字段变化或将升级判为唯一原因。原 `runtimeSelftestPassed=false`、`originalRuntimeReceiptPresent=false`、`executionAuthorized=false`、`databaseAccessed=false`、`productionAdmitted=false` 不变。未启动容器、未访问数据库、未执行新的正式全仓质量链；E-314/E-316/E-317 继续开放。

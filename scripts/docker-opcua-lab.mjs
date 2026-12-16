@@ -1,6 +1,6 @@
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import process from "node:process";
-import { resolve } from "node:path";
+import { basename, dirname, isAbsolute, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
@@ -294,8 +294,23 @@ export function dockerCommandFailureMessage(stage, result) {
   );
 }
 
+/** @param {string} value 待核验的归档路径。 */
+function hasArchiveControlCharacter(value) {
+  for (let index = 0; index < value.length; index += 1) {
+    const code = value.charCodeAt(index);
+    if (code <= 0x1f || code === 0x7f) return true;
+  }
+  return false;
+}
+
 /** 仅固定形式的本地 CycloneDX 查询使用较大捕获容量，其他 Docker 调用保持原上限。 */
 export function dockerCommandOutputLimit(args) {
+  const archivePath = args[6]?.startsWith("archive://") ? args[6].slice(10) : "";
+  const nativeArchive =
+    isAbsolute(archivePath) &&
+    !hasArchiveControlCharacter(archivePath) &&
+    basename(archivePath) === "image.tar" &&
+    /^adui-native-export-[a-zA-Z0-9]{6}$/u.test(basename(dirname(archivePath)));
   return args.length === 7 &&
     args[0] === "scout" &&
     args[1] === "sbom" &&
@@ -304,7 +319,8 @@ export function dockerCommandOutputLimit(args) {
     args[4] === "--platform" &&
     args[5] === "linux/amd64" &&
     (/^local:\/\/sha256:[0-9a-f]{64}$/u.test(args[6]) ||
-      /^local:\/\/adui-scada-lab\/sparkplug-risk:sha256-[0-9a-f]{64}$/u.test(args[6]))
+      /^local:\/\/adui-scada-lab\/sparkplug-risk:sha256-[0-9a-f]{64}$/u.test(args[6]) ||
+      nativeArchive)
     ? 8 * 1024 * 1024
     : 1024 * 1024;
 }
@@ -408,7 +424,26 @@ function requireLocalDocker() {
     ["version", "--format", "{{.Server.Version}}"],
     "Engine 版本查询",
   );
-  return Object.freeze({ run, composeVersion, engineVersion });
+  // 持续管道仅供受控内部装配，同步核验与异步进程绑定同一本机命名管道。
+  /** @param {string[]} args 已由调用方固定白名单核验的内部 Docker 参数。 */
+  const startPiped = (args) =>
+    spawn("docker", ["--host", endpoint, ...args], {
+      cwd: ROOT,
+      shell: false,
+      windowsHide: true,
+      stdio: ["pipe", "pipe", "pipe"],
+      env: Object.fromEntries(
+        Object.entries(process.env).filter(([key]) => {
+          const normalized = key.toUpperCase();
+          return (
+            !/^(SCADA_|COMPOSE_|PG)/u.test(normalized) &&
+            normalized !== "DATABASE_URL" &&
+            !DOCKER_CONNECTION_BLOCKED_ENV.has(normalized)
+          );
+        }),
+      ),
+    });
+  return Object.freeze({ run, startPiped, composeVersion, engineVersion });
 }
 
 /** 复用严格限定 Windows 本机 Docker Desktop 的连接预检，供独立协议实验调用。 */
