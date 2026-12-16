@@ -9129,3 +9129,70 @@ Write-Host "V3 独立事后审核退出码：$LASTEXITCODE"
 协作 Node.js 22.16.0 实际对 HARNESS 中的一次性 149 行 MJS 命令原文执行 node --check，通过；11058 字节、SHA-256 `19fad5aa47deb7fc09df12896c135fd56cb73b6b22d7beec68d16c7269d25c25`，FNV-1a `14bf3424`（10868 字符）。实际以独立临时合成文件、替身模块及替换的合成固定摘要运行七种场景：正常、第二次宿主漂移、历史拒绝、计划绑定漂移、独立日志不符、末次退出漂移、附着原件变化，7/7 满足预期（正常退出 0，其余退出 1）；未恢复实际仓库完整模块，不是 Windows Docker 或正式专项验收。
 
 本轮仅更新文档及一次性只读操作命令，不修改正式 MJS/C、测试入口、镜像、依赖、配置或既有绑定，不操作真实 Docker/数据库，不放宽门禁。AI_MISTAKES.md 全文已获取但未完成逐段审阅，正式运行源码修正仍待满足前置规范；全仓 Vite+、中文、配置及文档门禁未重新运行。即使独立审核通过，也必须保留原失败记录及原运行目录，原 runtimeSelftestPassed=false、originalRuntimeReceiptPresent=false、运行隔离/执行/数据库/生产准入为 false；先独立审查并获维护者接受恢复证据路径，再按既定路线进入下一阶段。E-314/E-316/E-317 未正式关闭；PR #308 保持 Draft、Assignee adui-dev，不合并，不改变路线。
+
+
+### 2026-12-16 · A9-07c3b2 Docker 29.10.2 跨引擎证据漂移只读取证
+
+维护者 Windows 已确认 Docker Context 为 `desktop-linux`，Server 从原固定 `29.10.1 / 54cd494` 变为 `29.10.2 / d47b472`，API 1.57、linux/amd64、cgroup v2 及 OOM 能力保持匹配。原 V3 容器仍为 exited、ExitCode=0、OOMKilled=false。新引擎完整退出 Inspect 的 LF 摘要为 `sha256:135d498fd8a4df0e0c9fbb02173deb18d71ee51eef513d563879dbd30912d01f`，不同于历史退出摘要 `sha256:79fd0021908f125fc369160d0c468338c7083b1791fc5936980c8e857645f9bd`。按五项已知生命周期变化逆向重建后为 `sha256:453b2cba5f152b1f15289d70c3f17dd9f181ef860201909fa5686f40b456017c`，不等于原停止态 `sha256:93a226d27d9e0a600597bc773a36ba41630a5c897a8b1d7bdcaaa6afd86a21ed`；但原 `reviewStoppedV3` 策略检查通过。策略通过不等于完整字节匹配；目前缺少旧引擎完整退出态原文，无法直接列出新旧字段差异，更不能宣称升级是唯一原因。
+
+下列诊断只读取固定 V3 容器的完整 Inspect，两次独立观察必须字节一致；输出预先限定的非敏感字段名、字段类型、布尔比较和摘要，不输出容器原始 JSON、环境变量、路径内容或其他资源。只读分析不得修改旧绑定、归档或回执，不启动容器、不访问数据库。执行前确保 Docker Context 仍为原 `desktop-linux` 且没有并发 Docker 操作。输出是进一步审查的材料，不是独立事后审核成功证明。
+
+```powershell
+@'
+import { createHash } from "node:crypto";
+import { execFileSync } from "node:child_process";
+import { acceptedV3Binding as binding } from "./scripts/gateway-trust-db-native-capability-runtime-evidence-v3.mjs";
+import { reviewStoppedV3 } from "./scripts/gateway-trust-db-native-capability-stopped.mjs";
+
+const hash = (value) => "sha256:" + createHash("sha256").update(value).digest("hex");
+const fixedId = binding.containerId;
+const inspect = () => execFileSync("docker", ["container", "inspect", "--format", "{{json .}}", fixedId], {
+  encoding: "utf8", timeout: 30000, maxBuffer: 1024 * 1024,
+});
+const report = { diagnosticOnly: true, stable: false, policyMatched: false,
+  originalExitBytesMatched: false, originalStoppedBytesMatched: false,
+  executionAuthorized: false, databaseAccessed: false, productionAdmitted: false };
+try {
+  const first = inspect();
+  const item = JSON.parse(first);
+  const base = structuredClone(item);
+  Object.assign(base.State, { Status: "created", StartedAt: "0001-01-01T00:00:00Z",
+    FinishedAt: "0001-01-01T00:00:00Z" });
+  base.NetworkSettings.Networks.none.NetworkID = "";
+  for (const name of ["HostsPath", "HostnamePath", "ResolvConfPath"]) base[name] = "";
+  base.HostConfig.OomKillDisable = false;
+  const suffix = first.endsWith("\r\n") ? "\r\n" : first.endsWith("\n") ? "\n" : "";
+  const reconstructed = JSON.stringify(base) + suffix;
+  report.currentExitSha256 = hash(first);
+  report.reconstructedStoppedSha256 = hash(reconstructed);
+  report.originalExitBytesMatched = report.currentExitSha256 ===
+    "sha256:79fd0021908f125fc369160d0c468338c7083b1791fc5936980c8e857645f9bd";
+  report.originalStoppedBytesMatched = report.reconstructedStoppedSha256 === binding.inspectSha256;
+  const type = (value) => value === null ? "null" : Array.isArray(value) ? "array" : typeof value;
+  report.fieldTypes = Object.fromEntries(["State", "Config", "HostConfig", "NetworkSettings",
+    "Mounts", "HostsPath", "HostnamePath", "ResolvConfPath", "ImageManifestDescriptor"]
+    .map((key) => [key, type(item[key])]));
+  report.lifecycle = { exited: item.State?.Status === "exited", exitCodeZero: item.State?.ExitCode === 0,
+    oomNotKilled: item.State?.OOMKilled === false, noneOnly:
+    JSON.stringify(Object.keys(item.NetworkSettings?.Networks ?? {})) === '["none"]',
+    networkIdPresent: /^[0-9a-f]{64}$/u.test(item.NetworkSettings?.Networks?.none?.NetworkID ?? ""),
+    oomKillDisableNull: item.HostConfig?.OomKillDisable === null };
+  try {
+    reviewStoppedV3(reconstructed, fixedId);
+    report.policyMatched = true;
+  } catch {
+    report.policyMatched = false;
+  }
+  report.stable = inspect() === first;
+  if (!report.stable || !Object.values(report.lifecycle).every(Boolean) || !report.policyMatched)
+    process.exitCode = 1;
+} catch {
+  report.failedStage = "固定容器只读观察或逆向审核";
+  process.exitCode = 1;
+}
+console.log(JSON.stringify(report));
+'@ | node --input-type=module -
+Write-Host "V3 跨引擎只读取证退出码：$LASTEXITCODE"
+```
+
+即使本命令退出 0 且 `stable=true`，只代表当前观察稳定、生命周期及策略匹配；若 `originalExitBytesMatched` 或 `originalStoppedBytesMatched` 为 false，历史完整字节仍未恢复，不得输出 `GATEWAY_TRUST_NATIVE_CAPABILITY_V3_POST_EXIT_EVIDENCE_REVIEWED`。若需要真正的字段级新旧差异，必须取得可信且独立保留的旧引擎原文；不能从 SHA-256 反推字段。保持 E-314/E-316/E-317 开放及原全部准入拒绝状态。
