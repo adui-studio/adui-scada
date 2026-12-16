@@ -9029,7 +9029,19 @@ try {
     stage = "Docker Info 固定环境查询";
     const info = JSON.parse(query(["info", "--format", '{"cgroupVersion":{{json .CgroupVersion}},"oomKillDisableSupported":{{json .OomKillDisable}}}']));
     stage = "Docker 引擎及 cgroup 身份核验";
-    require(server.Version === "29.10.1" && server.ApiVersion === "1.57" && server.GitCommit === "54cd494" && server.Os === "linux" && server.Arch === "amd64" && info.cgroupVersion === "2" && info.oomKillDisableSupported === false);
+    const engineChecks = {
+      version: server.Version === "29.10.1",
+      apiVersion: server.ApiVersion === "1.57",
+      gitCommit: server.GitCommit === "54cd494",
+      os: server.Os === "linux",
+      architecture: server.Arch === "amd64",
+      cgroupVersion: info.cgroupVersion === "2",
+      oomKillDisableSupported: info.oomKillDisableSupported === false,
+    };
+    if (!Object.values(engineChecks).every(Boolean)) {
+      report.engineCheckMatches = engineChecks;
+      require(false);
+    }
     stage = "退出态原始摘要";
     const raw = query(inspectArgs);
     require(sha(raw) === exitSha);
