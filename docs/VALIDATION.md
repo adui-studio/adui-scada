@@ -9750,3 +9750,10 @@ Write-Host "V3 实际内核自检退出码：$LASTEXITCODE"
 协作 Node.js 22.16.0 实际对 HARNESS 中的一次性 149 行 MJS 命令原文执行 node --check，通过；11058 字节、SHA-256 `19fad5aa47deb7fc09df12896c135fd56cb73b6b22d7beec68d16c7269d25c25`，FNV-1a `14bf3424`（10868 字符）。实际以独立临时合成文件、替身模块及替换的合成固定摘要运行七种场景：正常、第二次宿主漂移、历史拒绝、计划绑定漂移、独立日志不符、末次退出漂移、附着原件变化，7/7 满足预期（正常退出 0，其余退出 1）；未恢复实际仓库完整模块，不是 Windows Docker 或正式专项验收。
 
 本轮仅更新文档及一次性只读操作命令，不修改正式 MJS/C、测试入口、镜像、依赖、配置或既有绑定，不操作真实 Docker/数据库，不放宽门禁。AI_MISTAKES.md 全文已获取但未完成逐段审阅，正式运行源码修正仍待满足前置规范；全仓 Vite+、中文、配置及文档门禁未重新运行。即使独立审核通过，也必须保留原失败记录及原运行目录，原 runtimeSelftestPassed=false、originalRuntimeReceiptPresent=false、运行隔离/执行/数据库/生产准入为 false；先独立审查并获维护者接受恢复证据路径，再按既定路线进入下一阶段。E-314/E-316/E-317 未正式关闭；PR #308 保持 Draft、Assignee adui-dev，不合并，不改变路线。
+
+
+### 2026-12-16 · A9-07c3b2 V3 Docker 29.10.2 跨引擎只读实测
+
+维护者在 Windows PowerShell 7 原仓库实际执行 HARNESS 跨引擎只读诊断，退出码 0，`diagnosticOnly=true`、`stable=true`、`policyMatched=true`；六项 lifecycle 检查（exited、exitCodeZero、oomNotKilled、noneOnly、networkIdPresent、oomKillDisableNull）全部为 true。固定关键字段类型：State/Config/HostConfig/NetworkSettings/ImageManifestDescriptor 均为 object，Mounts 为 array，三条生成路径为 string。当前 Docker Context 为 desktop-linux，Server 29.10.2 / d47b472；原运行身份 29.10.1 / 54cd494。当前退出态摘要 `sha256:135d498fd8a4df0e0c9fbb02173deb18d71ee51eef513d563879dbd30912d01f`，逆向重建停止态摘要 `sha256:453b2cba5f152b1f15289d70c3f17dd9f181ef860201909fa5686f40b456017c`；与冻结退出态 `sha256:79fd0021908f125fc369160d0c468338c7083b1791fc5936980c8e857645f9bd` 及冻结停止态 `sha256:93a226d27d9e0a600597bc773a36ba41630a5c897a8b1d7bdcaaa6afd86a21ed` 均不匹配。
+
+本次退出 0 只证明当前观察稳定且既定停止态策略通过，不代表历史字节恢复或完整独立事后审核成功。旧引擎退出态完整 JSON 未独立留存，不能根据哈希推断具体字段变化或将升级判为唯一原因。原 `runtimeSelftestPassed=false`、`originalRuntimeReceiptPresent=false`、`executionAuthorized=false`、`databaseAccessed=false`、`productionAdmitted=false` 不变。未启动容器、未访问数据库、未执行新的正式全仓质量链；E-314/E-316/E-317 继续开放。
