@@ -9024,8 +9024,11 @@ try {
     sha(actual["attach-observation.json"].bytes) === attachSha && Buffer.byteLength(v3SuccessFrame) === 387 && sha(v3SuccessFrame) === frameSha);
   const inspectArgs = ["container", "inspect", "--format", "{{json .}}", b.containerId];
   function exitObservation() {
+    stage = "Docker Server 版本查询";
     const server = JSON.parse(query(["version", "--format", "{{json .Server}}"]));
+    stage = "Docker Info 固定环境查询";
     const info = JSON.parse(query(["info", "--format", '{"cgroupVersion":{{json .CgroupVersion}},"oomKillDisableSupported":{{json .OomKillDisable}}}']));
+    stage = "Docker 引擎及 cgroup 身份核验";
     require(server.Version === "29.10.1" && server.ApiVersion === "1.57" && server.GitCommit === "54cd494" && server.Os === "linux" && server.Arch === "amd64" && info.cgroupVersion === "2" && info.oomKillDisableSupported === false);
     stage = "退出态原始摘要";
     const raw = query(inspectArgs);
